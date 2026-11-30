@@ -152,15 +152,16 @@ Give characters their own voices, and announcements, calls or broadcasts the sou
   **Large hall**, **Far away** or **Robot**) and, for custom voices, a **Sound before it** (a laugh,
   a sigh, a gasp…; experimental). When the sentences differ, **Keep as they are** leaves that choice
   alone. **Clear styling** returns them to the reading voice.
-- **Voices & effects** (above the text) chooses a **Dialogue voice** that reads every sentence with
-  quoted speech, styles the sentence being read (handy on a phone or with the keyboard), and clears
-  all styling.
+- **Voices & effects** (above the text) chooses a **Dialogue voice** for quoted speech, styles the
+  sentence being read (handy on a phone or with the keyboard), and clears all styling.
+- **Characters** in that same dialog lists speakers found in dialogue tags such as `Nicole asks,
+“Are you coming?”`. Choose a voice for each character you want to cast. **Narrator reads the
+  narration** keeps the surrounding text in your reading voice.
 
 Styled sentences are underlined with a soft tint; hover over one, or use a screen reader, to hear
-how it's styled. A sentence's own voice comes first, then the dialogue voice for quoted speech, then
-your reading voice. Exports sound the same as playback. A whole sentence is styled, so in
-`"Run!" she shouted.` the narration is read in the dialogue voice too. Deleting a custom voice hands
-its sentences back to the reading voice.
+how it's styled. A sentence's own voice comes first, then the character's voice, the dialogue voice
+for quoted speech, and your reading voice. Exports use the same voices as playback. Deleting a
+custom voice hands its sentences back to the reading voice.
 
 ## Fixing a word's pronunciation
 

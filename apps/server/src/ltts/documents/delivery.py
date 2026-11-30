@@ -25,19 +25,33 @@ CLOSE_QUOTES = '"\N{RIGHT DOUBLE QUOTATION MARK}\N{RIGHT-POINTING DOUBLE ANGLE Q
 _CLOSERS = (
     "\"')] \N{RIGHT DOUBLE QUOTATION MARK}\N{RIGHT SINGLE QUOTATION MARK}\N{RIGHT-POINTING DOUBLE ANGLE QUOTATION MARK}"
 )
-_QUIET_VERBS = ("whispered", "murmured", "muttered", "breathed", "sighed", "mumbled", "hissed", "sobbed", "wept")
-_LOUD_VERBS = ("shouted", "yelled", "screamed", "cried", "exclaimed", "snapped", "roared", "bellowed", "laughed",
-               "shrieked", "called")  # fmt: skip
-_ASK_VERBS = ("asked", "wondered", "inquired", "enquired", "demanded", "queried")
-_SAY_VERBS = ("said", "replied", "answered", "added", "told", "continued", "explained", "agreed", "began",
-              "insisted", "offered", "admitted", "remarked", "repeated", "warned", "promised", "joked", "teased",
-              "suggested")  # fmt: skip
-_SPEECH = "|".join((*_QUIET_VERBS, *_LOUD_VERBS, *_ASK_VERBS, *_SAY_VERBS, "says", "asks", "whispers", "shouts"))
+_QUIET_VERBS = (
+    "whispered", "whispers", "murmured", "murmurs", "muttered", "mutters",
+    "breathed", "breathes", "sighed", "sighs", "mumbled", "mumbles",
+    "hissed", "hisses", "sobbed", "sobs", "wept", "weeps",
+)  # fmt: skip
+_LOUD_VERBS = (
+    "shouted", "shouts", "yelled", "yells", "screamed", "screams", "cried", "cries",
+    "exclaimed", "exclaims", "snapped", "snaps", "roared", "roars", "bellowed", "bellows",
+    "laughed", "laughs", "shrieked", "shrieks", "called", "calls",
+)  # fmt: skip
+_ASK_VERBS = (
+    "asked", "asks", "wondered", "wonders", "inquired", "inquires",
+    "enquired", "enquires", "demanded", "demands", "queried", "queries",
+)  # fmt: skip
+_SAY_VERBS = (
+    "said", "says", "replied", "replies", "answered", "answers", "added", "adds", "told", "tells",
+    "continued", "continues", "explained", "explains", "agreed", "agrees", "began", "begins",
+    "insisted", "insists", "offered", "offers", "admitted", "admits", "remarked", "remarks",
+    "repeated", "repeats", "warned", "warns", "promised", "promises", "joked", "jokes",
+    "teased", "teases", "suggested", "suggests",
+)  # fmt: skip
+_SPEECH = "|".join((*_QUIET_VERBS, *_LOUD_VERBS, *_ASK_VERBS, *_SAY_VERBS))
 _NAME = r"((?:[A-Z][a-z'\N{RIGHT SINGLE QUOTATION MARK}-]+)(?: [A-Z][a-z'-]+)?)"
 _NOT_NAMES = frozenset({"He", "She", "They", "It", "I", "We", "You", "The", "A", "An", "His", "Her", "Their",
                         "Then", "And", "But", "So", "Someone", "Somebody", "Everyone", "Nobody"})  # fmt: skip
-_TAG_AFTER = re.compile(rf"^\W*(?:{_SPEECH})\s+{_NAME}\b|^\W*{_NAME}\s+(?:{_SPEECH})\b")
-_TAG_BEFORE = re.compile(rf"\b{_NAME}\s+(?:{_SPEECH})\W*$|\b(?:{_SPEECH})\s+{_NAME}\W*$")
+_TAG_AFTER = re.compile(rf"^\W*{_NAME}\s+({_SPEECH})\b|^\W*({_SPEECH})\s+{_NAME}\b")
+_TAG_BEFORE = re.compile(rf"\b{_NAME}\s+({_SPEECH})\W*$|\b({_SPEECH})\s+{_NAME}\W*$")
 _INTERJECTION = re.compile(r"^(oh|ah|wow|hey|no|yes|ouch|oops|ha|whoa|hooray|alas|what|ugh)\b[\s,!.?]*", re.I)
 _LIST_ITEM = re.compile(r"^\s*(?:[-*\N{BULLET}\N{EN DASH}]|\(?\d{1,3}[.)]|\(?[a-z][.)])\s+")
 _ANNOUNCEMENT = re.compile(
@@ -106,14 +120,12 @@ def _tag(parts: Sequence[Part], position: int) -> re.Match[str] | None:
     return None
 
 
-def _named(tag: re.Match[str]) -> tuple[str | None, str | None]:
+def _named(tag: re.Match[str]) -> tuple[str | None, str]:
     """The character a dialogue tag names (never a pronoun or a common word) and its speech verb."""
-    name = next((group for group in tag.groups() if group), None)
-    verb = re.search(_SPEECH, tag.group(0))
-    said = verb.group(0) if verb else None
-    if name and name.split()[0] not in _NOT_NAMES:
-        return name, said
-    return None, said
+    leading_name, trailing_verb, leading_verb, trailing_name = tag.groups()
+    name = leading_name or trailing_name
+    verb = trailing_verb or leading_verb
+    return (None if name.split()[0] in _NOT_NAMES else name), verb
 
 
 def _speaker(parts: Sequence[Part]) -> tuple[str | None, str | None]:
