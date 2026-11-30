@@ -521,7 +521,6 @@ Open a document, press Play, and follow along as each sentence is read to you.</
           <a class="btn" href="%WIN_URL%">Download the installer instead</a>
         </p>
         <p class="fine">Microsoft Store manages updates for its copy of TTSNative.</p>
-        <h3>Direct installer instructions</h3>
         <!-- /if:store -->
         <!-- if:no-store -->
         <p class="actions">
@@ -529,6 +528,10 @@ Open a document, press Play, and follow along as each sentence is read to you.</
           <a class="btn" href="releases.html">Release history</a>
         </p>
         <!-- /if:no-store -->
+        <p class="fine">On macOS or Linux, <a href="#install">run TTSNative from source</a>.</p>
+        <!-- if:store -->
+        <h3>Direct installer instructions</h3>
+        <!-- /if:store -->
         <p class="fine">
           TTSNative-Setup-%WIN_VERSION%.exe · %WIN_SIZE% · released %WIN_DATE% ·
           <a href="%WIN_SUMS%">SHA-256 checksums</a> · built and attested by this project's public
@@ -557,7 +560,6 @@ Open a document, press Play, and follow along as each sentence is read to you.</
         </ol>
         <p class="actions">
           <a class="btn ghost" href="#requirements">System requirements</a>
-          <a class="btn ghost" href="#install">Run from source (macOS, Linux, Windows)</a>
           <!-- if:store -->
           <a class="btn ghost" href="releases.html">Release history</a>
           <!-- /if:store -->
