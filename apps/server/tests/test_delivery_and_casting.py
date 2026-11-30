@@ -86,9 +86,55 @@ def test_pronouns_and_common_words_are_never_names() -> None:
     assert all(line.speaker is None for line in lines.values())  # type: ignore[attr-defined]
 
 
+@pytest.mark.parametrize(
+    ("style", "verbs"),
+    [
+        (CALM, "whispers murmurs mutters breathes sighs mumbles hisses sobs weeps"),
+        (LIVELY, "shouts yells screams cries exclaims snaps roars bellows laughs shrieks calls"),
+        (QUESTION, "asks wonders inquires enquires demands queries"),
+        (
+            DIALOGUE,
+            "says replies answers adds tells continues explains agrees begins insists offers admits remarks "
+            "repeats warns promises jokes teases suggests",
+        ),
+    ],
+)
+def test_present_tense_tags_name_speakers_and_keep_their_delivery(style: str, verbs: str) -> None:
+    for verb in verbs.split():
+        lines = analyse(
+            [
+                Sentence(0, 0, "paragraph", f"The Wolf Prince {verb}, “Listen closely.”"),
+                Sentence(1, 1, "paragraph", f"“Listen closely,” {verb} Alpha Female."),
+            ]
+        )
+        assert [(line.speaker, line.style) for line in lines.values()] == [
+            ("Wolf Prince", style),
+            ("Alpha Female", style),
+        ], verb
+
+
+def test_a_speech_verb_in_the_name_does_not_override_the_actual_tag() -> None:
+    line = analyse([Sentence(0, 0, "paragraph", "“Listen closely,” Anne-murmurs yells.")])[0]
+    assert (line.speaker, line.style) == ("Anne-murmurs", LIVELY)
+
+
 def document(client: TestClient, text: str = STORY) -> str:
     doc_id: str = client.post("/api/documents/text", json={"text": text, "title": "Story"}).json()["id"]
     return doc_id
+
+
+def test_present_tense_character_assignment_reaches_playback(
+    client: TestClient, engines: dict[str, FakeEngine]
+) -> None:
+    doc_id = document(client, "The Wolf Prince murmurs, “You are safe beneath my protection.”")
+    cast = client.put(
+        f"/api/documents/{doc_id}/characters", json={"name": "Wolf Prince", "voiceId": "chatterbox:alpha"}
+    )
+    assert [(character["name"], character["lines"]) for character in cast.json()] == [("Wolf Prince", 1)]
+    response = client.get(f"/api/documents/{doc_id}/segments/0/audio", params={"voice": "kokoro:alpha"})
+    assert response.status_code == 200
+    assert engines["kokoro"].calls[-1][0] == "The Wolf Prince murmurs,"
+    assert engines["chatterbox"].calls[-1][0] == "You are safe beneath my protection."
 
 
 def test_characters_get_voices_that_read_their_lines(client: TestClient, engines: dict[str, FakeEngine]) -> None:
