@@ -50,6 +50,11 @@ VOICES: dict[str, tuple[str, Literal["female", "male"]]] = {
 }
 
 
+def _log_failure(message: str, voice: str, error: Exception) -> None:
+    # Native error messages can quote the passage. Keep only the type in shareable logs.
+    log.error(message, extra={"voice": voice, "error_type": type(error).__name__})
+
+
 class NoiseSettings(BaseModel):
     noise_scale: float
     length_scale: float
@@ -232,7 +237,7 @@ class PiperEngine(Engine):
                 model = PiperModel(session, tokenizer, config)
             except Exception as exc:
                 self._load_failed = True
-                log.error("piper model load failed", extra={"voice": key, "error_type": type(exc).__name__})
+                _log_failure("piper model load failed", key, exc)
                 raise EngineUnavailableError(
                     "Piper couldn't load this voice. Try reinstalling the voice pack in Settings.",
                     code="engine_load_failed",
@@ -248,7 +253,7 @@ class PiperEngine(Engine):
         try:
             samples = model.speak(text, pace)
         except Exception as exc:
-            log.error("piper synthesis failed", extra={"voice": voice.key, "error_type": type(exc).__name__})
+            _log_failure("piper synthesis failed", voice.key, exc)
             raise SynthesisError("Piper couldn't speak this passage.") from exc
         if samples.size == 0 or not np.isfinite(samples).all():
             raise SynthesisError("Piper produced no usable audio for this passage.", code="synthesis_invalid_audio")

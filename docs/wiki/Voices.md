@@ -10,8 +10,7 @@ The **Voices** page lists every voice you can read with:
 - **Chatterbox default**, the cloning engine's own built-in English voice, which becomes available if
   you install the optional Chatterbox Turbo engine.
 
-Each card shows the voice's name, language, gender and engine, whether it's **Built-in** or
-**Custom**, and its quality grade. Voices whose engine isn't installed are marked
+Each card shows the voice's name, language, gender, engine, source, and any published grade. Voices whose engine isn't installed are marked
 **Engine not installed** and can't be previewed or chosen yet.
 
 Search by name, language, or engine. Combine filters for language, gender, source, engine,
