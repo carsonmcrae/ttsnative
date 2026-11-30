@@ -57,7 +57,7 @@ export function fillHomeDiscovery(html, base, installer, listing) {
     },
     null,
     2,
-  ).replaceAll('<', '\\u003c');
+  ).replaceAll('<', String.raw`\u003c`);
   return html
     .replaceAll('%APP_SUMMARY%', escapeHtml(SUMMARY))
     .replace(

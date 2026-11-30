@@ -5,7 +5,7 @@
  * Scope: Real page history, nested Settings location, and sidebar collapse persistence.
  * Does NOT belong: Windows pointer drag, resizing, or native window commands (desktop tests).
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 function historyButtons(page: Page) {
   const navigation = page.getByRole('navigation', { name: 'Page history' });
@@ -69,4 +69,69 @@ test('local browser history keeps the exact page and the Library heading fits a 
   await expect(page).toHaveURL(/\/library\?view=recent$/);
   await forward.click();
   await expect(page).toHaveURL(/\/settings$/);
+});
+
+async function expectInside(content: Locator, container: Locator) {
+  await expect(content).toBeVisible();
+  const child = await content.boundingBox();
+  const parent = await container.boundingBox();
+  if (!child || !parent) throw new Error('Cannot measure the Library layout');
+  expect(child.x).toBeGreaterThanOrEqual(parent.x - 1);
+  expect(child.x + child.width).toBeLessThanOrEqual(parent.x + parent.width + 1);
+  expect(
+    await content.evaluate((element) => element.scrollWidth - element.clientWidth),
+  ).toBeLessThanOrEqual(1);
+}
+
+test('the populated Library keeps actions and long text inside its available width', async ({
+  page,
+  request,
+}, testInfo) => {
+  const headers = { 'X-LTTS-Client': 'web' };
+  for (const index of [1, 2]) {
+    const document = await request.post('/api/documents/text', {
+      headers,
+      data: {
+        title: `Library layout ${testInfo.project.name} ${index}`,
+        text: 'A document in the populated Library.',
+      },
+    });
+    expect(document.status()).toBe(201);
+  }
+  const folderName = `${'Reference'.repeat(7)}-${testInfo.project.name.slice(0, 10)}-${testInfo.retry}`;
+  const created = await request.post('/api/library/folders', {
+    headers,
+    data: { name: folderName },
+  });
+  expect(created.status()).toBe(201);
+  const folder: { id: string } = await created.json();
+  const query = 'UnmatchedText'.repeat(13);
+
+  for (const width of [320, 512, 768, 1024]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/library');
+    const main = page.getByRole('main');
+    const title = page.getByRole('heading', { name: 'Library', level: 1, exact: true });
+    const header = main.locator('header').filter({ has: title });
+    const search = main.getByRole('searchbox', { name: 'Search your library' });
+    await expect(search).toBeVisible();
+    for (const action of [
+      'Import a web page',
+      'Review a scanned PDF',
+      'Paste text',
+      'Upload documents',
+    ]) {
+      const button = header.getByRole('button', { name: action, exact: true });
+      await expectInside(button, header);
+      await button.click({ trial: true });
+    }
+
+    await search.fill(query);
+    const noMatches = main.getByText(`No documents match “${query}”.`, { exact: true });
+    await expectInside(noMatches, noMatches.locator('..'));
+
+    await page.goto(`/library?folder=${folder.id}`);
+    const heading = main.getByRole('heading', { name: folderName, level: 2, exact: true });
+    await expectInside(heading, heading.locator('..'));
+  }
 });

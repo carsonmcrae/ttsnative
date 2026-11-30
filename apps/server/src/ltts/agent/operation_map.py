@@ -11,6 +11,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+DOCUMENT_COVER_PATH = "/api/documents/{document_id}/cover"
+DIALOGUE_PREFERENCES_PATH = "/api/preferences/dialogue"
+
 
 @dataclass(frozen=True)
 class Operation:
@@ -40,9 +43,9 @@ OPERATIONS = (
     Operation("documents_progress", "PUT", "/api/documents/{document_id}/progress"),
     Operation("documents_details", "GET", "/api/documents/{document_id}/details", "read"),
     Operation("documents_update_details", "PUT", "/api/documents/{document_id}/details"),
-    Operation("documents_cover", "GET", "/api/documents/{document_id}/cover", "read", "download"),
-    Operation("documents_set_cover", "PUT", "/api/documents/{document_id}/cover", "change", "upload"),
-    Operation("documents_remove_cover", "DELETE", "/api/documents/{document_id}/cover", "confirm"),
+    Operation("documents_cover", "GET", DOCUMENT_COVER_PATH, "read", "download"),
+    Operation("documents_set_cover", "PUT", DOCUMENT_COVER_PATH, "change", "upload"),
+    Operation("documents_remove_cover", "DELETE", DOCUMENT_COVER_PATH, "confirm"),
     Operation("documents_cleanup", "GET", "/api/documents/{document_id}/cleanup", "read"),
     Operation("documents_apply_cleanup", "POST", "/api/documents/{document_id}/cleanup/apply"),
     Operation("documents_undo_cleanup", "POST", "/api/documents/{document_id}/cleanup/undo"),
@@ -161,9 +164,9 @@ OPERATIONS = (
     Operation("effects_analyse", "POST", "/api/documents/{document_id}/sound-effects/analyse"),
     Operation("preferences_get", "GET", "/api/preferences", "read"),
     Operation("preferences_update", "PUT", "/api/preferences"),
-    Operation("preferences_dialogue", "GET", "/api/preferences/dialogue", "read"),
-    Operation("preferences_update_dialogue", "PUT", "/api/preferences/dialogue", "confirm"),
-    Operation("preferences_patch_dialogue", "PATCH", "/api/preferences/dialogue", "confirm"),
+    Operation("preferences_dialogue", "GET", DIALOGUE_PREFERENCES_PATH, "read"),
+    Operation("preferences_update_dialogue", "PUT", DIALOGUE_PREFERENCES_PATH, "confirm"),
+    Operation("preferences_patch_dialogue", "PATCH", DIALOGUE_PREFERENCES_PATH, "confirm"),
     Operation("engines_list", "GET", "/api/engines", "read"),
     Operation("engines_install", "POST", "/api/engines/{engine_id}/install", "confirm", network=True),
     Operation("engines_update", "POST", "/api/engines/{engine_id}/update", "confirm", network=True),

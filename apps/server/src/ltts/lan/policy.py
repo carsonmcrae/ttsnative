@@ -35,61 +35,76 @@ _PART = {
     "{audio}": r"[0-9a-f]{64}",
     "{work}": r"[a-z0-9][a-z0-9-]{2,79}",
 }
+_ITEM_PATH = "/{id}"
+_DOCUMENT_COVER = _ITEM_PATH + "/cover"
+_DIALOGUE_TAGS = "/dialogue"
 # Only the routes below are reachable. Constrain variable segments as well, so a new
 # literal route under the same prefix doesn't inherit the permissions of an ID route.
-_ROUTES = (
-    ("/api", "GET", (
-        "/health", "/system", "/engines", "/jobs", "/jobs/{id}", "/voices", "/audio/{audio}",
-        "/voice-profiles", "/voice-profiles/blends", "/voice-profiles/consent", "/cast-presets",
-        "/sound-effects/library",
-    )),
-    ("/api", "POST", ("/voices/{voice}/preview",)),
-    ("/api/preferences", "GET", ("", "/dialogue")),
-    ("/api/preferences", "PUT", ("", "/dialogue")),
-    ("/api/preferences", "PATCH", ("/dialogue",)),
-    ("/api/pronunciations", "GET", ("",)),
-    ("/api/pronunciations", "POST", ("",)),
-    ("/api/pronunciations", "PUT", ("/{id}",)),
-    ("/api/pronunciations", "DELETE", ("/{id}",)),
-    ("/api/exports", "GET", ("", "/queue", "/{id}", "/{id}/download")),
-    ("/api/exports", "POST", ("", "/{id}/pause", "/{id}/resume")),
-    ("/api/documents", "GET", (
-        "", "/{id}", "/{id}/bookmarks", "/{id}/characters", "/{id}/cast/review", "/{id}/cleanup",
-        "/{id}/cover", "/{id}/details", "/{id}/search", "/{id}/sections/{index}",
-        "/{id}/segments/{index}/audio", "/{id}/styles", "/{id}/preset", "/{id}/sound-effects",
-    )),
-    ("/api/documents", "POST", (
-        "/text", "/upload", "/{id}/bookmarks", "/{id}/cast-presets", "/{id}/cast-presets/{id}/apply",
-        "/{id}/cleanup/apply", "/{id}/cleanup/undo", "/{id}/segments/{index}/takes", "/{id}/preset/apply",
-        "/{id}/sound-effects", "/{id}/sound-effects/analyse", "/{id}/sound-effects/review",
-    )),
-    ("/api/documents", "PUT", (
-        "/{id}/cast", "/{id}/cast/review/{index}", "/{id}/characters", "/{id}/cover",
-        "/{id}/details", "/{id}/progress", "/{id}/styles", "/{id}/shelf",
-    )),
-    ("/api/documents", "PATCH", (
-        "/{id}/bookmarks/{id}", "/{id}/sections/{index}", "/{id}/sound-effects/{id}",
-    )),
-    ("/api/documents", "DELETE", (
-        "/{id}/bookmarks/{id}", "/{id}/cover", "/{id}/preset", "/{id}/sound-effects/{id}",
-    )),
-    ("/api/library", "GET", (
-        "/tags", "/folders", "/collections", "/works", "/works/settings", "/works/credits", "/works/{work}/cover",
-    )),
-    ("/api/library", "POST", (
-        "/organize", "/folders", "/collections", "/collections/{id}/documents", "/works/{work}/open",
-    )),
-    ("/api/library", "PUT", ("/works/{work}/hidden",)),
-    ("/api/library", "PATCH", ("/folders/{id}", "/collections/{id}")),
-    ("/api/library", "DELETE", ("/folders/{id}", "/collections/{id}")),
-)  # fmt: skip
+_ROUTES: dict[str, dict[str, tuple[str, ...]]] = {
+    "/api": {
+        "GET": (
+            "/health", "/system", "/engines", "/jobs", "/jobs/{id}", "/voices", "/audio/{audio}",
+            "/voice-profiles", "/voice-profiles/blends", "/voice-profiles/consent", "/cast-presets",
+            "/sound-effects/library",
+        ),
+        "POST": ("/voices/{voice}/preview",),
+    },
+    "/api/preferences": {
+        "GET": ("", _DIALOGUE_TAGS),
+        "PUT": ("", _DIALOGUE_TAGS),
+        "PATCH": (_DIALOGUE_TAGS,),
+    },
+    "/api/pronunciations": {
+        "GET": ("",),
+        "POST": ("",),
+        "PUT": (_ITEM_PATH,),
+        "DELETE": (_ITEM_PATH,),
+    },
+    "/api/exports": {
+        "GET": ("", "/queue", _ITEM_PATH, "/{id}/download"),
+        "POST": ("", "/{id}/pause", "/{id}/resume"),
+    },
+    "/api/documents": {
+        "GET": (
+            "", _ITEM_PATH, "/{id}/bookmarks", "/{id}/characters", "/{id}/cast/review", "/{id}/cleanup",
+            _DOCUMENT_COVER, "/{id}/details", "/{id}/search", "/{id}/sections/{index}",
+            "/{id}/segments/{index}/audio", "/{id}/styles", "/{id}/preset", "/{id}/sound-effects",
+        ),
+        "POST": (
+            "/text", "/upload", "/{id}/bookmarks", "/{id}/cast-presets", "/{id}/cast-presets/{id}/apply",
+            "/{id}/cleanup/apply", "/{id}/cleanup/undo", "/{id}/segments/{index}/takes", "/{id}/preset/apply",
+            "/{id}/sound-effects", "/{id}/sound-effects/analyse", "/{id}/sound-effects/review",
+        ),
+        "PUT": (
+            "/{id}/cast", "/{id}/cast/review/{index}", "/{id}/characters", _DOCUMENT_COVER,
+            "/{id}/details", "/{id}/progress", "/{id}/styles", "/{id}/shelf",
+        ),
+        "PATCH": ("/{id}/bookmarks/{id}", "/{id}/sections/{index}", "/{id}/sound-effects/{id}"),
+        "DELETE": ("/{id}/bookmarks/{id}", _DOCUMENT_COVER, "/{id}/preset", "/{id}/sound-effects/{id}"),
+    },
+    "/api/library": {
+        "GET": (
+            "/tags", "/folders", "/collections", "/works", "/works/settings", "/works/credits",
+            "/works/{work}/cover",
+        ),
+        "POST": ("/organize", "/folders", "/collections", "/collections/{id}/documents", "/works/{work}/open"),
+        "PUT": ("/works/{work}/hidden",),
+        "PATCH": ("/folders/{id}", "/collections/{id}"),
+        "DELETE": ("/folders/{id}", "/collections/{id}"),
+    },
+}  # fmt: skip
 
 
 def _route_pattern(path: str) -> re.Pattern[str]:
     return re.compile("/".join(_PART[part] if part.startswith("{") else re.escape(part) for part in path.split("/")))
 
 
-_ALLOWED = tuple((method, _route_pattern(prefix + path)) for prefix, method, paths in _ROUTES for path in paths)
+_ALLOWED = tuple(
+    (method, _route_pattern(prefix + path))
+    for prefix, methods in _ROUTES.items()
+    for method, paths in methods.items()
+    for path in paths
+)
 
 # Starting work that costs minutes of synthesis or stores files.
 _COSTLY = re.compile(

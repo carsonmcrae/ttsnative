@@ -15,6 +15,7 @@
     "allow-update-install",
     "allow-update-set-auto",
     "allow-update-snooze",
+    "core:webview:allow-set-webview-zoom",
     "core:window:allow-close",
     "core:window:allow-internal-toggle-maximize",
     "core:window:allow-minimize",

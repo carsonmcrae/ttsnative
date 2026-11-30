@@ -115,7 +115,7 @@ def add_operations(app: FastAPI, guard: Callable[..., Any], routers: Iterable[AP
             include_in_schema=False,
         )
 
-    @app.get(f"{PREFIX}/operations", dependencies=[Depends(guard)], include_in_schema=False)
+    @app.get(PREFIX + "/operations", dependencies=[Depends(guard)], include_in_schema=False)
     def operations() -> dict[str, Any]:
         spec = app.openapi()
         models = spec.get("components", {}).get("schemas", {})

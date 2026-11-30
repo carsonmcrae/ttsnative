@@ -10,6 +10,7 @@
 import { Monitor, Moon, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { describeError } from '@/api/client';
+import { DESKTOP_ZOOM_LEVELS, useDesktopZoom } from '@/app/DesktopZoom';
 import { usePreferences, useSavePreferences, useVoices } from '@/api/queries';
 import type { Preferences } from '@/api/types';
 import { Button } from '@/components/ui/Button';
@@ -113,18 +114,20 @@ export function useAppearancePreferences() {
   const [theme, setTheme] = useTheme();
   const [contrast, setContrast] = useContrast();
   const [text, setText, restoreText] = useReadingText();
+  const zoom = useDesktopZoom();
   const restore = () => {
     setTheme(DEFAULT_THEME);
     setContrast(DEFAULT_CONTRAST);
     restoreText();
+    zoom?.reset();
   };
-  return { theme, setTheme, contrast, setContrast, text, setText, restore };
+  return { theme, setTheme, contrast, setContrast, text, setText, zoom, restore };
 }
 
 export function AppearanceSection({
   appearance,
 }: Readonly<{ appearance: ReturnType<typeof useAppearancePreferences> }>) {
-  const { theme, setTheme, contrast, setContrast, text, setText, restore } = appearance;
+  const { theme, setTheme, contrast, setContrast, text, setText, zoom, restore } = appearance;
   return (
     <Section id="appearance" title="Appearance" description="Saved on this device only.">
       <div className="flex flex-col gap-5">
@@ -141,6 +144,34 @@ export function AppearanceSection({
             follows your system’s contrast setting.
           </p>
         </div>
+        {zoom ? (
+          <Field
+            className="max-w-md"
+            label="App zoom"
+            hint="Use Ctrl and plus or minus to adjust. Ctrl+0 returns to 100%."
+            error={zoom.failed ? 'Couldn’t change app zoom.' : undefined}
+          >
+            {({ id, describedBy }) => (
+              <Select
+                id={id}
+                aria-describedby={describedBy}
+                value={zoom.level}
+                onChange={(event) => {
+                  const next = DESKTOP_ZOOM_LEVELS.find(
+                    (level) => String(level) === event.target.value,
+                  );
+                  if (next) zoom.setLevel(next);
+                }}
+              >
+                {DESKTOP_ZOOM_LEVELS.map((level) => (
+                  <option key={level} value={level}>
+                    {level}%
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        ) : null}
         <div className="flex max-w-md flex-col gap-1.5">
           <Field
             label="Playback highlighting"

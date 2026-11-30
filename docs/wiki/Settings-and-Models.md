@@ -12,7 +12,9 @@ Choose the **System**, **Light** or **Dark** theme, **Standard** or **High** con
 reading text's **Text size**, **Line spacing**, **Typeface** and **Letter and word spacing** (with a
 preview). **Playback highlighting** tracks the sentence and timed words, the sentence alone, or
 turns off visual highlighting. Each browser saves its own settings. **Restore appearance defaults**
-returns them to their standard values.
+returns them to their standard values. In the Windows app, **App zoom** changes the interface
+size and reflows the layout. Use **Ctrl+plus** or **Ctrl+minus** to change it and **Ctrl+0** to
+return to 100%. Browsers have their own zoom controls.
 
 ## Playback
 

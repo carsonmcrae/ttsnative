@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Choose one Settings category at a time.
- * Scope: Responsive category navigation, hash deep links, and preserving visited forms on this page.
+ * Scope: Grouped responsive navigation, hash deep links, and preserving visited forms on this page.
  * Does NOT belong: Setting values or section internals.
  */
 import {
@@ -34,41 +34,73 @@ import { RestoreDefaults } from './RestoreDefaults';
 import { SpeechApiSection } from './SpeechApiSection';
 import { AboutSection, EnginesSection, PrivacySection, StorageSection } from './SystemSections';
 
-const categories = [
-  { id: 'appearance', label: 'Appearance', icon: Palette, component: AppearanceSection },
-  { id: 'playback', label: 'Playback', icon: PlayCircle, component: PlaybackSection },
-  { id: 'pronunciation', label: 'Pronunciation', icon: Mic, component: PronunciationSection },
+const groups = [
   {
-    id: 'dialogue',
-    label: 'Dialogue recognition',
-    icon: TextCursorInput,
-    component: DialogueSection,
+    id: 'preferences',
+    label: 'Preferences',
+    items: [
+      { id: 'appearance', label: 'Appearance', icon: Palette, component: AppearanceSection },
+      { id: 'playback', label: 'Playback', icon: PlayCircle, component: PlaybackSection },
+      { id: 'pronunciation', label: 'Pronunciation', icon: Mic, component: PronunciationSection },
+      {
+        id: 'dialogue',
+        label: 'Dialogue recognition',
+        icon: TextCursorInput,
+        component: DialogueSection,
+      },
+    ],
   },
-  { id: 'engines', label: 'Engines & models', icon: SlidersHorizontal, component: EnginesSection },
-  { id: 'storage', label: 'Storage', icon: Database, component: StorageSection },
   {
-    id: 'included-books',
-    label: 'Included books',
-    icon: LibraryBig,
-    component: IncludedBooksSection,
+    id: 'library',
+    label: 'Library & storage',
+    items: [
+      {
+        id: 'included-books',
+        label: 'Included books',
+        icon: LibraryBig,
+        component: IncludedBooksSection,
+      },
+      { id: 'storage', label: 'Storage', icon: Database, component: StorageSection },
+    ],
   },
-  { id: 'lan', label: 'Phones & tablets', icon: MonitorSmartphone, component: LanSection },
   {
-    id: 'audiobookshelf',
-    label: 'Audiobookshelf',
-    icon: BookOpen,
-    component: AudiobookshelfSection,
+    id: 'connections',
+    label: 'Connections',
+    items: [
+      { id: 'lan', label: 'Phones & tablets', icon: MonitorSmartphone, component: LanSection },
+      {
+        id: 'audiobookshelf',
+        label: 'Audiobookshelf',
+        icon: BookOpen,
+        component: AudiobookshelfSection,
+      },
+      { id: 'speech-api', label: 'Speech API', icon: AudioLines, component: SpeechApiSection },
+    ],
   },
-  { id: 'speech-api', label: 'Speech API', icon: AudioLines, component: SpeechApiSection },
-  { id: 'privacy', label: 'Privacy', icon: Fingerprint, component: PrivacySection },
-  { id: 'about', label: 'About', icon: Info, component: AboutSection },
+  {
+    id: 'system',
+    label: 'System',
+    items: [
+      {
+        id: 'engines',
+        label: 'Engines & models',
+        icon: SlidersHorizontal,
+        component: EnginesSection,
+      },
+      { id: 'privacy', label: 'Privacy', icon: Fingerprint, component: PrivacySection },
+      { id: 'about', label: 'About', icon: Info, component: AboutSection },
+    ],
+  },
 ] as const;
+
+type Category = (typeof groups)[number]['items'][number];
+const categories = groups.flatMap<Category>(({ items }) => items);
 
 export default function SettingsPage() {
   const { pathname, search, hash } = useLocation();
   const navigate = useNavigate();
   const appearance = useAppearancePreferences();
-  const current = categories.find(({ id }) => hash === `#${id}`) ?? categories[0];
+  const current = categories.find(({ id }) => hash === `#${id}`) ?? groups[0].items[0];
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([current.id]));
   const panel = useRef<HTMLFieldSetElement>(null);
   const address = (id: string) => ({ pathname, search, hash: `#${id}` });
@@ -89,26 +121,36 @@ export default function SettingsPage() {
         actions={<RestoreDefaults restoreAppearance={appearance.restore} />}
       />
       <div className="grid min-w-0 gap-4 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
-        <nav aria-label="Settings sections" className="hidden self-start lg:block">
-          <ul className="flex flex-col gap-1">
-            {categories.map(({ id, label, icon: Icon }) => (
-              <li key={id}>
-                <Link
-                  to={address(id)}
-                  aria-current={id === current.id ? 'page' : undefined}
-                  className={cn(
-                    'flex min-h-11 items-center gap-3 rounded-[var(--radius-md)] border px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2',
-                    id === current.id
-                      ? 'border-accent bg-accent-soft text-accent-text'
-                      : 'border-transparent text-muted hover:bg-surface-2 hover:text-text',
-                  )}
-                >
-                  <Icon size={18} className="shrink-0" aria-hidden="true" />
-                  {label}
-                </Link>
-              </li>
-            ))}
-          </ul>
+        <nav aria-label="Settings sections" className="hidden self-start lg:grid lg:gap-5">
+          {groups.map(({ id: groupId, label: groupLabel, items }) => {
+            const heading = `settings-group-${groupId}`;
+            return (
+              <div key={groupId}>
+                <h2 id={heading} className="mb-1 px-3 text-xs font-semibold text-muted">
+                  {groupLabel}
+                </h2>
+                <ul aria-labelledby={heading} className="flex flex-col gap-1">
+                  {items.map(({ id, label, icon: Icon }) => (
+                    <li key={id}>
+                      <Link
+                        to={address(id)}
+                        aria-current={id === current.id ? 'page' : undefined}
+                        className={cn(
+                          'flex min-h-11 items-center gap-3 rounded-[var(--radius-md)] border px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2',
+                          id === current.id
+                            ? 'border-accent bg-accent-soft text-accent-text'
+                            : 'border-transparent text-muted hover:bg-surface-2 hover:text-text',
+                        )}
+                      >
+                        <Icon size={18} className="shrink-0" aria-hidden="true" />
+                        {label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </nav>
         <div className="lg:hidden">
           <Field label="Settings section">
@@ -120,10 +162,14 @@ export default function SettingsPage() {
                   value={current.id}
                   onChange={(event) => void navigate(address(event.target.value))}
                 >
-                  {categories.map(({ id: value, label }) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
+                  {groups.map(({ id: groupId, label: groupLabel, items }) => (
+                    <optgroup key={groupId} label={groupLabel}>
+                      {items.map(({ id: value, label }) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </Select>
               </div>

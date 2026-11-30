@@ -70,9 +70,9 @@ export function SearchableRuleList<T>({
           <Button size="sm" onClick={() => setPage(current + 1)} disabled={current === last}>
             Next page
           </Button>
-          <p role="status" className="text-xs text-muted">
+          <output className="text-xs text-muted">
             Page {current + 1} of {last + 1}
-          </p>
+          </output>
         </nav>
       ) : null}
     </section>

@@ -25,7 +25,8 @@ docs: changed
 ## Improved
 
 - Choose the Microsoft Store or the direct Windows installer on the download page, with source setup instructions for macOS and Linux.
-- Open one Settings category at a time and restore default appearance and playback preferences.
+- Find related Settings together under category headings and restore default appearance and playback preferences.
+- Zoom the Windows app with keyboard shortcuts or an Appearance setting.
 - Read release notes, release history, and book credits in wider dialogs.
 - Search and page through your saved pronunciation rules and dialogue tags.
 - Browse your library, update reading settings, and manage exports from a compatible local assistant.

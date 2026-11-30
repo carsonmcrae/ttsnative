@@ -294,13 +294,18 @@ describe('System sections', () => {
     api();
     const { user, router } = renderSettings('/settings#storage');
     const nav = within(screen.getByRole('navigation', { name: 'Settings sections' }));
-    expect(nav.getByRole('link', { name: 'Storage' })).toHaveAttribute('aria-current', 'page');
+    const library = within(nav.getByRole('list', { name: 'Library & storage' }));
+    const system = within(nav.getByRole('list', { name: 'System' }));
+    expect(nav.getByRole('heading', { level: 2, name: 'Preferences' })).toBeVisible();
+    expect(library.getByRole('link', { name: 'Storage' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('group', { name: 'Storage settings' })).toHaveFocus();
     expect(screen.queryByRole('region', { name: 'Appearance' })).not.toBeInTheDocument();
 
-    await user.click(nav.getByRole('link', { name: 'About' }));
+    const about = system.getByRole('link', { name: 'About' });
+    about.focus();
+    await user.keyboard('{Enter}');
     expect(router.state.location.hash).toBe('#about');
-    expect(nav.getByRole('link', { name: 'About' })).toHaveAttribute('aria-current', 'page');
+    expect(about).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('group', { name: 'About settings' })).toHaveFocus();
     expect(screen.queryByRole('region', { name: 'Storage' })).not.toBeInTheDocument();
     await act(async () => router.navigate(-1));
@@ -313,6 +318,12 @@ describe('System sections', () => {
     api();
     const { user, router } = renderSettings('/settings?from=reader#old');
     const select = screen.getByLabelText('Settings section');
+    expect([...select.querySelectorAll('optgroup')].map((group) => group.label)).toEqual([
+      'Preferences',
+      'Library & storage',
+      'Connections',
+      'System',
+    ]);
     expect(select).toHaveValue('appearance');
     await user.selectOptions(select, 'audiobookshelf');
     expect(router.state.location).toMatchObject({

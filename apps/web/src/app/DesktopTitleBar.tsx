@@ -24,24 +24,24 @@ const PAGE_NAMES: Readonly<Record<string, string>> = {
 };
 
 function listenToHistory(change: () => void) {
-  const history = window.navigation;
+  const history = globalThis.navigation;
   history?.addEventListener('currententrychange', change);
   return () => history?.removeEventListener('currententrychange', change);
 }
 
 function canGoBack(): boolean {
-  return window.navigation?.canGoBack ?? false;
+  return globalThis.navigation?.canGoBack ?? false;
 }
 
 function canGoForward(): boolean {
-  return window.navigation?.canGoForward ?? false;
+  return globalThis.navigation?.canGoForward ?? false;
 }
 
 /** Older browsers use the consecutive indexes React Router writes into the history state. */
 function useHistoryButtons() {
   const { key } = useLocation();
   const action = useNavigationType();
-  const index: unknown = window.history.state?.idx;
+  const index: unknown = globalThis.history.state?.idx;
   const current = typeof index === 'number' ? index : 0;
   const [seen, setSeen] = useState({ key, end: current });
   const end = action === 'PUSH' && key !== seen.key ? current : Math.max(current, seen.end);
@@ -49,7 +49,7 @@ function useHistoryButtons() {
 
   const back = useSyncExternalStore(listenToHistory, canGoBack);
   const forward = useSyncExternalStore(listenToHistory, canGoForward);
-  return window.navigation ? { back, forward } : { back: current > 0, forward: current < end };
+  return globalThis.navigation ? { back, forward } : { back: current > 0, forward: current < end };
 }
 
 const CONTROL =

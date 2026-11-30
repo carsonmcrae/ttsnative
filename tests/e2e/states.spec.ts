@@ -45,12 +45,14 @@ test('main screens have no serious accessibility violations', async ({ page }) =
 test('settings category links preserve URL history and focus', async ({ page }) => {
   await page.goto('/settings#privacy');
   const sections = page.getByRole('navigation', { name: 'Settings sections' });
-  await expect(sections.getByRole('link', { name: 'Privacy' })).toHaveAttribute(
+  await expect(sections.getByRole('heading', { name: 'Connections', level: 2 })).toBeVisible();
+  const system = sections.getByRole('list', { name: 'System' });
+  await expect(system.getByRole('link', { name: 'Privacy' })).toHaveAttribute(
     'aria-current',
     'page',
   );
   await expect(page.getByRole('group', { name: 'Privacy settings' })).toBeFocused();
-  await sections.getByRole('link', { name: 'About' }).click();
+  await system.getByRole('link', { name: 'About' }).press('Enter');
   await expect(page).toHaveURL(/#about$/);
   await expect(page.getByRole('group', { name: 'About settings' })).toBeFocused();
   await expect(page.getByRole('region', { name: 'Privacy' })).toHaveCount(0);
@@ -70,6 +72,11 @@ test('settings has a category chooser on phones @mobile', async ({ page }) => {
   await page.goto('/settings#playback');
   const picker = page.getByRole('combobox', { name: 'Settings section', exact: true });
   await expect(picker).toHaveValue('playback');
+  await expect(picker.locator('optgroup')).toHaveCount(4);
+  await expect(picker.locator('optgroup[label="Connections"] option[value="lan"]')).toHaveText(
+    'Phones & tablets',
+  );
+  await expect(page.getByRole('navigation', { name: 'Settings sections' })).toBeHidden();
   await expect(page.getByRole('region', { name: 'Playback' })).toBeVisible();
   await picker.selectOption('appearance');
   await expect(page).toHaveURL(/#appearance$/);

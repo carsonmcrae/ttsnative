@@ -35,6 +35,7 @@ import { baseVersion } from '@/lib/releaseHistory';
 import { appVersion } from '@/lib/version';
 import { ConnectionBanner } from './ConnectionBanner';
 import { DesktopTitleBar } from './DesktopTitleBar';
+import { DesktopZoomProvider } from './DesktopZoom';
 import { SpeechApiIndicator } from './SpeechApiIndicator';
 
 const NAV: readonly { to: string; label: string; group: string; icon: ReactNode }[] = [
@@ -169,57 +170,59 @@ function Sidebar() {
 
 export function AppShell() {
   return (
-    <UpdatesProvider>
-      {/* overflow-clip, not hidden: a hidden box can still be scrolled by scrollIntoView or focus,
+    <DesktopZoomProvider>
+      <UpdatesProvider>
+        {/* overflow-clip, not hidden: a hidden box can still be scrolled by scrollIntoView or focus,
           which slid the whole shell up and left the sidebar ending mid-screen. */}
-      <div className="flex h-dvh flex-col overflow-clip">
-        <a
-          href="#main"
-          className="sr-only z-50 rounded-md bg-accent px-3 py-2 text-accent-fg focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
-        >
-          Skip to content
-        </a>
-        <DesktopTitleBar nativeWindow={isDesktop()} />
-        <div className="flex min-h-0 flex-1">
-          <Sidebar />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <ConnectionBanner />
-            <UpdateNotice />
-            <WhatsNew version={appVersion()} />
-            <main
-              id="main"
-              tabIndex={-1}
-              // relative: visually hidden (absolutely positioned) elements stay inside this scroll area
-              // instead of stretching the page beyond the window.
-              className="relative min-h-0 flex-1 scrollbar-thin overflow-y-auto focus:outline-none"
-            >
-              <Outlet />
-            </main>
-            <PlayerBar />
-            <nav
-              aria-label="Main"
-              className="grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
-            >
-              {NAV.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  className={({ isActive }) =>
-                    cn(
-                      'relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium',
-                      isActive ? 'text-accent-text' : 'text-muted',
-                    )
-                  }
-                >
-                  {item.icon}
-                  {item.label.replace('Voice Studio', 'Studio')}
-                  {item.to === '/settings' ? <SpeechApiIndicator variant="tab" /> : null}
-                </NavLink>
-              ))}
-            </nav>
+        <div className="flex h-dvh flex-col overflow-clip">
+          <a
+            href="#main"
+            className="sr-only z-50 rounded-md bg-accent px-3 py-2 text-accent-fg focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+          >
+            Skip to content
+          </a>
+          <DesktopTitleBar nativeWindow={isDesktop()} />
+          <div className="flex min-h-0 flex-1">
+            <Sidebar />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <ConnectionBanner />
+              <UpdateNotice />
+              <WhatsNew version={appVersion()} />
+              <main
+                id="main"
+                tabIndex={-1}
+                // relative: visually hidden (absolutely positioned) elements stay inside this scroll area
+                // instead of stretching the page beyond the window.
+                className="relative min-h-0 flex-1 scrollbar-thin overflow-y-auto focus:outline-none"
+              >
+                <Outlet />
+              </main>
+              <PlayerBar />
+              <nav
+                aria-label="Main"
+                className="grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+              >
+                {NAV.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    className={({ isActive }) =>
+                      cn(
+                        'relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium',
+                        isActive ? 'text-accent-text' : 'text-muted',
+                      )
+                    }
+                  >
+                    {item.icon}
+                    {item.label.replace('Voice Studio', 'Studio')}
+                    {item.to === '/settings' ? <SpeechApiIndicator variant="tab" /> : null}
+                  </NavLink>
+                ))}
+              </nav>
+            </div>
           </div>
         </div>
-      </div>
-    </UpdatesProvider>
+      </UpdatesProvider>
+    </DesktopZoomProvider>
   );
 }

@@ -93,7 +93,9 @@ function NoMatches({ filters, onClear }: Readonly<{ filters: Filters; onClear: (
   const query = filters.query.trim();
   return (
     <div className="flex flex-col items-center gap-3 rounded-[var(--radius-lg)] border border-dashed border-line-strong p-8 text-center text-sm text-muted">
-      <p>{query ? `No documents match “${query}”.` : 'No documents match these filters.'}</p>
+      <p className="[overflow-wrap:anywhere]">
+        {query ? `No documents match “${query}”.` : 'No documents match these filters.'}
+      </p>
       <Button size="sm" onClick={onClear}>
         Clear {hasNarrowing(filters) ? 'filters' : 'search'}
       </Button>
@@ -130,7 +132,9 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
   return (
     <>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-base font-semibold tracking-tight">{title}</h2>
+        <h2 className="min-w-0 text-base font-semibold tracking-tight [overflow-wrap:anywhere]">
+          {title}
+        </h2>
         <div className="flex items-center gap-3">
           <span className="text-[13px] text-muted">
             {documents.length === total
