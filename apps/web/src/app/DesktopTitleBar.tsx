@@ -21,6 +21,7 @@ const PAGE_NAMES: Readonly<Record<string, string>> = {
   studio: 'Voice Studio',
   exports: 'Exports',
   settings: 'Settings',
+  help: 'Help & Tutorials',
 };
 
 function listenToHistory(change: () => void) {

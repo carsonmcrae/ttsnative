@@ -22,6 +22,7 @@ from ltts.documents.shelf import ShelfFacets
 
 CHARS_PER_SECOND = 15.0
 MAX_TITLE_CHARS = 200
+MAX_PDF_REVIEW_RANGES = 32
 
 
 class ReadingProgress(ApiModel):
@@ -79,9 +80,15 @@ class PdfPreview(ApiModel):
     warnings: list[str]
 
 
-class PdfPreviewCommit(ApiModel):
+class PdfReviewedRange(ApiModel):
     preview_id: str = Field(pattern=r"^[0-9a-f]{32}$")
     pages: list[str] = Field(min_length=1, max_length=MAX_OCR_PAGES)
+
+
+class PdfPreviewCommit(PdfReviewedRange):
+    """Save the checked page ranges together. A single range uses the original request shape."""
+
+    additional_ranges: list[PdfReviewedRange] = Field(default_factory=list, max_length=MAX_PDF_REVIEW_RANGES - 1)
 
 
 class SegmentOut(ApiModel):

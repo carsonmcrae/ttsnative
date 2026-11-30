@@ -30,18 +30,30 @@ const item = (overrides: Partial<ExportOut> & { job: JobOut }): ExportOut => ({
 
 describe('Exports on a paired phone', () => {
   it('offers only what a phone may do', async () => {
+    const items = [
+      item({ job: job({ result: { filename: 'The Lighthouse.mp3', sizeBytes: 3e7, durationS: 3600 } }), workingBytes: 3e7 }), // prettier-ignore
+      item({
+        job: job({ id: 'b'.repeat(32), status: 'paused', progress: 0.3, message: 'Paused' }),
+        title: 'Old book',
+        savedSentences: 120,
+        workingBytes: 5_000_000,
+        stale: true,
+      }),
+      item({
+        job: job({
+          id: 'c'.repeat(32),
+          status: 'running',
+          progress: 0.5,
+          message: 'Generated 4 of 8',
+        }),
+        title: 'New book',
+        savedSentences: 4,
+        sentences: 8,
+      }),
+    ];
     mockApi({
-      'GET /api/exports': [
-        item({ job: job({ result: { filename: 'The Lighthouse.mp3', sizeBytes: 3e7, durationS: 3600 } }), workingBytes: 3e7 }), // prettier-ignore
-        item({
-          job: job({ id: 'b'.repeat(32), status: 'paused', progress: 0.3, message: 'Paused' }),
-          title: 'Old book', savedSentences: 120, workingBytes: 5_000_000, stale: true,
-        }),
-        item({
-          job: job({ id: 'c'.repeat(32), status: 'running', progress: 0.5, message: 'Generated 4 of 8' }),
-          title: 'New book', savedSentences: 4, sentences: 8,
-        }),
-      ],
+      'GET /api/exports': items,
+      'GET /api/exports/history': { items: items.slice(0, 2), total: 2 },
       'GET /api/integrations/audiobookshelf': { configured: true, hasKey: true, url: 'http://shelf', libraryId: 'l', folderId: 'f' }, // prettier-ignore
     }); // prettier-ignore
     renderWithApp(<ExportsPage />);

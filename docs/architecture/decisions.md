@@ -505,7 +505,7 @@ when a choice changes the stack, a trust boundary, data storage or the setup exp
     are optional: an imported document has neither until the reader says. Tags are free text.
   - **One summary carries it all.** The library listing (`GET /api/documents`) adds each document's
     author, folder, favourite, type, genres, tags and collections, so the browser sorts, filters and
-    searches the list it already has; the server keeps no search index. Changes go through
+    searches the list it already has. Changes go through
     `PUT /api/documents/{id}/shelf` for one document and `POST /api/library/organize` for many.
   - **Additive migration.** Migration 14 creates the tables (`IF NOT EXISTS`, so branches that add
     migrations in parallel can be merged in either order) and touches nothing that exists; documents,
@@ -515,8 +515,13 @@ when a choice changes the stack, a trust boundary, data storage or the setup exp
   - **Folders only** (the file-system model). Rejected: a book in two groups would need two copies.
   - **Columns on `documents`** for folder and favourite. Rejected: every document query and every
     branch that touches that table would change; separate tables migrate and roll back on their own.
-  - **A full-text search table (FTS5).** Not needed: the library is at most 500 documents, and the
-    listing already holds everything searched.
+  - **Text indexing for the library filter.** The listing already holds every field searched by the
+    library filter. App-wide discovery now also searches the text inside those documents. Its local
+    FTS5 index is built once on upgrade, shares the document transaction, and retains term postings
+    while the original passage text stays in the document table. Short labels use typo-tolerant
+    matching. Passage search matches words and the last partial word. Character results include
+    saved assignments, aliases and reviewed speakers. Names mentioned in the manuscript can also
+    turn up as passages. Discovery does not parse every book to infer new characters when you type.
 - **Consequences:** The listing grows by a few fields per document (still one query plus three small
   ones). Phones and tablets in LAN mode may organise too (`/api/library` is allowed), while deleting
   documents stays on the computer as before.

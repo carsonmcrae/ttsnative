@@ -15,6 +15,7 @@ const PAGE_SIZE = 8;
 interface SearchableRuleListProps<T> {
   title: string;
   searchLabel: string;
+  initialSearch?: string;
   items: readonly T[];
   searchText: (item: T) => string;
   renderRow: (item: T) => ReactNode;
@@ -24,13 +25,14 @@ interface SearchableRuleListProps<T> {
 export function SearchableRuleList<T>({
   title,
   searchLabel,
+  initialSearch = '',
   items,
   searchText,
   renderRow,
   empty,
 }: Readonly<SearchableRuleListProps<T>>) {
   const id = useId();
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch);
   const [page, setPage] = useState(0);
   const query = search.trim().toLowerCase();
   const matches = items.filter((item) => searchText(item).toLowerCase().includes(query));

@@ -32,6 +32,7 @@ const VoiceLibraryPage = lazy(() => import('@/features/voices/VoiceLibraryPage')
 const VoiceStudioPage = lazy(() => import('@/features/studio/VoiceStudioPage'));
 const ExportsPage = lazy(() => import('@/features/exports/ExportsPage'));
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'));
+const HelpPage = lazy(() => import('@/features/help/HelpPage'));
 const PairPage = lazy(() => import('@/features/lan/PairPage'));
 const AgentReadPage = lazy(() => import('@/features/agent/AgentReadPage'));
 const OpenDocumentPage = lazy(() => import('@/features/library/OpenDocumentPage'));
@@ -165,6 +166,14 @@ function createRouter() {
               element: (
                 <Page>
                   <SettingsPage />
+                </Page>
+              ),
+            },
+            {
+              path: 'help/:articleId?',
+              element: (
+                <Page>
+                  <HelpPage />
                 </Page>
               ),
             },

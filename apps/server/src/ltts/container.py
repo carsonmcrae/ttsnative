@@ -124,10 +124,13 @@ def build_services(
     preferences = PreferenceStore(db)
     styling = StylingStore(
         db,
-        lambda doc: [Sentence(s.index, s.paragraph_index, s.kind, s.text) for s in documents.segments_detail(doc)],
+        lambda doc: [
+            Sentence(s.index, s.paragraph_index, s.kind, s.text, section=s.section_index)
+            for s in documents.segments_detail(doc)
+        ],
         preferences.dialogue_words,
     )
-    casting = CastingStore(db, styling, lambda doc: {s.index: s.text for s in documents.segments_detail(doc)})
+    casting = CastingStore(db, styling, documents)
     synthesis = SynthesisService(registry, cache, documents, pronunciations.apply, styling, casting)
     speech_store = SpeechApiStore(db, lambda: {profile.voice_id for profile in voices.list_all()})
 
@@ -162,7 +165,7 @@ def build_services(
         studio=studio,
         tuning=TuningService(voices, jobs, lambda: registry.voice_tuner(CLONING_ENGINE)),
         voice_sharing=VoiceSharing(settings, voices),
-        exports=ExportService(settings, jobs, documents, synthesis, details),
+        exports=ExportService(settings, jobs, documents, synthesis, details, db),
         preferences=preferences,
         pronunciations=pronunciations,
         bookmarks=BookmarkStore(db),

@@ -13,10 +13,11 @@
  */
 import { Drama } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { describeError } from '@/api/client';
 import { useVoices } from '@/api/queries';
 import { useCast, useStyleSentences } from '@/api/stylingQueries';
-import type { DocumentStyles, SentenceStyle } from '@/api/types';
+import type { DocumentStyles, SectionOut, SentenceStyle } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Banner } from '@/components/ui/Feedback';
@@ -27,18 +28,28 @@ import { StyleSentencesDialog, voiceLabel } from './StyleSentencesDialog';
 
 export function CastButton({
   documentId,
+  character,
   styling,
   activeIndex,
   voiceId,
+  pace,
+  sections,
   onChanged,
+  onPreview,
+  onJump,
 }: Readonly<{
   documentId: string;
+  character?: string | null;
   styling: DocumentStyles | undefined;
   activeIndex: number | null;
   voiceId: string;
+  pace: number;
+  sections: readonly SectionOut[];
   onChanged: () => void;
+  onPreview: () => void;
+  onJump: (segment: number, section: number) => void;
 }>) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(character));
   const [styleActive, setStyleActive] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const voices = useVoices();
@@ -58,8 +69,37 @@ export function CastButton({
         onOpenChange={setOpen}
         title="Voices and effects"
         description="Give characters their own voices and add effects to chosen lines."
+        size={reviewing ? 'xl' : 'md'}
       >
-        <div className="flex flex-col gap-5 text-sm leading-relaxed">
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <Button size="sm" onClick={() => setReviewing(!reviewing)} aria-expanded={reviewing}>
+            Review dialogue
+          </Button>
+          <Link
+            to="/help/character-casting"
+            className="text-sm font-medium text-accent-text hover:underline"
+          >
+            Casting guide
+          </Link>
+        </div>
+        {reviewing ? (
+          <CastReview
+            documentId={documentId}
+            sections={sections}
+            voiceId={voiceId}
+            pace={pace}
+            onChanged={onChanged}
+            onPreview={onPreview}
+            onJump={(segment, section) => {
+              setOpen(false);
+              onJump(segment, section);
+            }}
+          />
+        ) : null}
+        <div
+          hidden={reviewing}
+          className={reviewing ? 'hidden' : 'flex flex-col gap-5 text-sm leading-relaxed'}
+        >
           <p className="text-muted">
             Select any text in the document, then choose <strong>Voice & effect</strong>: read those
             sentences in another voice or accent, as a loudspeaker announcement or a phone call, or
@@ -112,13 +152,11 @@ export function CastButton({
             label="Narrator reads the narration"
             description='In “"Run!" she shouted.”, only the quoted words get the dialogue or character voice.'
           />
-          <CharacterCast documentId={documentId} onChanged={onChanged} />
-          <div>
-            <Button size="sm" onClick={() => setReviewing(!reviewing)} aria-expanded={reviewing}>
-              Review dialogue
-            </Button>
-          </div>
-          {reviewing ? <CastReview documentId={documentId} onChanged={onChanged} /> : null}
+          <CharacterCast
+            documentId={documentId}
+            onChanged={onChanged}
+            character={character ?? null}
+          />
           {styled.length > 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-muted">

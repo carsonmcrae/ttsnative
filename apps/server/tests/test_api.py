@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import pytest
 import soundfile as sf
 from fastapi.testclient import TestClient
 
@@ -187,6 +188,39 @@ def test_restoring_preferences_keeps_custom_dialogue_tags(client: TestClient) ->
     assert client.put(prefs + "/dialogue", json={"tags": ["retorts softly"]}).status_code == 200
     assert client.put(prefs, json={}).json() == defaults
     assert client.get(prefs + "/dialogue").json() == {"tags": ["retorts softly"]}
+
+
+@pytest.mark.parametrize(
+    ("scope", "overrides"),
+    [
+        ("playback", {"playbackRate": 1.0, "pace": 1.0, "skipSeconds": 15, "exportFormat": "mp3"}),
+        ("reading", {"autoScroll": True}),
+        ("voice", {"defaultVoiceId": "kokoro:af_heart"}),
+    ],
+)
+def test_scoped_preferences_reset_preserves_unselected_values(
+    client: TestClient, scope: str, overrides: dict[str, object]
+) -> None:
+    original = {
+        "defaultVoiceId": "kokoro:af_bella",
+        "playbackRate": 1.8,
+        "pace": 1.2,
+        "skipSeconds": 30,
+        "autoScroll": False,
+        "exportFormat": "wav",
+    }
+    prefs_path = "/api/preferences"
+    tags_path = prefs_path + "/dialogue"
+    reset_path = prefs_path + "/reset"
+    assert client.put(tags_path, json={"tags": ["allows softly"]}).status_code == 200
+    assert client.put(prefs_path, json=original).json() == original
+    assert client.post(reset_path, json={"scope": "connections"}).status_code == 422
+    assert client.post(reset_path, json={"scope": scope, "unknown": True}).status_code == 422
+    expected = {**original, **overrides}
+    assert client.post(reset_path, json={"scope": scope}).json() == expected
+    assert client.post(reset_path, json={"scope": scope}).json() == expected
+    assert client.get(prefs_path).json() == expected
+    assert client.get(tags_path).json()["tags"] == ["allows softly"]
 
 
 def test_preferences_round_trip(client: TestClient) -> None:

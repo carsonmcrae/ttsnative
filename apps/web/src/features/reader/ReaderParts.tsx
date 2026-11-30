@@ -99,6 +99,7 @@ export function ReaderHeader({
 }
 
 interface BodyProps {
+  requestedSentence?: number | null;
   documentId: string;
   sectionIndex: number;
   activeIndex: number | null;
@@ -113,6 +114,7 @@ interface BodyProps {
 }
 
 export function SectionBody({
+  requestedSentence,
   documentId,
   sectionIndex,
   activeIndex,
@@ -144,6 +146,7 @@ export function SectionBody({
   return (
     <DocumentText
       segments={section.data.segments}
+      requestedSentence={requestedSentence ?? null}
       activeIndex={activeIndex}
       word={word}
       bookmarked={bookmarked}

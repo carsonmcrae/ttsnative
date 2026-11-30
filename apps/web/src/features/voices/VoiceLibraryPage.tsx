@@ -11,7 +11,7 @@
 import { AudioLines, Mic } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { describeError } from '@/api/client';
 import { usePreferences, useVoices } from '@/api/queries';
 import type { VoiceInfo } from '@/api/types';
@@ -26,7 +26,14 @@ import { useReadingVoice } from '@/features/player/useReadingVoice';
 import { BlendVoices } from './BlendVoices';
 import { useVoicePreview } from './useVoicePreview';
 import { VoiceCard } from './VoiceCard';
-import { DEFAULT_VOICE_FILTERS, filterVoices, sortVoices, voiceSource } from './voiceCatalog';
+import {
+  DEFAULT_VOICE_FILTERS,
+  filterVoices,
+  readVoiceFavorites,
+  saveVoiceFavorites,
+  sortVoices,
+  voiceSource,
+} from './voiceCatalog';
 import type { VoiceSort } from './voiceCatalog';
 import { VoiceCatalogControls } from './VoiceCatalogControls';
 import { VoiceCredits } from './VoiceCredits';
@@ -88,17 +95,33 @@ function OptionalVoicesNotice() {
 }
 
 export default function VoiceLibraryPage() {
+  const [params] = useSearchParams();
+  const focused = params.get('voice');
   const voices = useVoices();
   const preferences = usePreferences();
   const reading = useReadingVoice();
   const preview = useVoicePreview();
   const toast = useToast();
   const [filters, setFilters] = useState(DEFAULT_VOICE_FILTERS);
+  const [favorites, setFavorites] = useState(readVoiceFavorites);
   const [sort, setSort] = useState<VoiceSort>('catalog');
   const [passage, setPassage] = useState('');
   const all = useMemo(() => voices.data ?? [], [voices.data]);
-  const shown = useMemo(() => sortVoices(filterVoices(all, filters), sort), [all, filters, sort]);
+  const shown = useMemo(
+    () =>
+      focused
+        ? all.filter(({ id }) => id === focused)
+        : sortVoices(filterVoices(all, filters, favorites), sort),
+    [all, filters, favorites, sort, focused],
+  );
   const defaultVoice = reading.current;
+
+  const toggleFavorite = (voiceId: string) => {
+    const next = new Set(favorites);
+    if (!next.delete(voiceId)) next.add(voiceId);
+    setFavorites(next);
+    saveVoiceFavorites(next);
+  };
 
   const use = (voice: VoiceInfo) => {
     reading.choose(voice.id);
@@ -120,10 +143,15 @@ export default function VoiceLibraryPage() {
         }
       />
       <DefaultVoicesBanner />
+      {focused ? (
+        <Link to="/voices" className={buttonClasses('secondary', 'sm')}>
+          Show all voices
+        </Link>
+      ) : null}
       {all.some((voice) => voiceSource(voice) === 'optional' && !voice.available) ? (
         <OptionalVoicesNotice />
       ) : null}
-      <div className="mb-6 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,22rem)]">
+      <div className="mb-6 grid items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_minmax(17rem,22rem)]">
         <VoiceCatalogControls
           all={all}
           filters={filters}
@@ -160,6 +188,7 @@ export default function VoiceLibraryPage() {
               key={voice.id}
               voice={voice}
               isDefault={voice.id === defaultVoice}
+              isFavorite={favorites.has(voice.id)}
               previewStatus={preview.state.voiceId === voice.id ? preview.state.status : 'idle'}
               previewError={
                 preview.state.error?.voiceId === voice.id ? preview.state.error.message : undefined
@@ -167,6 +196,7 @@ export default function VoiceLibraryPage() {
               onPreview={() => void preview.play(voice.id, passage, preferences.data?.pace ?? 1)}
               onStop={preview.stop}
               onUse={() => use(voice)}
+              onFavorite={() => toggleFavorite(voice.id)}
             />
           ))}
         </ul>

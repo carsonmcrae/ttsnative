@@ -3,13 +3,13 @@
 /**
  * Purpose: The library's batch export flow through the existing export endpoint.
  * Scope: Selection, common MP3/M4B settings, pending submission, partial failure and retry,
- *   unconfirmed requests, the five-document limit and recovery when reading settings fail to load.
+ *   unconfirmed requests, the ten-document limit and recovery when reading settings fail to load.
  * Does NOT belong: Running the jobs or testing the Exports page (features/exports).
  */
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
-import { documentDetail, json, mockApi, preferences, renderWithApp } from '@/test/render';
+import { documentDetail, json, mockApi, preferences, renderWithApp, voice } from '@/test/render';
 import { BatchExportDialog } from './BatchExportDialog';
 import { LibraryList } from './LibraryList';
 import { ALL } from './views';
@@ -59,7 +59,7 @@ it('queues separate jobs and retries only refused documents', async () => {
   await user.click(exportAudio);
   const modal = dialog();
   const format = within(modal).getByRole('combobox', { name: 'Format' });
-  expect(within(modal).getAllByRole('option')).toHaveLength(2);
+  expect(within(format).getAllByRole('option')).toHaveLength(2);
   await user.selectOptions(format, 'm4b');
   const queue = exportButton(modal);
   await waitFor(() => expect(queue).toBeEnabled());
@@ -95,6 +95,64 @@ it('queues separate jobs and retries only refused documents', async () => {
   expect(router.state.location.pathname).toBe('/exports');
 });
 
+it('queues independent chapter, format, voice and pace choices and respects a saved voice', async () => {
+  const readerVoice = voice({ id: 'kokoro:af_bella', name: 'Bella' });
+  const { calls } = mockApi({
+    'GET /api/preferences': settings,
+    'GET /api/voices': [voice(), readerVoice, voice({ id: 'piper:unavailable', available: false })],
+    'POST /api/exports': json({ id: 'job' }, 202),
+  });
+  const books = [
+    documentDetail({ ...documents[0], sectionCount: 3 }),
+    documentDetail({
+      ...documents[1],
+      sectionCount: 1,
+      progress: { segmentIndex: 0, percent: 0, voiceId: readerVoice.id, updatedAt: '' },
+    }),
+  ];
+  renderWithApp(<BatchExportDialog documents={books} onClose={vi.fn()} />);
+  const modal = dialog();
+  const user = userEvent.setup();
+  const book = within(modal).getAllByRole('listitem')[0]!;
+  await user.click(within(book).getByText('Options for First book'));
+  const controls = within(book);
+  const voiceField = controls.getByLabelText('Narration voice');
+  expect(await controls.findByRole('option', { name: /Bella/ })).toBeInTheDocument();
+  expect(
+    controls.getAllByRole('option').map((option) => option.getAttribute('value')),
+  ).not.toContain('piper:unavailable');
+  await user.selectOptions(voiceField, readerVoice.id);
+  await user.selectOptions(voiceField, '');
+  await user.selectOptions(voiceField, 'kokoro:af_heart');
+  await user.selectOptions(controls.getByLabelText('Output format'), 'm4b');
+  await user.selectOptions(controls.getByLabelText('Output format'), '');
+  await user.selectOptions(controls.getByLabelText('Output format'), 'm4b');
+  const pace = controls.getByLabelText('Speaking pace');
+  const queue = exportButton(modal);
+  for (const value of ['0.3', '2.2']) {
+    fireEvent.change(pace, { target: { value } });
+    expect(queue).toBeDisabled();
+    expect(within(modal).getByText(/Choose a speaking pace/)).toBeVisible();
+  }
+  fireEvent.change(pace, { target: { value: '' } });
+  expect(queue).toBeEnabled();
+  fireEvent.change(pace, { target: { value: '1.25' } });
+  fireEvent.change(controls.getByLabelText('First section'), { target: { value: '2' } });
+  fireEvent.change(controls.getByLabelText('Last section'), { target: { value: '2' } });
+  await user.click(queue);
+  await waitFor(() => expect(jobs(calls)).toHaveLength(2));
+  const [first, second] = jobs(calls).map((call) => JSON.parse(String(call.body)));
+  expect(first).toMatchObject({
+    voiceId: 'kokoro:af_heart',
+    pace: 1.25,
+    format: 'm4b',
+    firstSection: 1,
+    lastSection: 1,
+  });
+  expect(second).toMatchObject({ voiceId: readerVoice.id, pace: settings.pace, format: 'mp3' });
+  expect(second).not.toHaveProperty('firstSection');
+});
+
 it('does not retry a submission that the connection could not confirm', async () => {
   const { calls } = mockApi({
     'GET /api/preferences': settings,
@@ -123,10 +181,10 @@ it('does not retry a submission that the connection could not confirm', async ()
 it('enforces the batch size and can be closed without submitting anything', async () => {
   const { calls } = mockApi({ 'GET /api/preferences': settings });
   const close = vi.fn();
-  const largeBatch = Array.from({ length: 6 }, (_, i) => ({ id: String(i), title: `Book ${i}` }));
+  const largeBatch = Array.from({ length: 11 }, (_, i) => ({ id: String(i), title: `Book ${i}` }));
   renderWithApp(<BatchExportDialog documents={largeBatch} onClose={close} />);
   const modal = dialog();
-  expect(within(modal).getByText('Select up to 5 documents per batch.')).toBeVisible();
+  expect(within(modal).getByText('Select up to 10 documents per batch.')).toBeVisible();
   expect(exportButton(modal)).toBeDisabled();
   await userEvent.setup().keyboard('{Escape}');
   expect(close).toHaveBeenCalledOnce();

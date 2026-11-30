@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
+import { buttonClasses } from '@/components/ui/Button';
 import { Field, Select } from '@/components/ui/Field';
 import { PageHeader } from '@/components/ui/Layout';
 import { PronunciationSection } from '@/features/pronunciation/PronunciationSection';
@@ -118,7 +119,18 @@ export default function SettingsPage() {
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-8 sm:py-10">
       <PageHeader
         title="Settings"
-        actions={<RestoreDefaults restoreAppearance={appearance.restore} />}
+        actions={
+          <>
+            <Link to="/help" className={buttonClasses('secondary')}>
+              Help & Tutorials
+            </Link>
+            <RestoreDefaults
+              restoreAppearance={appearance.restore}
+              restoreChrome={appearance.restoreChrome}
+              restoreReading={appearance.restoreText}
+            />
+          </>
+        }
       />
       <div className="grid min-w-0 gap-4 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
         <nav aria-label="Settings sections" className="hidden self-start lg:grid lg:gap-5">

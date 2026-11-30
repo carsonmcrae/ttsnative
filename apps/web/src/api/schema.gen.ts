@@ -299,6 +299,26 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/discovery/search': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Discover
+     * @description Find documents, passages, voices, characters, saved casts, bookmarks, tags and pronunciations.
+     */
+    get: operations['discover_api_discovery_search_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/documents': {
     parameters: {
       query?: never;
@@ -475,6 +495,23 @@ export type paths = {
      * @description Give a character a voice (or, with null, take it away); a name not found in the text is kept too.
      */
     put: operations['assign_character_api_documents__document_id__characters_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/documents/{document_id}/characters/aliases': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Set Character Aliases */
+    put: operations['set_character_aliases_api_documents__document_id__characters_aliases_put'];
     post?: never;
     delete?: never;
     options?: never;
@@ -1115,6 +1152,23 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/exports/history': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Export History */
+    get: operations['export_history_api_exports_history_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/exports/queue': {
     parameters: {
       query?: never;
@@ -1663,6 +1717,74 @@ export type paths = {
     head?: never;
     /** Patch Dialogue Tags */
     patch: operations['patch_dialogue_tags_api_preferences_dialogue_patch'];
+    trace?: never;
+  };
+  '/api/preferences/reset': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Reset Preferences */
+    post: operations['reset_preferences_api_preferences_reset_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/pronunciation-dictionary': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Export Dictionary */
+    get: operations['export_dictionary_api_pronunciation_dictionary_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/pronunciation-dictionary/clear': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Clear Dictionary */
+    post: operations['clear_dictionary_api_pronunciation_dictionary_clear_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/pronunciation-dictionary/import': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Import Dictionary */
+    post: operations['import_dictionary_api_pronunciation_dictionary_import_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   '/api/pronunciation-preview': {
@@ -2605,6 +2727,8 @@ export type components = {
     };
     /** CastLineUpdate */
     CastLineUpdate: {
+      /** Expectedspeaker */
+      expectedSpeaker?: string | null;
       /** Speaker */
       speaker: string | null;
     };
@@ -2615,6 +2739,10 @@ export type components = {
     };
     /** CastPresetOut */
     CastPresetOut: {
+      /** Aliases */
+      aliases?: {
+        [key: string]: string;
+      };
       /** Characters */
       characters: {
         [key: string]: string;
@@ -2628,8 +2756,20 @@ export type components = {
     };
     /** CastReviewLine */
     CastReviewLine: {
+      /** After */
+      after?: string | null;
+      /** Before */
+      before?: string | null;
+      /** Detectedspeakers */
+      detectedSpeakers?: string[];
+      /** Evidence */
+      evidence?: string | null;
       /** Index */
       index: number;
+      /** Sectionindex */
+      sectionIndex?: number | null;
+      /** Sectiontitle */
+      sectionTitle?: string | null;
       /**
        * Source
        * @enum {string}
@@ -2679,6 +2819,13 @@ export type components = {
       /** Label */
       label: string;
     };
+    /** CharacterAliasesUpdate */
+    CharacterAliasesUpdate: {
+      /** Aliases */
+      aliases: string[];
+      /** Name */
+      name: string;
+    };
     /** CharacterAssignment */
     CharacterAssignment: {
       /** Name */
@@ -2688,6 +2835,8 @@ export type components = {
     };
     /** CharacterOut */
     CharacterOut: {
+      /** Aliases */
+      aliases?: string[];
       /** Lines */
       lines: number;
       /** Name */
@@ -2852,6 +3001,31 @@ export type components = {
     DialogueTags: {
       /** Tags */
       tags?: string[];
+    };
+    /**
+     * DictionaryClear
+     * @description Refuse a destructive request based on an old snapshot of the library rules.
+     */
+    DictionaryClear: {
+      /** Expectedruleids */
+      expectedRuleIds: string[];
+    };
+    /** DictionaryImport */
+    DictionaryImport: {
+      /** Added */
+      added: number;
+      /** Skipped */
+      skipped: number;
+    };
+    /** DiscoveryResults */
+    DiscoveryResults: {
+      /** Hits */
+      hits: components['schemas']['ltts__discovery__search__SearchHit'][];
+      /**
+       * Partial
+       * @default false
+       */
+      partial: boolean;
     };
     /** DocumentDetail */
     DocumentDetail: {
@@ -3137,6 +3311,16 @@ export type components = {
       label: string;
       /** Loop */
       loop: boolean;
+    };
+    /**
+     * ExportHistoryOut
+     * @description One page of inactive exports and the number that match the search.
+     */
+    ExportHistoryOut: {
+      /** Items */
+      items: components['schemas']['ExportOut'][];
+      /** Total */
+      total: number;
     };
     /**
      * ExportOut
@@ -3431,6 +3615,42 @@ export type components = {
       /** Url */
       url: string;
     };
+    /** SearchHit */
+    ltts__discovery__search__SearchHit: {
+      /** Documentid */
+      documentId?: string | null;
+      /** Id */
+      id: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | 'document'
+        | 'work'
+        | 'content'
+        | 'voice'
+        | 'character'
+        | 'cast'
+        | 'bookmark'
+        | 'tag'
+        | 'pronunciation';
+      /** Segmentidx */
+      segmentIdx?: number | null;
+      /** Subtitle */
+      subtitle?: string | null;
+      /** Title */
+      title: string;
+    };
+    /** SearchHit */
+    ltts__documents__schemas__SearchHit: {
+      /** Sectionindex */
+      sectionIndex: number;
+      /** Segmentindex */
+      segmentIndex: number;
+      /** Text */
+      text: string;
+    };
     /** MatchedVoiceIn */
     MatchedVoiceIn: {
       /** Tone */
@@ -3459,6 +3679,7 @@ export type components = {
         | 'voices'
         | 'studio'
         | 'exports'
+        | 'help'
         | 'settings'
         | 'settings-appearance'
         | 'settings-playback'
@@ -3595,8 +3816,13 @@ export type components = {
       /** Warnings */
       warnings: string[];
     };
-    /** PdfPreviewCommit */
+    /**
+     * PdfPreviewCommit
+     * @description Save the checked page ranges together. A single range uses the original request shape.
+     */
     PdfPreviewCommit: {
+      /** Additionalranges */
+      additionalRanges?: components['schemas']['PdfReviewedRange'][];
       /** Pages */
       pages: string[];
       /** Previewid */
@@ -3608,6 +3834,13 @@ export type components = {
       page: number;
       /** Text */
       text: string;
+    };
+    /** PdfReviewedRange */
+    PdfReviewedRange: {
+      /** Pages */
+      pages: string[];
+      /** Previewid */
+      previewId: string;
     };
     /** Preferences */
     Preferences: {
@@ -3725,6 +3958,24 @@ export type components = {
       /** Voiceid */
       voiceId?: string | null;
     };
+    /**
+     * PronunciationDictionary
+     * @description Portable rules for all documents. No document metadata, IDs, or timestamps.
+     */
+    PronunciationDictionary: {
+      /**
+       * Format
+       * @constant
+       */
+      format: 'ttsnative-pronunciation-dictionary';
+      /** Rules */
+      rules: components['schemas']['PronunciationRule'][];
+      /**
+       * Version
+       * @constant
+       */
+      version: 1;
+    };
     /** PronunciationIn */
     PronunciationIn: {
       /** Documentid */
@@ -3782,6 +4033,18 @@ export type components = {
       audioUrl: string;
       /** Durations */
       durationS: number;
+    };
+    /** PronunciationRule */
+    PronunciationRule: {
+      /**
+       * Matchcase
+       * @default false
+       */
+      matchCase: boolean;
+      /** Sayas */
+      sayAs: string;
+      /** Word */
+      word: string;
     };
     /** QualityIssue */
     QualityIssue: {
@@ -3965,6 +4228,14 @@ export type components = {
       /** Tags */
       tags: string[];
     };
+    /** ResetPreferences */
+    ResetPreferences: {
+      /**
+       * Scope
+       * @enum {string}
+       */
+      scope: 'playback' | 'reading' | 'voice';
+    };
     /** ReviewIn */
     ReviewIn: {
       /** Accept */
@@ -3972,19 +4243,10 @@ export type components = {
       /** Dismiss */
       dismiss?: string[];
     };
-    /** SearchHit */
-    SearchHit: {
-      /** Sectionindex */
-      sectionIndex: number;
-      /** Segmentindex */
-      segmentIndex: number;
-      /** Text */
-      text: string;
-    };
     /** SearchResults */
     SearchResults: {
       /** Hits */
-      hits: components['schemas']['SearchHit'][];
+      hits: components['schemas']['ltts__documents__schemas__SearchHit'][];
       /** Query */
       query: string;
       /** Total */
@@ -5341,6 +5603,38 @@ export interface operations {
       };
     };
   };
+  discover_api_discovery_search_get: {
+    parameters: {
+      query: {
+        limit?: number;
+        q: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DiscoveryResults'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   list_documents_api_documents_get: {
     parameters: {
       query?: never;
@@ -5659,6 +5953,8 @@ export interface operations {
     parameters: {
       query?: {
         offset?: number;
+        q?: string;
+        section?: number | null;
         unassigned?: boolean;
       };
       header?: never;
@@ -5766,6 +6062,41 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['CharacterAssignment'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CharacterOut'][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  set_character_aliases_api_documents__document_id__characters_aliases_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CharacterAliasesUpdate'];
       };
     };
     responses: {
@@ -7214,6 +7545,39 @@ export interface operations {
       };
     };
   };
+  export_history_api_exports_history_get: {
+    parameters: {
+      query?: {
+        limit?: number;
+        offset?: number;
+        q?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ExportHistoryOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   export_queue_api_exports_queue_get: {
     parameters: {
       query?: never;
@@ -8325,6 +8689,123 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['DialogueTags'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  reset_preferences_api_preferences_reset_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ResetPreferences'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Preferences'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  export_dictionary_api_pronunciation_dictionary_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PronunciationDictionary'];
+        };
+      };
+    };
+  };
+  clear_dictionary_api_pronunciation_dictionary_clear_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DictionaryClear'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  import_dictionary_api_pronunciation_dictionary_import_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PronunciationDictionary'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DictionaryImport'];
         };
       };
       /** @description Validation Error */

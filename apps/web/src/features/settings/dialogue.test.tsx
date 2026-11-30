@@ -109,3 +109,24 @@ it('reports settings fetch and validation errors', async () => {
   await user.click(screen.getByRole('button', { name: 'Save dialogue tags' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Enter a literal word.');
 });
+
+it('confirms clearing the shared custom vocabulary and sends an empty list', async () => {
+  const { calls } = mockApi({
+    'GET /api/preferences/dialogue': { tags: ['glints', 'finishes softly'] },
+    'PUT /api/preferences/dialogue': { tags: [] },
+  });
+  renderWithApp(<DialogueSection />, { route: '/?tag=glints' });
+  const user = userEvent.setup();
+  const open = await screen.findByRole('button', { name: 'Clear custom dialogue tags…' });
+  expect(screen.getByRole('searchbox', { name: 'Search dialogue tags' })).toHaveValue('glints');
+  await user.click(open);
+  const dialog = within(screen.getByRole('dialog', { name: 'Clear custom dialogue tags?' }));
+  expect(dialog.getByText(/Remove all custom dialogue tags \(2\)/)).toBeVisible();
+  await user.click(dialog.getByRole('button', { name: 'Cancel' }));
+  expect(calls.some(({ method }) => method === 'PUT')).toBe(false);
+  await user.click(open);
+  await user.click(await screen.findByRole('button', { name: 'Clear custom dialogue tags' }));
+  expect(await screen.findByText('Dialogue tags saved.')).toBeVisible();
+  expect(open).toBeDisabled();
+  expect(calls.find(({ method }) => method === 'PUT')?.body).toBe('{"tags":[]}');
+});

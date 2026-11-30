@@ -26,6 +26,7 @@ from ltts.agent.operations import add_operations
 from ltts.agent.state import AgentState
 from ltts.config import Settings
 from ltts.container import Services, build_services
+from ltts.discovery.router import router as discovery_router
 from ltts.errors import NotFoundError, install_error_handlers
 from ltts.security import SecurityMiddleware
 
@@ -136,7 +137,7 @@ def create_app(
                    voice_sessions_router, exports_router, preferences_router, pronunciation_router,
                    styling_router, details_router, shelf_router, catalog_router, presets_router, integrations_router,
                    speech_api_settings_router, speech_api_router, lan_router, sfx_router,
-                   agent_router, agent_reader_router)  # fmt: skip
+                   agent_router, agent_reader_router, discovery_router)  # fmt: skip
     for router in routers:
         app.include_router(router)
     add_operations(app, _native, routers)

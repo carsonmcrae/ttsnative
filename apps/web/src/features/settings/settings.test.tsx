@@ -42,6 +42,7 @@ function api(overrides: Record<string, unknown> = {}) {
     'GET /api/pronunciations': [],
     'GET /api/integrations/audiobookshelf': { configured: false, hasKey: false },
     'PUT /api/preferences': (_url: URL, init: RequestInit) => JSON.parse(String(init.body)),
+    'POST /api/preferences/reset': preferences,
     ...overrides,
   });
 }
@@ -93,6 +94,7 @@ describe('Reading text', () => {
     await user.click(screen.getByRole('radio', { name: 'Large' }));
     localStorage.setItem('another-setting', 'preserved');
     await user.click(screen.getByRole('button', { name: 'Restore appearance defaults' }));
+    await user.click(screen.getByRole('button', { name: 'Restore appearance' }));
     expect(screen.getByRole('radio', { name: 'System' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'Standard' })).toBeChecked();
     expect(readReadingText()).toEqual(DEFAULT_READING_TEXT);
@@ -185,23 +187,28 @@ describe('Playback preferences', () => {
     });
     const { calls } = api({
       'GET /api/preferences': current,
-      'PUT /api/preferences': () => reset,
+      'POST /api/preferences/reset': () => reset,
     });
     const { user, player } = renderSettings('/settings#playback');
     const button = await screen.findByRole('button', { name: 'Restore playback defaults' });
     const rate = screen.getByLabelText('Playback speed');
     expect(rate).toHaveValue('1.5');
     await user.click(button);
+    await user.click(screen.getByRole('button', { name: 'Restore playback' }));
     expect(rate).toBeDisabled();
-    resolveDefaults(preferences);
+    resolveDefaults({
+      ...preferences,
+      defaultVoiceId: current.defaultVoiceId,
+      autoScroll: current.autoScroll,
+    });
     expect(await screen.findByText('Playback defaults restored.')).toBeInTheDocument();
     expect(rate).toHaveValue('1');
     expect(rate).toBeEnabled();
     expect(
       calls.filter(({ method }) => method !== 'GET').map(({ path, body }) => [path, body]),
-    ).toEqual([['/api/preferences', '{}']]);
+    ).toEqual([['/api/preferences/reset', '{"scope":"playback"}']]);
+    expect(screen.getByLabelText('Follow along while listening')).not.toBeChecked();
     expect(player()?.state).toMatchObject({
-      voiceId: preferences.defaultVoiceId,
       rate: 1,
       pace: 1,
     });
@@ -211,7 +218,7 @@ describe('Playback preferences', () => {
     let reads = 0;
     api({
       'GET /api/preferences': () => (++reads === 1 ? failure() : preferences),
-      'PUT /api/preferences': failure(),
+      'POST /api/preferences/reset': failure(),
     });
     const { user } = renderSettings('/settings#playback');
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -219,6 +226,8 @@ describe('Playback preferences', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     await user.click(await screen.findByRole('button', { name: 'Restore playback defaults' }));
+    await user.click(screen.getByRole('button', { name: 'Restore playback' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The server is restarting.');
   });
 
@@ -451,6 +460,7 @@ it('sets the window’s sentence repetitions and clears them from playback defau
   fireEvent.change(repeat, { target: { value: '6' } });
   expect(repeat).toHaveValue('3');
   await user.click(screen.getByRole('button', { name: 'Restore playback defaults' }));
+  await user.click(screen.getByRole('button', { name: 'Restore playback' }));
   expect(await screen.findByText('Playback defaults restored.')).toBeInTheDocument();
   expect(repeat).toHaveValue('1');
 });

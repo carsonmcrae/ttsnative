@@ -76,7 +76,7 @@ Each version's [release notes](docs/releases/) say exactly what it has.
   playback begins in about a second and long documents never need to be rendered up front.
 - **54 natural voices** (Kokoro-82M) across English (US/UK), Spanish, French, Hindi, Italian, Portuguese,
   Japanese and Mandarin, with quality grades and side-by-side comparison on your own passage.
-  The optional Piper pack adds Kristin and Norman for US English.
+  Star favorites on this device. The optional Piper pack adds Kristin and Norman for US English.
 - **Voice Studio (optional)** — create a voice from a 10–20 second recording or an existing clip, or record a
   guided studio session (lossless, resumable, a foundation passage and about 15 suggested passages with reading
   hints, an early version after about a minute) that the app builds into your most faithful voice, with its own
@@ -86,6 +86,8 @@ Each version's [release notes](docs/releases/) say exactly what it has.
 - **Export** — WAV, MP3, M4B audiobooks with chapters and a cover, or read-along EPUB 3; the whole document or
   selected chapters, one file or one per chapter, with optional sentence-timed subtitles (SRT). Long exports
   pause, resume and survive a restart, and can be sent to your Audiobookshelf server.
+- **Search and help** — use the first-run walkthrough or open Help & Tutorials for local guides.
+  Press **Ctrl+K** (**Cmd+K** on Mac) to search installed voices, document text, bookmarks, settings, and help.
 - **Private by design** — binds to `127.0.0.1`, works offline after setup, and never sends documents or
   recordings anywhere.
 - **Local agent skill** — let an assistant on this computer open a document, request narration with

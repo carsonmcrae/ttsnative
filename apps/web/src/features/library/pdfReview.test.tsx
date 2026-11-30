@@ -196,3 +196,95 @@ describe('reviewing scanned PDF pages', () => {
     expect(calls.some(({ method }) => method === 'POST')).toBe(false);
   });
 });
+
+describe('reviewing more than one page range', () => {
+  it('keeps edited pages separate, rejects overlap, and saves all selected ranges together', async () => {
+    const middle = {
+      ...DRAFT,
+      pages: [...DRAFT.pages, { page: 3, text: 'The third page.' }],
+    };
+    const first = {
+      ...DRAFT,
+      id: 'c'.repeat(32),
+      pages: [{ page: 1, text: 'The first page.' }],
+    };
+    let previews = 0;
+    const { user, dialog, calls } = await review({
+      'POST /api/documents/ocr-preview': () => (previews++ === 0 ? middle : first),
+    });
+    await user.upload(dialog.getByLabelText('PDF file'), pdf());
+    await user.click(dialog.getByRole('button', { name: 'Preview pages' }));
+    const pageTwo = await dialog.findByRole('textbox', { name: 'Page 2 text' });
+    await user.clear(pageTwo);
+    await user.type(pageTwo, 'My corrected page two.');
+
+    await user.click(dialog.getByRole('button', { name: 'Add another range' }));
+    expect(dialog.getByLabelText('PDF file')).toBeDisabled();
+    expect(dialog.getByLabelText('First page')).toHaveValue(1);
+    const last = dialog.getByLabelText('Last page (optional)');
+    expect(last).toHaveValue(1);
+    await user.clear(last);
+    await user.type(last, '2');
+    await user.click(dialog.getByRole('button', { name: 'Preview pages' }));
+    expect(dialog.getByRole('alert')).toHaveTextContent('overlap a reviewed range');
+    expect(previews).toBe(1);
+
+    await user.click(dialog.getByRole('button', { name: 'Back to reviewed pages' }));
+    expect(dialog.getByRole('textbox', { name: 'Page 2 text' })).toHaveValue(
+      'My corrected page two.',
+    );
+    await user.click(dialog.getByRole('button', { name: 'Add another range' }));
+    await user.click(dialog.getByRole('button', { name: 'Preview pages' }));
+    const pageOne = await dialog.findByRole('textbox', { name: 'Page 1 text' });
+    expect(pageOne).toHaveValue('The first page.');
+    await user.clear(pageOne);
+    await user.type(pageOne, 'My corrected page one.');
+    const range = dialog.getByLabelText('Reviewed range');
+    expect(dialog.getByRole('option', { name: 'Pages 2–3' })).toBeVisible();
+    expect(dialog.getByRole('option', { name: 'Page 1' })).toBeVisible();
+    await user.selectOptions(range, middle.id);
+    expect(dialog.getByRole('textbox', { name: 'Page 2 text' })).toHaveValue(
+      'My corrected page two.',
+    );
+    await user.click(dialog.getByRole('button', { name: 'Add to library' }));
+    await waitFor(() =>
+      expect(calls.find(({ path }) => path === COMMIT)?.body).toBe(
+        JSON.stringify({
+          previewId: middle.id,
+          pages: ['My corrected page two.', 'The third page.'],
+          additionalRanges: [{ previewId: first.id, pages: ['My corrected page one.'] }],
+        }),
+      ),
+    );
+  });
+
+  it('starts the next page after complete ranges and retains overlapping page edits on replacement', async () => {
+    const initial = { ...DRAFT, pages: [{ page: 1, text: 'Text to correct.' }] };
+    const replacement = {
+      ...DRAFT,
+      id: 'd'.repeat(32),
+      pages: [
+        { page: 1, text: 'Tesseract output again.' },
+        { page: 2, text: 'New page.' },
+      ],
+    };
+    let previews = 0;
+    const { user, dialog } = await review({
+      'POST /api/documents/ocr-preview': () => (previews++ === 0 ? initial : replacement),
+    });
+    await user.upload(dialog.getByLabelText('PDF file'), pdf());
+    await user.click(dialog.getByRole('button', { name: 'Preview pages' }));
+    const edit = await dialog.findByRole('textbox', { name: 'Page 1 text' });
+    await user.clear(edit);
+    await user.type(edit, 'Better wording.');
+    await user.click(dialog.getByRole('button', { name: 'Add another range' }));
+    expect(dialog.getByLabelText('First page')).toHaveValue(2);
+    expect(dialog.getByLabelText('Last page (optional)')).toHaveValue(null);
+    await user.click(dialog.getByRole('button', { name: 'Back to reviewed pages' }));
+    await user.click(dialog.getByRole('button', { name: 'Change page range' }));
+    await user.click(dialog.getByRole('button', { name: 'Preview pages' }));
+    expect(await dialog.findByRole('textbox', { name: 'Page 2 text' })).toHaveValue('New page.');
+    expect(dialog.getByRole('textbox', { name: 'Page 1 text' })).toHaveValue('Better wording.');
+    expect(dialog.queryByLabelText('Reviewed range')).not.toBeInTheDocument();
+  });
+});

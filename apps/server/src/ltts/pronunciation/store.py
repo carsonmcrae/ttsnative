@@ -21,6 +21,7 @@ import sqlite3
 import threading
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
+from typing import Annotated, Literal
 
 from pydantic import ConfigDict, Field, field_validator
 
@@ -53,20 +54,43 @@ def tidy(value: str) -> str:
     return tidied
 
 
-class PronunciationIn(ApiModel):
+class PronunciationRule(ApiModel):
     model_config = ConfigDict(extra="forbid")
 
     word: str = Field(min_length=1, max_length=MAX_WORD_CHARS)
     say_as: str = Field(min_length=1, max_length=MAX_SAY_AS_CHARS)
     match_case: bool = False
-    # The one document the rule is for; None (or, when changing a rule, leaving it out keeps its scope)
-    # is every document.
-    document_id: str | None = Field(default=None, pattern=DOCUMENT_ID)
 
     @field_validator("word", "say_as")
     @classmethod
     def _tidy(cls, value: str) -> str:
         return tidy(value)
+
+
+class PronunciationIn(PronunciationRule):
+    # On update, omitting the document keeps the existing scope.
+    document_id: str | None = Field(default=None, pattern=DOCUMENT_ID)
+
+
+class PronunciationDictionary(ApiModel):
+    """Portable rules for all documents. No document metadata, IDs, or timestamps."""
+
+    model_config = ConfigDict(extra="forbid")
+    format: Literal["ttsnative-pronunciation-dictionary"]
+    version: Literal[1]
+    rules: list[PronunciationRule] = Field(max_length=MAX_RULES)
+
+
+class DictionaryImport(ApiModel):
+    added: int
+    skipped: int
+
+
+class DictionaryClear(ApiModel):
+    """Refuse a destructive request based on an old snapshot of the library rules."""
+
+    model_config = ConfigDict(extra="forbid")
+    expected_rule_ids: list[Annotated[str, Field(pattern=DOCUMENT_ID)]] = Field(max_length=MAX_RULES)
 
 
 class PronunciationOut(PronunciationIn):
@@ -85,6 +109,12 @@ def _rule(row: sqlite3.Row) -> PronunciationOut:
         created_at=row["created_at"],
         document_title=row["title"],
     )
+
+
+def _same_word(word: str, exact: bool, proposed: PronunciationRule) -> bool:
+    if exact and proposed.match_case:
+        return word == proposed.word
+    return word.casefold() == proposed.word.casefold()
 
 
 def _syllable(piece: str) -> str:
@@ -152,32 +182,30 @@ class PronunciationStore:
             rows = conn.execute(_LIST).fetchall()
         return [_rule(row) for row in rows]
 
-    def get(self, rule_id: str) -> PronunciationOut:
-        with self._db.connect() as conn:
-            row = conn.execute(_ONE, (rule_id,)).fetchone()
+    @staticmethod
+    def _get(conn: sqlite3.Connection, rule_id: str) -> PronunciationOut:
+        row = conn.execute(_ONE, (rule_id,)).fetchone()
         if row is None:
             raise NotFoundError("That pronunciation no longer exists.", code="pronunciation_not_found")
         return _rule(row)
 
     def create(self, rule: PronunciationIn) -> PronunciationOut:
-        rule_id = new_id()
         with self._db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
             self._ensure_room(conn, rule.document_id)
             self._ensure_unique(conn, rule, None)
-            conn.execute(
-                "INSERT INTO pronunciations (id, word, say_as, match_case, document_id, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
-                (rule_id, rule.word, rule.say_as, int(rule.match_case), rule.document_id, utc_now()),
-            )
+            rule_id = self._insert(conn, rule, rule.document_id)
+            saved = self._get(conn, rule_id)
         self._changed()
-        return self.get(rule_id)
+        return saved
 
     def update(self, rule_id: str, rule: PronunciationIn) -> PronunciationOut:
         """Change a rule; it moves to another document or to the library only when ``document_id`` is sent."""
-        current = self.get(rule_id)
-        if "document_id" not in rule.model_fields_set:
-            rule = rule.model_copy(update={"document_id": current.document_id})
         with self._db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            current = self._get(conn, rule_id)
+            if "document_id" not in rule.model_fields_set:
+                rule = rule.model_copy(update={"document_id": current.document_id})
             if rule.document_id != current.document_id:
                 self._ensure_room(conn, rule.document_id)
             self._ensure_unique(conn, rule, rule_id)
@@ -185,13 +213,65 @@ class PronunciationStore:
                 "UPDATE pronunciations SET word = ?, say_as = ?, match_case = ?, document_id = ? WHERE id = ?",
                 (rule.word, rule.say_as, int(rule.match_case), rule.document_id, rule_id),
             )
+            saved = self._get(conn, rule_id)
         self._changed()
-        return self.get(rule_id)
+        return saved
 
     def delete(self, rule_id: str) -> None:
-        self.get(rule_id)
         with self._db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            self._get(conn, rule_id)
             conn.execute("DELETE FROM pronunciations WHERE id = ?", (rule_id,))
+        self._changed()
+
+    @staticmethod
+    def _insert(conn: sqlite3.Connection, rule: PronunciationRule, document_id: str | None) -> str:
+        rule_id = new_id()
+        conn.execute(
+            "INSERT INTO pronunciations (id, word, say_as, match_case, document_id, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (rule_id, rule.word, rule.say_as, int(rule.match_case), document_id, utc_now()),
+        )
+        return rule_id
+
+    def export_dictionary(self) -> PronunciationDictionary:
+        with self._db.connect() as conn:
+            library = conn.execute(_SCOPE + " ORDER BY p.word COLLATE NOCASE, p.word", (None,)).fetchall()
+        rules = [
+            PronunciationRule(word=row["word"], say_as=row["say_as"], match_case=bool(row["match_case"]))
+            for row in library
+        ]
+        return PronunciationDictionary(format="ttsnative-pronunciation-dictionary", version=1, rules=rules)
+
+    def import_dictionary(self, body: PronunciationDictionary) -> DictionaryImport:
+        """Add only rules that do not overlap an existing or earlier imported rule."""
+        with self._db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            known = [(row["word"], bool(row["match_case"])) for row in conn.execute(_SCOPE, (None,))]
+            pending: list[PronunciationRule] = []
+            for rule in body.rules:
+                if any(_same_word(word, exact, rule) for word, exact in known):
+                    continue
+                known.append((rule.word, rule.match_case))
+                pending.append(rule)
+            if pending:
+                self._ensure_capacity(len(known), None)
+                for rule in pending:
+                    self._insert(conn, rule, None)
+        if pending:
+            self._changed()
+        return DictionaryImport(added=len(pending), skipped=len(body.rules) - len(pending))
+
+    def clear_dictionary(self, body: DictionaryClear) -> None:
+        with self._db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            current = {row["id"] for row in conn.execute(_SCOPE, (None,))}
+            if set(body.expected_rule_ids) != current:
+                raise ConflictError(
+                    "The dictionary changed. Review the library-wide rules and confirm again.",
+                    code="pronunciation_dictionary_changed",
+                )
+            conn.execute("DELETE FROM pronunciations WHERE document_id IS NULL")
         self._changed()
 
     def apply(self, text: str, document_id: str | None = None) -> str:
@@ -222,7 +302,11 @@ class PronunciationStore:
         if document_id and conn.execute("SELECT 1 FROM documents WHERE id = ?", (document_id,)).fetchone() is None:
             raise NotFoundError("That document no longer exists.", code="document_not_found")
         count = conn.execute("SELECT COUNT(*) FROM pronunciations WHERE document_id IS ?", (document_id,)).fetchone()[0]
-        if count >= MAX_RULES:
+        PronunciationStore._ensure_capacity(count + 1, document_id)
+
+    @staticmethod
+    def _ensure_capacity(count: int, document_id: str | None) -> None:
+        if count > MAX_RULES:
             where = "This document's list" if document_id else "The dictionary"
             raise ConflictError(f"{where} is full ({MAX_RULES} words).", code="pronunciation_limit")
 
@@ -232,11 +316,6 @@ class PronunciationStore:
             "SELECT id, word, match_case FROM pronunciations WHERE document_id IS ?", (rule.document_id,)
         ).fetchall()
         for row in rows:
-            same = (
-                row["word"] == rule.word
-                if rule.match_case and row["match_case"]
-                else (row["word"].casefold() == rule.word.casefold())
-            )
-            if same and row["id"] != rule_id:
+            if _same_word(row["word"], bool(row["match_case"]), rule) and row["id"] != rule_id:
                 where = "this document's pronunciations" if rule.document_id else "the dictionary"
                 raise ConflictError(f"“{rule.word}” is already in {where}.", code="pronunciation_exists")

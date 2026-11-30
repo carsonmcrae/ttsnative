@@ -31,10 +31,11 @@ change it.
 
 ## Exporting several documents
 
-On the **Library** page, choose **Select**, check up to five documents in the current view, then
+On the **Library** page, choose **Select**, check up to ten documents in the current view, then
 choose **Export audio…**. This works in the main library, folders, collections and filtered views.
-Pick **MP3** or **M4B audiobook** to make one file per whole document. The batch uses your saved
-default reading voice and speaking pace, and keeps each document's character voices and settings.
+Pick **MP3** or **M4B audiobook** to make one file per document. Expand a book's options to choose
+its narration voice, format, pace, or chapter range. Without an override, each book uses its saved
+reading voice if available, otherwise the default voice. Character voices and settings stay with the document.
 M4B exports keep the chapter markers and saved audiobook details and cover.
 
 The batch shows which requests were added and which the server refused. Existing queue and disk
@@ -60,14 +61,16 @@ priority than live playback, so you can keep listening while one runs.
 - **Cancel export** (it asks first) stops and discards the sentences made so far. Everything it made is
   removed as soon as it stops.
 
-The **Exports** page (in the navigation) lists every export: the ones ready to resume first, then those
-in progress, then earlier ones, with **Download**, **Send to Audiobookshelf** and **Delete file**.
+The **Exports** page keeps current jobs visible and lists past jobs below. Search by title, file
+name, format, or status. Use **Previous** and **Next** for older results. **Resume** appears on
+paused, interrupted, or failed exports. Finished files have **Download** and may also offer
+**Send to Audiobookshelf** or **Delete file**.
 
 ## One at a time, and a short queue
 
 One export is made at a time. Start more and they wait their turn, in order: their card says
 **Waiting**, its place in line (**Next in line**, **2nd in line**) and how many exports are ahead.
-Up to four can wait. With one being made and four waiting, the queue is full: a new export, or a
+Up to nine can wait. With one being made and nine waiting, the queue is full: a new export, or a
 **Resume**, is refused with a note saying so, and the Exports page explains why. To make room, wait
 for one to finish, or pause or cancel one (a waiting export stops at once). These limits are the same
 for everyone using the app, this computer and paired phones and tablets alike.

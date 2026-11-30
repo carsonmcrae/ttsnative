@@ -24,6 +24,7 @@ import { Button, IconButton } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Feedback';
 import { Field, Input, Select } from '@/components/ui/Field';
 import { onThisComputer } from '@/features/lan/LanIndicator';
+import { CharacterAliasEditor } from './CharacterAliasEditor';
 import { voiceLabel } from './StyleSentencesDialog';
 
 /** "Nicole · 12 lines", or just the name of a character with no lines found. */
@@ -34,7 +35,8 @@ function characterLabel({ name, lines }: Readonly<{ name: string; lines: number 
 export function CharacterCast({
   documentId,
   onChanged,
-}: Readonly<{ documentId: string; onChanged: () => void }>) {
+  character,
+}: Readonly<{ documentId: string; onChanged: () => void; character?: string | null }>) {
   const characters = useCharacters(documentId);
   const voices = useVoices();
   const assign = useAssignCharacter(documentId);
@@ -47,6 +49,7 @@ export function CharacterCast({
   const [presetName, setPresetName] = useState('');
   const available = (voices.data ?? []).filter((voice) => voice.available);
   const list = Array.isArray(characters.data) ? characters.data : [];
+  const highlighted = list.find(({ name }) => name === character);
   const saved = Array.isArray(presets.data) ? presets.data : [];
   const give = (name: string, voiceId: string | null) =>
     assign.mutate({ name, voiceId }, { onSuccess: onChanged });
@@ -61,28 +64,35 @@ export function CharacterCast({
         </p>
       ) : (
         <ul className="flex flex-col gap-3">
-          {list.map((character) => (
-            <li key={character.name} className="flex flex-col gap-1">
-              <Field label={characterLabel(character)} hint={character.sample ?? undefined}>
-                {({ id, describedBy }) => (
-                  <Select
-                    id={id}
-                    aria-describedby={describedBy}
-                    value={character.voiceId ?? ''}
-                    disabled={assign.isPending}
-                    onChange={(event) => give(character.name, event.target.value || null)}
-                  >
-                    <option value="">The dialogue voice</option>
-                    {available.map((voice) => (
-                      <option key={voice.id} value={voice.id}>
-                        {voiceLabel(voice)}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-            </li>
-          ))}
+          {(highlighted ? [highlighted, ...list.filter((item) => item !== highlighted)] : list).map(
+            (character) => (
+              <li key={character.name} className="flex flex-col gap-1">
+                <Field label={characterLabel(character)} hint={character.sample ?? undefined}>
+                  {({ id, describedBy }) => (
+                    <Select
+                      id={id}
+                      aria-describedby={describedBy}
+                      value={character.voiceId ?? ''}
+                      disabled={assign.isPending}
+                      onChange={(event) => give(character.name, event.target.value || null)}
+                    >
+                      <option value="">The dialogue voice</option>
+                      {available.map((voice) => (
+                        <option key={voice.id} value={voice.id}>
+                          {voiceLabel(voice)}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+                <CharacterAliasEditor
+                  character={character}
+                  documentId={documentId}
+                  onChanged={onChanged}
+                />
+              </li>
+            ),
+          )}
         </ul>
       )}
       <form

@@ -149,6 +149,7 @@ interface DocumentTextProps {
   /** Descriptions of the sentences that carry a sound effect, by segment index. */
   effects?: ReadonlyMap<number, string> | undefined;
   autoScroll: boolean;
+  requestedSentence?: number | null;
   onSelect: (index: number) => void;
 }
 
@@ -161,6 +162,7 @@ export function DocumentText({
   skipped,
   effects,
   autoScroll,
+  requestedSentence,
   onSelect,
 }: Readonly<DocumentTextProps>) {
   const blocks = useMemo(() => toBlocks(segments), [segments]);
@@ -196,6 +198,14 @@ export function DocumentText({
       element.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
     }
   }, [activeIndex, autoScroll]);
+
+  useEffect(() => {
+    if (requestedSentence === undefined || requestedSentence === null) return;
+    const target = container.current?.querySelector<HTMLElement>(
+      '[data-index="' + requestedSentence + '"]',
+    );
+    target?.scrollIntoView?.({ block: 'center' });
+  }, [requestedSentence, segments]);
 
   // The text is one tab stop: the sentence being spoken, or the first one in this section.
   const tabStop = segments.some((segment) => segment.index === activeIndex)

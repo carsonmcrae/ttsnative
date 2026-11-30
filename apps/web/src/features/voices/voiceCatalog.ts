@@ -2,10 +2,11 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Filter and order the Voice Library using its published metadata.
- * Scope: Voice grades, engine labels, filter defaults and catalog sorting.
+ * Scope: Voice grades, engine labels, device-local favorites, filter defaults and catalog sorting.
  * Does NOT belong: Voice synthesis or grading voices in TTSNative.
  */
 import type { VoiceInfo } from '@/api/types';
+import { readDeviceSetting, saveDeviceSetting } from '@/lib/deviceSettings';
 
 const GRADE_ORDER = [...'ABCDEF'].flatMap((letter) => ['+', '', '-'].map((sign) => letter + sign));
 const ENGINE_LABELS = new Map([
@@ -13,6 +14,20 @@ const ENGINE_LABELS = new Map([
   ['chatterbox', 'Chatterbox'],
   ['piper', 'Piper'],
 ]);
+
+const FAVORITES_KEY = 'ltts.voiceFavorites';
+const EMPTY_FAVORITES: ReadonlySet<string> = new Set();
+
+export function readVoiceFavorites(): Set<string> {
+  const saved = readDeviceSetting(FAVORITES_KEY);
+  return new Set(
+    Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : [],
+  );
+}
+
+export function saveVoiceFavorites(favorites: ReadonlySet<string>): void {
+  saveDeviceSetting(FAVORITES_KEY, [...favorites]);
+}
 
 export interface VoiceFilters {
   query: string;
@@ -22,6 +37,7 @@ export interface VoiceFilters {
   engine: string;
   grade: string;
   availability: string;
+  favorites: string;
 }
 
 export type VoiceSort = 'catalog' | 'grade' | 'name';
@@ -34,6 +50,7 @@ export const DEFAULT_VOICE_FILTERS: VoiceFilters = {
   engine: 'all',
   grade: 'all',
   availability: 'all',
+  favorites: 'all',
 };
 
 export function voiceEngineLabel(engine: string): string {
@@ -66,9 +83,15 @@ function matchesSearch(voice: VoiceInfo, needle: string): boolean {
   );
 }
 
-export function filterVoices(voices: readonly VoiceInfo[], filters: VoiceFilters): VoiceInfo[] {
+export function filterVoices(
+  voices: readonly VoiceInfo[],
+  filters: VoiceFilters,
+  favorites = EMPTY_FAVORITES,
+): VoiceInfo[] {
   const needle = filters.query.trim().toLowerCase();
-  return voices.filter(
+  const candidates =
+    filters.favorites === 'all' ? voices : voices.filter((voice) => favorites.has(voice.id));
+  return candidates.filter(
     (voice) =>
       matchesSearch(voice, needle) &&
       (filters.language === 'all' || voice.language === filters.language) &&

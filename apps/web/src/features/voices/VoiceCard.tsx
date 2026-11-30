@@ -8,9 +8,9 @@
  *   and "use for reading" (sets the default voice).
  * Does NOT belong: Filtering or the preview audio itself (useVoicePreview).
  */
-import { Check, Loader2, Play, Square } from 'lucide-react';
+import { Check, Loader2, Play, Square, Star } from 'lucide-react';
 import type { VoiceInfo } from '@/api/types';
-import { Button } from '@/components/ui/Button';
+import { Button, IconButton } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Feedback';
 import { cn } from '@/lib/cn';
 import { voiceEngineLabel, voiceGrade, voiceSource } from './voiceCatalog';
@@ -21,11 +21,13 @@ const SOURCE_LABELS = { 'built-in': 'Built-in', custom: 'Custom', optional: 'Opt
 interface VoiceCardProps {
   voice: VoiceInfo;
   isDefault: boolean;
+  isFavorite: boolean;
   previewStatus: 'idle' | 'loading' | 'playing';
   previewError?: string | undefined;
   onPreview: () => void;
   onStop: () => void;
   onUse: () => void;
+  onFavorite: () => void;
 }
 
 function PreviewButton({
@@ -102,11 +104,13 @@ function VoiceCredit({ voice }: Readonly<{ voice: VoiceInfo }>) {
 export function VoiceCard({
   voice,
   isDefault,
+  isFavorite,
   previewStatus,
   previewError,
   onPreview,
   onStop,
   onUse,
+  onFavorite,
 }: Readonly<VoiceCardProps>) {
   const initials = voice.name.slice(0, 2).toUpperCase();
   const source = voiceSource(voice);
@@ -176,6 +180,15 @@ export function VoiceCard({
         >
           {isDefault ? 'Reading voice' : 'Use for reading'}
         </Button>
+        <IconButton
+          size="sm"
+          label={'Favorite ' + voice.name}
+          icon={<Star size={16} fill={isFavorite ? 'currentColor' : 'none'} aria-hidden="true" />}
+          active={isFavorite}
+          aria-pressed={isFavorite}
+          onClick={onFavorite}
+          className="ml-auto max-sm:size-11"
+        />
       </div>
     </li>
   );

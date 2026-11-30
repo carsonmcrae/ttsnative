@@ -90,6 +90,22 @@ def _read(executable: Path, image: bytes, language: str, timeout: float) -> list
     return [line for raw in result.stdout.decode("utf-8", errors="replace").splitlines() if (line := clean_inline(raw))]
 
 
+def _budget_expired() -> DocumentExtractionError:
+    return DocumentExtractionError(
+        "Reading scanned pages took too long. Try a PDF with fewer scanned pages.", code="ocr_timeout"
+    )
+
+
+def _recognize_page(executable: Path, pdf: pdfium.PdfDocument, index: int, language: str, stop_at: float) -> list[str]:
+    if stop_at <= time.monotonic():
+        raise _budget_expired()
+    image = _image(pdf, index)
+    remaining = stop_at - time.monotonic()
+    if remaining <= 0:
+        raise _budget_expired()
+    return _read(executable, image, language, min(remaining, _PAGE_SECONDS))
+
+
 def read_scanned_pages(
     executable: Path,
     pdf: pdfium.PdfDocument,
@@ -97,6 +113,7 @@ def read_scanned_pages(
     *,
     text_limit: int,
     deadline: float | None,
+    failures: dict[int, DocumentExtractionError] | None = None,
 ) -> dict[int, list[str]]:
     if len(indices) > MAX_OCR_PAGES:
         raise DocumentExtractionError(
@@ -114,14 +131,15 @@ def read_scanned_pages(
     pages: dict[int, list[str]] = {}
     total = 0
     for index in indices:
-        image = _image(pdf, index)
-        remaining = stop_at - time.monotonic()
-        if remaining <= 0:
-            raise DocumentExtractionError(
-                "Reading scanned pages took too long. Try a PDF with fewer scanned pages.",
-                code="ocr_timeout",
-            )
-        lines = _read(executable, image, language, min(remaining, _PAGE_SECONDS))
+        try:
+            lines = _recognize_page(executable, pdf, index, language, stop_at)
+        except DocumentExtractionError as exc:
+            if failures is None:
+                raise
+            failures[index] = exc
+            if stop_at <= time.monotonic():
+                break
+            continue
         total += sum(map(len, lines))
         if total > text_limit:
             raise DocumentExtractionError("This PDF contains more text than the configured limit.", code="text_limit")

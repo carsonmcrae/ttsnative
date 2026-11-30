@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Review and correct the text from selected scanned PDF pages before adding it to the library.
- * Scope: Select a PDF and page range, request local extraction, edit the recognized text and save it.
+ * Scope: Preview small ranges from the same PDF, retain edits, and save them together.
  * Does NOT belong: OCR execution, storage, or the ordinary upload path.
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -14,12 +14,17 @@ import type { DocumentDetail, PdfPreview, PdfPreviewCommit } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
-import { Field, Input, Textarea } from '@/components/ui/Field';
+import { Field, Input, Select, Textarea } from '@/components/ui/Field';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { pluralize } from '@/lib/format';
 import { precheck } from './UploadArea';
 
 const MAX_PREVIEW_PAGES = 20;
+const MAX_PREVIEW_RANGES = 32;
+
+interface ReviewedDraft extends PdfPreview {
+  selection: { first: string; last: string };
+}
 
 interface PreviewInput {
   file: File;
@@ -27,14 +32,173 @@ interface PreviewInput {
   lastPage?: number;
 }
 
-function rangeProblem(first: number, last: number | undefined): string | null {
+function rangeProblem(first: number, last: number | undefined, others: readonly PdfPreview[]) {
   if (!Number.isSafeInteger(first) || first < 1) return 'Enter a whole page number, starting at 1.';
-  if (last === undefined) return null;
-  if (!Number.isSafeInteger(last) || last < first)
+  if (last !== undefined && (!Number.isSafeInteger(last) || last < first))
     return 'The last page must be at or after the first page.';
-  if (last - first >= MAX_PREVIEW_PAGES)
+  if (last !== undefined && last - first >= MAX_PREVIEW_PAGES)
     return `Choose at most ${MAX_PREVIEW_PAGES} pages at a time.`;
-  return null;
+  const end = last ?? first + MAX_PREVIEW_PAGES - 1;
+  const overlap = others
+    .flatMap((range) => range.pages)
+    .some(({ page }) => page >= first && page <= end);
+  return overlap
+    ? 'These pages overlap a reviewed range. Choose pages you haven’t reviewed yet.'
+    : null;
+}
+
+function serializeRange(range: PdfPreview) {
+  return { previewId: range.id, pages: range.pages.map(({ text }) => text) };
+}
+
+function roomForAnotherRange(pdfPages: number, reviewed: number, rangeCount: number) {
+  return reviewed < pdfPages && rangeCount < MAX_PREVIEW_RANGES;
+}
+
+function nextRange(ranges: readonly PdfPreview[]) {
+  const seen = new Set(ranges.flatMap((range) => range.pages.map(({ page }) => page)));
+  let first = 1;
+  while (seen.has(first)) first++;
+  let last = first;
+  while (last + 1 < first + MAX_PREVIEW_PAGES && !seen.has(last + 1)) last++;
+  return { first: String(first), last: last === first + MAX_PREVIEW_PAGES - 1 ? '' : String(last) };
+}
+
+function rangeLabel({ pages }: PdfPreview) {
+  const numbers = pages.map(({ page }) => page);
+  const start = Math.min(...numbers);
+  const end = Math.max(...numbers);
+  return start === end ? `Page ${start}` : `Pages ${start}–${end}`;
+}
+
+function ReviewedPages({
+  draft,
+  ranges,
+  pageTotal,
+  pending,
+  choose,
+  edit,
+}: Readonly<{
+  draft: PdfPreview;
+  ranges: readonly PdfPreview[];
+  pageTotal: number;
+  pending: boolean;
+  choose: (id: string) => void;
+  edit: (id: string, pageNumber: number, text: string) => void;
+}>) {
+  return (
+    <>
+      <StatusRegion className="text-sm text-muted">
+        The PDF has {pluralize(draft.pageCount, 'page')}. Reviewing {pluralize(pageTotal, 'page')}.
+        You can save reviewed ranges together.
+      </StatusRegion>
+      {ranges.length > 1 ? (
+        <Field label="Reviewed range">
+          {({ id }) => (
+            <Select
+              id={id}
+              value={draft.id}
+              disabled={pending}
+              onChange={(event) => choose(event.target.value)}
+            >
+              {ranges.map((range) => (
+                <option key={range.id} value={range.id}>
+                  {rangeLabel(range)}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+      ) : null}
+      {draft.warnings.map((warning) => (
+        <Banner key={warning} tone="warning">
+          {warning}
+        </Banner>
+      ))}
+      {draft.pages.map(({ page, text }) => (
+        <Field key={page} label={`Page ${page} text`}>
+          {({ id }) => (
+            <Textarea
+              id={id}
+              className="min-h-32 font-serif"
+              value={text}
+              disabled={pending}
+              onChange={(event) => edit(draft.id, page, event.target.value)}
+            />
+          )}
+        </Field>
+      ))}
+    </>
+  );
+}
+
+function RangeInputs({
+  selecting,
+  pending,
+  keepFile,
+  file,
+  first,
+  last,
+  setSource,
+  setFirst,
+  setLast,
+}: Readonly<{
+  selecting: boolean;
+  pending: boolean;
+  keepFile: boolean;
+  file: File | null;
+  first: string;
+  last: string;
+  setSource: (source: File | null) => void;
+  setFirst: (page: string) => void;
+  setLast: (page: string) => void;
+}>) {
+  return (
+    <fieldset hidden={!selecting} disabled={pending} className="min-w-0 space-y-4">
+      <Field label="PDF file" hint={file?.name}>
+        {({ id, describedBy }) => (
+          <Input
+            id={id}
+            type="file"
+            accept=".pdf,application/pdf"
+            disabled={keepFile}
+            aria-describedby={describedBy}
+            onChange={(event) => setSource(event.target.files?.[0] ?? null)}
+          />
+        )}
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="First page">
+          {({ id }) => (
+            <Input
+              id={id}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              value={first}
+              onChange={(event) => setFirst(event.target.value)}
+            />
+          )}
+        </Field>
+        <Field
+          label="Last page (optional)"
+          hint={`Leave blank to review up to ${MAX_PREVIEW_PAGES} pages from the first page.`}
+        >
+          {({ id, describedBy }) => (
+            <Input
+              id={id}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              aria-describedby={describedBy}
+              value={last}
+              onChange={(event) => setLast(event.target.value)}
+            />
+          )}
+        </Field>
+      </div>
+    </fieldset>
+  );
 }
 
 export function PdfReviewDialog({ close }: Readonly<{ close: () => void }>) {
@@ -44,8 +208,18 @@ export function PdfReviewDialog({ close }: Readonly<{ close: () => void }>) {
   const [file, setFile] = useState<File | null>(null);
   const [first, setFirst] = useState('1');
   const [last, setLast] = useState('');
-  const [draft, setDraft] = useState<PdfPreview | null>(null);
+  const [ranges, setRanges] = useState<ReviewedDraft[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [selecting, setSelecting] = useState(true);
+  const [replacementId, setReplacementId] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+
+  const active = ranges.find((range) => range.id === activeId);
+  const draft = selecting ? undefined : active;
+  const pageTotal = ranges.reduce((total, range) => total + range.pages.length, 0);
+  const addFrom =
+    draft && roomForAnotherRange(draft.pageCount, pageTotal, ranges.length) ? draft : null;
+  const hasText = ranges.some((range) => range.pages.some(({ text }) => text.trim()));
   const preview = useMutation({
     mutationFn: ({ file: source, firstPage, lastPage }: PreviewInput) =>
       api<PdfPreview>('/api/documents/ocr-preview', {
@@ -55,46 +229,78 @@ export function PdfReviewDialog({ close }: Readonly<{ close: () => void }>) {
       }),
   });
   const commit = useMutation({
-    mutationFn: (source: PdfPreview) =>
-      api<DocumentDetail>('/api/documents/ocr-preview/commit', {
-        method: 'POST',
-        json: {
-          previewId: source.id,
-          pages: source.pages.map((page) => page.text),
-        } satisfies PdfPreviewCommit,
-      }),
+    mutationFn: (body: PdfPreviewCommit) =>
+      api<DocumentDetail>('/api/documents/ocr-preview/commit', { method: 'POST', json: body }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.documents }),
   });
   const local = onThisComputer();
 
+  const save = (source: PdfPreview) => {
+    const primary = serializeRange(source);
+    const additionalRanges = ranges.filter(({ id }) => id !== source.id).map(serializeRange);
+    commit.mutate(additionalRanges.length ? { ...primary, additionalRanges } : primary, {
+      onSuccess: (doc) => void navigate(`/read/${doc.id}`),
+    });
+  };
+
+  const acceptPreview = (result: PdfPreview) => {
+    const replacing = ranges.find(({ id }) => id === replacementId);
+    const kept = new Map(replacing?.pages.map(({ page, text }) => [page, text]));
+    const reviewed: ReviewedDraft = {
+      ...result,
+      selection: { first, last },
+      pages: result.pages.map((page) => ({ ...page, text: kept.get(page.page) ?? page.text })),
+    };
+    setRanges([...ranges.filter(({ id }) => id !== replacementId), reviewed]);
+    setActiveId(reviewed.id);
+    setSelecting(false);
+    setReplacementId(null);
+  };
+
   const submit = () => {
     if (draft) {
-      commit.mutate(draft, { onSuccess: (doc) => void navigate(`/read/${doc.id}`) });
+      save(draft);
       return;
     }
     if (!file) return;
     const firstPage = Number(first);
     const lastPage = last ? Number(last) : undefined;
+    const others = ranges.filter(({ id }) => id !== replacementId);
     const error = file.name.toLowerCase().endsWith('.pdf')
-      ? (precheck(file) ?? rangeProblem(firstPage, lastPage))
+      ? (precheck(file) ?? rangeProblem(firstPage, lastPage, others))
       : 'Choose a PDF.';
     setProblem(error);
     if (!error)
       preview.mutate(
         { file, firstPage, ...(lastPage === undefined ? {} : { lastPage }) },
-        { onSuccess: setDraft },
+        { onSuccess: acceptPreview },
       );
   };
 
-  const back = () => {
-    setDraft(null);
+  const pickRange = (source: ReviewedDraft, replace: boolean) => {
+    setSelecting(true);
+    setReplacementId(replace ? source.id : null);
+    setProblem(null);
+    preview.reset();
     commit.reset();
+    const next = replace ? source.selection : nextRange(ranges);
+    setFirst(next.first);
+    setLast(next.last);
   };
 
-  const editPage = (source: PdfPreview, index: number, text: string) => {
-    const pages = source.pages.map((page, i) => (i === index ? { ...page, text } : page));
-    setDraft({ ...source, pages });
-  };
+  const editPage = (id: string, pageNumber: number, text: string) =>
+    setRanges((current) =>
+      current.map((range) =>
+        range.id === id
+          ? {
+              ...range,
+              pages: range.pages.map((page) =>
+                page.page === pageNumber ? { ...page, text } : page,
+              ),
+            }
+          : range,
+      ),
+    );
 
   return (
     <Dialog
@@ -111,8 +317,26 @@ export function PdfReviewDialog({ close }: Readonly<{ close: () => void }>) {
         <>
           <Button onClick={close}>{local ? 'Cancel' : 'Close'}</Button>
           {draft ? (
-            <Button onClick={back} disabled={commit.isPending}>
+            <Button onClick={() => pickRange(draft, true)} disabled={commit.isPending}>
               Change page range
+            </Button>
+          ) : null}
+          {addFrom ? (
+            <Button onClick={() => pickRange(addFrom, false)} disabled={commit.isPending}>
+              Add another range
+            </Button>
+          ) : null}
+          {selecting && active ? (
+            <Button
+              onClick={() => {
+                setSelecting(false);
+                setReplacementId(null);
+                setProblem(null);
+                preview.reset();
+              }}
+              disabled={preview.isPending}
+            >
+              Back to reviewed pages
             </Button>
           ) : null}
           {local ? (
@@ -121,7 +345,7 @@ export function PdfReviewDialog({ close }: Readonly<{ close: () => void }>) {
               type="submit"
               form={formId}
               loading={preview.isPending || commit.isPending}
-              disabled={draft ? !draft.pages.some((page) => page.text.trim()) : !file}
+              disabled={draft ? !hasText : !file}
             >
               {draft ? 'Add to library' : 'Preview pages'}
             </Button>
@@ -140,78 +364,26 @@ export function PdfReviewDialog({ close }: Readonly<{ close: () => void }>) {
           }}
         >
           {draft ? (
-            <>
-              <StatusRegion className="text-sm text-muted">
-                The PDF has {pluralize(draft.pageCount, 'page')}. Correct any mistakes below.
-                Changing the page range clears these edits.
-              </StatusRegion>
-              {draft.warnings.map((warning) => (
-                <Banner key={warning} tone="warning">
-                  {warning}
-                </Banner>
-              ))}
-              {draft.pages.map(({ page, text }, index) => (
-                <Field key={page} label={`Page ${page} text`}>
-                  {({ id }) => (
-                    <Textarea
-                      id={id}
-                      className="min-h-32 font-serif"
-                      value={text}
-                      disabled={commit.isPending}
-                      onChange={(event) => editPage(draft, index, event.target.value)}
-                    />
-                  )}
-                </Field>
-              ))}
-            </>
+            <ReviewedPages
+              draft={draft}
+              ranges={ranges}
+              pageTotal={pageTotal}
+              pending={commit.isPending}
+              choose={setActiveId}
+              edit={editPage}
+            />
           ) : null}
-          <fieldset
-            hidden={draft !== null}
-            disabled={preview.isPending}
-            className="min-w-0 space-y-4"
-          >
-            <Field label="PDF file" hint={file?.name}>
-              {({ id, describedBy }) => (
-                <Input
-                  id={id}
-                  type="file"
-                  accept=".pdf,application/pdf"
-                  aria-describedby={describedBy}
-                  onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-                />
-              )}
-            </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="First page">
-                {({ id }) => (
-                  <Input
-                    id={id}
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    value={first}
-                    onChange={(event) => setFirst(event.target.value)}
-                  />
-                )}
-              </Field>
-              <Field
-                label="Last page (optional)"
-                hint={`Leave blank to review up to ${MAX_PREVIEW_PAGES} pages from the first page.`}
-              >
-                {({ id, describedBy }) => (
-                  <Input
-                    id={id}
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    aria-describedby={describedBy}
-                    value={last}
-                    onChange={(event) => setLast(event.target.value)}
-                  />
-                )}
-              </Field>
-            </div>
-          </fieldset>
+          <RangeInputs
+            selecting={selecting}
+            pending={preview.isPending}
+            keepFile={ranges.length > 0}
+            file={file}
+            first={first}
+            last={last}
+            setSource={setFile}
+            setFirst={setFirst}
+            setLast={setLast}
+          />
           {problem ? <Banner tone="error">{problem}</Banner> : null}
           {preview.isError || commit.isError ? (
             <Banner tone="error">{describeError(preview.error ?? commit.error)}</Banner>

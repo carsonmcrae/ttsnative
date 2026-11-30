@@ -30,7 +30,15 @@ from ltts.documents.extractors import extract
 from ltts.documents.normalize import clean_inline, word_count
 from ltts.documents.repository import DocumentRepository
 from ltts.documents.sandbox import extract_isolated
-from ltts.documents.schemas import MAX_TITLE_CHARS, DocumentDetail, PdfPreview, PdfPreviewCommit, PdfPreviewPage
+from ltts.documents.schemas import (
+    MAX_PDF_REVIEW_RANGES,
+    MAX_TITLE_CHARS,
+    DocumentDetail,
+    PdfPreview,
+    PdfPreviewCommit,
+    PdfPreviewPage,
+    PdfReviewedRange,
+)
 from ltts.documents.segmenter import segment_extraction
 from ltts.documents.sniff import detect_type
 from ltts.documents.speech_marks import Annotation as MarkAnnotation
@@ -62,10 +70,11 @@ class _Preview(NamedTuple):
     source: _Source
     title: str | None
     pages: tuple[int, ...]
+    warnings: tuple[str, ...]
 
 
 _BUSY_WAIT_S = 30.0
-_RECENT_PREVIEWS = 32
+_RECENT_PREVIEWS = MAX_PDF_REVIEW_RANGES
 
 
 def _checked(rows: list[Annotation]) -> list[Annotation]:
@@ -172,33 +181,55 @@ class DocumentService:
             if len(self._pdf_previews) >= _RECENT_PREVIEWS:
                 self._pdf_previews.pop(next(iter(self._pdf_previews)))
             self._pdf_previews[preview_id] = _Preview(
-                _Source(doc_type, label, size, sha256), result.title, tuple(page.page for page in pages)
+                _Source(doc_type, label, size, sha256),
+                result.title,
+                tuple(page.page for page in pages),
+                tuple(result.warnings),
             )
         # Preview extractions retain the original PDF count and one section per selected page.
         return PdfPreview(id=preview_id, page_count=cast(int, result.page_count), pages=pages, warnings=result.warnings)
 
+    def _reviewed_range(self, body: PdfReviewedRange) -> _Preview:
+        preview = self._pdf_previews.get(body.preview_id)
+        if preview is None:
+            raise ConflictError(
+                "This PDF preview is no longer available. Preview the pages again.", code="pdf_preview_expired"
+            )
+        if len(body.pages) != len(preview.pages):
+            raise DocumentExtractionError("Send the corrected text for each previewed page.", code="pdf_preview_pages")
+        return preview
+
+    def _reviewed_pages(self, source: _Source, batches: list[tuple[PdfReviewedRange, _Preview]]) -> dict[int, str]:
+        pages: dict[int, str] = {}
+        for body, preview in batches:
+            if preview.source.sha256 != source.sha256:
+                raise DocumentExtractionError(
+                    "Review all page ranges from the same PDF file.", code="pdf_preview_source"
+                )
+            if pages.keys() & preview.pages:
+                raise DocumentExtractionError(
+                    "These reviewed ranges overlap. Review each original page only once.", code="pdf_preview_overlap"
+                )
+            pages.update(zip(preview.pages, body.pages, strict=True))
+        if sum(map(len, pages.values())) > self._settings.max_text_chars:
+            raise DocumentExtractionError("The reviewed text is longer than the configured limit.", code="text_limit")
+        return pages
+
     def import_preview(self, body: PdfPreviewCommit) -> DocumentDetail:
         with self._preview_lock:
-            preview = self._pdf_previews.get(body.preview_id)
-            if preview is None:
-                raise ConflictError(
-                    "This PDF preview is no longer available. Preview the pages again.", code="pdf_preview_expired"
-                )
-            if len(body.pages) != len(preview.pages):
-                raise DocumentExtractionError(
-                    "Send the corrected text for each previewed page.", code="pdf_preview_pages"
-                )
-            if sum(map(len, body.pages)) > self._settings.max_text_chars:
-                raise DocumentExtractionError(
-                    "The reviewed text is longer than the configured limit.", code="text_limit"
-                )
+            primary = self._reviewed_range(body)
+            ranges = [(body, primary), *((batch, self._reviewed_range(batch)) for batch in body.additional_ranges)]
+            pages = self._reviewed_pages(primary.source, ranges)
             self._check_capacity()
             sections = [
                 ExtractedSection(f"Page {page}", [Block("paragraph", text) for text in text_paragraphs(edited)], page)
-                for page, edited in zip(preview.pages, body.pages, strict=True)
+                for page, edited in sorted(pages.items())
             ]
-            stored = self._store(Extraction(preview.title, sections, page_count=len(sections)), preview.source)
-            del self._pdf_previews[body.preview_id]
+            warnings = list(dict.fromkeys(warning for _, preview in ranges for warning in preview.warnings))
+            extraction = Extraction(primary.title, sections, page_count=len(sections), warnings=warnings)
+            stored = self._store(extraction, primary.source)
+            for batch, _ in ranges:
+                del self._pdf_previews[batch.preview_id]
             return stored
 
     def import_web_page(self, url: str) -> DocumentDetail:

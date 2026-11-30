@@ -15,7 +15,12 @@ import { json, kokoro, mockApi, preferences, renderWithApp, voice } from '@/test
 import { creditGroups, VoiceCredits } from './VoiceCredits';
 import VoiceLibraryPage from './VoiceLibraryPage';
 
-afterEach(() => vi.unstubAllGlobals());
+const FAVORITES = 'ltts.voiceFavorites';
+
+afterEach(() => {
+  localStorage.removeItem(FAVORITES);
+  vi.unstubAllGlobals();
+});
 
 const KOKORO_LINE = 'Synthetic voice · Kokoro-82M, Apache-2.0';
 const KOKORO_FULL =
@@ -43,14 +48,27 @@ function api(overrides: Record<string, unknown> = {}) {
 
 async function renderVoices() {
   const user = userEvent.setup();
-  renderWithApp(<VoiceLibraryPage />);
+  const { unmount } = renderWithApp(<VoiceLibraryPage />);
   await screen.findByRole('button', { name: 'Preview George' });
   // A card heading is the name, then a badge for the default voice.
   const names = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.firstChild?.textContent);
-  return { user, names };
+  return { user, names, unmount };
 } // prettier-ignore
 
 describe('Voice library filters', () => {
+  it('opens the exact voice from global search and returns to the catalog', async () => {
+    api();
+    const user = userEvent.setup();
+    renderWithApp(<VoiceLibraryPage />, {
+      path: '/voices',
+      route: '/voices?voice=kokoro%3Abm_george',
+    });
+    expect(await screen.findByRole('button', { name: 'Preview George' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Preview Heart' })).toBeNull();
+    await user.click(screen.getByRole('link', { name: 'Show all voices' }));
+    expect(await screen.findByRole('button', { name: 'Preview Heart' })).toBeVisible();
+  });
+
   it('narrows the list by search, language, gender and source', async () => {
     api();
     const { user, names } = await renderVoices();
@@ -66,6 +84,42 @@ describe('Voice library filters', () => {
     await user.selectOptions(screen.getByLabelText('Source'), 'custom');
     expect(names()).toEqual(['Me']);
     expect(screen.getByText('Showing 1 of 4 voices.', { exact: false })).toBeInTheDocument();
+  });
+
+  it('keeps favorite voices on this device and filters by Favorites independently of reading voice', async () => {
+    // Old or manually damaged storage may contain duplicates or unsupported values.
+    localStorage.setItem(FAVORITES, JSON.stringify([4, 'kokoro:bm_george', 'kokoro:bm_george']));
+    const { calls } = api();
+    const first = await renderVoices();
+    expect(screen.getByRole('button', { name: 'Favorite George' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    screen.getByRole('button', { name: 'Favorite Heart' }).focus();
+    await first.user.keyboard('[Space]');
+    expect(JSON.parse(localStorage.getItem(FAVORITES) ?? '[]')).toEqual([
+      'kokoro:bm_george',
+      'kokoro:af_heart',
+    ]);
+    expect(calls.every((call) => call.method === 'GET')).toBe(true);
+    first.unmount();
+
+    const second = await renderVoices();
+    const filter = screen.getByLabelText('Favorites');
+    await second.user.selectOptions(filter, 'saved');
+    expect(second.names()).toEqual(['Heart', 'George']);
+    await second.user.click(screen.getByRole('button', { name: 'Favorite George' }));
+    expect(second.names()).toEqual(['Heart']);
+    await second.user.click(screen.getByRole('button', { name: 'Reset filters and sort' }));
+    expect(second.names()).toEqual(['Heart', 'George', 'Xavier', 'Me']);
+    expect(screen.getByRole('button', { name: 'Favorite George' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(screen.getByRole('button', { name: 'Favorite Heart' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   it('shows card details and lists languages alphabetically', async () => {
@@ -227,6 +281,25 @@ describe('Voice credits', () => {
 });
 
 describe('Voice previews', () => {
+  it('submits the comparison passage and shows the local server error for that voice', async () => {
+    const { calls } = api({
+      'POST /api/voices/kokoro:af_heart': json(
+        {
+          error: { code: 'engine_unavailable', message: 'Voice files are missing.' },
+        },
+        503,
+      ),
+    });
+    const { user } = await renderVoices();
+    const passage = 'Read this same line.';
+    await user.type(screen.getByLabelText('Comparison passage'), passage);
+    await user.click(screen.getByRole('button', { name: 'Preview Heart' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Voice files are missing.');
+    const request = calls.find((call) => call.method === 'POST');
+    expect(JSON.parse(String(request?.body))).toEqual({ text: passage, pace: 1 });
+    expect(screen.getByRole('button', { name: 'Preview George' })).toBeEnabled();
+  });
+
   it('plays the standard sample, stops, and returns to idle when a preview ends', async () => {
     const { calls } = api();
     const { user } = await renderVoices();

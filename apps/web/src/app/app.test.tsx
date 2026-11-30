@@ -78,6 +78,26 @@ describe('App', () => {
     expect(collapse).toHaveAttribute('aria-expanded', 'true');
   });
 
+  it.each([false, true])(
+    'opens All documents from the logo with collapsed=%s',
+    async (collapsed) => {
+      localStorage.setItem('ttsnative.sidebar.collapsed', String(collapsed));
+      mockApi({
+        'GET /api/engines': [kokoro()],
+        'GET /api/preferences': preferences,
+        'GET /api/documents': [documentDetail()],
+      });
+      window.history.pushState({}, '', '/library?view=favorites');
+      const user = userEvent.setup();
+      render(<App />);
+      expect(await screen.findByRole('heading', { level: 2, name: 'Favorites' })).toBeVisible();
+      const home = screen.getByRole('link', { name: 'TTSNative Home' });
+      await user.click(home);
+      expect(await screen.findByRole('heading', { level: 2, name: 'All documents' })).toBeVisible();
+      expect(window.location.search).toBe('');
+    },
+  );
+
   it.each([
     ['/desktop-open', 'This document couldn’t be opened'],
     ['/share-target?reason=pair', 'This shared document couldn’t be imported'],
@@ -148,7 +168,7 @@ describe('App', () => {
       within(tabs as HTMLElement)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Library', 'Voices', 'Studio', 'Exports', 'Settings']);
+    ).toEqual(['Library', 'Voices', 'Studio', 'Exports', 'Settings', 'Help']);
     // Source comments must never reach the page (the shell's layout note once did).
     expect(document.body).not.toHaveTextContent(/overflow-clip|\/\/ /);
     const go = async (link: string, heading: string) => {

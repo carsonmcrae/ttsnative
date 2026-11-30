@@ -1,0 +1,12 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 Carson McRae */
+/**
+ * Purpose: Draw a visible outline around a guide target.
+ * Scope: Theme contrast, spacing and scroll margin for the highlighted control.
+ * Does NOT belong: Target selection or navigation.
+ */
+[data-help-highlight='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  scroll-margin-block: 1rem;
+}

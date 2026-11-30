@@ -12,6 +12,7 @@ import { BookMarked, BookOpen, PlayCircle, Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { FoundCast } from '@/features/discovery/FoundCast';
 import { useIncludedBooks } from '@/api/catalogQueries';
 import { describeError } from '@/api/client';
 import { useCollections, useFolders } from '@/api/libraryQueries';
@@ -77,6 +78,7 @@ function LibraryContent({
 }>) {
   const [params] = useSearchParams();
   const view = parseView(params);
+  const tag = params.get('tag');
   const folders = useFolders();
   const collections = useCollections();
   if (documents.isPending) {
@@ -137,7 +139,7 @@ function LibraryContent({
         <div className="mb-4 lg:hidden">
           <RailSelect view={view} folders={folderList} collections={collectionList} />
         </div>
-        {recent ? (
+        {recent && !tag ? (
           <ContinueCard
             id={recent.id}
             title={recent.title}
@@ -145,8 +147,18 @@ function LibraryContent({
             facts={documentFacts(recent).join(' · ')}
           />
         ) : null}
+        {tag ? (
+          <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+            <span>Tagged {tag}</span>
+            <Link to="/library" className={buttonClasses('secondary', 'sm')}>
+              Clear tag
+            </Link>
+          </div>
+        ) : null}
         <LibraryList
-          documents={selectDocuments(list, view)}
+          documents={selectDocuments(list, view).filter(
+            (doc) => !tag || doc.shelf.tags.includes(tag),
+          )}
           view={view}
           folders={folderList}
           collections={collectionList}
@@ -158,6 +170,18 @@ function LibraryContent({
 }
 
 export default function LibraryPage() {
+  const [params, setParams] = useSearchParams();
+  const entry = params.get('add');
+  const savedCast = params.get('cast');
+  const clearEntry = () =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete('add');
+        return next;
+      },
+      { replace: true },
+    );
   const documents = useDocuments();
   const showBooks = useIncludedBooks().data?.enabled ?? false;
   const intake = useDocumentIntake();
@@ -195,6 +219,7 @@ export default function LibraryPage() {
       />
       <LibraryTabs current="library" />
       <DefaultVoicesBanner />
+      {savedCast ? <FoundCast presetId={savedCast} /> : null}
       <UploadStatus state={intake.state} onDismiss={intake.dismiss} />
       {paste.isError ? (
         <Banner tone="error" className="mb-6">
@@ -230,9 +255,28 @@ export default function LibraryPage() {
           </>
         }
       />
-      <PasteTextDialog open={pasteOpen} onOpenChange={setPasteOpen} />
-      <WebPageDialog open={webOpen} onOpenChange={setWebOpen} />
-      {reviewOpen ? <PdfReviewDialog close={() => setReviewOpen(false)} /> : null}
+      <PasteTextDialog
+        open={pasteOpen || entry === 'paste'}
+        onOpenChange={(open) => {
+          setPasteOpen(open);
+          if (!open && entry === 'paste') clearEntry();
+        }}
+      />
+      <WebPageDialog
+        open={webOpen || entry === 'web'}
+        onOpenChange={(open) => {
+          setWebOpen(open);
+          if (!open && entry === 'web') clearEntry();
+        }}
+      />
+      {reviewOpen || entry === 'pdf' ? (
+        <PdfReviewDialog
+          close={() => {
+            setReviewOpen(false);
+            if (entry === 'pdf') clearEntry();
+          }}
+        />
+      ) : null}
     </DropTarget>
   );
 }

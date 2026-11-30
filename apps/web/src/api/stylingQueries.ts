@@ -11,7 +11,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { cleanupKey, refreshSpokenCounts } from './cleanupQueries';
-import { api } from './client';
+import { ApiError, api } from './client';
 import type {
   CastLineUpdate,
   CastPreset,
@@ -81,6 +81,24 @@ export function useAssignCharacter(documentId: string) {
   });
 }
 
+export function useUpdateCharacterAliases(documentId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (update: { name: string; aliases: string[] }) =>
+      api<Character[]>(`/api/documents/${documentId}/characters/aliases`, {
+        method: 'PUT',
+        json: update,
+      }),
+    onSuccess: async (characters) => {
+      client.setQueryData(charactersKey(documentId), characters);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: reviewKey(documentId) }),
+        client.invalidateQueries({ queryKey: stylesKey(documentId) }),
+      ]);
+    },
+  });
+}
+
 export function useCastPresets(enabled = true) {
   return useQuery({
     queryKey: presetsKey,
@@ -121,24 +139,33 @@ export function useDeletePreset() {
   });
 }
 
-export function useCastReview(documentId: string, offset: number, unassigned: boolean) {
+export function useCastReview(
+  documentId: string,
+  query: Readonly<{ offset: number; unassigned: boolean; q: string; section?: number | undefined }>,
+) {
   return useQuery({
-    queryKey: [...reviewKey(documentId), offset, unassigned],
-    queryFn: () =>
-      api<CastReviewPage>(
-        `/api/documents/${documentId}/cast/review?offset=${offset}&unassigned=${unassigned}`,
-      ),
+    queryKey: [...reviewKey(documentId), query],
+    queryFn: ({ signal }) =>
+      api<CastReviewPage>(`/api/documents/${documentId}/cast/review`, { query, signal }),
   });
 }
 
 export function useCorrectSpeaker(documentId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ index, speaker }: CastLineUpdate & { index: number }) =>
+    mutationFn: ({
+      index,
+      ...change
+    }: CastLineUpdate & { index: number; expectedSpeaker?: string | null }) =>
       api<void>(`/api/documents/${documentId}/cast/review/${index}`, {
         method: 'PUT',
-        json: { speaker },
+        json: change,
       }),
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === 'speaker_changed') {
+        return client.invalidateQueries({ queryKey: reviewKey(documentId) });
+      }
+    },
     onSuccess: async () => {
       await Promise.all([
         client.invalidateQueries({ queryKey: reviewKey(documentId) }),
@@ -156,11 +183,18 @@ export function useDialogueTags() {
   });
 }
 
+export type DialogueTagChange = DialogueTagEdit | { action: 'clear' };
+
 export function useSaveDialogueTags() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (edit: DialogueTagEdit) =>
-      api<DialogueTags>('/api/preferences/dialogue', { method: 'PATCH', json: edit }),
+    mutationFn: (edit: DialogueTagChange) =>
+      api<DialogueTags>(
+        '/api/preferences/dialogue',
+        edit.action === 'clear'
+          ? { method: 'PUT', json: { tags: [] } }
+          : { method: 'PATCH', json: edit },
+      ),
     onSuccess: (tags) => {
       client.setQueryData(dialogueKey, tags);
       void client.invalidateQueries({ queryKey: ['documents'] });

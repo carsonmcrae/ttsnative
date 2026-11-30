@@ -372,6 +372,7 @@ def _recover_scans(
     executable = find_tesseract()
     recovered: dict[int, list[str]] = {}
     warnings: list[str] = []
+    failures: dict[int, DocumentExtractionError] = {}
     if executable is not None:
         try:
             recovered = read_scanned_pages(
@@ -380,12 +381,16 @@ def _recover_scans(
                 [indices[index] for index in scanned],
                 text_limit=limits.max_text_chars,
                 deadline=limits.command_deadline,
+                failures=failures,
             )
         except DocumentExtractionError as exc:
             if requires_recognition:
                 raise
             warnings.append(exc.message)
     kept = _replace_scanned_pages(recovered, pages, boxes, indices)
+    if requires_recognition and not kept and failures:
+        raise next(iter(failures.values()))
+    warnings.extend(f"{error.message} Page {index + 1}." for index, error in failures.items())
     if requires_recognition and not kept:
         message = (
             "This PDF has no text layer. Install Tesseract OCR on the computer running TTSNative and restart the app, "

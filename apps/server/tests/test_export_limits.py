@@ -79,15 +79,15 @@ def test_exports_wait_their_turn_and_a_full_queue_refuses_more_from_anyone(
     hook(engines["kokoro"], lambda n, _t: gate.wait(10) if n == 1 else None)
     first = client.post("/api/exports", json=request(doc_id)).json()
     until(lambda: services.jobs.get(first["id"]).status == JobStatus.RUNNING)
-    waiting = [client.post("/api/exports", json=request(doc_id, pace=1 + n / 10)).json() for n in range(1, 5)]
+    waiting = [client.post("/api/exports", json=request(doc_id, pace=1 + n / 10)).json() for n in range(1, 10)]
     until(lambda: all("ahead" in services.jobs.get(job["id"]).message for job in waiting))
     listed = {item["job"]["id"]: item for item in client.get("/api/exports").json()}
-    assert [listed[job["id"]]["queuePosition"] for job in waiting] == [1, 2, 3, 4]
+    assert [listed[job["id"]]["queuePosition"] for job in waiting] == list(range(1, 10))
     assert listed[first["id"]]["job"]["status"] == "running" and listed[first["id"]]["queuePosition"] is None
     assert {listed[job["id"]]["job"]["status"] for job in waiting} == {"queued"}
     assert services.jobs.get(waiting[1]["id"]).message == "Waiting its turn (2 exports ahead)…"
     queue = client.get("/api/exports/queue").json()
-    assert (queue["running"], queue["waiting"], queue["maxWaiting"], queue["blocked"]) == (1, 4, 4, "queue_full")
+    assert (queue["running"], queue["waiting"], queue["maxWaiting"], queue["blocked"]) == (1, 9, 9, "queue_full")
     assert refused(client.post("/api/exports", json=request(doc_id)), 429, "export_queue_full")
     phone = from_a_phone(client, services)
     assert refused(phone.post("/api/exports", json=request(doc_id)), 429, "export_queue_full")

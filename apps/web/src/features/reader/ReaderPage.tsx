@@ -13,7 +13,7 @@
  */
 import { ListTree, PenLine } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { ApiError, describeError } from '@/api/client';
 import { useDocument, usePreferences, useVoices } from '@/api/queries';
 import { useBookmarks } from '@/api/readingQueries';
@@ -62,14 +62,20 @@ function sectionOf(doc: Pick<DocumentDetail, 'sections'>, segment: number): numb
 /** Narration is under way: playing, or fetching the next sentence to play. */
 const isNarrating = (status: string) => status === 'playing' || status === 'loading';
 
-function Reader({ doc }: Readonly<{ doc: DocumentDetail }>) {
+function Reader({
+  doc,
+  requestedSentence,
+  character,
+}: Readonly<{ doc: DocumentDetail; requestedSentence: number | null; character: string | null }>) {
   usePageTitle(doc.title);
   const { controller, state } = usePlayer();
   const preferences = usePreferences();
   const isLoaded = state.document?.id === doc.id;
   const activeIndex = isLoaded ? state.segmentIndex : null;
   const speaking = isLoaded ? (controller.sectionAt(state.segmentIndex)?.index ?? null) : null;
-  const [viewed, setViewed] = useState(() => sectionOf(doc, doc.progress?.segmentIndex ?? 0));
+  const [viewed, setViewed] = useState(() =>
+    sectionOf(doc, requestedSentence ?? doc.progress?.segmentIndex ?? 0),
+  );
   const [followed, setFollowed] = useState(speaking);
   const [tocOpen, setTocOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -107,11 +113,11 @@ function Reader({ doc }: Readonly<{ doc: DocumentDetail }>) {
   }
 
   useEffect(() => {
-    if (state.document?.id !== doc.id)
-      void controller.load(playerDoc, doc.progress?.segmentIndex ?? 0, false);
+    if (requestedSentence !== null || state.document?.id !== doc.id)
+      void controller.load(playerDoc, requestedSentence ?? doc.progress?.segmentIndex ?? 0, false);
     // Only when the document changes; the player owns the position afterwards.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc.id]);
+  }, [doc.id, requestedSentence]);
 
   // A corrected section changes the document; the player keeps following the new boundaries.
   useEffect(() => controller.refresh(playerDoc), [controller, playerDoc]);
@@ -193,11 +199,16 @@ function Reader({ doc }: Readonly<{ doc: DocumentDetail }>) {
           </p>
           <div className="flex flex-wrap gap-1">
             <CastButton
+              character={character}
               documentId={doc.id}
               styling={styling.data}
               activeIndex={activeIndex}
               voiceId={state.voiceId}
+              pace={state.pace}
+              sections={doc.sections}
               onChanged={stylingChanged}
+              onPreview={() => controller.pause()}
+              onJump={jumpTo}
             />
             {multiSection ? (
               <Button
@@ -213,6 +224,7 @@ function Reader({ doc }: Readonly<{ doc: DocumentDetail }>) {
         </div>
         <div ref={textRoot}>
           <SectionBody
+            requestedSentence={requestedSentence}
             documentId={doc.id}
             sectionIndex={viewed}
             activeIndex={activeIndex}
@@ -262,6 +274,7 @@ function Reader({ doc }: Readonly<{ doc: DocumentDetail }>) {
 
 export default function ReaderPage() {
   const { documentId } = useParams();
+  const [params] = useSearchParams();
   const document = useDocument(documentId);
   useFailedAgentRead(documentId, document.isError);
   if (document.isPending) {
@@ -295,5 +308,16 @@ export default function ReaderPage() {
       </EmptyState>
     );
   }
-  return <Reader key={document.data.id} doc={document.data} />;
+  const sentence = params.get('sentence');
+  const index = sentence && /^\d+$/.test(sentence) ? Number(sentence) : null;
+  const requested = index !== null && index < document.data.segmentCount ? index : null;
+  const character = params.get('character')?.slice(0, 60) ?? null;
+  return (
+    <Reader
+      key={JSON.stringify([document.data.id, requested, character])}
+      doc={document.data}
+      requestedSentence={requested}
+      character={character}
+    />
+  );
 }

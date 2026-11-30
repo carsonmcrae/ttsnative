@@ -73,7 +73,9 @@ Not yet. In this app, Chatterbox Turbo is an English engine. Multilingual voice 
 ## Can it read scanned PDFs?
 
 Yes, with optional Tesseract OCR installed on the computer running TTSNative. It recognizes up to
-20 scanned pages per upload. PDFs with selectable text work on their own. See
+20 scanned pages per upload. To import a longer scan, use **Review a scanned PDF** to preview
+and correct up to 20 pages at a time, then save the ranges together. PDFs with selectable text
+work on their own. See
 [Reading Documents](Reading-Documents#scanned-pdfs).
 
 ## Does it highlight each word as it's spoken?

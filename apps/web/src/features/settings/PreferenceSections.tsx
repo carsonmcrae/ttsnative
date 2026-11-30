@@ -9,11 +9,13 @@
  */
 import { Monitor, Moon, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { describeError } from '@/api/client';
 import { DESKTOP_ZOOM_LEVELS, useDesktopZoom } from '@/app/DesktopZoom';
 import { usePreferences, useSavePreferences, useVoices } from '@/api/queries';
 import type { Preferences } from '@/api/types';
 import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Select, Switch } from '@/components/ui/Field';
 import { Section } from '@/components/ui/Layout';
@@ -115,19 +117,34 @@ export function useAppearancePreferences() {
   const [contrast, setContrast] = useContrast();
   const [text, setText, restoreText] = useReadingText();
   const zoom = useDesktopZoom();
-  const restore = () => {
+  const restoreChrome = () => {
     setTheme(DEFAULT_THEME);
     setContrast(DEFAULT_CONTRAST);
-    restoreText();
     zoom?.reset();
   };
-  return { theme, setTheme, contrast, setContrast, text, setText, zoom, restore };
+  const restore = () => {
+    restoreChrome();
+    restoreText();
+  };
+  return {
+    theme,
+    setTheme,
+    contrast,
+    setContrast,
+    text,
+    setText,
+    zoom,
+    restore,
+    restoreChrome,
+    restoreText,
+  };
 }
 
 export function AppearanceSection({
   appearance,
 }: Readonly<{ appearance: ReturnType<typeof useAppearancePreferences> }>) {
   const { theme, setTheme, contrast, setContrast, text, setText, zoom, restore } = appearance;
+  const [confirming, setConfirming] = useState(false);
   return (
     <Section id="appearance" title="Appearance" description="Saved on this device only.">
       <div className="flex flex-col gap-5">
@@ -234,7 +251,19 @@ export function AppearanceSection({
           </p>
         </div>
         <div className="border-t border-line pt-4">
-          <Button onClick={restore}>Restore appearance defaults</Button>
+          <Button onClick={() => setConfirming(true)}>Restore appearance defaults</Button>
+          <ConfirmDialog
+            open={confirming}
+            onOpenChange={setConfirming}
+            title="Restore device appearance?"
+            description="Restore theme, contrast, zoom and reading text on this device."
+            confirmLabel="Restore appearance"
+            destructive={false}
+            onConfirm={() => {
+              restore();
+              setConfirming(false);
+            }}
+          />
         </div>
       </div>
     </Section>
@@ -271,13 +300,19 @@ export function PlaybackSection() {
 export function usePlaybackPreferences() {
   const save = useSavePreferences();
   const { controller } = usePlayer();
-  const restore = async (onRestore?: () => void) => {
-    const defaults = await save.mutateAsync(null).catch(() => undefined);
+  const restore = async (
+    onRestore?: () => void,
+    scope: 'playback' | 'reading' | 'voice' | null = null,
+  ) => {
+    const defaults = await save.mutateAsync(scope).catch(() => undefined);
     if (!defaults) return; // the mutation exposes the error to the caller
-    controller.setRate(defaults.playbackRate);
-    void controller.setVoice(defaults.defaultVoiceId);
-    void controller.setPace(defaults.pace);
-    controller.setSentenceRepetitions(1);
+    if (scope === 'playback' || scope === null) {
+      controller.setRate(defaults.playbackRate);
+      void controller.setPace(defaults.pace);
+      controller.setSentenceRepetitions(1);
+    }
+    if ((scope === 'voice' || scope === null) && !controller.getState().document)
+      void controller.setVoice(defaults.defaultVoiceId);
     onRestore?.();
   };
   return { save, restore, controller };
@@ -288,7 +323,8 @@ function PlaybackOptions({ prefs }: Readonly<{ prefs: Preferences }>) {
   const { state } = usePlayer();
   const voices = useVoices();
   const update = (patch: Partial<Preferences>) => save.mutate({ ...prefs, ...patch });
-  const restoring = save.isPending && save.variables === null;
+  const [confirming, setConfirming] = useState(false);
+  const restoring = save.isPending && save.variables === 'playback';
 
   return (
     <>
@@ -401,13 +437,32 @@ function PlaybackOptions({ prefs }: Readonly<{ prefs: Preferences }>) {
         </div>
       </fieldset>
       <div className="mt-5 flex flex-col items-start gap-2 border-t border-line pt-4">
-        <Button onClick={() => void restore()} loading={restoring} disabled={save.isPending}>
+        <Button
+          onClick={() => {
+            save.reset();
+            setConfirming(true);
+          }}
+          loading={restoring}
+          disabled={save.isPending}
+        >
           Restore playback defaults
         </Button>
+        <ConfirmDialog
+          open={confirming}
+          onOpenChange={(open) => {
+            if (!restoring) setConfirming(open);
+          }}
+          title="Restore playback defaults?"
+          description="Restore playback speed, speaking pace, repeat, skip interval and export format."
+          confirmLabel="Restore playback"
+          destructive={false}
+          busy={restoring}
+          onConfirm={() => void restore(() => setConfirming(false), 'playback')}
+        />
         <p className="text-[13px] text-muted">
           Restores the shared playback and export preferences.
         </p>
-        {save.isSuccess && save.variables === null ? (
+        {save.isSuccess && save.variables === 'playback' ? (
           <StatusRegion>Playback defaults restored.</StatusRegion>
         ) : null}
         {save.isError ? <Banner tone="error">{describeError(save.error)}</Banner> : null}

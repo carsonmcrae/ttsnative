@@ -68,6 +68,7 @@ class NavigationRequest(ApiModel):
         "voices",
         "studio",
         "exports",
+        "help",
         "settings",
         "settings-appearance",
         "settings-playback",

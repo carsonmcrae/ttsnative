@@ -2,8 +2,8 @@
 # Copyright (c) 2026 Carson McRae
 """Purpose: HTTP endpoints for the pronunciation dictionary.
 
-Scope: List, add, change and remove rules (for every document, or for one), and hear a word as
-written and as respelled before saving it. The preview lives outside ``/api/pronunciations`` so it
+Scope: List, add, change and remove rules for the library or one document, transfer library-wide
+rules as JSON, and hear a word as written and as respelled. The preview lives outside ``/api/pronunciations`` so it
 stays on this computer until the LAN policy lists it.
 Does NOT belong: Matching or storage rules (``store.py``) or rendering previews (``preview.py``).
 """
@@ -16,7 +16,13 @@ from fastapi import APIRouter, Path, Request, Response
 
 from ltts.container import ServicesDep
 from ltts.pronunciation.preview import PronunciationPreviewIn, PronunciationPreviewOut, preview
-from ltts.pronunciation.store import PronunciationIn, PronunciationOut
+from ltts.pronunciation.store import (
+    DictionaryClear,
+    DictionaryImport,
+    PronunciationDictionary,
+    PronunciationIn,
+    PronunciationOut,
+)
 from ltts.synthesis.service import ClientGoneError
 
 router = APIRouter(prefix="/api", tags=["pronunciation"])
@@ -41,6 +47,23 @@ def update_pronunciation(rule_id: RuleId, body: PronunciationIn, services: Servi
 @router.delete("/pronunciations/{rule_id}", status_code=204)
 def delete_pronunciation(rule_id: RuleId, services: ServicesDep) -> Response:
     services.pronunciations.delete(rule_id)
+    return Response(status_code=204)
+
+
+@router.get("/pronunciation-dictionary")
+def export_dictionary(response: Response, services: ServicesDep) -> PronunciationDictionary:
+    response.headers["Content-Disposition"] = 'attachment; filename="TTSNative-pronunciation-dictionary.json"'
+    return services.pronunciations.export_dictionary()
+
+
+@router.post("/pronunciation-dictionary/import")
+def import_dictionary(body: PronunciationDictionary, services: ServicesDep) -> DictionaryImport:
+    return services.pronunciations.import_dictionary(body)
+
+
+@router.post("/pronunciation-dictionary/clear", status_code=204)
+def clear_dictionary(body: DictionaryClear, services: ServicesDep) -> Response:
+    services.pronunciations.clear_dictionary(body)
     return Response(status_code=204)
 
 

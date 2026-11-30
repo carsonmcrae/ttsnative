@@ -61,7 +61,9 @@ Each operation defines its own `path`, `query`, and `body` fields. Use the schem
 opens the local reader from an existing document ID. Use its `requestId` with `reader_progress`
 to check whether the reader has opened or started playing. Use `navigation_open` with a named page
 such as `library`, `studio`, or `settings-dialogue` to open that view in the browser on the same
-computer. The catalog lists all supported page and settings-pane names. The original `open`, `read`, `export`,
+computer. The catalog lists all supported page and settings-pane names. Use `discovery_search` for the local
+book, passage, and voice index and `exports_history` to search or page through completed or
+stopped export records. Both enforce the same bounds as the app. The original `open`, `read`, `export`,
 and `job` commands still support a complete file-to-reader or file-to-audiobook workflow.
 
 ## Use the native HTTP API
@@ -89,7 +91,9 @@ listener, a non-loopback peer, or a proxy are refused.
   approves that operation. Native HTTP callers send the same exact name in
   `X-LTTS-Confirm-Operation`. This header records the caller's confirmation. The local caller is
   responsible for asking the owner. The dialogue PATCH operation accepts add, replace, and remove,
-  so its one grant covers all three actions.
+  so its one grant covers all three actions. Scoped preference resets and portable pronunciation
+  dictionary imports and clears have their own grants. Dictionary clearing also requires a list
+  of the current library-wide rule IDs, so it refuses a stale request.
 - By default the MCP server hides confirmed operations. To delegate one, the owner can add the
   exact `--allow-tool`, `NAME` pair to the client configuration. Remove the pair after the session
   and keep the client's interactive approval enabled for destructive calls. Tool arguments cannot

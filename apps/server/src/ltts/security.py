@@ -53,6 +53,7 @@ Problem = tuple[int, str, str]
 
 CLIENT_HEADER = b"x-ltts-client"
 API_PREFIX = "/api/"  # the app's own API, which only its pages call
+DICTIONARY_PATH = "/api/pronunciation-dictionary"
 SPEECH_API_PREFIX = "/v1/"  # speech_api/router.py: its own bearer token and network permission
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 UNPAIRED_MAX_BODY = 4096  # a pairing request is a few dozen bytes
@@ -278,7 +279,11 @@ class SecurityMiddleware:
             return None  # the speech API applies its own network permission
         if not self.settings.allow_network:
             return 403, "not_local", "Only this computer may use its own address; a phone or tablet uses LAN mode."
-        if lan_administration(scope["method"], path):
+        if (
+            path == DICTIONARY_PATH
+            or path.startswith(DICTIONARY_PATH + "/")
+            or lan_administration(scope["method"], path)
+        ):
             return 403, "not_allowed_remotely", LOCAL_ONLY
         return self._check_token(headers, scope)
 

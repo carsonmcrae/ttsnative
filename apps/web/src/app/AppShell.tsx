@@ -12,6 +12,7 @@ import {
   AudioLines,
   BookHeadphones,
   BookOpen,
+  CircleHelp,
   Info,
   Mic,
   PanelLeftClose,
@@ -26,6 +27,10 @@ import type { EngineInfo } from '@/api/types';
 import { cn } from '@/lib/cn';
 import { readDeviceSetting, saveDeviceSetting } from '@/lib/deviceSettings';
 import { isDesktop } from '@/lib/desktop';
+import { GlobalSearch, SearchTrigger, useGlobalSearch } from '@/features/discovery/GlobalSearch';
+import { GuideSpotlight } from '@/features/help/GuideSpotlight';
+import { WalkthroughCard } from '@/features/help/WalkthroughCard';
+import { WalkthroughProvider } from '@/features/help/WalkthroughProvider';
 import { LanIndicator } from '@/features/lan/LanIndicator';
 import { PlayerBar } from '@/features/player/PlayerBar';
 import { UpdateNotice } from '@/features/updates/UpdateNotice';
@@ -44,18 +49,24 @@ const NAV: readonly { to: string; label: string; group: string; icon: ReactNode 
   { to: '/studio', label: 'Voice Studio', group: 'Voice tools', icon: <Mic size={19} /> },
   { to: '/exports', label: 'Exports', group: 'Documents', icon: <BookHeadphones size={19} /> },
   { to: '/settings', label: 'Settings', group: 'App', icon: <Settings size={19} /> },
+  { to: '/help', label: 'Help & Tutorials', group: 'App', icon: <CircleHelp size={19} /> },
 ];
 const NAV_GROUPS = ['Documents', 'Voice tools', 'App'];
 const SIDEBAR = 'ttsnative.sidebar.collapsed';
 
 function Brand() {
   return (
-    <div className="flex min-w-0 items-center gap-2.5">
-      <img src="/favicon.svg" alt="" className="size-8" />
-      <p className="truncate text-[15px] font-bold tracking-tight">
+    <Link
+      to="/library"
+      aria-label="TTSNative Home"
+      title="Library home"
+      className="flex min-w-0 items-center gap-2.5 rounded-md focus-visible:outline-2 focus-visible:outline-accent"
+    >
+      <img src="/favicon.svg" alt="" className="size-8 shrink-0" />
+      <span className="truncate text-[15px] font-bold tracking-tight group-data-[collapsed=true]:sr-only">
         TTS<span className="text-accent-text">Native</span>
-      </p>
-    </div>
+      </span>
+    </Link>
   );
 }
 
@@ -106,7 +117,7 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? 'bg-accent-soft text-accent-text' : 'text-muted hover:bg-surface-2 hover:text-text',
   );
 
-function Sidebar() {
+function Sidebar({ onSearch }: Readonly<{ onSearch: () => void }>) {
   const [collapsed, setCollapsed] = useState(() => readDeviceSetting(SIDEBAR) === true);
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   const label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
@@ -122,8 +133,8 @@ function Sidebar() {
         collapsed ? 'w-[3.75rem]' : 'w-60',
       )}
     >
-      <div className="flex min-h-9 items-center justify-between px-1 group-data-[collapsed=true]:justify-center group-data-[collapsed=true]:px-0">
-        {collapsed ? null : <Brand />}
+      <div className="flex min-h-9 items-center justify-between px-1 group-data-[collapsed=true]:flex-col group-data-[collapsed=true]:gap-2 group-data-[collapsed=true]:px-0">
+        <Brand />
         <button
           type="button"
           aria-label={label}
@@ -136,6 +147,7 @@ function Sidebar() {
           <ToggleIcon size={17} aria-hidden="true" />
         </button>
       </div>
+      <SearchTrigger compact={collapsed} onOpen={onSearch} />
       <nav
         aria-label="Main"
         id="desktop-sidebar-nav"
@@ -168,7 +180,9 @@ function Sidebar() {
   );
 }
 
-export function AppShell() {
+function Shell() {
+  const search = useGlobalSearch();
+  const openSearch = () => search.setOpen(true);
   return (
     <DesktopZoomProvider>
       <UpdatesProvider>
@@ -183,8 +197,11 @@ export function AppShell() {
           </a>
           <DesktopTitleBar nativeWindow={isDesktop()} />
           <div className="flex min-h-0 flex-1">
-            <Sidebar />
+            <Sidebar onSearch={openSearch} />
             <div className="flex min-w-0 flex-1 flex-col">
+              <div className="border-b border-line bg-surface px-3 py-1 md:hidden">
+                <SearchTrigger onOpen={openSearch} />
+              </div>
               <ConnectionBanner />
               <UpdateNotice />
               <WhatsNew version={appVersion()} />
@@ -195,12 +212,14 @@ export function AppShell() {
                 // instead of stretching the page beyond the window.
                 className="relative min-h-0 flex-1 scrollbar-thin overflow-y-auto focus:outline-none"
               >
+                <WalkthroughCard />
+                <GuideSpotlight />
                 <Outlet />
               </main>
               <PlayerBar />
               <nav
                 aria-label="Main"
-                className="grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+                className="grid grid-cols-6 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
               >
                 {NAV.map((item) => (
                   <NavLink
@@ -214,7 +233,9 @@ export function AppShell() {
                     }
                   >
                     {item.icon}
-                    {item.label.replace('Voice Studio', 'Studio')}
+                    {item.label
+                      .replace('Voice Studio', 'Studio')
+                      .replace('Help & Tutorials', 'Help')}
                     {item.to === '/settings' ? <SpeechApiIndicator variant="tab" /> : null}
                   </NavLink>
                 ))}
@@ -222,7 +243,16 @@ export function AppShell() {
             </div>
           </div>
         </div>
+        {search.open ? <GlobalSearch onClose={() => search.setOpen(false)} /> : null}
       </UpdatesProvider>
     </DesktopZoomProvider>
+  );
+}
+
+export function AppShell() {
+  return (
+    <WalkthroughProvider>
+      <Shell />
+    </WalkthroughProvider>
   );
 }

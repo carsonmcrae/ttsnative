@@ -45,13 +45,14 @@ _ROUTES: dict[str, dict[str, tuple[str, ...]]] = {
         "GET": (
             "/health", "/system", "/engines", "/jobs", "/jobs/{id}", "/voices", "/audio/{audio}",
             "/voice-profiles", "/voice-profiles/blends", "/voice-profiles/consent", "/cast-presets",
-            "/sound-effects/library",
+            "/sound-effects/library", "/discovery/search",
         ),
         "POST": ("/voices/{voice}/preview",),
     },
     "/api/preferences": {
         "GET": ("", _DIALOGUE_TAGS),
         "PUT": ("", _DIALOGUE_TAGS),
+        "POST": ("/reset",),
         "PATCH": (_DIALOGUE_TAGS,),
     },
     "/api/pronunciations": {
@@ -61,7 +62,7 @@ _ROUTES: dict[str, dict[str, tuple[str, ...]]] = {
         "DELETE": (_ITEM_PATH,),
     },
     "/api/exports": {
-        "GET": ("", "/queue", _ITEM_PATH, "/{id}/download"),
+        "GET": ("", "/queue", "/history", _ITEM_PATH, "/{id}/download"),
         "POST": ("", "/{id}/pause", "/{id}/resume"),
     },
     "/api/documents": {
@@ -76,7 +77,7 @@ _ROUTES: dict[str, dict[str, tuple[str, ...]]] = {
             "/{id}/sound-effects", "/{id}/sound-effects/analyse", "/{id}/sound-effects/review",
         ),
         "PUT": (
-            "/{id}/cast", "/{id}/cast/review/{index}", "/{id}/characters", _DOCUMENT_COVER,
+            "/{id}/cast", "/{id}/cast/review/{index}", "/{id}/characters", "/{id}/characters/aliases", _DOCUMENT_COVER,
             "/{id}/details", "/{id}/progress", "/{id}/styles", "/{id}/shelf",
         ),
         "PATCH": ("/{id}/bookmarks/{id}", "/{id}/sections/{index}", "/{id}/sound-effects/{id}"),

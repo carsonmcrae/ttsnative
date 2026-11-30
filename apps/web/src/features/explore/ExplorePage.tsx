@@ -62,10 +62,13 @@ export default function ExplorePage() {
   const works = useBundledWorks(books.data?.enabled === true);
   const [params] = useSearchParams();
   const [query, setQuery] = useState(params.get('q') ?? '');
+  const focused = params.get('work');
   const [showHidden, setShowHidden] = useState(false);
   const [creditsOpen, setCreditsOpen] = useState(false);
   const shown = (works.data ?? []).filter(
-    (work) => (showHidden || !work.hidden) && matchesWork(work, query),
+    (work) =>
+      (showHidden || !work.hidden) &&
+      (focused ? work.workId === focused : matchesWork(work, query)),
   );
   const hiddenCount = (works.data ?? []).filter((work) => work.hidden).length;
   const groups = groupWorks(shown);
@@ -104,6 +107,11 @@ export default function ExplorePage() {
         }
       />
       <LibraryTabs current="explore" />
+      {focused ? (
+        <Link to="/explore" className={buttonClasses('secondary', 'sm')}>
+          Show all included books
+        </Link>
+      ) : null}
       {books.isPending || (books.data?.enabled && works.isPending) ? (
         <StatusRegion label="Loading the included books" className="flex flex-col gap-3">
           {[0, 1, 2].map((key) => (

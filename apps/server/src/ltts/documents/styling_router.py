@@ -23,6 +23,7 @@ from pydantic import Field
 
 from ltts.common import ApiModel
 from ltts.container import Services, ServicesDep
+from ltts.documents.cast_aliases import CharacterAliasesUpdate
 from ltts.documents.casting import (
     CastLineUpdate,
     CastPresetIn,
@@ -123,15 +124,24 @@ def assign_character(document_id: DocumentId, body: CharacterAssignment, service
     return services.casting.assign(document_id, body)
 
 
+@router.put("/documents/{document_id}/characters/aliases")
+def set_character_aliases(
+    document_id: DocumentId, body: CharacterAliasesUpdate, services: ServicesDep
+) -> list[CharacterOut]:
+    services.document_repo.get(document_id)
+    return services.casting.set_aliases(document_id, body)
+
+
 @router.get("/documents/{document_id}/cast/review")
 def review_cast(
     document_id: DocumentId,
     services: ServicesDep,
     offset: Annotated[int, Query(ge=0)] = 0,
     unassigned: bool = False,
+    q: Annotated[str, Query(max_length=160)] = "",
+    section: Annotated[int | None, Query(ge=0)] = None,
 ) -> CastReviewPage:
-    services.document_repo.get(document_id)
-    return services.casting.review(document_id, offset, unassigned)
+    return services.casting.review(document_id, offset, unassigned, query=q, section=section)
 
 
 @router.put("/documents/{document_id}/cast/review/{index}", status_code=204)

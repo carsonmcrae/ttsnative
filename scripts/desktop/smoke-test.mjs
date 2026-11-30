@@ -186,7 +186,12 @@ async function servesThisBuild(origin, page, documentId) {
     differ.length === 0,
     `all ${files.length} web files are served unchanged, ${music} of them music${detail}`,
   );
-  for (const route of ['/', ...APP_ROUTES.map((page) => page.replace(':documentId', documentId))]) {
+  const routes = APP_ROUTES.flatMap((page) =>
+    page === '/help/:articleId?'
+      ? ['/help', '/help/dialogue-tags']
+      : [page.replace(':documentId', documentId)],
+  );
+  for (const route of ['/', ...routes]) {
     const response = await fetch(`${origin}${route}`);
     check(response.ok && (await response.text()) === built, `${route} opens the app`);
   }

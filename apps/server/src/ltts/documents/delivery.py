@@ -1,315 +1,312 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Purpose: Decide, locally and deterministically, how each sentence of a document should be read.
+"""Purpose: Decide how existing manuscript segments should be read, with their quotation context.
 
-Scope: Reads the document in order, with each sentence's context (its kind, its paragraph, a quotation
-still open from an earlier sentence), and gives every sentence its speaking style (narration, question,
-lively, dialogue or calm), whether it wants a steadier delivery (headings, lists, announcements), the
-speaker a dialogue tag names ("…," said Nicole / Nicole asked, "…") and its quoted and unquoted parts,
-so narration and dialogue can be voiced separately. Tags shape the style (whispered → calm, shouted →
-lively, asked → question), as do parentheses, interjections and punctuation. Adjacent actions can
-suggest a speaker for review without changing the cast's voice assignment.
-Does NOT belong: Voices, synthesis or storage; ``styling.py`` combines this with the user's choices.
+Scope: Attribute actual quote spans, keep uncertain speaker clues separate from assignments, and
+choose a delivery style. Does NOT belong: Changing segment indexes, cast persistence or synthesis.
 """
 
 from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from functools import lru_cache
+from itertools import groupby
+from typing import Literal
 
-NARRATION, QUESTION, LIVELY, DIALOGUE, CALM = "narration", "question", "lively", "dialogue", "calm"
-OPEN_QUOTES = '"\N{LEFT DOUBLE QUOTATION MARK}\N{LEFT-POINTING DOUBLE ANGLE QUOTATION MARK}'
-CLOSE_QUOTES = '"\N{RIGHT DOUBLE QUOTATION MARK}\N{RIGHT-POINTING DOUBLE ANGLE QUOTATION MARK}'
-_CLOSERS = (
-    "\"')] \N{RIGHT DOUBLE QUOTATION MARK}\N{RIGHT SINGLE QUOTATION MARK}\N{RIGHT-POINTING DOUBLE ANGLE QUOTATION MARK}"
+from ltts.documents.dialogue_grammar import (
+    CALM,
+    DIALOGUE,
+    LIVELY,
+    NARRATION,
+    QUESTION,
+    SpeechTag,
+    Verb,
+    action_subject,
+    alias_key,
+    lexicon,
+    speech_tag,
 )
-_QUIET_VERBS = (
-    "whispered", "whispers", "murmured", "murmurs", "muttered", "mutters",
-    "breathed", "breathes", "sighed", "sighs", "mumbled", "mumbles",
-    "hissed", "hisses", "sobbed", "sobs", "wept", "weeps",
-    "chuckled", "chuckles", "pleaded", "pleads", "begged", "begs",
-    "rasped", "rasps", "crooned", "croons", "purred", "purrs", "cooed", "coos", "hummed", "hums",
-    "groaned", "groans", "moaned", "moans", "wheezed", "wheezes", "whimpered", "whimpers",
-    "stammered", "stammers", "stuttered", "stutters", "quavered", "quavers", "mused", "muses",
-)  # fmt: skip
-_LOUD_VERBS = (
-    "shouted", "shouts", "yelled", "yells", "screamed", "screams", "cried", "cries",
-    "exclaimed", "exclaims", "snapped", "snaps", "roared", "roars", "bellowed", "bellows",
-    "laughed", "laughs", "shrieked", "shrieks", "called", "calls",
-    "commanded", "commands", "growled", "growls", "barked", "barks", "gasped", "gasps",
-    "boomed", "booms", "thundered", "thunders", "bawled", "bawls", "hollered", "hollers",
-    "screeched", "screeches", "yowled", "yowls", "cheered", "cheers", "whooped", "whoops",
-)  # fmt: skip
-_ASK_VERBS = (
-    "asked", "asks", "wondered", "wonders", "inquired", "inquires",
-    "enquired", "enquires", "demanded", "demands", "queried", "queries", "questioned", "questions",
-    "requested", "requests", "probed", "probes",
-)  # fmt: skip
-_SAY_VERBS = (
-    "said", "says", "replied", "replies", "answered", "answers", "added", "adds", "told", "tells",
-    "continued", "continues", "explained", "explains", "agreed", "agrees", "began", "begins",
-    "insisted", "insists", "offered", "offers", "admitted", "admits", "remarked", "remarks",
-    "repeated", "repeats", "warned", "warns", "promised", "promises", "joked", "jokes",
-    "teased", "teases", "suggested", "suggests", "declared", "declares", "stated", "states",
-    "observed", "observes", "noted", "notes", "responded", "responds", "reported", "reports",
-    "announced", "announces", "asserted", "asserts", "assured", "assures",
-    "confirmed", "confirms", "conceded", "concedes", "confessed", "confesses",
-    "acknowledged", "acknowledges", "disagreed", "disagrees", "objected", "objects",
-    "corrected", "corrects", "reminded", "reminds", "interjected", "interjects",
-    "interrupted", "interrupts", "retorted", "retorts", "blurted", "blurts", "protested", "protests",
-    "cautioned", "cautions", "vowed", "vows", "threatened", "threatens", "insulted", "insults",
-    "taunted", "taunts", "scolded", "scolds", "informed", "informs", "divulged", "divulges",
-    "revealed", "reveals", "recited", "recites", "intoned", "intones", "pronounced", "pronounces",
-    "uttered", "utters", "articulated", "articulates", "echoed", "echoes", "concluded", "concludes",
-    "grumbled", "grumbles", "grunted", "grunts", "sang", "sings", "read", "reads",
-)  # fmt: skip
-_SPEECH = (*_QUIET_VERBS, *_LOUD_VERBS, *_ASK_VERBS, *_SAY_VERBS)
-_NAME = r"[A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ'\N{RIGHT SINGLE QUOTATION MARK}-]+"
-_NAME_WORDS = rf"{_NAME}(?: {_NAME}){{0,3}}"
-_NOT_NAMES = frozenset(
-    {
-        "he",
-        "she",
-        "they",
-        "it",
-        "i",
-        "we",
-        "you",
-        "the",
-        "a",
-        "an",
-        "his",
-        "her",
-        "their",
-        "then",
-        "and",
-        "but",
-        "so",
-        "someone",
-        "somebody",
-        "everyone",
-        "nobody",
-        "this",
-        "that",
-        "those",
-        "these",
-    }
-)
-_TITLED_NAME = rf"(?:[Tt]he\s+)?({_NAME_WORDS})"
-_PRONOUN = r"(?i:he|she|they|it|i|we|you)"
-_SUBJECT = rf"(?:[Tt]he\s+)?({_NAME_WORDS}|{_PRONOUN})"
-_ACTION = re.compile(rf"\W*{_TITLED_NAME}\s+([a-z][a-z'-]+)(?:\s+[^.!?…]+)?[,.!?…]*$")
-_ACTION_IRREGULAR = frozenset({"stood", "sat", "rose", "met", "held", "took", "put", "turned", "ran", "shook"})
-_QUOTE_END = re.compile(rf"[.!?…][{re.escape(CLOSE_QUOTES)}]$")
+from ltts.documents.quotation_spans import Quotations, Span, append_span
+
+Evidence = Literal[
+    "speech_tag", "quote_continuation", "nearby_action", "adjacent_dialogue", "pronoun", "conflicting_tags"
+]
+_CLOSERS = "\"')] ”’»"
+_QUOTE_END = frozenset(".!?…")
+_TAG_END = (",", ":", "—", "–")
 _INTERJECTION = re.compile(r"^(oh|ah|wow|hey|no|yes|ouch|oops|ha|whoa|hooray|alas|what|ugh)\b[\s,!.?]*", re.I)
-_LIST_ITEM = re.compile(r"^\s*(?:[-*\N{BULLET}\N{EN DASH}]|\(?\d{1,3}[.)]|\(?[a-z][.)])\s+")
+_LIST_ITEM = re.compile(r"^\s*(?:[-*•–]|(?:\d{1,3}|[a-z])[.)]|\((?:\d{1,3}|[a-z])\))\s+")
 _ANNOUNCEMENT = re.compile(
     r"^(attention|ladies and gentlemen|now boarding|please note|warning|this is an announcement)\b", re.I
 )
-
-
-@lru_cache(maxsize=8)
-def _tags(custom: tuple[str, ...]) -> tuple[re.Pattern[str], re.Pattern[str]]:
-    """Literal user tags come first when one is a longer phrase starting with a common verb."""
-    words = {*_SPEECH, *custom}
-    verbs = "|".join(map(re.escape, sorted(words, key=lambda word: (-len(word), word))))
-    tag = rf"(?:{_SUBJECT}\s+({verbs})|({verbs})\s+{_SUBJECT})"
-    return re.compile(rf"^\W*{tag}\b(?!['’-])"), re.compile(rf"\b{tag}\W*$")
+_DASH_TAG = re.compile(r"[,—]\s*")
+_TAG_BRIDGE = re.compile(r",\s+(?:and|but)\s+", re.I)
+_SCENE_BREAK = re.compile(r"(?:(?:\s*[*#_—–-]){3,}|⁂)")
+_tags = lru_cache(maxsize=8)(lexicon)
 
 
 @dataclass(frozen=True, slots=True)
 class Part:
     text: str
     quoted: bool
+    speaker: str | None = None
+    start: int = 0
+    end: int = 0
 
 
 @dataclass(frozen=True, slots=True)
 class Line:
-    """How one sentence should be read."""
+    """How one existing segment should be read."""
 
     style: str
-    steady: bool = False  # headings, lists and announcements read evenly
-    speaker: str | None = None  # the character a dialogue tag names
-    parts: tuple[Part, ...] = ()  # quoted and unquoted pieces, when the sentence mixes them
-
-    dialogue: bool = False  # includes fully quoted questions and exclamations
-    suggestion: str | None = None  # a candidate to review, never used as an assigned voice
+    steady: bool = False
+    speaker: str | None = None  # one speaker for the entire set of quoted spans, when they agree
+    parts: tuple[Part, ...] = ()  # mixed narration and speech, or different quote spans
+    dialogue: bool = False
+    suggestion: str | None = None
+    evidence: Evidence | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class Sentence:
     index: int
     paragraph: int
-    kind: str  # heading or paragraph
+    kind: str
     text: str
+    section: int | None = None
 
 
-def _split(text: str, open_at_start: bool) -> tuple[list[Part], bool]:
-    """The sentence's quoted and unquoted parts, and whether a quotation is still open at its end."""
-    parts: list[Part] = []
-    quoted = open_at_start
-    current = ""
-    for char in text:
-        is_open, is_close = char in OPEN_QUOTES, char in CLOSE_QUOTES
-        if (is_open and not quoted) or (is_close and quoted):
-            if current.strip():
-                parts.append(Part(current.strip(), quoted))
-            current = ""
-            quoted = not quoted
-            continue
-        current += char
-    if current.strip():
-        parts.append(Part(current.strip(), quoted))
-    return parts, quoted
+@dataclass(frozen=True, slots=True)
+class _Match:
+    tag: SpeechTag
+    index: int
 
 
-def _end(text: str) -> str:
-    return text.rstrip(_CLOSERS)[-1:]
+@dataclass(frozen=True, slots=True)
+class _Quote:
+    speaker: str | None = None
+    match: _Match | None = None
+    conflict: bool = False
 
 
-def _tag(parts: Sequence[Part], position: int, after: re.Pattern[str], before: re.Pattern[str]) -> re.Match[str] | None:
-    """A dialogue tag in the unquoted part at ``position``: after the quote before it, else before the next."""
-    text = parts[position].text
-    if position > 0 and parts[position - 1].quoted and (match := after.search(text)):
-        return match
-    if position + 1 < len(parts) and parts[position + 1].quoted:
-        return before.search(text)
-    return None
+class _Paragraph:
+    def __init__(self, tags: Mapping[tuple[str, ...], Verb], aliases: Mapping[str, str]):
+        self._tags = tags
+        self.aliases = aliases
+        self._scanner = Quotations()
+        self._matches: dict[int, list[_Match]] = {}
+        self._previous_closed: int | None = None
+
+    def _record(self, quote: int, tag: SpeechTag, index: int) -> None:
+        self._matches.setdefault(quote, []).append(_Match(tag, index))
+
+    def _dash(self, text: str) -> list[Span]:
+        """Recognize line-leading em-dash dialogue only when an explicit speech tag grounds it."""
+        start = len(text) - len(text.lstrip())
+        if not text[start:].startswith("—"):
+            return []
+        for delimiter in reversed(list(_DASH_TAG.finditer(text, start + 1))):
+            if speech_tag(text[delimiter.end() :], self._tags, self.aliases, leading=False) is None:
+                continue
+            spans: list[Span] = []
+            end = delimiter.start() + (text[delimiter.start()] == ",")
+            append_span(spans, text, start + 1, end, self._scanner.next_quote(), closed=True)
+            append_span(spans, text, delimiter.end(), len(text))
+            return spans
+        return []
+
+    def read(self, sentence: Sentence) -> list[Span]:
+        spans = self._dash(sentence.text) or self._scanner.scan(sentence.text)
+        if self._previous_closed is not None and len(spans) == 1 and spans[0].quote is None:
+            self._detached(spans[0].text, sentence.index)
+        for position, span in enumerate(spans):
+            if span.quote is None:
+                previous = spans[position - 1] if position else None
+                following = spans[position + 1] if position + 1 < len(spans) else None
+                self._adjacent(span, previous, following, sentence.index)
+        self._previous_closed = _closed_quote(spans)
+        return spans
+
+    def _detached(self, text: str, index: int) -> None:
+        number = self._previous_closed
+        if number is None or number in self._matches:
+            return
+        tag = speech_tag(text, self._tags, self.aliases, leading=False)
+        if tag is not None:
+            self._matches[number] = [_Match(tag, index)]
+
+    def _bridge(self, text: str) -> tuple[SpeechTag, SpeechTag] | None:
+        for connector in _TAG_BRIDGE.finditer(text):
+            left = speech_tag(text[: connector.start()], self._tags, self.aliases, leading=False)
+            right = speech_tag(text[connector.end() :], self._tags, self.aliases, leading=True)
+            if left is not None and right is not None:
+                return left, right
+        return None
+
+    def _adjacent(self, span: Span, previous: Span | None, following: Span | None, index: int) -> None:
+        left_quote = previous.quote if previous is not None and previous.closed else None
+        right_quote = following.quote if following is not None and span.text.endswith(_TAG_END) else None
+        if left_quote is not None and right_quote is not None:
+            bridge = self._bridge(span.text)
+            if bridge is not None:
+                self._record(left_quote, bridge[0], index)
+                self._record(right_quote, bridge[1], index)
+                return
+        if left_quote is not None:
+            after = speech_tag(span.text, self._tags, self.aliases, leading=False)
+            if after is not None:
+                self._record(left_quote, after, index)
+        if right_quote is not None:
+            before = speech_tag(span.text, self._tags, self.aliases, leading=True)
+            if before is not None:
+                self._record(right_quote, before, index)
+
+    def quotes(self) -> dict[int, _Quote]:
+        return {number: _resolve(matches) for number, matches in self._matches.items()}
 
 
-def _named(tag: re.Match[str]) -> tuple[str | None, str]:
-    """The character a dialogue tag names (never a pronoun or a common word) and its speech verb."""
-    leading_name, trailing_verb, leading_verb, trailing_name = tag.groups()
-    name = leading_name or trailing_name
-    verb = trailing_verb or leading_verb
-    return _character_name(name), verb
+def _closed_quote(spans: list[Span]) -> int | None:
+    last = spans[-1] if spans else None
+    return last.quote if last and last.closed and last.text[-1] in _QUOTE_END else None
 
 
-def _character_name(name: str) -> str | None:
-    return None if name.split(maxsplit=1)[0].casefold() in _NOT_NAMES else name
+def _resolve(matches: list[_Match]) -> _Quote:
+    named = {alias_key(match.tag.speaker) for match in matches if match.tag.speaker is not None}
+    if len(named) > 1:
+        return _Quote(conflict=True)
+    chosen = next((match for match in matches if match.tag.speaker is not None), matches[0])
+    return _Quote(chosen.tag.speaker, chosen)
 
 
-def _speaker(parts: Sequence[Part], after: re.Pattern[str], before: re.Pattern[str]) -> tuple[str | None, str | None]:
-    """The name and speech verb of a dialogue tag next to the quoted speech, if there is one."""
-    for position, part in enumerate(parts):
-        tag = None if part.quoted else _tag(parts, position, after, before)
-        if tag:
-            return _named(tag)
-    return None, None
-
-
-def _style(text: str, parts: Sequence[Part], verb: str | None) -> str:
-    spoken = " ".join(part.text for part in parts if part.quoted) or text
-    if verb in _QUIET_VERBS:
+def _style(text: str, spans: list[Span], tag: SpeechTag | None) -> str:
+    spoken = " ".join(span.text for span in spans if span.quote is not None) or text
+    last = spoken.rstrip(_CLOSERS)[-1:]
+    tag_tone = tag.style if tag is not None else DIALOGUE
+    if tag_tone == CALM:
         return CALM
-    if verb in _ASK_VERBS or _end(spoken) == "?":
+    if tag_tone == QUESTION or last == "?":
         return QUESTION
-    if verb in _LOUD_VERBS or _end(spoken) == "!":
+    if tag_tone == LIVELY or last == "!":
         return LIVELY
     if len(spoken.split()) <= 3 and _INTERJECTION.match(spoken):
         return LIVELY
     if text.startswith("(") and text.rstrip(" .!?").endswith(")"):
-        return CALM  # an aside
-    return DIALOGUE if any(part.quoted for part in parts) else NARRATION
+        return CALM
+    return DIALOGUE if any(span.quote is not None for span in spans) else NARRATION
 
 
-def _attach_trailing_tag(
-    index: int, parts: Sequence[Part], text: str, lines: dict[int, Line], after: re.Pattern[str]
-) -> None:
-    """Apply a tag split into the next segment, keeping that segment in the narrator's voice."""
-    if lines[index].speaker is not None:
-        return  # the quote already has a tag
-    tag = after.search(text)
-    if tag and not text[tag.end() :].strip(" .!?…"):
-        name, verb = _named(tag)
-        lines[index] = replace(lines[index], style=_style("", parts, verb), speaker=name)
-
-
-def _action_name(text: str) -> str | None:
-    match = _ACTION.fullmatch(text)
-    if match is None:
-        return None
-    name, verb = match.groups()
-    if verb in _ACTION_IRREGULAR or verb.endswith(("ed", "s")):
-        return _character_name(name)
-    return None
-
-
-def _suggestion(parts: Sequence[Part], preceding: str) -> str | None:
-    """Offer an adjoining action's named subject only when the available clues agree."""
-    context = [preceding, *(part.text for part in parts if not part.quoted)]
-    names = {name for text in context if (name := _action_name(text)) is not None}
-    return next(iter(names)) if len(names) == 1 else None
-
-
-def _line(text: str, parts: list[Part], after: re.Pattern[str], before: re.Pattern[str], preceding: str) -> Line:
-    dialogue = any(part.quoted for part in parts)
-    name, verb = _speaker(parts, after, before)
-    mixed = dialogue and any(not part.quoted for part in parts)
-    steady = bool(_LIST_ITEM.match(text) or _ANNOUNCEMENT.match(text) or (text.isupper() and len(text) > 8))
-    return Line(
-        _style(text, parts, verb),
-        steady=steady,
-        speaker=name,
-        parts=tuple(parts) if mixed else (),
-        dialogue=dialogue,
-        suggestion=_suggestion(parts, preceding) if dialogue and name is None else None,
+def _parts(spans: list[Span], quotes: Mapping[int, _Quote]) -> tuple[Part, ...]:
+    # Leave single-piece clips unchanged. Offsets refer to the original stored segment.
+    if len(spans) < 2:
+        return ()
+    return tuple(
+        Part(span.text, span.quote is not None, quotes.get(span.quote, _Quote()).speaker, span.start, span.end)
+        if span.quote is not None
+        else Part(span.text, False, None, span.start, span.end)
+        for span in spans
     )
 
 
-def analyse(sentences: Sequence[Sentence], custom_tags: tuple[str, ...] = ()) -> dict[int, Line]:
-    """How every sentence of a document should be read, in context."""
+def _suggestion(
+    spans: list[Span], preceding: str, previous_speaker: str | None, aliases: Mapping[str, str]
+) -> tuple[str | None, Evidence | None]:
+    actions = (preceding, *(span.text for span in spans if span.quote is None))
+    names = {alias_key(name): name for text in actions if (name := action_subject(text, aliases)) is not None}
+    reason: Evidence = "nearby_action" if names else "adjacent_dialogue"
+    if previous_speaker:
+        names.setdefault(alias_key(previous_speaker), previous_speaker)
+    if len(names) != 1:
+        return None, None
+    return next(iter(names.values())), reason
+
+
+def _evidence(resolved: tuple[_Quote, ...], index: int) -> Evidence | None:
+    if any(quote.conflict for quote in resolved):
+        return "conflicting_tags"
+    matches = [quote.match for quote in resolved if quote.match is not None]
+    if any(match.tag.speaker is not None for match in matches):
+        return "speech_tag" if any(match.index == index for match in matches) else "quote_continuation"
+    return "pronoun" if any(match.tag.pronoun is not None for match in matches) else None
+
+
+def _line(
+    sentence: Sentence,
+    spans: list[Span],
+    quotes: Mapping[int, _Quote],
+    preceding: str,
+    previous_speaker: str | None,
+    aliases: Mapping[str, str],
+) -> Line:
+    text = sentence.text.strip()
+    steady = bool(_LIST_ITEM.match(text) or _ANNOUNCEMENT.match(text) or (text.isupper() and len(text) > 8))
+    resolved = tuple(quotes.get(span.quote, _Quote()) for span in spans if span.quote is not None)
+    tag = next((quote.match.tag for quote in resolved if quote.match is not None), None)
+    owners = {quote.speaker for quote in resolved}
+    speaker = next(iter(owners)) if len(owners) == 1 else None
+    evidence = _evidence(resolved, sentence.index)
+    suggested, reason = (
+        _suggestion(spans, preceding, previous_speaker, aliases)
+        if owners == {None} and evidence != "conflicting_tags"
+        else (None, None)
+    )
+    return Line(
+        _style(text, spans, tag),
+        steady,
+        speaker,
+        _parts(spans, quotes) if resolved else (),
+        bool(resolved),
+        suggested,
+        reason or evidence,
+    )
+
+
+def _paragraph(
+    sentences: Sequence[Sentence], tags: Mapping[tuple[str, ...], Verb], aliases: Mapping[str, str]
+) -> dict[int, Line]:
+    paragraph = _Paragraph(tags, aliases)
+    scanned = [(sentence, paragraph.read(sentence)) for sentence in sentences]
+    quotes = paragraph.quotes()
     lines: dict[int, Line] = {}
-    after, before = _tags(custom_tags)
-    quote_open = False
     preceding = ""
-    paragraph = None
-    previous_quote: tuple[int, list[Part]] | None = None
-    for sentence in sentences:
-        if sentence.paragraph != paragraph:
-            quote_open, paragraph = False, sentence.paragraph  # a quotation never runs over a paragraph break here
-            previous_quote = None
-            preceding = ""
-        text = " ".join(sentence.text.split())
-        if sentence.kind == "heading":
-            lines[sentence.index] = Line(NARRATION, steady=True)
-            previous_quote = None
-            preceding = ""
-            continue
-        parts, quote_open = _split(text, quote_open)
-        line = _line(text, parts, after, before, preceding)
-        if previous_quote is not None and not line.dialogue:
-            index, quoted_parts = previous_quote
-            _attach_trailing_tag(index, quoted_parts, text, lines, after)
-        previous_quote = (
-            (sentence.index, parts) if line.dialogue and not quote_open and _QUOTE_END.search(text) else None
-        )
+    previous_speaker: str | None = None
+    for sentence, spans in scanned:
+        line = _line(sentence, spans, quotes, preceding, previous_speaker, aliases)
         lines[sentence.index] = line
-        preceding = "" if line.dialogue else text
-    return _carry_speakers(sentences, lines)
-
-
-def _carry_speakers(sentences: Sequence[Sentence], lines: dict[int, Line]) -> dict[int, Line]:
-    """A quotation that runs over several sentences belongs to the speaker its tag names."""
-    by_paragraph: dict[int, list[int]] = {}
-    for sentence in sentences:
-        by_paragraph.setdefault(sentence.paragraph, []).append(sentence.index)
-    for indexes in by_paragraph.values():
-        named = [lines[i].speaker for i in indexes if lines[i].speaker]
-        if len(set(named)) != 1:
-            continue  # no speaker, or several: leave each sentence as tagged
-        for i in indexes:
-            line = lines[i]
-            # For standalone questions and exclamations, require a tag next to the quote.
-            if not line.speaker and (line.parts or line.style == DIALOGUE):
-                lines[i] = replace(line, speaker=named[0])
+        preceding = "" if line.dialogue else sentence.text
+        previous_speaker = line.speaker
     return lines
 
 
-def characters(lines: dict[int, Line]) -> list[tuple[str, int]]:
-    """The speakers dialogue tags name, with how many sentences each speaks, most first."""
-    counts = Counter(line.speaker for line in lines.values() if line.speaker)
+def _scene_boundary(sentence: Sentence) -> bool:
+    return sentence.kind == "heading" or _SCENE_BREAK.fullmatch(sentence.text.strip()) is not None
+
+
+def analyse(
+    sentences: Sequence[Sentence], custom_tags: tuple[str, ...] = (), aliases: Mapping[str, str] | None = None
+) -> dict[int, Line]:
+    """Attribute quotes inside the original sections and paragraphs, never across a scene boundary."""
+    tags = _tags(custom_tags)
+    names = {alias_key(name): canonical for name, canonical in (aliases or {}).items()}
+    lines: dict[int, Line] = {}
+    for (_section, _paragraph_index, scene_boundary), group in groupby(
+        sentences, key=lambda sentence: (sentence.section, sentence.paragraph, _scene_boundary(sentence))
+    ):
+        if scene_boundary:
+            lines.update((sentence.index, Line(NARRATION, steady=True)) for sentence in group)
+        else:
+            lines.update(_paragraph(list(group), tags, names))
+    return lines
+
+
+def characters(lines: Mapping[int, Line]) -> list[tuple[str, int]]:
+    """The speakers dialogue tags name, with their number of attributed segments."""
+    counts: Counter[str] = Counter()
+    for line in lines.values():
+        speakers = {part.speaker for part in line.parts if part.speaker}
+        if line.speaker is not None:
+            speakers.add(line.speaker)
+        counts.update(sorted(speakers))
     return counts.most_common()

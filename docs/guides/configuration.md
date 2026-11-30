@@ -46,5 +46,5 @@ Bootstrap variables: `LTTS_SKIP_MODEL_DOWNLOAD`, `LTTS_NO_OPEN`, `LTTS_API_PORT`
 ## Why 25 MB?
 
 Text-based books and reports are small: a 400-page novel PDF is typically 1–5 MB and EPUBs are usually
-under 10 MB. Large files are almost always scanned images (which need OCR, not supported yet) or image-heavy
-layouts, whose text still fits comfortably. Raise the limit if you regularly read large illustrated PDFs.
+under 10 MB. Scanned or illustrated PDFs can be much larger. Raise the limit if you regularly read them.
+For scans, use [optional Tesseract OCR](../wiki/Reading-Documents.md#scanned-pdfs) on the computer running TTSNative.

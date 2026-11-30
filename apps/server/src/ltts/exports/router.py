@@ -15,11 +15,11 @@ from __future__ import annotations
 from typing import Annotated
 from urllib.parse import quote
 
-from fastapi import APIRouter, Path, Response
+from fastapi import APIRouter, Path, Query, Response
 from fastapi.responses import FileResponse
 
 from ltts.container import ServicesDep
-from ltts.exports.models import ExportOut, ExportQueueOut, ExportRequest
+from ltts.exports.models import ExportHistoryOut, ExportOut, ExportQueueOut, ExportRequest
 from ltts.jobs import JobOut
 
 router = APIRouter(prefix="/api/exports", tags=["exports"])
@@ -46,6 +46,16 @@ def list_exports(services: ServicesDep) -> list[ExportOut]:
 @router.get("/queue")  # before /{job_id}, which would otherwise match it
 def export_queue(services: ServicesDep) -> ExportQueueOut:
     return services.exports.queue()
+
+
+@router.get("/history")
+def export_history(
+    services: ServicesDep,
+    q: Annotated[str, Query(max_length=160)] = "",
+    offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
+    limit: Annotated[int, Query(ge=1, le=50)] = 10,
+) -> ExportHistoryOut:
+    return services.exports.history(q, offset, limit)
 
 
 @router.get("/{job_id}")

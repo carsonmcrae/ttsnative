@@ -9,6 +9,7 @@ Does NOT belong: Text-only PDF geometry or quality measurements for a particular
 
 from __future__ import annotations
 
+import dataclasses
 import os
 import subprocess
 from pathlib import Path
@@ -175,3 +176,49 @@ def test_pdf_render_failures_are_reported(monkeypatch: pytest.MonkeyPatch, *, ba
     with pdfium.PdfDocument(make_pdf([[]])) as pdf, pytest.raises(DocumentExtractionError) as error:
         pdf_ocr._image(pdf, 0)
     assert error.value.code == ("corrupt_document" if bad_size else "ocr_failed")
+
+
+def test_one_failed_ocr_page_does_not_discard_other_scanned_pages(
+    tesseract: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    number = 0
+
+    def recognize(*_: object) -> list[str]:
+        nonlocal number
+        number += 1
+        if number == 2:
+            raise DocumentExtractionError("Unreadable scan.", code="ocr_failed")
+        return [f"Recovered sentence on page {number}."]
+
+    monkeypatch.setattr(pdf_ocr, "_read", recognize)
+    source = tmp_path / "three-pages.pdf"
+    source.write_bytes(make_pdf([[], [], []], image_only=True))
+    preview = extract_pdf.extract_pdf_file(source, "Scan", dataclasses.replace(_LIMITS, pdf_preview=(1, 3)))
+    assert [(section.page, section.blocks[0].text) for section in preview.sections] == [
+        (1, "Recovered sentence on page 1."),
+        (2, ""),
+        (3, "Recovered sentence on page 3."),
+    ]
+    assert "Unreadable scan. Page 2." in preview.warnings
+    assert any("2 of 3 scanned pages" in warning for warning in preview.warnings)
+
+
+def test_preview_stops_after_its_remaining_ocr_budget_is_exhausted(
+    tesseract: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = 0.0
+
+    def render_slowly(_pdf: pdfium.PdfDocument, index: int) -> bytes:
+        nonlocal clock
+        assert index == 0
+        clock = 7.0
+        return b"Never passed to Tesseract."
+
+    monkeypatch.setattr(pdf_ocr.time, "monotonic", lambda: clock)
+    monkeypatch.setattr(pdf_ocr, "_image", render_slowly)
+    failures: dict[int, DocumentExtractionError] = {}
+    with pdfium.PdfDocument(make_pdf([[], []])) as pdf:
+        assert (
+            pdf_ocr.read_scanned_pages(tesseract, pdf, [0, 1], text_limit=1000, deadline=5.0, failures=failures) == {}
+        )
+    assert [(page, error.code) for page, error in failures.items()] == [(0, "ocr_timeout")]

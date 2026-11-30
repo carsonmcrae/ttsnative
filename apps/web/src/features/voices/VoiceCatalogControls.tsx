@@ -50,6 +50,11 @@ function options(voices: readonly VoiceInfo[]) {
         choice('custom', 'Your voices'),
       ],
     },
+    {
+      key: 'favorites',
+      label: 'Favorites',
+      choices: [choice('all', 'All voices'), choice('saved', 'Favorites only')],
+    },
     { key: 'engine', label: 'Engine', choices: [choice('all', 'All engines'), ...engines] },
     {
       key: 'grade',

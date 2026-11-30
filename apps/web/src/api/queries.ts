@@ -173,8 +173,10 @@ export function useSavePreferences() {
   return useMutation({
     scope: { id: 'playback-preferences' },
     // An empty replacement lets the server supply its defaults for shared preferences.
-    mutationFn: (prefs: Preferences | null) =>
-      api<Preferences>('/api/preferences', { method: 'PUT', json: prefs ?? {} }),
+    mutationFn: (prefs: Preferences | null | 'playback' | 'reading' | 'voice') =>
+      typeof prefs === 'string'
+        ? api<Preferences>('/api/preferences/reset', { method: 'POST', json: { scope: prefs } })
+        : api<Preferences>('/api/preferences', { method: 'PUT', json: prefs ?? {} }),
     onSuccess: (prefs) => client.setQueryData(keys.preferences, prefs),
   });
 }

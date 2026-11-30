@@ -135,7 +135,10 @@ def update_section(
     document_id: DocumentId, section_index: Annotated[int, Path(ge=0)], body: SectionUpdate, services: ServicesDep
 ) -> DocumentDetail:
     title = body.title.strip() if body.title else None
-    return services.document_repo.update_section(document_id, section_index, title or None, body.start_segment)
+    document = services.document_repo.update_section(document_id, section_index, title or None, body.start_segment)
+    if body.start_segment is not None:
+        services.styling.invalidate_analysis(document_id)
+    return document
 
 
 @router.get("/{document_id}/search")

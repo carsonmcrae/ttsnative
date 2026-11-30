@@ -85,9 +85,14 @@ recognition. Choose the reading voice separately in the player.
 Uploads can recognize up to 20 scanned pages. For longer scans or to correct the text before adding
 it, open **Library → Review a scanned PDF** on the computer running TTSNative. Choose the PDF,
 enter the first and last page numbers, and select **Preview pages**. Leave the last page blank to
-review up to 20 pages starting at the first page you entered. Edit the text for each page, then
-choose **Add to library**. The imported text keeps its original page numbers. The original file
-stays as it was, and cancelling the review leaves the Library as it was.
+review up to 20 pages starting at the first page you entered. Edit the text for each page. Use
+**Add another range** to review more of the same PDF, and use **Reviewed range** to return to earlier
+pages and check your edits. Choose **Add to library** to save all reviewed pages as one document in
+their original page order. The imported text keeps its original page numbers and the original PDF
+stays as it was.
+
+You can review up to 32 ranges, within the normal PDF page and text limits. Keep the review open
+until you save. Closing the dialog or restarting the app discards unsaved corrections.
 
 On computers where Tesseract is unavailable, PDFs with selectable text still work. If only part of
 the PDF is readable, TTSNative can import the available text and shows a warning about pages it

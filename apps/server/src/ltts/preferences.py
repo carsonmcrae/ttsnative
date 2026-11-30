@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+import sqlite3
 import threading
 from typing import Annotated, Literal
 
@@ -49,6 +50,18 @@ class Preferences(ApiModel):
     export_format: Literal["wav", "mp3"] = "mp3"
     auto_scroll: bool = True
     skip_seconds: int = Field(default=15, ge=5, le=60)
+
+
+class ResetPreferences(ApiModel):
+    model_config = ConfigDict(extra="forbid")
+    scope: Literal["playback", "reading", "voice"]
+
+
+_RESET_FIELDS = {
+    "playback": ("playback_rate", "pace", "export_format", "skip_seconds"),
+    "reading": ("auto_scroll",),
+    "voice": ("default_voice_id",),
+}
 
 
 class DialogueTags(ApiModel):
@@ -92,22 +105,43 @@ class PreferenceStore:
         self._lock = threading.Lock()
         self._dialogue = tuple(DialogueTags.model_validate(self._read(_DIALOGUE)).tags)
 
-    def _read(self, key: str) -> dict[str, object]:
-        with self._db.connect() as conn:
-            row = conn.execute("SELECT value_json FROM preferences WHERE key = ?", (key,)).fetchone()
+    @staticmethod
+    def _read_value(conn: sqlite3.Connection, key: str) -> dict[str, object]:
+        row = conn.execute("SELECT value_json FROM preferences WHERE key = ?", (key,)).fetchone()
         return dict(json.loads(row[0])) if row is not None else {}
 
+    @staticmethod
+    def _save_value(conn: sqlite3.Connection, key: str, value: ApiModel) -> None:
+        conn.execute(
+            "INSERT OR REPLACE INTO preferences (key, value_json) VALUES (?, ?)",
+            (key, value.model_dump_json(by_alias=False)),
+        )
+
+    def _read(self, key: str) -> dict[str, object]:
+        with self._db.connect() as conn:
+            return self._read_value(conn, key)
+
     def get(self) -> Preferences:
-        stored = self._read(_KEY)
+        return self._decode(self._read(_KEY))
+
+    @staticmethod
+    def _decode(stored: dict[str, object]) -> Preferences:
         known = {name: stored[name] for name in Preferences.model_fields if name in stored}
         return Preferences.model_validate(known)
 
+    def reset(self, body: ResetPreferences) -> Preferences:
+        with self._db.connect() as conn:
+            # Read and update one snapshot even if another device is saving preferences.
+            conn.execute("BEGIN IMMEDIATE")
+            current = self._decode(self._read_value(conn, _KEY))
+            defaults = Preferences().model_dump(by_alias=False)
+            updated = current.model_copy(update={key: defaults[key] for key in _RESET_FIELDS[body.scope]})
+            self._save_value(conn, _KEY, updated)
+        return updated
+
     def _save(self, key: str, value: ApiModel) -> None:
         with self._db.connect() as conn:
-            conn.execute(
-                "INSERT OR REPLACE INTO preferences (key, value_json) VALUES (?, ?)",
-                (key, value.model_dump_json(by_alias=False)),
-            )
+            self._save_value(conn, key, value)
 
     def put(self, prefs: Preferences) -> Preferences:
         self._save(_KEY, prefs)
@@ -154,6 +188,11 @@ def get_preferences(services: ServicesDep) -> Preferences:
 @router.put("")
 def put_preferences(body: Preferences, services: ServicesDep) -> Preferences:
     return services.preferences.put(body)
+
+
+@router.post("/reset")
+def reset_preferences(body: ResetPreferences, services: ServicesDep) -> Preferences:
+    return services.preferences.reset(body)
 
 
 @router.get("/dialogue")

@@ -1,0 +1,1005 @@
+{
+  "//": "Purpose: an independently authored, held-out fixture for the dialogue attribution benchmark. Scope: control cases for every verb in issue #116 and original fiction scenes testing ambiguity, punctuation, spans and continuity. Does NOT belong: parser training, suggestions of guessed speakers, or reader manuscripts.",
+  "issueVerbs": [
+    ["says", "said", "The stew is burning"],
+    ["asks", "asked", "Where did it go?"],
+    ["whispers", "whispered", "The door hears us"],
+    ["shouts", "shouted", "Drop the lantern!"],
+    ["yells", "yelled", "Pull the second rope!"],
+    ["screams", "screamed", "It's in the well!"],
+    ["roars", "roared", "Get behind the tower!"],
+    ["snaps", "snapped", "Leave the embers alone"],
+    ["murmurs", "murmured", "The clouds have parted"],
+    ["mutters", "muttered", "So much for the lock"],
+    ["mumbles", "mumbled", "I might have dropped it"],
+    ["sighs", "sighed", "We will have to go around"],
+    ["breathes", "breathed", "The bridge is still here"],
+    ["replies", "replied", "You can have my seat"],
+    ["answers", "answered", "We lost one wheel"],
+    ["explains", "explained", "The oar fits under the plank"],
+    ["continues", "continued", "But the lantern was already lit"],
+    ["adds", "added", "There is a second door"],
+    ["remarks", "remarked", "The sun is late today"],
+    ["exclaims", "exclaimed", "The kettle walks!"],
+    ["cries", "cried", "The ferryman has fallen!"],
+    ["laughs", "laughed", "That's how you greet a guest?"],
+    ["inquires", "inquired", "Who shut the gate?"],
+    ["wonders", "wondered", "Why did the lamps go out?"],
+    ["demands", "demanded", "Give me the key"],
+    ["calls", "called", "Mira, on the stairs!"],
+    ["commands", "commanded", "Close the western gate"],
+    ["growls", "growled", "One more step and the truce ends"],
+    ["barks", "barked", "Make room at the rail!"],
+    ["declares", "declared", "The crossing is open"],
+    ["states", "stated", "We have three minutes"],
+    ["chuckles", "chuckled", "They won't see us twice"],
+    ["gasps", "gasped", "The seal is broken!"],
+    ["pleads", "pleaded", "Please leave the light on"],
+    ["begs", "begged", "Stay until sunrise"],
+    ["observes", "observed", "The snow is melting"],
+    ["notes", "noted", "The bell has no tongue"],
+    ["questions", "questioned", "Is that the only way in?"]
+  ],
+  "cases": [
+    {
+      "id": "winter-gate",
+      "focus": "present-tense attribution before and after dialogue",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "The Lantern Keeper replies, “The ice is thicker on this side,” and shifts the lantern to her left hand.",
+          "quotes": [
+            {
+              "text": "The ice is thicker on this side,",
+              "speaker": "Lantern Keeper"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "paragraph": 1,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“Can you see a path?” Oren asks.",
+          "quotes": [
+            {
+              "text": "Can you see a path?",
+              "speaker": "Oren"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bridge-bargain",
+      "focus": "two distinct speakers in one segment",
+      "segments": [
+        {
+          "index": 6,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“I have half a coin,” Cato says, and Juniper replies, “Then you have half a bridge.”",
+          "quotes": [
+            {
+              "text": "I have half a coin,",
+              "speaker": "Cato"
+            },
+            {
+              "text": "Then you have half a bridge.",
+              "speaker": "Juniper"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fire-watch",
+      "focus": "interrupted dialogue and return to narration",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 2,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“Watch the green flame,” Kellan murmurs, “until it leans south.”",
+          "quotes": [
+            {
+              "text": "Watch the green flame,",
+              "speaker": "Kellan"
+            },
+            {
+              "text": "until it leans south.",
+              "speaker": "Kellan"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bell-warning",
+      "focus": "post-exclamation attribution split into the next segment",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“Take your hands off the bell!”",
+          "quotes": [
+            {
+              "text": "Take your hands off the bell!",
+              "speaker": "Mara"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "Mara shouts.",
+          "quotes": []
+        },
+        {
+          "index": 2,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "The copper trembles in its frame.",
+          "quotes": []
+        }
+      ]
+    },
+    {
+      "id": "chain-of-bells",
+      "focus": "multi-sentence speech with the tag at the end",
+      "segments": [
+        {
+          "index": 8,
+          "paragraph": 1,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“The smallest bell rings first.",
+          "quotes": [
+            {
+              "text": "The smallest bell rings first.",
+              "speaker": "Corvin"
+            }
+          ]
+        },
+        {
+          "index": 9,
+          "paragraph": 1,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "The largest bell rings at dawn,",
+          "quotes": [
+            {
+              "text": "The largest bell rings at dawn,",
+              "speaker": "Corvin"
+            }
+          ]
+        },
+        {
+          "index": 10,
+          "paragraph": 1,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "and the third bell never rings,” Corvin explains.",
+          "quotes": [
+            {
+              "text": "and the third bell never rings,",
+              "speaker": "Corvin"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "candle-counter",
+      "focus": "one named speaker does not own unrelated same-paragraph speech",
+      "segments": [
+        {
+          "index": 1,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“Six candles,” Milena says.",
+          "quotes": [
+            {
+              "text": "Six candles,",
+              "speaker": "Milena"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "From the black hall, another voice answers.",
+          "quotes": []
+        },
+        {
+          "index": 3,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“Only five.”",
+          "quotes": [
+            {
+              "text": "Only five.",
+              "speaker": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ferry-rail",
+      "focus": "action evidence without a dialogue tag",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "Edrin steadies herself against the ferry rail.",
+          "quotes": []
+        },
+        {
+          "index": 1,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“Someone is beneath the deck.”",
+          "quotes": [
+            {
+              "text": "Someone is beneath the deck.",
+              "speaker": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bell-twins",
+      "focus": "conflicting nearby actions do not resolve a speaker",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "Avel turns the key while Maerin braces the door.",
+          "quotes": []
+        },
+        {
+          "index": 1,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“Wait for the second bell.”",
+          "quotes": [
+            {
+              "text": "Wait for the second bell.",
+              "speaker": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "single-antecedent",
+      "focus": "pronoun with one clear same-paragraph antecedent",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "Sera lifts the shutter.",
+          "quotes": []
+        },
+        {
+          "index": 1,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“The courtyard is empty,” she whispers.",
+          "quotes": [
+            {
+              "text": "The courtyard is empty,",
+              "speaker": "Sera"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "crowded-quay",
+      "focus": "pronoun with two plausible antecedents remains unresolved",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "Orrin and Vey watch the same boat through the rain.",
+          "quotes": []
+        },
+        {
+          "index": 1,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“Take the lower road,” he says.",
+          "quotes": [
+            {
+              "text": "Take the lower road,",
+              "speaker": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "corridor-break",
+      "focus": "no pronoun inheritance from a previous paragraph",
+      "segments": [
+        {
+          "index": 10,
+          "paragraph": 2,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“Wait here,” Dain says.",
+          "quotes": [
+            {
+              "text": "Wait here,",
+              "speaker": "Dain"
+            }
+          ]
+        },
+        {
+          "index": 11,
+          "paragraph": 3,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "Beyond the shutter, a stranger waits.",
+          "quotes": []
+        },
+        {
+          "index": 12,
+          "paragraph": 3,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“This way,” he whispers.",
+          "quotes": [
+            {
+              "text": "This way,",
+              "speaker": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chapter-boundary",
+      "focus": "chapter switches can reuse paragraph numbers without carrying identity",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“One last thing,” Rowan says.",
+          "quotes": [
+            {
+              "text": "One last thing,",
+              "speaker": "Rowan"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "paragraph": 0,
+          "section": 1,
+          "kind": "heading",
+          "text": "Chapter Two",
+          "quotes": []
+        },
+        {
+          "index": 2,
+          "paragraph": 0,
+          "section": 1,
+          "kind": "paragraph",
+          "text": "At the far end of the bay, a ship burns.",
+          "quotes": []
+        },
+        {
+          "index": 3,
+          "paragraph": 0,
+          "section": 1,
+          "kind": "paragraph",
+          "text": "“The captain is gone,” she said.",
+          "quotes": [
+            {
+              "text": "The captain is gone,",
+              "speaker": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "alias-wake",
+      "focus": "an author-defined title is a canonical identity only in attributable speech",
+      "aliases": {
+        "torchwright": "Edda Voh"
+      },
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“The wick is new,” Edda Voh declares.",
+          "quotes": [
+            {
+              "text": "The wick is new,",
+              "speaker": "Edda Voh"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "paragraph": 1,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“But the oil is not,” the Torchwright adds.",
+          "quotes": [
+            {
+              "text": "But the oil is not,",
+              "speaker": "Edda Voh"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "paragraph": 2,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "The torchwright’s table smells of rosemary.",
+          "quotes": []
+        }
+      ]
+    },
+    {
+      "id": "copper-letters",
+      "focus": "curly single quotes with internal apostrophes",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "Arden commands, ‘Don’t let the captain’s hounds loose.’",
+          "quotes": [
+            {
+              "text": "Don’t let the captain’s hounds loose.",
+              "speaker": "Arden"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "captains-map",
+      "focus": "straight single quotes with contractions and possessives",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "Inez sighs, 'I've left the captain's map aboard.'",
+          "quotes": [
+            {
+              "text": "I've left the captain's map aboard.",
+              "speaker": "Inez"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "winter-post",
+      "focus": "guillemets and a separated tag",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "«The road ends at the chapel», Minna answers.",
+          "quotes": [
+            {
+              "text": "The road ends at the chapel",
+              "speaker": "Minna"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twilight-echo",
+      "focus": "nested quotation stays with the enclosing speaker",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“He tells me, ‘Wait for low tide,’ before he leaves,” Celeste says.",
+          "quotes": [
+            {
+              "text": "He tells me, ‘Wait for low tide,’ before he leaves,",
+              "speaker": "Celeste"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "em-dash-reply",
+      "focus": "marked em-dash dialogue with an unambiguous tag",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "— I kept my side of the bargain, Thane replies.",
+          "quotes": [
+            {
+              "text": "I kept my side of the bargain,",
+              "speaker": "Thane"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "archivists-thought",
+      "focus": "internal thought and deep-close point of view",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "*If they find the ledger, they’ll find her brother.*",
+          "quotes": []
+        },
+        {
+          "index": 1,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "Tamsin wonders whether the house remembers her footsteps.",
+          "quotes": []
+        },
+        {
+          "index": 2,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "He could leave. He could pretend he had never seen her.",
+          "quotes": []
+        }
+      ]
+    },
+    {
+      "id": "dry-inventory",
+      "focus": "labels and book titles are not speech",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "Merrick reads the label “SALTED HONEY” without speaking.",
+          "quotes": []
+        },
+        {
+          "index": 1,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "The title “The Drowned Crown” is missing from the catalogue.",
+          "quotes": []
+        },
+        {
+          "index": 2,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "Perrin calls the colt “Ash” on the stable roster.",
+          "quotes": []
+        }
+      ]
+    },
+    {
+      "id": "gone-beyond",
+      "focus": "speech verbs with adverbs before and after the tag",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“I saw where he went,” Diya quietly replies.",
+          "quotes": [
+            {
+              "text": "I saw where he went,",
+              "speaker": "Diya"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "paragraph": 1,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“Then bar that gate,” commands Captain Rook softly.",
+          "quotes": [
+            {
+              "text": "Then bar that gate,",
+              "speaker": "Captain Rook"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "river-memorial",
+      "focus": "a tag interrupted by an appositive clause",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“The river remembers,” Vale, his face grey with ash, murmurs.",
+          "quotes": [
+            {
+              "text": "The river remembers,",
+              "speaker": "Vale"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hearth-lights",
+      "focus": "custom multiword tags across present and past tense",
+      "customTags": ["confides softly"],
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "Maren confides softly, “The embers do not give off heat.”",
+          "quotes": [
+            {
+              "text": "The embers do not give off heat.",
+              "speaker": "Maren"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "paragraph": 1,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“It was cold yesterday too,” Maren confided softly.",
+          "quotes": [
+            {
+              "text": "It was cold yesterday too,",
+              "speaker": "Maren"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "first-light",
+      "focus": "progressive and irregular reporting constructions",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“We march before first light,” Aram was saying.",
+          "quotes": [
+            {
+              "text": "We march before first light,",
+              "speaker": "Aram"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "paragraph": 1,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“I saw the riders at the cairn,” Siofra told Marnie.",
+          "quotes": [
+            {
+              "text": "I saw the riders at the cairn,",
+              "speaker": "Siofra"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gloaming-signals",
+      "focus": "unlisted direct speech verbs and ordinary actions",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“Three days at most,” Elden volunteers.",
+          "quotes": [
+            {
+              "text": "Three days at most,",
+              "speaker": "Elden"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "paragraph": 1,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“After the last bell,” Eira stipulates.",
+          "quotes": [
+            {
+              "text": "After the last bell,",
+              "speaker": "Eira"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "paragraph": 2,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "Eira volunteered for the final watch.",
+          "quotes": []
+        },
+        {
+          "index": 3,
+          "paragraph": 2,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "The guards watched the passage in silence.",
+          "quotes": []
+        }
+      ]
+    },
+    {
+      "id": "glassy-eye",
+      "focus": "explicit typed uncertainty stays unresolved",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "Fog shuts the doorway into a circle of grey.",
+          "quotes": []
+        },
+        {
+          "index": 1,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“Who moved the bones?”",
+          "quotes": [
+            {
+              "text": "Who moved the bones?",
+              "speaker": null
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "No one answers aloud.",
+          "quotes": []
+        },
+        {
+          "index": 3,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“It was under another stone.”",
+          "quotes": [
+            {
+              "text": "It was under another stone.",
+              "speaker": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rose-court",
+      "focus": "non-ASCII names and quoted interruption",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“Give me one moment…” Élodie breathes, but a man above her asks, “Which key did you take?”",
+          "quotes": [
+            {
+              "text": "Give me one moment…",
+              "speaker": "Élodie"
+            },
+            {
+              "text": "Which key did you take?",
+              "speaker": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "missing-witness",
+      "focus": "do not use an object, vocative, or adjacent narrator as speaker",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“Imani, come closer,” Aldric says.",
+          "quotes": [
+            {
+              "text": "Imani, come closer,",
+              "speaker": "Aldric"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "paragraph": 1,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "Imani studies the blood on his coat.",
+          "quotes": []
+        },
+        {
+          "index": 2,
+          "paragraph": 1,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“Did anyone else see?”",
+          "quotes": [
+            {
+              "text": "Did anyone else see?",
+              "speaker": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cold-vault",
+      "focus": "named voices remain distinct over several exchanges",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“The last vault is empty,” Rue says.",
+          "quotes": [
+            {
+              "text": "The last vault is empty,",
+              "speaker": "Rue"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "paragraph": 1,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“Check beneath the slab,” says Fen.",
+          "quotes": [
+            {
+              "text": "Check beneath the slab,",
+              "speaker": "Fen"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "paragraph": 2,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“There's no space under it,” Rue protests.",
+          "quotes": [
+            {
+              "text": "There's no space under it,",
+              "speaker": "Rue"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "paragraph": 3,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“Then we go upstairs,” Fen adds.",
+          "quotes": [
+            {
+              "text": "Then we go upstairs,",
+              "speaker": "Fen"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cold-chime",
+      "focus": "verbs with contextual complements do not turn objects into attribution",
+      "segments": [
+        {
+          "index": 0,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "Leif notes the frost on the window labelled “NORTH”.",
+          "quotes": []
+        },
+        {
+          "index": 1,
+          "paragraph": 0,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "Isolde observes three ravens gathering on the wall.",
+          "quotes": []
+        },
+        {
+          "index": 2,
+          "paragraph": 1,
+          "section": 0,
+          "kind": "paragraph",
+          "text": "“Your path goes through the gate,” calls the Grey Knight.",
+          "quotes": [
+            {
+              "text": "Your path goes through the gate,",
+              "speaker": "Grey Knight"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

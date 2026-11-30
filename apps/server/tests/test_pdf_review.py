@@ -58,6 +58,7 @@ def test_preview_scans_only_the_requested_pages_and_imports_edits(
     assert saved.status_code == 201, saved.text
     document = saved.json()
     assert document["filename"] == "scan.pdf" and document["sizeBytes"] == len(pdf)
+    assert "Used text recognition" in document["warnings"][0]
     assert [(section["title"], section["page"]) for section in document["sections"]] == [("Page 2", 2)]
     section = client.get(f"/api/documents/{document['id']}/sections/0").json()
     assert section["segments"][0]["text"] == "Corrected sentence from page two."
@@ -115,3 +116,70 @@ def test_legacy_network_mode_cannot_preview_or_commit_pdf_pages(settings: Settin
         commit = remote.post(f"{PREVIEW}/commit", json={"previewId": "a" * 32, "pages": ["Edit."]})
     for response in (attempted, commit):
         assert response.status_code == 403 and response.json()["error"]["code"] == "local_only"
+
+
+def test_reviewed_ranges_save_large_pdf_once_in_original_order(client: TestClient) -> None:
+    pdf = make_pdf([[f"Page {page} contains an original native sentence."] for page in range(1, 24)])
+    late = _preview(client, pdf, 21, 23)
+    early = _preview(client, pdf, 1, 20)
+    edited_late = {
+        "previewId": late["id"],
+        "pages": ["Edited twenty-one.", "Edited twenty-two.", "Edited twenty-three."],
+    }
+    edited_early = {"previewId": early["id"], "pages": [f"Edited page {page}." for page in range(1, 21)]}
+    saved = client.post(f"{PREVIEW}/commit", json={**edited_late, "additionalRanges": [edited_early]})
+    assert saved.status_code == 201, saved.text
+    doc = saved.json()
+    assert doc["pageCount"] == 23
+    assert [section["page"] for section in doc["sections"]] == list(range(1, 24))
+    assert doc["filename"] == "book.pdf" and doc["sizeBytes"] == len(pdf)
+    for index, expected in [(0, "Edited page 1."), (22, "Edited twenty-three.")]:
+        section = client.get(f"/api/documents/{doc['id']}/sections/{index}").json()
+        assert section["segments"][0]["text"] == expected
+    assert len(client.get("/api/documents").json()) == 1
+    for edited in (edited_early, edited_late):
+        replay = client.post(f"{PREVIEW}/commit", json=edited)
+        assert replay.status_code == 409 and replay.json()["error"]["code"] == "pdf_preview_expired"
+
+
+def _preview(client: TestClient, pdf: bytes, first: int, last: int) -> dict[str, object]:
+    response = client.post(PREVIEW, params={"filename": "book.pdf", "firstPage": first, "lastPage": last}, content=pdf)
+    assert response.status_code == 200, response.text
+    payload: dict[str, object] = response.json()
+    return payload
+
+
+def test_mixed_sources_or_overlaps_never_consume_pending_ranges_or_save_partial_documents(client: TestClient) -> None:
+    pdf = make_pdf([["Native sentence with enough characters to skip OCR."]] * 3)
+    other_bytes = pdf + b"\n% Different source with the same filename.\n"
+    primary = {"previewId": _preview(client, pdf, 1, 1)["id"], "pages": ["First edit."]}
+    valid = {"previewId": _preview(client, pdf, 3, 3)["id"], "pages": ["Third edit."]}
+    different = {"previewId": _preview(client, other_bytes, 3, 3)["id"], "pages": ["Different source."]}
+    overlap = {"previewId": _preview(client, pdf, 1, 2)["id"], "pages": ["Duplicate.", "Second edit."]}
+    for additional, code in [
+        (different, "pdf_preview_source"),
+        (overlap, "pdf_preview_overlap"),
+        ({**valid, "pages": ["Too many.", "Too many."]}, "pdf_preview_pages"),
+        ({"previewId": "e" * 32, "pages": ["Expired."]}, "pdf_preview_expired"),
+        (primary, "pdf_preview_overlap"),
+    ]:
+        failed = client.post(f"{PREVIEW}/commit", json={**primary, "additionalRanges": [additional]})
+        assert failed.json()["error"]["code"] == code
+        assert client.get("/api/documents").json() == []
+    saved = client.post(f"{PREVIEW}/commit", json={**primary, "additionalRanges": [valid]})
+    assert saved.status_code == 201, saved.text
+    assert [section["page"] for section in saved.json()["sections"]] == [1, 3]
+
+
+def test_reviewed_ranges_share_one_text_and_range_limit(client: TestClient) -> None:
+    pdf = make_pdf([["Native sentence with enough characters to skip OCR."]] * 2)
+    first = {"previewId": _preview(client, pdf, 1, 1)["id"], "pages": ["x" * 1_000_001]}
+    second = {"previewId": _preview(client, pdf, 2, 2)["id"], "pages": ["y" * 1_000_000]}
+    failed = client.post(f"{PREVIEW}/commit", json={**first, "additionalRanges": [second]})
+    assert failed.status_code == 422 and failed.json()["error"]["code"] == "text_limit"
+    too_many = client.post(
+        f"{PREVIEW}/commit",
+        json={**first, "additionalRanges": [{**second, "pages": ["Earlier edit."]}] * 32},
+    )
+    assert too_many.status_code == 422
+    assert client.get("/api/documents").json() == []

@@ -31,7 +31,7 @@ UPLOAD_KIND = "audiobookshelf"
 # The engine is the bottleneck: a second export would only queue on the same engine and double the
 # disk space in use. A short line covers a series of books; more is refused rather than piled up.
 MAX_RUNNING = 1
-MAX_WAITING = 4
+MAX_WAITING = 9
 EXPORT_LANE = Lane(
     name="export",
     kinds=frozenset({KIND}),

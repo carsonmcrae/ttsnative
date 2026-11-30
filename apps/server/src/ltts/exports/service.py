@@ -23,17 +23,18 @@ from typing import Any
 from ltts.audio import Float32Array
 from ltts.common import MB
 from ltts.config import Settings
+from ltts.db import Database
 from ltts.documents.details import DocumentDetailsStore
 from ltts.documents.repository import DocumentRepository
 from ltts.documents.styling import SegmentPlan
 from ltts.errors import AppError, ConflictError, NotFoundError
-from ltts.exports import capacity
+from ltts.exports import capacity, history
 from ltts.exports.assemble import Assembled, Layout, Row, assemble, package, safe_filename
 from ltts.exports.audiobookshelf import Audiobookshelf
 from ltts.exports.capacity import EXPORT_LANE, KIND, UPLOAD_KIND, UPLOAD_LANE
 from ltts.exports.epub import EpubChapter, Sentence, write_epub
 from ltts.exports.m4b import Book, write_m4b
-from ltts.exports.models import ExportOut, ExportQueueOut, ExportRequest
+from ltts.exports.models import ExportHistoryOut, ExportOut, ExportQueueOut, ExportRequest
 from ltts.exports.workspace import ExportWorkspace
 from ltts.jobs import ACTIVE, STOPPED, JobCanceledError, JobContext, JobManager, JobOut, JobStatus
 from ltts.synthesis.cache import CachedAudio
@@ -52,12 +53,14 @@ class ExportService:
         documents: DocumentRepository,
         synthesis: SynthesisService,
         details: DocumentDetailsStore,
+        db: Database,
     ):
         self._settings = settings
         self._jobs = jobs
         self._documents = documents
         self._synthesis = synthesis
         self._details = details
+        self._db = db
         jobs.limit(EXPORT_LANE)  # one export synthesises at a time; a few more wait their turn
         jobs.limit(UPLOAD_LANE)
         jobs.when_canceled(KIND, lambda job_id: self._workspace(job_id).remove())
@@ -135,6 +138,10 @@ class ExportService:
         shown = {job.id for job in jobs}
         jobs += [job for job in self._jobs.list_active(KIND) if job.id not in shown]
         return [self._describe(job) for job in jobs]
+
+    def history(self, query: str, offset: int, limit: int) -> ExportHistoryOut:
+        jobs, total = history.page(self._db, query, offset, limit)
+        return ExportHistoryOut(items=[self._describe(job) for job in jobs], total=total)
 
     def describe(self, job_id: str) -> ExportOut:
         return self._describe(self._stopped(job_id))

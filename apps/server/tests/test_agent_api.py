@@ -291,7 +291,15 @@ def test_operation_catalog_uses_existing_validation_and_requires_native_access(a
     assert response.status_code == 200
     assert response.json()["catalogVersion"] == 1
     operations = {item["name"]: item for item in response.json()["operations"]}
-    assert len(operations) == 138
+    assert len(operations) == 145
+    search = operations["discovery_search"]
+    assert search["access"] == "read" and search["route"] == "/actions/discovery_search"
+    search_input = search["inputSchema"]["properties"]["query"]
+    assert search_input["required"] == ["q"] and search_input["properties"]["q"]["maxLength"] == 120
+    native = agent_client.get(f"{PREFIX}/actions/discovery_search", params={"q": "alpha"})
+    local = agent_client.get("/api/discovery/search", params={"q": "alpha"})
+    assert native.status_code == 200 and native.json() == local.json()
+    assert operations["cast_update_aliases"]["method"] == "PUT"
     assert "disable_network" not in operations and "run_shell" not in operations
     assert all(len(name) <= 60 for name in operations)
     paste = operations["documents_paste"]
@@ -356,7 +364,13 @@ def test_named_dialogue_update_shares_discriminated_body_contract(agent_client: 
 
 def test_named_navigation_is_restricted_to_local_app_sections(agent_client: TestClient) -> None:
     navigation = f"{PREFIX}/actions/navigation_open"
-    for section, path in (("library", "/library"), ("studio", "/studio"), ("settings-dialogue", "/settings#dialogue")):
+    targets = (
+        ("library", "/library"),
+        ("studio", "/studio"),
+        ("help", "/help"),
+        ("settings-dialogue", "/settings#dialogue"),
+    )
+    for section, path in targets:
         result = agent_client.post(navigation, json={"section": section})
         assert result.status_code == 200 and result.json() == {"path": path}
     for external in ("https://example.invalid/", "//example.invalid/", "../settings", "desktop-open"):

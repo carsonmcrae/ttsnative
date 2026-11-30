@@ -69,6 +69,9 @@ followed by **Nicole** (US English), **Emma** (UK English) and **Siwis** (French
 
 ## Comparing voices
 
+Use the star on a voice card to save a favorite on this device. **Favorites only** works with
+language, engine, and grade filters. Choose **Highest grade first** or **Name A–Z** to sort.
+
 Grades are a guide, but your ears decide. To compare voices fairly:
 
 1. Type up to 400 characters into **Comparison passage**, ideally a sentence from your own document.

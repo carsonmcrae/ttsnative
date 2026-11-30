@@ -28,10 +28,12 @@ from pydantic import Field
 
 from ltts.common import ApiModel
 from ltts.db import Database
+from ltts.documents.cast_aliases import read_aliases
 from ltts.documents.cleanup import SKIP_REASONS, SkipReason
 from ltts.documents.cleanup_store import MARKERS, is_pairs, is_record
 from ltts.documents.delivery import Line, Sentence, analyse
 from ltts.effects import EFFECTS, Effect
+from ltts.errors import ConflictError
 
 Sound = Literal["laugh", "chuckle", "sigh", "gasp", "cough", "clear throat", "sniff", "groan", "shush"]
 Style = Literal["narration", "question", "lively", "dialogue", "calm"]
@@ -135,7 +137,7 @@ class StylingStore:
         self._db = db
         self._sentences = sentences or (lambda _document_id: ())
         self._dialogue_words = dialogue_words or (lambda: ())
-        self._analysed: OrderedDict[str, tuple[tuple[str, ...], dict[int, Line]]] = OrderedDict()
+        self._analysed: OrderedDict[str, tuple[tuple[tuple[str, ...], dict[str, str]], dict[int, Line]]] = OrderedDict()
         self._lock = threading.Lock()
 
     # -- reading ---------------------------------------------------------------
@@ -170,7 +172,14 @@ class StylingStore:
             if any(value is not None for value in values.values()):
                 segments.append(SegmentStyleOut(index=index, **values))
         dialogue, split = self._cast(document_id)
-        state = ([s.model_dump() for s in segments], speakers, dialogue, split, self._dialogue_words())
+        state = (
+            [s.model_dump() for s in segments],
+            speakers,
+            dialogue,
+            split,
+            self._dialogue_words(),
+            self.aliases(document_id),
+        )
         digest = hashlib.sha256(repr(state).encode()).hexdigest()
         return DocumentStylesOut(
             segments=segments, dialogue_voice_id=dialogue, split_dialogue=split, revision=digest[:16]
@@ -199,6 +208,23 @@ class StylingStore:
         """Set (or with None clear) one kind on one sentence, such as speech marks found at import."""
         with self._db.connect() as conn:
             self._write(conn, document_id, index, kind, value)
+
+    def correct_speaker(
+        self, document_id: str, index: int, speaker: str | None, *, expected: str | None, check_expected: bool
+    ) -> None:
+        with self._db.connect() as conn:
+            if check_expected:
+                conn.execute("BEGIN IMMEDIATE")
+                row = conn.execute(
+                    "SELECT value FROM segment_annotations "
+                    "WHERE document_id = ? AND segment_idx = ? AND kind = 'speaker_override'",
+                    (document_id, index),
+                ).fetchone()
+                if (row["value"] if row else None) != expected:
+                    raise ConflictError(
+                        "This speaker changed in another view. Review the new value.", code="speaker_changed"
+                    )
+            self._write(conn, document_id, index, "speaker_override", speaker)
 
     @staticmethod
     def _write(conn: Any, document_id: str, index: int, kind: str, value: str | None) -> None:
@@ -231,17 +257,27 @@ class StylingStore:
         return self.get(document_id)
 
     # -- planning --------------------------------------------------------------
+    def aliases(self, document_id: str) -> dict[str, str]:
+        with self._db.connect() as conn:
+            return read_aliases(conn, document_id)
+
+    def invalidate_analysis(self, document_id: str) -> None:
+        with self._lock:
+            self._analysed.pop(document_id, None)
+
     def lines(self, document_id: str) -> dict[int, Line]:
         """The document's delivery analysis, kept for the last few documents read."""
         tags = self._dialogue_words()
+        aliases = self.aliases(document_id)
+        inputs = (tags, aliases)
         with self._lock:
             cached = self._analysed.get(document_id)
-            if cached is not None and cached[0] == tags:
+            if cached is not None and cached[0] == inputs:
                 self._analysed.move_to_end(document_id)
                 return cached[1]
-        analysed = analyse(self._sentences(document_id), tags)
+        analysed = analyse(self._sentences(document_id), tags, aliases=aliases)
         with self._lock:
-            self._analysed[document_id] = (tags, analysed)
+            self._analysed[document_id] = (inputs, analysed)
             self._analysed.move_to_end(document_id)
             while len(self._analysed) > _ANALYSED:
                 self._analysed.popitem(last=False)
@@ -274,8 +310,9 @@ class StylingStore:
             or analyse([Sentence(index, 0, "paragraph", text)], self._dialogue_words())[index]
         )
         dialogue_voice, split = self._cast(document_id)
-        speaker_voice = (characters or {}).get(self.speaker_for(kinds, line.speaker) or "") or dialogue_voice
-        voice, parts = _voices(line, kinds, voice_id, speaker_voice, split=split)
+        character_voices = characters or {}
+        speaker_voice = character_voices.get(self.speaker_for(kinds, line.speaker) or "") or dialogue_voice
+        voice, parts = _voices(line, kinds, voice_id, speaker_voice, split=split, characters=character_voices)
         # Markers go first: "war¹" is no longer the word a pronunciation of "war" is looking for.
         pairs = [pair for kind in (*MARKERS, "speak_as") if kind in kinds for pair in json.loads(kinds[kind])]
         replacements = tuple((written, spoken) for written, spoken in pairs)
@@ -301,14 +338,31 @@ class StylingStore:
 
 
 def _voices(
-    line: Line, kinds: dict[str, str], voice_id: str, speaker_voice: str | None, *, split: bool
+    line: Line,
+    kinds: dict[str, str],
+    voice_id: str,
+    speaker_voice: str | None,
+    *,
+    split: bool,
+    characters: dict[str, str],
 ) -> tuple[str, tuple[PartPlan, ...]]:
     """Who reads a sentence, and who reads each part when its quoted speech is voiced apart from the narration."""
     own = kinds.get("voice")
     if own:
         return own, ()
-    if line.parts and split and speaker_voice and speaker_voice != voice_id:
-        return voice_id, tuple(PartPlan(part.text, speaker_voice if part.quoted else voice_id) for part in line.parts)
+    if line.parts and split:
+        automatic = "speaker_override" not in kinds and "speaker" not in kinds
+        parts = tuple(
+            PartPlan(
+                part.text,
+                ((characters.get(part.speaker or "") if automatic else None) or speaker_voice or voice_id)
+                if part.quoted
+                else voice_id,
+            )
+            for part in line.parts
+        )
+        if any(part.voice_id != voice_id for part in parts):
+            return voice_id, parts
     if (line.dialogue or "speaker" in kinds or "speaker_override" in kinds) and speaker_voice:
         return speaker_voice, ()
     return voice_id, ()
