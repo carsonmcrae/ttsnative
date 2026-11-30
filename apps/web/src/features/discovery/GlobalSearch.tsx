@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/Button';
 import { closeOnly, Dialog } from '@/components/ui/Dialog';
 import { StatusRegion } from '@/components/ui/Feedback';
 import { Input } from '@/components/ui/Field';
-import { Listbox } from '@/components/ui/Listbox';
+import { Listbox, ListboxOption } from '@/components/ui/Listbox';
 import { helpArticlePath, searchHelpArticles } from '@/features/help/articles';
 import { cn } from '@/lib/cn';
 import { featureMatches, searchDestination } from './searchRoutes';
@@ -196,13 +196,11 @@ export function GlobalSearch({ onClose }: Readonly<{ onClose: () => void }>) {
           <fieldset key={name} className="mb-3 min-w-0">
             <legend className="px-2 py-1 text-xs font-semibold text-muted">{name}</legend>
             {entries.map(({ item, index }) => (
-              <button
+              <ListboxOption
                 key={item.id}
                 id={optionId(index)}
-                type="button"
-                role="option"
                 tabIndex={-1}
-                aria-selected={index === active}
+                selected={index === active}
                 className={cn(
                   'block w-full rounded-md px-3 py-2 text-left text-sm break-words',
                   index === active ? 'bg-accent-soft' : 'hover:bg-surface-2',
@@ -214,7 +212,7 @@ export function GlobalSearch({ onClose }: Readonly<{ onClose: () => void }>) {
                 {item.subtitle ? (
                   <span className="block text-xs text-muted">{item.subtitle}</span>
                 ) : null}
-              </button>
+              </ListboxOption>
             ))}
           </fieldset>
         ))}

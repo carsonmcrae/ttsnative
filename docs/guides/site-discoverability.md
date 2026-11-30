@@ -46,7 +46,7 @@ workflow, and the expanded MCP catalog once their minimum published version is p
 automation guide distinguishes the released agent skill and its protocol from the newer general
 automation catalog. Supplemental steps come from the same versioned Help articles the app ships.
 The generator imports the articles as static text and never reads a local library or search index.
-[App Help content](../../apps/web/src/features/help/articles.ts) · [Public guide content](../../scripts/site/guide-content.mjs) · [Issue #116](https://github.com/carsonmcrae/ttsnative/issues/116)
+[App Help content](../../apps/web/src/features/help/article-content.json) · [Public guide content](../../scripts/site/guide-content.json) · [Issue #116](https://github.com/carsonmcrae/ttsnative/issues/116)
 
 Comparisons use specific documented workflows. ElevenLabs describes an online audiobook production
 workspace. NaturalReader documents MP3 conversion in its Personal offering. Speechify documents

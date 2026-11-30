@@ -68,6 +68,12 @@ function serializeRange(range: PdfPreview) {
   return { previewId: range.id, pages: range.pages.map(({ text }) => text) };
 }
 
+function commitBody(source: PdfPreview, ranges: readonly PdfPreview[]): PdfPreviewCommit {
+  const primary = serializeRange(source);
+  const additionalRanges = ranges.filter(({ id }) => id !== source.id).map(serializeRange);
+  return additionalRanges.length ? { ...primary, additionalRanges } : primary;
+}
+
 function roomForAnotherRange(pdfPages: number, reviewed: number, rangeCount: number) {
   return reviewed < pdfPages && rangeCount < MAX_PREVIEW_RANGES;
 }
@@ -218,6 +224,67 @@ function RangeInputs({
   );
 }
 
+function ReviewFooter({
+  local,
+  formId,
+  draft,
+  pageTotal,
+  rangeCount,
+  canGoBack,
+  fileReady,
+  hasText,
+  previewPending,
+  commitPending,
+  pickRange,
+  back,
+  close,
+}: Readonly<{
+  local: boolean;
+  formId: string;
+  draft: ReviewedDraft | undefined;
+  pageTotal: number;
+  rangeCount: number;
+  canGoBack: boolean;
+  fileReady: boolean;
+  hasText: boolean;
+  previewPending: boolean;
+  commitPending: boolean;
+  pickRange: (range: ReviewedDraft, replace: boolean) => void;
+  back: () => void;
+  close: () => void;
+}>) {
+  if (!local) return <Button onClick={close}>Close</Button>;
+  return (
+    <>
+      <Button onClick={close}>Cancel</Button>
+      {draft ? (
+        <Button onClick={() => pickRange(draft, true)} disabled={commitPending}>
+          Change page range
+        </Button>
+      ) : null}
+      {draft && roomForAnotherRange(draft.pageCount, pageTotal, rangeCount) ? (
+        <Button onClick={() => pickRange(draft, false)} disabled={commitPending}>
+          Add another range
+        </Button>
+      ) : null}
+      {canGoBack ? (
+        <Button onClick={back} disabled={previewPending}>
+          Back to reviewed pages
+        </Button>
+      ) : null}
+      <Button
+        variant="primary"
+        type="submit"
+        form={formId}
+        loading={previewPending || commitPending}
+        disabled={draft ? !hasText : !fileReady}
+      >
+        {draft ? 'Add to library' : 'Preview pages'}
+      </Button>
+    </>
+  );
+}
+
 export function PdfReviewDialog({ close }: Readonly<{ close: () => void }>) {
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -234,8 +301,6 @@ export function PdfReviewDialog({ close }: Readonly<{ close: () => void }>) {
   const active = ranges.find((range) => range.id === activeId);
   const draft = selecting ? undefined : active;
   const pageTotal = ranges.reduce((total, range) => total + range.pages.length, 0);
-  const addFrom =
-    draft && roomForAnotherRange(draft.pageCount, pageTotal, ranges.length) ? draft : null;
   const hasText = ranges.some((range) => range.pages.some(({ text }) => text.trim()));
   const preview = useMutation({
     mutationFn: ({ file: source, firstPage, lastPage }: PreviewInput) =>
@@ -253,9 +318,7 @@ export function PdfReviewDialog({ close }: Readonly<{ close: () => void }>) {
   const local = onThisComputer();
 
   const save = (source: PdfPreview) => {
-    const primary = serializeRange(source);
-    const additionalRanges = ranges.filter(({ id }) => id !== source.id).map(serializeRange);
-    commit.mutate(additionalRanges.length ? { ...primary, additionalRanges } : primary, {
+    commit.mutate(commitBody(source, ranges), {
       onSuccess: (doc) => void navigate(`/read/${doc.id}`),
     });
   };
@@ -299,6 +362,13 @@ export function PdfReviewDialog({ close }: Readonly<{ close: () => void }>) {
     setLast(next.last);
   };
 
+  const backToReviewedPages = () => {
+    setSelecting(false);
+    setReplacementId(null);
+    setProblem(null);
+    preview.reset();
+  };
+
   const editPage = (id: string, pageNumber: number, text: string) =>
     setRanges((current) =>
       current.map((range) => (range.id === id ? replacePageText(range, pageNumber, text) : range)),
@@ -316,43 +386,21 @@ export function PdfReviewDialog({ close }: Readonly<{ close: () => void }>) {
       }
       size="lg"
       footer={
-        <>
-          <Button onClick={close}>{local ? 'Cancel' : 'Close'}</Button>
-          {draft ? (
-            <Button onClick={() => pickRange(draft, true)} disabled={commit.isPending}>
-              Change page range
-            </Button>
-          ) : null}
-          {addFrom ? (
-            <Button onClick={() => pickRange(addFrom, false)} disabled={commit.isPending}>
-              Add another range
-            </Button>
-          ) : null}
-          {selecting && active ? (
-            <Button
-              onClick={() => {
-                setSelecting(false);
-                setReplacementId(null);
-                setProblem(null);
-                preview.reset();
-              }}
-              disabled={preview.isPending}
-            >
-              Back to reviewed pages
-            </Button>
-          ) : null}
-          {local ? (
-            <Button
-              variant="primary"
-              type="submit"
-              form={formId}
-              loading={preview.isPending || commit.isPending}
-              disabled={draft ? !hasText : !file}
-            >
-              {draft ? 'Add to library' : 'Preview pages'}
-            </Button>
-          ) : null}
-        </>
+        <ReviewFooter
+          local={local}
+          formId={formId}
+          draft={draft}
+          pageTotal={pageTotal}
+          rangeCount={ranges.length}
+          canGoBack={selecting && Boolean(active)}
+          fileReady={Boolean(file)}
+          hasText={hasText}
+          previewPending={preview.isPending}
+          commitPending={commit.isPending}
+          pickRange={pickRange}
+          back={backToReviewedPages}
+          close={close}
+        />
       }
     >
       {local ? (

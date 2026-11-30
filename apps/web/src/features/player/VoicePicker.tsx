@@ -11,7 +11,7 @@ import { useMemo, useState } from 'react';
 import type { VoiceInfo } from '@/api/types';
 import { Badge } from '@/components/ui/Feedback';
 import { Input } from '@/components/ui/Field';
-import { Listbox } from '@/components/ui/Listbox';
+import { Listbox, ListboxOption } from '@/components/ui/Listbox';
 import { Popover } from '@/components/ui/Menu';
 import { cn } from '@/lib/cn';
 
@@ -104,11 +104,9 @@ export function VoicePicker({
               {group}
             </legend>
             {items.map((voice) => (
-              <button
+              <ListboxOption
                 key={voice.id}
-                type="button"
-                role="option"
-                aria-selected={voice.id === value}
+                selected={voice.id === value}
                 disabled={!voice.available}
                 onClick={() => {
                   onChange(voice.id);
@@ -127,7 +125,7 @@ export function VoicePicker({
                 {voice.available ? null : (
                   <span className="text-xs text-subtle">Not installed</span>
                 )}
-              </button>
+              </ListboxOption>
             ))}
           </fieldset>
         ))}

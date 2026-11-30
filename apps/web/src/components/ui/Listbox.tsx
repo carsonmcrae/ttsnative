@@ -5,7 +5,7 @@
  * Scope: The accessible listbox container and its label; callers provide the option groups.
  * Does NOT belong: Filtering, keyboard handling, or making a selection.
  */
-import type { ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
 interface ListboxProps {
   id?: string;
@@ -27,4 +27,15 @@ export function Listbox({ id, label, className, children }: Readonly<ListboxProp
       {children}
     </div>
   );
+}
+
+type OptionProps = Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'role' | 'type' | 'aria-selected'
+> & {
+  selected: boolean;
+};
+
+export function ListboxOption({ selected, ...props }: Readonly<OptionProps>) {
+  return <button {...props} type="button" role="option" aria-selected={selected} />;
 }

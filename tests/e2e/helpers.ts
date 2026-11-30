@@ -54,10 +54,11 @@ export async function waitForActiveSegment(
 }
 
 /** The serious or critical WCAG 2.2 AA violations on the current page, as "rule (count)". */
-export async function seriousViolations(page: Page): Promise<string[]> {
+export async function seriousViolations(page: Page, singlePage = false): Promise<string[]> {
   // @axe-core/playwright bundles its own playwright-core typings; the runtime Page is compatible.
   const axePage = page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'];
   const results = await new AxeBuilder({ page: axePage })
+    .setLegacyMode(singlePage)
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze();
   return results.violations

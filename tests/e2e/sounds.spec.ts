@@ -61,15 +61,19 @@ test.describe('sound effects', () => {
     await expect(page.getByRole('switch', { name: 'Sound effects' })).not.toBeChecked();
   });
 
-  test('the suggestions panel passes accessibility checks @cross-browser', async ({ page }) => {
+  test('the suggestions panel passes accessibility checks @cross-browser', async ({
+    page,
+    browserName,
+  }) => {
     await pasteText(page, STORY, 'Sound suggestions accessibility');
     await page.getByRole('tab', { name: 'Sounds' }).click();
     const panel = page.getByRole('tabpanel');
     await analyseChapter(panel);
     await expect(panel.getByText('A creaking door')).toBeVisible();
-    // Firefox 159 can crash if Playwright reads ARIA labels after axe runs on the same page.
-    // https://github.com/microsoft/playwright/issues/44135
-    expect(await seriousViolations(page)).toEqual([]);
+    // The Firefox 159 Playwright runner can crash during scan setup (#44135).
+    // This scenario has a single frame, so axe.run covers the same DOM and WCAG rules.
+    if (browserName === 'firefox') expect(page.frames()).toHaveLength(1);
+    expect(await seriousViolations(page, browserName === 'firefox')).toEqual([]);
   });
 
   test('is reached through the Contents dialog on a phone @mobile', async ({ page }) => {

@@ -34,13 +34,21 @@ function attribute(tag, name) {
 }
 
 /** @param {string} html */
-function cleanHtml(html) {
-  return html.replace(/<!--[\s\S]*?-->/g, '');
+function markupWithoutComments(html) {
+  // This is a reader for generated source. Keep a separator so neighboring tokens cannot merge.
+  const fragments = [];
+  let after = 0;
+  for (const comment of html.matchAll(/<!--(?:-?>|[\s\S]*?(?:--!?>|$))/g)) {
+    fragments.push(html.slice(after, comment.index));
+    after = comment.index + comment[0].length;
+  }
+  fragments.push(html.slice(after));
+  return fragments.join(' ');
 }
 
 /** @param {string} html */
 function headMetadata(html) {
-  const head = /<head\b[^>]*>([\s\S]*?)<\/head>/i.exec(cleanHtml(html))?.[1] ?? '';
+  const head = /<head\b[^>]*>([\s\S]*?)<\/head>/i.exec(markupWithoutComments(html))?.[1] ?? '';
   const metas = Array.from(head.matchAll(/<meta\b[^>]*>/gi), ([tag]) => tag);
   return {
     head,
@@ -90,9 +98,9 @@ function validVideo(video, canonical) {
 /** @param {string} head @param {string} canonical @param {boolean} home */
 function discoveryMatches(head, canonical, home) {
   try {
-    const scripts = [...head.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(
-      ([, attributes]) => attribute(String(attributes), 'type') === 'application/ld+json',
-    );
+    const scripts = [
+      ...head.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script(?=[\t\n\f\r />])[^>]*>/gi),
+    ].filter(([, attributes]) => attribute(String(attributes), 'type') === 'application/ld+json');
     if (!scripts.length) return false;
     const graph = scripts.flatMap(([, , source]) => {
       const data = JSON.parse(String(source));
@@ -157,13 +165,14 @@ export function pageProblems({ page, html, indexing, canonical }, base) {
 
 /** @param {string} html */
 function references(html) {
-  return [...cleanHtml(html).matchAll(/\s(href|src|srcset|poster)=(["'])(.*?)\2/gi)].flatMap(
-    ([, attr, , value]) =>
-      attr?.toLowerCase() === 'srcset'
-        ? String(value)
-            .split(',')
-            .map((candidate) => candidate.trim().split(/\s+/)[0] ?? '')
-        : [String(value)],
+  return [
+    ...markupWithoutComments(html).matchAll(/\s(href|src|srcset|poster)=(["'])(.*?)\2/gi),
+  ].flatMap(([, attr, , value]) =>
+    attr?.toLowerCase() === 'srcset'
+      ? String(value)
+          .split(',')
+          .map((candidate) => candidate.trim().split(/\s+/)[0] ?? '')
+      : [String(value)],
   );
 }
 
@@ -190,7 +199,7 @@ export function brokenLinks(html, out, base = 'https://site.invalid', page = 'in
       if (!target.hash || !file.endsWith('.html')) return false;
       const id = decodeURIComponent(target.hash.slice(1));
       const content = target.pathname === from.pathname ? html : readFileSync(file, 'utf8');
-      return ![...cleanHtml(content).matchAll(/\sid=(["'])(.*?)\1/gi)].some(
+      return ![...markupWithoutComments(content).matchAll(/\sid=(["'])(.*?)\1/gi)].some(
         (match) => match[2] === id,
       );
     } catch {

@@ -84,6 +84,12 @@ test('rejects mistakes in canonical metadata, noindex and incomplete schema', ()
   );
 });
 
+test('checks metadata around HTML comments and script closing whitespace', () => {
+  const comment = '<!-- <meta name="robots" content="noindex"> --!>';
+  const html = rendered(document(comment)).replace('</script>', '</script >');
+  assert.deepEqual(pageProblems({ page, html, indexing: 'index' }, base), []);
+});
+
 test('rejects unknown release flags and keeps unreleased claims out of the production template', () => {
   const future = '<!-- if:released-2.4.0 -->new feature<!-- /if:released-2.4.0 -->';
   const current = '<!-- if:released-2.3.0 --> published feature<!-- /if:released-2.3.0 -->';
@@ -181,8 +187,11 @@ test('the production-mode build keeps new claims gated and advertises the two ve
   ]);
   const home = readFileSync(path.join(output, 'index.html'), 'utf8');
   const guide = readFileSync(path.join(output, 'guides', 'character-voices', 'index.html'), 'utf8');
-  assert.ok(home.includes(asset));
-  assert.ok(home.includes('https://apps.microsoft.com/detail/9PP3BKBDJP9R'));
+  const destinations = new Set(
+    [...home.matchAll(/<a\b[^>]*\shref="([^"]+)"/gi)].map((match) => match[1]),
+  );
+  assert.ok(destinations.has(asset));
+  assert.ok(destinations.has('https://apps.microsoft.com/detail/9PP3BKBDJP9R'));
   assert.ok(home.includes('"softwareVersion": "2.3.0"'));
   assert.doesNotMatch(home, /released-2\.4\.0|TTSNative-Setup-2\.4\.0/);
   assert.doesNotMatch(guide, /Available in TTSNative 2\.4\.0 and later|released-2\.4\.0/);

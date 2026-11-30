@@ -46,6 +46,9 @@ test('published 2.3 guide content excludes 2.4 commands and offers accurate work
     assert.ok(preview.includes(feature), 'future guide instructions missing: ' + feature);
   }
   assert.ok(shipped.includes('use an OCR tool to create a searchable PDF'));
-  assert.ok(shipped.includes('https://github.com/carsonmcrae/ttsnative/issues/116'));
+  const issue = [...shipped.matchAll(/<a\b[^>]*\shref="([^"]+)"/gi)].find(
+    (match) => match[1] === 'https://github.com/carsonmcrae/ttsnative/issues/116',
+  );
+  assert.ok(issue);
   assert.ok(shipped.includes('4,000 characters per request'));
 });

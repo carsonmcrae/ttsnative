@@ -37,7 +37,7 @@ docs: changed
 - Search and page through your saved pronunciation rules and dialogue tags.
 - Mark favorite voices on this device, filter by engine, published grade and availability, and sort by name or grade.
 - Browse your library, update reading settings, and manage exports from a compatible local assistant.
-- Find public guides for offline reading, audiobook exports, character voices, and other common workflows.
+- Find public guides for reading offline, making audiobooks, and assigning voices to characters.
 
 ## Fixed
 
