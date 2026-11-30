@@ -42,20 +42,39 @@ test('main screens have no serious accessibility violations', async ({ page }) =
   }
 });
 
-test('settings section links scroll the page area, never the whole window', async ({ page }) => {
-  await page.goto('/settings');
+test('settings category links preserve URL history and focus', async ({ page }) => {
+  await page.goto('/settings#privacy');
   const sections = page.getByRole('navigation', { name: 'Settings sections' });
-  for (const name of ['Privacy', 'About']) {
-    await sections.getByRole('link', { name }).click();
-    await expect(page.locator('#main')).not.toHaveJSProperty('scrollTop', 0);
-    // The app shell fills the window exactly; nothing may scroll it out of line.
-    expect(
-      await page.evaluate(() => ({
-        window: document.documentElement.scrollTop,
-        overflow: document.documentElement.scrollHeight - window.innerHeight,
-      })),
-    ).toEqual({ window: 0, overflow: 0 });
-  }
+  await expect(sections.getByRole('link', { name: 'Privacy' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(page.getByRole('group', { name: 'Privacy settings' })).toBeFocused();
+  await sections.getByRole('link', { name: 'About' }).click();
+  await expect(page).toHaveURL(/#about$/);
+  await expect(page.getByRole('group', { name: 'About settings' })).toBeFocused();
+  await expect(page.getByRole('region', { name: 'Privacy' })).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByRole('region', { name: 'Privacy' })).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole('region', { name: 'About & diagnostics' })).toBeVisible();
+  expect(
+    await page.evaluate(() => ({
+      window: document.documentElement.scrollTop,
+      overflow: document.documentElement.scrollHeight - window.innerHeight,
+    })),
+  ).toEqual({ window: 0, overflow: 0 });
+});
+
+test('settings has a category chooser on phones @mobile', async ({ page }) => {
+  await page.goto('/settings#playback');
+  const picker = page.getByRole('combobox', { name: 'Settings section', exact: true });
+  await expect(picker).toHaveValue('playback');
+  await expect(page.getByRole('region', { name: 'Playback' })).toBeVisible();
+  await picker.selectOption('appearance');
+  await expect(page).toHaveURL(/#appearance$/);
+  await expect(page.getByRole('region', { name: 'Appearance' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Playback' })).toHaveCount(0);
 });
 
 test('multiple files are added from the picker with individual results @mobile @cross-browser', async ({

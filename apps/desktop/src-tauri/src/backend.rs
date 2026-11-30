@@ -248,9 +248,14 @@ fn healthy(port: u16) -> bool {
     response.starts_with("HTTP/1.1 200") && response.contains("\"status\":\"ok\"")
 }
 
+fn remove_backend_setting(key: &str) -> bool {
+    let key = key.to_ascii_uppercase();
+    key.starts_with("LTTS_") && !matches!(key.as_str(), "LTTS_LAN_CERTFILE" | "LTTS_LAN_KEYFILE")
+}
+
 fn configure_environment(command: &mut Command, paths: &Paths, version: &str, port: u16) {
     for (key, _) in std::env::vars_os() {
-        if key.to_string_lossy().to_ascii_uppercase().starts_with("LTTS_") {
+        if remove_backend_setting(&key.to_string_lossy()) {
             command.env_remove(key);
         }
     }
@@ -261,6 +266,7 @@ fn configure_environment(command: &mut Command, paths: &Paths, version: &str, po
         .env("LTTS_AGENT_UI_URL", format!("http://127.0.0.1:{port}"))
         .env("LTTS_DATA_DIR", paths.data())
         .env("LTTS_BUNDLED_MODELS_DIR", paths.runtime.join("models"))
+        .env("LTTS_BUNDLED_BOOKS", "false")
         .env("LTTS_UV_BIN", paths.runtime.join("uv").join("uv.exe"))
         .env("LTTS_WORKER_PROJECT_DIR", paths.runtime.join("worker"))
         .env("LTTS_UV_PYTHON_DIR", paths.tools().join("python"))
@@ -327,6 +333,16 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
+
+    #[test]
+    fn only_the_explicit_lan_tls_settings_pass_through() {
+        for key in ["LTTS_LAN_CERTFILE", "ltts_lan_keyfile", "UNRELATED_SETTING"] {
+            assert!(!remove_backend_setting(key), "{key}");
+        }
+        for key in ["LTTS_ALLOW_NETWORK", "LTTS_ACCESS_TOKEN", "ltts_data_dir"] {
+            assert!(remove_backend_setting(key), "{key}");
+        }
+    }
 
     #[test]
     fn uv_cache_stays_with_the_apps_unvirtualized_tools() {

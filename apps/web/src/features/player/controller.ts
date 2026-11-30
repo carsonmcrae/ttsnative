@@ -11,6 +11,8 @@
  * Does NOT belong: React bindings (PlayerProvider) or UI.
  */
 
+import type { WordTime } from '@/lib/wordTiming';
+
 type PlayerStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
 
 export interface PlayerDocument {
@@ -43,6 +45,7 @@ export interface PlayerState {
   pace: number;
   currentTime: number;
   duration: number;
+  wordTimes?: readonly WordTime[] | undefined;
   sleep: SleepTimer | null;
   /** Narration loudness, 0–1 (the audio mixer's narration channel). */
   volume: number;
@@ -51,6 +54,7 @@ export interface PlayerState {
 interface SegmentAudio {
   url: string;
   duration: number;
+  wordTimes?: readonly WordTime[];
 }
 
 export interface MediaLike {
@@ -275,6 +279,7 @@ export class PlaybackController {
       autoplayBlocked: false,
       currentTime: 0,
       duration: 0,
+      wordTimes: undefined,
     });
   }
 
@@ -383,6 +388,7 @@ export class PlaybackController {
       error: null,
       autoplayBlocked: false,
       currentTime: 0,
+      wordTimes: undefined,
     });
     this.persist();
     this.loadedKey = null;
@@ -396,7 +402,7 @@ export class PlaybackController {
       this.loadedKey = this.key(index);
       this.deps.media.playbackRate = this.state.rate;
       this.deps.media.preservesPitch = true;
-      this.set({ duration: audio.duration });
+      this.set({ duration: audio.duration, wordTimes: audio.wordTimes });
       // Paused while the sentence was being generated: keep the audio ready, but don't start it.
       if (this.state.status !== 'loading') return;
       await this.startMedia(generation);

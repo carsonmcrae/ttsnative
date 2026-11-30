@@ -32,7 +32,7 @@ def decode_bytes(raw: bytes) -> str:
         return raw.decode("cp1252", errors="replace")
 
 
-def _paragraphs(text: str) -> list[str]:
+def text_paragraphs(text: str) -> list[str]:
     cleaned = clean_text(text)
     # Blank lines separate paragraphs; text without any is treated as one paragraph per line.
     chunks = re.split(r"\n\s*\n", cleaned) if "\n\n" in cleaned else cleaned.split("\n")
@@ -42,7 +42,7 @@ def _paragraphs(text: str) -> list[str]:
 def text_to_extraction(text: str, title: str | None) -> Extraction:
     sections: list[ExtractedSection] = []
     current = ExtractedSection(title=title or "Text")
-    for para in _paragraphs(text):
+    for para in text_paragraphs(text):
         if len(para) <= 70 and _CHAPTER.match(para):
             if current.blocks:
                 sections.append(current)

@@ -34,6 +34,8 @@ const ExportsPage = lazy(() => import('@/features/exports/ExportsPage'));
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'));
 const PairPage = lazy(() => import('@/features/lan/PairPage'));
 const AgentReadPage = lazy(() => import('@/features/agent/AgentReadPage'));
+const OpenDocumentPage = lazy(() => import('@/features/library/OpenDocumentPage'));
+const ShareTargetPage = lazy(() => import('@/features/library/ShareTargetPage'));
 
 function Page({ children }: Readonly<{ children: ReactNode }>) {
   return (
@@ -86,6 +88,22 @@ function createRouter() {
           errorElement: <PageError />,
           children: [
             { index: true, element: <Navigate to="/library" replace /> },
+            {
+              path: 'desktop-open',
+              element: (
+                <Page>
+                  <OpenDocumentPage />
+                </Page>
+              ),
+            },
+            {
+              path: 'share-target',
+              element: (
+                <Page>
+                  <ShareTargetPage />
+                </Page>
+              ),
+            },
             {
               path: 'agent-read',
               element: (

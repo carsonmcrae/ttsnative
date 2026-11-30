@@ -9,19 +9,22 @@
  */
 import { Monitor, Moon, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { describeError } from '@/api/client';
 import { usePreferences, useSavePreferences, useVoices } from '@/api/queries';
 import type { Preferences } from '@/api/types';
+import { Button } from '@/components/ui/Button';
+import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Select, Switch } from '@/components/ui/Field';
 import { Section } from '@/components/ui/Layout';
 import { Slider } from '@/components/ui/Slider';
 import { cn } from '@/lib/cn';
 import { usePlayer } from '@/features/player/PlayerProvider';
 import { SPEEDS } from '@/features/player/useShortcuts';
-import { type ContrastChoice, useContrast } from '@/lib/contrast';
+import { type ContrastChoice, DEFAULT_CONTRAST, useContrast } from '@/lib/contrast';
 import type { LetterSpacing, LineSpacing, TextSize, Typeface } from '@/lib/readingText';
 import { readingTextStyle, useReadingText } from '@/lib/readingText';
 import type { ThemeChoice } from '@/lib/theme';
-import { useTheme } from '@/lib/theme';
+import { DEFAULT_THEME, useTheme } from '@/lib/theme';
 
 const THEMES: readonly { value: ThemeChoice; label: string; icon: ReactNode }[] = [
   { value: 'system', label: 'System', icon: <Monitor size={16} /> },
@@ -94,10 +97,22 @@ function ChoiceGroup<T extends string>({
   );
 }
 
-export function AppearanceSection() {
+export function useAppearancePreferences() {
   const [theme, setTheme] = useTheme();
   const [contrast, setContrast] = useContrast();
-  const [text, setText] = useReadingText();
+  const [text, setText, restoreText] = useReadingText();
+  const restore = () => {
+    setTheme(DEFAULT_THEME);
+    setContrast(DEFAULT_CONTRAST);
+    restoreText();
+  };
+  return { theme, setTheme, contrast, setContrast, text, setText, restore };
+}
+
+export function AppearanceSection({
+  appearance,
+}: Readonly<{ appearance: ReturnType<typeof useAppearancePreferences> }>) {
+  const { theme, setTheme, contrast, setContrast, text, setText, restore } = appearance;
   return (
     <Section id="appearance" title="Appearance" description="Saved on this device only.">
       <div className="flex flex-col gap-5">
@@ -149,6 +164,9 @@ export function AppearanceSection() {
             The keeper climbed the old lighthouse every evening, and the lamp burned until dawn.
           </p>
         </div>
+        <div className="border-t border-line pt-4">
+          <Button onClick={restore}>Restore appearance defaults</Button>
+        </div>
       </div>
     </Section>
   );
@@ -156,102 +174,150 @@ export function AppearanceSection() {
 
 export function PlaybackSection() {
   const preferences = usePreferences();
-  const save = useSavePreferences();
-  const voices = useVoices();
-  const { controller } = usePlayer();
-  const prefs = preferences.data;
-  if (!prefs) return null;
-  const update = (patch: Partial<Preferences>) => save.mutate({ ...prefs, ...patch });
-
   return (
     <Section
       id="playback"
       title="Playback"
       description="Shared by every browser that opens this app."
     >
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Default voice">
-          {({ id }) => (
-            <Select
-              id={id}
-              value={prefs.defaultVoiceId}
-              onChange={(event) => {
-                update({ defaultVoiceId: event.target.value });
-                void controller.setVoice(event.target.value);
-              }}
-            >
-              {(voices.data ?? []).map((voice) => (
-                <option key={voice.id} value={voice.id} disabled={!voice.available}>
-                  {voice.name} · {voice.language}
-                  {voice.available ? '' : ' (not installed)'}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        <Field label="Playback speed" hint="Changes how fast audio plays; pitch is preserved.">
-          {({ id, describedBy }) => (
-            <Select
-              id={id}
-              aria-describedby={describedBy}
-              value={prefs.playbackRate}
-              onChange={(event) => {
-                const rate = Number(event.target.value);
-                update({ playbackRate: rate });
-                controller.setRate(rate);
-              }}
-            >
-              {SPEEDS.map((speed) => (
-                <option key={speed} value={speed}>
-                  {speed}×
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between text-sm">
-            <span className="font-medium" id="pace-label">
-              Speaking pace
-            </span>
-            <span className="text-muted tabular-nums">{prefs.pace.toFixed(2)}×</span>
-          </div>
-          <Slider
-            label="Speaking pace"
-            min={0.7}
-            max={1.4}
-            step={0.05}
-            value={prefs.pace}
-            valueText={(value) => `${value.toFixed(2)} times`}
-            onChange={(pace) => update({ pace })}
-            onCommit={(pace) => void controller.setPace(pace)}
-          />
-          <p className="text-[13px] text-muted">
-            How quickly the voice itself speaks (Kokoro voices). New audio is generated when it
-            changes.
-          </p>
-        </div>
-        <Field label="Export format">
-          {({ id }) => (
-            <Select
-              id={id}
-              value={prefs.exportFormat}
-              onChange={(event) => update({ exportFormat: event.target.value as 'mp3' | 'wav' })}
-            >
-              <option value="mp3">MP3 (smaller)</option>
-              <option value="wav">WAV (lossless)</option>
-            </Select>
-          )}
-        </Field>
-      </div>
-      <div className="mt-5 border-t border-line pt-5">
-        <Switch
-          checked={prefs.autoScroll}
-          onCheckedChange={(autoScroll) => update({ autoScroll })}
-          label="Follow along while listening"
-          description="Keep the sentence being spoken in view."
-        />
-      </div>
+      {preferences.isError ? (
+        <Banner
+          tone="error"
+          title="Couldn’t load playback preferences"
+          action={
+            <Button size="sm" onClick={() => void preferences.refetch()}>
+              Retry
+            </Button>
+          }
+        >
+          {describeError(preferences.error)}
+        </Banner>
+      ) : null}
+      {preferences.isPending ? <StatusRegion>Loading playback preferences…</StatusRegion> : null}
+      {preferences.data ? <PlaybackOptions prefs={preferences.data} /> : null}
     </Section>
+  );
+}
+
+export function usePlaybackPreferences() {
+  const save = useSavePreferences();
+  const { controller } = usePlayer();
+  const restore = async (onRestore?: () => void) => {
+    const defaults = await save.mutateAsync(null).catch(() => undefined);
+    if (!defaults) return; // the mutation exposes the error to the caller
+    controller.setRate(defaults.playbackRate);
+    void controller.setVoice(defaults.defaultVoiceId);
+    void controller.setPace(defaults.pace);
+    onRestore?.();
+  };
+  return { save, restore, controller };
+}
+
+function PlaybackOptions({ prefs }: Readonly<{ prefs: Preferences }>) {
+  const { save, restore, controller } = usePlaybackPreferences();
+  const voices = useVoices();
+  const update = (patch: Partial<Preferences>) => save.mutate({ ...prefs, ...patch });
+  const restoring = save.isPending && save.variables === null;
+
+  return (
+    <>
+      <fieldset disabled={restoring}>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field label="Default voice">
+            {({ id }) => (
+              <Select
+                id={id}
+                value={prefs.defaultVoiceId}
+                onChange={(event) => {
+                  update({ defaultVoiceId: event.target.value });
+                  void controller.setVoice(event.target.value);
+                }}
+              >
+                {(voices.data ?? []).map((voice) => (
+                  <option key={voice.id} value={voice.id} disabled={!voice.available}>
+                    {voice.name} · {voice.language}
+                    {voice.available ? '' : ' (not installed)'}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label="Playback speed" hint="Changes how fast audio plays; pitch is preserved.">
+            {({ id, describedBy }) => (
+              <Select
+                id={id}
+                aria-describedby={describedBy}
+                value={prefs.playbackRate}
+                onChange={(event) => {
+                  const rate = Number(event.target.value);
+                  update({ playbackRate: rate });
+                  controller.setRate(rate);
+                }}
+              >
+                {SPEEDS.map((speed) => (
+                  <option key={speed} value={speed}>
+                    {speed}×
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between text-sm">
+              <span className="font-medium" id="pace-label">
+                Speaking pace
+              </span>
+              <span className="text-muted tabular-nums">{prefs.pace.toFixed(2)}×</span>
+            </div>
+            <Slider
+              label="Speaking pace"
+              min={0.7}
+              max={1.4}
+              step={0.05}
+              value={prefs.pace}
+              valueText={(value) => `${value.toFixed(2)} times`}
+              onChange={(pace) => update({ pace })}
+              onCommit={(pace) => void controller.setPace(pace)}
+            />
+            <p className="text-[13px] text-muted">
+              How quickly the voice itself speaks (Kokoro voices). New audio is generated when it
+              changes.
+            </p>
+          </div>
+          <Field label="Export format">
+            {({ id }) => (
+              <Select
+                id={id}
+                value={prefs.exportFormat}
+                onChange={(event) => update({ exportFormat: event.target.value as 'mp3' | 'wav' })}
+              >
+                <option value="mp3">MP3 (smaller)</option>
+                <option value="wav">WAV (lossless)</option>
+              </Select>
+            )}
+          </Field>
+        </div>
+        <div className="mt-5 border-t border-line pt-5">
+          <Switch
+            checked={prefs.autoScroll}
+            onCheckedChange={(autoScroll) => update({ autoScroll })}
+            label="Follow along while listening"
+            description="Keep the sentence being spoken in view."
+          />
+        </div>
+      </fieldset>
+      <div className="mt-5 flex flex-col items-start gap-2 border-t border-line pt-4">
+        <Button onClick={() => void restore()} loading={restoring} disabled={save.isPending}>
+          Restore playback defaults
+        </Button>
+        <p className="text-[13px] text-muted">
+          Restores the shared playback and export preferences.
+        </p>
+        {save.isSuccess && save.variables === null ? (
+          <StatusRegion>Playback defaults restored.</StatusRegion>
+        ) : null}
+        {save.isError ? <Banner tone="error">{describeError(save.error)}</Banner> : null}
+      </div>
+    </>
   );
 }

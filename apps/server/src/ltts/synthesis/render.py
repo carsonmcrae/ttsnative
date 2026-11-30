@@ -114,4 +114,5 @@ def render(job: RenderJob) -> AudioClip:
     samples = np.concatenate(joined).astype(np.float32)
     raw = apply_effect(job.effect, samples, rate) if job.effect else samples
     pause = None if job.pause_ms is None else job.pause_ms / 1000
-    return AudioClip(finalize_segment(raw, rate, job.boundary, pause), rate)
+    words = clips[0].word_times if len(clips) == 1 and not job.effect else ()
+    return AudioClip(finalize_segment(raw, rate, job.boundary, pause), rate, words)

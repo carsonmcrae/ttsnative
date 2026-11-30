@@ -29,6 +29,7 @@ import { useFailedAgentRead } from '@/features/agent/useAgentRead';
 import type { PlayerDocument } from '@/features/player/controller';
 import { usePlayer } from '@/features/player/PlayerProvider';
 import { useEffectLabels } from '@/features/sfx/useEffectLabels';
+import { readingWord } from '@/lib/wordTiming';
 import { AdjustSectionDialog } from './AdjustSectionDialog';
 import { CastButton } from './CastDialog';
 import { DocumentNotices } from './CleanupNote';
@@ -215,6 +216,7 @@ function Reader({ doc }: Readonly<{ doc: DocumentDetail }>) {
             documentId={doc.id}
             sectionIndex={viewed}
             activeIndex={activeIndex}
+            word={isLoaded ? readingWord(state.wordTimes, state.currentTime) : undefined}
             bookmarked={bookmarked}
             styled={styled}
             skipped={skipped}

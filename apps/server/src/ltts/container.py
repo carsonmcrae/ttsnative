@@ -120,9 +120,13 @@ def build_services(
     registry = EngineRegistry(factory(settings, store), jobs)
     cache = AudioCache(settings.path("cache", "audio"), db, settings.audio_cache_max_mb * MB)
     pronunciations = PronunciationStore(db)
-    styling = StylingStore(db, lambda doc: [Sentence(s.index, s.paragraph_index, s.kind, s.text)
-                                             for s in documents.segments_detail(doc)])  # fmt: skip
-    casting = CastingStore(db, styling.lines, lambda doc: {s.index: s.text for s in documents.segments_detail(doc)})
+    preferences = PreferenceStore(db)
+    styling = StylingStore(
+        db,
+        lambda doc: [Sentence(s.index, s.paragraph_index, s.kind, s.text) for s in documents.segments_detail(doc)],
+        preferences.dialogue_words,
+    )
+    casting = CastingStore(db, styling, lambda doc: {s.index: s.text for s in documents.segments_detail(doc)})
     synthesis = SynthesisService(registry, cache, documents, pronunciations.apply, styling, casting)
     speech_store = SpeechApiStore(db, lambda: {profile.voice_id for profile in voices.list_all()})
 
@@ -152,13 +156,13 @@ def build_services(
         synthesis=synthesis,
         voices=voices,
         blends=blends,
-        lan=LanService(db),
+        lan=LanService(db, certfile=settings.lan_certfile, keyfile=settings.lan_keyfile),
         voice_sessions=sessions,
         studio=studio,
         tuning=TuningService(voices, jobs, lambda: registry.voice_tuner(CLONING_ENGINE)),
         voice_sharing=VoiceSharing(settings, voices),
         exports=ExportService(settings, jobs, documents, synthesis, details),
-        preferences=PreferenceStore(db),
+        preferences=preferences,
         pronunciations=pronunciations,
         bookmarks=BookmarkStore(db),
         styling=styling,

@@ -33,9 +33,10 @@ export function useDeviceChoice<T extends string>(
       } catch {
         // storage unavailable (private mode): the choice still applies for this session
       }
+      apply(next);
       setChoice(next);
     },
-    [key],
+    [apply, key],
   );
 
   return [choice, update];

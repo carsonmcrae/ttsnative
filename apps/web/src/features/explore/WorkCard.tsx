@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: One of the books that ship with the app, as Explore shows it.
+ * Purpose: One of the included books, as Explore shows it.
  * Scope: Cover (or a plain cover drawn from the title and author), title, author and year, type and
  *   genres, chapters and listening time, the description, a content note where the catalog has one,
  *   where the work is known to be public domain (always the United States; elsewhere by the author's
@@ -10,13 +10,19 @@
  *   Hide, and Show again for a hidden work.
  * Does NOT belong: Fetching (api/catalogQueries.ts) or the page's grouping (ExplorePage.tsx).
  */
-import { BookOpen, EyeOff, Sparkles, Undo2 } from 'lucide-react';
+import { BookOpen, Download, EyeOff, Sparkles, Trash2, Undo2 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { describeError } from '@/api/client';
-import { useHideWork, useOpenWork, workCoverUrl } from '@/api/catalogQueries';
+import {
+  useHideWork,
+  useOpenWork,
+  useRemoveBookDownloads,
+  workCoverUrl,
+} from '@/api/catalogQueries';
 import type { BundledWork } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Feedback';
+import { onThisComputer } from '@/features/lan/LanIndicator';
 import { genreLabel, typeLabel } from '@/features/library/vocabulary';
 import { cn } from '@/lib/cn';
 import { formatDuration, pluralize } from '@/lib/format';
@@ -51,18 +57,94 @@ function WorkCover({ work, className }: Readonly<{ work: BundledWork; className?
   );
 }
 
-export function WorkCard({ work }: Readonly<{ work: BundledWork }>) {
+function WorkActions({ work }: Readonly<{ work: BundledWork }>) {
   const open = useOpenWork();
   const hide = useHideWork();
+  const remove = useRemoveBookDownloads(work.workId);
   const navigate = useNavigate();
   const inLibrary = Boolean(work.documentId);
-  const read = () => {
-    if (work.documentId) {
+  const readLabel = work.downloadRequired ? 'Download and read' : 'Read';
+  const read = (refreshDownload = false) => {
+    remove.reset();
+    if (work.documentId && !refreshDownload) {
       void navigate(`/read/${work.documentId}`);
       return;
     }
-    open.mutate(work.workId, { onSuccess: (doc) => void navigate(`/read/${doc.id}`) });
+    open.mutate(
+      { workId: work.workId, ...(refreshDownload ? { refreshDownload } : {}) },
+      { onSuccess: (doc) => void navigate(`/read/${doc.id}`) },
+    );
   };
+  return (
+    <>
+      {open.isError || remove.isError ? (
+        <p role="alert" className="mt-2 text-[13px] font-medium text-danger">
+          {describeError(open.error ?? remove.error)}
+        </p>
+      ) : null}
+      <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
+        {work.hidden ? (
+          <Button
+            size="sm"
+            icon={<Undo2 size={14} />}
+            loading={hide.isPending}
+            onClick={() => hide.mutate({ workId: work.workId, hidden: false })}
+          >
+            Show again
+          </Button>
+        ) : (
+          <>
+            <Button
+              size="sm"
+              variant="primary"
+              icon={<BookOpen size={14} />}
+              loading={open.isPending}
+              onClick={() => read()}
+            >
+              {inLibrary ? 'Continue' : readLabel}
+            </Button>
+            {inLibrary ? <Badge tone="success">In your library</Badge> : null}
+            {inLibrary && work.downloadRequired ? (
+              <Button
+                size="sm"
+                icon={<Download size={14} />}
+                loading={open.isPending}
+                onClick={() => read(true)}
+              >
+                Download and open
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={<EyeOff size={14} />}
+              loading={hide.isPending}
+              onClick={() => hide.mutate({ workId: work.workId, hidden: true })}
+            >
+              Hide
+            </Button>
+          </>
+        )}
+        {work.downloaded && onThisComputer() ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={<Trash2 size={14} />}
+            loading={remove.isPending}
+            onClick={() => {
+              open.reset();
+              remove.mutate();
+            }}
+          >
+            Remove download
+          </Button>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+export function WorkCard({ work }: Readonly<{ work: BundledWork }>) {
   return (
     <li
       className={cn(
@@ -104,45 +186,7 @@ export function WorkCard({ work }: Readonly<{ work: BundledWork }>) {
           {work.rightsScope}
           {work.rightsCaveat ? ` ${work.rightsCaveat}` : ''}
         </p>
-        {open.isError ? (
-          <p role="alert" className="mt-2 text-[13px] font-medium text-danger">
-            {describeError(open.error)}
-          </p>
-        ) : null}
-        <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
-          {work.hidden ? (
-            <Button
-              size="sm"
-              icon={<Undo2 size={14} />}
-              loading={hide.isPending}
-              onClick={() => hide.mutate({ workId: work.workId, hidden: false })}
-            >
-              Show again
-            </Button>
-          ) : (
-            <>
-              <Button
-                size="sm"
-                variant="primary"
-                icon={<BookOpen size={14} />}
-                loading={open.isPending}
-                onClick={read}
-              >
-                {inLibrary ? 'Continue' : 'Read'}
-              </Button>
-              {inLibrary ? <Badge tone="success">In your library</Badge> : null}
-              <Button
-                size="sm"
-                variant="ghost"
-                icon={<EyeOff size={14} />}
-                loading={hide.isPending}
-                onClick={() => hide.mutate({ workId: work.workId, hidden: true })}
-              >
-                Hide
-              </Button>
-            </>
-          )}
-        </div>
+        <WorkActions work={work} />
       </div>
     </li>
   );

@@ -39,7 +39,7 @@ class PreviewRequest(ApiModel):
     pace: float = Field(default=1.0, ge=0.5, le=2.0)
 
 
-def _audio_response(audio: CachedAudio) -> FileResponse:
+def _audio_response(audio: CachedAudio, words: str | None = None) -> FileResponse:
     return FileResponse(
         audio.path,
         media_type="audio/wav",
@@ -47,6 +47,7 @@ def _audio_response(audio: CachedAudio) -> FileResponse:
             "X-Audio-Duration": f"{audio.duration_s:.3f}",
             "X-Audio-Url": f"/api/audio/{audio.key}",
             "Cache-Control": "no-store",
+            **({"X-Word-Timings": words} if words else {}),
         },
     )
 
@@ -72,12 +73,12 @@ async def segment_audio(
 ) -> Response:
     priority = PRIORITY_PREFETCH if prefetch else PRIORITY_PLAYBACK
     try:
-        audio = await services.synthesis.segment_audio(
+        audio, words = await services.synthesis.segment_audio(
             document_id, index, voice, pace, priority, request.is_disconnected
         )
     except ClientGoneError:
         return Response(status_code=499)
-    return _audio_response(audio)
+    return _audio_response(audio, words)
 
 
 @router.post("/voices/{voice_id}/preview", response_class=FileResponse)

@@ -10,6 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
+import { compareCodeUnits } from '../lib/code-unit-order.mjs';
 import { metadata, readSkill, zip, validateZip, main, SKILL, FILES } from './package.mjs';
 import { workspace } from './test-workspace.mjs';
 
@@ -33,7 +34,7 @@ test('canonical package is deterministic with exactly one skill and independentl
   assert.equal(files.filter((f) => f.name.endsWith('/SKILL.md')).length, 1);
   assert.deepEqual(
     files.map((f) => f.name),
-    [...FILES].sort().map((name) => 'ttsnative-reader/' + name),
+    FILES.toSorted(compareCodeUnits).map((name) => 'ttsnative-reader/' + name),
   );
   assert(first.equals(second));
   validateZip(first, files);
@@ -60,6 +61,8 @@ test('metadata is a strict supported YAML subset with bounded required strings',
   for (const bad of [
     valid.replace('name: ttsnative-reader', 'name: other'),
     valid.replace('description: Read local documents aloud.', 'description: true'),
+    valid.replace('license: MIT', 'license:   '),
+    valid.replace('license: MIT', 'license: MIT\u2028extra'),
     valid.replace('description: Read local documents aloud.', 'description: ' + 'x'.repeat(1025)),
     valid.replace('license: MIT', 'license: MIT\nunknown: x'),
     valid.replace('license: MIT', 'name: ttsnative-reader'),
@@ -103,11 +106,12 @@ test('ZIP validation rejects corrupt data, CRCs, names, executable modes and str
     end = archive.length - 22,
     central = archive.readUInt32LE(end + 16),
     data = 30 + archive.readUInt16LE(26);
+  const periodByte = 0x2e;
   const mutations = [
     [data, archive.readUInt8(data) ^ 1],
     [14, archive.readUInt8(14) ^ 1],
-    [30, '.'.charCodeAt(0)],
-    [central + 46, '.'.charCodeAt(0)],
+    [30, periodByte],
+    [central + 46, periodByte],
     [central + 38, archive.readUInt8(central + 38) ^ 1],
     [central + 10, 8],
     [end + 8, 0],

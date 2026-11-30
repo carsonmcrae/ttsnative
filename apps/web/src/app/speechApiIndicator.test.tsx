@@ -6,7 +6,7 @@
  *   another program uses the API, hidden otherwise, and opening the speech API settings from it.
  * Does NOT belong: The settings section (features/settings/speechApi.test.tsx).
  */
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { kokoro, mockApi, preferences, voice } from '@/test/render';
@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 function start(active: boolean) {
-  mockApi({
+  const api = mockApi({
     'GET /api/engines': [kokoro()],
     'GET /api/preferences': preferences,
     'GET /api/voices': [voice()],
@@ -29,6 +29,7 @@ function start(active: boolean) {
   });
   window.history.pushState({}, '', '/library');
   render(<App />);
+  return api;
 }
 
 describe('Speech API in-use sign', () => {
@@ -44,8 +45,10 @@ describe('Speech API in-use sign', () => {
   });
 
   it('stays hidden while nothing uses it', async () => {
-    start(false);
-    expect(await screen.findByText('Voices ready')).toBeInTheDocument();
+    const { calls } = start(false);
+    await waitFor(() =>
+      expect(calls.some(({ path }) => path === '/api/speech-api/activity')).toBe(true),
+    );
     expect(screen.queryByRole('link', { name: 'Speech API in use' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Settings' })).toHaveLength(2);
   });

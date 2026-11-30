@@ -111,6 +111,7 @@ def create_app(
     from ltts.agent.router import router as agent_router
     from ltts.documents.details_router import router as details_router
     from ltts.documents.router import router as documents_router
+    from ltts.documents.share import router as share_router
     from ltts.documents.shelf_router import router as shelf_router
     from ltts.documents.styling_router import router as styling_router
     from ltts.engines.router import router as engines_router
@@ -129,7 +130,7 @@ def create_app(
     from ltts.voices.router import router as voices_router
     from ltts.voices.sessions_router import router as voice_sessions_router
 
-    for router in (system_router, documents_router, audio_router, engines_router, voices_router,
+    for router in (system_router, documents_router, share_router, audio_router, engines_router, voices_router,
                    voice_sessions_router, exports_router, preferences_router, pronunciation_router,
                    styling_router, details_router, shelf_router, catalog_router, presets_router, integrations_router,
                    speech_api_settings_router, speech_api_router, lan_router, sfx_router,

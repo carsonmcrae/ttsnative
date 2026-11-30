@@ -61,6 +61,27 @@ describe('api client edge cases', () => {
   it('describes plain errors by their message', () => {
     expect(describeError(new Error('Disk full.'))).toBe('Disk full.');
   });
+
+  it('returns the measured word intervals from prepared segment audio', async () => {
+    mockApi({
+      'GET /api/a': () =>
+        new Response('audio', {
+          headers: {
+            'X-Audio-Duration': '1.25',
+            'X-Audio-Url': '/api/cached.wav',
+            'X-Word-Timings': '[[50,360],[370,1020]]',
+          },
+        }),
+    });
+    await expect(prepareAudio('/api/a')).resolves.toEqual({
+      url: '/api/cached.wav',
+      duration: 1.25,
+      wordTimes: [
+        [50, 360],
+        [370, 1020],
+      ],
+    });
+  });
 });
 
 describe('query hooks', () => {

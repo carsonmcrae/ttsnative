@@ -8,6 +8,7 @@
     "Lib/tkinter",
     "Lib/turtledemo",
     "Lib/ensurepip",
+    "Lib/site-packages/ltts/library/works",
     "tcl",
     "DLLs/_tkinter.pyd",
     "DLLs/tcl86t.dll",

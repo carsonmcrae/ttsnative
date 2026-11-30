@@ -23,13 +23,14 @@ differences.
 
 ## What's included, and what is an optional download
 
-| Part                                                                           | How you get it                                                                                                                                                                                                             |
-| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The app window, the local server, its own Python, the web interface            | In the installer                                                                                                                                                                                                           |
-| The Kokoro voice model (the 54 built-in voices)                                | In the installer, checked against its published SHA-256 when the installer is built and again before the app first loads it. You can read offline straight away.                                                           |
-| The 25 included books, the background music and (from 2.2.0) the sound effects | In the installer                                                                                                                                                                                                           |
-| Voice cloning (Chatterbox Turbo), for [Voice Studio](Voice-Studio)             | Optional, from **Settings → Engines & models**. About 4.5 GB on disk for **CPU only**, or about 8 GB for **NVIDIA GPU (CUDA)**, offered when an NVIDIA card is found; Settings shows each option's download and disk size. |
-| ffmpeg, for M4B audiobooks                                                     | Optional; you install it yourself (see [Exporting Audio](Exporting-Audio#m4b-and-ffmpeg)). TTSNative never downloads it.                                                                                                   |
+| Part                                                                | How you get it                                                                                                                                                                                                             |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The app window, the local server, its own Python, the web interface | In the installer                                                                                                                                                                                                           |
+| The Kokoro voice model (the 54 built-in voices)                     | In the installer, checked against its published SHA-256 when the installer is built and again before the app first loads it. You can read offline straight away.                                                           |
+| Background music and sound effects                                  | In the installer                                                                                                                                                                                                           |
+| The 25 included books                                               | Turn on **Included books** in Settings, then download individual books from Explore.                                                                                                                                       |
+| Voice cloning (Chatterbox Turbo), for [Voice Studio](Voice-Studio)  | Optional, from **Settings → Engines & models**. About 4.5 GB on disk for **CPU only**, or about 8 GB for **NVIDIA GPU (CUDA)**, offered when an NVIDIA card is found; Settings shows each option's download and disk size. |
+| ffmpeg, for M4B audiobooks                                          | Optional; you install it yourself (see [Exporting Audio](Exporting-Audio#m4b-and-ffmpeg)). TTSNative never downloads it.                                                                                                   |
 
 ## Install
 
@@ -51,6 +52,11 @@ Open the [Microsoft Store listing](https://apps.microsoft.com/detail/9PP3BKBDJP9
 
 The default Kokoro voices come with the app, so you can start reading straight away, offline.
 Voice cloning is optional and installed from **Settings → Engines & models**, as in the source version.
+
+### Open documents from File Explorer
+
+Right-click a PDF, Word, EPUB, text, Markdown, MOBI or FB2 file and choose **Open with → TTSNative**.
+The app adds the selected file to your library and opens it in the reader. Press Play to listen.
 
 ## Updates
 

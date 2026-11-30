@@ -12,6 +12,7 @@ import { BookMarked, BookOpen, PlayCircle, Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useIncludedBooks } from '@/api/catalogQueries';
 import { describeError } from '@/api/client';
 import { useCollections, useFolders } from '@/api/libraryQueries';
 import { useDocuments, usePasteText } from '@/api/queries';
@@ -24,6 +25,7 @@ import { documentFacts } from './DocumentCard';
 import { LibraryList } from './LibraryList';
 import { LibraryRail, RailSelect } from './LibraryRail';
 import { LibraryTabs } from './LibraryTabs';
+import { PdfReviewDialog } from './PdfReviewDialog';
 import { SAMPLE_TEXT, SAMPLE_TITLE } from './sample';
 import {
   DropTarget,
@@ -67,7 +69,12 @@ function ContinueCard({
 function LibraryContent({
   documents,
   emptyActions,
-}: Readonly<{ documents: ReturnType<typeof useDocuments>; emptyActions: ReactNode }>) {
+  showBooks,
+}: Readonly<{
+  documents: ReturnType<typeof useDocuments>;
+  emptyActions: ReactNode;
+  showBooks: boolean;
+}>) {
   const [params] = useSearchParams();
   const view = parseView(params);
   const folders = useFolders();
@@ -107,7 +114,8 @@ function LibraryContent({
         >
           PDF, Word (DOCX), EPUB, Kindle (MOBI), FB2, HTML, Markdown and plain text, up to 25 MB
           each, or a web page by its address. Scanned PDFs use optional text recognition on the
-          computer running TTSNative. Or start with one of the books that come with TTSNative.
+          computer running TTSNative.{' '}
+          {showBooks ? 'Or start with one of the included books.' : null}
         </EmptyState>
       </div>
     );
@@ -151,11 +159,13 @@ function LibraryContent({
 
 export default function LibraryPage() {
   const documents = useDocuments();
+  const showBooks = useIncludedBooks().data?.enabled ?? false;
   const intake = useDocumentIntake();
   const paste = usePasteText();
   const navigate = useNavigate();
   const [pasteOpen, setPasteOpen] = useState(false);
   const [webOpen, setWebOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const uploading = intake.state?.kind === 'uploading';
 
   const trySample = () =>
@@ -178,6 +188,7 @@ export default function LibraryPage() {
             onFiles={intake.submit}
             onPaste={() => setPasteOpen(true)}
             onWebPage={() => setWebOpen(true)}
+            onReviewPdf={() => setReviewOpen(true)}
             busy={uploading}
           />
         }
@@ -192,17 +203,21 @@ export default function LibraryPage() {
       ) : null}
       <LibraryContent
         documents={documents}
+        showBooks={showBooks}
         emptyActions={
           <>
             <UploadButtons
               onFiles={intake.submit}
               onPaste={() => setPasteOpen(true)}
               onWebPage={() => setWebOpen(true)}
+              onReviewPdf={() => setReviewOpen(true)}
               busy={uploading}
             />
-            <Link to="/explore" className={buttonClasses('secondary')}>
-              <BookMarked size={16} /> Browse the included books
-            </Link>
+            {showBooks ? (
+              <Link to="/explore" className={buttonClasses('secondary')}>
+                <BookMarked size={16} /> Browse the included books
+              </Link>
+            ) : null}
             <Button
               variant="ghost"
               icon={<Sparkles size={16} />}
@@ -217,6 +232,7 @@ export default function LibraryPage() {
       />
       <PasteTextDialog open={pasteOpen} onOpenChange={setPasteOpen} />
       <WebPageDialog open={webOpen} onOpenChange={setWebOpen} />
+      {reviewOpen ? <PdfReviewDialog close={() => setReviewOpen(false)} /> : null}
     </DropTarget>
   );
 }

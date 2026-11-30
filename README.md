@@ -55,10 +55,10 @@ Each version's [release notes](docs/releases/) say exactly what it has.
 - **Study and listening aids** — search inside a document, bookmarks with notes (exported as Markdown), a
   sleep timer, adjustable text size, spacing and typeface, a searchable and sortable library, and a fix for
   chapters that start in the wrong place.
-- **A library you can organise, with 25 books included** — folders, collections, favourites, genres, types
-  and tags, filters and bulk actions; and an Explore page of public-domain classics (Alice, Frankenstein,
-  Pride and Prejudice, Sherlock Holmes, Poe, Dickinson, Douglass…) that ship inside the app with their
-  rights recorded, six of them with a curated multi-voice cast.
+- **A library you can organise** — folders, collections, favorites, genres, types and tags, filters and
+  bulk actions. Explore offers 25 public-domain books with their rights recorded, six with a curated
+  multi-voice cast. Source installations include the books. In the Windows app, enable Included books
+  in Settings and download the titles you want to read.
 - **Characters and effects** — select text to read it in another voice or accent, as a loudspeaker
   announcement, a phone call or a radio broadcast, give each character a voice (reusable cast presets), or
   choose one voice for all dialogue while the narration keeps yours; exports sound the same. Blend built-in
@@ -197,7 +197,7 @@ watermark.
 No telemetry, analytics or accounts (ONNX Runtime's default telemetry is switched off). Documents,
 recordings and generated audio stay in the `data/` folder (in the Windows app,
 `%LOCALAPPDATA%\com.ttsnative.desktop\data`). The only network requests are the downloads
-you start (setup and optional engines) from GitHub, PyPI, npm and Hugging Face, using pinned URLs with
+you start (setup, optional engines and books) from GitHub, PyPI, npm and Hugging Face, using pinned URLs with
 checksums (like any download, those hosts see your IP address), a web page you choose to import, an
 export you choose to send to your own Audiobookshelf server and, in the Windows app, a check of GitHub
 Releases for a new official version at most twice a day (you can turn it off). After that the app works fully offline. See [SECURITY.md](SECURITY.md) and the
@@ -252,12 +252,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md), [testing](docs/g
 
 ## Roadmap
 
-- Word-level highlighting from real model timings
 - Multilingual voice cloning (Chatterbox Multilingual) and a lighter CPU cloning option
 - Better English pronunciation with the misaki G2P used to train Kokoro
 - Improve a saved studio voice later with new takes, comparing before replacing it
 - Voices and effects for part of a sentence ([ADR-17](docs/architecture/decisions.md))
-- A secure (HTTPS) mode for phones and tablets ([design](docs/research/lan-https.md))
+- Easier HTTPS setup for phones and tablets ([current setup](docs/wiki/Other-Devices.md#share-a-document-from-android))
 - More expressive questions and exclamations for studio voices, if an engine shows it in a blind test
   (Chatterbox Turbo has no expression control; see the [studio voice audit](docs/research/studio-voice-audit.md))
 

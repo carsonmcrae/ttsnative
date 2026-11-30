@@ -14,6 +14,7 @@ fn main() {
             "delete_user_data",
             "desktop_info",
             "open_folder",
+            "take_open_document",
             "update_check",
             "update_install",
             "update_set_auto",

@@ -54,21 +54,33 @@ export function readReadingText(): ReadingText {
   }
 }
 
-/** The reading-text choice and a setter that saves it on this device. */
-export function useReadingText(): [ReadingText, (change: Partial<ReadingText>) => void] {
+function saveReadingText(choice: ReadingText): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(choice));
+  } catch {
+    // Storage unavailable: the setting still applies until the page closes.
+  }
+}
+
+/** The reading-text choice, a setter, and its default reset on this device. */
+export function useReadingText(): [
+  ReadingText,
+  (change: Partial<ReadingText>) => void,
+  () => void,
+] {
   const [text, setText] = useState(readReadingText);
   const update = useCallback((change: Partial<ReadingText>) => {
     setText((current) => {
       const next = { ...current, ...change };
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // Storage unavailable (private window): the change still applies until the page closes.
-      }
+      saveReadingText(next);
       return next;
     });
   }, []);
-  return [text, update];
+  const restore = useCallback(() => {
+    saveReadingText(DEFAULT_READING_TEXT);
+    setText(DEFAULT_READING_TEXT);
+  }, []);
+  return [text, update, restore];
 }
 
 /** Style for `.reader-text`: the scale and line height it reads from CSS variables. */

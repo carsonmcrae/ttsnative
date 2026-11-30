@@ -10,6 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import { promises as operations, writeFileSync } from 'node:fs';
+import { networkInterfaces } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { execFile } from 'node:child_process';
@@ -354,7 +355,7 @@ test('local validation rejects missing/unsupported files, unsafe paths and inval
     ['read'],
     ['read', path.join(f.root, 'missing.pdf')],
     ['read', await f.file('doc')],
-    ['read', '\\\\server\\book.txt'],
+    ['read', String.raw`\\server\book.txt`],
     ['read', await f.file('txt'), '--pace', 'NaN'],
     ['job', 'oops', JOB],
     ['status', '--instance', '../'],
@@ -365,20 +366,36 @@ test('local validation rejects missing/unsupported files, unsafe paths and inval
   assert.equal((await f.run(['read', empty])).code, 'invalid_file_size');
   assert.throws(() => localPath('https://example.com/book.txt'));
   assert.throws(() => localPath('a\0b'));
-  for (const url of [
-    'https://127.0.0.1',
-    'http://localhost',
-    'http://192.168.1.1',
-    'http://u:p@127.0.0.1',
-    'http://127.0.0.1/?x=1',
-    'http://127.0.0.1/a',
-  ])
-    assert.throws(() => loopback(url));
-  assert.equal(loopback('http://[::1]:3456'), 'http://[::1]:3456');
-  assert(
-    discoveryRoot({ XDG_STATE_HOME: '/tmp/state' }, 'linux').endsWith(
-      path.join('state', 'ttsnative', 'agent'),
-    ),
+  const privateIPv4 = Object.values(networkInterfaces())
+    .flat()
+    .find(
+      (details) =>
+        details?.family === 'IPv4' &&
+        !details.internal &&
+        /^(?:10\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.)/.test(details.address),
+    );
+  // TEST-NET-1 still exercises nonloopback IPv4 on machines without an RFC 1918 interface.
+  const invalid = /** @type {const} */ ([
+    ['protocol', 'https:'],
+    ['hostname', 'localhost'],
+    ['hostname', privateIPv4?.address ?? '192.0.2.5'],
+    ['username', 'user'],
+    ['password', 'pass'],
+    ['search', '?x=1'],
+    ['pathname', '/a'],
+  ]);
+  for (const [property, value] of invalid) {
+    const url = new URL(f.origin);
+    url[property] = value;
+    assert.throws(() => loopback(url.href), { code: 'invalid_instance' });
+  }
+  const ipv6 = new URL(f.origin);
+  ipv6.hostname = '[::1]';
+  assert.equal(loopback(ipv6.href), ipv6.origin);
+  const stateDir = path.join(f.root, 'state');
+  assert.equal(
+    discoveryRoot({ XDG_STATE_HOME: stateDir }, 'linux'),
+    path.join(stateDir, 'ttsnative', 'agent'),
   );
 });
 for (const route of ['/status', '/documents/upload', '/exports/' + JOB + '/download'])

@@ -171,8 +171,10 @@ export function useDeleteDocument() {
 export function useSavePreferences() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (prefs: Preferences) =>
-      api<Preferences>('/api/preferences', { method: 'PUT', json: prefs }),
+    scope: { id: 'playback-preferences' },
+    // An empty replacement lets the server supply its defaults for shared preferences.
+    mutationFn: (prefs: Preferences | null) =>
+      api<Preferences>('/api/preferences', { method: 'PUT', json: prefs ?? {} }),
     onSuccess: (prefs) => client.setQueryData(keys.preferences, prefs),
   });
 }

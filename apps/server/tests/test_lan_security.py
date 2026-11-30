@@ -44,6 +44,7 @@ REACHABLE = {
     "GET /api/voices", "POST /api/voices/{voice_id}/preview", "GET /api/audio/{key}",
     "GET /api/voice-profiles", "GET /api/voice-profiles/blends", "GET /api/voice-profiles/consent",
     "GET /api/preferences", "PUT /api/preferences", "GET /api/lan/device", "POST /api/lan/pair",
+    "GET /api/preferences/dialogue", "PUT /api/preferences/dialogue",
     "GET /api/pronunciations", "POST /api/pronunciations", "PUT /api/pronunciations/{rule_id}",
     "DELETE /api/pronunciations/{rule_id}", "GET /api/cast-presets",
     "GET /api/exports", "POST /api/exports", "GET /api/exports/queue", "GET /api/exports/{job_id}",
@@ -55,6 +56,7 @@ REACHABLE = {
     "DELETE /api/documents/{document_id}/bookmarks/{bookmark_id}",
     "POST /api/documents/{document_id}/cast-presets", "POST /api/documents/{document_id}/cast-presets/{preset_id}/apply",
     "PUT /api/documents/{document_id}/cast", "GET /api/documents/{document_id}/characters",
+    "GET /api/documents/{document_id}/cast/review", "PUT /api/documents/{document_id}/cast/review/{index}",
     "PUT /api/documents/{document_id}/characters", "GET /api/documents/{document_id}/cleanup",
     "POST /api/documents/{document_id}/cleanup/apply", "POST /api/documents/{document_id}/cleanup/undo",
     "GET /api/documents/{document_id}/cover", "PUT /api/documents/{document_id}/cover",
@@ -69,7 +71,7 @@ REACHABLE = {
     "DELETE /api/library/folders/{folder_id}", "GET /api/library/collections", "POST /api/library/collections",
     "PATCH /api/library/collections/{collection_id}", "DELETE /api/library/collections/{collection_id}",
     "POST /api/library/collections/{collection_id}/documents",
-    "GET /api/library/works", "POST /api/library/works/{work_id}/open", "GET /api/library/works/{work_id}/cover",
+    "GET /api/library/works", "GET /api/library/works/settings", "POST /api/library/works/{work_id}/open", "GET /api/library/works/{work_id}/cover",
     "PUT /api/library/works/{work_id}/hidden", "GET /api/library/works/credits",
     "GET /api/documents/{document_id}/preset", "POST /api/documents/{document_id}/preset/apply",
     "DELETE /api/documents/{document_id}/preset",
@@ -186,6 +188,24 @@ def test_an_unpaired_device_can_only_send_a_few_kilobytes(client: TestClient, la
     assert unreadable.status_code == 200  # a length that isn't a number counts as none
     device = paired(client, lan)  # once paired, ordinary uploads are allowed again
     assert device.post("/api/documents/text", json={"text": "x" * 20_000}).status_code == 201
+
+
+def test_paired_devices_cannot_preview_or_commit_reviewed_pdf_pages(client: TestClient, lan: Services) -> None:
+    device = paired(client, lan)
+    for endpoint in ("ocr-preview", "ocr-preview/commit"):
+        reply = device.post(f"/api/documents/{endpoint}")
+        assert reply.status_code == 403 and reply.json()["error"]["code"] == "not_allowed_remotely"
+
+
+def test_only_the_computer_controls_included_books(client: TestClient, lan: Services) -> None:
+    device = paired(client, lan)
+    assert device.get("/api/library/works/settings").status_code == 200
+    assert (
+        device.put("/api/library/works/settings", json={"enabled": False}).json()["error"]["code"]
+        == "not_allowed_remotely"
+    )
+    removed = device.delete("/api/library/works/downloads", params={"workId": "the-time-machine"})
+    assert removed.status_code == 403 and removed.json()["error"]["code"] == "not_allowed_remotely"
 
 
 def test_the_speech_api_answers_for_itself_on_the_lan_listener(client: TestClient, lan: Services) -> None:

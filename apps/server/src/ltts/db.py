@@ -336,6 +336,8 @@ MIGRATIONS: tuple[str, ...] = (
         PRIMARY KEY (document_id, section_idx)
     );
     """,
+    # 18: Optional measured word intervals accompanying the cached WAV file.
+    "ALTER TABLE audio_cache ADD COLUMN word_timing TEXT;",
 )
 
 

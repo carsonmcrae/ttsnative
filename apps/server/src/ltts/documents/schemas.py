@@ -17,6 +17,7 @@ from typing import Literal
 from pydantic import Field
 
 from ltts.common import ApiModel
+from ltts.documents.pdf_ocr import MAX_OCR_PAGES
 from ltts.documents.shelf import ShelfFacets
 
 CHARS_PER_SECOND = 15.0
@@ -64,6 +65,23 @@ class DocumentSummary(ApiModel):
 class DocumentDetail(DocumentSummary):
     sections: list[SectionOut]
     warnings: list[str]
+
+
+class PdfPreviewPage(ApiModel):
+    page: int
+    text: str
+
+
+class PdfPreview(ApiModel):
+    id: str
+    page_count: int
+    pages: list[PdfPreviewPage]
+    warnings: list[str]
+
+
+class PdfPreviewCommit(ApiModel):
+    preview_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    pages: list[str] = Field(min_length=1, max_length=MAX_OCR_PAGES)
 
 
 class SegmentOut(ApiModel):

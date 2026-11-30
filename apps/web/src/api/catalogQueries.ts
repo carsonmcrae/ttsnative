@@ -10,13 +10,49 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import { keys } from './queries';
-import type { BundledWork, DocumentDetail } from './types';
+import type { BundledWork, DocumentDetail, IncludedBooksStatus } from './types';
 
 const worksKey = ['library', 'works'] as const;
 const creditsKey = ['library', 'credits'] as const;
+const includedKey = ['library', 'included-books'] as const;
 
-export function useBundledWorks() {
-  return useQuery({ queryKey: worksKey, queryFn: () => api<BundledWork[]>('/api/library/works') });
+export function useBundledWorks(enabled: boolean) {
+  return useQuery({
+    queryKey: worksKey,
+    queryFn: () => api<BundledWork[]>('/api/library/works'),
+    enabled,
+  });
+}
+
+export function useIncludedBooks() {
+  return useQuery({
+    queryKey: includedKey,
+    queryFn: () => api<IncludedBooksStatus>('/api/library/works/settings'),
+  });
+}
+
+export function useUpdateIncludedBooks() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ enabled }: { enabled: boolean }) =>
+      api<IncludedBooksStatus>('/api/library/works/settings', { method: 'PUT', json: { enabled } }),
+    onSuccess: (books) => client.setQueryData(includedKey, books),
+  });
+}
+
+export function useRemoveBookDownloads(workId?: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      api<IncludedBooksStatus>('/api/library/works/downloads', {
+        method: 'DELETE',
+        query: { workId },
+      }),
+    onSuccess: (books) => {
+      client.setQueryData(includedKey, books);
+      void client.invalidateQueries({ queryKey: worksKey });
+    },
+  });
 }
 
 /** The credits text (Markdown as plain text), read when the dialog opens. */
@@ -36,12 +72,18 @@ export function useCatalogCredits(enabled: boolean) {
 export function useOpenWork() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (workId: string) =>
-      api<DocumentDetail>(`/api/library/works/${workId}/open`, { method: 'POST' }),
+    mutationFn: ({ workId, refreshDownload }: { workId: string; refreshDownload?: boolean }) =>
+      api<DocumentDetail>(`/api/library/works/${workId}/open`, {
+        method: 'POST',
+        query: { refreshDownload },
+      }),
     onSuccess: (doc) => {
       client.setQueryData(keys.document(doc.id), doc);
       void client.invalidateQueries({ queryKey: keys.documents, exact: true });
+    },
+    onSettled: () => {
       void client.invalidateQueries({ queryKey: worksKey });
+      void client.invalidateQueries({ queryKey: includedKey });
     },
   });
 }

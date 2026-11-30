@@ -8,7 +8,8 @@ the [Windows app](Windows-App) or followed [Installation](Installation) to run T
 In the Windows app, open **TTSNative** from the Start menu. From source, run `npm run dev`, and your
 browser opens the app. Either way you start in the **Library**. The sidebar (a bar along the bottom on
 phones) has five pages: **Library**, **Voices**, **Voice Studio**, **Exports** and **Settings**. The
-Library has two tabs: **My library** and **Explore included books**.
+Library has a **My library** tab. If **Included books** is on in Settings, it also has an **Explore
+included books** tab.
 
 At the bottom of the sidebar, a status line says **Voices ready** once the Kokoro voice model is
 installed; the Windows app comes with it. If you see the banner **Install the voice model to start
@@ -22,6 +23,8 @@ Choose whichever suits you:
 - Choose **Upload documents** and select one or more PDF, Word (DOCX), EPUB, Kindle (MOBI), FB2,
   HTML, Markdown or plain text files, up to 25 MB each.
 - Drag files anywhere onto the Library page.
+- To preview and correct scanned PDF pages before saving, choose **Review a scanned PDF** on the
+  computer running TTSNative.
 - **Paste text**, give it an optional title, and choose **Add to library**.
 - **Import a web page** by its address (on the computer running TTSNative).
 - Open one of the public-domain books under **Explore included books**.

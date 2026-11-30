@@ -60,6 +60,7 @@ export function UpdateDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => !busy && onOpenChange(next)}
+      size="lg"
       title={`TTSNative ${update.version} is available`}
       description="Installing closes TTSNative, installs the verified update and opens it again. Your documents, voices and settings are kept."
       footer={

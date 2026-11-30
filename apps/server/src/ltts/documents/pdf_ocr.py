@@ -28,7 +28,7 @@ MAX_IMAGE_SIDE = 2400
 _PREFERRED_SCALE = 3
 _OCR_SECONDS = 45
 _PAGE_SECONDS = 10
-_LANGUAGES = re.compile(r"[a-zA-Z0-9_]+(?:\+[a-zA-Z0-9_]+)*")
+_LANGUAGES = re.compile(r"\w+(?:\+\w+)*", re.ASCII)
 
 
 def find_tesseract() -> Path | None:
@@ -100,7 +100,8 @@ def read_scanned_pages(
 ) -> dict[int, list[str]]:
     if len(indices) > MAX_OCR_PAGES:
         raise DocumentExtractionError(
-            f"At most {MAX_OCR_PAGES} scanned pages can be read per upload. Split the PDF and try again.",
+            f"At most {MAX_OCR_PAGES} scanned pages can be read per upload. Choose Review a scanned PDF in the Library "
+            "to select pages on the computer running TTSNative, or split the PDF and try again.",
             code="ocr_page_limit",
         )
     language = os.environ.get("LTTS_OCR_LANGUAGE", "eng")

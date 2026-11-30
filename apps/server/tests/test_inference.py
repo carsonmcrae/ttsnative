@@ -16,6 +16,7 @@ Does NOT belong: Fast unit tests (they use FakeEngine).
 from __future__ import annotations
 
 import io
+import json
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -77,13 +78,21 @@ def test_pdf_to_real_kokoro_narration(real: TestClient) -> None:
     doc = real.post("/api/documents/upload", params={"filename": "keeper.pdf"}, content=pdf).json()
     assert doc["segmentCount"] == 2
     started = time.perf_counter()
-    first, rate = decode(real.get(f"/api/documents/{doc['id']}/segments/0/audio", params={"voice": "kokoro:af_heart"}))
+    path = f"/api/documents/{doc['id']}/segments/0/audio"
+    params = {"voice": "kokoro:af_heart"}
+    response = real.get(path, params=params)
+    first, rate = decode(response)
     cold = time.perf_counter() - started
     assert rate == 24_000
     assert_speech(first, rate)
+    words = json.loads(response.headers["X-Word-Timings"])
+    assert len(words) == 6
+    assert all(0 <= start < end <= (len(first) / rate * 1000) + 1 for start, end in words)
     started = time.perf_counter()
-    decode(real.get(f"/api/documents/{doc['id']}/segments/0/audio", params={"voice": "kokoro:af_heart"}))
+    cached_response = real.get(path, params=params)
+    decode(cached_response)
     cached = time.perf_counter() - started
+    assert cached_response.headers["X-Word-Timings"] == response.headers["X-Word-Timings"]
     second, _ = decode(real.get(f"/api/documents/{doc['id']}/segments/1/audio", params={"voice": "kokoro:af_heart"}))
     assert_speech(second, rate)
     print(f"\nkokoro: first segment {cold:.2f}s (includes model load), cached {cached * 1000:.0f}ms")

@@ -27,7 +27,7 @@ from ltts.config import Settings
 from ltts.container import build_services
 from ltts.db import MIGRATIONS, Database
 
-CURRENT = 17
+CURRENT = 18
 OWNED = {
     14: {"folders", "document_shelf", "document_genres", "document_tags", "collections", "collection_documents"},
     15: {"bundled_documents", "hidden_works"},
@@ -165,4 +165,5 @@ def test_a_fresh_database_is_at_the_current_version(tmp_path: Path) -> None:
         assert conn.execute("PRAGMA user_version").fetchone()[0] == CURRENT
         assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        assert "word_timing" in {row[1] for row in conn.execute("PRAGMA table_info(audio_cache)")}
     assert tables >= ADDED

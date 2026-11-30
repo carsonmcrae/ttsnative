@@ -29,6 +29,20 @@ Audiobookshelf.
 The format starts with your choice in **Settings → Playback → Export format**, which is MP3 unless you
 change it.
 
+## Exporting several documents
+
+On the **Library** page, choose **Select**, check up to five documents in the current view, then
+choose **Export audio…**. This works in the main library, folders, collections and filtered views.
+Pick **MP3** or **M4B audiobook** to make one file per whole document. The batch uses your saved
+default reading voice and speaking pace, and keeps each document's character voices and settings.
+M4B exports keep the chapter markers and saved audiobook details and cover.
+
+The batch shows which requests were added and which the server refused. Existing queue and disk
+limits still apply to each document. After making room, use **Retry unqueued** to try the refused
+items again. If a request could not be confirmed, check **Exports** before trying it again.
+On **Exports**, each accepted job has its own progress, download and resume controls, including
+after you close the batch dialog or restart TTSNative. Paired devices use the same limits.
+
 ## Running, pausing and resuming
 
 Press **Start export**. A progress bar shows how many sentences are done. Exports run at a lower

@@ -12,11 +12,15 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BundledWork } from '@/api/types';
+import * as host from '@/features/lan/LanIndicator';
 import { documentDetail, json, mockApi, renderWithApp } from '@/test/render';
 import { LibraryTabs } from '@/features/library/LibraryTabs';
 import ExplorePage, { groupWorks, matchesWork } from './ExplorePage';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const work = (overrides: Partial<BundledWork>): BundledWork => ({
   workId: 'the-time-machine',
@@ -41,6 +45,8 @@ const work = (overrides: Partial<BundledWork>): BundledWork => ({
   featured: null,
   documentId: null,
   hidden: false,
+  downloadRequired: false,
+  downloaded: false,
   ...overrides,
 });
 
@@ -75,9 +81,14 @@ const hiddenWork = work({
   description: null,
 });
 const works = [work({}), alice, poems, hiddenWork];
+const preference = { enabled: true, bundled: true, downloadedCount: 0, downloadedBytes: 0 };
 
 function renderExplore(routes: Record<string, unknown> = {}) {
-  const api = mockApi({ 'GET /api/library/works': works, ...routes });
+  const api = mockApi({
+    'GET /api/library/works': works,
+    'GET /api/library/works/settings': preference,
+    ...routes,
+  });
   const view = renderWithApp(<ExplorePage />, { path: '/explore', route: '/explore' });
   return { user: userEvent.setup(), ...api, ...view };
 }
@@ -87,6 +98,92 @@ const cardOf = (title: string) =>
   screen.getByText(title, { selector: 'h3' }).closest('li') as HTMLElement;
 
 describe('Explore', () => {
+  it('keeps the catalog hidden until the user enables it', async () => {
+    const { calls } = renderExplore({
+      'GET /api/library/works/settings': { ...preference, enabled: false, bundled: false },
+    });
+    expect(await screen.findByText('Included books are off')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Open Included books settings' })).toHaveAttribute(
+      'href',
+      '/settings#included-books',
+    );
+    expect(screen.queryByRole('link', { name: 'Explore included books' })).not.toBeInTheDocument();
+    expect(calls.some(({ path }) => path === '/api/library/works')).toBe(false);
+  });
+
+  it('asks for a download only on a card that needs one', async () => {
+    const { user, calls } = renderExplore({
+      'GET /api/library/works/settings': { ...preference, bundled: false },
+      'GET /api/library/works': [work({ downloadRequired: true }), poems],
+      'POST /api/library/works/': documentDetail(),
+    });
+    expect(await screen.findByText('The Time Machine', { selector: 'h3' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeVisible();
+    expect(calls.some(({ method }) => method === 'POST')).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Download and read' }));
+    await waitFor(() =>
+      expect(calls.find(({ method }) => method === 'POST')?.path).toBe(
+        '/api/library/works/the-time-machine/open',
+      ),
+    );
+  });
+
+  it('removes one saved copy, then restores it without replacing the library document', async () => {
+    let cached = true;
+    let blocked = true;
+    const { user, calls, router } = renderExplore({
+      'GET /api/library/works/settings': { ...preference, bundled: false },
+      'GET /api/library/works': () => [{ ...poems, downloaded: cached, downloadRequired: !cached }],
+      'DELETE /api/library/works/downloads': () => {
+        if (blocked)
+          return json({ error: { code: 'busy', message: 'That download is in use.' } }, 409);
+        cached = false;
+        return { ...preference, bundled: false };
+      },
+      'POST /api/library/works/': documentDetail({ id: 'd'.repeat(32) }),
+    });
+    const remove = await screen.findByRole('button', { name: 'Remove download' });
+    await user.click(remove);
+    expect(await screen.findByRole('alert')).toHaveTextContent('That download is in use.');
+    blocked = false;
+    await user.click(remove);
+    const again = await screen.findByRole('button', { name: 'Download and open' });
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeVisible();
+    expect(
+      calls
+        .filter(({ method }) => method === 'DELETE')
+        .at(-1)
+        ?.query.get('workId'),
+    ).toBe(poems.workId);
+    await user.click(again);
+    expect(calls.find(({ method }) => method === 'POST')?.query.get('refreshDownload')).toBe(
+      'true',
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/read/${'d'.repeat(32)}`));
+  });
+
+  it('keeps download removal off paired-device cards', async () => {
+    vi.spyOn(host, 'onThisComputer').mockReturnValue(false);
+    renderExplore({ 'GET /api/library/works': [{ ...poems, downloaded: true }] });
+    expect(await screen.findByRole('button', { name: 'Continue' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Remove download' })).not.toBeInTheDocument();
+  });
+
+  it('can retry loading the catalog preference after a server error', async () => {
+    let available = false;
+    const { user } = renderExplore({
+      'GET /api/library/works/settings': () =>
+        available
+          ? preference
+          : json({ error: { code: 'offline', message: 'Catalogue is unavailable.' } }, 503),
+    });
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Catalogue is unavailable.');
+    available = true;
+    await user.click(within(alert).getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('The Time Machine', { selector: 'h3' })).toBeVisible();
+  });
+
   it('groups the books with featured experiences first and describes each', async () => {
     renderExplore();
     const headings = (await screen.findAllByRole('heading', { level: 2 })).map(
@@ -191,9 +288,19 @@ describe('Explore', () => {
       'GET /api/library/works': () =>
         fail ? json({ error: { code: 'x', message: 'The catalog is busy.' } }, 503) : works,
       'GET /api/library/works/credits': () =>
-        new Response('# Credits for the bundled books\nEverything here is public domain.', {
-          headers: { 'Content-Type': 'text/plain' },
-        }),
+        new Response(
+          [
+            '# Credits for the bundled books',
+            'Everything here is public domain.',
+            '## The Time Machine — H. G. Wells (1895)',
+            '- Source: Standard Ebooks, https://standardebooks.org/ebooks/h-g-wells/the-time-machine (revision f77).',
+            '- Transcription: https://www.gutenberg.org/ebooks/35',
+            '- Rights: First published 1895.',
+            '## A Christmas Carol — Charles Dickens (1843)',
+            '- Cover: The New Bonnet, Eastman Johnson.',
+          ].join('\n'),
+          { headers: { 'Content-Type': 'text/plain' } },
+        ),
     });
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('The catalog is busy.');
@@ -208,6 +315,24 @@ describe('Explore', () => {
     await user.click(screen.getByRole('button', { name: 'Where these books come from' }));
     const dialog = await screen.findByRole('dialog', { name: 'Where these books come from' });
     expect(await within(dialog).findByText(/Everything here is public domain/)).toBeInTheDocument();
+    const books = within(dialog).getByRole('region', { name: 'Book credits' });
+    const machine = within(books).getByText('The Time Machine — H. G. Wells (1895)');
+    const christmas = within(books).getByText('A Christmas Carol — Charles Dickens (1843)');
+    expect(machine.parentElement).not.toHaveAttribute('open');
+    await user.click(machine);
+    expect(machine.parentElement).toHaveAttribute('open');
+    expect(christmas.parentElement).not.toHaveAttribute('open');
+    expect(within(books).getByText('First published 1895.')).toBeInTheDocument();
+    const source = within(books).getByRole('link', { name: /standardebooks.org/ });
+    expect(source).toHaveAttribute(
+      'href',
+      'https://standardebooks.org/ebooks/h-g-wells/the-time-machine',
+    );
+    expect(source).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(within(books).getByRole('link', { name: /gutenberg.org/ })).toHaveAttribute(
+      'href',
+      'https://www.gutenberg.org/ebooks/35',
+    );
   });
 
   it('shows a failed credits request and the library tab', async () => {
@@ -221,9 +346,11 @@ describe('Explore', () => {
       'The credits could not be loaded.',
     );
     renderWithApp(<LibraryTabs current="library" />);
-    expect(screen.getAllByRole('link', { name: 'My library' }).at(-1)).toHaveAttribute(
-      'aria-current',
-      'page',
+    await waitFor(() =>
+      expect(screen.getAllByRole('link', { name: 'My library' }).at(-1)).toHaveAttribute(
+        'aria-current',
+        'page',
+      ),
     );
   });
 });

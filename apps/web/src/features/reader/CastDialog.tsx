@@ -22,6 +22,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { Banner } from '@/components/ui/Feedback';
 import { Field, Select, Switch } from '@/components/ui/Field';
 import { CharacterCast } from './CharacterCast';
+import { CastReview } from './CastReview';
 import { StyleSentencesDialog, voiceLabel } from './StyleSentencesDialog';
 
 export function CastButton({
@@ -39,6 +40,7 @@ export function CastButton({
 }>) {
   const [open, setOpen] = useState(false);
   const [styleActive, setStyleActive] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const voices = useVoices();
   const cast = useCast(documentId);
   const clear = useStyleSentences(documentId);
@@ -111,6 +113,12 @@ export function CastButton({
             description='In “"Run!" she shouted.”, only the quoted words get the dialogue or character voice.'
           />
           <CharacterCast documentId={documentId} onChanged={onChanged} />
+          <div>
+            <Button size="sm" onClick={() => setReviewing(!reviewing)} aria-expanded={reviewing}>
+              Review dialogue
+            </Button>
+          </div>
+          {reviewing ? <CastReview documentId={documentId} onChanged={onChanged} /> : null}
           {styled.length > 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-muted">

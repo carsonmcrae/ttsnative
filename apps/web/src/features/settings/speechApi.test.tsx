@@ -275,8 +275,11 @@ describe('Local speech API settings', () => {
 
   it('is listed in the settings index', async () => {
     setup(status(), { 'GET /api/preferences': preferences }, '/settings', <SettingsPage />);
+    const user = userEvent.setup();
     const index = await screen.findByRole('navigation', { name: 'Settings sections' });
-    expect(within(index).getByRole('link', { name: 'Speech API' })).toHaveAttribute('href', '#speech-api'); // prettier-ignore
+    const link = within(index).getByRole('link', { name: 'Speech API' });
+    expect(link).toHaveAttribute('href', '/settings#speech-api');
+    await user.click(link);
     expect(await screen.findByRole('region', { name: 'Local speech API' })).toBeInTheDocument();
   });
 });

@@ -116,7 +116,8 @@ def test_the_delivery_analysis_is_kept_for_the_last_few_documents(
     for doc_id in docs:
         assert services.styling.lines(doc_id)[1].dialogue
     assert list(services.styling._analysed) == docs[1:]  # the oldest made room
-    assert services.styling.lines(docs[1]) is services.styling._analysed[docs[1]]  # a kept analysis is reused
+    cached = services.styling.lines(docs[1])
+    assert services.styling.lines(docs[1]) is cached  # a kept analysis is reused
 
 
 def audio(client: TestClient, doc_id: str, index: int) -> Any:

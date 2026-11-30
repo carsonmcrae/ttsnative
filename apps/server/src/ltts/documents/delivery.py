@@ -7,8 +7,8 @@ still open from an earlier sentence), and gives every sentence its speaking styl
 lively, dialogue or calm), whether it wants a steadier delivery (headings, lists, announcements), the
 speaker a dialogue tag names ("…," said Nicole / Nicole asked, "…") and its quoted and unquoted parts,
 so narration and dialogue can be voiced separately. Tags shape the style (whispered → calm, shouted →
-lively, asked → question), as do parentheses, interjections and punctuation. Nothing is guessed that
-the text does not show: an untagged line has no speaker; sarcasm and stress are left alone.
+lively, asked → question), as do parentheses, interjections and punctuation. Adjacent actions can
+suggest a speaker for review without changing the cast's voice assignment.
 Does NOT belong: Voices, synthesis or storage; ``styling.py`` combines this with the user's choices.
 """
 
@@ -18,6 +18,7 @@ import re
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from functools import lru_cache
 
 NARRATION, QUESTION, LIVELY, DIALOGUE, CALM = "narration", "question", "lively", "dialogue", "calm"
 OPEN_QUOTES = '"\N{LEFT DOUBLE QUOTATION MARK}\N{LEFT-POINTING DOUBLE ANGLE QUOTATION MARK}'
@@ -30,16 +31,22 @@ _QUIET_VERBS = (
     "breathed", "breathes", "sighed", "sighs", "mumbled", "mumbles",
     "hissed", "hisses", "sobbed", "sobs", "wept", "weeps",
     "chuckled", "chuckles", "pleaded", "pleads", "begged", "begs",
+    "rasped", "rasps", "crooned", "croons", "purred", "purrs", "cooed", "coos", "hummed", "hums",
+    "groaned", "groans", "moaned", "moans", "wheezed", "wheezes", "whimpered", "whimpers",
+    "stammered", "stammers", "stuttered", "stutters", "quavered", "quavers", "mused", "muses",
 )  # fmt: skip
 _LOUD_VERBS = (
     "shouted", "shouts", "yelled", "yells", "screamed", "screams", "cried", "cries",
     "exclaimed", "exclaims", "snapped", "snaps", "roared", "roars", "bellowed", "bellows",
     "laughed", "laughs", "shrieked", "shrieks", "called", "calls",
     "commanded", "commands", "growled", "growls", "barked", "barks", "gasped", "gasps",
+    "boomed", "booms", "thundered", "thunders", "bawled", "bawls", "hollered", "hollers",
+    "screeched", "screeches", "yowled", "yowls", "cheered", "cheers", "whooped", "whoops",
 )  # fmt: skip
 _ASK_VERBS = (
     "asked", "asks", "wondered", "wonders", "inquired", "inquires",
     "enquired", "enquires", "demanded", "demands", "queried", "queries", "questioned", "questions",
+    "requested", "requests", "probed", "probes",
 )  # fmt: skip
 _SAY_VERBS = (
     "said", "says", "replied", "replies", "answered", "answers", "added", "adds", "told", "tells",
@@ -47,22 +54,70 @@ _SAY_VERBS = (
     "insisted", "insists", "offered", "offers", "admitted", "admits", "remarked", "remarks",
     "repeated", "repeats", "warned", "warns", "promised", "promises", "joked", "jokes",
     "teased", "teases", "suggested", "suggests", "declared", "declares", "stated", "states",
-    "observed", "observes", "noted", "notes",
+    "observed", "observes", "noted", "notes", "responded", "responds", "reported", "reports",
+    "announced", "announces", "asserted", "asserts", "assured", "assures",
+    "confirmed", "confirms", "conceded", "concedes", "confessed", "confesses",
+    "acknowledged", "acknowledges", "disagreed", "disagrees", "objected", "objects",
+    "corrected", "corrects", "reminded", "reminds", "interjected", "interjects",
+    "interrupted", "interrupts", "retorted", "retorts", "blurted", "blurts", "protested", "protests",
+    "cautioned", "cautions", "vowed", "vows", "threatened", "threatens", "insulted", "insults",
+    "taunted", "taunts", "scolded", "scolds", "informed", "informs", "divulged", "divulges",
+    "revealed", "reveals", "recited", "recites", "intoned", "intones", "pronounced", "pronounces",
+    "uttered", "utters", "articulated", "articulates", "echoed", "echoes", "concluded", "concludes",
+    "grumbled", "grumbles", "grunted", "grunts", "sang", "sings", "read", "reads",
 )  # fmt: skip
-_SPEECH = "|".join((*_QUIET_VERBS, *_LOUD_VERBS, *_ASK_VERBS, *_SAY_VERBS))
-_NAME = r"((?:[A-Z][a-z'\N{RIGHT SINGLE QUOTATION MARK}-]+)(?: [A-Z][a-z'-]+)?)"
-_NOT_NAMES = frozenset({"He", "She", "They", "It", "I", "We", "You", "The", "A", "An", "His", "Her", "Their",
-                        "Then", "And", "But", "So", "Someone", "Somebody", "Everyone", "Nobody"})  # fmt: skip
-_TITLED_NAME = rf"(?:[Tt]he\s+)?{_NAME}"
-_TAG = rf"(?:{_TITLED_NAME}\s+({_SPEECH})|({_SPEECH})\s+{_TITLED_NAME})"
-_TAG_AFTER = re.compile(rf"^\W*{_TAG}\b(?!['’-])")
-_TAG_BEFORE = re.compile(rf"\b{_TAG}\W*$")
+_SPEECH = (*_QUIET_VERBS, *_LOUD_VERBS, *_ASK_VERBS, *_SAY_VERBS)
+_NAME = r"[A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ'\N{RIGHT SINGLE QUOTATION MARK}-]+"
+_NAME_WORDS = rf"{_NAME}(?: {_NAME}){{0,3}}"
+_NOT_NAMES = frozenset(
+    {
+        "he",
+        "she",
+        "they",
+        "it",
+        "i",
+        "we",
+        "you",
+        "the",
+        "a",
+        "an",
+        "his",
+        "her",
+        "their",
+        "then",
+        "and",
+        "but",
+        "so",
+        "someone",
+        "somebody",
+        "everyone",
+        "nobody",
+        "this",
+        "that",
+        "those",
+        "these",
+    }
+)
+_TITLED_NAME = rf"(?:[Tt]he\s+)?({_NAME_WORDS})"
+_PRONOUN = r"(?i:he|she|they|it|i|we|you)"
+_SUBJECT = rf"(?:[Tt]he\s+)?({_NAME_WORDS}|{_PRONOUN})"
+_ACTION = re.compile(rf"\W*{_TITLED_NAME}\s+([a-z][a-z'-]+)(?:\s+[^.!?…]+)?[,.!?…]*$")
+_ACTION_IRREGULAR = frozenset({"stood", "sat", "rose", "met", "held", "took", "put", "turned", "ran", "shook"})
 _QUOTE_END = re.compile(rf"[.!?…][{re.escape(CLOSE_QUOTES)}]$")
 _INTERJECTION = re.compile(r"^(oh|ah|wow|hey|no|yes|ouch|oops|ha|whoa|hooray|alas|what|ugh)\b[\s,!.?]*", re.I)
 _LIST_ITEM = re.compile(r"^\s*(?:[-*\N{BULLET}\N{EN DASH}]|\(?\d{1,3}[.)]|\(?[a-z][.)])\s+")
 _ANNOUNCEMENT = re.compile(
     r"^(attention|ladies and gentlemen|now boarding|please note|warning|this is an announcement)\b", re.I
 )
+
+
+@lru_cache(maxsize=8)
+def _tags(custom: tuple[str, ...]) -> tuple[re.Pattern[str], re.Pattern[str]]:
+    """Literal user tags come first when one is a longer phrase starting with a common verb."""
+    words = {*_SPEECH, *custom}
+    verbs = "|".join(map(re.escape, sorted(words, key=lambda word: (-len(word), word))))
+    tag = rf"(?:{_SUBJECT}\s+({verbs})|({verbs})\s+{_SUBJECT})"
+    return re.compile(rf"^\W*{tag}\b(?!['’-])"), re.compile(rf"\b{tag}\W*$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +136,7 @@ class Line:
     parts: tuple[Part, ...] = ()  # quoted and unquoted pieces, when the sentence mixes them
 
     dialogue: bool = False  # includes fully quoted questions and exclamations
+    suggestion: str | None = None  # a candidate to review, never used as an assigned voice
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,13 +170,13 @@ def _end(text: str) -> str:
     return text.rstrip(_CLOSERS)[-1:]
 
 
-def _tag(parts: Sequence[Part], position: int) -> re.Match[str] | None:
+def _tag(parts: Sequence[Part], position: int, after: re.Pattern[str], before: re.Pattern[str]) -> re.Match[str] | None:
     """A dialogue tag in the unquoted part at ``position``: after the quote before it, else before the next."""
     text = parts[position].text
-    if position > 0 and parts[position - 1].quoted and (match := _TAG_AFTER.search(text)):
+    if position > 0 and parts[position - 1].quoted and (match := after.search(text)):
         return match
     if position + 1 < len(parts) and parts[position + 1].quoted:
-        return _TAG_BEFORE.search(text)
+        return before.search(text)
     return None
 
 
@@ -129,13 +185,17 @@ def _named(tag: re.Match[str]) -> tuple[str | None, str]:
     leading_name, trailing_verb, leading_verb, trailing_name = tag.groups()
     name = leading_name or trailing_name
     verb = trailing_verb or leading_verb
-    return (None if name.split()[0] in _NOT_NAMES else name), verb
+    return _character_name(name), verb
 
 
-def _speaker(parts: Sequence[Part]) -> tuple[str | None, str | None]:
+def _character_name(name: str) -> str | None:
+    return None if name.split(maxsplit=1)[0].casefold() in _NOT_NAMES else name
+
+
+def _speaker(parts: Sequence[Part], after: re.Pattern[str], before: re.Pattern[str]) -> tuple[str | None, str | None]:
     """The name and speech verb of a dialogue tag next to the quoted speech, if there is one."""
     for position, part in enumerate(parts):
-        tag = None if part.quoted else _tag(parts, position)
+        tag = None if part.quoted else _tag(parts, position, after, before)
         if tag:
             return _named(tag)
     return None, None
@@ -156,46 +216,79 @@ def _style(text: str, parts: Sequence[Part], verb: str | None) -> str:
     return DIALOGUE if any(part.quoted for part in parts) else NARRATION
 
 
-def _attach_trailing_tag(index: int, parts: Sequence[Part], text: str, lines: dict[int, Line]) -> None:
+def _attach_trailing_tag(
+    index: int, parts: Sequence[Part], text: str, lines: dict[int, Line], after: re.Pattern[str]
+) -> None:
     """Apply a tag split into the next segment, keeping that segment in the narrator's voice."""
     if lines[index].speaker is not None:
         return  # the quote already has a tag
-    tag = _TAG_AFTER.search(text)
+    tag = after.search(text)
     if tag and not text[tag.end() :].strip(" .!?…"):
         name, verb = _named(tag)
         lines[index] = replace(lines[index], style=_style("", parts, verb), speaker=name)
 
 
-def analyse(sentences: Sequence[Sentence]) -> dict[int, Line]:
+def _action_name(text: str) -> str | None:
+    match = _ACTION.fullmatch(text)
+    if match is None:
+        return None
+    name, verb = match.groups()
+    if verb in _ACTION_IRREGULAR or verb.endswith(("ed", "s")):
+        return _character_name(name)
+    return None
+
+
+def _suggestion(parts: Sequence[Part], preceding: str) -> str | None:
+    """Offer an adjoining action's named subject only when the available clues agree."""
+    context = [preceding, *(part.text for part in parts if not part.quoted)]
+    names = {name for text in context if (name := _action_name(text)) is not None}
+    return next(iter(names)) if len(names) == 1 else None
+
+
+def _line(text: str, parts: list[Part], after: re.Pattern[str], before: re.Pattern[str], preceding: str) -> Line:
+    dialogue = any(part.quoted for part in parts)
+    name, verb = _speaker(parts, after, before)
+    mixed = dialogue and any(not part.quoted for part in parts)
+    steady = bool(_LIST_ITEM.match(text) or _ANNOUNCEMENT.match(text) or (text.isupper() and len(text) > 8))
+    return Line(
+        _style(text, parts, verb),
+        steady=steady,
+        speaker=name,
+        parts=tuple(parts) if mixed else (),
+        dialogue=dialogue,
+        suggestion=_suggestion(parts, preceding) if dialogue and name is None else None,
+    )
+
+
+def analyse(sentences: Sequence[Sentence], custom_tags: tuple[str, ...] = ()) -> dict[int, Line]:
     """How every sentence of a document should be read, in context."""
     lines: dict[int, Line] = {}
+    after, before = _tags(custom_tags)
     quote_open = False
+    preceding = ""
     paragraph = None
     previous_quote: tuple[int, list[Part]] | None = None
     for sentence in sentences:
         if sentence.paragraph != paragraph:
             quote_open, paragraph = False, sentence.paragraph  # a quotation never runs over a paragraph break here
             previous_quote = None
+            preceding = ""
         text = " ".join(sentence.text.split())
         if sentence.kind == "heading":
             lines[sentence.index] = Line(NARRATION, steady=True)
             previous_quote = None
+            preceding = ""
             continue
         parts, quote_open = _split(text, quote_open)
-        dialogue = any(part.quoted for part in parts)
-        if previous_quote is not None and not dialogue:
-            _attach_trailing_tag(*previous_quote, text, lines)
-        previous_quote = (sentence.index, parts) if dialogue and not quote_open and _QUOTE_END.search(text) else None
-        name, verb = _speaker(parts)
-        mixed = dialogue and any(not part.quoted for part in parts)
-        steady = bool(_LIST_ITEM.match(text) or _ANNOUNCEMENT.match(text) or (text.isupper() and len(text) > 8))
-        lines[sentence.index] = Line(
-            _style(text, parts, verb),
-            steady=steady,
-            speaker=name,
-            parts=tuple(parts) if mixed else (),
-            dialogue=dialogue,
+        line = _line(text, parts, after, before, preceding)
+        if previous_quote is not None and not line.dialogue:
+            index, quoted_parts = previous_quote
+            _attach_trailing_tag(index, quoted_parts, text, lines, after)
+        previous_quote = (
+            (sentence.index, parts) if line.dialogue and not quote_open and _QUOTE_END.search(text) else None
         )
+        lines[sentence.index] = line
+        preceding = "" if line.dialogue else text
     return _carry_speakers(sentences, lines)
 
 

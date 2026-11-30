@@ -113,6 +113,7 @@ class VoiceSpec:
 class AudioClip:
     samples: npt.NDArray[np.float32]
     sample_rate: int
+    word_times: tuple[tuple[int, int], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

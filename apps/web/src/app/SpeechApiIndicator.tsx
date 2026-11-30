@@ -26,10 +26,11 @@ export function SpeechApiIndicator({ variant }: Readonly<{ variant: 'sidebar' | 
   return (
     <NavLink
       to="/settings#speech-api"
-      className="flex items-center gap-2 rounded-[var(--radius-md)] px-2 py-1.5 text-xs text-muted hover:bg-surface-2"
+      title="Speech API in use"
+      className="flex min-h-8 items-center gap-2 rounded-[var(--radius-md)] px-2 text-xs text-muted group-data-[collapsed=true]:justify-center hover:bg-surface-2"
     >
       <span aria-hidden="true" className={DOT} />
-      <span>Speech API in use</span>
+      <span className="group-data-[collapsed=true]:sr-only">Speech API in use</span>
     </NavLink>
   );
 }

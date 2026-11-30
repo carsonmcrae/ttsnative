@@ -58,6 +58,7 @@ KINDS: dict[str, Callable[[str], bool]] = {
     "pause": _int_in(0, MAX_PAUSE_MS),
     "speak_as": lambda value: len(value) <= 4_000,
     "speaker": lambda value: 0 < len(value) <= 60,  # the character a curated preset says speaks this line
+    "speaker_override": lambda value: len(value) <= 60,  # empty explicitly uses the dialogue voice
     "skip": lambda value: value in SKIP_REASONS,  # not read: a reason the cleanup found, or "manual"
     "footnotes": is_pairs,  # footnote markers left unread: (written, spoken) replacements
     "citations": is_pairs,  # citation markers left unread: (marker, "") replacements
@@ -125,10 +126,16 @@ class SegmentPlan:
 
 
 class StylingStore:
-    def __init__(self, db: Database, sentences: Callable[[str], Sequence[Sentence]] | None = None):
+    def __init__(
+        self,
+        db: Database,
+        sentences: Callable[[str], Sequence[Sentence]] | None = None,
+        dialogue_words: Callable[[], tuple[str, ...]] | None = None,
+    ):
         self._db = db
         self._sentences = sentences or (lambda _document_id: ())
-        self._analysed: OrderedDict[str, dict[int, Line]] = OrderedDict()
+        self._dialogue_words = dialogue_words or (lambda: ())
+        self._analysed: OrderedDict[str, tuple[tuple[str, ...], dict[int, Line]]] = OrderedDict()
         self._lock = threading.Lock()
 
     # -- reading ---------------------------------------------------------------
@@ -154,8 +161,8 @@ class StylingStore:
         segments = []
         speakers = {}
         for index, kinds in self._rows(document_id).items():
-            if "speaker" in kinds:
-                speakers[index] = kinds["speaker"]
+            if "speaker_override" in kinds or "speaker" in kinds:
+                speakers[index] = self.speaker_for(kinds)
             values: dict[str, Any] = {field: kinds.get(kind) for field, kind in _FIELDS.items()}
             values["take"] = int(values["take"]) if values["take"] else None
             values["pause_ms"] = int(values["pause_ms"]) if values["pause_ms"] is not None else None
@@ -163,7 +170,7 @@ class StylingStore:
             if any(value is not None for value in values.values()):
                 segments.append(SegmentStyleOut(index=index, **values))
         dialogue, split = self._cast(document_id)
-        state = ([s.model_dump() for s in segments], speakers, dialogue, split)
+        state = ([s.model_dump() for s in segments], speakers, dialogue, split, self._dialogue_words())
         digest = hashlib.sha256(repr(state).encode()).hexdigest()
         return DocumentStylesOut(
             segments=segments, dialogue_voice_id=dialogue, split_dialogue=split, revision=digest[:16]
@@ -226,16 +233,31 @@ class StylingStore:
     # -- planning --------------------------------------------------------------
     def lines(self, document_id: str) -> dict[int, Line]:
         """The document's delivery analysis, kept for the last few documents read."""
+        tags = self._dialogue_words()
         with self._lock:
-            if document_id in self._analysed:
+            cached = self._analysed.get(document_id)
+            if cached is not None and cached[0] == tags:
                 self._analysed.move_to_end(document_id)
-                return self._analysed[document_id]
-        analysed = analyse(self._sentences(document_id))
+                return cached[1]
+        analysed = analyse(self._sentences(document_id), tags)
         with self._lock:
-            self._analysed[document_id] = analysed
+            self._analysed[document_id] = (tags, analysed)
+            self._analysed.move_to_end(document_id)
             while len(self._analysed) > _ANALYSED:
                 self._analysed.popitem(last=False)
         return analysed
+
+    @staticmethod
+    def speaker_for(kinds: dict[str, str], detected: str | None = None) -> str | None:
+        return kinds.get("speaker_override", kinds.get("speaker", detected)) or None
+
+    def speaker_choices(self, document_id: str) -> dict[int, dict[str, str]]:
+        """User corrections and curated character names, for the review and cast list."""
+        return {
+            index: kinds
+            for index, kinds in self._rows(document_id).items()
+            if "speaker_override" in kinds or "speaker" in kinds
+        }
 
     def plan(
         self,
@@ -247,9 +269,12 @@ class StylingStore:
     ) -> SegmentPlan:
         """Who reads a sentence and how (see the module docs for the order voices are chosen in)."""
         kinds = self._rows_for(document_id, index)
-        line = self.lines(document_id).get(index) or analyse([Sentence(index, 0, "paragraph", text)])[index]
+        line = (
+            self.lines(document_id).get(index)
+            or analyse([Sentence(index, 0, "paragraph", text)], self._dialogue_words())[index]
+        )
         dialogue_voice, split = self._cast(document_id)
-        speaker_voice = (characters or {}).get(kinds.get("speaker") or line.speaker or "") or dialogue_voice
+        speaker_voice = (characters or {}).get(self.speaker_for(kinds, line.speaker) or "") or dialogue_voice
         voice, parts = _voices(line, kinds, voice_id, speaker_voice, split=split)
         # Markers go first: "war¹" is no longer the word a pronunciation of "war" is looking for.
         pairs = [pair for kind in (*MARKERS, "speak_as") if kind in kinds for pair in json.loads(kinds[kind])]
@@ -284,6 +309,6 @@ def _voices(
         return own, ()
     if line.parts and split and speaker_voice and speaker_voice != voice_id:
         return voice_id, tuple(PartPlan(part.text, speaker_voice if part.quoted else voice_id) for part in line.parts)
-    if (line.dialogue or "speaker" in kinds) and speaker_voice:  # a curated speaker makes the line dialogue
+    if (line.dialogue or "speaker" in kinds or "speaker_override" in kinds) and speaker_voice:
         return speaker_voice, ()
     return voice_id, ()

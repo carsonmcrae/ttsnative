@@ -44,6 +44,7 @@ export function WhatsNew({ version }: Readonly<{ version: string }>) {
     <Dialog
       open
       onOpenChange={() => setRelease(null)}
+      size="lg"
       title={`What’s new in TTSNative ${release.version}`}
       footer={
         <Button variant="primary" onClick={() => setRelease(null)}>

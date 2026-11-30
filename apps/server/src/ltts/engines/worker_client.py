@@ -63,7 +63,8 @@ class WorkerClient:
             env=self._env,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            # Libraries can echo document text or recording paths. Discard stderr at the OS handle.
+            stderr=subprocess.DEVNULL,
             text=True,
             encoding="utf-8",
             bufsize=1,
@@ -71,7 +72,6 @@ class WorkerClient:
         )
         proc = self._proc
         threading.Thread(target=self._read_stdout, args=(proc,), daemon=True).start()
-        threading.Thread(target=self._read_stderr, args=(proc,), daemon=True).start()
 
     def _read_stdout(self, proc: subprocess.Popen[str]) -> None:
         for line in proc.stdout or ():
@@ -79,13 +79,6 @@ class WorkerClient:
                 self._replies.put(json.loads(line))
             except json.JSONDecodeError:
                 log.warning("worker wrote a non-protocol line to stdout")
-
-    @staticmethod
-    def _read_stderr(proc: subprocess.Popen[str]) -> None:
-        # Libraries can echo document text or recording paths. Drain their output to prevent a
-        # full pipe blocking the worker, but never persist it, including at DEBUG.
-        for _line in proc.stderr or ():
-            pass
 
     def call(self, op: str, timeout_s: float, **fields: Any) -> dict[str, Any]:
         with self._lock:

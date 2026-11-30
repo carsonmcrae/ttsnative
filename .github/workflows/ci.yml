@@ -114,6 +114,8 @@ jobs:
       - run: npm run api:check
       - run: npm run licenses
       - run: git diff --exit-code docs/security/license-inventory.generated.md
+      - name: Check generated catalog credits
+        run: node scripts/uv-run.mjs --cwd apps/server run --frozen python -I ../../scripts/library/build_catalog.py --check-credits
 
   security:
     name: Security audits

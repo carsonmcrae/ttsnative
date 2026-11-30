@@ -7,6 +7,7 @@
  * Does NOT belong: The pages themselves (LibraryPage, ExplorePage).
  */
 import { Link } from 'react-router';
+import { useIncludedBooks } from '@/api/catalogQueries';
 import { cn } from '@/lib/cn';
 
 const TABS = [
@@ -15,6 +16,8 @@ const TABS = [
 ] as const;
 
 export function LibraryTabs({ current }: Readonly<{ current: 'library' | 'explore' }>) {
+  const books = useIncludedBooks();
+  if (!books.data?.enabled) return null;
   return (
     <nav aria-label="Library sections" className="mb-6 flex gap-1 border-b border-line">
       {TABS.map((tab) => (

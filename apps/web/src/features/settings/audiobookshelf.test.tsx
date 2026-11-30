@@ -153,17 +153,31 @@ describe('Audiobookshelf settings', () => {
     await waitFor(() => expect(within(section).queryByRole('button', { name: 'Forget' })).not.toBeInTheDocument()); // prettier-ignore
   });
 
-  it('is listed in the settings index', async () => {
+  it('opens from the settings index and reports a failed settings load', async () => {
     mockApi({
       'GET /api/engines': [kokoro()],
       'GET /api/preferences': preferences,
       'GET /api/voices': [voice()],
       'GET /api/pronunciations': [],
-      'GET /api/integrations/audiobookshelf': { configured: false, hasKey: false },
+      'GET /api/integrations/audiobookshelf': json(
+        {
+          error: {
+            code: 'unavailable',
+            message: 'Audiobookshelf settings are temporarily unavailable.',
+          },
+        },
+        503,
+      ),
     });
-    renderWithApp(<SettingsPage />);
+    renderWithApp(<SettingsPage />, { path: '/settings', route: '/settings' });
+    const user = userEvent.setup();
     const index = await screen.findByRole('navigation', { name: 'Settings sections' });
-    expect(within(index).getByRole('link', { name: 'Audiobookshelf' })).toHaveAttribute('href', '#audiobookshelf'); // prettier-ignore
-    expect(await screen.findByRole('region', { name: 'Audiobookshelf' })).toBeInTheDocument();
+    const link = within(index).getByRole('link', { name: 'Audiobookshelf' });
+    expect(link).toHaveAttribute('href', '/settings#audiobookshelf');
+    await user.click(link);
+    const section = await screen.findByRole('region', { name: 'Audiobookshelf' });
+    expect(await within(section).findByRole('alert')).toHaveTextContent(
+      'Audiobookshelf settings are temporarily unavailable.',
+    );
   });
 });

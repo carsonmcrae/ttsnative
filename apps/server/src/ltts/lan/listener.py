@@ -20,7 +20,8 @@ import logging
 import socket
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Any
+from pathlib import Path
+from typing import Any, Literal
 
 import uvicorn
 
@@ -44,8 +45,9 @@ class _QuietServer(uvicorn.Server):
 
 
 class LanListener:
-    def __init__(self, app: Callable[[], Any]):
+    def __init__(self, app: Callable[[], Any], *, certfile: Path | None = None, keyfile: Path | None = None):
         self._app = app  # the ASGI app, looked up when the listener starts
+        self._certfile, self._keyfile = certfile, keyfile
         self._server: _QuietServer | None = None
         self._task: asyncio.Task[None] | None = None
         self.address: str | None = None
@@ -55,6 +57,32 @@ class LanListener:
     def running(self) -> bool:
         return self._server is not None and self._task is not None and not self._task.done()
 
+    @property
+    def scheme(self) -> Literal["http", "https"]:
+        return "https" if self._server is not None and self._server.config.is_ssl else "http"
+
+    def _configuration(self) -> uvicorn.Config:
+        if (self._certfile is None) != (self._keyfile is None):
+            raise ConflictError(
+                "Set both LTTS_LAN_CERTFILE and LTTS_LAN_KEYFILE to use HTTPS on the network.", code="lan_tls_config"
+            )
+        config = uvicorn.Config(
+            self._app(), lifespan="off", log_level="warning", server_header=False, proxy_headers=False,
+            log_config=None, access_log=False, limit_concurrency=MAX_CONCURRENT, timeout_graceful_shutdown=1,
+            ssl_certfile=self._certfile, ssl_keyfile=self._keyfile, ssl_keyfile_password="",
+        )  # fmt: skip
+        if config.is_ssl:
+            # Load the key before opening the socket. A missing or invalid key never starts HTTP instead.
+            try:
+                config.load()
+            except OSError as exc:
+                raise ConflictError(
+                    "Couldn't load the HTTPS certificate and key. Check that both are readable PEM files, "
+                    "that they match, and that the key has no password.",
+                    code="lan_tls_config",
+                ) from exc
+        return config
+
     async def start(self, address: str, port: int) -> None:
         # The socket is bound to the address as this computer reports it, chosen by the request but never
         # taken from it, so no client-sent string reaches bind() (and 0.0.0.0 is never among those addresses).
@@ -62,6 +90,7 @@ class LanListener:
         if choice is None:
             raise ConflictError("That address isn't one of this computer's network addresses.", code="lan_address")
         await self.stop()
+        config = self._configuration()
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
             sock.bind((choice.address, port))
@@ -71,10 +100,6 @@ class LanListener:
             raise ConflictError(
                 f"Couldn't listen on {address}:{port}; another program may be using it.", code="lan_port_busy"
             ) from exc
-        config = uvicorn.Config(
-            self._app(), lifespan="off", log_level="warning", server_header=False, proxy_headers=False,
-            log_config=None, access_log=False, limit_concurrency=MAX_CONCURRENT, timeout_graceful_shutdown=1,
-        )  # fmt: skip
         server = _QuietServer(config)
         task = asyncio.get_running_loop().create_task(server.serve(sockets=[sock]))
         for _ in range(int(START_TIMEOUT_S / 0.05)):

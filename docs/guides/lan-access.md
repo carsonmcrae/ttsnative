@@ -11,7 +11,7 @@ computer, on the same port. It shows that address, a QR code and a one-time pair
 characters, five minutes). Scan the QR code on the phone, or open the address and enter the code at
 `/pair`. Each device pairs once; remove one or all devices from the same section.
 
-Use it only on a network you trust. The traffic is plain HTTP, which isn't secure against other
+Use it only on a network you trust. The default traffic is plain HTTP, which isn't secure against other
 devices on the same network (see [What to know](#what-to-know)). To try it on real phones, follow
 the [phone checklist](lan-phone-checklist.md).
 

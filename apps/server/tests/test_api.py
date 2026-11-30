@@ -180,6 +180,15 @@ def test_engine_update_job_runs_only_when_offered(client: TestClient, engines: d
     assert state["status"] == "succeeded" and chatterbox()["updateAvailable"] is False
 
 
+def test_restoring_preferences_keeps_custom_dialogue_tags(client: TestClient) -> None:
+    prefs = "/api/preferences"
+    defaults = client.get(prefs).json()
+    assert client.put(prefs, json={**defaults, "playbackRate": 1.5}).json()["playbackRate"] == 1.5
+    assert client.put(prefs + "/dialogue", json={"tags": ["retorts softly"]}).status_code == 200
+    assert client.put(prefs, json={}).json() == defaults
+    assert client.get(prefs + "/dialogue").json() == {"tags": ["retorts softly"]}
+
+
 def test_preferences_round_trip(client: TestClient) -> None:
     prefs = client.get("/api/preferences").json()
     assert prefs["defaultVoiceId"] == "kokoro:af_heart"

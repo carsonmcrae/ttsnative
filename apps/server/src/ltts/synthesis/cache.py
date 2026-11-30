@@ -28,6 +28,19 @@ class CachedAudio:
     key: str
     path: Path
     duration_s: float
+    word_timing: str | None = None
+
+    def words_for(self, text: str) -> str | None:
+        source, _, intervals = (self.word_timing or "").partition(":")
+        return intervals if source == _text_digest(text) else None
+
+
+def _text_digest(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def encode_word_timing(text: str, times: tuple[tuple[int, int], ...]) -> str | None:
+    return f"{_text_digest(text)}:{json.dumps(times, separators=(',', ':'))}" if times else None
 
 
 def cache_key(**parts: object) -> str:
@@ -47,7 +60,7 @@ class AudioCache:
 
     def get(self, key: str) -> CachedAudio | None:
         with self._db.connect() as conn:
-            row = conn.execute("SELECT duration_s FROM audio_cache WHERE key = ?", (key,)).fetchone()
+            row = conn.execute("SELECT duration_s, word_timing FROM audio_cache WHERE key = ?", (key,)).fetchone()
             if row is None:
                 return None
             path = self._path(key)
@@ -55,9 +68,11 @@ class AudioCache:
                 conn.execute("DELETE FROM audio_cache WHERE key = ?", (key,))
                 return None
             conn.execute("UPDATE audio_cache SET last_used_at = ? WHERE key = ?", (utc_now(), key))
-        return CachedAudio(key, path, row["duration_s"])
+        return CachedAudio(key, path, row["duration_s"], row["word_timing"])
 
-    def put(self, key: str, wav: bytes, duration_s: float, engine_id: str, voice_id: str) -> CachedAudio:
+    def put(
+        self, key: str, wav: bytes, duration_s: float, engine_id: str, voice_id: str, word_timing: str | None = None
+    ) -> CachedAudio:
         path = self._path(key)
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(f"{path.name}.{new_id()}.tmp")
@@ -66,11 +81,11 @@ class AudioCache:
         now = utc_now()
         with self._db.connect() as conn:
             conn.execute(
-                "INSERT OR REPLACE INTO audio_cache VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (key, path.name, len(wav), duration_s, engine_id, voice_id, now, now),
+                "INSERT OR REPLACE INTO audio_cache VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (key, path.name, len(wav), duration_s, engine_id, voice_id, now, now, word_timing),
             )
         self.evict()
-        return CachedAudio(key, path, duration_s)
+        return CachedAudio(key, path, duration_s, word_timing)
 
     def total_bytes(self) -> int:
         with self._db.connect() as conn:

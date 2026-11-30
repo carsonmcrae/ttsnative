@@ -149,7 +149,27 @@ function rustCrates() {
   return { count: list.length, list: list.toSorted(compareCodeUnits), blocks };
 }
 
+/** Verify the runtime carries the built web notices and the unchanged distributed asset credits. */
+export function verifyBundledNotices(/** @type {string} */ stagedRuntime) {
+  for (const filename of ['web/THIRD-PARTY-LICENSES.md', 'web/FONT-LICENSES.txt']) {
+    if (!readFileSync(path.join(stagedRuntime, filename), 'utf8').trim()) {
+      throw new Error(`The staged runtime has an empty ${filename}.`);
+    }
+  }
+  /** @type {readonly (readonly [string, string])[]} */
+  const sourceCredits = [
+    ['web/music/CREDITS.md', 'apps/web/public/music/CREDITS.md'],
+    ['python/Lib/site-packages/ltts/library/CREDITS.md', 'apps/server/src/ltts/library/CREDITS.md'],
+  ];
+  for (const [filename, source] of sourceCredits) {
+    const expected = readFileSync(path.join(repoRoot, source), 'utf8');
+    const shipped = readFileSync(path.join(stagedRuntime, filename), 'utf8');
+    if (shipped !== expected) throw new Error(`The staged ${filename} differs from ${source}.`);
+  }
+}
+
 function main() {
+  verifyBundledNotices(runtime);
   const version = process.argv[2] ?? 'development build';
   cpSync(vendored, path.join(runtime, 'licenses'), { recursive: true });
   const python = pythonPackages();
@@ -166,6 +186,10 @@ issue at https://github.com/${REPO}/issues.`
     : `is published beside this release as
   ${release}/ttsnative-${version}-third-party-sources.tar.gz
 (all releases: https://github.com/${REPO}/releases).`;
+  const packaging = process.argv.includes('--store')
+    ? 'Packaged for the Microsoft Store with MakeAppx.'
+    : `Built with NSIS (zlib/libpng licence; its LZMA decompressor is under the Common Public License 1.0;
+https://nsis.sourceforge.io/License) and nsis_tauri_utils (MIT OR Apache-2.0). NSIS produces uninstall.exe.`;
   const text = String.raw`TTSNative ${version} — third-party software notices
 
 TTSNative is free software under the MIT License (LICENSE.txt). It includes the third-party software
@@ -194,10 +218,8 @@ ${python.lines.join('\n')}
 
 3. uv (installs the optional voice-cloning engine on request): MIT OR Apache-2.0, licenses\uv\.
 
-4. INSTALLER
-Built with NSIS (zlib/libpng licence; its LZMA decompressor is under the Common Public License 1.0;
-https://nsis.sourceforge.io/License) and nsis_tauri_utils (MIT OR Apache-2.0); uninstall.exe is
-produced by NSIS.
+4. WINDOWS PACKAGE
+${packaging}
 
 5. VOICE MODEL
 Kokoro 82M v1.0 (Apache-2.0): licenses\kokoro\README.txt and licenses\Apache-2.0.txt.
@@ -206,15 +228,15 @@ Kokoro 82M v1.0 (Apache-2.0): licenses\kokoro\README.txt and licenses\Apache-2.0
 Bundled JavaScript packages and fonts: web\THIRD-PARTY-LICENSES.md and web\FONT-LICENSES.txt.
 Background music (CC0 and public-domain recordings, credited anyway): web\music\CREDITS.md.
 
-7. INCLUDED BOOKS
-25 public-domain works ship inside the server package (python\Lib\site-packages\ltts\library\): 24
-Standard Ebooks editions, whose texts are public domain in the United States and whose editorial work is
-dedicated to the public domain (CC0 1.0), and one Project Gutenberg transcription (Emily Dickinson's
-Poems) with the Project Gutenberg licence and trademark removed as that licence allows. Cover art is a
-public-domain painting per book. Each work's sources, editors, cover artist and the countries where it
-is known to be public domain are listed in ltts\library\CREDITS.md; the catalog's rights records are
-in ltts\library\catalog.json. Standard Ebooks and Project Gutenberg are credited as sources only;
-their names and logos are not used in the shipped files.
+7. EXPLORE BOOKS
+The installer includes the Explore catalog, cover art and credits. Readers can download the
+EPUB texts on request. The catalog includes Standard Ebooks editions whose texts are public domain
+in the United States and whose editorial work is dedicated to the public domain (CC0 1.0). It also
+includes one Project Gutenberg transcription (Emily Dickinson's Poems) with the Project Gutenberg
+licence and trademark removed as that licence allows. Cover art is public-domain artwork.
+Sources, contributors, covers and copyright status by country are listed in
+python\Lib\site-packages\ltts\library\CREDITS.md, beside the catalog's rights records in catalog.json.
+Standard Ebooks and Project Gutenberg are credited as sources.
 
 8. TTSNative.exe (Rust crates compiled into the desktop shell for Windows: ${rust.count})
 Each crate's source is at the address shown. The Microsoft WebView2 loader (WebView2LoaderStatic.lib
@@ -234,4 +256,4 @@ ${rust.blocks.join('\n')}`;
   );
 }
 
-main();
+if (process.argv[1]?.endsWith('notices.mjs')) main();

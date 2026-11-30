@@ -3,10 +3,10 @@
 /**
  * Purpose: One document in the library with its metadata, progress and actions.
  * Scope: Cover (or a type icon), title, author, type, file type, size, sections and estimated
- *   listening time, reading progress, tags, a favourite star, a menu (move, collections, details,
+ *   listening time, reading progress, tags, a favorite star, a menu (move, collections, details,
  *   delete), a checkbox while selecting, and dragging the card onto a folder in the rail.
  * Does NOT belong: The dialogs the menu opens (OrganizeDialogs.tsx) or data fetching beyond the
- *   favourite toggle.
+ *   favorite toggle.
  */
 import { BookText, FileText, FileType2, Globe, Hash, MoreHorizontal, Star } from 'lucide-react';
 import type { DragEvent } from 'react';
@@ -196,9 +196,7 @@ export function DocumentCard({
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
         <IconButton
-          label={
-            favorite ? `Remove ${doc.title} from favourites` : `Add ${doc.title} to favourites`
-          }
+          label={favorite ? `Remove ${doc.title} from favorites` : `Add ${doc.title} to favorites`}
           icon={<Star size={16} className={cn(favorite && 'fill-current')} />}
           size="sm"
           active={favorite}

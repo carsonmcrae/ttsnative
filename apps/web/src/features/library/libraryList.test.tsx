@@ -3,8 +3,8 @@
 /**
  * Purpose: Tests for the library list: the toolbar, selection and bulk actions, and the cards.
  * Scope: Title and counts, searching and the filter selects, an empty search or filter and clearing
- *   it, an empty view, Select mode with checkboxes and the bulk bar (favourite all, open each dialog,
- *   done), cards with cover or icon, author and type, tags and their overflow, the favourite star,
+ *   it, an empty view, Select mode with checkboxes and the bulk bar (favorite all, open each dialog,
+ *   done), cards with cover or icon, author and type, tags and their overflow, the favorite star,
  *   the card menu and dragging a card.
  * Does NOT belong: The dialogs themselves (organize.test.tsx) or the rail (libraryRail.test.tsx).
  */
@@ -120,7 +120,7 @@ describe('Library list', () => {
     expect(cover).toHaveAttribute('src', `/api/documents/${books[2]?.id}/cover`);
   });
 
-  it('toggles a favourite from the star and drags a card', async () => {
+  it('toggles a favorite from the star and drags a card', async () => {
     const { calls } = mockApi({
       'PUT /api/documents/': (url: URL) => ({
         ...books[1],
@@ -128,10 +128,8 @@ describe('Library list', () => {
       }),
     });
     const { user } = renderList();
-    await user.click(
-      screen.getByRole('button', { name: 'Remove Wardens of Time from favourites' }),
-    );
-    await user.click(screen.getByRole('button', { name: 'Add Atlas 10 to favourites' }));
+    await user.click(screen.getByRole('button', { name: 'Remove Wardens of Time from favorites' }));
+    await user.click(screen.getByRole('button', { name: 'Add Atlas 10 to favorites' }));
     await waitFor(() => expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(2));
     expect(calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([
       '{"favorite":false}',
@@ -158,9 +156,9 @@ describe('Library list', () => {
     expect(toolbar).toHaveTextContent('2 selected');
     await user.click(screen.getByRole('checkbox', { name: 'Select Atlas 10' }));
     expect(toolbar).toHaveTextContent('1 selected');
-    expect(within(toolbar).getByRole('button', { name: 'Remove favourite' })).toBeInTheDocument();
+    expect(within(toolbar).getByRole('button', { name: 'Remove favorite' })).toBeInTheDocument();
     await user.click(screen.getByRole('checkbox', { name: 'Select Atlas 10' }));
-    await user.click(within(toolbar).getByRole('button', { name: 'Favourite' }));
+    await user.click(within(toolbar).getByRole('button', { name: 'Favorite' }));
     await waitFor(() =>
       expect(calls.find((c) => c.path === '/api/library/organize')?.body).toBe(
         `{"documentIds":["${books[0]?.id}","${books[1]?.id}"],"favorite":true}`,

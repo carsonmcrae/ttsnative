@@ -66,6 +66,21 @@ async function openEmptyLibraryPaste() {
 }
 
 describe('Adding documents', () => {
+  it('offers included books in an empty library when they are enabled', async () => {
+    mockApi({
+      ...base,
+      'GET /api/documents': [],
+      'GET /api/library/works/settings': {
+        enabled: true,
+        bundled: true,
+        downloadedCount: 0,
+        downloadedBytes: 0,
+      },
+    });
+    renderLibrary();
+    expect(await screen.findByRole('link', { name: 'Browse the included books' })).toBeVisible();
+  });
+
   it('rejects unsupported files before uploading and lets the error be dismissed', async () => {
     const { calls } = mockApi({ ...base, 'GET /api/documents': [] });
     renderLibrary();

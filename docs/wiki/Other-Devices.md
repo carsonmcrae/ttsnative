@@ -95,6 +95,7 @@ Sensitive things stay on the computer. A paired device can't:
 - install engines, clear caches, or cancel the computer's own jobs;
 - hear a word before saving a pronunciation rule (the rule itself can be saved);
 - import web pages (the computer would fetch them);
+- preview and correct scanned PDF pages before saving (ordinary PDF uploads still work);
 - delete documents or exports, or remove a saved cast;
 - cancel an export, which throws away what it has made so far (pausing it is fine);
 - send an export to Audiobookshelf, which uses the computer's Audiobookshelf account.
@@ -107,20 +108,39 @@ says so.
 
 ## What works over LAN mode
 
-LAN mode uses plain HTTP, not HTTPS. Browsers keep some features for secure (HTTPS) pages, so on a
-phone or tablet:
+LAN mode uses plain HTTP by default. You can configure it to serve HTTPS directly with a
+certificate your phone trusts.
 
-| Feature                                                           | On a phone in LAN mode                      |
-| ----------------------------------------------------------------- | ------------------------------------------- |
-| Reading, listening, bookmarks, pronunciations, documents, exports | Works, while the computer is on             |
-| Recording with the microphone                                     | No: needs HTTPS. Record on the computer     |
-| Installing TTSNative as an app                                    | No: needs HTTPS                             |
-| Screens that open while the computer can't be reached             | No: needs HTTPS                             |
-| Privacy from other devices on the same Wi-Fi                      | No: plain HTTP can be read by other devices |
+| Feature                                                           | On a phone in LAN mode                          |
+| ----------------------------------------------------------------- | ----------------------------------------------- |
+| Reading, listening, bookmarks, pronunciations, documents, exports | Works while the computer is on                  |
+| Recording with the microphone                                     | Record on the computer                          |
+| Installing TTSNative as an app                                    | Requires trusted HTTPS and a supporting browser |
+| Screens that open while the computer can't be reached             | Requires trusted HTTPS and a supporting browser |
+| Privacy from other devices on the same Wi-Fi                      | HTTPS encrypts traffic                          |
 
-On the computer itself all of these work, because `localhost` counts as a secure page.
+The computer's `localhost` page counts as secure for browser features. The theme and other
+appearance settings are saved per device.
 
-The theme and other appearance settings are saved per device.
+### Use a trusted certificate for HTTPS
+
+1. Obtain a PEM certificate and its matching unencrypted PEM private key for the exact private IPv4
+   address you select in **Settings → Other devices**. The certificate must list this address as an
+   IP subject alternative name. If a CA issues it, use the PEM certificate chain as the certificate
+   file and make sure the phone trusts the issuer.
+2. Set `LTTS_LAN_CERTFILE` and `LTTS_LAN_KEYFILE` on the computer to the absolute paths of those
+   files, then restart TTSNative. Keep the private key readable only by your account and leave it
+   on the computer.
+3. Turn on LAN mode and open the `https://` address TTSNative shows. Resolve any certificate warning
+   before continuing, then pair using the usual code. If the computer's address changes, use a
+   certificate valid for the new address. Remove both settings and restart to return to HTTP.
+
+### Share a document from Android
+
+After enabling trusted HTTPS, install TTSNative from Chrome on Android and pair the phone at the
+same HTTPS address. In your file app, tap **Share → TTSNative** to import one supported file up to
+25 MB while the computer is running TTSNative. With standard HTTP LAN mode or on iPhone, use
+**Upload documents** in the Library.
 
 ## While LAN mode is on
 
@@ -189,18 +209,18 @@ Check the name in the list.
 - **Firewall prompt.** The first time, your computer's firewall may ask whether to allow TTSNative
   to accept connections (from source the program is Python; in the Windows app it is
   `ttsnative-backend.exe`). Allow it for **private** networks only.
-- **Voices stay on the computer.** Browsers only allow recording on a secure page, so voices are
-  recorded on the computer. LAN mode also keeps voice recordings themselves off the network: a phone
+- **Voices stay on the computer.** Voice recording and management are done on the computer. LAN mode
+  keeps voice recordings themselves off the network: a phone
   can use your voices to listen, but not play, import or export their recordings.
-- **No installing on the phone.** Browsers only let a site be installed as an app on a secure
-  (HTTPS) page, so a phone can't install TTSNative over LAN mode.
+- **Phone installation requires HTTPS.** Use a trusted certificate and a browser that supports
+  installing web apps.
 
   On the computer, TTSNative can be installed from the browser. Its screens then open even while the
   app isn't running, to say that it can't reach it. Reading and listening always need the app
   running, on the computer and on the phone alike.
 
-  HTTPS on a phone would need a certificate the phone trusts, which TTSNative doesn't set up. The
-  options are compared in
+  You provide the certificate and install any required CA trust on the phone. Background on the
+  options is in
   [docs/research/lan-https.md](https://github.com/carsonmcrae/ttsnative/blob/main/docs/research/lan-https.md).
 
 - **The speech API isn't included.** The [local speech API](Settings-and-Models#local-speech-api)

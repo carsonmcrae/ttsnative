@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: The library's views: which documents a rail choice shows, and how it reads in the address.
- * Scope: All documents, Continue reading (started, not finished), Favourites, Recently added (the
+ * Scope: All documents, Continue reading (started, not finished), Favorites, Recently added (the
  *   last two weeks), one folder or one collection; parsing a view from the page's search
  *   parameters and writing it back; the title and empty-state copy of each view.
  * Does NOT belong: Searching, filtering and sorting within a view (LibraryFilters.tsx) or rendering.
@@ -88,7 +88,7 @@ export function selectDocuments(
 const TITLES = {
   all: 'All documents',
   continue: 'Continue reading',
-  favorites: 'Favourites',
+  favorites: 'Favorites',
   recent: 'Recently added',
 } as const;
 
@@ -113,7 +113,7 @@ export function emptyCopy(view: LibraryView): { title: string; hint: string } {
       };
     case 'favorites':
       return {
-        title: 'No favourites yet',
+        title: 'No favorites yet',
         hint: 'Mark a document with the star and it will be here.',
       };
     case 'recent':

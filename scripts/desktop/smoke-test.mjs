@@ -3,20 +3,26 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Prove a built Windows installer works for someone with no developer tools.
- * Scope: Silent per-user install; Installed Apps entry with the right version and publisher; start
- *   TTSNative.exe; the bundled server answers on loopback with the bundled Kokoro model ready; real
- *   speech (a voice preview) and an MP3 export of pasted text; the app serves this installer's web
- *   build byte for byte at every route and reports this version (the Windows app and the browser get
- *   the same interface); only the app's own window is visible
- *   (no console windows); a second launch doesn't start another server; closing stops the server;
- *   the document is still there after a restart; silent uninstall removes the app but keeps the user's
- *   data. Usage: `node scripts/desktop/smoke-test.mjs <TTSNative-Setup-X.Y.Z.exe> <X.Y.Z>`.
- *   Run it only on a disposable machine (CI): it installs and uninstalls TTSNative for the current user.
+ * Scope: Silent per-user install and registration, native Open With, window reuse, bundled real
+ *   Kokoro speech and MP3 export, exact web assets, and installed-agent activation. Closing stops
+ *   the server and a restart retains the library. Silent uninstall removes the app and keeps data.
+ *   Usage: `node scripts/desktop/smoke-test.mjs <TTSNative-Setup-X.Y.Z.exe> <X.Y.Z>`.
+ *   Run only on a disposable machine (CI): it installs and uninstalls for the current user.
  * Does NOT belong: Building (build.mjs) or the update path (update-test.mjs).
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { APP_ROUTES } from '../lib/app-routes.mjs';
@@ -190,6 +196,77 @@ async function servesThisBuild(origin, page, documentId) {
   check(health.version === version, `the app reports version ${version}`);
 }
 
+function visibleAppWindow() {
+  return powershell(
+    'Get-Process -Name TTSNative | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { "$($_.Id):$($_.MainWindowHandle)" }',
+  );
+}
+
+/** Check registered arguments without opening Explorer or changing the user's default association.
+ * @param {string} origin */
+async function installedOpenWith(origin) {
+  const association = String.raw`HKCU\Software\Classes\.txt\OpenWithProgids`;
+  const installed = spawnSync(REG, ['query', association, '/v', 'TTSNative.Document']);
+  check(installed.status === 0, 'the current user has an Open With registration for text files');
+  const executable = path.join(installDir, 'TTSNative.exe');
+  const command = powershell(
+    String.raw`(Get-Item -LiteralPath 'HKCU:\Software\Classes\TTSNative.Document\shell\open\command').GetValue('')`,
+  );
+  check(
+    command === `"${executable}" "%1"`,
+    'the registered Open With command quotes the app and file',
+  );
+
+  const before = visibleAppWindow();
+  check(Boolean(before), 'the running app has a window before Open With');
+  const folder = mkdtempSync(path.join(tmpdir(), 'ttsnative-open-with-'));
+  const filename = `Open With ${path.basename(folder)}.txt`;
+  const fixture = path.join(folder, filename);
+  const sentence = 'This file was imported through the installed Open With path.';
+  try {
+    writeFileSync(fixture, sentence, 'utf8');
+    // Use the verified executable and one argument, never execute a command read from the registry.
+    const invocation = spawnSync(executable, [fixture], {
+      windowsHide: true,
+      stdio: 'ignore',
+      timeout: 30_000,
+    });
+    check(invocation.status === 0, 'Open With returns from the second launch');
+
+    /** @type {{ id: string, filename: string | null } | undefined} */
+    let document;
+    const deadline = Date.now() + 30_000;
+    while (!document && Date.now() < deadline) {
+      const response = await fetch(`${origin}/api/documents`, {
+        signal: AbortSignal.timeout(3000),
+      });
+      if (response.ok) {
+        const documents = /** @type {{ id: string, filename: string | null }[]} */ (
+          await response.json()
+        );
+        document = documents.find((entry) => entry.filename === filename);
+      }
+      if (!document) await sleep(250);
+    }
+    if (!document) throw new Error('FAILED: Open With did not import the selected text file');
+    const response = await fetch(`${origin}/api/documents/${document.id}/sections/0`, {
+      signal: AbortSignal.timeout(5000),
+    });
+    const content = /** @type {{ segments?: { text: string }[] }} */ (await response.json());
+    check(
+      response.ok && content.segments?.[0]?.text === sentence,
+      'Open With imports the selected file contents',
+    );
+    check(
+      processCount('TTSNative') === 1 && visibleAppWindow() === before,
+      'Open With imports into the original app process and window',
+    );
+  } finally {
+    rmSync(fixture, { force: true });
+    rmdirSync(folder);
+  }
+}
+
 async function main() {
   check(
     existsSync(installer) && Boolean(version),
@@ -232,6 +309,7 @@ async function main() {
     processCount('TTSNative') === 1 && processCount('ttsnative-backend') >= 1,
     'a second launch reuses the running app',
   );
+  await installedOpenWith(origin);
 
   powershell('Get-Process -Name TTSNative | ForEach-Object { [void]$_.CloseMainWindow() }');
   check(await waitUntilGone('TTSNative', 30_000), 'closing the window quits the app');

@@ -73,6 +73,8 @@ class ExtractionLimits:
     max_compression_ratio: int
     # Absolute monotonic deadline set by the parser supervisor for optional child commands.
     command_deadline: float | None = None
+    # A preview reads a bounded range instead of importing the whole PDF.
+    pdf_preview: tuple[int, int | None] | None = None
 
 
 @dataclass(slots=True)

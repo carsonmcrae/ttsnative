@@ -51,6 +51,45 @@ body {
   text-align: center;
 }
 
+.titlebar {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 600;
+  user-select: none;
+}
+
+.window-actions {
+  display: flex;
+  height: 100%;
+}
+
+.window-actions button {
+  width: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 16px;
+}
+
+.window-actions button:hover {
+  background: var(--line);
+}
+
+.window-actions #close-window:hover {
+  color: white;
+  background: #b91c1c;
+}
+
 h1 {
   margin: 12px 0 4px;
   font-size: 22px;

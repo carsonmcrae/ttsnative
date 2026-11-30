@@ -14,6 +14,8 @@ export const APP_ROUTES = [
   '/explore',
   '/read/:documentId',
   '/agent-read',
+  '/desktop-open',
+  '/share-target',
   '/voices',
   '/studio',
   '/exports',

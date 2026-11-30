@@ -13,18 +13,21 @@ Does NOT belong: Ingestion rules (``service.py``) or audio (``synthesis``).
 from __future__ import annotations
 
 import ipaddress
+from pathlib import Path as FilePath
 from typing import Annotated
 
 from fastapi import APIRouter, Path, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 
 from ltts.common import ensure_free_space, new_id, save_request_body
-from ltts.container import ServicesDep
+from ltts.container import Services, ServicesDep
 from ltts.documents.bookmarks import BookmarkIn, BookmarkOut, NoteUpdate
 from ltts.documents.schemas import (
     DocumentDetail,
     DocumentSummary,
     PasteTextRequest,
+    PdfPreview,
+    PdfPreviewCommit,
     ProgressUpdate,
     SearchResults,
     SectionContent,
@@ -37,6 +40,7 @@ router = APIRouter(prefix="/api/documents", tags=["documents"])
 DocumentId = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")]
 BookmarkId = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")]
 MAX_SEARCH_HITS = 200
+_PREVIEW_LOCAL_ONLY = "PDF previews can only be reviewed on the computer running TTSNative."
 
 
 @router.get("")
@@ -50,12 +54,42 @@ async def upload_document(
     services: ServicesDep,
     filename: Annotated[str, Query(min_length=1, max_length=255)],
 ) -> DocumentDetail:
+    target, size, digest = await _receive_upload(request, services)
+    return await run_in_threadpool(services.document_service.ingest_file, target, filename, size, digest)
+
+
+async def _receive_upload(request: Request, services: ServicesDep) -> tuple[FilePath, int, str]:
+    target = upload_target(services)
+    size, digest = await save_request_body(request, target, services.settings.max_upload_bytes)
+    return target, size, digest
+
+
+def upload_target(services: Services) -> FilePath:
     settings = services.settings
     tmp_dir = settings.path("tmp")
     ensure_free_space(tmp_dir, settings.max_upload_bytes, settings.min_free_disk_mb)
-    target = tmp_dir / f"{new_id()}.upload"
-    size, digest = await save_request_body(request, target, settings.max_upload_bytes)
-    return await run_in_threadpool(services.document_service.ingest_file, target, filename, size, digest)
+    return tmp_dir / f"{new_id()}.upload"
+
+
+@router.post("/ocr-preview")
+async def preview_pdf(
+    request: Request,
+    services: ServicesDep,
+    filename: Annotated[str, Query(min_length=1, max_length=255)],
+    first_page: Annotated[int, Query(alias="firstPage", ge=1)] = 1,
+    last_page: Annotated[int | None, Query(alias="lastPage", ge=1)] = None,
+) -> PdfPreview:
+    require_local_client(request, _PREVIEW_LOCAL_ONLY)
+    target, size, digest = await _receive_upload(request, services)
+    return await run_in_threadpool(
+        services.document_service.preview_pdf, target, filename, size, digest, first_page, last_page
+    )
+
+
+@router.post("/ocr-preview/commit", status_code=201)
+def import_preview(body: PdfPreviewCommit, request: Request, services: ServicesDep) -> DocumentDetail:
+    require_local_client(request, _PREVIEW_LOCAL_ONLY)
+    return services.document_service.import_preview(body)
 
 
 @router.post("/text", status_code=201)
@@ -63,12 +97,10 @@ def paste_text(body: PasteTextRequest, services: ServicesDep) -> DocumentDetail:
     return services.document_service.ingest_text(body.text, body.title, speech_marks=body.speech_marks)
 
 
-def require_local_client(request: Request) -> None:
-    """The one place that decides who may import web pages: for now, only this computer's own browser.
-
-    Fetching makes the server reach out to the internet, so a network (LAN) client is refused until
-    permissions for it exist.
-    """
+def require_local_client(
+    request: Request, message: str = "Web pages can only be imported from this computer for now."
+) -> None:
+    """Require loopback even if legacy network mode has authenticated a remote client."""
     host = request.client.host if request.client else ""
     try:
         address = ipaddress.ip_address(host)
@@ -77,7 +109,7 @@ def require_local_client(request: Request) -> None:
     if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
         address = address.ipv4_mapped
     if address is None or not address.is_loopback:
-        raise ForbiddenError("Web pages can only be imported from this computer for now.", code="local_only")
+        raise ForbiddenError(message, code="local_only")
 
 
 @router.post("/url", status_code=201)

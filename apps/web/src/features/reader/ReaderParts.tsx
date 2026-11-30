@@ -15,6 +15,7 @@ import type { DocumentDetail, SectionOut } from '@/api/types';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Badge, Banner, Skeleton, StatusRegion } from '@/components/ui/Feedback';
 import { documentFacts } from '@/features/library/DocumentCard';
+import type { ReadingWord } from '@/lib/wordTiming';
 import { DocumentText } from './DocumentText';
 
 interface HeaderProps {
@@ -101,6 +102,7 @@ interface BodyProps {
   documentId: string;
   sectionIndex: number;
   activeIndex: number | null;
+  word?: ReadingWord | undefined;
   bookmarked: ReadonlySet<number>;
   styled: ReadonlyMap<number, string>;
   skipped: ReadonlySet<number>;
@@ -114,6 +116,7 @@ export function SectionBody({
   documentId,
   sectionIndex,
   activeIndex,
+  word,
   bookmarked,
   styled,
   skipped,
@@ -142,6 +145,7 @@ export function SectionBody({
     <DocumentText
       segments={section.data.segments}
       activeIndex={activeIndex}
+      word={word}
       bookmarked={bookmarked}
       styled={styled}
       skipped={skipped}

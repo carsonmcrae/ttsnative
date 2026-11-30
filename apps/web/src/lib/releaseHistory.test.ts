@@ -20,12 +20,22 @@ import {
 } from './releaseHistory';
 import { appVersion } from './version';
 
-const tauri = vi.hoisted(() => ({ invoke: vi.fn(async () => undefined) }));
+const tauri = vi.hoisted(() => ({
+  invoke: vi.fn(async () => undefined),
+  window: {
+    minimize: vi.fn(async () => undefined),
+    toggleMaximize: vi.fn(async () => undefined),
+    close: vi.fn(async () => undefined),
+  },
+}));
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: tauri.invoke,
   Channel: class {
     onmessage: (message: unknown) => void = () => undefined;
   },
+}));
+vi.mock('@tauri-apps/api/window', () => ({
+  getCurrentWindow: () => tauri.window,
 }));
 
 afterEach(() => tauri.invoke.mockClear());
@@ -87,12 +97,20 @@ describe('the desktop bridge', () => {
     delete (window as { __TTSNATIVE_DESKTOP__?: boolean }).__TTSNATIVE_DESKTOP__;
   });
 
+  it('sends window controls to the current Tauri window', async () => {
+    await desktop.windowAction('minimize');
+    await desktop.windowAction('toggleMaximize');
+    await desktop.windowAction('close');
+    for (const action of Object.values(tauri.window)) expect(action).toHaveBeenCalledOnce();
+  });
+
   it('calls only the commands the app allows, with their arguments', async () => {
     await desktop.info();
     await desktop.check(true);
     await desktop.snooze('2.1.0');
     await desktop.setAutoCheck(false);
     await desktop.openFolder('logs');
+    await desktop.takeOpenDocument();
     const events: unknown[] = [];
     await desktop.install((event) => events.push(event));
     expect(tauri.invoke.mock.calls.map((call: unknown[]) => call[0])).toEqual([
@@ -101,6 +119,7 @@ describe('the desktop bridge', () => {
       'update_snooze',
       'update_set_auto',
       'open_folder',
+      'take_open_document',
       'update_install',
     ]);
     const channel = (tauri.invoke.mock.calls.at(-1) as unknown[])[1] as {

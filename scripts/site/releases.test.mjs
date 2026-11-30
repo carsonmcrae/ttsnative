@@ -233,6 +233,10 @@ test('only complete conditional markers are evaluated and malformed pairs fail c
     'if:released-2.2.0 <!-- release-history --> <!-- if:released-next -->later<!-- /if:released-next -->';
   assert.equal(dropUnreleased(ordinary), ordinary);
   assert.equal(keepUnreleased(ordinary), ordinary);
+  const spaces = ' '.repeat(20_000);
+  const spaced = 'abc' + spaces + 'def' + spaces + '<!-- if:ready -->x<!-- /if:ready -->';
+  assert.equal(applyConditions(spaced, {}), spaced);
+  assert.equal(applyConditions(spaced, { ready: true }), 'abc' + spaces + 'defx');
   const inherited = '<!-- if:constructor -->unknown<!-- /if:constructor -->';
   assert.equal(applyConditions(inherited, {}), inherited);
   assert.throws(() => applyConditions('<!-- /if:ready -->', {}), /unmatched closing/);

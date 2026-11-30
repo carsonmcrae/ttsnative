@@ -24,11 +24,13 @@ from collections.abc import Awaitable, Callable, Iterable, MutableMapping
 from typing import Any
 from urllib.parse import parse_qs
 
+from starlette.responses import RedirectResponse
+
 from ltts.common import MAX_RECORDING_IMPORT_BYTES, MAX_VOICE_PACKAGE_BYTES
 from ltts.config import LOOPBACK_HOSTS, Settings
 from ltts.errors import BODY_TOO_LARGE
 from ltts.lan.devices import Recognised
-from ltts.lan.policy import LOCAL_ONLY, brief, costly, open_to_unpaired, refused_remotely
+from ltts.lan.policy import LOCAL_ONLY, SHARE_PATH, brief, costly, open_to_unpaired, refused_remotely
 from ltts.lan.service import COOKIE, LanService
 from ltts.speech_api.guard import is_local
 
@@ -142,6 +144,23 @@ def _cookie(headers: dict[bytes, bytes], wanted: str) -> str:
     return ""
 
 
+def _sharing(scope: Scope) -> bool:
+    return (scope["method"], scope["path"]) == ("POST", SHARE_PATH)
+
+
+def _trusted_share(scope: Scope, headers: dict[bytes, bytes]) -> bool:
+    # Browse or app-share navigations can have no Origin under Referrer-Policy: no-referrer.
+    # Validate the browser-generated network metadata before accepting that opaque origin.
+    origin = headers.get(b"origin")
+    expected = scope["scheme"].encode() + b"://" + headers[b"host"]
+    return (
+        headers.get(b"sec-fetch-site") in (b"none", b"same-origin")
+        and headers.get(b"sec-fetch-mode") == b"navigate"
+        and headers.get(b"sec-fetch-dest") == b"document"
+        and origin in (None, b"null", expected)
+    )
+
+
 class SecurityMiddleware:
     def __init__(self, app: ASGIApp, settings: Settings, lan: LanService | None = None):
         self.app = app
@@ -163,7 +182,11 @@ class SecurityMiddleware:
         headers = {k.lower(): v for k, v in scope.get("headers", [])}
         problem = self._check(scope, headers)
         if problem:
-            await _reject(send, *problem)
+            if problem[0] == 401 and _sharing(scope):
+                redirect = RedirectResponse(f"{SHARE_PATH}?reason=pair", status_code=303)
+                await redirect(scope, receive, _with_headers(send, SHARE_PATH))
+            else:
+                await _reject(send, *problem)
             return
         state = scope.setdefault("state", {})
         max_body = self._body_cap(scope["path"])
@@ -207,6 +230,8 @@ class SecurityMiddleware:
             return 421, "invalid_host", "Unexpected Host header."
         if headers.get(b"sec-fetch-site") == b"cross-site":
             return 403, "cross_site_blocked", "Cross-site requests are not allowed."
+        if _sharing(scope) and not _trusted_share(scope, headers):
+            return 403, "origin_mismatch", "Share files from the TTSNative app."
         if (
             scope["path"].startswith(API_PREFIX)
             and scope["method"] not in SAFE_METHODS
@@ -228,7 +253,7 @@ class SecurityMiddleware:
             return 403, "proxy_not_supported", OWN_NAME
         if self.settings.allow_network and not local:
             return None if path.startswith(SPEECH_API_PREFIX) else self._check_token(headers, scope)
-        if scope["method"] in SAFE_METHODS or path.startswith(SPEECH_API_PREFIX):
+        if scope["method"] in SAFE_METHODS or _sharing(scope) or path.startswith(SPEECH_API_PREFIX):
             return None  # the speech API refuses every browser page itself
         if not self._own_origin(headers.get(b"origin")):
             return 403, "origin_mismatch", "Changes must come from this app's own page."
@@ -250,7 +275,11 @@ class SecurityMiddleware:
         if path.startswith(API_PREFIX) and headers.get(b"sec-fetch-site") == b"same-site":
             # another port on the same address: its requests would carry the device cookie too
             return 403, "cross_site_blocked", "Requests must come from this app's own page."
-        if method not in SAFE_METHODS and headers.get(b"origin", b"").decode("latin-1") != self.lan.origin():
+        if (
+            method not in SAFE_METHODS
+            and not _sharing(scope)
+            and headers.get(b"origin", b"").decode("latin-1") != self.lan.origin()
+        ):
             return 403, "origin_mismatch", "Changes must come from this app's own page."
         client = scope.get("client")
         seen = self.lan.recognise(_cookie(headers, COOKIE), client[0] if client else "")

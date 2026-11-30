@@ -18,7 +18,7 @@ from ltts.agent import discovery
 from ltts.agent import state as agent_state
 from ltts.agent.state import AgentState
 from ltts.app import create_app
-from ltts.config import Settings
+from ltts.config import Settings, loopback_origin
 from ltts.container import Services
 
 
@@ -178,6 +178,11 @@ def test_ui_origin_validation_refuses_remote_credentials_paths_and_fragments(val
 @pytest.mark.parametrize("value", [None, "http://127.0.0.1:8765", "http://[::1]:8770", "http://localhost:5173"])
 def test_ui_origin_validation_accepts_only_explicit_local_origins(value: str | None) -> None:
     assert Settings(agent_ui_url=value).agent_ui_url == value
+
+
+def test_loopback_origin_cannot_construct_a_cleartext_remote_origin() -> None:
+    with pytest.raises(ValueError, match="A loopback host is required"):
+        loopback_origin("example.com", 8765)
 
 
 def test_ipv6_loopback_instance_advertises_the_actual_listener(settings: Settings) -> None:

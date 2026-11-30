@@ -6,7 +6,8 @@
 ;   new version, says so, and an in-app update then reopens the version that is installed; upgrades
 ;   replace the bundled runtime as a whole (files a newer version no longer ships don't linger); and
 ;   removing personal data at uninstall needs a second, explicit confirmation that names everything that
-;   will be deleted. Data is kept by default and is never touched during updates.
+;   will be deleted. Data is kept by default and is never touched during updates. Register the
+;   current user's Open with handler for common supported document formats.
 ; Does NOT belong: The installer itself (Tauri's template, configured in src-tauri/tauri.conf.json) or
 ;   anything about the user's files beyond this confirmation.
 
@@ -15,6 +16,15 @@
 ; stays whole until the new files are in place, so an upgrade needs the full size again, not the
 ; difference.
 !define TTSNATIVE_SPACE_MARGIN_MB 200
+!define TTSNATIVE_PROGID "TTSNative.Document"
+
+!macro TTSNATIVE_OPEN_WITH EXT
+  WriteRegStr HKCU "Software\Classes\.${EXT}\OpenWithProgids" "${TTSNATIVE_PROGID}" ""
+!macroend
+
+!macro TTSNATIVE_REMOVE_OPEN_WITH EXT
+  DeleteRegValue HKCU "Software\Classes\.${EXT}\OpenWithProgids" "${TTSNATIVE_PROGID}"
+!macroend
 
 !macro NSIS_HOOK_PREINSTALL
   IntOp $R8 ${ESTIMATEDSIZE} / 1024
@@ -45,10 +55,30 @@
 
 !macro NSIS_HOOK_POSTINSTALL
   RMDir /r "$INSTDIR\runtime.old"
+  WriteRegStr HKCU "Software\Classes\${TTSNATIVE_PROGID}" "" "TTSNative document"
+  WriteRegStr HKCU "Software\Classes\${TTSNATIVE_PROGID}\shell\open" "MultiSelectModel" "Single"
+  WriteRegStr HKCU "Software\Classes\${TTSNATIVE_PROGID}\shell\open\command" "" '$\"$INSTDIR\${MAINBINARYNAME}.exe$\" $\"%1$\"'
+  !insertmacro TTSNATIVE_OPEN_WITH "pdf"
+  !insertmacro TTSNATIVE_OPEN_WITH "docx"
+  !insertmacro TTSNATIVE_OPEN_WITH "epub"
+  !insertmacro TTSNATIVE_OPEN_WITH "txt"
+  !insertmacro TTSNATIVE_OPEN_WITH "md"
+  !insertmacro TTSNATIVE_OPEN_WITH "mobi"
+  !insertmacro TTSNATIVE_OPEN_WITH "fb2"
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
   RMDir /r "$INSTDIR\runtime.old"
+  DeleteRegKey HKCU "Software\Classes\${TTSNATIVE_PROGID}"
+  !insertmacro TTSNATIVE_REMOVE_OPEN_WITH "pdf"
+  !insertmacro TTSNATIVE_REMOVE_OPEN_WITH "docx"
+  !insertmacro TTSNATIVE_REMOVE_OPEN_WITH "epub"
+  !insertmacro TTSNATIVE_REMOVE_OPEN_WITH "txt"
+  !insertmacro TTSNATIVE_REMOVE_OPEN_WITH "md"
+  !insertmacro TTSNATIVE_REMOVE_OPEN_WITH "mobi"
+  !insertmacro TTSNATIVE_REMOVE_OPEN_WITH "fb2"
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   ${If} $DeleteAppDataCheckboxState = 1
   ${AndIf} $UpdateMode <> 1
     IfSilent ttsnative_keep_choice 0

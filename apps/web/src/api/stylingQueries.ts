@@ -13,9 +13,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { cleanupKey, refreshSpokenCounts } from './cleanupQueries';
 import { api } from './client';
 import type {
+  CastLineUpdate,
   CastPreset,
+  CastReviewPage,
   Character,
   CharacterAssignment,
+  DialogueTags,
   DocumentStyles,
   SentenceStyleChange,
   SentenceTake,
@@ -24,6 +27,8 @@ import type {
 const stylesKey = (documentId: string) => ['documents', documentId, 'styles'] as const;
 const charactersKey = (documentId: string) => ['documents', documentId, 'characters'] as const;
 const presetsKey = ['cast-presets'] as const;
+const reviewKey = (documentId: string) => ['documents', documentId, 'cast-review'] as const;
+const dialogueKey = ['preferences', 'dialogue'] as const;
 
 export function useDocumentStyles(documentId: string) {
   return useQuery({
@@ -112,6 +117,53 @@ export function useDeletePreset() {
     mutationFn: (presetId: string) =>
       api<void>(`/api/cast-presets/${presetId}`, { method: 'DELETE' }),
     onSuccess: () => client.invalidateQueries({ queryKey: presetsKey }),
+  });
+}
+
+export function useCastReview(documentId: string, offset: number, unassigned: boolean) {
+  return useQuery({
+    queryKey: [...reviewKey(documentId), offset, unassigned],
+    queryFn: () =>
+      api<CastReviewPage>(
+        `/api/documents/${documentId}/cast/review?offset=${offset}&unassigned=${unassigned}`,
+      ),
+  });
+}
+
+export function useCorrectSpeaker(documentId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ index, speaker }: CastLineUpdate & { index: number }) =>
+      api<void>(`/api/documents/${documentId}/cast/review/${index}`, {
+        method: 'PUT',
+        json: { speaker },
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: reviewKey(documentId) }),
+        client.invalidateQueries({ queryKey: charactersKey(documentId) }),
+        client.invalidateQueries({ queryKey: stylesKey(documentId) }),
+      ]);
+    },
+  });
+}
+
+export function useDialogueTags() {
+  return useQuery({
+    queryKey: dialogueKey,
+    queryFn: () => api<DialogueTags>('/api/preferences/dialogue'),
+  });
+}
+
+export function useSaveDialogueTags() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (tags: string[]) =>
+      api<DialogueTags>('/api/preferences/dialogue', { method: 'PUT', json: { tags } }),
+    onSuccess: (tags) => {
+      client.setQueryData(dialogueKey, tags);
+      void client.invalidateQueries({ queryKey: ['documents'] });
+    },
   });
 }
 

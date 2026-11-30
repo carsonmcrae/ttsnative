@@ -23,6 +23,7 @@ import time
 from collections.abc import Callable
 
 PAIRING = {("POST", "/api/lan/pair"), ("GET", "/api/lan/device")}
+SHARE_PATH = "/share-target"
 LOCAL_ONLY = "Do this on the computer running TTSNative."
 _READ = frozenset({"GET", "HEAD"})
 _ANY = frozenset({"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"})
@@ -46,11 +47,14 @@ _EXACT_READS = {"/api/voice-profiles", "/api/voice-profiles/blends", "/api/voice
 # Sensitive operations under an allowed prefix, which a paired device must still do on the computer.
 _ON_THE_COMPUTER: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("POST", re.compile(r"^/api/documents/url/?$")),  # the server would fetch the page from the internet
+    ("POST", re.compile(r"^/api/documents/ocr-preview(?:/commit)?/?$")),  # preview drafts belong to the computer
     ("DELETE", re.compile(r"^/api/documents/[^/]+/?$")),  # a document and everything made from it
     ("DELETE", re.compile(r"^/api/exports/[^/]+/?$")),  # an export's files: minutes or hours of synthesis
     ("POST", re.compile(r"^/api/exports/[^/]+/cancel/?$")),  # throws away the sentences it has saved
     ("POST", re.compile(r"^/api/exports/[^/]+/audiobookshelf/?$")),  # this computer's account, another server
     ("DELETE", re.compile(r"^/api/cast-presets/[^/]+/?$")),  # a saved cast: the person's work assigning voices
+    ("PUT", re.compile(r"^/api/library/works/settings/?$")),
+    ("DELETE", re.compile(r"^/api/library/works/downloads/?$")),
 )
 _ID = r"[0-9a-f]{32}"
 # Starting work that costs minutes of synthesis or stores files.
@@ -78,7 +82,7 @@ def open_to_unpaired(method: str, path: str) -> bool:
 
 def refused_remotely(method: str, path: str) -> bool:
     """Whether a paired device must do this on the computer instead."""
-    if (method, path) in PAIRING:
+    if (method, path) in PAIRING or (method, path) == ("POST", SHARE_PATH):
         return False
     if not path.startswith("/api/") and path != "/api":
         return method not in _READ  # the app's own pages
@@ -91,7 +95,7 @@ def refused_remotely(method: str, path: str) -> bool:
 
 def costly(method: str, path: str) -> bool:
     """Starting or resuming an export, or adding a document or cover (limited per device)."""
-    return method in ("POST", "PUT") and bool(_COSTLY.match(path))
+    return method in ("POST", "PUT") and (path == SHARE_PATH or bool(_COSTLY.match(path)))
 
 
 def brief(method: str, path: str) -> bool:

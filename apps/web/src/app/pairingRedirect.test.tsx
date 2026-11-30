@@ -24,9 +24,13 @@ const UNPAIRED = { code: 'device_not_paired', message: 'Pair this device first: 
 describe('A phone or tablet in LAN mode', () => {
   it('is sent to pairing once, then back where it was', async () => {
     let paired = false;
+    let pairedEngineReads = 0;
     const guarded = (body: unknown) => () => (paired ? json(body) : json({ error: UNPAIRED }, 401));
     const { calls } = mockApi({
-      'GET /api/engines': guarded([kokoro()]),
+      'GET /api/engines': () => {
+        if (paired) pairedEngineReads += 1;
+        return guarded([kokoro()])();
+      },
       'GET /api/preferences': guarded(preferences),
       'GET /api/speech-api/activity': guarded({ active: false }),
       'GET /api/lan/device': () => ({ paired, name: paired ? 'iPhone' : null }),
@@ -49,7 +53,7 @@ describe('A phone or tablet in LAN mode', () => {
     expect(await screen.findByText("This page doesn't exist")).toBeInTheDocument();
     expect(window.location.pathname).toBe('/missing/page');
     expect(window.location.search).toBe('?from=test');
-    expect(await screen.findByText('Voices ready')).toBeInTheDocument(); // fetched again, now paired
+    await waitFor(() => expect(pairedEngineReads).toBeGreaterThan(0));
   });
 
   it('stays put when a request is refused on the pairing page itself', async () => {

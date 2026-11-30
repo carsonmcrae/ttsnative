@@ -81,6 +81,21 @@ describe('Reading text', () => {
     });
   });
 
+  it('restores only the device appearance defaults', async () => {
+    const { calls } = api();
+    const { user } = renderSettings();
+    await user.click(screen.getByRole('radio', { name: 'Dark' }));
+    await user.click(screen.getByRole('radio', { name: 'High' }));
+    await user.click(screen.getByRole('radio', { name: 'Large' }));
+    localStorage.setItem('another-setting', 'preserved');
+    await user.click(screen.getByRole('button', { name: 'Restore appearance defaults' }));
+    expect(screen.getByRole('radio', { name: 'System' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Standard' })).toBeChecked();
+    expect(readReadingText()).toEqual(DEFAULT_READING_TEXT);
+    expect(localStorage.getItem('another-setting')).toBe('preserved');
+    expect(calls.every((call) => call.method === 'GET')).toBe(true);
+  });
+
   it('turns on high contrast for this device, and follows the system otherwise', async () => {
     api();
     const { user } = renderSettings();
@@ -124,10 +139,10 @@ describe('Reading text', () => {
 describe('Playback preferences', () => {
   it('saves each preference and applies it to the player', async () => {
     const { calls } = api();
-    const { user, player } = renderSettings();
+    const { user, player } = renderSettings('/settings#playback');
     const playback = await screen.findByRole('region', { name: 'Playback' });
-    const voiceSelect = within(playback).getByLabelText('Default voice');
-    expect(within(voiceSelect).getByRole('option', { name: /Me · English \(not installed\)/ })).toBeDisabled();
+    const voiceSelect = await within(playback).findByLabelText('Default voice');
+    expect(await within(voiceSelect).findByRole('option', { name: /Me · English \(not installed\)/ })).toBeDisabled();
     await user.selectOptions(voiceSelect, 'kokoro:bm_george');
     await user.selectOptions(within(playback).getByLabelText('Playback speed'), '1.5');
     await user.selectOptions(within(playback).getByLabelText('Export format'), 'wav');
@@ -150,27 +165,165 @@ describe('Playback preferences', () => {
     );
   }); // prettier-ignore
 
+  it('restores only shared playback preferences and applies the server defaults to the player', async () => {
+    const current = {
+      ...preferences,
+      defaultVoiceId: 'kokoro:bm_george',
+      playbackRate: 1.5,
+      pace: 1.2,
+      exportFormat: 'wav',
+      autoScroll: false,
+    };
+    let resolveDefaults!: (value: typeof preferences) => void;
+    const reset = new Promise<typeof preferences>((resolve) => {
+      resolveDefaults = resolve;
+    });
+    const { calls } = api({
+      'GET /api/preferences': current,
+      'PUT /api/preferences': () => reset,
+    });
+    const { user, player } = renderSettings('/settings#playback');
+    const button = await screen.findByRole('button', { name: 'Restore playback defaults' });
+    const rate = screen.getByLabelText('Playback speed');
+    expect(rate).toHaveValue('1.5');
+    await user.click(button);
+    expect(rate).toBeDisabled();
+    resolveDefaults(preferences);
+    expect(await screen.findByText('Playback defaults restored.')).toBeInTheDocument();
+    expect(rate).toHaveValue('1');
+    expect(rate).toBeEnabled();
+    expect(
+      calls.filter(({ method }) => method !== 'GET').map(({ path, body }) => [path, body]),
+    ).toEqual([['/api/preferences', '{}']]);
+    expect(player()?.state).toMatchObject({
+      voiceId: preferences.defaultVoiceId,
+      rate: 1,
+      pace: 1,
+    });
+  });
+
+  it('shows read and restore errors and lets the user retry loading playback preferences', async () => {
+    let reads = 0;
+    api({
+      'GET /api/preferences': () => (++reads === 1 ? failure() : preferences),
+      'PUT /api/preferences': failure(),
+    });
+    const { user } = renderSettings('/settings#playback');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Couldn’t load playback preferences',
+    );
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await user.click(await screen.findByRole('button', { name: 'Restore playback defaults' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The server is restarting.');
+  });
+
   it('lists no voices when they cannot be loaded', async () => {
     api({ 'GET /api/voices': failure() });
-    renderSettings();
+    renderSettings('/settings#playback');
     const playback = await screen.findByRole('region', { name: 'Playback' });
-    expect(within(within(playback).getByLabelText('Default voice')).queryAllByRole('option')).toEqual([]);
+    expect(within(await within(playback).findByLabelText('Default voice')).queryAllByRole('option')).toEqual([]);
   }); // prettier-ignore
 });
 
+describe('Restore defaults', () => {
+  it('requires confirmation and restores device appearance after the shared server save', async () => {
+    let respond!: (value: typeof preferences) => void;
+    const deferred = new Promise<typeof preferences>((resolve) => {
+      respond = resolve;
+    });
+    let shared = { ...preferences, playbackRate: 1.5 };
+    const { calls } = api({
+      'GET /api/preferences': () => shared,
+      'PUT /api/preferences': async () => {
+        shared = await deferred;
+        return shared;
+      },
+    });
+    const { user } = renderSettings();
+    const settings = screen.getByRole('region', { name: 'Appearance' });
+    await user.click(within(settings).getByRole('radio', { name: 'Dark' }));
+    await user.click(within(settings).getByRole('radio', { name: 'Large' }));
+    const restore = screen.getByRole('button', { name: 'Restore defaults…' });
+    await user.click(restore);
+    let dialog = screen.getByRole('dialog', { name: 'Restore app and reading defaults?' });
+    expect(dialog).toHaveTextContent(/connections and pairings stay in place/);
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(calls.every(({ method }) => method === 'GET')).toBe(true);
+
+    await user.click(restore);
+    dialog = screen.getByRole('dialog', { name: 'Restore app and reading defaults?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Restore defaults' }));
+    await user.keyboard('{Escape}');
+    expect(dialog).toBeVisible();
+    expect(document.documentElement).toHaveClass('dark');
+    expect(readReadingText().size).toBe('large');
+    respond(preferences);
+    expect(
+      await screen.findByText('Appearance and playback defaults restored.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(within(settings).getByRole('radio', { name: 'System' })).toBeChecked();
+    expect(readReadingText()).toEqual(DEFAULT_READING_TEXT);
+    await user.click(screen.getByRole('link', { name: 'Playback' }));
+    expect(await screen.findByLabelText('Playback speed')).toHaveValue('1');
+    expect(
+      calls.filter(({ method }) => method !== 'GET').map(({ path, body }) => [path, body]),
+    ).toEqual([['/api/preferences', '{}']]);
+  });
+
+  it('keeps appearance in place when the shared restore fails', async () => {
+    api({ 'PUT /api/preferences': failure() });
+    const { user } = renderSettings();
+    await user.click(screen.getByRole('radio', { name: 'Dark' }));
+    await user.click(screen.getByRole('button', { name: 'Restore defaults…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Restore app and reading defaults?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Restore defaults' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The server is restarting.');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked();
+  });
+});
+
 describe('System sections', () => {
-  it('scrolls a deep-linked section into view', async () => {
+  it('opens a deep-linked category, then tracks back and forward with focus', async () => {
     api();
-    const scroll = vi.mocked(Element.prototype.scrollIntoView);
-    scroll.mockClear();
-    renderSettings('/settings#storage');
-    await screen.findByRole('region', { name: 'Storage' });
-    expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+    const { user, router } = renderSettings('/settings#storage');
+    const nav = within(screen.getByRole('navigation', { name: 'Settings sections' }));
+    expect(nav.getByRole('link', { name: 'Storage' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('group', { name: 'Storage settings' })).toHaveFocus();
+    expect(screen.queryByRole('region', { name: 'Appearance' })).not.toBeInTheDocument();
+
+    await user.click(nav.getByRole('link', { name: 'About' }));
+    expect(router.state.location.hash).toBe('#about');
+    expect(nav.getByRole('link', { name: 'About' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('group', { name: 'About settings' })).toHaveFocus();
+    expect(screen.queryByRole('region', { name: 'Storage' })).not.toBeInTheDocument();
+    await act(async () => router.navigate(-1));
+    expect(screen.getByRole('region', { name: 'Storage' })).toBeVisible();
+    await act(async () => router.navigate(1));
+    expect(screen.getByRole('region', { name: 'About & diagnostics' })).toBeVisible();
+  });
+
+  it('uses the chooser and keeps an unfinished form when changing categories', async () => {
+    api();
+    const { user, router } = renderSettings('/settings?from=reader#old');
+    const select = screen.getByLabelText('Settings section');
+    expect(select).toHaveValue('appearance');
+    await user.selectOptions(select, 'audiobookshelf');
+    expect(router.state.location).toMatchObject({
+      hash: '#audiobookshelf',
+      search: '?from=reader',
+    });
+    await user.type(await screen.findByLabelText('Server address'), 'https://shelf.example.test');
+    await user.selectOptions(select, 'pronunciation');
+    expect(screen.getByLabelText('Server address')).not.toBeVisible();
+    await user.selectOptions(select, 'audiobookshelf');
+    expect(screen.getByLabelText('Server address')).toHaveValue('https://shelf.example.test');
   });
 
   it('shows storage use and clears the audio cache after confirmation', async () => {
     const { calls } = api({ 'POST /api/system/cache/clear': { removedEntries: 42 } });
-    const { user } = renderSettings();
+    const { user } = renderSettings('/settings#storage');
     const storage = await screen.findByRole('region', { name: 'Storage' });
     expect(await within(storage).findByText('Data folder: C:/ltts')).toBeInTheDocument();
     expect(within(storage).getByRole('progressbar', { name: 'Audio cache usage' })).toHaveAttribute(
@@ -186,11 +339,12 @@ describe('System sections', () => {
 
   it('warns about network access and describes a system without a GPU', async () => {
     api();
-    renderSettings();
+    const { user } = renderSettings('/settings#privacy');
     expect(await screen.findByText('Network access is on')).toBeInTheDocument();
     expect(screen.getByText('LAN mode is on')).toBeInTheDocument();
     expect(diagnosticsReport(system, '2.0.0')).toContain('Network exposed: yes, LAN mode: on');
-    const about = screen.getByRole('region', { name: 'About & diagnostics' });
+    await user.click(screen.getByRole('link', { name: 'About' }));
+    const about = await screen.findByRole('region', { name: 'About & diagnostics' });
     expect(within(about).getByText('None detected (CPU mode)')).toBeInTheDocument();
     expect(within(about).getByText('Python 3.12.10')).toBeInTheDocument();
     expect(diagnosticsReport(system, '2.0.0')).toContain('GPUs: none detected');
@@ -203,7 +357,7 @@ describe('System sections', () => {
         gpus: [{ vendor: 'NVIDIA', name: 'RTX 4070', memoryMb: 12288 }],
       },
     });
-    const { user } = renderSettings();
+    const { user } = renderSettings('/settings#about');
     const copy = await screen.findByRole('button', { name: 'Copy diagnostics' });
     expect(screen.getByText('RTX 4070')).toBeInTheDocument();
     await user.click(copy);
@@ -224,7 +378,7 @@ describe('System sections', () => {
 
   it('shows the diagnostics to copy by hand where the browser has no clipboard (a phone)', async () => {
     api();
-    const { user } = renderSettings();
+    const { user } = renderSettings('/settings#about');
     const copy = await screen.findByRole('button', { name: 'Copy diagnostics' });
     const clipboard = Object.getOwnPropertyDescriptor(Navigator.prototype, 'clipboard');
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
@@ -247,7 +401,7 @@ describe('System sections', () => {
     api();
     (window as { __TTSNATIVE_DESKTOP__?: boolean }).__TTSNATIVE_DESKTOP__ = true;
     try {
-      renderSettings();
+      renderSettings('/settings#privacy');
       const privacy = await screen.findByRole('region', { name: 'Privacy' });
       expect(privacy).toHaveTextContent('a check for new TTSNative versions on GitHub');
     } finally {
@@ -258,12 +412,13 @@ describe('System sections', () => {
   it('shows placeholders and errors while the server is unavailable', async () => {
     api({ 'GET /api/system': failure(), 'GET /api/engines': failure() });
     vi.stubGlobal('__APP_VERSION__', undefined);
-    renderSettings();
+    const { user } = renderSettings('/settings#engines');
     const engines = await screen.findByRole('region', { name: 'Engines & models' });
     expect(await within(engines).findByRole('alert')).toHaveTextContent(
       'The server is restarting.',
     );
-    const about = screen.getByRole('region', { name: 'About & diagnostics' });
+    await user.click(screen.getByRole('link', { name: 'About' }));
+    const about = await screen.findByRole('region', { name: 'About & diagnostics' });
     expect(within(about).getByText('dev')).toBeInTheDocument();
     expect(
       within(about).queryByRole('button', { name: 'Copy diagnostics' }),

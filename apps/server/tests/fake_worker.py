@@ -108,6 +108,8 @@ for line in sys.stdin:
         continue
     if op == "noisy":
         print("not json from a chatty library", flush=True)
+    if op == "private-stderr":
+        print("private passage from a recording\n" * 10_000, file=sys.stderr, flush=True)
     reply = {"id": request["id"], "ok": True, "op": op}
     if op == "load":
         reply["device"] = request.get("device")

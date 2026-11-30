@@ -48,7 +48,8 @@ Each document is split into sections, which appear in the **Contents** list.
 
 Within each section, the text is split into sentences (very long sentences are split into shorter
 parts). Each one is generated, played and highlighted on its own, which is why the highlight always
-matches what you hear.
+matches what you hear. The reader also underlines the current word when Kokoro supplies timings
+that can be aligned with the written English. Sentence highlighting works with every voice.
 
 ### Fixing a chapter
 
@@ -81,11 +82,18 @@ The default recognition language is English. Set `LTTS_OCR_LANGUAGE` to an insta
 language such as `spa`, or combine languages with `+` as in `eng+spa`. This setting controls text
 recognition. Choose the reading voice separately in the player.
 
-Uploads can recognize up to 20 scanned pages. Split longer scans into smaller PDFs, or use another
-tool to add a text layer to the original PDF. On computers where Tesseract is unavailable, regular
-PDFs work as before. If only part of the PDF is readable, TTSNative can import the available text
-and shows a warning about pages it skipped. Recognition runs locally and TTSNative never downloads
-the engine or language files. A paired phone uses the installation on the paired computer.
+Uploads can recognize up to 20 scanned pages. For longer scans or to correct the text before adding
+it, open **Library → Review a scanned PDF** on the computer running TTSNative. Choose the PDF,
+enter the first and last page numbers, and select **Preview pages**. Leave the last page blank to
+review up to 20 pages starting at the first page you entered. Edit the text for each page, then
+choose **Add to library**. The imported text keeps its original page numbers. The original file
+stays as it was, and cancelling the review leaves the Library as it was.
+
+On computers where Tesseract is unavailable, PDFs with selectable text still work. If only part of
+the PDF is readable, TTSNative can import the available text and shows a warning about pages it
+skipped. Recognition runs locally and TTSNative never downloads the engine or language files. A
+paired phone can upload documents using the computer's Tesseract installation. Previewing and
+editing recognized text takes place on the computer.
 
 ## Headers, page numbers and footnote markers
 
@@ -169,6 +177,11 @@ Give characters their own voices, and announcements, calls or broadcasts the sou
   speech. Tags can come before the quote, as in `Nicole asks, “Ready?”`, or after it, as in
   `“Ready?” asked Nicole.` Choose a voice for each character you want to cast. **Narrator reads
   the narration** keeps the surrounding text in your reading voice.
+- **Review dialogue** shows who the application detected for each line and any nearby clue for
+  unassigned dialogue. Choose a character to correct the sentence, **Use dialogue voice** to leave
+  it unassigned, or **Automatic attribution** to remove your correction. An action near a quotation
+  can suggest a speaker, but you choose whether to use that clue. Corrections apply to playback
+  and new exports. You can [add your own dialogue tags](Settings-and-Models#dialogue-recognition).
 
 Styled sentences are underlined with a soft tint; hover over one, or use a screen reader, to hear
 how it's styled. A sentence's own voice comes first, then the character's voice, the dialogue voice
@@ -294,30 +307,40 @@ or **Least listened**. The sort is remembered on this device. Filter by **Genre*
 **Progress** (new, in progress, finished).
 
 The rail on the left (a menu on phones) shows **All documents**, **Continue reading**,
-**Favourites**, **Recently added**, your **Collections** and your **Folders**:
+**Favorites**, **Recently added**, your **Collections** and your **Folders**:
 
 - **Folders** hold documents the way folders on a disk do, nested as deep as you like. Deleting a
   folder never deletes documents: they move to the folder above. Drag a document onto a folder, or
   use **Move to folder…** from its menu.
 - **Collections** gather documents from anywhere in your folders; a document can be in several
   collections at once. Deleting a collection only forgets the grouping.
-- **Favourites** is the star on a card.
+- **Favorites** is the star on a card.
 - **Details** (from a card's menu) set a document's **type** (novel, short story collection,
   poetry, essay, memoir…), its **genres** and your own **tags**. Tags match without regard to case.
 
-**Select** turns on a checkbox on every card so you can move, tag, favourite, collect or delete
+**Select** turns on a checkbox on every card so you can move, tag, favorite, collect or delete
 several documents at once.
 
 ## Included books
 
-**Browse the included books** (from the Library) opens **Explore**: 25 public-domain works that come
-with TTSNative, grouped by kind, each with its cover, description, content notes and where its
+Turn on **Included books** in Settings on the computer to show **Explore** in the Library. Source
+installations already have the books for offline use. On the packaged Windows app, choose **Download
+and read** on any book to download that individual EPUB from the published catalog on GitHub and
+verify it against the catalog's checksum. The app keeps the downloaded book in your data folder.
+
+Explore offers 25 public-domain works grouped by kind, each with its cover, description, content notes and where its
 rights stand: every book is public domain in the United States, and each card says where else it is
 known to be free from the author's death year, naming the countries where a longer term still runs. **Read**
 adds a book to your library, where it behaves like any other document (progress, bookmarks, voices,
 export); **Continue** opens it again. **Hide** removes a book from Explore without touching your
-library, and **Show hidden books** brings it back. Nothing is added to your library on its own, and
-no book is downloaded: the texts ship inside the app. **Credits** names every edition and source.
+library, and **Show hidden books** brings it back. **Where these books come from** names each edition
+and source.
+
+Choose **Remove download** on a book's card on the computer, or remove all downloaded book files in
+Settings to free the EPUB cache. Books already added to your library keep their text, progress,
+bookmarks and voice settings. **Continue** opens that library copy. **Download and open** restores
+the EPUB and opens the same book. Turning Included books off hides Explore and leaves your library
+and downloaded files available for later.
 
 ## Reading experiences
 

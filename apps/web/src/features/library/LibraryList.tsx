@@ -4,7 +4,7 @@
  * Purpose: The documents of a library view, with search, filters, sorting, selection and bulk actions.
  * Scope: The view's title and count, the filter bar once there is more than one document, a Select
  *   mode with checkboxes and a bar of actions for the chosen documents (move, collections, details,
- *   favourite, delete), the cards, and what an empty view or an empty search says.
+ *   favorite, export, delete), the cards, and what an empty view or an empty search says.
  * Does NOT belong: Choosing the view (LibraryRail), uploading (UploadArea) or a card (DocumentCard).
  */
 import { CheckSquare, Star, X } from 'lucide-react';
@@ -13,6 +13,7 @@ import { useOrganize } from '@/api/libraryQueries';
 import type { Collection, DocumentSummary, Folder } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/Feedback';
+import { BatchExportDialog } from './BatchExportDialog';
 import { DocumentCard } from './DocumentCard';
 import type { Filters } from './LibraryFilters';
 import { applyFilters, defaultFilters, hasNarrowing, LibraryFilterBar } from './LibraryFilters';
@@ -32,14 +33,16 @@ interface ListProps {
 function BulkBar({
   chosen,
   onAction,
+  onExport,
   onDone,
 }: Readonly<{
   chosen: readonly DocumentSummary[];
   onAction: (action: OrganizeAction) => void;
+  onExport: () => void;
   onDone: () => void;
 }>) {
   const organize = useOrganize();
-  const allFavourite = chosen.length > 0 && chosen.every((doc) => doc.shelf.favorite);
+  const allFavorite = chosen.length > 0 && chosen.every((doc) => doc.shelf.favorite);
   return (
     <div
       role="toolbar"
@@ -47,6 +50,9 @@ function BulkBar({
       className="mb-4 flex flex-wrap items-center gap-2 rounded-[var(--radius-lg)] border border-accent/40 bg-accent-soft/60 p-2 pl-3"
     >
       <span className="mr-auto text-sm font-medium">{chosen.length} selected</span>
+      <Button size="sm" onClick={onExport} disabled={!chosen.length}>
+        Export audio…
+      </Button>
       <Button size="sm" onClick={() => onAction('move')} disabled={!chosen.length}>
         Move to folder…
       </Button>
@@ -62,10 +68,10 @@ function BulkBar({
         disabled={!chosen.length}
         loading={organize.isPending}
         onClick={() =>
-          organize.mutate({ documentIds: chosen.map((doc) => doc.id), favorite: !allFavourite })
+          organize.mutate({ documentIds: chosen.map((doc) => doc.id), favorite: !allFavorite })
         }
       >
-        {allFavourite ? 'Remove favourite' : 'Favourite'}
+        {allFavorite ? 'Remove favorite' : 'Favorite'}
       </Button>
       <Button
         size="sm"
@@ -103,6 +109,7 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
     action: OrganizeAction;
     documents: DocumentSummary[];
   } | null>(null);
+  const [exporting, setExporting] = useState<readonly DocumentSummary[] | null>(null);
   const shown = applyFilters(documents, filters);
   const chosen = documents.filter((doc) => selected.has(doc.id));
   const nothingMatches = documents.length > 0 && shown.length === 0; // searched or filtered away
@@ -148,6 +155,7 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
         <BulkBar
           chosen={chosen}
           onAction={(action) => setDialog({ action, documents: chosen })}
+          onExport={() => setExporting(chosen)}
           onDone={stopSelecting}
         />
       ) : null}
@@ -175,6 +183,9 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
             />
           ))}
         </ul>
+      ) : null}
+      {exporting ? (
+        <BatchExportDialog documents={exporting} onClose={() => setExporting(null)} />
       ) : null}
       {dialog ? (
         <OrganizeDialog

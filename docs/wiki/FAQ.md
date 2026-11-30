@@ -78,8 +78,8 @@ Yes, with optional Tesseract OCR installed on the computer running TTSNative. It
 
 ## Does it highlight each word as it's spoken?
 
-It highlights the whole sentence being spoken. Each sentence is its own audio clip, so the highlight is
-always in sync. Word-level highlighting from real model timings is on the roadmap.
+The reader highlights the current sentence during playback. With an English Kokoro voice, it also
+underlines the current word when the model's measured timings line up with the text.
 
 ## Can I make audiobooks?
 

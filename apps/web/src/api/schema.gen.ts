@@ -407,6 +407,40 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/documents/{document_id}/cast/review': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Review Cast */
+    get: operations['review_cast_api_documents__document_id__cast_review_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/documents/{document_id}/cast/review/{index}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Correct Speaker */
+    put: operations['correct_speaker_api_documents__document_id__cast_review__index__put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/documents/{document_id}/characters': {
     parameters: {
       query?: never;
@@ -764,6 +798,40 @@ export type paths = {
      */
     put: operations['update_styles_api_documents__document_id__styles_put'];
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/documents/ocr-preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Preview Pdf */
+    post: operations['preview_pdf_api_documents_ocr_preview_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/documents/ocr-preview/commit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Import Preview */
+    post: operations['import_preview_api_documents_ocr_preview_commit_post'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1505,6 +1573,41 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/library/works/downloads': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Remove Book Downloads */
+    delete: operations['remove_book_downloads_api_library_works_downloads_delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/library/works/settings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Included Book Status */
+    get: operations['included_book_status_api_library_works_settings_get'];
+    /** Set Included Books */
+    put: operations['set_included_books_api_library_works_settings_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/preferences': {
     parameters: {
       query?: never;
@@ -1516,6 +1619,24 @@ export type paths = {
     get: operations['get_preferences_api_preferences_get'];
     /** Put Preferences */
     put: operations['put_preferences_api_preferences_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/preferences/dialogue': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Dialogue Tags */
+    get: operations['get_dialogue_tags_api_preferences_dialogue_get'];
+    /** Put Dialogue Tags */
+    put: operations['put_dialogue_tags_api_preferences_dialogue_put'];
     post?: never;
     delete?: never;
     options?: never;
@@ -2451,6 +2572,11 @@ export type components = {
       /** Takenumber */
       takeNumber: number;
     };
+    /** CastLineUpdate */
+    CastLineUpdate: {
+      /** Speaker */
+      speaker: string | null;
+    };
     /** CastPresetIn */
     CastPresetIn: {
       /** Name */
@@ -2468,6 +2594,31 @@ export type components = {
       id: string;
       /** Name */
       name: string;
+    };
+    /** CastReviewLine */
+    CastReviewLine: {
+      /** Index */
+      index: number;
+      /**
+       * Source
+       * @enum {string}
+       */
+      source: 'detected' | 'manual' | 'preset' | 'unassigned';
+      /** Speaker */
+      speaker: string | null;
+      /** Suggestedspeaker */
+      suggestedSpeaker: string | null;
+      /** Text */
+      text: string;
+    };
+    /** CastReviewPage */
+    CastReviewPage: {
+      /** Lines */
+      lines: components['schemas']['CastReviewLine'][];
+      /** Pagesize */
+      pageSize: number;
+      /** Total */
+      total: number;
     };
     /** CastUpdate */
     CastUpdate: {
@@ -2662,6 +2813,14 @@ export type components = {
       refusedAddress?: string | null;
       /** Refusedat */
       refusedAt?: string | null;
+    };
+    /**
+     * DialogueTags
+     * @description Extra literal words or short phrases that introduce quoted dialogue.
+     */
+    DialogueTags: {
+      /** Tags */
+      tags?: string[];
     };
     /** DocumentDetail */
     DocumentDetail: {
@@ -3115,6 +3274,22 @@ export type components = {
       /** Detail */
       detail?: components['schemas']['ValidationError'][];
     };
+    /** IncludedBooksChoice */
+    IncludedBooksChoice: {
+      /** Enabled */
+      enabled: boolean;
+    };
+    /** IncludedBooksStatus */
+    IncludedBooksStatus: {
+      /** Bundled */
+      bundled: boolean;
+      /** Downloadedbytes */
+      downloadedBytes: number;
+      /** Downloadedcount */
+      downloadedCount: number;
+      /** Enabled */
+      enabled: boolean;
+    };
     /** InstallOption */
     InstallOption: {
       /** Description */
@@ -3346,6 +3521,31 @@ export type components = {
       text: string;
       /** Title */
       title?: string | null;
+    };
+    /** PdfPreview */
+    PdfPreview: {
+      /** Id */
+      id: string;
+      /** Pagecount */
+      pageCount: number;
+      /** Pages */
+      pages: components['schemas']['PdfPreviewPage'][];
+      /** Warnings */
+      warnings: string[];
+    };
+    /** PdfPreviewCommit */
+    PdfPreviewCommit: {
+      /** Pages */
+      pages: string[];
+      /** Previewid */
+      previewId: string;
+    };
+    /** PdfPreviewPage */
+    PdfPreviewPage: {
+      /** Page */
+      page: number;
+      /** Text */
+      text: string;
     };
     /** Preferences */
     Preferences: {
@@ -4490,6 +4690,16 @@ export type components = {
         | 'report'
         | 'personal-document'
         | 'other';
+      /**
+       * Downloaded
+       * @default false
+       */
+      downloaded: boolean;
+      /**
+       * Downloadrequired
+       * @default false
+       */
+      downloadRequired: boolean;
       /** Editionsource */
       editionSource: string;
       /** Editionsourceurl */
@@ -5316,6 +5526,74 @@ export interface operations {
         content: {
           'application/json': components['schemas']['CharacterOut'][];
         };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  review_cast_api_documents__document_id__cast_review_get: {
+    parameters: {
+      query?: {
+        offset?: number;
+        unassigned?: boolean;
+      };
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CastReviewPage'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  correct_speaker_api_documents__document_id__cast_review__index__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+        index: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CastLineUpdate'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       422: {
@@ -6231,6 +6509,72 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['DocumentStylesOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  preview_pdf_api_documents_ocr_preview_post: {
+    parameters: {
+      query: {
+        filename: string;
+        firstPage?: number;
+        lastPage?: number | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PdfPreview'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  import_preview_api_documents_ocr_preview_commit_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PdfPreviewCommit'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DocumentDetail'];
         };
       };
       /** @description Validation Error */
@@ -7600,7 +7944,9 @@ export interface operations {
   };
   open_work_api_library_works__work_id__open_post: {
     parameters: {
-      query?: never;
+      query?: {
+        refreshDownload?: boolean;
+      };
       header?: never;
       path: {
         work_id: string;
@@ -7649,6 +7995,90 @@ export interface operations {
       };
     };
   };
+  remove_book_downloads_api_library_works_downloads_delete: {
+    parameters: {
+      query?: {
+        workId?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['IncludedBooksStatus'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  included_book_status_api_library_works_settings_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['IncludedBooksStatus'];
+        };
+      };
+    };
+  };
+  set_included_books_api_library_works_settings_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IncludedBooksChoice'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['IncludedBooksStatus'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   get_preferences_api_preferences_get: {
     parameters: {
       query?: never;
@@ -7689,6 +8119,59 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Preferences'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_dialogue_tags_api_preferences_dialogue_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DialogueTags'];
+        };
+      };
+    };
+  };
+  put_dialogue_tags_api_preferences_dialogue_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DialogueTags'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DialogueTags'];
         };
       };
       /** @description Validation Error */

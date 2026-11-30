@@ -11,10 +11,21 @@ docs: changed
 
 - Import several documents at once and see which files were added or need attention.
 - Read scanned PDF pages with optional text recognition installed on the computer running TTSNative.
+- Preview a page range in a PDF, correct the recognized text, and save it to the library.
+- Review suggested speakers, correct individual quotes, and teach the reader custom dialogue tags.
+- Queue separate MP3 or M4B audiobooks for up to five books at a time.
+- Follow individual words when the English Kokoro voice provides matching word timings.
+- Open a supported file from Windows File Explorer, or share one to the installed Android web app
+  when it is served over trusted HTTPS.
+- Download included books when you want them on Windows. Enable them in Settings, then remove
+  downloaded originals when you need the space.
+- Navigate to the previous or next page from the Windows title bar and collapse the sidebar.
 
 ## Improved
 
 - Choose the Microsoft Store or the direct Windows installer on the download page, with source setup instructions for macOS and Linux.
+- Open one Settings category at a time and restore default appearance and playback preferences.
+- Read release notes, release history, and book credits in wider dialogs.
 
 ## Fixed
 

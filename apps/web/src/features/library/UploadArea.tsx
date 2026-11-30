@@ -6,7 +6,7 @@
  *   everything), upload progress, server error display, and the paste-text dialog.
  * Does NOT belong: Extraction rules (server) or library listing.
  */
-import { ClipboardPaste, FileUp, Globe, UploadCloud } from 'lucide-react';
+import { ClipboardPaste, FileUp, Globe, ScanText, UploadCloud } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -46,6 +46,28 @@ type UploadState =
   | { kind: 'uploading'; filename: string; number: number; total: number }
   | { kind: 'finished'; outcomes: Outcome[]; total: number };
 
+async function uploadOne(
+  file: File,
+  upload: (file: File) => Promise<{ id: string }>,
+  single: boolean,
+  onStart: () => void,
+): Promise<{ outcome: Outcome; stop: boolean }> {
+  const filename = file.name;
+  const problem = precheck(file);
+  if (problem) return { outcome: { filename, error: problem }, stop: false };
+  onStart();
+  try {
+    const { id } = await upload(file);
+    return { outcome: { filename, documentId: id }, stop: false };
+  } catch (error_) {
+    const message = describeError(error_);
+    return {
+      outcome: { filename, error: single ? message : `${filename}: ${message}` },
+      stop: error_ instanceof ApiError && STOP_IMPORT.has(error_.code),
+    };
+  }
+}
+
 export function useDocumentIntake() {
   const { mutateAsync: upload } = useUploadDocument();
   const navigate = useNavigate();
@@ -64,30 +86,21 @@ export function useDocumentIntake() {
       if (busy.current || files.length === 0) return;
       busy.current = true;
       const total = files.length;
+      const single = total === 1;
       const outcomes: Outcome[] = [];
       for (const [index, file] of files.entries()) {
         if (!active.current) break;
-        const filename = file.name;
-        const problem = precheck(file);
-        if (problem) {
-          outcomes.push({ filename, error: problem });
-          continue;
+        const { outcome, stop } = await uploadOne(file, upload, single, () =>
+          setState({ kind: 'uploading', filename: file.name, number: index + 1, total }),
+        );
+        if (single && 'documentId' in outcome && active.current) {
+          busy.current = false;
+          setState(null);
+          void navigate(`/read/${outcome.documentId}`);
+          return;
         }
-        setState({ kind: 'uploading', filename, number: index + 1, total });
-        try {
-          const document = await upload(file);
-          if (total === 1 && active.current) {
-            busy.current = false;
-            setState(null);
-            void navigate(`/read/${document.id}`);
-            return;
-          }
-          outcomes.push({ filename, documentId: document.id });
-        } catch (failure) {
-          const message = describeError(failure);
-          outcomes.push({ filename, error: total === 1 ? message : `${filename}: ${message}` });
-          if (failure instanceof ApiError && STOP_IMPORT.has(failure.code)) break;
-        }
+        outcomes.push(outcome);
+        if (stop) break;
       }
       busy.current = false;
       if (active.current) setState({ kind: 'finished', outcomes, total });
@@ -245,11 +258,13 @@ export function UploadButtons({
   onFiles,
   onPaste,
   onWebPage,
+  onReviewPdf,
   busy,
 }: Readonly<{
   onFiles: (files: File[]) => void;
   onPaste: () => void;
   onWebPage: () => void;
+  onReviewPdf: () => void;
   busy: boolean;
 }>) {
   const input = useRef<HTMLInputElement>(null);
@@ -257,6 +272,9 @@ export function UploadButtons({
     <>
       <Button variant="ghost" icon={<Globe size={16} />} onClick={onWebPage} disabled={busy}>
         Import a web page
+      </Button>
+      <Button variant="ghost" icon={<ScanText size={16} />} onClick={onReviewPdf} disabled={busy}>
+        Review a scanned PDF
       </Button>
       <Button icon={<ClipboardPaste size={16} />} onClick={onPaste} disabled={busy}>
         Paste text
@@ -310,9 +328,10 @@ export function UploadStatus({
   const errors = outcomes.filter((outcome) => 'error' in outcome);
   const added = outcomes.length - errors.length;
   const unattempted = total - outcomes.length;
+  const incompleteTone = added === 0 ? 'error' : 'warning';
   return (
     <Banner
-      tone={added === total ? 'success' : added === 0 ? 'error' : 'warning'}
+      tone={added === total ? 'success' : incompleteTone}
       title={
         total === 1 ? "That document couldn't be added" : `Added ${added} of ${total} documents`
       }

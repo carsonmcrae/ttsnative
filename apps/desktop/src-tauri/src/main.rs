@@ -15,6 +15,7 @@
 
 mod backend;
 mod erase;
+mod open_document;
 mod paths;
 mod prefs;
 mod updates;
@@ -26,6 +27,7 @@ use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder}
 use tauri_plugin_opener::OpenerExt;
 
 use crate::backend::{Backend, Status};
+use crate::open_document::PendingDocument;
 use crate::paths::Paths;
 
 /// A request received while the server starts waits for its first navigation. No ticket is logged.
@@ -71,17 +73,24 @@ fn agent_ticket(args: impl Iterator<Item = String>) -> Option<String> {
     ticket
 }
 
-/// The only external argument is an opaque capability: it cannot name a URL, file or executable.
-fn agent_target(origin: &str, ticket: &str) -> Option<Url> {
+fn local_target(origin: &str, path: &str) -> Option<Url> {
     let mut target = Url::parse(origin).ok()?;
-    if !valid_agent_ticket(ticket)
-        || target.scheme() != "http"
+    if target.scheme() != "http"
         || target.host_str() != Some("127.0.0.1")
         || target.origin().ascii_serialization() != origin
     {
         return None;
     }
-    target.set_path("/agent-read");
+    target.set_path(path);
+    Some(target)
+}
+
+/// An agent capability cannot name a URL, file or executable.
+fn agent_target(origin: &str, ticket: &str) -> Option<Url> {
+    if !valid_agent_ticket(ticket) {
+        return None;
+    }
+    let mut target = local_target(origin, "/agent-read")?;
     target.set_fragment(Some(ticket));
     Some(target)
 }
@@ -99,6 +108,25 @@ fn receive_agent_read(app: &AppHandle, args: impl Iterator<Item = String>) {
             }
         }
     };
+}
+
+fn receive_launch(app: &AppHandle, args: Vec<String>) {
+    let Some(file) = open_document::argument(args.iter()) else {
+        receive_agent_read(app, args.into_iter());
+        return;
+    };
+    focus_main(app);
+    app.state::<PendingDocument>().set(file);
+    let navigation = app.state::<Mutex<AgentNavigation>>();
+    if navigation.lock().is_ok_and(|state| state.ready) {
+        if let Some(origin) = app.state::<AppState>().backend.origin() {
+            if let (Some(window), Some(target)) =
+                (app.get_webview_window("main"), local_target(&origin, "/desktop-open"))
+            {
+                let _ = window.navigate(target);
+            }
+        }
+    }
 }
 
 pub struct AppState {
@@ -189,6 +217,13 @@ pub fn launch(app: AppHandle) {
                     navigation
                         .started()
                         .and_then(|ticket| agent_target(&origin, &ticket))
+                        .or_else(|| {
+                            if main_thread.state::<PendingDocument>().available() {
+                                local_target(&origin, "/desktop-open")
+                            } else {
+                                None
+                            }
+                        })
                         .or_else(|| url.parse::<Url>().ok())
                 };
                 if let (Some(window), Some(target)) = (main_thread.get_webview_window("main"), target) {
@@ -273,6 +308,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
     let builder = builder.additional_browser_args(&browser_args(std::env::args()));
     builder
         .title("TTSNative")
+        .decorations(false)
         .inner_size(1280.0, 860.0)
         .min_inner_size(420.0, 560.0)
         .center()
@@ -293,14 +329,19 @@ fn main() {
     // never wants that route (a test build takes the switch on its command line instead), so it is
     // dropped before any window exists. The matching registry policy stays an administrator's decision.
     std::env::remove_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS");
+    let pending_document = PendingDocument::default();
+    if let Some(file) = open_document::argument(std::env::args_os()) {
+        pending_document.set(file);
+    }
     let builder = tauri::Builder::default()
+        .manage(pending_document)
         .manage(Mutex::new(AgentNavigation {
             ready: false,
             pending: agent_ticket(std::env::args()),
         }))
         // Registered first, so a second launch only focuses the running window.
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            receive_agent_read(app, args.into_iter())
+            receive_launch(app, args)
         }))
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_opener::init());
@@ -329,6 +370,7 @@ fn main() {
             desktop_info,
             erase::delete_user_data,
             open_folder,
+            open_document::take_open_document,
             updates::update_check,
             updates::update_install,
             updates::update_set_auto,

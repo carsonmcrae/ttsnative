@@ -366,6 +366,7 @@ describe('Settings', () => {
     expect(document.documentElement).toHaveClass('dark');
     await user.click(screen.getByRole('radio', { name: 'Light' }));
     expect(document.documentElement).not.toHaveClass('dark');
+    await user.click(screen.getByRole('link', { name: 'Engines & models' }));
     expect(await screen.findByText(/Using 337 MB/)).toBeInTheDocument();
   });
 

@@ -22,6 +22,7 @@ import {
   preferences,
   mockReaderApi,
   renderWithApp,
+  sectionText,
 } from '@/test/render';
 import { DocumentText } from './DocumentText';
 import ReaderPage from './ReaderPage';
@@ -101,6 +102,38 @@ describe('Reader navigation', () => {
 });
 
 describe('Reader playback', () => {
+  it('shows measured words during playback and clears them on untimed sentences', async () => {
+    const section = sectionText(book, 0);
+    const [first, ...rest] = section.segments;
+    if (!first) throw new Error('Test section requires a sentence.');
+    mockReaderApi(book, {
+      [`GET /api/documents/${book.id}/sections/0`]: {
+        ...section,
+        segments: [{ ...first, text: 'Welcome home.' }, ...rest],
+      },
+      [`GET /api/documents/${book.id}/segments/0/audio`]: () =>
+        new Response('wav', {
+          headers: { 'X-Audio-Duration': '2', 'X-Word-Timings': '[[20,220],[220,1000]]' },
+        }),
+    });
+    const { user, container, media, state } = await openReader();
+    await user.click(await screen.findByText('Welcome home.'));
+    await waitFor(() => expect(state().status).toBe('playing'));
+    act(() => {
+      media.currentTime = 0.1;
+      media.emit('timeupdate');
+    });
+    expect(container.querySelector('[data-active-word]')).toHaveTextContent('Welcome');
+    act(() => {
+      media.currentTime = 0.5;
+      media.emit('timeupdate');
+    });
+    expect(container.querySelector('[data-active-word]')).toHaveTextContent('home.');
+    await user.click(screen.getByText('Sentence 2.'));
+    await waitFor(() => expect(state()).toMatchObject({ segmentIndex: 1, status: 'playing' }));
+    expect(container.querySelector('[data-active-word]')).toBeNull();
+  });
+
   it('resumes from the saved sentence and pauses from the header', async () => {
     mockReaderApi(
       documentDetail({

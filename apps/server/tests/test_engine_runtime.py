@@ -60,7 +60,7 @@ class FakeKokoro:
     def get_voice_style(self, name: str) -> np.ndarray:
         return np.full((2, 4), 1.0 if name == "af_heart" else 3.0, dtype=np.float32)
 
-    def create(self, text: str, voice: Any, speed: float, lang: str) -> tuple[np.ndarray, int]:
+    def create_timed(self, text: str, voice: Any, speed: float, lang: str) -> tuple[np.ndarray, int, list[Any]]:
         if text == "unspeakable":
             raise ValueError("phonemes failed")
         if not isinstance(voice, str):
@@ -68,10 +68,11 @@ class FakeKokoro:
             voice = "<blend>"
         self.created.append((text, voice, speed, lang))
         if text == "silence":
-            return np.zeros(0, dtype=np.float64), 24_000
+            return np.zeros(0, dtype=np.float64), 24_000, []
         if text == "nan":
-            return np.full(240, np.nan), 24_000  # what a damaged model file produced
-        return np.zeros(240, dtype=np.float64), 24_000
+            return np.full(240, np.nan), 24_000, []  # what a damaged model file produced
+        timing = [SimpleNamespace(phoneme="a", start=0, end=0.01)]
+        return np.zeros(240, dtype=np.float64), 24_000, timing
 
 
 class Ctx:
@@ -109,13 +110,14 @@ def test_kokoro_loads_once_on_the_cpu_and_speaks(kokoro: KokoroEngine) -> None:
     assert info.status == "ready" and info.status_message == "Ready" and info.device == "cpu"
     clip = kokoro.synthesize("Hello.", VoiceSpec("af_heart", language_code="en-us"), 5.0)
     assert clip.sample_rate == 24_000 and clip.samples.dtype == np.float32 and len(clip.samples) == 240
+    assert clip.word_times == ((0, 10),)
     kokoro.synthesize("Slow.", VoiceSpec("bf_emma", language_code="en-gb"), 0.1)
     session, voices_path = FakeKokoro.loads[0]
     assert len(FakeKokoro.loads) == 1 and session.providers == ["CPUExecutionProvider"]
     assert session.path.endswith("kokoro-v1.0.onnx") and voices_path.endswith("voices-v1.0.bin")
     assert kokoro._model.created == [("Hello.", "af_heart", 2.0, "en-us"), ("Slow.", "bf_emma", 0.5, "en-gb")]
     assert [v.id for v in kokoro.voices()] == ["kokoro:af_heart", "kokoro:bf_emma"]  # the model's own voice list
-    assert kokoro.revision() == f"{ARTIFACT}/kokoro-onnx-0.6"
+    assert kokoro.revision() == f"{ARTIFACT}/kokoro-onnx-0.6-timed"
     # ONNX Runtime's usage telemetry is switched off before the model loads.
     assert sys.modules["onnxruntime"].telemetry_off == [True] and os.environ["ORT_DISABLE_TELEMETRY"] == "1"
 

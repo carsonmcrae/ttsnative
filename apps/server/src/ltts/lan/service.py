@@ -22,6 +22,7 @@ import io
 import logging
 import time
 from collections.abc import MutableMapping
+from pathlib import Path
 from typing import Any, Literal
 
 import segno
@@ -61,13 +62,13 @@ class LanStatus(ApiModel):
 
 
 class LanService:
-    def __init__(self, db: Database):
+    def __init__(self, db: Database, *, certfile: Path | None = None, keyfile: Path | None = None):
         self.devices = DeviceStore(db)
         self.codes = PairingCodes()
         self.budget = WorkBudget()  # exports and uploads
         self.previews = WorkBudget(BRIEF_PER_WINDOW)  # voice previews and sentence takes
         self._app: Any = None
-        self.listener = LanListener(lambda: self._app)
+        self.listener = LanListener(lambda: self._app, certfile=certfile, keyfile=keyfile)
         self.interface: str | None = None
         self.trust = NetworkTrust()
         self.category: Category | None = None
@@ -103,7 +104,10 @@ class LanService:
     def origin(self) -> str | None:
         if not self.listener.running:
             return None
-        return f"http://{self.listener.address}:{self.listener.port}"
+        scheme = self.listener.scheme
+        default_port = 443 if scheme == "https" else 80
+        port = "" if self.listener.port == default_port else f":{self.listener.port}"
+        return f"{scheme}://{self.listener.address}{port}"
 
     def hosts(self) -> set[str]:
         return {self.listener.address} if self.listener.running and self.listener.address else set()
