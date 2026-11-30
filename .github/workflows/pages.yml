@@ -15,7 +15,7 @@ on:
       [
         'site/**',
         'apps/desktop/store/identity.json',
-        'apps/web/src/features/help/articles.ts',
+        'apps/web/src/features/help/article*',
         'docs/media/**',
         'docs/images/**',
         'scripts/site/**',

@@ -256,7 +256,7 @@ function ReviewActions({
       >
         Redo correction
       </Button>
-      {preview.active !== undefined ? (
+      {typeof preview.active === 'number' ? (
         <Button size="sm" onClick={preview.stop}>
           Stop preview
         </Button>

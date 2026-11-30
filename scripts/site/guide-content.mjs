@@ -8,12 +8,12 @@
  */
 
 /**
- * @typedef {{ label:string, href:string }} GuideLink
+ * @typedef {[label: string, href: string]} GuideLink
  */
 
 /**
  * @typedef {{slug:string, title:string, description:string, audience:string, steps:string[],
- *   detail: {heading:string, text:string, source?:GuideLink}[], related:string[], links:GuideLink[],
+ *   detail: [heading: string, text: string, source?: GuideLink][], related:string[], links:GuideLink[],
  *   help?:string[], later?:string, image?: {file:string,alt:string,caption:string}}} PublicGuide
  */
 
@@ -32,41 +32,35 @@ export const guides = [
       'Watch the sentence highlight as speech advances. Adjust the playback speed or use Contents to jump to a chapter. Your reading position is stored on the same computer.',
     ],
     detail: [
-      {
-        heading: 'What runs on your computer',
-        text: 'With the models installed, file extraction, speech generation and MP3 and WAV export run locally. Your library, recordings and cached audio live on the host. Internet access is needed for new downloads and web imports, and for transfers to an Audiobookshelf server outside your local network.',
-      },
-      {
-        heading: 'Choose the installation that fits your device',
-        text: 'The desktop installer and Microsoft Store distribution are for Windows 11 (64-bit). The source project can be run with Node.js and Git on Windows, macOS or Linux. The released platform notes describe the test coverage for each.',
-      },
-      {
-        heading: 'Compare offline reading by device',
-        text: 'Speechify publishes an option that generates speech directly on iOS. TTSNative’s Windows app generates new speech offline once the model is installed. Compare the device where you want to read and generate audio.',
-        source: {
-          label: 'Speechify’s on-device iOS announcement',
-          href: 'https://speechify.com/news/speechify-launches-on-device-ios-ai-voices-for-offline-reading/',
-        },
-      },
-      {
-        heading: 'Consider whether you need offline generation or saved audio',
-        text: 'NaturalReader’s Personal guide describes downloadable MP3 conversion for subscribers. TTSNative can read a newly imported local document and export an MP3 on the same computer without a subscription.',
-        source: {
-          label: 'NaturalReader’s Personal audio guide',
-          href: 'https://help.naturalreaders.com/en/articles/11543218-working-with-text-and-audio-personal-version',
-        },
-      },
+      [
+        'What runs on your computer',
+        'With the models installed, file extraction, speech generation and MP3 and WAV export run locally. Your library, recordings and cached audio live on the host. Internet access is needed for new downloads and web imports, and for transfers to an Audiobookshelf server outside your local network.',
+      ],
+      [
+        'Choose the installation that fits your device',
+        'The desktop installer and Microsoft Store distribution are for Windows 11 (64-bit). The source project can be run with Node.js and Git on Windows, macOS or Linux. The released platform notes describe the test coverage for each.',
+      ],
+      [
+        'Compare offline reading by device',
+        'Speechify publishes an option that generates speech directly on iOS. TTSNative’s Windows app generates new speech offline once the model is installed. Compare the device where you want to read and generate audio.',
+        [
+          'Speechify’s on-device iOS announcement',
+          'https://speechify.com/news/speechify-launches-on-device-ios-ai-voices-for-offline-reading/',
+        ],
+      ],
+      [
+        'Consider whether you need offline generation or saved audio',
+        'NaturalReader’s Personal guide describes downloadable MP3 conversion for subscribers. TTSNative can read a newly imported local document and export an MP3 on the same computer without a subscription.',
+        [
+          'NaturalReader’s Personal audio guide',
+          'https://help.naturalreaders.com/en/articles/11543218-working-with-text-and-audio-personal-version',
+        ],
+      ],
     ],
     related: ['convert-epub-pdf-to-audiobook', 'pdf-accessibility', 'local-tts-automation'],
     links: [
-      {
-        label: 'Source installation and platform requirements',
-        href: 'docs/wiki/Installation.md',
-      },
-      {
-        label: 'What connections TTSNative makes',
-        href: 'docs/wiki/Privacy-and-Security.md',
-      },
+      ['Source installation and platform requirements', 'docs/wiki/Installation.md'],
+      ['What connections TTSNative makes', 'docs/wiki/Privacy-and-Security.md'],
     ],
     image: {
       file: 'reader-light.png',
@@ -87,30 +81,25 @@ export const guides = [
       'Choose Export audio in the reader. Pick the current section, a range or the whole document. Add audiobook details and a cover when needed. Start the export and open Exports to follow progress.',
     ],
     detail: [
-      {
-        heading: 'Which file to choose',
-        text: 'Choose MP3 for a small, widely playable file or WAV for lossless audio. Use M4B to keep chapters in a supported audiobook player. M4B requires FFmpeg installed locally. A read-along EPUB 3 embeds narration and works with readers that support EPUB Media Overlays.',
-      },
-      {
-        heading: 'Prepare a short preview first',
-        text: 'A short export lets you check character voices, pronunciation and the chapter order in your player. Large exports take time and disk space. Pause and resume an export from its job card if you need to stop.',
-      },
-      {
-        heading: 'Compare with an online production workspace',
-        text: 'ElevenLabs documents manuscript upload, automated character casting and publishing to partner platforms in its Audiobooks product. Consider that workflow if you want its online workspace and distribution options. Use TTSNative when you want an offline review and export workflow using your installed voices.',
-        source: {
-          label: 'ElevenLabs Audiobooks documentation',
-          href: 'https://elevenlabs.io/docs/eleven-creative/products/audiobooks',
-        },
-      },
+      [
+        'Which file to choose',
+        'Choose MP3 for a small, widely playable file or WAV for lossless audio. Use M4B to keep chapters in a supported audiobook player. M4B requires FFmpeg installed locally. A read-along EPUB 3 embeds narration and works with readers that support EPUB Media Overlays.',
+      ],
+      [
+        'Prepare a short preview first',
+        'A short export lets you check character voices, pronunciation and the chapter order in your player. Large exports take time and disk space. Pause and resume an export from its job card if you need to stop.',
+      ],
+      [
+        'Compare with an online production workspace',
+        'ElevenLabs documents manuscript upload, automated character casting and publishing to partner platforms in its Audiobooks product. Consider that workflow if you want its online workspace and distribution options. Use TTSNative when you want an offline review and export workflow using your installed voices.',
+        [
+          'ElevenLabs Audiobooks documentation',
+          'https://elevenlabs.io/docs/eleven-creative/products/audiobooks',
+        ],
+      ],
     ],
     related: ['character-voices', 'pronunciation', 'pdf-accessibility'],
-    links: [
-      {
-        label: 'Full export instructions and format options',
-        href: 'docs/wiki/Exporting-Audio.md',
-      },
-    ],
+    links: [['Full export instructions and format options', 'docs/wiki/Exporting-Audio.md']],
     later:
       'Batch export can queue multiple selected books from Library. Each document can keep its saved reading voice and chapter range or use an override in the batch.',
   },
@@ -127,25 +116,22 @@ export const guides = [
       'Listen to exchanges near chapter breaks and lines with an ambiguous speaker. For a difficult passage, select the sentence in the reader and use Voice & effect for a manual override. Listen to the result before exporting.',
     ],
     detail: [
-      {
-        heading: 'Try a short exchange',
-        text: 'Use two lines such as “That is my key,” Mara says. “It was on the stairs,” Jules replies. Assign voices to both names. If an attribution is missed, listen to the sentence with your fallback voice or assign a voice manually.',
-      },
-      {
-        heading: 'Keep the author’s wording',
-        text: 'Issue #116 describes present-tense fiction that uses expressive tags and action beats. Recognition in version 2.3.0 covers only some tag forms. An action such as a character crossing the room may offer a clue. The right voice can depend on context. Check the rendered scene before relying on it for delivery.',
-      },
+      [
+        'Try a short exchange',
+        'Use two lines such as “That is my key,” Mara says. “It was on the stairs,” Jules replies. Assign voices to both names. If an attribution is missed, listen to the sentence with your fallback voice or assign a voice manually.',
+      ],
+      [
+        'Keep the author’s wording',
+        'Issue #116 describes present-tense fiction that uses expressive tags and action beats. Recognition in version 2.3.0 covers only some tag forms. An action such as a character crossing the room may offer a clue. The right voice can depend on context. Check the rendered scene before relying on it for delivery.',
+      ],
     ],
     related: ['convert-epub-pdf-to-audiobook', 'pronunciation', 'voice-studio'],
     links: [
-      {
-        label: 'Reader controls in 2.3.0',
-        href: 'docs/wiki/Reading-Documents.md',
-      },
-      {
-        label: 'Read the author’s request in issue #116',
-        href: 'https://github.com/carsonmcrae/ttsnative/issues/116',
-      },
+      ['Reader controls in 2.3.0', 'docs/wiki/Reading-Documents.md'],
+      [
+        'Read the author’s request in issue #116',
+        'https://github.com/carsonmcrae/ttsnative/issues/116',
+      ],
     ],
     help: ['dialogue-tags', 'character-casting'],
   },
@@ -162,29 +148,20 @@ export const guides = [
       'On the host computer, open Voice Studio and create a voice from a clear recording. Record yourself or get explicit permission from the speaker before importing their audio.',
     ],
     detail: [
-      {
-        heading: 'Matched voices and optional cloning',
-        text: 'Version 2.3.0 can make a matched voice by blending built-in voices near the recording’s pitch. It sounds like a blend of those voices. For a closer rendition, the separate Chatterbox cloning engine requires its own download and supported hardware. Engine installation can be blocked by Windows S mode.',
-      },
-      {
-        heading: 'Preview with a representative sample',
-        text: 'A quiet recording with clear speech helps. Use the Studio’s recording checks, then preview a different passage from the recording. Keep consent for recordings and their intended use. Application and model licences have separate terms.',
-      },
+      [
+        'Matched voices and optional cloning',
+        'Version 2.3.0 can make a matched voice by blending built-in voices near the recording’s pitch. It sounds like a blend of those voices. For a closer rendition, the separate Chatterbox cloning engine requires its own download and supported hardware. Engine installation can be blocked by Windows S mode.',
+      ],
+      [
+        'Preview with a representative sample',
+        'A quiet recording with clear speech helps. Use the Studio’s recording checks, then preview a different passage from the recording. Keep consent for recordings and their intended use. Application and model licences have separate terms.',
+      ],
     ],
     related: ['offline-text-to-speech', 'pronunciation', 'character-voices'],
     links: [
-      {
-        label: 'Voice Studio recording guidance',
-        href: 'docs/wiki/Voice-Studio.md',
-      },
-      {
-        label: 'Listen to samples generated by TTSNative',
-        href: '%BASE_URL%/#voices',
-      },
-      {
-        label: 'Voice catalogue and model licences',
-        href: 'docs/wiki/Voices.md',
-      },
+      ['Voice Studio recording guidance', 'docs/wiki/Voice-Studio.md'],
+      ['Listen to samples generated by TTSNative', '%BASE_URL%/#voices'],
+      ['Voice catalogue and model licences', 'docs/wiki/Voices.md'],
     ],
     image: {
       file: 'voices.png',
@@ -205,21 +182,21 @@ export const guides = [
       'Save a common correction for all documents or use a document-specific rule for a character name. Use exact case when capitalization should change what is spoken.',
     ],
     detail: [
-      {
-        heading: 'Listen before exporting',
-        text: 'The rule changes the spoken text while preserving your manuscript spelling. A document rule takes precedence there. Try your correction in a complete sentence, since voices vary in pacing and stress. The project’s pronunciation tests describe when changed text is regenerated.',
-      },
-      {
-        heading: 'When a spelling needs refinement',
-        text: 'Try shorter sounds and syllable breaks first. Adjust the spelling for your selected voice. Ordinary phonetic spelling is enough to try a correction. Export a short range and listen again before exporting the whole book.',
-      },
+      [
+        'Listen before exporting',
+        'The rule changes the spoken text while preserving your manuscript spelling. A document rule takes precedence there. Try your correction in a complete sentence, since voices vary in pacing and stress. The project’s pronunciation tests describe when changed text is regenerated.',
+      ],
+      [
+        'When a spelling needs refinement',
+        'Try shorter sounds and syllable breaks first. Adjust the spelling for your selected voice. Ordinary phonetic spelling is enough to try a correction. Export a short range and listen again before exporting the whole book.',
+      ],
     ],
     related: ['voice-studio', 'character-voices', 'convert-epub-pdf-to-audiobook'],
     links: [
-      {
-        label: 'Fixing words from inside the reader',
-        href: 'docs/wiki/Reading-Documents.md#fixing-a-words-pronunciation',
-      },
+      [
+        'Fixing words from inside the reader',
+        'docs/wiki/Reading-Documents.md#fixing-a-words-pronunciation',
+      ],
     ],
     help: ['pronunciations'],
   },
@@ -236,21 +213,18 @@ export const guides = [
       'Try larger reading text or more contrast under Settings → Appearance. Listen to one page first to check whether the extracted paragraphs follow the original reading order.',
     ],
     detail: [
-      {
-        heading: 'Image-only scans',
-        text: 'A scanned PDF can contain a picture of each page with no text layer. In version 2.3.0, use an OCR tool to create a searchable PDF or export its text before importing it. Check names, numbers, headers, columns and incomplete words after recognition.',
-      },
-      {
-        heading: 'When to choose another source',
-        text: 'If good text is available in DOCX or EPUB, heading styles usually produce clearer chapter navigation than a fixed-layout PDF. Keep the original document for diagrams and tables that need visual context.',
-      },
+      [
+        'Image-only scans',
+        'A scanned PDF can contain a picture of each page with no text layer. In version 2.3.0, use an OCR tool to create a searchable PDF or export its text before importing it. Check names, numbers, headers, columns and incomplete words after recognition.',
+      ],
+      [
+        'When to choose another source',
+        'If good text is available in DOCX or EPUB, heading styles usually produce clearer chapter navigation than a fixed-layout PDF. Keep the original document for diagrams and tables that need visual context.',
+      ],
     ],
     related: ['offline-text-to-speech', 'convert-epub-pdf-to-audiobook', 'pronunciation'],
     links: [
-      {
-        label: 'PDF and reader documentation for 2.3.0',
-        href: 'docs/wiki/Reading-Documents.md#scanned-pdfs',
-      },
+      ['PDF and reader documentation for 2.3.0', 'docs/wiki/Reading-Documents.md#scanned-pdfs'],
     ],
     help: ['scanned-pdfs', 'appearance-and-highlighting'],
   },
@@ -267,25 +241,19 @@ export const guides = [
       'For document reading, use the matching TTSNative reader integration. Check that the installed app supports agent protocol 1 before asking to import, read or export a local file.',
     ],
     detail: [
-      {
-        heading: 'Choose the appropriate interface',
-        text: 'The text-to-speech HTTP API handles short synthesis requests, up to 4,000 characters per request in 2.3.0. The packaged reader skill works with supported local assistants and submits document actions to TTSNative. An assistant can have its own privacy policies and network access.',
-      },
-      {
-        heading: 'Keep access intentional',
-        text: 'Use the displayed loopback address for local automation and share tokens only with programs you trust. Revoke or replace the token when access changes. Desktop playback requires an interactive session. Browsers can require a Play click.',
-      },
+      [
+        'Choose the appropriate interface',
+        'The text-to-speech HTTP API handles short synthesis requests, up to 4,000 characters per request in 2.3.0. The packaged reader skill works with supported local assistants and submits document actions to TTSNative. An assistant can have its own privacy policies and network access.',
+      ],
+      [
+        'Keep access intentional',
+        'Use the displayed loopback address for local automation and share tokens only with programs you trust. Revoke or replace the token when access changes. Desktop playback requires an interactive session. Browsers can require a Play click.',
+      ],
     ],
     related: ['offline-text-to-speech', 'convert-epub-pdf-to-audiobook', 'voice-studio'],
     links: [
-      {
-        label: 'Local speech API setup and supported formats',
-        href: 'docs/guides/local-speech-api.md',
-      },
-      {
-        label: 'Set up the 2.3.0 reader skill',
-        href: 'docs/guides/agent-skill.md',
-      },
+      ['Local speech API setup and supported formats', 'docs/guides/local-speech-api.md'],
+      ['Set up the 2.3.0 reader skill', 'docs/guides/agent-skill.md'],
     ],
     later:
       'The Model Context Protocol (MCP) server and CLI expose scoped local application actions in addition to the reader skill. Use the released automation setup for your agent, with confirmation for operations that require it.',

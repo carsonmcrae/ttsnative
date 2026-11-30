@@ -62,8 +62,8 @@ export function useGlobalSearch() {
 function useSearchHits(query: string) {
   const [debounced, setDebounced] = useState('');
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebounced(query), 150);
-    return () => window.clearTimeout(timer);
+    const timer = globalThis.setTimeout(() => setDebounced(query), 150);
+    return () => globalThis.clearTimeout(timer);
   }, [query]);
   const response = useQuery({
     queryKey: ['global-search', debounced],
@@ -165,11 +165,11 @@ export function GlobalSearch({ onClose }: Readonly<{ onClose: () => void }>) {
           }
         }}
       />
-      {!local ? (
+      {local ? null : (
         <StatusRegion className="mt-3 text-sm text-muted">
           Enter at least two characters to search.
         </StatusRegion>
-      ) : null}
+      )}
       {loading ? (
         <StatusRegion className="mt-3 text-sm text-muted">
           Searching the local library…
@@ -190,14 +190,21 @@ export function GlobalSearch({ onClose }: Readonly<{ onClose: () => void }>) {
           Some matches took too long. Try a more specific phrase.
         </StatusRegion>
       ) : null}
-      <div
+      {/* The editable combobox keeps focus in the query input and announces rich, grouped options.
+          A native select takes its own focus, and a datalist cannot label these groups. */}
+      <div // NOSONAR(typescript:S6819): combobox popup with labeled groups and option subtitles
         id={RESULTS}
         role="listbox"
         aria-label="Search results"
         className="mt-3 max-h-[55dvh] overflow-y-auto"
       >
         {groups.map(({ name, entries }) => (
-          <div key={name} role="group" aria-label={name} className="mb-3">
+          <div // NOSONAR(typescript:S6819): ARIA option group within the custom listbox
+            key={name}
+            role="group"
+            aria-label={name}
+            className="mb-3"
+          >
             <p aria-hidden="true" className="px-2 py-1 text-xs font-semibold text-muted">
               {name}
             </p>

@@ -13,6 +13,7 @@ import { Field, Input } from '@/components/ui/Field';
 import { PageHeader } from '@/components/ui/Layout';
 import { appVersion } from '@/lib/version';
 import { baseVersion } from '@/lib/releaseHistory';
+import { pluralize } from '@/lib/format';
 import {
   GUIDE_TARGETS,
   guidePath,
@@ -70,7 +71,7 @@ function HelpIndex() {
       <StatusRegion className="mt-4 text-sm text-muted">
         {articles.length === 0
           ? 'No guides match this search.'
-          : `${articles.length} ${articles.length === 1 ? 'guide' : 'guides'}`}
+          : pluralize(articles.length, 'guide')}
       </StatusRegion>
       <ul className="mt-3 grid gap-3 sm:grid-cols-2">
         {articles.map(({ id, title, summary }) => (

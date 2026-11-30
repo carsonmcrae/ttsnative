@@ -18,11 +18,11 @@ export function PronunciationReference() {
   const [error, setError] = useState('');
   const [url, setUrl] = useState<string>();
   const capture = useRef<MicRecorder | null>(null);
-  const timer = useRef<number>(0);
+  const timer = useRef<ReturnType<typeof globalThis.setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     return () => {
-      window.clearTimeout(timer.current);
+      globalThis.clearTimeout(timer.current);
       capture.current?.release();
       capture.current = null;
     };
@@ -35,8 +35,8 @@ export function PronunciationReference() {
   async function finish() {
     const recorder = capture.current;
     if (!recorder || !timer.current) return;
-    window.clearTimeout(timer.current);
-    timer.current = 0;
+    globalThis.clearTimeout(timer.current);
+    timer.current = undefined;
     setPhase('finishing');
     try {
       const clip = await recorder.stop();
@@ -67,12 +67,12 @@ export function PronunciationReference() {
         return;
       }
       setPhase('recording');
-      timer.current = window.setTimeout(() => void finish(), CAPTURE_MS);
-    } catch (failure) {
+      timer.current = globalThis.setTimeout(() => void finish(), CAPTURE_MS);
+    } catch (error_) {
       recorder.release();
       if (capture.current === recorder) {
         capture.current = null;
-        setError(explainMicrophoneError(failure).message);
+        setError(explainMicrophoneError(error_).message);
         setPhase('idle');
       }
     }

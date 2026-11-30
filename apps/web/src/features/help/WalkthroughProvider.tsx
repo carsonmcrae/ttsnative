@@ -5,7 +5,7 @@
  * Scope: Stable lesson IDs, versioned persistence, backwards and forwards navigation, skip and completion.
  * Does NOT belong: The walkthrough’s visible controls.
  */
-import { createContext, type ReactNode, useContext, useState } from 'react';
+import { createContext, type ReactNode, useContext, useMemo, useState } from 'react';
 import { readDeviceSetting, saveDeviceSetting } from '@/lib/deviceSettings';
 import type { GuideId } from './articles';
 
@@ -126,22 +126,28 @@ const WalkthroughContext = createContext<Walkthrough | null>(null);
 
 export function WalkthroughProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [progress, setProgress] = useState(loadProgress);
-  function save(next: Progress) {
-    const snapshot: Snapshot = { version: VERSION, lessonId: next.lesson.id, status: next.status };
-    saveDeviceSetting(STORAGE_KEY, snapshot);
-    setProgress({ ...next, started: true });
-  }
-  const actions: Walkthrough = {
-    ...progress,
-    go(delta) {
-      const index = progress.index + delta;
-      const lesson = LESSONS[index];
-      if (lesson) save({ ...progress, lesson, index });
-    },
-    skip: () => save({ ...progress, status: 'skipped' }),
-    finish: () => save({ ...progress, status: 'completed' }),
-    restart: () => save({ ...FIRST }),
-  };
+  const actions = useMemo<Walkthrough>(() => {
+    function save(next: Progress) {
+      const snapshot: Snapshot = {
+        version: VERSION,
+        lessonId: next.lesson.id,
+        status: next.status,
+      };
+      saveDeviceSetting(STORAGE_KEY, snapshot);
+      setProgress({ ...next, started: true });
+    }
+    return {
+      ...progress,
+      go(delta) {
+        const index = progress.index + delta;
+        const lesson = LESSONS[index];
+        if (lesson) save({ ...progress, lesson, index });
+      },
+      skip: () => save({ ...progress, status: 'skipped' }),
+      finish: () => save({ ...progress, status: 'completed' }),
+      restart: () => save(FIRST),
+    };
+  }, [progress]);
   return <WalkthroughContext.Provider value={actions}>{children}</WalkthroughContext.Provider>;
 }
 

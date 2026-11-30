@@ -106,6 +106,16 @@ def _recognize_page(executable: Path, pdf: pdfium.PdfDocument, index: int, langu
     return _read(executable, image, language, min(remaining, _PAGE_SECONDS))
 
 
+def _recognition_language() -> str:
+    language = os.environ.get("LTTS_OCR_LANGUAGE", "eng")
+    if not _LANGUAGES.fullmatch(language):
+        raise DocumentExtractionError(
+            "LTTS_OCR_LANGUAGE must name installed Tesseract languages, such as eng or eng+spa.",
+            code="ocr_failed",
+        )
+    return language
+
+
 def read_scanned_pages(
     executable: Path,
     pdf: pdfium.PdfDocument,
@@ -121,12 +131,7 @@ def read_scanned_pages(
             "to select pages on the computer running TTSNative, or split the PDF and try again.",
             code="ocr_page_limit",
         )
-    language = os.environ.get("LTTS_OCR_LANGUAGE", "eng")
-    if not _LANGUAGES.fullmatch(language):
-        raise DocumentExtractionError(
-            "LTTS_OCR_LANGUAGE must name installed Tesseract languages, such as eng or eng+spa.",
-            code="ocr_failed",
-        )
+    language = _recognition_language()
     stop_at = min(deadline or math.inf, time.monotonic() + _OCR_SECONDS)
     pages: dict[int, list[str]] = {}
     total = 0

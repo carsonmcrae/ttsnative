@@ -337,6 +337,13 @@ class StylingStore:
         return {row["kind"]: row["value"] for row in rows}
 
 
+def _split_voices(line: Line, voices: dict[str, str], narrator: str, fallback: str) -> tuple[PartPlan, ...]:
+    return tuple(
+        PartPlan(part.text, (voices.get(part.speaker or "") or fallback) if part.quoted else narrator)
+        for part in line.parts
+    )
+
+
 def _voices(
     line: Line,
     kinds: dict[str, str],
@@ -352,15 +359,7 @@ def _voices(
         return own, ()
     if line.parts and split:
         automatic = "speaker_override" not in kinds and "speaker" not in kinds
-        parts = tuple(
-            PartPlan(
-                part.text,
-                ((characters.get(part.speaker or "") if automatic else None) or speaker_voice or voice_id)
-                if part.quoted
-                else voice_id,
-            )
-            for part in line.parts
-        )
+        parts = _split_voices(line, characters if automatic else {}, voice_id, speaker_voice or voice_id)
         if any(part.voice_id != voice_id for part in parts):
             return voice_id, parts
     if (line.dialogue or "speaker" in kinds or "speaker_override" in kinds) and speaker_voice:

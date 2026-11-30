@@ -91,8 +91,8 @@ export function publicPath(page) {
  */
 export function fillPageDiscovery(html, base, { page, title, description, kind }) {
   const url = base + publicPath(page);
-  const type =
-    kind === 'article' ? 'TechArticle' : kind === 'collection' ? 'CollectionPage' : 'WebPage';
+  const pageTypes = { article: 'TechArticle', collection: 'CollectionPage' };
+  const type = kind ? pageTypes[kind] : 'WebPage';
   const data = jsonLd([
     {
       '@type': type,

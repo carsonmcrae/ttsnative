@@ -389,7 +389,10 @@ def _recover_scans(
             warnings.append(exc.message)
     kept = _replace_scanned_pages(recovered, pages, boxes, indices)
     if requires_recognition and not kept and failures:
-        raise next(iter(failures.values()))
+        failure = next(iter(failures.values()))
+        raise DocumentExtractionError(
+            failure.message, code=failure.code, details=failure.details, headers=failure.headers
+        ) from failure
     warnings.extend(f"{error.message} Page {index + 1}." for index, error in failures.items())
     if requires_recognition and not kept:
         message = (

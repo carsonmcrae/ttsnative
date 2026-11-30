@@ -23,9 +23,10 @@ router = APIRouter(prefix="/api/discovery", tags=["discovery"])
 
 
 async def _watch_disconnect(request: Request, disconnected: Event) -> None:
-    while (await request.receive())["type"] != "http.disconnect":
-        pass
-    disconnected.set()
+    while True:
+        if (await request.receive())["type"] == "http.disconnect":
+            disconnected.set()
+            return
 
 
 @router.get("/search")
@@ -39,7 +40,9 @@ async def discover(
     disconnected = Event()
     async with asyncio.TaskGroup() as tasks:
         watcher = tasks.create_task(_watch_disconnect(request, disconnected))
+        worker = tasks.create_task(run_in_threadpool(search, services, q, limit, disconnected))
         try:
-            return await run_in_threadpool(search, services, q, limit, disconnected)
+            result = await worker
         finally:
             watcher.cancel()
+    return result

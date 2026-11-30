@@ -43,6 +43,7 @@ _RULES = (
 )
 _LIST = _RULES + "ORDER BY p.word COLLATE NOCASE, p.document_id IS NOT NULL, d.title COLLATE NOCASE, p.created_at"
 _ONE = _RULES + "WHERE p.id = ?"
+_BEGIN_WRITE = "BEGIN IMMEDIATE"
 _SCOPE = _RULES + "WHERE p.document_id IS ?"  # IS: a NULL document is the library
 
 
@@ -191,7 +192,7 @@ class PronunciationStore:
 
     def create(self, rule: PronunciationIn) -> PronunciationOut:
         with self._db.connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(_BEGIN_WRITE)
             self._ensure_room(conn, rule.document_id)
             self._ensure_unique(conn, rule, None)
             rule_id = self._insert(conn, rule, rule.document_id)
@@ -202,7 +203,7 @@ class PronunciationStore:
     def update(self, rule_id: str, rule: PronunciationIn) -> PronunciationOut:
         """Change a rule; it moves to another document or to the library only when ``document_id`` is sent."""
         with self._db.connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(_BEGIN_WRITE)
             current = self._get(conn, rule_id)
             if "document_id" not in rule.model_fields_set:
                 rule = rule.model_copy(update={"document_id": current.document_id})
@@ -219,7 +220,7 @@ class PronunciationStore:
 
     def delete(self, rule_id: str) -> None:
         with self._db.connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(_BEGIN_WRITE)
             self._get(conn, rule_id)
             conn.execute("DELETE FROM pronunciations WHERE id = ?", (rule_id,))
         self._changed()
@@ -246,7 +247,7 @@ class PronunciationStore:
     def import_dictionary(self, body: PronunciationDictionary) -> DictionaryImport:
         """Add only rules that do not overlap an existing or earlier imported rule."""
         with self._db.connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(_BEGIN_WRITE)
             known = [(row["word"], bool(row["match_case"])) for row in conn.execute(_SCOPE, (None,))]
             pending: list[PronunciationRule] = []
             for rule in body.rules:
@@ -264,7 +265,7 @@ class PronunciationStore:
 
     def clear_dictionary(self, body: DictionaryClear) -> None:
         with self._db.connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(_BEGIN_WRITE)
             current = {row["id"] for row in conn.execute(_SCOPE, (None,))}
             if set(body.expected_rule_ids) != current:
                 raise ConflictError(

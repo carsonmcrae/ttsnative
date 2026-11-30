@@ -29,14 +29,14 @@ function spotlight(target: GuideTarget) {
     control = findControl(parent, target);
     if (!control) return;
     observer.disconnect();
-    control.setAttribute('data-help-highlight', 'true');
+    control.dataset.helpHighlight = 'true';
     control.scrollIntoView({ block: 'nearest' });
   }
   observer.observe(main, { childList: true, subtree: true, characterData: true });
   mark();
   return () => {
     observer.disconnect();
-    control?.removeAttribute('data-help-highlight');
+    delete control?.dataset.helpHighlight;
   };
 }
 

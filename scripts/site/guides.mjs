@@ -65,13 +65,13 @@ function figure(image) {
 function guideBody(guide) {
   const notes = guide.detail
     .map(
-      ({ heading, text, source }) =>
+      ([heading, text, source]) =>
         '<h2>' +
         escapeHtml(heading) +
         '</h2><p>' +
         escapeHtml(text) +
         (source
-          ? ' <a href="' + escapeHtml(source.href) + '">' + escapeHtml(source.label) + '</a>'
+          ? ' <a href="' + escapeHtml(source[1]) + '">' + escapeHtml(source[0]) + '</a>'
           : '') +
         '</p>',
     )
@@ -83,7 +83,7 @@ function guideBody(guide) {
     label: item.title,
     href: guideBase + item.slug + '/',
   }));
-  const references = guide.links.map(({ label, href }) => ({
+  const references = guide.links.map(([label, href]) => ({
     label,
     href: href.startsWith('docs/') ? docs + href : href,
   }));

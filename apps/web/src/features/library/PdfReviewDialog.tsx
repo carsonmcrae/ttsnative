@@ -29,7 +29,7 @@ interface ReviewedDraft extends PdfPreview {
 interface PreviewInput {
   file: File;
   firstPage: number;
-  lastPage?: number;
+  lastPage: number | undefined;
 }
 
 function rangeProblem(first: number, last: number | undefined, others: readonly PdfPreview[]) {
@@ -45,6 +45,23 @@ function rangeProblem(first: number, last: number | undefined, others: readonly 
   return overlap
     ? 'These pages overlap a reviewed range. Choose pages you haven’t reviewed yet.'
     : null;
+}
+
+function validatePreview(
+  file: File,
+  first: number,
+  last: number | undefined,
+  ranges: readonly PdfPreview[],
+) {
+  if (!file.name.toLowerCase().endsWith('.pdf')) return 'Choose a PDF.';
+  return precheck(file) ?? rangeProblem(first, last, ranges);
+}
+
+function replacePageText(range: ReviewedDraft, pageNumber: number, text: string): ReviewedDraft {
+  return {
+    ...range,
+    pages: range.pages.map((page) => (page.page === pageNumber ? { ...page, text } : page)),
+  };
 }
 
 function serializeRange(range: PdfPreview) {
@@ -266,15 +283,9 @@ export function PdfReviewDialog({ close }: Readonly<{ close: () => void }>) {
     const firstPage = Number(first);
     const lastPage = last ? Number(last) : undefined;
     const others = ranges.filter(({ id }) => id !== replacementId);
-    const error = file.name.toLowerCase().endsWith('.pdf')
-      ? (precheck(file) ?? rangeProblem(firstPage, lastPage, others))
-      : 'Choose a PDF.';
+    const error = validatePreview(file, firstPage, lastPage, others);
     setProblem(error);
-    if (!error)
-      preview.mutate(
-        { file, firstPage, ...(lastPage === undefined ? {} : { lastPage }) },
-        { onSuccess: acceptPreview },
-      );
+    if (!error) preview.mutate({ file, firstPage, lastPage }, { onSuccess: acceptPreview });
   };
 
   const pickRange = (source: ReviewedDraft, replace: boolean) => {
@@ -290,16 +301,7 @@ export function PdfReviewDialog({ close }: Readonly<{ close: () => void }>) {
 
   const editPage = (id: string, pageNumber: number, text: string) =>
     setRanges((current) =>
-      current.map((range) =>
-        range.id === id
-          ? {
-              ...range,
-              pages: range.pages.map((page) =>
-                page.page === pageNumber ? { ...page, text } : page,
-              ),
-            }
-          : range,
-      ),
+      current.map((range) => (range.id === id ? replacePageText(range, pageNumber, text) : range)),
     );
 
   return (

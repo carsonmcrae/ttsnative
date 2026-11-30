@@ -13,7 +13,7 @@ import { useExportQueue, useExports } from '@/api/exportQueries';
 import { isJobActive } from '@/api/queries';
 import type { ExportOut } from '@/api/types';
 import { Button, buttonClasses } from '@/components/ui/Button';
-import { Badge, Banner, EmptyState, Skeleton } from '@/components/ui/Feedback';
+import { Badge, Banner, EmptyState, Skeleton, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Input } from '@/components/ui/Field';
 import { PageHeader } from '@/components/ui/Layout';
 import { onThisComputer } from '@/features/lan/LanIndicator';
@@ -118,9 +118,9 @@ function ExportPagination({
       aria-label="Export history pages"
       className="mt-5 flex flex-wrap items-center justify-between gap-3"
     >
-      <p role="status" className="text-sm text-muted">
+      <StatusRegion className="text-sm text-muted">
         Page {page + 1} of {total}
-      </p>
+      </StatusRegion>
       <div className="flex flex-wrap gap-2">
         <Button
           size="sm"
@@ -176,7 +176,7 @@ export default function ExportsPage() {
   const queue = useExportQueue(running.length > 0);
   const activeIds = running
     .map(({ job }) => job.id)
-    .sort()
+    .sort((first, second) => first.localeCompare(second))
     .join(',');
   const history = useExportHistory(activeIds);
   const terms = history.query.normalize('NFC').toLowerCase().split(/\s+/).filter(Boolean);

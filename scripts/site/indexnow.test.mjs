@@ -38,15 +38,16 @@ test('no notification until ownership and live content match', async () => {
   const verify = (/** @type {boolean} */ stale, /** @type {boolean} */ wrongKey) =>
     /** @type {typeof fetch} */ (
       async (input, init) => {
-        const url = String(input);
+        if (typeof input !== 'string') throw new TypeError('Expected a URL string');
+        const url = input;
         if (init?.method === 'POST') {
-          posted.push({ url, body: JSON.parse(String(init.body)) });
+          if (typeof init.body !== 'string') throw new TypeError('Expected a JSON request body');
+          posted.push({ url, body: JSON.parse(init.body) });
           return new Response(null, { status: 202 });
         }
         if (url.endsWith('.txt')) return new Response(wrongKey ? 'other' : key);
-        return url === removed
-          ? new Response(null, { status: 410 })
-          : new Response(stale ? 'Older site' : after.get(url));
+        if (url === removed) return new Response(null, { status: 410 });
+        return new Response(stale ? 'Older site' : after.get(url));
       }
     );
   const changes = changedPages(before, after);

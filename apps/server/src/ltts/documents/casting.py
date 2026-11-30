@@ -140,7 +140,7 @@ class CastingStore:
         for index, line in self._styling.lines(document_id).items():
             kinds = choices.get(index, {})
             segment = segments[index]
-            if (not line.dialogue and not kinds) or (section is not None and section != segment.section_index):
+            if not _reviewable(line, kinds, segment, section):
                 continue
             speaker = self._styling.speaker_for(kinds, line.speaker)
             source = _source(kinds, line)
@@ -250,6 +250,10 @@ def _assign(conn: sqlite3.Connection, document_id: str, assignment: CharacterAss
             "ON CONFLICT(document_id, name) DO UPDATE SET voice_id = excluded.voice_id",
             (document_id, name, assignment.voice_id),
         )
+
+
+def _reviewable(line: Line, kinds: dict[str, str], segment: SegmentOut, section: int | None) -> bool:
+    return (line.dialogue or bool(kinds)) and (section is None or section == segment.section_index)
 
 
 def _nearby(segments: dict[int, SegmentOut], segment: SegmentOut, step: int) -> str | None:

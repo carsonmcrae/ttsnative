@@ -42,7 +42,7 @@ function snapshot(directory) {
 export function changedPages(before, after) {
   return [...new Set([...after.keys(), ...before.keys()])]
     .filter((url) => before.get(url) !== after.get(url))
-    .sort();
+    .sort((left, right) => left.localeCompare(right, 'en'));
 }
 
 /**
