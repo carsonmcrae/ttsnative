@@ -11,6 +11,7 @@ import { useMemo, useState } from 'react';
 import type { VoiceInfo } from '@/api/types';
 import { Badge } from '@/components/ui/Feedback';
 import { Input } from '@/components/ui/Field';
+import { Listbox } from '@/components/ui/Listbox';
 import { Popover } from '@/components/ui/Menu';
 import { cn } from '@/lib/cn';
 
@@ -93,13 +94,7 @@ export function VoicePicker({
           />
         </div>
       </div>
-      {/* A custom listbox: options are filtered by the search box, grouped by language and shown
-          disabled with a reason, none of which a native <select> can render (S6819 suggests one). */}
-      <div // NOSONAR(typescript:S6819): custom listbox, see the comment above
-        className="max-h-80 scrollbar-thin overflow-y-auto p-1.5"
-        role="listbox"
-        aria-label="Voices"
-      >
+      <Listbox className="max-h-80 scrollbar-thin overflow-y-auto p-1.5" label="Voices">
         {groups.length === 0 ? (
           <p className="p-3 text-sm text-muted">No voices match “{query}”.</p>
         ) : null}
@@ -136,7 +131,7 @@ export function VoicePicker({
             ))}
           </fieldset>
         ))}
-      </div>
+      </Listbox>
     </Popover>
   );
 }

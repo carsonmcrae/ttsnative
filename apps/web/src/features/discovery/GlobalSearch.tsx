@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/Button';
 import { closeOnly, Dialog } from '@/components/ui/Dialog';
 import { StatusRegion } from '@/components/ui/Feedback';
 import { Input } from '@/components/ui/Field';
+import { Listbox } from '@/components/ui/Listbox';
 import { helpArticlePath, searchHelpArticles } from '@/features/help/articles';
 import { cn } from '@/lib/cn';
 import { featureMatches, searchDestination } from './searchRoutes';
@@ -190,24 +191,10 @@ export function GlobalSearch({ onClose }: Readonly<{ onClose: () => void }>) {
           Some matches took too long. Try a more specific phrase.
         </StatusRegion>
       ) : null}
-      {/* The editable combobox keeps focus in the query input and announces rich, grouped options.
-          A native select takes its own focus, and a datalist cannot label these groups. */}
-      <div // NOSONAR(typescript:S6819): combobox popup with labeled groups and option subtitles
-        id={RESULTS}
-        role="listbox"
-        aria-label="Search results"
-        className="mt-3 max-h-[55dvh] overflow-y-auto"
-      >
+      <Listbox id={RESULTS} label="Search results" className="mt-3 max-h-[55dvh] overflow-y-auto">
         {groups.map(({ name, entries }) => (
-          <div // NOSONAR(typescript:S6819): ARIA option group within the custom listbox
-            key={name}
-            role="group"
-            aria-label={name}
-            className="mb-3"
-          >
-            <p aria-hidden="true" className="px-2 py-1 text-xs font-semibold text-muted">
-              {name}
-            </p>
+          <fieldset key={name} className="mb-3 min-w-0">
+            <legend className="px-2 py-1 text-xs font-semibold text-muted">{name}</legend>
             {entries.map(({ item, index }) => (
               <button
                 key={item.id}
@@ -229,9 +216,9 @@ export function GlobalSearch({ onClose }: Readonly<{ onClose: () => void }>) {
                 ) : null}
               </button>
             ))}
-          </div>
+          </fieldset>
         ))}
-      </div>
+      </Listbox>
     </Dialog>
   );
 }

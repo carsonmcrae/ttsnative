@@ -12,7 +12,7 @@ docs: changed
 - Import several documents at once and see which files were added or need attention.
 - Read scanned PDF pages with optional text recognition installed on the computer running TTSNative.
 - Preview and correct multiple page ranges from a PDF and save them together as one document.
-- Review suggested speakers, correct individual quotes, and teach the reader custom dialogue tags.
+- Review suggested speakers, correct uncertain lines, and teach the reader custom dialogue tags.
 - Queue MP3 or M4B audiobooks for up to ten books, with a voice, pace, format, and chapter range for each.
 - Search exports by title, file name, format, or status, and page through the history.
 - Follow individual words when the English Kokoro voice provides matching word timings.
@@ -37,6 +37,7 @@ docs: changed
 - Search and page through your saved pronunciation rules and dialogue tags.
 - Mark favorite voices on this device, filter by engine, published grade and availability, and sort by name or grade.
 - Browse your library, update reading settings, and manage exports from a compatible local assistant.
+- Find public guides for offline reading, audiobook exports, character voices, and other common workflows.
 
 ## Fixed
 
