@@ -18,10 +18,17 @@ import { Field, Select, Switch } from '@/components/ui/Field';
 import { Section } from '@/components/ui/Layout';
 import { Slider } from '@/components/ui/Slider';
 import { cn } from '@/lib/cn';
+import { SENTENCE_REPETITIONS } from '@/features/player/controller';
 import { usePlayer } from '@/features/player/PlayerProvider';
 import { SPEEDS } from '@/features/player/useShortcuts';
 import { type ContrastChoice, DEFAULT_CONTRAST, useContrast } from '@/lib/contrast';
-import type { LetterSpacing, LineSpacing, TextSize, Typeface } from '@/lib/readingText';
+import type {
+  HighlightMode,
+  LetterSpacing,
+  LineSpacing,
+  TextSize,
+  Typeface,
+} from '@/lib/readingText';
 import { readingTextStyle, useReadingText } from '@/lib/readingText';
 import type { ThemeChoice } from '@/lib/theme';
 import { DEFAULT_THEME, useTheme } from '@/lib/theme';
@@ -50,6 +57,11 @@ const TYPEFACES: readonly { value: Typeface; label: string }[] = [
 const LETTERS: readonly { value: LetterSpacing; label: string }[] = [
   { value: 'normal', label: 'Normal' },
   { value: 'wide', label: 'Wider' },
+];
+const HIGHLIGHTS: readonly { value: HighlightMode; label: string }[] = [
+  { value: 'words', label: 'Sentence and words' },
+  { value: 'sentence', label: 'Sentence' },
+  { value: 'off', label: 'Off' },
 ];
 const CONTRASTS: readonly { value: ContrastChoice; label: string }[] = [
   { value: 'system', label: 'Standard' },
@@ -129,6 +141,32 @@ export function AppearanceSection({
             follows your system’s contrast setting.
           </p>
         </div>
+        <div className="flex max-w-md flex-col gap-1.5">
+          <Field
+            label="Playback highlighting"
+            hint="Individual words are highlighted when timing is available."
+          >
+            {({ id, describedBy }) => (
+              <Select
+                id={id}
+                aria-describedby={describedBy}
+                value={text.highlight}
+                onChange={(event) => {
+                  const highlight = HIGHLIGHTS.find(
+                    (option) => option.value === event.target.value,
+                  );
+                  if (highlight) setText({ highlight: highlight.value });
+                }}
+              >
+                {HIGHLIGHTS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        </div>
         <div className="flex flex-col gap-3">
           <p className="text-sm font-medium">Reading text</p>
           <ChoiceGroup
@@ -178,7 +216,7 @@ export function PlaybackSection() {
     <Section
       id="playback"
       title="Playback"
-      description="Shared by every browser that opens this app."
+      description="Choose how narration plays and audio exports are saved."
     >
       {preferences.isError ? (
         <Banner
@@ -208,6 +246,7 @@ export function usePlaybackPreferences() {
     controller.setRate(defaults.playbackRate);
     void controller.setVoice(defaults.defaultVoiceId);
     void controller.setPace(defaults.pace);
+    controller.setSentenceRepetitions(1);
     onRestore?.();
   };
   return { save, restore, controller };
@@ -215,6 +254,7 @@ export function usePlaybackPreferences() {
 
 function PlaybackOptions({ prefs }: Readonly<{ prefs: Preferences }>) {
   const { save, restore, controller } = usePlaybackPreferences();
+  const { state } = usePlayer();
   const voices = useVoices();
   const update = (patch: Partial<Preferences>) => save.mutate({ ...prefs, ...patch });
   const restoring = save.isPending && save.variables === null;
@@ -297,7 +337,31 @@ function PlaybackOptions({ prefs }: Readonly<{ prefs: Preferences }>) {
             )}
           </Field>
         </div>
-        <div className="mt-5 border-t border-line pt-5">
+        <div className="mt-5 flex flex-col gap-5 border-t border-line pt-5">
+          <Field
+            label="Play each sentence"
+            hint="Applies in this window until you close or reload it."
+          >
+            {({ id, describedBy }) => (
+              <Select
+                id={id}
+                aria-describedby={describedBy}
+                value={state.sentenceRepetitions}
+                onChange={(event) => {
+                  const times = SENTENCE_REPETITIONS.find(
+                    (count) => String(count) === event.target.value,
+                  );
+                  if (times) controller.setSentenceRepetitions(times);
+                }}
+              >
+                {SENTENCE_REPETITIONS.map((count) => (
+                  <option key={count} value={count}>
+                    {count === 1 ? 'Once' : count + ' times'}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
           <Switch
             checked={prefs.autoScroll}
             onCheckedChange={(autoScroll) => update({ autoScroll })}

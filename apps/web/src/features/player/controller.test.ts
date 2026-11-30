@@ -417,3 +417,27 @@ describe('PlaybackController edge cases', () => {
     expect(controller.getState().error?.message).toBe('Error: decoder crashed');
   });
 });
+
+it('replays the same audio before advancing and respects sleep when it is due', async () => {
+  let now = 0;
+  const { controller, media, requests } = setup({ now: () => now });
+  controller.setSentenceRepetitions(2);
+  await controller.load(DOC, 0, true);
+  const segmentRequests = requests.length;
+  media.currentTime = 3;
+  media.emit('ended');
+  await flush();
+  expect(media.currentTime).toBe(0);
+  expect(controller.getState()).toMatchObject({ segmentIndex: 0, status: 'playing' });
+  expect(requests).toHaveLength(segmentRequests);
+  media.emit('ended');
+  await flush();
+  expect(controller.getState()).toMatchObject({ segmentIndex: 1, status: 'playing' });
+  controller.setSleepTimer(5);
+  now = 5 * 60_000;
+  media.emit('ended');
+  await flush();
+  expect(controller.getState()).toMatchObject({ segmentIndex: 2, sleep: null, status: 'paused' });
+  controller.unload();
+  expect(controller.getState().sentenceRepetitions).toBe(2);
+});

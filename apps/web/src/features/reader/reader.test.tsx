@@ -409,3 +409,28 @@ describe('Reader states', () => {
     await waitFor(() => expect(state().voiceId).toBe('kokoro:af_sarah'));
   });
 });
+
+it.each(['off', 'sentence'] as const)(
+  'follows the %s highlight setting without losing the active sentence for assistive technology',
+  (highlight) => {
+    localStorage.setItem('ltts.readingText', JSON.stringify({ highlight }));
+    try {
+      const segments = sectionText(book, 0).segments;
+      const { container } = renderWithApp(
+        <DocumentText
+          segments={segments}
+          activeIndex={0}
+          word={{ index: 0, count: 2 }}
+          bookmarked={new Set()}
+          autoScroll={false}
+          onSelect={vi.fn()}
+        />,
+      );
+      const current = container.querySelector('[aria-current="true"]');
+      expect(current).toHaveAttribute('data-active', highlight === 'sentence' ? 'true' : 'false');
+      expect(container.querySelector('[data-active-word]')).toBeNull();
+    } finally {
+      localStorage.removeItem('ltts.readingText');
+    }
+  },
+);

@@ -22,6 +22,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from ltts import __version__
+from ltts.agent.operations import add_operations
 from ltts.agent.state import AgentState
 from ltts.config import Settings
 from ltts.container import Services, build_services
@@ -107,6 +108,7 @@ def create_app(
     app.state.agent = agent
     install_error_handlers(app)
 
+    from ltts.agent.router import _native
     from ltts.agent.router import reader_router as agent_reader_router
     from ltts.agent.router import router as agent_router
     from ltts.documents.details_router import router as details_router
@@ -130,12 +132,14 @@ def create_app(
     from ltts.voices.router import router as voices_router
     from ltts.voices.sessions_router import router as voice_sessions_router
 
-    for router in (system_router, documents_router, share_router, audio_router, engines_router, voices_router,
+    routers = (system_router, documents_router, share_router, audio_router, engines_router, voices_router,
                    voice_sessions_router, exports_router, preferences_router, pronunciation_router,
                    styling_router, details_router, shelf_router, catalog_router, presets_router, integrations_router,
                    speech_api_settings_router, speech_api_router, lan_router, sfx_router,
-                   agent_router, agent_reader_router):  # fmt: skip
+                   agent_router, agent_reader_router)  # fmt: skip
+    for router in routers:
         app.include_router(router)
+    add_operations(app, _native, routers)
     if static_dir is not None:
         _mount_static(app, static_dir)
     app.add_middleware(SecurityMiddleware, settings=settings, lan=services.lan)

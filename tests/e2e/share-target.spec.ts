@@ -9,7 +9,7 @@ import { expect, test } from '@playwright/test';
 
 test('imports an OS-style multipart navigation into the reader', async ({ page }) => {
   await page.goto('/library');
-  await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Library', level: 1, exact: true })).toBeVisible();
   await page.evaluate(() => {
     const form = document.createElement('form');
     form.action = '/share-target';

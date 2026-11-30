@@ -10,14 +10,16 @@ integrations, and networking settings stay in place.
 
 Choose the **System**, **Light** or **Dark** theme, **Standard** or **High** contrast, and the
 reading text's **Text size**, **Line spacing**, **Typeface** and **Letter and word spacing** (with a
-preview). These are saved on this device only, so each browser can have its own. **Restore appearance
-defaults** returns these choices to their standard values on this device.
+preview). **Playback highlighting** tracks the sentence and timed words, the sentence alone, or
+turns off visual highlighting. Each browser saves its own settings. **Restore appearance defaults**
+returns them to their standard values.
 
 ## Playback
 
-These preferences are saved by the local server and shared by every browser that opens the app.
-**Restore playback defaults** restores the shared reading voice, speeds, export format and
-follow-along preferences. Your library, custom entries, paired devices and integrations stay in place.
+The local server shares reading voice, speeds, export format and follow-along preferences with
+every browser that opens the app. **Play each sentence** plays a sentence one, two, three or five
+times during the current window’s listening session. **Restore playback defaults** resets those
+preferences and returns repetition to once per sentence.
 
 | Setting                          | What it does                                                                                                 |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -44,7 +46,7 @@ rules for all documents to voice previews and the [local speech API](#local-spee
 the sentences that contain a changed word are generated again. Words added here apply to **All
 documents**. To fix a word in one document only, select it in the reader and choose **Fix
 pronunciation** (see [Reading Documents](Reading-Documents#fixing-a-words-pronunciation)). The list
-shows each rule's scope, **All documents** or **Only in** a document; a document's rule wins over the
+supports searching the original word, respelling, and scope. It shows each rule's scope, **All documents** or **Only in** a document; a document's rule wins over the
 one for all documents there, and **Change** can move it to all documents. A document's rules are
 deleted with it.
 
@@ -56,7 +58,8 @@ each.
 
 Enter an extra dialogue tag or short phrase per line, such as “glints softly” and “glinted softly”,
 and choose **Save dialogue tags**. Add every form you use. TTSNative looks for the exact expression
-beside quoted speech and a character's name. Changes apply to your existing documents. Use **Review
+beside quoted speech and a character's name. Changes apply to your existing documents. Search the
+**Saved dialogue tags** list to find, change or remove individual entries. Use **Review
 dialogue** in the reader's **Voices & effects** dialog to check and correct individual lines.
 
 ## Engines & models

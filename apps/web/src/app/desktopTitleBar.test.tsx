@@ -28,17 +28,24 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function openTitleBar(nativeWindow = true) {
+  const { router } = renderWithApp(<DesktopTitleBar nativeWindow={nativeWindow} />, {
+    path: '*',
+    route: '/library?view=recent',
+  });
+  return {
+    router,
+    user: userEvent.setup(),
+    previous: screen.getByRole('button', { name: 'Go back' }),
+    next: screen.getByRole('button', { name: 'Go forward' }),
+  };
+}
+
 it('goes backward and forward through the exact internal locations', async () => {
   mockApi({});
   const history = new PageHistory();
   vi.stubGlobal('navigation', history);
-  const { router } = renderWithApp(<DesktopTitleBar />, {
-    path: '*',
-    route: '/library?view=recent',
-  });
-  const user = userEvent.setup();
-  const previous = screen.getByRole('button', { name: 'Go back' });
-  const next = screen.getByRole('button', { name: 'Go forward' });
+  const { router, user, previous, next } = openTitleBar();
   expect(previous).toBeDisabled();
   expect(next).toBeDisabled();
   await act(() => router.navigate('/settings#playback'));
@@ -64,4 +71,24 @@ it('keeps window controls available when the WebView has no history API', async 
   await user.click(screen.getByRole('button', { name: 'Maximize or restore window' }));
   await user.click(screen.getByRole('button', { name: 'Close window' }));
   expect(windowAction.mock.calls).toEqual([['minimize'], ['toggleMaximize'], ['close']]);
+});
+
+it('offers local browser history without native controls', async () => {
+  mockApi({});
+  vi.stubGlobal('navigation', undefined);
+  const browserHistory = vi.spyOn(window.history, 'state', 'get').mockReturnValue({ idx: 0 });
+  const { router, user, previous, next } = openTitleBar(false);
+  expect(previous).toBeDisabled();
+  expect(next).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Close window' })).not.toBeInTheDocument();
+  browserHistory.mockReturnValue({ idx: 1 });
+  await act(() => router.navigate('/settings#about'));
+  expect(previous).toBeEnabled();
+  browserHistory.mockReturnValue({ idx: 0 });
+  await user.click(previous);
+  expect(router.state.location.search).toBe('?view=recent');
+  expect(next).toBeEnabled();
+  browserHistory.mockReturnValue({ idx: 1 });
+  await user.click(next);
+  expect(router.state.location.hash).toBe('#about');
 });

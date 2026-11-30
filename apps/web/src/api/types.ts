@@ -54,6 +54,8 @@ export type CastReviewLine = Schemas['CastReviewLine'];
 export type CastReviewPage = Schemas['CastReviewPage'];
 export type CastLineUpdate = Schemas['CastLineUpdate'];
 export type DialogueTags = Schemas['DialogueTags'];
+export type DialogueTagEdit = Schemas[
+  'AddDialogueTags' | 'ReplaceDialogueTag' | 'RemoveDialogueTag'];
 export type SentenceTake = Schemas['SentenceTakeOut'];
 export type SpeakingStyle = NonNullable<SentenceStyle['style']>;
 export type Folder = Schemas['FolderOut'];

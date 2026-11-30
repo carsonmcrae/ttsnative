@@ -66,7 +66,7 @@ describe('Pronunciation dictionary', () => {
     expect(previews(calls)).toHaveLength(2);
 
     await user.click(add);
-    const list = await within(area).findByRole('list', { name: 'Pronunciations' });
+    const list = await within(area).findByRole('list', { name: 'Saved pronunciations' });
     expect(within(list).getByText('gnocchi')).toBeVisible();
     expect(within(list).getByText('Exact case')).toBeVisible();
     expect(within(list).getByText('All documents')).toBeVisible();
@@ -97,7 +97,7 @@ describe('Pronunciation dictionary', () => {
     ]);
     const user = userEvent.setup();
     renderWithApp(<PronunciationSection />);
-    const list = await within(await section()).findByRole('list', { name: 'Pronunciations' });
+    const list = await within(await section()).findByRole('list', { name: 'Saved pronunciations' });
     const [nguyen, quinoa] = within(list).getAllByRole('listitem');
     expect(nguyen).toHaveTextContent('Only in “Wardens”');
     expect(quinoa).toHaveTextContent('All documents');
@@ -126,7 +126,7 @@ describe('Pronunciation dictionary', () => {
     pronunciationApi([{ ...rule('Nguyen', 'Win', { documentId: WARDENS }), documentTitle: null }]);
     const user = userEvent.setup();
     renderWithApp(<PronunciationSection />);
-    const list = await within(await section()).findByRole('list', { name: 'Pronunciations' });
+    const list = await within(await section()).findByRole('list', { name: 'Saved pronunciations' });
     expect(within(list).getByRole('listitem')).toHaveTextContent('Only in “one document”');
     await user.click(within(list).getByRole('button', { name: 'Change Nguyen' }));
     const scope = screen.getByLabelText('Use it in');
@@ -148,7 +148,7 @@ describe('Pronunciation dictionary', () => {
     const user = userEvent.setup();
     renderWithApp(<PronunciationSection />);
     const area = await section();
-    await within(area).findByRole('list', { name: 'Pronunciations' });
+    await within(area).findByRole('list', { name: 'Saved pronunciations' });
     await user.type(within(area).getByLabelText('Word or name'), 'dr.');
     await user.type(within(area).getByLabelText('Say it as'), 'Drive');
     await user.click(within(area).getByRole('button', { name: 'Add word' }));

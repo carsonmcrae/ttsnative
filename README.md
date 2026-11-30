@@ -91,7 +91,8 @@ Each version's [release notes](docs/releases/) say exactly what it has.
   sentence highlighting, or export an audiobook through the existing app. The free, portable
   [TTSNative reader skill](integrations/agent-skills/ttsnative-reader/) needs a local execution
   environment and Node.js; browser autoplay may require a Play click. See the
-  [agent guide](docs/guides/agent-skill.md) for setup and supported builds.
+  [agent guide](docs/guides/agent-skill.md) for setup and supported builds. Builds with the native
+  operation catalog also support [local MCP, CLI, and HTTP automation](docs/guides/agent-automation.md).
 - **Phones and tablets (optional)** — pair a phone on the same Wi-Fi to read and listen from it; the computer
   does the reading, and voices are created on the computer
   ([what works where](docs/wiki/What-Works-Where.md)).

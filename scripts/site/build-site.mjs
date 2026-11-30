@@ -40,6 +40,7 @@ import {
   keepUnreleased,
 } from './releases.mjs';
 import { fillStore, storeListing } from './store.mjs';
+import { fillHomeDiscovery } from './discovery.mjs';
 
 /** @param {string} name */
 function option(name) {
@@ -103,15 +104,13 @@ function installerAsExpected(installer) {
 }
 
 /**
- * The download page is noindex until an installer exists, so it joins the sitemap only then.
+ * The auto-download route is for direct navigation. The home page is the indexable download guide.
  * @param {{ version: string }[]} releases
- * @param {import('./releases.mjs').Installer | null} installer
  */
-function sitemapUrls(releases, installer) {
+function sitemapUrls(releases) {
   return [
     '/',
     '/releases.html',
-    ...(installer ? ['/download/'] : []),
     '/code-signing/',
     ...releases.map((release) => `/${releasePath(release.version)}`),
   ];
@@ -199,10 +198,13 @@ async function main() {
       latest,
     ).replaceAll('%BASE_URL%', () => base);
   const pages = ['index.html', 'download/index.html', 'code-signing/index.html', '404.html'].map(
-    (page) => ({
-      page,
-      html: fill(readFileSync(path.join(out, page), 'utf8'), page),
-    }),
+    (page) => {
+      const html = fill(readFileSync(path.join(out, page), 'utf8'), page);
+      return {
+        page,
+        html: page === 'index.html' ? fillHomeDiscovery(html, base, installer, listing) : html,
+      };
+    },
   );
   const template = readFileSync(path.join(out, 'releases.html'), 'utf8');
   for (const page of releasePages(releases)) {
@@ -225,7 +227,6 @@ async function main() {
     path.join(out, 'sitemap.xml'),
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapUrls(
       releases,
-      installer,
     )
       .map((url) => `  <url><loc>${base}${url}</loc></url>`)
       .join('\n')}\n</urlset>\n`,

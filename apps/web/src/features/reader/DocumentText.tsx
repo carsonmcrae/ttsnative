@@ -48,6 +48,7 @@ const MOVES: Readonly<Record<string, number>> = {
 interface SentenceProps {
   segment: SegmentOut;
   active: boolean;
+  highlight: boolean;
   word?: ReadingWord | undefined;
   bookmarked: boolean;
   /** "Sound effect: …" when a sound effect is placed on this sentence. */
@@ -66,6 +67,7 @@ interface SentenceProps {
 function Sentence({
   segment,
   active,
+  highlight,
   word,
   bookmarked,
   effect,
@@ -97,7 +99,7 @@ function Sentence({
       tabIndex={tabStop ? 0 : -1}
       className={skipped ? 'reader-seg text-muted' : 'reader-seg'}
       data-index={segment.index}
-      data-active={active}
+      data-active={active && highlight}
       data-bookmarked={bookmarked}
       data-effect={effect !== undefined}
       data-styled={styled !== undefined}
@@ -239,7 +241,12 @@ export function DocumentText({
               <Sentence
                 segment={segment}
                 active={segment.index === activeIndex}
-                word={segment.index === activeIndex ? word : undefined}
+                highlight={readingText.highlight !== 'off'}
+                word={
+                  segment.index === activeIndex && readingText.highlight === 'words'
+                    ? word
+                    : undefined
+                }
                 bookmarked={bookmarked.has(segment.index)}
                 effect={effect}
                 describedBy={described.length ? described.join(' ') : undefined}

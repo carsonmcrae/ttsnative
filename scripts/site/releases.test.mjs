@@ -201,6 +201,27 @@ test('the homepage shows published music details and the optional 2.2.0 reading 
   assert.doesNotMatch(unpublished, /Sound effects and Immersive reading/);
 });
 
+test('2.4 features appear on the live homepage only after their release is published', () => {
+  const homepage = readFileSync(new URL('../../site/index.html', import.meta.url), 'utf8');
+  const earlier = ['2.1.0', '2.2.0', '2.3.0'];
+  const known = [...earlier, '2.4.0'];
+  const pending = dropUnreleased(applyConditions(homepage, releasedFlags(known, earlier)));
+  const published = dropUnreleased(applyConditions(homepage, releasedFlags(known, known)));
+  for (const feature of [
+    'Add several files at once',
+    'underlines the current word',
+    'Repeat each sentence up to five times',
+    'enable the book catalog in Settings',
+    'Queue up to five separate MP3 or M4B audiobook exports',
+    'Read scanned PDFs',
+    'Review character voices',
+    'directly from Windows File Explorer',
+  ]) {
+    assert.ok(!pending.includes(feature), feature);
+    assert.ok(published.includes(feature), feature);
+  }
+});
+
 test('nested flags are decided inside unknown wrappers without leaking hidden content', () => {
   const page =
     'before  <!-- if:download -->A<!-- if:released-2.2.0 -->B<!-- /if:released-2.2.0 -->C<!-- /if:download -->\nafter';

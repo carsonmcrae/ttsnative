@@ -26,11 +26,21 @@ from urllib.parse import parse_qs
 
 from starlette.responses import RedirectResponse
 
+from ltts.agent.operation_map import UPLOAD_SOURCES
 from ltts.common import MAX_RECORDING_IMPORT_BYTES, MAX_VOICE_PACKAGE_BYTES
 from ltts.config import LOOPBACK_HOSTS, Settings
 from ltts.errors import BODY_TOO_LARGE
 from ltts.lan.devices import Recognised
-from ltts.lan.policy import LOCAL_ONLY, SHARE_PATH, brief, costly, open_to_unpaired, refused_remotely
+from ltts.lan.policy import (
+    LOCAL_ONLY,
+    PAIR_PATH,
+    SHARE_PATH,
+    brief,
+    costly,
+    lan_administration,
+    open_to_unpaired,
+    refused_remotely,
+)
 from ltts.lan.service import COOKIE, LanService
 from ltts.speech_api.guard import is_local
 
@@ -190,16 +200,21 @@ class SecurityMiddleware:
             return
         state = scope.setdefault("state", {})
         max_body = self._body_cap(scope["path"])
-        if "lan_device" in state and state["lan_device"] is None:  # on the LAN listener, not paired
+        unpaired = "lan_device" in state and state["lan_device"] is None
+        if unpaired or scope["path"].removesuffix("/") == PAIR_PATH:
             max_body = UNPAIRED_MAX_BODY
             if _content_length(headers) > max_body:
-                await _reject(send, 413, "payload_too_large", "Pair this device first.")
+                await _reject(send, 413, "payload_too_large", "Pairing requests may be at most 4 KB.")
                 return
         wrapped = _with_headers(send, scope["path"], self._login_cookie(scope))
         await self.app(scope, _limited(receive, max_body, state), wrapped)
 
     def _body_cap(self, path: str) -> int:
         """The general upload limit, or a route's own larger one, with room for headers and framing."""
+        agent_prefix = "/api/agent/v1/actions/"
+        if path.startswith(agent_prefix):
+            action = path.removeprefix(agent_prefix).split("/", 1)[0]
+            path = UPLOAD_SOURCES.get(action, path)
         caps = [cap for prefix, cap in ROUTE_BODY_CAPS if path.startswith(prefix)]
         return max([self.settings.max_upload_bytes, *caps]) + 64 * 1024
 
@@ -246,18 +261,26 @@ class SecurityMiddleware:
         client = scope.get("client")
         address = client[0] if client else None
         local = _is_loopback(address) or (address == TEST_CLIENT and self.settings.env == "test")
-        if not local and not self.settings.allow_network and not path.startswith(SPEECH_API_PREFIX):
-            # Other devices come in through the LAN listener (``/v1`` applies its own network permission).
-            return 403, "not_local", "Only this computer may use its own address; a phone or tablet uses LAN mode."
-        if local and host not in self.own_names:
+        if not local:
+            return self._check_network(scope, headers)
+        if host not in self.own_names:
             return 403, "proxy_not_supported", OWN_NAME
-        if self.settings.allow_network and not local:
-            return None if path.startswith(SPEECH_API_PREFIX) else self._check_token(headers, scope)
         if scope["method"] in SAFE_METHODS or _sharing(scope) or path.startswith(SPEECH_API_PREFIX):
             return None  # the speech API refuses every browser page itself
         if not self._own_origin(headers.get(b"origin")):
             return 403, "origin_mismatch", "Changes must come from this app's own page."
         return None
+
+    def _check_network(self, scope: Scope, headers: dict[bytes, bytes]) -> Problem | None:
+        """A remote peer on the main listener only gets the separate speech or legacy API."""
+        path: str = scope["path"]
+        if path.startswith(SPEECH_API_PREFIX):
+            return None  # the speech API applies its own network permission
+        if not self.settings.allow_network:
+            return 403, "not_local", "Only this computer may use its own address; a phone or tablet uses LAN mode."
+        if lan_administration(scope["method"], path):
+            return 403, "not_allowed_remotely", LOCAL_ONLY
+        return self._check_token(headers, scope)
 
     def _own_origin(self, origin: bytes | None) -> bool:
         """No Origin (a program on this computer), or a page on one of this computer's own names."""

@@ -13,11 +13,13 @@ export type TextSize = 'small' | 'medium' | 'large' | 'xlarge';
 export type LineSpacing = 'compact' | 'normal' | 'relaxed';
 export type Typeface = 'serif' | 'sans';
 export type LetterSpacing = 'normal' | 'wide';
+export type HighlightMode = 'words' | 'sentence' | 'off';
 
 export interface ReadingText {
   size: TextSize;
   spacing: LineSpacing;
   typeface: Typeface;
+  highlight: HighlightMode;
   letters: LetterSpacing; // wider letter and word spacing helps some readers, including many with dyslexia
 }
 
@@ -26,6 +28,7 @@ export const DEFAULT_READING_TEXT: ReadingText = {
   spacing: 'normal',
   typeface: 'serif',
   letters: 'normal',
+  highlight: 'words',
 };
 const STORAGE_KEY = 'ltts.readingText';
 const SCALES: Record<TextSize, number> = { small: 0.9, medium: 1, large: 1.15, xlarge: 1.32 };
@@ -37,7 +40,7 @@ const LETTERS: Record<LetterSpacing, readonly [number, number]> = {
 };
 
 function pick<T extends string>(value: unknown, allowed: Record<T, unknown>, fallback: T): T {
-  return typeof value === 'string' && value in allowed ? (value as T) : fallback;
+  return typeof value === 'string' && Object.hasOwn(allowed, value) ? (value as T) : fallback;
 }
 
 export function readReadingText(): ReadingText {
@@ -48,6 +51,11 @@ export function readReadingText(): ReadingText {
       spacing: pick(saved.spacing, LEADING, DEFAULT_READING_TEXT.spacing),
       typeface: pick(saved.typeface, { serif: 1, sans: 1 }, DEFAULT_READING_TEXT.typeface),
       letters: pick(saved.letters, LETTERS, DEFAULT_READING_TEXT.letters),
+      highlight: pick(
+        saved.highlight,
+        { words: 1, sentence: 1, off: 1 },
+        DEFAULT_READING_TEXT.highlight,
+      ),
     };
   } catch {
     return DEFAULT_READING_TEXT;

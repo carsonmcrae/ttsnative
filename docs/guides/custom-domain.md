@@ -104,6 +104,25 @@ gh api -X PUT repos/carsonmcrae/ttsnative/pages -F https_enforced=true
 4. Replace `https://carsonmcrae.github.io/ttsnative/` with `https://ttsnative.com` in `README.md`,
    the profile README and the portfolio.
 
+## Verify search discovery after a deploy
+
+1. Fetch [the homepage](https://ttsnative.com/), [robots.txt](https://ttsnative.com/robots.txt) and
+   [sitemap.xml](https://ttsnative.com/sitemap.xml). Check that the homepage's canonical address
+   and WebSite/SoftwareApplication metadata use the live domain and only published download details.
+   The sitemap lists the homepage, published release notes and the code signing policy.
+   The automatic EXE download route stays available at `/download/`. The homepage is the link to
+   share when people need to choose the Microsoft Store, the direct installer or source setup.
+2. In the verified domain property in [Google Search Console](https://search.google.com/search-console),
+   submit `sitemap.xml` and inspect the homepage URL. Check the indexed URL, selected canonical and
+   crawl status before requesting a recrawl after a substantial change.
+3. In [Bing Webmaster Tools](https://www.bing.com/webmasters/), submit the same sitemap and check
+   whether Bing has read it successfully. Use URL Inspection for the homepage.
+4. The site's crawl policy allows public pages to be read by OAI-SearchBot for ChatGPT search.
+   Search Console and Bing Webmaster Tools report indexing status for their own engines.
+   The site uses static HTML with the same visible facts for everyone. See
+   [Google’s guide to AI features](https://developers.google.com/search/docs/appearance/ai-features)
+   and [OpenAI’s publisher guidance](https://help.openai.com/en/articles/12627856).
+
 ## Undo
 
 Remove the custom domain in **Settings** → **Pages** (the site returns to the `github.io` address on

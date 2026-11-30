@@ -3,7 +3,8 @@
 """Purpose: User preferences shared by every browser that opens this local app.
 
 Scope: A typed preferences document (default voice, playback rate, pace, export format, read-along
-behaviour) persisted as one JSON row, with GET/PUT endpoints. Unknown keys are rejected.
+behaviour) and literal dialogue tags, including atomic changes to individual tags. Unknown keys are
+rejected.
 Does NOT belong: Per-device UI state such as theme (kept in the browser).
 """
 
@@ -12,19 +13,31 @@ from __future__ import annotations
 import json
 import re
 import threading
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter
-from pydantic import ConfigDict, Field, field_validator
+from fastapi import APIRouter, Body
+from pydantic import AfterValidator, ConfigDict, Field, field_validator
 
 from ltts.common import ApiModel
 from ltts.container import ServicesDep
 from ltts.db import Database
+from ltts.errors import ConflictError
 
 _KEY = "user"
 _DIALOGUE = "dialogue"
 _WORD = r"[a-z]+(?:[-'][a-z]+)*"
 _TAG = re.compile(rf"{_WORD}(?: {_WORD}){{0,2}}")
+_TAG_LIMIT = 64
+
+
+def _normalize_tag(tag: str) -> str:
+    words = " ".join(tag.casefold().split())
+    if len(words) > 40 or not _TAG.fullmatch(words):
+        raise ValueError("Use one to three English words per dialogue tag, at most 40 characters.")
+    return words
+
+
+DialogueTag = Annotated[str, AfterValidator(_normalize_tag)]
 
 
 class Preferences(ApiModel):
@@ -42,15 +55,35 @@ class DialogueTags(ApiModel):
     """Extra literal words or short phrases that introduce quoted dialogue."""
 
     model_config = ConfigDict(extra="forbid")
-    tags: list[str] = Field(default_factory=list, max_length=64)
+    tags: list[DialogueTag] = Field(default_factory=list, max_length=_TAG_LIMIT)
 
     @field_validator("tags")
     @classmethod
-    def normalize(cls, tags: list[str]) -> list[str]:
-        words = sorted({" ".join(tag.casefold().split()) for tag in tags})
-        if any(len(word) > 40 or not _TAG.fullmatch(word) for word in words):
-            raise ValueError("Use one to three English words per dialogue tag, at most 40 characters.")
-        return words
+    def unique(cls, tags: list[str]) -> list[str]:
+        return sorted(set(tags))
+
+
+class _DialogueTagInput(ApiModel):
+    model_config = ConfigDict(extra="forbid")
+    tags: list[DialogueTag] = Field(min_length=1, max_length=_TAG_LIMIT)
+
+
+class AddDialogueTags(_DialogueTagInput):
+    action: Literal["add"]
+
+
+class ReplaceDialogueTag(_DialogueTagInput):
+    action: Literal["replace"]
+    tag: DialogueTag
+
+
+class RemoveDialogueTag(ApiModel):
+    model_config = ConfigDict(extra="forbid")
+    action: Literal["remove"]
+    tag: DialogueTag
+
+
+DialogueTagEdit = AddDialogueTags | ReplaceDialogueTag | RemoveDialogueTag
 
 
 class PreferenceStore:
@@ -86,8 +119,27 @@ class PreferenceStore:
 
     def set_dialogue(self, body: DialogueTags) -> DialogueTags:
         with self._lock:
-            self._save(_DIALOGUE, body)
-            self._dialogue = tuple(body.tags)
+            return self._write_dialogue(body)
+
+    def edit_dialogue(self, edit: DialogueTagEdit) -> DialogueTags:
+        """Merge a change into the latest list, while holding the same lock as the PUT."""
+        with self._lock:
+            tags = set(self._dialogue)
+            if edit.action != "add":
+                if edit.tag not in tags:
+                    raise ConflictError("This dialogue tag was changed or removed.", code="dialogue_tag_missing")
+                tags.remove(edit.tag)
+            if edit.action != "remove":
+                tags.update(edit.tags)
+            if len(tags) > _TAG_LIMIT:
+                raise ConflictError(
+                    f"Save at most {_TAG_LIMIT} dialogue tags. Remove a tag first.", code="dialogue_tag_limit"
+                )
+            return self._write_dialogue(DialogueTags(tags=list(tags)))
+
+    def _write_dialogue(self, body: DialogueTags) -> DialogueTags:
+        self._save(_DIALOGUE, body)
+        self._dialogue = tuple(body.tags)
         return body
 
 
@@ -112,3 +164,10 @@ def get_dialogue_tags(services: ServicesDep) -> DialogueTags:
 @router.put("/dialogue")
 def put_dialogue_tags(body: DialogueTags, services: ServicesDep) -> DialogueTags:
     return services.preferences.set_dialogue(body)
+
+
+@router.patch("/dialogue")
+def patch_dialogue_tags(
+    body: Annotated[DialogueTagEdit, Body(discriminator="action")], services: ServicesDep
+) -> DialogueTags:
+    return services.preferences.edit_dialogue(body)

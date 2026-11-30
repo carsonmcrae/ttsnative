@@ -25,6 +25,7 @@ use std::sync::Mutex;
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_window_state::StateFlags;
 
 use crate::backend::{Backend, Status};
 use crate::open_document::PendingDocument;
@@ -343,7 +344,12 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             receive_launch(app, args)
         }))
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                // Older versions saved a native title bar. Keep bounds but use our own chrome.
+                .with_state_flags(StateFlags::all().difference(StateFlags::DECORATIONS))
+                .build(),
+        )
         .plugin(tauri_plugin_opener::init());
     // The Store build has no updater at all: the Store replaces the package.
     #[cfg(not(feature = "store"))]

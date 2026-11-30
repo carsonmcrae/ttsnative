@@ -86,6 +86,23 @@ def test_dialogue_tags_update_imported_documents_and_survive_restart(client: Tes
     assert client.get(f"{base}/cast/review?unassigned=true").json()["total"] == 1
 
 
+def test_dialogue_tag_row_changes_validate_and_keep_the_saved_list_on_conflict(
+    client: TestClient, services: Services
+) -> None:
+    route = "/api/preferences/dialogue"
+    tags = [f"said {chr(97 + i // 26)}{chr(97 + i % 26)}" for i in range(64)]
+    assert client.put(route, json={"tags": tags}).json() == {"tags": tags}
+
+    for body in ({"action": "add", "tags": []}, {"action": "add", "tags": ["[*]"]}):
+        assert client.patch(route, json=body).status_code == 422
+    too_many = client.patch(route, json={"action": "add", "tags": ["glints softly"]})
+    assert (too_many.status_code, too_many.json()["error"]["code"]) == (409, "dialogue_tag_limit")
+    missing = client.patch(route, json={"action": "replace", "tag": "forgotten", "tags": ["glints softly"]})
+    assert (missing.status_code, missing.json()["error"]["code"]) == (409, "dialogue_tag_missing")
+    assert client.get(route).json() == {"tags": tags}
+    assert PreferenceStore(services.db).dialogue_words() == tuple(tags)
+
+
 def test_review_corrections_override_then_restore_the_included_cast(client: TestClient, services: Services) -> None:
     text = "“Let's go,” said Nicole.\n\nThe door closed."
     doc = imported(client, text)

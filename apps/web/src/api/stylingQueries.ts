@@ -18,6 +18,7 @@ import type {
   CastReviewPage,
   Character,
   CharacterAssignment,
+  DialogueTagEdit,
   DialogueTags,
   DocumentStyles,
   SentenceStyleChange,
@@ -158,12 +159,13 @@ export function useDialogueTags() {
 export function useSaveDialogueTags() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (tags: string[]) =>
-      api<DialogueTags>('/api/preferences/dialogue', { method: 'PUT', json: { tags } }),
+    mutationFn: (edit: DialogueTagEdit) =>
+      api<DialogueTags>('/api/preferences/dialogue', { method: 'PATCH', json: edit }),
     onSuccess: (tags) => {
       client.setQueryData(dialogueKey, tags);
       void client.invalidateQueries({ queryKey: ['documents'] });
     },
+    onError: () => void client.invalidateQueries({ queryKey: dialogueKey }),
   });
 }
 

@@ -30,7 +30,7 @@ test('canonical package is deterministic with exactly one skill and independentl
     first = zip(files),
     second = zip(readSkill(SKILL).files);
   assert.equal(info.name, 'ttsnative-reader');
-  assert.equal(files.length, 6);
+  assert.equal(files.length, 9);
   assert.equal(files.filter((f) => f.name.endsWith('/SKILL.md')).length, 1);
   assert.deepEqual(
     files.map((f) => f.name),

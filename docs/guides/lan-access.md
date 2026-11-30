@@ -50,8 +50,8 @@ A paired device may:
   and style sentences;
 - start, pause, resume and download exports.
 
-`lan/policy.py` is an allow-list: a new API route stays on the computer until it is listed there
-(and in `REACHABLE` in `test_lan_security.py`).
+`lan/policy.py` permits specific route and method pairs. A new API route stays on the computer
+until it is listed there and in `REACHABLE` in `test_lan_security.py`.
 
 Sensitive operations stay on the computer. A paired device may not (`403 not_allowed_remotely`):
 
@@ -90,8 +90,8 @@ Anything else answers `401 device_not_paired`, and the app sends the device to `
 | Privacy from other devices on the same network                           | No              | Plain HTTP isn't encrypted: anyone on the Wi-Fi can read what a device opens, and its cookie |
 
 On the computer itself, `localhost` is a secure page, so recording, installing and the offline
-screens work there. HTTPS for phones would need a certificate they trust; the design is in
-[docs/research/lan-https.md](../research/lan-https.md#7-design-secure-lan-mode-with-a-local-ca).
+screens work there. For a phone, configure a certificate it trusts using the
+[HTTPS instructions](../wiki/Other-Devices.md#use-a-trusted-certificate-for-https). Recording stays on the computer.
 
 ### Device cookies
 
@@ -102,11 +102,13 @@ anyone on the network can read plain HTTP, a copied cookie must be worth little:
 - It works for 30 days at most, and stops sooner after 14 days unused (`device_not_paired`, with the
   reason on `GET /api/lan/device`).
 - A refused use from another address is shown on the computer.
-- Pairing again from the same device replaces its old entry.
+- Pairing again from the same device replaces its old entry. The five-attempt-per-minute
+  limit applies only while the computer has an active code.
 
 ### Checks on the LAN listener
 
-- The `Host` must be the LAN address.
+- The `Host` must be the LAN address. LAN settings, pairing codes and device removal are
+  available only on the computer, including when legacy token-based network mode is enabled.
 - API calls marked `Sec-Fetch-Site: same-site` (another port on the same address) are refused.
 - Changes need the page's own `Origin` and the app header.
 - Requests that say a proxy passed them on are refused (see [Proxies](#proxies-tunnels-and-port-forwards-are-not-supported)).

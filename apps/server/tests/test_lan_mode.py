@@ -30,6 +30,7 @@ from ltts.lan import listener as listener_module
 from ltts.lan.devices import ALPHABET, MAX_DEVICES, TOKEN_PREFIX, PairingCodes, PairingFailedError, Recognised
 from ltts.lan.listener import LanListener
 from ltts.lan.policy import brief, costly, open_to_unpaired, refused_remotely
+from ltts.lan.trust import NetworkTrust
 
 
 @pytest.fixture
@@ -67,6 +68,14 @@ def test_pairing_codes_expire_work_once_and_resist_guessing() -> None:
     assert limited.value.code == "pairing_rate_limited"
 
 
+def test_waiting_for_the_computer_to_show_a_code_does_not_spend_pairing_attempts() -> None:
+    codes = PairingCodes()
+    for _ in range(5):
+        with pytest.raises(PairingFailedError, match="Show a new one on the computer"):
+            codes.use("OLD-CODE", "192.168.1.50")
+    codes.use(codes.new().code, "192.168.1.50")
+
+
 def test_policy_keeps_this_computers_own_operations_off_the_network() -> None:
     assert open_to_unpaired("GET", "/") and open_to_unpaired("GET", "/assets/app.js")
     assert open_to_unpaired("POST", "/api/lan/pair") and open_to_unpaired("GET", "/api/lan/device")
@@ -95,6 +104,10 @@ def test_policy_keeps_this_computers_own_operations_off_the_network() -> None:
                          ("PATCH", "/api/documents/" + "a" * 32 + "/sections/0"),
                          ("POST", "/api/documents/" + "a" * 32 + "/cleanup/apply")]:  # fmt: skip
         assert not refused_remotely(method, path), (method, path)
+    assert not refused_remotely("HEAD", "/api/health/")
+    assert refused_remotely("GET", "/api/documents/unlisted")
+    assert refused_remotely("GET", "/api/documents/" + "a" * 32 + "/unlisted")
+    assert refused_remotely("PATCH", "/api/exports/queue")
     takes = "/api/documents/" + "a" * 32 + "/segments/3/takes"
     assert brief("POST", "/api/voices/kokoro:af_heart/preview") and brief("POST", takes)
     assert not brief("GET", "/api/voices/kokoro:af_heart/preview") and not costly("POST", takes)
@@ -179,6 +192,39 @@ def test_settings_say_other_devices_can_reach_the_app_while_lan_mode_is_on(clien
     assert client.get("/api/speech-api").json()["networkMode"] is False
     off = client.post("/api/lan/pairing")  # a pairing code needs LAN mode on
     assert off.status_code == 409 and off.json()["error"]["code"] == "lan_off"
+
+
+def test_turning_lan_off_while_it_starts_leaves_no_listener(
+    services: Services, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service = services.lan
+    monkeypatch.setattr("ltts.lan.network.network_addresses", here)
+    service.trust = NetworkTrust("linux")
+
+    async def scenario() -> None:
+        starting = asyncio.Event()
+        ready = asyncio.Event()
+
+        class StartingListener(FakeListener):
+            running = False
+
+            async def start(self, address: str, port: int) -> None:
+                starting.set()
+                await ready.wait()
+                await super().start(address, port)
+
+        service.listener = StartingListener()  # type: ignore[assignment]
+        enabling = asyncio.create_task(service.enable(None, 8765, trusted=True))
+        await asyncio.wait_for(starting.wait(), 2)
+        disabling = asyncio.create_task(service.disable())
+        await asyncio.sleep(0)
+        assert not disabling.done()
+        ready.set()
+        assert (await enabling).enabled
+        stopped = await disabling
+        assert not stopped.enabled and stopped.pairing is None
+
+    asyncio.run(scenario())
 
 
 def test_the_device_store_holds_twenty_devices_and_knows_what_it_never_paired(

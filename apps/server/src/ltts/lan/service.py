@@ -74,6 +74,7 @@ class LanService:
         self.category: Category | None = None
         self.turned_off: TurnedOff | None = None
         self._watch: asyncio.Task[None] | None = None
+        self._transition = asyncio.Lock()
         self.wall = time.time  # the wall clock, which keeps counting while the computer sleeps
 
     def attach(self, app: Any) -> None:
@@ -122,6 +123,10 @@ class LanService:
     async def enable(self, address: str | None, port: int, trusted: bool = False) -> LanStatus:
         """Listen on ``address``, or on the first ordinary network (never a VPN unless it is chosen), once the
         network is one the person trusts: on Windows its category, elsewhere ``trusted`` (they confirmed it)."""
+        async with self._transition:
+            return await self._enable(address, port, trusted)
+
+    async def _enable(self, address: str | None, port: int, trusted: bool) -> LanStatus:
         choices = network.network_addresses()
         if address is None:
             chosen = next((choice for choice in choices if choice.kind != "vpn"), None)
@@ -142,10 +147,11 @@ class LanService:
         return self.status()
 
     async def disable(self) -> LanStatus:
-        await self._stop_watching()
-        self.turned_off = None
-        await self._turn_off()
-        return self.status()
+        async with self._transition:
+            await self._stop_watching()
+            self.turned_off = None
+            await self._turn_off()
+            return self.status()
 
     async def _turn_off(self) -> None:
         self.codes.cancel()
@@ -181,9 +187,10 @@ class LanService:
             elif self.trust.check == "category" and (checks := checks + 1) % CATEGORY_EVERY == 0:
                 reason, misses = await self._read_category(misses)
             if reason:
-                self.turned_off, self._watch = reason, None
-                log.warning("LAN mode turned itself off: %s", reason)
-                await self._turn_off()
+                async with self._transition:
+                    self.turned_off, self._watch = reason, None
+                    log.warning("LAN mode turned itself off: %s", reason)
+                    await self._turn_off()
                 return
 
     async def _read_category(self, misses: int) -> tuple[TurnedOff | None, int]:

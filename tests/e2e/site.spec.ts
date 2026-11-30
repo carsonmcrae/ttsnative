@@ -144,7 +144,7 @@ test.describe('website @site @cross-browser', () => {
   }) => {
     await page.goto(`${BASE}/`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      'Natural text-to-speech. Private, powerful, and local.',
+      'Read PDFs, ebooks and documents aloud',
     );
     for (const name of ['Install TTSNative', 'Try speech in your browser']) {
       const href = await page.getByRole('link', { name }).getAttribute('href');
@@ -156,8 +156,26 @@ test.describe('website @site @cross-browser', () => {
       `${BASE}/media/social-preview.png`,
     );
     const sitemap = await page.request.get(`${BASE}/sitemap.xml`);
-    expect(await sitemap.text()).toContain(`<loc>${BASE}/</loc>`);
+    const urls = await sitemap.text();
+    expect(urls).toContain(`<loc>${BASE}/</loc>`);
+    expect(urls).not.toContain(`<loc>${BASE}/download/</loc>`);
+    const robots = await page.request.get(`${BASE}/robots.txt`);
+    expect(await robots.text()).toBe(`User-agent: *\nAllow: /\n\nSitemap: ${BASE}/sitemap.xml\n`);
     await page.getByRole('button', { name: 'Copy' }).click();
+  });
+
+  test('the source of the home page describes the app without executing JavaScript', async ({
+    page,
+  }) => {
+    const response = await page.request.get(`${BASE}/`);
+    const html = await response.text();
+    expect(html).toContain('<title>TTSNative | Free offline text-to-speech reader</title>');
+    expect(html).toContain('Read PDFs, ebooks and documents aloud');
+    expect(html).toContain('name="description"');
+    expect(html).toContain('"@type": "WebSite"');
+    expect(html).toContain('"@type": "SoftwareApplication"');
+    expect(html).toContain(`"url": "${BASE}/#install"`);
+    expect(html).not.toContain('%APP_SUMMARY%');
   });
 
   test('the speech demo prefers voices on the device and warns about online ones', async ({
@@ -283,6 +301,7 @@ test.describe('website @site @cross-browser', () => {
     page,
   }) => {
     await page.goto(`${BASE}/download/`);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       'Download TTSNative for Windows',
     );

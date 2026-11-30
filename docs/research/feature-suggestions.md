@@ -116,3 +116,28 @@ Priority: **P1** do first, **P2** next, **P3** later. Effort: **S** days, **M** 
     low-VRAM mode and unloading idle models. Seen in: Kokoro-FastAPI, TTS-WebUI, Speaches, AllTalk.
 
 **If only five:** 1, 18, 4, 8 and 13.
+
+## November 2026 follow-up
+
+The [NaturalReader playback reference](https://help.naturalreaders.com/en/articles/11511510-voice-and-playback-settings-personal-version)
+describes sentence repetition for practice. Its
+[display reference](https://help.naturalreaders.com/en/articles/11585617-display-and-reading-appearance-personal-version)
+offers multiple methods of visual tracking. TTSNative now supports bounded sentence repetition and
+a choice of sentence-and-word, sentence-only or no visual highlighting. Both reuse the local play
+queue and measured timings.
+
+Other findings and their disposition:
+
+- [Voice Dream’s feature list](https://www.voicedream.com/features/list) includes a sleep timer and
+  navigation by bookmark. TTSNative already offers both, including notes and bookmark export.
+- [Read Aloud’s reader mode](https://blog.readaloud.app/2026/10/new-in-read-aloud-reader-mode-and.html)
+  combines a clean reading view with click-to-jump narration. TTSNative already imports web pages and
+  reads them with sentence highlighting. The browser extension and Pocket TTS integration are
+  deferred pending cross-browser distribution and model packaging work.
+- [Speechify’s reader](https://speechify.com/text-reader/) advertises smart skipping and cross-device
+  sync. Existing TTSNative cleanup and skip controls cover common page clutter. Further automatic
+  filtering is deferred so it can be evaluated against source text from complex documents.
+  Cloud sync, summaries, quizzes and generated podcasts are deferred for a separate privacy and
+  local-compute design.
+- NaturalReader also offers highlight colors and configurable pauses. Per-word or per-paragraph
+  timing changes and a color palette are deferred pending accessibility and playback review.

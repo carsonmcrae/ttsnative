@@ -61,13 +61,13 @@ Pairing stores a cookie on the phone that the browser's scripts can't read. The 
 a fingerprint of it.
 
 If a phone that isn't paired (or was removed) opens TTSNative, it's taken to the pairing page, and
-back to where it was afterwards. Ten wrong codes cancel the current code. A phone can try at most
-five codes a minute.
+back to where it was afterwards. Ten wrong attempts cancel the current code. Each address can
+make five attempts per minute while a code is active.
 
 ### When a phone has to pair again
 
-LAN traffic isn't encrypted, so someone else on the Wi-Fi could copy a phone's cookie. To limit what
-a copy is worth:
+Default LAN traffic uses plain HTTP. On HTTP, someone else on the Wi-Fi could copy a phone's
+cookie. These pairing limits apply with both HTTP and HTTPS:
 
 - **The cookie only works from the address the phone paired from.** If the phone's address changes,
   it has to pair again. That can happen after a router restart, or on a phone set to rotate its

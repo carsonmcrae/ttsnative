@@ -157,6 +157,26 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/agent/v1/navigation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Navigation
+     * @description Open a named TTSNative section or settings pane in the local app browser.
+     */
+    post: operations['navigation_api_agent_v1_navigation_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/agent/v1/read-requests': {
     parameters: {
       query?: never;
@@ -1641,7 +1661,8 @@ export type paths = {
     delete?: never;
     options?: never;
     head?: never;
-    patch?: never;
+    /** Patch Dialogue Tags */
+    patch: operations['patch_dialogue_tags_api_preferences_dialogue_patch'];
     trace?: never;
   };
   '/api/pronunciation-preview': {
@@ -2434,6 +2455,16 @@ export type components = {
        * @enum {string}
        */
       status: 'opened' | 'playing' | 'user_action_required' | 'failed';
+    };
+    /** AddDialogueTags */
+    AddDialogueTags: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      action: 'add';
+      /** Tags */
+      tags: string[];
     };
     /** AgentExportRequest */
     AgentExportRequest: {
@@ -3416,6 +3447,37 @@ export type components = {
        */
       tone: 'deeper' | 'lighter';
     };
+    /** NavigationRequest */
+    NavigationRequest: {
+      /**
+       * Section
+       * @enum {string}
+       */
+      section:
+        | 'library'
+        | 'explore'
+        | 'voices'
+        | 'studio'
+        | 'exports'
+        | 'settings'
+        | 'settings-appearance'
+        | 'settings-playback'
+        | 'settings-pronunciation'
+        | 'settings-dialogue'
+        | 'settings-engines'
+        | 'settings-storage'
+        | 'settings-included-books'
+        | 'settings-lan'
+        | 'settings-audiobookshelf'
+        | 'settings-speech-api'
+        | 'settings-privacy'
+        | 'settings-about';
+    };
+    /** NavigationTarget */
+    NavigationTarget: {
+      /** Path */
+      path: string;
+    };
     /** NetworkAddress */
     NetworkAddress: {
       /** Address */
@@ -3880,6 +3942,28 @@ export type components = {
     RecordingCheck: {
       report: components['schemas']['QualityReport'];
       suggested: components['schemas']['Cleanup'] | null;
+    };
+    /** RemoveDialogueTag */
+    RemoveDialogueTag: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      action: 'remove';
+      /** Tag */
+      tag: string;
+    };
+    /** ReplaceDialogueTag */
+    ReplaceDialogueTag: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      action: 'replace';
+      /** Tag */
+      tag: string;
+      /** Tags */
+      tags: string[];
     };
     /** ReviewIn */
     ReviewIn: {
@@ -5027,6 +5111,39 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['JobOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  navigation_api_agent_v1_navigation_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['NavigationRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NavigationTarget'];
         };
       };
       /** @description Validation Error */
@@ -8162,6 +8279,42 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['DialogueTags'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DialogueTags'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  patch_dialogue_tags_api_preferences_dialogue_patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json':
+          | components['schemas']['AddDialogueTags']
+          | components['schemas']['ReplaceDialogueTag']
+          | components['schemas']['RemoveDialogueTag'];
       };
     };
     responses: {

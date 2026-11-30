@@ -31,6 +31,7 @@ import { PlayerBar } from '@/features/player/PlayerBar';
 import { UpdateNotice } from '@/features/updates/UpdateNotice';
 import { UpdatesProvider } from '@/features/updates/UpdatesProvider';
 import { WhatsNew } from '@/features/updates/WhatsNew';
+import { baseVersion } from '@/lib/releaseHistory';
 import { appVersion } from '@/lib/version';
 import { ConnectionBanner } from './ConnectionBanner';
 import { DesktopTitleBar } from './DesktopTitleBar';
@@ -85,7 +86,7 @@ function EngineStatus() {
 
 /** The version this copy runs, leading to About (What's new and the release history). */
 function VersionLink() {
-  const version = appVersion();
+  const version = baseVersion(appVersion());
   return (
     <Link
       to="/settings#about"
@@ -178,7 +179,7 @@ export function AppShell() {
         >
           Skip to content
         </a>
-        {isDesktop() ? <DesktopTitleBar /> : null}
+        <DesktopTitleBar nativeWindow={isDesktop()} />
         <div className="flex min-h-0 flex-1">
           <Sidebar />
           <div className="flex min-w-0 flex-1 flex-col">

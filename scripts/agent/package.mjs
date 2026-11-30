@@ -9,6 +9,7 @@
  */
 import { readFileSync, readdirSync, lstatSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { isBuiltin } from 'node:module';
 import { crc32 } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { parseArgs } from 'node:util';
@@ -23,6 +24,9 @@ export const FILES = [
   'references/commands.md',
   'scripts/ttsnative.mjs',
   'scripts/launch.mjs',
+  'scripts/ttsnative-cli.mjs',
+  'scripts/operations.mjs',
+  'scripts/ttsnative-mcp.mjs',
 ];
 export const SKILL = path.join(repoRoot, 'integrations', 'agent-skills', 'ttsnative-reader');
 const utf8 = new TextDecoder('utf-8', { fatal: true });
@@ -129,10 +133,16 @@ export function readSkill(root) {
     requireThat(!text.includes('\0'), 'Only UTF-8 text belongs in the skill');
     if (file.name.endsWith('.mjs')) {
       requireThat(file.data.length < 20_000, 'Every standalone script must be below 20 KB');
-      requireThat(
-        !/\bfrom\s*['"](?!node:)|\bimport\s*\(\s*['"](?!node:)/.test(text),
-        'Scripts may import only Node standard libraries',
-      );
+      for (const [, name] of text.matchAll(
+        /\b(?:from\s*|import\s*(?:\(\s*)?)['"]([^'"\r\n]+)['"]/g,
+      )) {
+        requireThat(
+          name &&
+            ((name.startsWith('node:') && isBuiltin(name)) ||
+              (/^\.\/[a-z][a-z-]*\.mjs$/.test(name) && FILES.includes('scripts/' + name.slice(2)))),
+          'Scripts may import only Node standard libraries and packaged sibling modules',
+        );
+      }
     }
   }
   const info = metadata(

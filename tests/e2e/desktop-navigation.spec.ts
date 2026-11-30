@@ -5,7 +5,15 @@
  * Scope: Real page history, nested Settings location, and sidebar collapse persistence.
  * Does NOT belong: Windows pointer drag, resizing, or native window commands (desktop tests).
  */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+function historyButtons(page: Page) {
+  const navigation = page.getByRole('navigation', { name: 'Page history' });
+  return {
+    back: navigation.getByRole('button', { name: 'Go back' }),
+    forward: navigation.getByRole('button', { name: 'Go forward' }),
+  };
+}
 
 test('desktop history revisits exact routes and the collapsed sidebar stays navigable', async ({
   page,
@@ -14,9 +22,7 @@ test('desktop history revisits exact routes and the collapsed sidebar stays navi
     Object.defineProperty(window, '__TTSNATIVE_DESKTOP__', { value: true }),
   );
   await page.goto('/library?source=history');
-  const history = page.getByRole('navigation', { name: 'Page history' });
-  const back = history.getByRole('button', { name: 'Go back' });
-  const forward = history.getByRole('button', { name: 'Go forward' });
+  const { back, forward } = historyButtons(page);
   await expect(back).toBeDisabled();
   await expect(forward).toBeDisabled();
 
@@ -41,4 +47,26 @@ test('desktop history revisits exact routes and the collapsed sidebar stays navi
     'aria-current',
     'page',
   );
+});
+
+test('local browser history keeps the exact page and the Library heading fits a narrow window', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto('/library?view=recent');
+  const description = page.getByText(
+    'Documents stay on this computer. Pick up exactly where you left off.',
+  );
+  expect((await description.boundingBox())?.height).toBeLessThan(75);
+
+  const sidebar = page.getByRole('navigation', { name: 'Main' }).first();
+  const { back, forward } = historyButtons(page);
+  await expect(back).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Close window' })).toHaveCount(0);
+  await sidebar.getByRole('link', { name: 'Settings' }).click();
+  await expect(back).toBeEnabled();
+  await back.click();
+  await expect(page).toHaveURL(/\/library\?view=recent$/);
+  await forward.click();
+  await expect(page).toHaveURL(/\/settings$/);
 });

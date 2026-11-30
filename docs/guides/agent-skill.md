@@ -131,3 +131,5 @@ Example requests:
 - “Read this Word document using a British voice.”
 - “Turn this Markdown file into an MP3 in my chosen output folder.”
 - “Export this EPUB as an M4B with its chapters, if ffmpeg is already available.”
+
+For the broader app operation catalog and MCP client setup, see [Local automation with TTSNative](agent-automation.md).

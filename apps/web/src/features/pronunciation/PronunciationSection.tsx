@@ -24,6 +24,7 @@ import { Button, IconButton } from '@/components/ui/Button';
 import { Banner, Badge, Skeleton } from '@/components/ui/Feedback';
 import { Checkbox, Field, Select } from '@/components/ui/Field';
 import { Section } from '@/components/ui/Layout';
+import { SearchableRuleList } from '@/components/ui/SearchableRuleList';
 import { usePlayer } from '@/features/player/PlayerProvider';
 import { scopeLabel } from './pronunciationRules';
 import { RespellingFields } from './RespellingFields';
@@ -125,7 +126,7 @@ function RuleRow({
   const remove = useDeletePronunciation();
   return (
     <li className="flex items-center gap-3 border-b border-line py-2 text-sm last:border-b-0">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 wrap-break-word">
         <span className="font-medium">{rule.word}</span>
         <span className="text-muted"> → </span>
         <span>{rule.sayAs}</span>
@@ -194,23 +195,22 @@ export function PronunciationSection() {
         </p>
         {rules.isPending ? <Skeleton className="h-16" /> : null}
         {rules.isError ? <Banner tone="error">{describeError(rules.error)}</Banner> : null}
-        {rules.data && rules.data.length > 0 ? (
-          <ul aria-label="Pronunciations" className="flex flex-col">
-            {rules.data.map((rule) => (
+        {rules.data ? (
+          <SearchableRuleList
+            title="Saved pronunciations"
+            searchLabel="Search pronunciations"
+            items={rules.data}
+            searchText={(rule) => [rule.word, rule.sayAs, scopeLabel(rule)].join(' ')}
+            empty="No words yet. Character names, made-up places and borrowed words are the usual candidates."
+            renderRow={(rule) => (
               <RuleRow
                 key={rule.id}
                 rule={rule}
                 onHear={() => void preview.hear('respelling', rule.sayAs)}
                 onEdit={() => setDraft(editing(rule))}
               />
-            ))}
-          </ul>
-        ) : null}
-        {rules.data?.length === 0 ? (
-          <p className="text-[13px] text-muted">
-            No words yet. Character names, made-up places and borrowed words are the usual
-            candidates.
-          </p>
+            )}
+          />
         ) : null}
       </div>
     </Section>

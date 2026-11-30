@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Integrate window controls and page history into the installed app's title bar.
- * Scope: Local WebView navigation, the current page label, and controls for this native window.
- * Does NOT belong: Browser or phone navigation, routing definitions, or document playback.
+ * Purpose: Show in-app history and the current route across desktop and browser.
+ * Scope: Browser and WebView navigation, plus window controls for the installed Windows app.
+ * Does NOT belong: Routing definitions or document playback.
  */
 import { ArrowLeft, ArrowRight, Minus, Square, X } from 'lucide-react';
-import { useSyncExternalStore } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useState, useSyncExternalStore } from 'react';
+import { useLocation, useNavigate, useNavigationType } from 'react-router';
 import { desktop } from '@/lib/desktop';
 
 const PAGE_NAMES: Readonly<Record<string, string>> = {
@@ -37,19 +37,34 @@ function canGoForward(): boolean {
   return window.navigation?.canGoForward ?? false;
 }
 
-const CONTROL =
-  'grid h-9 w-11 place-items-center text-muted outline-offset-[-3px] hover:bg-surface-2 hover:text-text disabled:opacity-35 disabled:hover:bg-transparent';
-const CAPTION_CONTROL = `${CONTROL} h-full`;
+/** Older browsers use the consecutive indexes React Router writes into the history state. */
+function useHistoryButtons() {
+  const { key } = useLocation();
+  const action = useNavigationType();
+  const index: unknown = window.history.state?.idx;
+  const current = typeof index === 'number' ? index : 0;
+  const [seen, setSeen] = useState({ key, end: current });
+  const end = action === 'PUSH' && key !== seen.key ? current : Math.max(current, seen.end);
+  if (key !== seen.key) setSeen({ key, end });
 
-export function DesktopTitleBar() {
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
   const back = useSyncExternalStore(listenToHistory, canGoBack);
   const forward = useSyncExternalStore(listenToHistory, canGoForward);
+  return window.navigation ? { back, forward } : { back: current > 0, forward: current < end };
+}
+
+const CONTROL =
+  'grid h-9 w-11 place-items-center text-muted outline-offset-[-3px] hover:bg-surface-2 hover:text-text disabled:opacity-35 disabled:hover:bg-transparent';
+const CAPTION_CONTROL = CONTROL + ' h-full';
+
+export function DesktopTitleBar({ nativeWindow = true }: Readonly<{ nativeWindow?: boolean }>) {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const { back, forward } = useHistoryButtons();
+  const dragRegion = nativeWindow ? true : undefined;
   const heading = PAGE_NAMES[pathname.slice(1).split('/', 1).join('')] ?? 'TTSNative';
   return (
     <header className="grid h-10 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b border-line bg-surface select-none">
-      <div className="flex h-full min-w-0 items-center" data-tauri-drag-region>
+      <div className="flex h-full min-w-0 items-center" data-tauri-drag-region={dragRegion}>
         <nav aria-label="Page history" className="flex px-1">
           <button
             type="button"
@@ -74,40 +89,42 @@ export function DesktopTitleBar() {
         </nav>
       </div>
       <div
-        data-tauri-drag-region
+        data-tauri-drag-region={dragRegion}
         className="grid h-full place-items-center truncate px-2 text-xs font-semibold text-text"
       >
         {heading}
       </div>
-      <div data-tauri-drag-region className="flex h-full min-w-0 items-stretch justify-end">
-        <button
-          type="button"
-          className={CAPTION_CONTROL}
-          aria-label="Minimize window"
-          title="Minimize"
-          onClick={() => void desktop.windowAction('minimize')}
-        >
-          <Minus size={14} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className={CAPTION_CONTROL}
-          aria-label="Maximize or restore window"
-          title="Maximize or restore"
-          onClick={() => void desktop.windowAction('toggleMaximize')}
-        >
-          <Square size={12} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className={`${CAPTION_CONTROL} hover:bg-red-700 hover:text-white`}
-          aria-label="Close window"
-          title="Close"
-          onClick={() => void desktop.windowAction('close')}
-        >
-          <X size={16} aria-hidden="true" />
-        </button>
-      </div>
+      {nativeWindow ? (
+        <div data-tauri-drag-region className="flex h-full min-w-0 items-stretch justify-end">
+          <button
+            type="button"
+            className={CAPTION_CONTROL}
+            aria-label="Minimize window"
+            title="Minimize"
+            onClick={() => void desktop.windowAction('minimize')}
+          >
+            <Minus size={14} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className={CAPTION_CONTROL}
+            aria-label="Maximize or restore window"
+            title="Maximize or restore"
+            onClick={() => void desktop.windowAction('toggleMaximize')}
+          >
+            <Square size={12} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className={CAPTION_CONTROL + ' hover:bg-red-700 hover:text-white'}
+            aria-label="Close window"
+            title="Close"
+            onClick={() => void desktop.windowAction('close')}
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
     </header>
   );
 }

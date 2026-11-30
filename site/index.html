@@ -15,21 +15,16 @@
       content="default-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
     />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <title>TTSNative: natural text-to-speech, private and local</title>
-    <meta
-      name="description"
-      content="TTSNative reads PDFs, e-books and documents aloud with natural voices, entirely on your own computer. Free and open source, with sentence-by-sentence highlighting, audio export and optional consent-based voice cloning."
-    />
+    <title>TTSNative | Free offline text-to-speech reader</title>
+    <meta name="description" content="%APP_SUMMARY%" />
     <link rel="canonical" href="%BASE_URL%/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="TTSNative" />
-    <meta property="og:title" content="TTSNative: natural text-to-speech, private and local" />
-    <meta
-      property="og:description"
-      content="Any document, read aloud with natural voices, on your own computer. Free and open source."
-    />
+    <meta property="og:title" content="TTSNative | Free offline text-to-speech reader" />
+    <meta property="og:description" content="%APP_SUMMARY%" />
     <meta property="og:url" content="%BASE_URL%/" />
     <!-- head:shared -->
+    <!-- discovery:home -->
     <script src="demo.js" defer></script>
   </head>
   <body>
@@ -80,11 +75,11 @@
       <section class="hero wrap" aria-labelledby="hero-title">
         <div>
           <p class="eyebrow">Free and open source · Runs on your computer</p>
-          <h1 id="hero-title">Natural text-to-speech. Private, powerful, and local.</h1>
+          <h1 id="hero-title">Read PDFs, ebooks and documents aloud</h1>
           <p class="lead">
-            TTSNative reads your PDFs, e-books and documents aloud with natural voices, highlighting
-            each sentence as it speaks. Speech is generated on your own computer: no accounts, no
-            subscriptions, no telemetry and no cloud inference.
+            TTSNative is a free, open-source text-to-speech reader. Listen to PDFs, EPUBs, Word
+            documents, Markdown and plain text with natural voices and sentence highlighting. The
+            app generates speech on your computer and works offline after setup.
           </p>
           <div class="actions">
             <!-- if:download -->
@@ -120,14 +115,15 @@
 
       <section id="features" class="band" aria-labelledby="features-title">
         <div class="wrap">
-          <h2 id="features-title">Everything you need to listen to a document</h2>
+          <h2 id="features-title">What you can do with TTSNative</h2>
           <ul class="cards">
             <li>
-              <h3>Any document, read aloud</h3>
+              <h3>Read PDFs, EPUBs, Word and text files</h3>
               <p>
                 PDF, Word (DOCX), EPUB, Markdown, plain text or pasted text. Chapters come from the
                 document's own structure<!-- if:released-2.1.0 -->, and you can fix one that starts
-                in the wrong place<!-- /if:released-2.1.0 -->.
+                in the wrong place<!-- /if:released-2.1.0 -->.<!-- if:released-2.4.0 -->
+                Add several files at once and see which ones need attention.<!-- /if:released-2.4.0 -->
               </p>
             </li>
             <li>
@@ -141,11 +137,13 @@
               <h3>Read along</h3>
               <p>
                 The sentence being spoken is highlighted and kept in view. Click any sentence to
-                start there; your place is saved for next time.
+                start there. TTSNative saves your place.<!-- if:released-2.4.0 -->
+                With sentence and word highlighting selected, the reader underlines the current word
+                when English Kokoro timings are available.<!-- /if:released-2.4.0 -->
               </p>
             </li>
             <li>
-              <h3>Starts in about a second</h3>
+              <h3>Start listening as it reads</h3>
               <p>
                 Sentences are generated just ahead of you and cached, so even a whole book never has
                 to be rendered up front.
@@ -153,18 +151,22 @@
             </li>
             <!-- if:released-2.1.0 -->
             <li>
-              <h3>Books included, library organised</h3>
+              <h3>Explore books and organize your library</h3>
               <p>
-                25 public-domain classics ship inside the app, six with a curated multi-voice cast.
-                Sort your own documents into folders and collections, with favorites, genres and
-                tags.
+                Explore 25 public-domain classics, six with a curated multi-voice cast. Sort your
+                own documents into folders and collections, with favorites, genres and tags.
+                <!-- if:released-2.4.0 -->
+                On Windows you can enable the book catalog in Settings and download the books you
+                want.
+                <!-- /if:released-2.4.0 -->
               </p>
             </li>
             <li>
               <h3>Study aids</h3>
               <p>
                 Search inside a document, bookmarks with notes, a pronunciation dictionary for
-                names, a sleep timer, and adjustable text size and spacing.
+                names, a sleep timer, and adjustable text size and spacing.<!-- if:released-2.4.0 -->
+                Repeat each sentence up to five times for practice.<!-- /if:released-2.4.0 -->
               </p>
             </li>
             <!-- /if:released-2.1.0 -->
@@ -190,26 +192,46 @@
             </li>
             <!-- /if:released-2.2.0 -->
             <li>
-              <h3>Audio export</h3>
+              <h3>Export audio and audiobooks</h3>
               <p>
-                MP3 or WAV, the whole document or chosen chapters, one file or one per chapter with
-                a playlist<!-- if:released-2.1.0 -->, and optional sentence-timed subtitles<!-- /if:released-2.1.0 -->.
+                Save a whole document or selected chapters as MP3 or WAV. Export a single file or
+                one file per chapter with a playlist<!-- if:released-2.1.0 -->, and optionally add
+                sentence-timed subtitles. When FFmpeg is installed, you can also export an M4B
+                audiobook with chapters<!-- /if:released-2.1.0 -->.<!-- if:released-2.4.0 -->
+                Queue up to five separate MP3 or M4B audiobook exports at a time from the library.<!-- /if:released-2.4.0 -->
               </p>
             </li>
+            <!-- if:released-2.4.0 -->
+            <li>
+              <h3>Read scanned PDFs</h3>
+              <p>
+                Install optional Tesseract OCR on your computer to recognize text in scanned PDFs.
+                There you can preview a page range, correct the text and save it to your library.
+              </p>
+            </li>
+            <li>
+              <h3>Review character voices</h3>
+              <p>
+                Review the reader's suggested speakers, correct individual quotes and teach it new
+                dialogue tags.
+              </p>
+            </li>
+            <!-- /if:released-2.4.0 -->
             <li>
               <h3>Voice Studio (optional)</h3>
               <p>
                 Create a narration voice from your own recording, with explicit consent, quality
                 checks as you record<!-- if:released-2.1.0 -->
-                and noise cleanup<!-- /if:released-2.1.0 -->, and a test before you keep it. Uses
-                the optional Chatterbox engine.
+                and noise cleanup<!-- /if:released-2.1.0 -->, and a test before you keep it.
+                Chatterbox provides optional voice cloning.<!-- if:released-2.3.0 -->
+                Voice Studio can also make a matched reading voice without downloading Chatterbox.<!-- /if:released-2.3.0 -->
               </p>
             </li>
             <li>
               <h3>Works offline</h3>
               <p>
-                After the first setup downloads the voices, TTSNative needs no internet connection.
-                It listens only on your computer by default.
+                Read your documents and export audio offline once your voices are installed. The
+                Windows app includes the default Kokoro voices.
               </p>
             </li>
             <!-- if:released-2.3.0 -->
@@ -217,8 +239,9 @@
               <h3>A free skill for local assistants</h3>
               <p>
                 Ask an assistant on your computer to open a document, request narration or export an
-                audiobook through TTSNative. Your documents stay local. Needs an agent with local
-                execution and Node.js; a browser may ask you to press Play.
+                audiobook through TTSNative. It uses agent protocol 1. You need an assistant that
+                runs commands locally, plus Node.js 22.22 or newer. A browser may ask you to press
+                Play.
                 <a
                   href="https://github.com/carsonmcrae/ttsnative/tree/main/integrations/agent-skills/ttsnative-reader"
                   >Get the open-source skill</a
@@ -467,12 +490,11 @@ Open a document, press Play, and follow along as each sentence is read to you.</
           <div>
             <h2 id="privacy-title">Private by design</h2>
             <p>
-              The app runs a small server on your own computer that only listens to your own
-              computer. Your documents, recordings and generated audio stay in its folder. It has no
-              accounts, analytics or telemetry<!-- if:released-2.1.0 -->
+              Speech generation runs on your computer. The app stores documents, recordings and
+              generated audio locally, and accepts connections only from your computer by default.
+              There are no accounts, analytics or telemetry<!-- if:released-2.1.0 -->
               (including ONNX Runtime's, which TTSNative switches off)<!-- /if:released-2.1.0 -->.
-              Besides installing its runtime (uv, Python and locked packages), the only downloads
-              are the voice models, from pinned addresses and checked against fixed SHA-256
+              When the app downloads voice models, it checks them against published SHA-256
               checksums.
             </p>
             <p>
@@ -507,8 +529,8 @@ Open a document, press Play, and follow along as each sentence is read to you.</
             rights or other software needed.
           </li>
           <li>
-            <strong>Works offline</strong>: the default voice comes with the app, and documents and
-            voices never leave your computer.
+            <strong>Works offline</strong>: the default voice comes with the app, and running it
+            does not require uploading your documents.
           </li>
           <li>
             <strong>For Windows 11</strong> (64-bit) with its built-in WebView2; about 1.5 GB of
@@ -547,7 +569,8 @@ Open a document, press Play, and follow along as each sentence is read to you.</
           </li>
           <li>
             <strong>Open TTSNative</strong> from the Start menu or the desktop shortcut. The first
-            start can take a minute while Windows checks the new files.
+            start can take a minute while Windows checks the new files.<!-- if:released-2.4.0 -->
+            You can open supported files directly from Windows File Explorer.<!-- /if:released-2.4.0 -->
           </li>
           <li>
             <strong>Updates</strong>: TTSNative lets you know when a new version is out and installs
@@ -575,9 +598,9 @@ Open a document, press Play, and follow along as each sentence is read to you.</
         </h2>
         <!-- if:download -->
         <p>
-          For developers, and on macOS and Linux, where there's no installer yet. You need
+          On <strong>macOS or Linux</strong>, run TTSNative from source with
           <strong>Node.js 22.22 or newer</strong> and <strong>Git</strong>. The first run installs
-          everything else inside the project folder.
+          the remaining dependencies inside the project folder.
         </p>
         <!-- /if:download -->
         <!-- if:no-download -->
@@ -757,8 +780,9 @@ npm run dev</code></pre>
         <details>
           <summary>Does it need the internet?</summary>
           <p>
-            Only for the first setup and to install the optional voice-cloning engine. After that it
-            works offline.
+            You can read and export audio offline once your voices are installed. Internet access is
+            used for setup, updates and optional voice downloads<!-- if:released-2.4.0 -->, and for
+            downloading Explore books on Windows<!-- /if:released-2.4.0 -->.
           </p>
         </details>
         <details>
@@ -782,8 +806,8 @@ npm run dev</code></pre>
         <details>
           <summary>Can I use it on my phone?</summary>
           <p>
-            The app runs on a computer. You can then open it from a phone on the same network; see
-            the
+            Enable access from other devices in TTSNative and pair your phone on the same private
+            network. The app runs on the computer and your phone opens it in a browser. See the
             <a href="https://github.com/carsonmcrae/ttsnative/wiki/Other-Devices"
               >guide to other devices</a
             >.
@@ -792,10 +816,10 @@ npm run dev</code></pre>
         <details>
           <summary>What about scanned PDFs?</summary>
           <p>
-            Image-only PDFs are detected and reported.
+            TTSNative reads PDFs with selectable text and reports when a PDF contains only images.
             <!-- if:released-2.4.0 -->
-            Install optional Tesseract OCR on your computer to read up to 20 scanned pages per
-            upload.
+            For scanned pages, install optional Tesseract OCR on the computer running TTSNative. You
+            can review and correct up to 20 pages at a time before importing the text.
             <!-- /if:released-2.4.0 -->
           </p>
         </details>

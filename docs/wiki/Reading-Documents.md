@@ -265,6 +265,13 @@ of the section being read. While a timer runs, the button shows the minutes left
 section"). Playback always stops between sentences, ready to carry on from the next one; **Off**
 cancels the timer.
 
+## Sentence repetition
+
+For close listening or language practice, choose **Settings → Playback → Play each sentence**.
+Select one, two, three or five plays before narration moves to the next sentence. The choice applies
+in the current window. An expired sleep timer takes priority, and exported audio uses one play per
+sentence.
+
 ## Background music and the audio mixer
 
 The sliders button in the player bar opens the audio mixer: the narration's volume and, beneath it,
@@ -278,7 +285,9 @@ large), **Line spacing** (Compact, Normal, Relaxed), **Typeface** (Serif or Sans
 and word spacing** (Normal or Wider, which many readers with dyslexia find easier), with a preview.
 **Contrast → High** darkens text and lines and outlines the sentence being read; it also turns on by
 itself when your system asks for more contrast. In Windows high-contrast themes the app uses your
-theme's colours, and the sentence being read keeps a visible highlight.
+theme's colours. **Playback highlighting** lets you choose sentence and individual-word tracking,
+sentence highlighting alone, or turn visual highlighting off. Word tracking uses measured timings
+where the voice provides them.
 
 ## Resume
 

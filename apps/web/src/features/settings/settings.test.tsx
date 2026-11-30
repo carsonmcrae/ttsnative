@@ -7,7 +7,7 @@
  *   network-exposure warning, version details and copying diagnostics (success and failure).
  * Does NOT belong: The theme switch and diagnostics text (src/test/screens.test.tsx).
  */
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SystemInfo } from '@/api/types';
@@ -73,11 +73,15 @@ describe('Reading text', () => {
     expect(preview.style.getPropertyValue('--reader-leading')).toBe('2.05');
     expect(preview.style.getPropertyValue('--reader-tracking')).toBe('0.06em');
     expect(preview.style.getPropertyValue('--reader-word-spacing')).toBe('0.16em');
+    const highlighting = screen.getByLabelText('Playback highlighting');
+    await user.selectOptions(highlighting, 'off');
+    fireEvent.change(highlighting, { target: { value: 'invalid' } });
     expect(JSON.parse(localStorage.getItem('ltts.readingText') ?? '{}')).toEqual({
       size: 'large',
       spacing: 'relaxed',
       typeface: 'sans',
       letters: 'wide',
+      highlight: 'off',
     });
   });
 
@@ -119,6 +123,7 @@ describe('Reading text', () => {
       spacing: 'compact',
       typeface: 'serif',
       letters: 'normal',
+      highlight: 'words',
     });
     localStorage.setItem('ltts.readingText', '{not json');
     expect(readReadingText()).toEqual(DEFAULT_READING_TEXT);
@@ -424,4 +429,17 @@ describe('System sections', () => {
       within(about).queryByRole('button', { name: 'Copy diagnostics' }),
     ).not.toBeInTheDocument();
   });
+});
+
+it('sets the window’s sentence repetitions and clears them from playback defaults', async () => {
+  api({ 'PUT /api/preferences': preferences });
+  const { user } = renderSettings('/settings#playback');
+  const repeat = await screen.findByLabelText('Play each sentence');
+  expect(repeat).toHaveValue('1');
+  await user.selectOptions(repeat, '3');
+  fireEvent.change(repeat, { target: { value: '6' } });
+  expect(repeat).toHaveValue('3');
+  await user.click(screen.getByRole('button', { name: 'Restore playback defaults' }));
+  expect(await screen.findByText('Playback defaults restored.')).toBeInTheDocument();
+  expect(repeat).toHaveValue('1');
 });

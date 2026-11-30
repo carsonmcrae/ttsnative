@@ -19,21 +19,27 @@ docs: changed
   when it is served over trusted HTTPS.
 - Download included books when you want them on Windows. Enable them in Settings, then remove
   downloaded originals when you need the space.
-- Navigate to the previous or next page from the Windows title bar and collapse the sidebar.
+- Go back or forward from the toolbar in the Windows app and browser, and collapse the sidebar.
+- Choose how many times each sentence plays and whether to highlight the sentence, individual words, or neither.
 
 ## Improved
 
 - Choose the Microsoft Store or the direct Windows installer on the download page, with source setup instructions for macOS and Linux.
 - Open one Settings category at a time and restore default appearance and playback preferences.
 - Read release notes, release history, and book credits in wider dialogs.
+- Search and page through your saved pronunciation rules and dialogue tags.
+- Browse your library, update reading settings, and manage exports from a compatible local assistant.
 
 ## Fixed
 
+- Settings and the sidebar show the release number without the development build suffix.
+- The Windows app keeps a single title bar after upgrades, and the Library header fits narrower windows.
 - Characters keep their assigned voices with present-tense dialogue tags such as “murmurs,” “replies,” and “demands,” including tags after closing punctuation.
 
 ## Security & reliability
 
 - The Windows app can reject malformed navigation addresses without closing unexpectedly.
+- Pairing limits what phones can access, and turning off phone access also stops a connection that is still starting.
 
 ## Technical
 
@@ -41,3 +47,5 @@ docs: changed
 - Recognize more English dialogue tags without changing stored sentence indexes.
 - Render bounded PDF images with PDFium and use an optional local Tesseract executable for recognition.
 - Keep document batches on the existing upload endpoint and stop unsent files at the paired-device work limit.
+- Add a loopback-only API operation catalog, a CLI dispatcher and a stdio MCP server that share the app's validation.
+- Update individual dialogue tags atomically across windows and paired devices.
