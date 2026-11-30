@@ -14,6 +14,7 @@ on:
     paths:
       [
         'site/**',
+        'apps/desktop/store/identity.json',
         'docs/media/**',
         'docs/images/**',
         'scripts/site/**',

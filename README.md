@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://ttsnative.com/"><strong>Website</strong></a> ·
-  <a href="https://ttsnative.com/download/"><strong>Download for Windows</strong></a> ·
+  <a href="https://ttsnative.com/#download"><strong>Get TTSNative for Windows</strong></a> ·
   <a href="#quick-start"><strong>Install from source</strong></a> ·
   <a href="https://github.com/carsonmcrae/ttsnative/wiki"><strong>User guide</strong></a> ·
   <a href="https://github.com/carsonmcrae/ttsnative/releases/latest"><strong>Latest release</strong></a> ·
@@ -33,7 +33,7 @@ a narration voice from a recording of yourself, with your consent built in.
 TTSNative is free and open source (MIT). It was called **Local TTS** until version 2.0.
 
 **Which version has what.** The badge above names the newest published release, which you can
-[download for Windows 11](https://ttsnative.com/download/). The Windows installer first came with
+[download for Windows 11](https://ttsnative.com/#download). The Windows installer first came with
 [2.1.0](docs/releases/2.1.0.md) and sound effects with [2.2.0](docs/releases/2.2.0.md). This page
 describes the code on `main`, which a source install runs, so it can be ahead of the newest release.
 Each version's [release notes](docs/releases/) say exactly what it has.
@@ -100,11 +100,10 @@ Each version's [release notes](docs/releases/) say exactly what it has.
 
 ## Quick start
 
-**Windows 11:** download the installer from **[ttsnative.com/download](https://ttsnative.com/download/)**,
-which always points at the newest release: no developer tools needed, the default voice is included,
-updates arrive in the app, and your data stays in your user folder. The installer isn't code-signed
-yet, so Windows SmartScreen warns before it runs; updates are checked against the project's own update
-signature. See the [Windows app guide](docs/wiki/Windows-App.md).
+**Windows 11 (x64):** [get the app from the Microsoft Store or download the direct installer](https://ttsnative.com/#download).
+Both include the default voices for offline reading and your data stays in your user folder. The Store
+updates its copy. The direct installer can trigger a Windows SmartScreen warning, and updates are
+verified by the app. See the [Windows app guide](docs/wiki/Windows-App.md).
 
 **From source** (Windows, macOS, Linux, and for development): you need **Node.js 22.22 or newer** and Git. That's all — the first run installs everything else inside
 this folder.
@@ -150,7 +149,7 @@ Limits (configurable): 25 MB per file, 2 million characters, 2,000 PDF pages.
 
 | Platform                | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows 11, Windows app | [Published](https://ttsnative.com/download/) since 2.1.0. Every change to it is built and tested by CI on GitHub's Windows Server 2025 runners: an installer smoke test (silent install, real speech, an MP3 export, every page), data kept across a close and a crash, and the update path (a bad signature or broken download refused, a verified update installed). The interactive installer and SmartScreen prompt are checked by hand before each major or minor release ([details](docs/guides/windows-app-testing.md)). |
+| Windows 11, Windows app | [Published](https://ttsnative.com/#download) since 2.1.0. Every change to it is built and tested by CI on GitHub's Windows Server 2025 runners: an installer smoke test (silent install, real speech, an MP3 export, every page), data kept across a close and a crash, and the update path (a bad signature or broken download refused, a verified update installed). The interactive installer and SmartScreen prompt are checked by hand before each major or minor release ([details](docs/guides/windows-app-testing.md)). |
 | Windows, macOS, Linux   | From source. Server unit and API tests run in CI on Ubuntu 24.04, Windows Server 2025 and macOS 15; web tests and the Playwright journeys on Ubuntu. The full app was not manually tested on macOS or Linux.                                                                                                                                                                                                                                                                                                                    |
 | Chrome / Edge, Firefox  | ✅ End-to-end tested                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Safari                  | Tested with Playwright's WebKit build; not verified on real Apple hardware                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
