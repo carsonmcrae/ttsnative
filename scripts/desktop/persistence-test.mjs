@@ -5,7 +5,7 @@
  * Purpose: Prove the Windows app keeps everything a person did across a close, a crash and a reopen.
  * Scope: Uploads PDF, Word and EPUB files; saves a reading position and voice, a bookmark with a note, a
  *   pronunciation rule, preferences, an MP3 export and the window's display settings; files a document in
- *   a folder and a collection with its type, genres and tags; opens an included book offline, applies its
+ *   a folder and a collection with its type, genres and tags; enables included books, opens one offline, applies its
  *   reading preset, chooses a character's voice over it, and hides another book. Closes normally, reopens
  *   and compares everything; ends it abruptly (crash or power cut), reopens and compares again. After
  *   each close or crash, no process of the app (server, WebView2, an engine's worker) may be left. Reads
@@ -14,16 +14,17 @@
  * Does NOT belong: The installer checks or updating (smoke-test.mjs, update-test.mjs).
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { constants, copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { repoRoot } from '../lib/paths.mjs';
-import { describe, leftoverProcesses, powershell } from './processes.mjs';
+import { DATA_DIR, describe, leftoverProcesses, powershell } from './processes.mjs';
 import { appPage, launchForDebugging } from './webview-debugging.mjs';
 
 const exe = path.join(process.env.LOCALAPPDATA ?? '', 'TTSNative', 'TTSNative.exe');
 const DEBUG_PORT = 9334;
 const HEADERS = { 'x-ltts-client': 'persistence-test' };
+const CAROL = 'a-christmas-carol';
 const STORAGE = {
   'ltts.theme': 'dark',
   'ltts.librarySort': 'title',
@@ -76,6 +77,34 @@ async function presetState(origin, id) {
   };
 }
 
+/** Enable the packaged catalog and use its real download cache for the offline fixture.
+ * @param {string} origin @param {boolean} freshInstall
+ */
+async function prepareIncludedBooks(origin, freshInstall) {
+  const settings = `${origin}/api/library/works/settings`;
+  if (freshInstall) {
+    const { enabled, bundled } = await api(settings);
+    check(
+      enabled === false && bundled === false,
+      'the installed app starts with included books off and on demand',
+    );
+  }
+  await api(settings, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ enabled: true }),
+  });
+
+  const file = `${CAROL}.epub`;
+  const cache = path.join(DATA_DIR, 'data', 'included-books');
+  const target = path.join(cache, file);
+  mkdirSync(cache, { recursive: true });
+  if (!existsSync(target)) {
+    const source = path.join(repoRoot, 'apps', 'server', 'src', 'ltts', 'library', 'works', file);
+    copyFileSync(source, target, constants.COPYFILE_EXCL);
+  }
+}
+
 /** The folder or collection of that name, created the first time (test documents stay between runs). */
 async function named(/** @type {string} */ url, /** @type {string} */ name) {
   const existing = /** @type {{ id: string, name: string }[]} */ (await api(url));
@@ -123,6 +152,7 @@ async function snapshot(origin) {
       collections: await api(`${origin}/api/library/collections`),
       tags: await api(`${origin}/api/library/tags`),
       works: works.map(({ workId, documentId, hidden }) => ({ workId, documentId, hidden })),
+      includedBooks: await api(`${origin}/api/library/works/settings`),
     },
     pronunciations: await api(`${origin}/api/pronunciations`),
     preferences: await api(`${origin}/api/preferences`),
@@ -218,8 +248,11 @@ async function main() {
   // applied (voices, speaker lines, sound effects placed in the Sounds panel, the music choice
   // recorded), and the person's own choice of voice for one character over the preset's; another
   // book hidden.
-  const carol = await api(`${origin}/api/library/works/a-christmas-carol/open`, { method: 'POST' });
-  check(carol.bundledWorkId === 'a-christmas-carol', 'an included book opened from the catalog');
+  await prepareIncludedBooks(origin, Boolean(installer));
+  const carol = await api(`${origin}/api/library/works/${CAROL}/open?refreshDownload=true`, {
+    method: 'POST',
+  });
+  check(carol.bundledWorkId === CAROL, 'an included book opened from its offline cache');
   const experience = await api(`${origin}/api/documents/${carol.id}/preset/apply`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -258,7 +291,7 @@ async function main() {
     const after = await snapshot(origin);
     check(
       JSON.stringify(after) === JSON.stringify(before),
-      `after a ${how}: documents, reading positions, bookmarks and notes, sound effects, pronunciations, preferences and exports are all still there`,
+      `after a ${how}: documents, reading positions, bookmarks and notes, sound effects, pronunciations, preferences, included books and exports are all still there`,
     );
     const again = (await (await fetch(`${origin}/api/exports/${job.id}/download`)).arrayBuffer())
       .byteLength;
