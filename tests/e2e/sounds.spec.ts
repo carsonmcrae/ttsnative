@@ -10,12 +10,17 @@
  *   A browser without Web Audio (Playwright's WebKit on Windows) must say so and turn effects off.
  * Does NOT belong: Detection rules or the panel's every state (unit tests).
  */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { pasteText, play, seriousViolations, waitForActiveSegment } from './helpers';
 
 const STORY =
   'The ancient door slowly creaked open. A cold wind swept through the corridor. Nobody spoke. ' +
   'Somewhere beyond the castle walls, thunder rumbled. She waited.';
+
+async function analyseChapter(panel: Locator) {
+  await panel.getByRole('button', { name: 'Analyse this chapter' }).click();
+  await expect(panel.getByRole('status')).toContainText('1 new suggestion');
+}
 
 test.describe('sound effects', () => {
   test('suggests, plays beside the narration and is kept for next time @cross-browser', async ({
@@ -26,10 +31,8 @@ test.describe('sound effects', () => {
     const panel = page.getByRole('tabpanel');
     const toggle = panel.getByRole('switch', { name: 'Sound effects' });
     await expect(toggle).not.toBeChecked();
-    await panel.getByRole('button', { name: 'Analyse this chapter' }).click();
-    await expect(panel.getByRole('status')).toContainText('1 new suggestion');
+    await analyseChapter(panel);
     await expect(panel.getByText('A creaking door')).toBeVisible();
-    expect(await seriousViolations(page)).toEqual([]);
     await panel
       .getByRole('button', {
         name: 'Accept the suggestion for “The ancient door slowly creaked open.”',
@@ -58,6 +61,17 @@ test.describe('sound effects', () => {
     await expect(page.getByRole('switch', { name: 'Sound effects' })).not.toBeChecked();
   });
 
+  test('the suggestions panel passes accessibility checks @cross-browser', async ({ page }) => {
+    await pasteText(page, STORY, 'Sound suggestions accessibility');
+    await page.getByRole('tab', { name: 'Sounds' }).click();
+    const panel = page.getByRole('tabpanel');
+    await analyseChapter(panel);
+    await expect(panel.getByText('A creaking door')).toBeVisible();
+    // Firefox 159 can crash if Playwright reads ARIA labels after axe runs on the same page.
+    // https://github.com/microsoft/playwright/issues/44135
+    expect(await seriousViolations(page)).toEqual([]);
+  });
+
   test('is reached through the Contents dialog on a phone @mobile', async ({ page }) => {
     await pasteText(page, STORY, 'Sounds on a phone');
     await page.getByRole('button', { name: 'Contents' }).click();
@@ -65,8 +79,7 @@ test.describe('sound effects', () => {
     await dialog.getByRole('tab', { name: 'Sounds' }).click();
     const panel = dialog.getByRole('tabpanel');
     await expect(panel.getByRole('switch', { name: 'Sound effects' })).not.toBeChecked();
-    await panel.getByRole('button', { name: 'Analyse this chapter' }).click();
-    await expect(panel.getByRole('status')).toContainText('1 new suggestion');
+    await analyseChapter(panel);
     expect(await seriousViolations(page)).toEqual([]);
   });
 });

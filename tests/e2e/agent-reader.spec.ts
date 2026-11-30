@@ -9,7 +9,6 @@
 import { expect, test } from '@playwright/test';
 import { readdir, readFile } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { isSegmentAudio, waitForActiveSegment } from './helpers';
 
@@ -72,7 +71,14 @@ async function instanceFor(baseURL: string): Promise<Instance> {
   const origin = new URL(baseURL);
   if (origin.hostname !== '127.0.0.1' || origin.protocol !== 'http:')
     throw new Error('Agent E2E requires its isolated loopback server.');
-  const directory = path.join(tmpdir(), 'ttsnative-e2e-agent', origin.port);
+  const directory = path.resolve(
+    import.meta.dirname,
+    '..',
+    '..',
+    '.e2e-data',
+    origin.port,
+    'agent-discovery',
+  );
   for (const name of await readdir(directory)) {
     const descriptor = JSON.parse(
       await readFile(path.join(directory, name, 'instance.json'), 'utf8'),
