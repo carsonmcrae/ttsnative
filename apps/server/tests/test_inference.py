@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Purpose: Real-inference tests — no fakes — for the default and the optional cloning engine.
+"""Purpose: Real-inference tests — no fakes — for the default and optional voice engines.
 
 Scope: Uses the installed models (``data/models`` and ``data/engines``) with a temporary library:
 uploads a PDF, synthesises its first sentences with Kokoro and checks the result is real speech
 (duration, loudness, not silence); synthesises with every English Kokoro voice family; and, when the
-optional Chatterbox engine is installed, clones a synthetic reference voice and checks that the
+optional Piper pack is installed, previews both voices at different paces and exports an MP3.
+When Chatterbox is installed, clones a synthetic reference voice and checks that the
 clone is closer to the reference speaker than an unrelated voice is, and builds a studio voice from
 several takes: a saved voice reproduces identical audio with the same seed and resembles the speaker,
 and runs a whole studio session over HTTP (takes, build job, finish, speaking with the new voice).
@@ -28,6 +29,7 @@ import soundfile as sf
 from fastapi.testclient import TestClient
 
 from builders import make_pdf
+from conftest import wait_job
 from ltts.app import create_app
 from ltts.config import REPO_ROOT, Settings
 from ltts.container import Services, build_services
@@ -106,6 +108,49 @@ def test_kokoro_voices_and_pace(real: TestClient, voice: str) -> None:
     fast, _ = decode(real.post(f"/api/voices/{voice}/preview", json={**text, "pace": 1.5}))
     assert_speech(normal, rate, min_s=1.5)
     assert len(fast) < len(normal) * 0.85  # native pace control really speeds up speech
+
+
+@pytest.fixture
+def piper(real: TestClient) -> TestClient:
+    if not (MODELS / "piper-librivox-en-us" / ".installed.json").is_file():
+        pytest.skip("Optional Piper LibriVox voice pack not installed")
+    return real
+
+
+def test_piper_voices_and_pace(piper: TestClient) -> None:
+    text = "The last train left the station. We watched its lights disappear down the track."
+    previews: list[np.ndarray] = []
+    for voice in ("piper:kristin", "piper:norman"):
+        path = f"/api/voices/{voice}/preview"
+        normal, rate = decode(piper.post(path, json={"text": text, "pace": 1.0}))
+        fast, fast_rate = decode(piper.post(path, json={"text": text, "pace": 1.5}))
+        assert rate == fast_rate == 22_050
+        assert_speech(normal, rate, min_s=1.5)
+        assert_speech(fast, fast_rate)
+        assert len(fast) < len(normal) * 0.85
+        previews.append(normal)
+    assert not np.array_equal(*previews), "Kristin and Norman returned identical audio"
+
+
+def test_piper_exports_a_playable_mp3(piper: TestClient) -> None:
+    document = piper.post(
+        "/api/documents/text",
+        json={"title": "Piper export", "text": "The ferry arrived as the sun rose above the harbor."},
+    )
+    assert document.status_code == 201, document.text
+    started = piper.post(
+        "/api/exports",
+        json={"documentId": document.json()["id"], "voiceId": "piper:norman", "format": "mp3"},
+    )
+    assert started.status_code == 202, started.text
+    job_id: str = started.json()["id"]
+    job = wait_job(piper, job_id, stall_s=60)
+    assert job["status"] == "succeeded", job
+
+    response = piper.get(f"/api/exports/{job_id}/download")
+    assert response.headers["content-type"] == "audio/mpeg"
+    audio, rate = decode(response)
+    assert_speech(audio, rate)
 
 
 def test_chatterbox_clone_resembles_reference(real: TestClient, tmp_path: Path) -> None:

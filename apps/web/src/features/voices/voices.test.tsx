@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Tests for browsing, previewing and choosing voices in the voice library.
- * Scope: Filters (search, language, gender, source), the standard-sample preview, stopping and
+ * Scope: Catalog sorting and filters, optional pack readiness, the standard-sample preview, stopping and
  *   finishing previews, superseded and failed previews, choosing the reading voice (with and without
  *   saved preferences), voice card details, and loading/empty/error states.
  * Does NOT belong: Creating custom voices (features/studio tests).
@@ -10,6 +10,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as lan from '@/features/lan/LanIndicator';
 import { json, kokoro, mockApi, preferences, renderWithApp, voice } from '@/test/render';
 import { creditGroups, VoiceCredits } from './VoiceCredits';
 import VoiceLibraryPage from './VoiceLibraryPage';
@@ -79,7 +80,7 @@ describe('Voice library filters', () => {
       'French',
     ]);
     expect(screen.getByText('Warm and clear.')).toBeInTheDocument();
-    expect(screen.getByText('French · male · piper')).toBeInTheDocument();
+    expect(screen.getByText('French · male · Piper')).toBeInTheDocument();
     expect(screen.getByText('English · Chatterbox')).toBeInTheDocument();
   });
 
@@ -90,6 +91,95 @@ describe('Voice library filters', () => {
     expect(within(george as HTMLElement).getByText('Engine not installed')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Preview George' })).toBeDisabled();
     expect(george?.className).not.toMatch(/opacity-/); // dimming took its text below 4.5:1 contrast
+  });
+
+  it('sorts and filters published grades including modifiers and ungraded voices', async () => {
+    api({
+      'GET /api/voices': [
+        { ...voices[1], qualityGrade: 'A-' },
+        voices[2],
+        voice({ id: 'kokoro:af_sky', name: 'Sky', qualityGrade: 'C-' }),
+        voice({ id: 'kokoro:af_aoede', name: 'Aoede', qualityGrade: ' c+ ' }),
+        voice({
+          id: 'another:alternate',
+          engineId: 'another',
+          name: 'Alternate',
+          qualityGrade: 'Tier 1',
+        }),
+        voices[0],
+        voice({ id: 'kokoro:bm_george2', name: 'Alistair', qualityGrade: 'C' }),
+      ],
+    });
+    const { user, names } = await renderVoices();
+    const sort = screen.getByLabelText('Sort by');
+    const grade = screen.getByLabelText('Upstream grade');
+    expect(
+      within(grade)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['All grades', 'A', 'A-', 'C+', 'C', 'C-', 'TIER 1', 'Ungraded']);
+    await user.selectOptions(sort, 'grade');
+    expect(names()).toEqual(['Heart', 'George', 'Aoede', 'Alistair', 'Sky', 'Alternate', 'Xavier']);
+    await user.selectOptions(grade, 'C+');
+    expect(names()).toEqual(['Aoede']);
+    await user.selectOptions(grade, 'ungraded');
+    expect(names()).toEqual(['Xavier']);
+    expect(screen.getByText('Ungraded', { selector: 'span' })).toBeVisible();
+    const passage = screen.getByLabelText('Comparison passage');
+    await user.type(passage, 'Use the same sentence for each voice.');
+    await user.click(screen.getByRole('button', { name: 'Reset filters and sort' }));
+    expect(sort).toHaveValue('catalog');
+    expect(passage).toHaveValue('Use the same sentence for each voice.');
+    expect(names().slice(0, 2)).toEqual(['George', 'Xavier']);
+    await user.selectOptions(sort, 'name');
+    expect(names().slice(0, 3)).toEqual(['Alistair', 'Alternate', 'Aoede']);
+  });
+
+  it('finds optional pack voices by source, engine and availability, with a local setup link', async () => {
+    api({
+      'GET /api/voices': [
+        ...voices,
+        voice({
+          id: 'piper:kristin',
+          name: 'Kristin',
+          engineId: 'piper',
+          qualityGrade: null,
+          available: false,
+        }),
+      ],
+    });
+    const { user, names } = await renderVoices();
+    expect(screen.getByRole('link', { name: 'Open Engines & models' })).toHaveAttribute(
+      'href',
+      '/settings#engines',
+    );
+    await user.selectOptions(screen.getByLabelText('Source'), 'optional');
+    expect(names()).toEqual(['Xavier', 'Kristin']);
+    await user.selectOptions(screen.getByLabelText('Availability'), 'available');
+    expect(names()).toEqual(['Xavier']);
+    expect(screen.getByRole('button', { name: 'Preview Xavier' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Use for reading' })).toBeEnabled();
+    await user.selectOptions(screen.getByLabelText('Source'), 'all');
+    await user.selectOptions(screen.getByLabelText('Engine'), 'piper');
+    await user.selectOptions(screen.getByLabelText('Availability'), 'unavailable');
+    expect(names()).toEqual(['Kristin']);
+    expect(screen.getByText('Optional pack', { selector: 'span' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Preview Kristin' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Use for reading' })).toBeDisabled();
+  });
+
+  it('tells a paired device where to install an unavailable pack', async () => {
+    const local = vi.spyOn(lan, 'onThisComputer').mockReturnValue(false);
+    try {
+      api({ 'GET /api/voices': [voices[1], { ...voices[2], available: false }] });
+      await renderVoices();
+      expect(
+        screen.getByText(/Install the optional Piper voice pack on the computer/),
+      ).toBeVisible();
+      expect(screen.queryByRole('link', { name: 'Open Engines & models' })).toBeNull();
+    } finally {
+      local.mockRestore();
+    }
   });
 });
 

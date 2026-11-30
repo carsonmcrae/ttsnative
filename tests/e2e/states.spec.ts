@@ -84,6 +84,27 @@ test('settings has a category chooser on phones @mobile', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Playback' })).toHaveCount(0);
 });
 
+for (const mode of ['narrow window', 'phone @mobile']) {
+  test(`voice catalog filters fit at 320 CSS pixels on a ${mode}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto('/voices');
+    const grade = page.getByLabel('Upstream grade');
+    await expect(grade.locator('option[value="A"]')).toHaveCount(1);
+    await page.getByLabel('Sort by').selectOption('grade');
+    await grade.selectOption('A');
+    await expect(page.getByRole('heading', { level: 3, name: /^Heart/ })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 3, name: /^Bella/ })).toHaveCount(0);
+    await expect(page.getByLabel('Comparison passage')).toBeVisible();
+    const maxRight = await page
+      .getByRole('main')
+      .locator('input, select, textarea')
+      .evaluateAll((elements) =>
+        Math.max(...elements.map((element) => element.getBoundingClientRect().right)),
+      );
+    expect(maxRight).toBeLessThanOrEqual(321);
+  });
+}
+
 test('multiple files are added from the picker with individual results @mobile @cross-browser', async ({
   page,
 }) => {

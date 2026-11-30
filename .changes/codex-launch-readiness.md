@@ -22,6 +22,8 @@ docs: changed
 - Go back or forward from the toolbar in the Windows app and browser, and collapse the sidebar.
 - Choose how many times each sentence plays and whether to highlight the sentence, individual words, or neither.
 
+- Download Kristin and Norman, two optional US English Piper voices for reading and exports.
+
 ## Improved
 
 - Choose the Microsoft Store or the direct Windows installer on the download page, with source setup instructions for macOS and Linux.
@@ -29,6 +31,7 @@ docs: changed
 - Zoom the Windows app with keyboard shortcuts or an Appearance setting.
 - Read release notes, release history, and book credits in wider dialogs.
 - Search and page through your saved pronunciation rules and dialogue tags.
+- Filter the voice library by engine, published grade and availability, and sort by name or grade.
 - Browse your library, update reading settings, and manage exports from a compatible local assistant.
 
 ## Fixed

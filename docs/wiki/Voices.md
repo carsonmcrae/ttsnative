@@ -5,6 +5,7 @@
 The **Voices** page lists every voice you can read with:
 
 - the **54 built-in Kokoro voices**, installed with the default voice model;
+- **Kristin** and **Norman**, two US English synthetic voices from the optional **Piper** pack;
 - **your voices**, created in [Voice Studio](Voice-Studio);
 - **Chatterbox default**, the cloning engine's own built-in English voice, which becomes available if
   you install the optional Chatterbox Turbo engine.
@@ -13,8 +14,13 @@ Each card shows the voice's name, language, gender and engine, whether it's **Bu
 **Custom**, and its quality grade. Voices whose engine isn't installed are marked
 **Engine not installed** and can't be previewed or chosen yet.
 
-Narrow the list with the search box (name or language) and the **Language**, **Gender** and
-**Source** filters (**All voices**, **Built-in** or **Your voices**).
+Search by name, language, or engine. Combine filters for language, gender, source, engine,
+published grade, and availability. Choose catalog order, name A–Z, or highest grade first.
+Ungraded voices follow graded voices in the grade sort.
+
+Install Piper in **Settings → Engines & models** to preview or choose Kristin and Norman.
+The download includes both voices and takes about 121 MiB. Once installed, the voices generate
+audio on the computer that runs TTSNative and work offline.
 
 ## Every voice is synthetic
 
@@ -26,6 +32,7 @@ page, which gives the full wording for each source of voices once:
 | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Synthetic voice · Kokoro-82M, Apache-2.0          | The Kokoro-82M model by hexgrad (Apache-2.0), which builds on StyleTTS 2 by yl4579, run with kokoro-onnx (MIT). Its authors say it was trained on permissively licensed and public-domain audio, including Koniwa by tnc (CC BY 3.0) and SIWIS (CC BY 4.0), and on synthetic speech from other text-to-speech systems; no speaker is named for any voice. TTSNative is not affiliated with the model's authors. |
 | Synthetic voice · Chatterbox Turbo, MIT           | The voice built into Chatterbox Turbo by Resemble AI (MIT); its origin is not documented. Every clip carries Resemble AI's Perth watermark, designed to be inaudible.                                                                                                                                                                                                                                           |
+| Synthetic voice · Piper, public-domain weights    | Kristin and Norman are public-domain voice models published by Bryce Beattie and trained from scratch on LibriVox recordings.                                                                                                                                                                                                                                                                                   |
 | Consented synthetic clone · Chatterbox Turbo, MIT | **Your voices**: synthetic speech from Chatterbox Turbo conditioned on a recording made with the speaker's consent; it is not that recording. Its clips are watermarked too.                                                                                                                                                                                                                                    |
 | Synthetic blend · Kokoro-82M, Apache-2.0          | **Blends**: a weighted mix of built-in Kokoro voices, with the Kokoro credit above.                                                                                                                                                                                                                                                                                                                             |
 
@@ -54,9 +61,9 @@ Mandarin voices carry a note that their pronunciation uses a generic phonemiser 
 
 ## Quality grades
 
-The letter on each card is the upstream Kokoro model's own quality rating for that voice, published
+A letter grade is the upstream Kokoro model's own quality rating for that voice, published
 by its authors; **A is best**. A few voices (the Spanish and Portuguese ones) have no published grade,
-and custom voices aren't graded.
+and some other voices have no grade. Piper's **medium** label refers to the upstream model tier.
 
 The highest-graded voices are **Heart** (A, US English, the default) and **Bella** (A-, US English),
 followed by **Nicole** (US English), **Emma** (UK English) and **Siwis** (French), all B-.

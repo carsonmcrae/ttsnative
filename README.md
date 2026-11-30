@@ -76,6 +76,7 @@ Each version's [release notes](docs/releases/) say exactly what it has.
   playback begins in about a second and long documents never need to be rendered up front.
 - **54 natural voices** (Kokoro-82M) across English (US/UK), Spanish, French, Hindi, Italian, Portuguese,
   Japanese and Mandarin, with quality grades and side-by-side comparison on your own passage.
+  The optional Piper pack adds Kristin and Norman for US English.
 - **Voice Studio (optional)** — create a voice from a 10–20 second recording or an existing clip, or record a
   guided studio session (lossless, resumable, a foundation passage and about 15 suggested passages with reading
   hints, an early version after about a minute) that the app builds into your most faithful voice, with its own
@@ -162,6 +163,7 @@ Limits (configurable): 25 MB per file, 2 million characters, 2,000 PDF pages.
 | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
 | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) via [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) | Default. 54 built-in voices, adjustable pace, fast on any modern CPU.                                                                                 | Weights Apache-2.0, code MIT |
 | [Chatterbox Turbo](https://github.com/resemble-ai/chatterbox)                                                          | Optional. Zero-shot voice cloning from a short reference recording. Installed from **Settings → Engines & models** into its own isolated environment. | Code and weights MIT         |
+| [Piper Kristin and Norman](https://brycebeattie.com/files/tts/)                                                        | Optional US English reading voices. Download them together from **Settings → Engines & models**, then use them offline for reading and exports.       | Public-domain voice models   |
 
 ### How custom voices work
 
@@ -298,6 +300,8 @@ Built on the work of:
   CC-BY material from the Koniwa (CC BY 3.0) and SIWIS (CC BY 4.0) corpora.
 - [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) by thewh1teagle (MIT).
 - [Chatterbox](https://github.com/resemble-ai/chatterbox) by Resemble AI (MIT).
+- [Kristin and Norman](https://brycebeattie.com/files/tts/) by Bryce Beattie, public-domain Piper
+  voice models trained on [LibriVox recordings](https://librivox.org/pages/public-domain/).
 - Voice Studio's noise reduction follows the spectral gating approach of
   [noisereduce](https://github.com/timsainb/noisereduce) by Tim Sainburg (MIT), re-implemented in NumPy.
 - [espeak-ng](https://github.com/espeak-ng/espeak-ng) (GPL-3.0) for phonemisation, installed as a dependency.

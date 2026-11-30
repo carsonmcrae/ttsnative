@@ -30,6 +30,14 @@ KOKORO = Credit(
         "model's authors."
     ),
 )
+PIPER = Credit(
+    short="Synthetic voice · Piper, public-domain weights",
+    full=(
+        "Synthetic speech from Bryce Beattie's public-domain Piper voice models for Kristin and Norman. Their author "
+        "trained both voices from scratch on public-domain LibriVox audiobooks. TTSNative runs the models locally "
+        "using ONNX Runtime and eSpeak NG."
+    ),
+)
 CHATTERBOX = Credit(
     short="Synthetic voice · Chatterbox Turbo, MIT",
     full=(

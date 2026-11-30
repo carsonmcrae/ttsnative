@@ -38,6 +38,9 @@ class EngineControl(ApiModel):
     step: float
 
 
+SPEAKING_PACE = EngineControl(name="pace", label="Speaking pace", minimum=0.5, maximum=2.0, default=1.0, step=0.05)
+
+
 class InstallOption(ApiModel):
     id: str
     label: str

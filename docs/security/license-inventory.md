@@ -3,7 +3,7 @@
 > **In short:** the project is MIT. Runtime dependencies are permissive (MIT, BSD, Apache-2.0, PSF,
 > ISC) with two reviewed exceptions used for Kokoro's phonemisation: `phonemizer` and the espeak-ng
 > library bundled by `espeakng-loader`, both GPL-3.0. Model weights are Apache-2.0 (Kokoro) and MIT
-> (Chatterbox).
+> (Chatterbox), with public-domain voice models from Bryce Beattie (Piper).
 
 The full, generated list of runtime packages and licences is in
 [license-inventory.generated.md](license-inventory.generated.md). The production web build (and the
@@ -33,11 +33,17 @@ and Explore credits with the checked-in files. Cargo-deny checks the Rust crates
 
 ## Models and data
 
+The optional Piper pack downloads the Kristin and Norman models from their pinned publisher
+mirror. Bryce Beattie publishes both as public-domain models and credits LibriVox as the source
+of the training recordings. The Windows app already ships the eSpeak NG and ONNX Runtime
+dependencies used to run these voices. [Model provenance](model-provenance.md).
+
 | Item                                  | Licence                                                                                                                                                                                                                                                                              |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Kokoro-82M weights and voices         | Apache-2.0 (training data includes CC-BY sources — see README credits)                                                                                                                                                                                                               |
 | kokoro-onnx export                    | MIT                                                                                                                                                                                                                                                                                  |
 | Chatterbox Turbo code and weights     | MIT                                                                                                                                                                                                                                                                                  |
+| Piper Kristin and Norman models       | Public domain (Bryce Beattie), trained on LibriVox recordings                                                                                                                                                                                                                        |
 | Fonts: Inter, Literata                | SIL Open Font License 1.1 (self-hosted via @fontsource)                                                                                                                                                                                                                              |
 | Icons: Lucide                         | ISC                                                                                                                                                                                                                                                                                  |
 | Background music (17 tracks)          | CC0 1.0 / public domain; see `apps/web/public/music/CREDITS.md`                                                                                                                                                                                                                      |

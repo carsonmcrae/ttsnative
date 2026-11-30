@@ -351,8 +351,7 @@ function PlaybackOptions({ prefs }: Readonly<{ prefs: Preferences }>) {
               onCommit={(pace) => void controller.setPace(pace)}
             />
             <p className="text-[13px] text-muted">
-              How quickly the voice itself speaks (Kokoro voices). New audio is generated when it
-              changes.
+              How quickly supported voices speak. New audio is generated when it changes.
             </p>
           </div>
           <Field label="Export format">

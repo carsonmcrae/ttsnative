@@ -19,9 +19,9 @@ from typing import Any, override
 import numpy as np
 
 from ltts.engines.base import (
+    SPEAKING_PACE,
     AudioClip,
     Engine,
-    EngineControl,
     EngineInfo,
     EngineStatus,
     InstallOption,
@@ -40,7 +40,6 @@ log = logging.getLogger("ltts.engines.kokoro")
 ARTIFACT = "kokoro-v1.0"
 ENGINE_CODE_VERSION = "kokoro-onnx-0.6-timed"
 SAMPLE_RATE = 24_000
-PACE = EngineControl(name="pace", label="Speaking pace", minimum=0.5, maximum=2.0, default=1.0, step=0.05)
 
 
 class KokoroEngine(Engine):
@@ -126,7 +125,7 @@ class KokoroEngine(Engine):
             status=status,
             status_message=message,
             supports_cloning=False,
-            controls=[PACE],
+            controls=[SPEAKING_PACE],
             languages=[
                 "English (US)",
                 "English (UK)",
@@ -211,7 +210,7 @@ class KokoroEngine(Engine):
         model = self._ensure_loaded()
         if voice.key not in self._voice_ids or any(key not in self._voice_ids for key, _ in voice.blend):
             raise SynthesisError("That Kokoro voice doesn't exist.", code="voice_not_found")
-        pace = min(max(pace, PACE.minimum), PACE.maximum)
+        pace = min(max(pace, SPEAKING_PACE.minimum), SPEAKING_PACE.maximum)
         style: Any = voice.key
         if voice.blend:
             style = sum(
