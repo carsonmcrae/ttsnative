@@ -10,7 +10,7 @@
  *   A browser without Web Audio (Playwright's WebKit on Windows) must say so and turn effects off.
  * Does NOT belong: Detection rules or the panel's every state (unit tests).
  */
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { pasteText, play, seriousViolations, waitForActiveSegment } from './helpers';
 
 const STORY =
@@ -20,6 +20,45 @@ const STORY =
 async function analyseChapter(panel: Locator) {
   await panel.getByRole('button', { name: 'Analyse this chapter' }).click();
   await expect(panel.getByRole('status')).toContainText('1 new suggestion');
+}
+
+/** Keep Firefox 159's affected ARIA reflection accesses in the page's JavaScript world. */
+async function prepareFirefoxSuggestions(page: Page) {
+  // Seed the same story through the app's real endpoint, then open a fresh reader document.
+  const created = await page.request.post('/api/documents/text', {
+    headers: { 'X-LTTS-Client': 'e2e' },
+    data: { title: 'Sound suggestions accessibility', text: STORY },
+  });
+  expect(created.status()).toBe(201);
+  const { id } = (await created.json()) as { id: string };
+  expect(id).toMatch(/^[a-f0-9]{32}$/);
+  await page.goto('/read/' + id);
+  await page.waitForFunction(() => {
+    const tab = Array.from(document.querySelectorAll<HTMLButtonElement>('[role=tab]')).find(
+      (button) => button.textContent.trim() === 'Sounds' && button.getClientRects().length > 0,
+    );
+    if (!tab) return false;
+    tab.focus(); // Radix activates this tab on focus.
+    return true;
+  });
+  await page.waitForFunction(() => {
+    const buttons = document.querySelectorAll<HTMLButtonElement>(
+      '[role=tabpanel][data-state=active] button',
+    );
+    const analyse = Array.from(buttons).find(
+      (button) => button.textContent.trim() === 'Analyse this chapter' && !button.disabled,
+    );
+    if (!analyse) return false;
+    analyse.click();
+    return true;
+  });
+  await page.waitForFunction(() => {
+    const panel = document.querySelector('[role=tabpanel][data-state=active]');
+    return (
+      panel?.querySelector('output')?.textContent.includes('1 new suggestion') &&
+      panel.textContent.includes('A creaking door')
+    );
+  });
 }
 
 test.describe('sound effects', () => {
@@ -65,15 +104,18 @@ test.describe('sound effects', () => {
     page,
     browserName,
   }) => {
-    await pasteText(page, STORY, 'Sound suggestions accessibility');
-    await page.getByRole('tab', { name: 'Sounds' }).click();
-    const panel = page.getByRole('tabpanel');
-    await analyseChapter(panel);
-    await expect(panel.getByText('A creaking door')).toBeVisible();
-    // The Firefox 159 Playwright runner can crash during scan setup (#44135).
-    // This scenario has a single frame, so axe.run covers the same DOM and WCAG rules.
-    if (browserName === 'firefox') expect(page.frames()).toHaveLength(1);
-    expect(await seriousViolations(page, browserName === 'firefox')).toEqual([]);
+    if (browserName === 'firefox') {
+      // Playwright #44135 / Mozilla #2090055: role lookups in the utility world and axe in
+      // the page world can crash Firefox 159 on the same document. Only the setup differs.
+      await prepareFirefoxSuggestions(page);
+    } else {
+      await pasteText(page, STORY, 'Sound suggestions accessibility');
+      await page.getByRole('tab', { name: 'Sounds' }).click();
+      const panel = page.getByRole('tabpanel');
+      await analyseChapter(panel);
+      await expect(panel.getByText('A creaking door')).toBeVisible();
+    }
+    expect(await seriousViolations(page)).toEqual([]);
   });
 
   test('is reached through the Contents dialog on a phone @mobile', async ({ page }) => {
