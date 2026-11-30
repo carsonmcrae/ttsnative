@@ -4,6 +4,7 @@
   "compilerOptions": {
     "allowJs": true,
     "checkJs": true,
+    "allowImportingTsExtensions": true,
     "types": ["node"],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",

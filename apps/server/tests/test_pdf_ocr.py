@@ -145,6 +145,25 @@ def test_scan_is_bounded(
     assert error.value.code == code
 
 
+@pytest.mark.parametrize("native", [True, False])
+def test_invalid_language_keeps_native_pages_or_reports_ocr_failure(
+    tesseract: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, native: bool
+) -> None:
+    assert tesseract.exists()
+    monkeypatch.setenv("LTTS_OCR_LANGUAGE", "eng/invalid")
+    source = tmp_path / "bad-language.pdf"
+    text = "This paragraph has native readable text."
+    source.write_bytes(make_pdf([[text] if native else [], []], image_only=not native))
+    if not native:
+        with pytest.raises(DocumentExtractionError) as error:
+            extract_pdf.extract_pdf_file(source, "Scan", _LIMITS)
+        assert error.value.code == "ocr_failed"
+        return
+    result = extract_pdf.extract_pdf_file(source, "Mixed", _LIMITS)
+    assert result.sections[0].blocks[0].text == text
+    assert any("installed Tesseract languages" in warning for warning in result.warnings)
+
+
 def test_no_recognized_text_is_not_accepted(tesseract: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(pdf_ocr, "_read", lambda *_: ["...."])
     source = tmp_path / "scan.pdf"

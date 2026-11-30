@@ -198,7 +198,30 @@ def _tag_words(text: str, *, leading: bool) -> tuple[str, ...]:
     return words
 
 
+_ASIDE_BREAK = re.compile(r"[,;(]")
+_ADDRESSEE = re.compile(
+    r"\s+to\s+(?:me|him|her|them|us|you|itself|himself|herself|themselves|"
+    r"(?:my|his|her|their|the) [^\W\d_]+)\s*[,.!?;:]*$",
+    re.IGNORECASE,
+)
+
+
 def speech_tag(
+    segment: str, tags: Mapping[tuple[str, ...], Verb], aliases: Mapping[str, str], *, leading: bool
+) -> SpeechTag | None:
+    """Match a complete tag, including common indirect objects and trailing asides."""
+    core = _ADDRESSEE.sub("", segment)
+    if result := _complete_tag(core, tags, aliases, leading=leading):
+        return result
+    if leading:
+        return None
+    # After a closed quote a complete tag can be followed by an appositive or action.
+    # Requiring the full prefix to match avoids treating an object as the speaker.
+    prefix = _ASIDE_BREAK.split(core, maxsplit=1)
+    return _complete_tag(prefix[0], tags, aliases, leading=False) if len(prefix) > 1 else None
+
+
+def _complete_tag(
     segment: str, tags: Mapping[tuple[str, ...], Verb], aliases: Mapping[str, str], *, leading: bool
 ) -> SpeechTag | None:
     """Match the whole adjacent clause so a verb modifying an object stays with the narration."""

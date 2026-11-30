@@ -144,7 +144,7 @@ test.describe('website @site @cross-browser', () => {
   }) => {
     await page.goto(`${BASE}/`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      'Read PDFs, ebooks and documents aloud',
+      'Free, offline text-to-speech for Windows',
     );
     for (const name of ['Install TTSNative', 'Try speech in your browser']) {
       const href = await page.getByRole('link', { name }).getAttribute('href');
@@ -160,7 +160,13 @@ test.describe('website @site @cross-browser', () => {
     expect(urls).toContain(`<loc>${BASE}/</loc>`);
     expect(urls).not.toContain(`<loc>${BASE}/download/</loc>`);
     const robots = await page.request.get(`${BASE}/robots.txt`);
-    expect(await robots.text()).toBe(`User-agent: *\nAllow: /\n\nSitemap: ${BASE}/sitemap.xml\n`);
+    const rules = await robots.text();
+    expect(rules).toContain('User-agent: OAI-SearchBot\nUser-agent: PerplexityBot\nAllow: /');
+    expect(rules).toContain('User-agent: GPTBot\nUser-agent: Google-Extended\nDisallow: /');
+    expect(rules).toContain(`Sitemap: ${BASE}/sitemap.xml`);
+    expect(urls).toContain(`<loc>${BASE}/guides/</loc>`);
+    expect(urls).not.toContain(`<loc>${BASE}/404.html</loc>`);
+    expect(urls).not.toContain(`<loc>${BASE}/releases/</loc>`);
     await page.getByRole('button', { name: 'Copy' }).click();
   });
 
@@ -169,13 +175,39 @@ test.describe('website @site @cross-browser', () => {
   }) => {
     const response = await page.request.get(`${BASE}/`);
     const html = await response.text();
-    expect(html).toContain('<title>TTSNative | Free offline text-to-speech reader</title>');
-    expect(html).toContain('Read PDFs, ebooks and documents aloud');
+    expect(html).toContain('<title>TTSNative | Free Offline Text-to-Speech and Audiobooks</title>');
+    expect(html).toContain('Free, offline text-to-speech for Windows');
     expect(html).toContain('name="description"');
     expect(html).toContain('"@type": "WebSite"');
     expect(html).toContain('"@type": "SoftwareApplication"');
     expect(html).toContain(`"url": "${BASE}/#install"`);
     expect(html).not.toContain('%APP_SUMMARY%');
+  });
+
+  test('public guides are linked, crawlable and fit a narrow screen', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 780 });
+    await page.goto(BASE + '/');
+    await page.getByRole('banner').getByRole('link', { name: 'Guides', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Guides for local text-to-speech',
+    );
+    const guide = BASE + '/guides/character-voices/';
+    await page.locator('main a[href="' + guide + '"]').click();
+    await expect(page).toHaveURL(guide);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', guide);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/character|dialogue/i);
+    await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+    const response = await page.request.get(guide);
+    const html = await response.text();
+    expect(response.ok()).toBeTruthy();
+    expect(html).toContain('"@type": "TechArticle"');
+    expect(html).toContain('How to get started');
+    expect(html).toContain('Source and documentation on GitHub');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+    await page.getByRole('link', { name: 'All guides' }).click();
+    await expect(page).toHaveURL(BASE + '/guides/');
   });
 
   test('the speech demo prefers voices on the device and warns about online ones', async ({

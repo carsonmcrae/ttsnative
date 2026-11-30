@@ -90,6 +90,7 @@ it('applies the stored level and saves adjustments from the form and keyboard', 
   expect(zoom).toHaveValue('100');
   await user.selectOptions(zoom, '150');
   await user.click(screen.getByRole('button', { name: 'Restore appearance defaults' }));
+  await user.click(screen.getByRole('button', { name: 'Restore appearance' }));
   expect(zoom).toHaveValue('100');
   await waitFor(() => expect(localStorage.getItem(ZOOM)).toBe('100'));
 });

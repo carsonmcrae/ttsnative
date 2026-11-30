@@ -85,6 +85,12 @@ describe('Help & Tutorials', () => {
     expect(screen.getByText('No guides match this search.')).toBeVisible();
   });
 
+  it('announces one result for a specific search term', () => {
+    renderHelp('/help?q=Tesseract');
+    expect(screen.getByRole('status')).toHaveTextContent('1 guide');
+    expect(screen.getByRole('link', { name: /Recognize and review a scanned PDF/ })).toBeVisible();
+  });
+
   it('handles missing and example-free articles by direct link', () => {
     const first = renderHelp('/help/absent-guide');
     expect(screen.getByRole('heading', { name: 'Guide not found' })).toBeVisible();

@@ -15,7 +15,9 @@ Every user-facing change is assessed against all five before it is called done (
 "Surfaces"). CI rejects a change file that leaves a surface undeclared, changes one app surface but not
 the others without a stated limitation, or declares the website or the docs differently from what the
 pull request changes. The website only describes what the newest **published** release has; content
-for an unreleased version is gated with `<!-- if:released-X.Y.Z -->`.
+for an unreleased version is gated with `<!-- if:released-X.Y.Z -->`. A significant feature also
+gets a review of the relevant public guide, stable internal links, and release-gated website copy.
+Follow the [website discoverability guide](docs/guides/site-discoverability.md) for indexing checks.
 
 A phone limitation is enforced by the server (`apps/server/src/ltts/lan/policy.py`) and explained in
 the interface. Never weaken LAN authentication to make a phone behave like the computer.

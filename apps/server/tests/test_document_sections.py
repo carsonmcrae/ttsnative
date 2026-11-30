@@ -66,8 +66,9 @@ def test_a_section_start_moves_later_and_back_and_the_section_can_be_renamed(cli
         (s["startSegment"], s["segmentCount"]) for s in original
     ]
     assert segments(client, document_id, 0)[-1]["boundary"] == "section"
-    renamed = client.patch(url, json={"title": "Chapter Two", "startSegment": second["startSegment"]}).json()
-    assert renamed["sections"][1]["title"] == "Chapter Two"
+    renamed = client.patch(url, json={"title": "Chapter Two"}).json()["sections"][1]
+    assert renamed["title"] == "Chapter Two"
+    assert renamed["startSegment"] == second["startSegment"]
 
 
 def test_invalid_section_corrections_are_refused(client: TestClient) -> None:

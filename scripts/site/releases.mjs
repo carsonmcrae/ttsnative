@@ -145,7 +145,7 @@ function releaseName(release) {
  * A version's own page, relative to the site root (a folder, so the address needs no file name).
  * @param {string} version
  */
-export function releasePath(version) {
+function releasePath(version) {
   return `releases/${version}/`;
 }
 

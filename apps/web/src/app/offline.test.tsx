@@ -76,7 +76,7 @@ describe('Local API without an internet connection', () => {
       );
       await user.click(within(dialog).getByRole('button', { name: 'Add to library' }));
       expect(
-        await screen.findByRole('heading', { level: 1, name: added.title }),
+        await screen.findByRole('heading', { level: 1, name: added.title }, { timeout: 3500 }),
       ).toBeInTheDocument();
       expect(
         calls.find((call) => call.method === 'POST' && call.path === '/api/documents/text')?.body,

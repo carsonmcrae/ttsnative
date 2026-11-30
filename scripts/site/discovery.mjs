@@ -3,13 +3,13 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Describe TTSNative and its canonical home page to search engines.
- * Scope: Plain HTML metadata and JSON-LD matching the visible, free app and its published links.
- * Does NOT belong: Release eligibility, ranking claims, crawler policies or public submissions.
+ * Scope: Canonical documents, factual JSON-LD and independent crawler directives.
+ * Does NOT belong: Release eligibility, ranking claims or public submissions.
  */
 import { escapeHtml } from './releases.mjs';
 
 const SUMMARY =
-  'Free, open-source text-to-speech reader for Windows 11. Read PDFs, EPUB, Word and Markdown aloud with offline voices, highlighting and MP3 export.';
+  'Free, open-source offline text-to-speech for Windows 11. Read PDFs, EPUB, Word and Markdown aloud with highlighting, or export an audiobook.';
 const REPO_URL = 'https://github.com/carsonmcrae/ttsnative';
 
 /**
@@ -24,6 +24,7 @@ export function fillHomeDiscovery(html, base, installer, listing) {
     '@type': 'SoftwareApplication',
     '@id': `${home}#software`,
     name: 'TTSNative',
+    author: { '@id': `${base}/#maintainer` },
     url: home,
     description: SUMMARY,
     applicationCategory: 'UtilitiesApplication',
@@ -40,28 +41,98 @@ export function fillHomeDiscovery(html, base, installer, listing) {
     },
     ...(installer ? { softwareVersion: installer.version, downloadUrl: installer.url } : {}),
   };
-  const json = JSON.stringify(
-    {
-      '@context': 'https://schema.org',
-      '@graph': [
+  return html
+    .replaceAll('%APP_SUMMARY%', escapeHtml(SUMMARY))
+    .replace('<!-- discovery:home -->', () =>
+      jsonLd([
         {
           '@type': 'WebSite',
-          '@id': `${home}#website`,
+          '@id': `${base}/#website`,
           name: 'TTSNative',
           url: home,
           inLanguage: 'en',
           about: { '@id': app['@id'] },
         },
         app,
-      ],
-    },
+        maintainer(base),
+      ]),
+    );
+}
+
+/** @param {string} base */
+function maintainer(base) {
+  return {
+    '@type': 'Person',
+    '@id': `${base}/#maintainer`,
+    name: 'Carson McRae',
+    url: 'https://github.com/carsonmcrae',
+  };
+}
+
+/** @param {Record<string, unknown>[]} entries */
+function jsonLd(entries) {
+  const json = JSON.stringify(
+    { '@context': 'https://schema.org', '@graph': entries },
     null,
     2,
   ).replaceAll('<', String.raw`\u003c`);
-  return html
-    .replaceAll('%APP_SUMMARY%', escapeHtml(SUMMARY))
-    .replace(
-      '<!-- discovery:home -->',
-      () => `<script type="application/ld+json">\n${json}\n</script>`,
-    );
+  return `<script type="application/ld+json">\n${json}\n</script>`;
+}
+
+/** @param {string} page */
+export function publicPath(page) {
+  return '/' + (page === 'index.html' ? '' : page.replace(/\/index\.html$/, '/'));
+}
+
+/**
+ * @param {string} html
+ * @param {string} base
+ * @param {{ page: string, title: string, description: string, kind?: 'article' | 'collection' }} info
+ */
+export function fillPageDiscovery(html, base, { page, title, description, kind }) {
+  const url = base + publicPath(page);
+  const type =
+    kind === 'article' ? 'TechArticle' : kind === 'collection' ? 'CollectionPage' : 'WebPage';
+  const data = jsonLd([
+    {
+      '@type': type,
+      '@id': url,
+      url,
+      name: title,
+      description,
+      inLanguage: 'en',
+      isPartOf: { '@id': `${base}/#website` },
+      about: { '@id': `${base}/#software` },
+      ...(type === 'TechArticle'
+        ? { author: { '@id': `${base}/#maintainer` }, headline: title }
+        : {}),
+    },
+    ...(type === 'TechArticle' ? [maintainer(base)] : []),
+  ]);
+  if (html.includes('<!-- discovery:guide -->'))
+    return html.replace('<!-- discovery:guide -->', () => data);
+  return html.replace('</head>', () => data + '\n  </head>');
+}
+
+/**
+ * Search crawlers can crawl public pages. Training preferences are independent. Perplexity describes
+ * PerplexityBot as a search crawler and publishes no separate training crawler in its documentation.
+ * @param {string} base
+ */
+export function robotsText(base) {
+  return [
+    'User-agent: *',
+    'User-agent: Googlebot',
+    'User-agent: Bingbot',
+    'User-agent: OAI-SearchBot',
+    'User-agent: PerplexityBot',
+    'Allow: /',
+    '',
+    'User-agent: GPTBot',
+    'User-agent: Google-Extended',
+    'Disallow: /',
+    '',
+    `Sitemap: ${base}/sitemap.xml`,
+    '',
+  ].join('\n');
 }

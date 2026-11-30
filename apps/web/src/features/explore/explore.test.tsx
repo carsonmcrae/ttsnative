@@ -83,13 +83,13 @@ const hiddenWork = work({
 const works = [work({}), alice, poems, hiddenWork];
 const preference = { enabled: true, bundled: true, downloadedCount: 0, downloadedBytes: 0 };
 
-function renderExplore(routes: Record<string, unknown> = {}) {
+function renderExplore(routes: Record<string, unknown> = {}, route = '/explore') {
   const api = mockApi({
     'GET /api/library/works': works,
     'GET /api/library/works/settings': preference,
     ...routes,
   });
-  const view = renderWithApp(<ExplorePage />, { path: '/explore', route: '/explore' });
+  const view = renderWithApp(<ExplorePage />, { path: '/explore', route });
   return { user: userEvent.setup(), ...api, ...view };
 }
 
@@ -109,6 +109,16 @@ describe('Explore', () => {
     );
     expect(screen.queryByRole('link', { name: 'Explore included books' })).not.toBeInTheDocument();
     expect(calls.some(({ path }) => path === '/api/library/works')).toBe(false);
+  });
+
+  it('opens the exact included book selected in global search and can show the full catalog', async () => {
+    const { user, router } = renderExplore({}, '/explore?work=' + poems.workId);
+    expect(await screen.findByRole('heading', { name: poems.title })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'The Time Machine' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Show all included books' }));
+    expect(router.state.location.search).toBe('');
+    expect(await screen.findByRole('heading', { name: 'The Time Machine' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Show all included books' })).not.toBeInTheDocument();
   });
 
   it('asks for a download only on a card that needs one', async () => {

@@ -36,7 +36,7 @@ Evidence = Literal[
 ]
 _CLOSERS = "\"')] ”’»"
 _QUOTE_END = frozenset(".!?…")
-_TAG_END = (",", ":", "—", "–")
+_TAG_END = (",", ":", ";", "—", "–")
 _INTERJECTION = re.compile(r"^(oh|ah|wow|hey|no|yes|ouch|oops|ha|whoa|hooray|alas|what|ugh)\b[\s,!.?]*", re.I)
 _LIST_ITEM = re.compile(r"^\s*(?:[-*•–]|(?:\d{1,3}|[a-z])[.)]|\((?:\d{1,3}|[a-z])\))\s+")
 _ANNOUNCEMENT = re.compile(

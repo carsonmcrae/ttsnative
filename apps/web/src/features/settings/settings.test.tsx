@@ -195,6 +195,8 @@ describe('Playback preferences', () => {
     expect(rate).toHaveValue('1.5');
     await user.click(button);
     await user.click(screen.getByRole('button', { name: 'Restore playback' }));
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog', { name: 'Restore playback defaults?' })).toBeVisible();
     expect(rate).toBeDisabled();
     resolveDefaults({
       ...preferences,

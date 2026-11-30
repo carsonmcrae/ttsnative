@@ -2,7 +2,7 @@
 
 Baseline audited at 83ca5922617866f45db813cdca5a54955442ee7a. The PR targets 2.4.0 through its minor change file. The baseline had 20 passing GitHub checks and no review comments. Issue #116 had no subsequent public comments. See [PR #125](https://github.com/carsonmcrae/ttsnative/pull/125), [issue #116](https://github.com/carsonmcrae/ttsnative/issues/116), and the [change file](../../../.changes/codex-launch-readiness.md).
 
-The owner’s two completion briefs add the author workflow, competitive gaps, onboarding, Help & Tutorials, and global search to the same PR. Final evidence below applies to the revision recorded with each check.
+The owner’s completion briefs add the author workflow, competitive gaps, onboarding, Help & Tutorials, global search, and public discoverability to the same PR. Final evidence below applies to the revision recorded with each check. [Website audit and measurement](../../guides/site-discoverability.md)
 
 | Requirement                                                                                                            | Source                 | Baseline                                                                                                          | User impact                                                                          | Work needed                                                                                         | Surfaces                                    | Verification                                                          | Disposition                                                                            |
 | ---------------------------------------------------------------------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -42,17 +42,17 @@ sentence, aliases, and tricky punctuation. [Issue #116](https://github.com/carso
 
 | 30 independently held-out scenes, 47 expected quote spans |  Baseline 83ca592 | PR working revision |
 | --------------------------------------------------------- | ----------------: | ------------------: |
-| Correct named spans                                       |          25 of 37 |            31 of 37 |
+| Correct named spans                                       |          25 of 37 |            32 of 37 |
 | Incorrect assignments                                     |                 5 |                   0 |
 | Precision                                                 |             83.3% |              100.0% |
-| Recall of named speakers                                  |             67.6% |               83.8% |
+| Recall of named speakers                                  |             67.6% |               86.5% |
 | Intentional unknowns left unassigned                      |           7 of 10 |            10 of 10 |
-| Unresolved including missed spans                         |          17 of 47 |            16 of 47 |
+| Unresolved including missed spans                         |          17 of 47 |            15 of 47 |
 | Missed and extra quote spans                              | 3 missed, 4 extra |   0 missed, 4 extra |
 | Source-word and sentence-index mismatches                 |                 0 |                   0 |
 
 The fixture SHA-256 is `52341d876228578c57ec4c765afa8fe1d6f733ee11330baa29427308e3eca700`.
-Six named passages remain unresolved, especially pronouns without a dependable local cue and
+Five named passages remain unresolved, especially pronouns without a dependable local cue and
 unattributed lines. Four quoted labels or titles were detected as speech, with no speaker
 assigned. Precision and recall here describe the original sample. The parser uses a conservative
 English grammar and a vocabulary that users can extend. A manual correction takes precedence.
@@ -91,6 +91,10 @@ observations came from a source installation with the existing local models and 
 - Offline Help and first launch passed desktop Chromium and emulated mobile Chrome and Safari
   tests. The guides highlight 12 real controls. The scenario searched Help for “dialogue tags”
   and found both an imported Bella's Story and the Bella voice in global search.
+- A six-minute live source run used Kokoro narration and bundled music and advanced to sentence 97 of
+  a 520-sentence document. Chromium reported no page errors. Renderer memory rose from 123 MB to
+  198 MB, then fell to 194 MB after one minute paused. The last five minutes grew at 6.4 MB per
+  minute. This observes a short session and leaves longer-session retention unverified.
 - For 500 synthetic books with 100,000 segments, the search benchmark reported 41.1 ms for a
   rare result set and 144.6 ms for a common one. Search uses bounded queries and direct links.
   Character results include saved, alias, and reviewed identities. Literal text hits are

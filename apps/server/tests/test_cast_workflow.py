@@ -44,6 +44,8 @@ def test_aliases_are_book_scoped_and_reused_in_a_saved_cast(client: TestClient, 
     assert index == prior["index"] and review["text"] == prior["text"]
     assert client.get(f"{root}/cast/review", params={"q": "unknown-mark"}).json()["total"] == 0
     assert client.get(f"{root}/cast/review", params={"section": 17}).json()["total"] == 0
+    past_end = client.get(f"{root}/cast/review", params={"offset": 1}).json()
+    assert (past_end["lines"], past_end["total"]) == ([], 1)
     assert client.get(f"/api/documents/{second}/cast/review").json()["lines"][0]["speaker"] != "Wolf Prince"
 
     spoken, _ = services.document_repo.segment(first, index)

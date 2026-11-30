@@ -98,6 +98,33 @@ describe('App', () => {
     },
   );
 
+  it('opens global search from the shell and follows its Help result', async () => {
+    mockApi({
+      'GET /api/engines': [kokoro()],
+      'GET /api/preferences': preferences,
+      'GET /api/documents': [],
+      'GET /api/discovery/search': { hits: [], partial: false },
+    });
+    window.history.pushState({}, '', '/library');
+    const user = userEvent.setup();
+    render(<App />);
+    const sidebar = screen.getByRole('complementary');
+    await user.click(within(sidebar).getByRole('button', { name: 'Search TTSNative' }));
+    const dialog = screen.getByRole('dialog', { name: 'Search TTSNative' });
+    await user.type(within(dialog).getByRole('combobox'), 'dialogue tags');
+    await user.click(
+      within(dialog).getByRole('option', { name: 'Dialogue tags and custom speaker phrases' }),
+    );
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Dialogue tags and custom speaker phrases',
+      }),
+    ).toBeVisible();
+    expect(window.location.pathname).toBe('/help/dialogue-tags');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it.each([
     ['/desktop-open', 'This document couldn’t be opened'],
     ['/share-target?reason=pair', 'This shared document couldn’t be imported'],
