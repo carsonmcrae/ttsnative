@@ -58,6 +58,38 @@ test('settings section links scroll the page area, never the whole window', asyn
   }
 });
 
+test('multiple files are added from the picker with individual results @mobile @cross-browser', async ({
+  page,
+}) => {
+  await page.goto('/library');
+  const input = page.getByTestId('file-input').first();
+  await expect(input).toHaveAttribute('multiple', '');
+  await input.setInputFiles([
+    {
+      name: 'first.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('The first document can be read.'),
+    },
+    {
+      name: 'disguised.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('This file is really plain text.'),
+    },
+    {
+      name: 'last.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('The last document can be read too.'),
+    },
+  ]);
+  await expect(page.getByText('Added 2 of 3 documents')).toBeVisible();
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(page.getByText(/disguised.pdf: .*extension/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'first.txt', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'last.txt', exact: true }).click();
+  await expect(page).toHaveURL(/\/read\/[0-9a-f]{32}$/);
+  await expect(page.getByText('The last document can be read too.')).toBeVisible();
+});
+
 test.describe('phones @mobile', () => {
   test('layout fits the screen and controls are touch-sized', async ({ page }) => {
     await page.goto('/library');

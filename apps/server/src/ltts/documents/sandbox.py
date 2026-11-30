@@ -15,6 +15,8 @@ import importlib
 import logging
 import multiprocessing as mp
 import platform
+import time
+from dataclasses import replace
 from multiprocessing.connection import Connection
 from pathlib import Path
 
@@ -68,6 +70,9 @@ def extract_isolated(
     memory_mb: int,
 ) -> Extraction:
     parent, child = _CONTEXT.Pipe(duplex=False)
+    # Finish optional child commands (and allow subprocess.run to reap them) before the
+    # supervisor's hard stop. Time spent starting the interpreter counts against this budget.
+    limits = replace(limits, command_deadline=time.monotonic() + max(0, timeout_s - 2))
     process = _CONTEXT.Process(
         target=_child, args=(child, str(path), doc_type.value, title, limits, memory_mb), daemon=True
     )

@@ -71,6 +71,8 @@ class ExtractionLimits:
     max_archive_entries: int
     max_archive_uncompressed_bytes: int
     max_compression_ratio: int
+    # Absolute monotonic deadline set by the parser supervisor for optional child commands.
+    command_deadline: float | None = None
 
 
 @dataclass(slots=True)

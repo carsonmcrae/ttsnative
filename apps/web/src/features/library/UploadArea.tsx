@@ -8,9 +8,9 @@
  */
 import { ClipboardPaste, FileUp, Globe, UploadCloud } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
-import { describeError } from '@/api/client';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { ApiError, describeError } from '@/api/client';
 import { usePasteText, useUploadDocument } from '@/api/queries';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -23,6 +23,8 @@ import { SpeechMarksOption } from './SpeechMarksOption';
 const ACCEPTED = '.txt,.md,.markdown,.pdf,.docx,.epub,.html,.htm,.fb2,.fb2.zip,.mobi,.azw,.azw3';
 const ACCEPTED_EXTENSIONS = new Set(ACCEPTED.split(','));
 const CLIENT_MAX_BYTES = 25 * 1024 * 1024;
+// These errors affect the queue as a whole. Other errors belong to the current file.
+const STOP_IMPORT = new Set(['lan_busy', 'document_limit', 'network_error', 'device_not_paired']);
 
 /** The extension that decides a file's format; FB2 books are often zipped as ".fb2.zip". */
 function extensionOf(name: string): string {
@@ -39,27 +41,60 @@ export function precheck(file: File, maxBytes = CLIENT_MAX_BYTES): string | null
   return null;
 }
 
+type Outcome = { filename: string; documentId: string } | { filename: string; error: string };
+type UploadState =
+  | { kind: 'uploading'; filename: string; number: number; total: number }
+  | { kind: 'finished'; outcomes: Outcome[]; total: number };
+
 export function useDocumentIntake() {
-  const upload = useUploadDocument();
+  const { mutateAsync: upload } = useUploadDocument();
   const navigate = useNavigate();
-  const [error, setError] = useState<string | null>(null);
-  const [current, setCurrent] = useState<string | null>(null);
+  const [state, setState] = useState<UploadState | null>(null);
+  const busy = useRef(false);
+  const active = useRef(false);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
 
   const submit = useCallback(
-    (file: File) => {
-      const problem = precheck(file);
-      setError(problem);
-      if (problem) return;
-      setCurrent(file.name);
-      upload.mutate(file, {
-        onSuccess: (document) => void navigate(`/read/${document.id}`),
-        onError: (failure) => setError(describeError(failure)),
-        onSettled: () => setCurrent(null),
-      });
+    async (files: readonly File[]) => {
+      if (busy.current || files.length === 0) return;
+      busy.current = true;
+      const total = files.length;
+      const outcomes: Outcome[] = [];
+      for (const [index, file] of files.entries()) {
+        if (!active.current) break;
+        const filename = file.name;
+        const problem = precheck(file);
+        if (problem) {
+          outcomes.push({ filename, error: problem });
+          continue;
+        }
+        setState({ kind: 'uploading', filename, number: index + 1, total });
+        try {
+          const document = await upload(file);
+          if (total === 1 && active.current) {
+            busy.current = false;
+            setState(null);
+            void navigate(`/read/${document.id}`);
+            return;
+          }
+          outcomes.push({ filename, documentId: document.id });
+        } catch (failure) {
+          const message = describeError(failure);
+          outcomes.push({ filename, error: total === 1 ? message : `${filename}: ${message}` });
+          if (failure instanceof ApiError && STOP_IMPORT.has(failure.code)) break;
+        }
+      }
+      busy.current = false;
+      if (active.current) setState({ kind: 'finished', outcomes, total });
     },
     [navigate, upload],
   );
-  return { submit, error, clearError: () => setError(null), uploading: current };
+  return { submit, state, dismiss: () => setState(null) };
 }
 
 export function PasteTextDialog({
@@ -136,7 +171,8 @@ export function PasteTextDialog({
 }
 
 interface DropTargetProps {
-  onFile: (file: File) => void;
+  onFiles: (files: File[]) => void;
+  busy: boolean;
   children: ReactNode;
   className?: string;
 }
@@ -150,11 +186,11 @@ function fileTransfer(event: DragEvent): DataTransfer | null {
 }
 
 /**
- * Tracks files dragged over `element` and hands a dropped file to `onFile`. Dropping is a pointer
- * shortcut only (the "Upload document" button is the keyboard path), so the element stays a plain,
+ * Tracks files dragged over `element` and hands them to `onFiles`. Dropping is a pointer
+ * shortcut only (the "Upload documents" button is the keyboard path), so the element stays a plain,
  * non-interactive container and the drag listeners are attached to it directly.
  */
-function useFileDrop(element: HTMLElement | null, onFile: (file: File) => void): boolean {
+function useFileDrop(element: HTMLElement | null, onFiles: (files: File[]) => void): boolean {
   const [dragging, setDragging] = useState(false);
   const depth = useRef(0);
   useEffect(() => {
@@ -171,8 +207,7 @@ function useFileDrop(element: HTMLElement | null, onFile: (file: File) => void):
       const transfer = fileTransfer(event);
       depth.current = 0;
       setDragging(false);
-      const file = transfer?.files[0];
-      if (file) onFile(file);
+      if (transfer) onFiles(Array.from(transfer.files));
     };
     element.addEventListener('dragenter', onEnter);
     element.addEventListener('dragleave', onLeave);
@@ -184,20 +219,21 @@ function useFileDrop(element: HTMLElement | null, onFile: (file: File) => void):
       element.removeEventListener('dragover', onOver);
       element.removeEventListener('drop', onDrop);
     };
-  }, [element, onFile]);
+  }, [element, onFiles]);
   return dragging;
 }
 
-export function DropTarget({ onFile, children, className }: Readonly<DropTargetProps>) {
+export function DropTarget({ onFiles, busy, children, className }: Readonly<DropTargetProps>) {
   const [zone, setZone] = useState<HTMLDivElement | null>(null);
-  const dragging = useFileDrop(zone, onFile);
+  const dragging = useFileDrop(zone, onFiles);
   return (
     <div ref={setZone} className={cn('relative', className)}>
       {children}
       {dragging ? (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-[var(--radius-xl)] border-2 border-dashed border-accent bg-accent-soft/90">
           <p className="flex items-center gap-2 text-base font-medium text-accent-text">
-            <UploadCloud size={22} /> Drop to add to your library
+            <UploadCloud size={22} />
+            {busy ? 'Wait for the current upload to finish' : 'Drop to add to your library'}
           </p>
         </div>
       ) : null}
@@ -206,34 +242,46 @@ export function DropTarget({ onFile, children, className }: Readonly<DropTargetP
 }
 
 export function UploadButtons({
-  onFile,
+  onFiles,
   onPaste,
   onWebPage,
-}: Readonly<{ onFile: (file: File) => void; onPaste: () => void; onWebPage: () => void }>) {
+  busy,
+}: Readonly<{
+  onFiles: (files: File[]) => void;
+  onPaste: () => void;
+  onWebPage: () => void;
+  busy: boolean;
+}>) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
-      <Button variant="ghost" icon={<Globe size={16} />} onClick={onWebPage}>
+      <Button variant="ghost" icon={<Globe size={16} />} onClick={onWebPage} disabled={busy}>
         Import a web page
       </Button>
-      <Button icon={<ClipboardPaste size={16} />} onClick={onPaste}>
+      <Button icon={<ClipboardPaste size={16} />} onClick={onPaste} disabled={busy}>
         Paste text
       </Button>
-      <Button variant="primary" icon={<FileUp size={16} />} onClick={() => input.current?.click()}>
-        Upload document
+      <Button
+        variant="primary"
+        icon={<FileUp size={16} />}
+        onClick={() => input.current?.click()}
+        disabled={busy}
+      >
+        Upload documents
       </Button>
       <input
         ref={input}
         type="file"
+        multiple
         accept={ACCEPTED}
         className="sr-only"
         tabIndex={-1}
-        aria-label="Choose a document to upload"
+        aria-label="Choose documents to upload"
         data-testid="file-input"
         onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) onFile(file);
-          event.target.value = '';
+          const files = Array.from(event.currentTarget.files as FileList);
+          onFiles(files);
+          event.currentTarget.value = '';
         }}
       />
     </>
@@ -241,36 +289,60 @@ export function UploadButtons({
 }
 
 export function UploadStatus({
-  uploading,
-  error,
+  state,
   onDismiss,
-}: Readonly<{ uploading: string | null; error: string | null; onDismiss: () => void }>) {
-  if (uploading) {
+}: Readonly<{ state: UploadState | null; onDismiss: () => void }>) {
+  if (!state) return null;
+  if (state.kind === 'uploading') {
     return (
       <StatusRegion className="mb-6 rounded-[var(--radius-lg)] border border-line bg-surface p-4">
         <p className="mb-3 text-sm">
-          Reading <span className="font-medium">{uploading}</span>… Large PDFs and books can take a
-          few seconds.
+          Reading <span className="font-medium [overflow-wrap:anywhere]">{state.filename}</span>…{' '}
+          {state.total === 1
+            ? 'Large PDFs and books can take a few seconds.'
+            : `File ${state.number} of ${state.total}`}
         </p>
         <IndeterminateBar />
       </StatusRegion>
     );
   }
-  if (error) {
-    return (
-      <Banner
-        tone="error"
-        title="That document couldn't be added"
-        className="mb-6"
-        action={
-          <Button size="sm" variant="ghost" onClick={onDismiss}>
-            Dismiss
-          </Button>
-        }
-      >
-        {error}
-      </Banner>
-    );
-  }
-  return null;
+  const { outcomes, total } = state;
+  const errors = outcomes.filter((outcome) => 'error' in outcome);
+  const added = outcomes.length - errors.length;
+  const unattempted = total - outcomes.length;
+  return (
+    <Banner
+      tone={added === total ? 'success' : added === 0 ? 'error' : 'warning'}
+      title={
+        total === 1 ? "That document couldn't be added" : `Added ${added} of ${total} documents`
+      }
+      className="mb-6"
+      action={
+        <Button size="sm" variant="ghost" onClick={onDismiss}>
+          Dismiss
+        </Button>
+      }
+    >
+      {total === 1 ? (
+        errors.map(({ error }) => error)
+      ) : (
+        <>
+          <ul className="list-disc space-y-1 pl-4 [overflow-wrap:anywhere]">
+            {outcomes.map((outcome, index) => (
+              <li key={`${index}-${outcome.filename}`}>
+                {'documentId' in outcome ? (
+                  <Link className="text-accent-text underline" to={`/read/${outcome.documentId}`}>
+                    {outcome.filename}
+                  </Link>
+                ) : (
+                  outcome.error
+                )}
+              </li>
+            ))}
+          </ul>
+          {unattempted > 0 ? <p>Skipped {unattempted} from this selection.</p> : null}
+        </>
+      )}
+    </Banner>
+  );
 }

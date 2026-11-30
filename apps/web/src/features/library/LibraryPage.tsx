@@ -105,9 +105,9 @@ function LibraryContent({
           title="Drop a document here to start listening"
           actions={emptyActions}
         >
-          PDF, Word (DOCX), EPUB, Kindle (MOBI), FB2, HTML, Markdown and plain text, up to 25 MB, or
-          a web page by its address. Text is extracted on this computer; scanned PDFs without a text
-          layer aren't supported yet. Or start with one of the books that come with TTSNative.
+          PDF, Word (DOCX), EPUB, Kindle (MOBI), FB2, HTML, Markdown and plain text, up to 25 MB
+          each, or a web page by its address. Scanned PDFs use optional text recognition on the
+          computer running TTSNative. Or start with one of the books that come with TTSNative.
         </EmptyState>
       </div>
     );
@@ -156,6 +156,7 @@ export default function LibraryPage() {
   const navigate = useNavigate();
   const [pasteOpen, setPasteOpen] = useState(false);
   const [webOpen, setWebOpen] = useState(false);
+  const uploading = intake.state?.kind === 'uploading';
 
   const trySample = () =>
     paste.mutate(
@@ -165,7 +166,8 @@ export default function LibraryPage() {
 
   return (
     <DropTarget
-      onFile={intake.submit}
+      onFiles={intake.submit}
+      busy={uploading}
       className="mx-auto min-h-full max-w-6xl px-4 py-6 sm:px-8 sm:py-10"
     >
       <PageHeader
@@ -173,19 +175,16 @@ export default function LibraryPage() {
         description="Documents stay on this computer. Pick up exactly where you left off."
         actions={
           <UploadButtons
-            onFile={intake.submit}
+            onFiles={intake.submit}
             onPaste={() => setPasteOpen(true)}
             onWebPage={() => setWebOpen(true)}
+            busy={uploading}
           />
         }
       />
       <LibraryTabs current="library" />
       <DefaultVoicesBanner />
-      <UploadStatus
-        uploading={intake.uploading}
-        error={intake.error}
-        onDismiss={intake.clearError}
-      />
+      <UploadStatus state={intake.state} onDismiss={intake.dismiss} />
       {paste.isError ? (
         <Banner tone="error" className="mb-6">
           {describeError(paste.error)}
@@ -196,9 +195,10 @@ export default function LibraryPage() {
         emptyActions={
           <>
             <UploadButtons
-              onFile={intake.submit}
+              onFiles={intake.submit}
               onPaste={() => setPasteOpen(true)}
               onWebPage={() => setWebOpen(true)}
+              busy={uploading}
             />
             <Link to="/explore" className={buttonClasses('secondary')}>
               <BookMarked size={16} /> Browse the included books
@@ -208,6 +208,7 @@ export default function LibraryPage() {
               icon={<Sparkles size={16} />}
               onClick={trySample}
               loading={paste.isPending}
+              disabled={uploading}
             >
               Try a sample
             </Button>

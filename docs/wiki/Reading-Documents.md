@@ -66,15 +66,26 @@ uploading them again.
 
 ## Scanned PDFs
 
-TTSNative reads the text layer of a PDF. It doesn't support OCR (reading text from images) yet.
+TTSNative reads a PDF's text layer first. For pages with little or no text, it can use optional
+optical character recognition (OCR) on the computer running TTSNative.
 
-- If no page has text, the PDF is refused with a message that it has no text layer and looks like
-  scanned images.
-- If only some pages have no text, the rest is added and a warning at the top of the reader says how
-  many pages were skipped.
+1. Follow the [Tesseract installation guide](https://tesseract-ocr.github.io/tessdoc/Installation.html)
+   on the computer running TTSNative. Install the English language data (`eng`) or the language
+   you need.
+2. Make sure `tesseract --version` runs from a terminal. Add Tesseract's folder to your `PATH`, or
+   set `LTTS_TESSERACT` to the full executable path. Restart TTSNative and upload the PDF.
+3. Review the extracted text before listening or exporting. Faint scans, handwriting and complex
+   layouts can have transcription or reading-order errors.
 
-To listen to a scanned PDF, export the text from the original document, or run OCR on it with another
-tool first.
+The default recognition language is English. Set `LTTS_OCR_LANGUAGE` to an installed Tesseract
+language such as `spa`, or combine languages with `+` as in `eng+spa`. This setting controls text
+recognition. Choose the reading voice separately in the player.
+
+Uploads can recognize up to 20 scanned pages. Split longer scans into smaller PDFs, or use another
+tool to add a text layer to the original PDF. On computers where Tesseract is unavailable, regular
+PDFs work as before. If only part of the PDF is readable, TTSNative can import the available text
+and shows a warning about pages it skipped. Recognition runs locally and TTSNative never downloads
+the engine or language files. A paired phone uses the installation on the paired computer.
 
 ## Headers, page numbers and footnote markers
 
@@ -154,9 +165,10 @@ Give characters their own voices, and announcements, calls or broadcasts the sou
   alone. **Clear styling** returns them to the reading voice.
 - **Voices & effects** (above the text) chooses a **Dialogue voice** for quoted speech, styles the
   sentence being read (handy on a phone or with the keyboard), and clears all styling.
-- **Characters** in that same dialog lists speakers found in dialogue tags such as `Nicole asks,
-“Are you coming?”`. Choose a voice for each character you want to cast. **Narrator reads the
-  narration** keeps the surrounding text in your reading voice.
+- **Characters** in that same dialog lists speakers named in English dialogue tags around quoted
+  speech. Tags can come before the quote, as in `Nicole asks, “Ready?”`, or after it, as in
+  `“Ready?” asked Nicole.` Choose a voice for each character you want to cast. **Narrator reads
+  the narration** keeps the surrounding text in your reading voice.
 
 Styled sentences are underlined with a soft tint; hover over one, or use a screen reader, to hear
 how it's styled. A sentence's own voice comes first, then the character's voice, the dialogue voice

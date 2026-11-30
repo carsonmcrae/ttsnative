@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 NARRATION, QUESTION, LIVELY, DIALOGUE, CALM = "narration", "question", "lively", "dialogue", "calm"
 OPEN_QUOTES = '"\N{LEFT DOUBLE QUOTATION MARK}\N{LEFT-POINTING DOUBLE ANGLE QUOTATION MARK}'
@@ -29,29 +29,35 @@ _QUIET_VERBS = (
     "whispered", "whispers", "murmured", "murmurs", "muttered", "mutters",
     "breathed", "breathes", "sighed", "sighs", "mumbled", "mumbles",
     "hissed", "hisses", "sobbed", "sobs", "wept", "weeps",
+    "chuckled", "chuckles", "pleaded", "pleads", "begged", "begs",
 )  # fmt: skip
 _LOUD_VERBS = (
     "shouted", "shouts", "yelled", "yells", "screamed", "screams", "cried", "cries",
     "exclaimed", "exclaims", "snapped", "snaps", "roared", "roars", "bellowed", "bellows",
     "laughed", "laughs", "shrieked", "shrieks", "called", "calls",
+    "commanded", "commands", "growled", "growls", "barked", "barks", "gasped", "gasps",
 )  # fmt: skip
 _ASK_VERBS = (
     "asked", "asks", "wondered", "wonders", "inquired", "inquires",
-    "enquired", "enquires", "demanded", "demands", "queried", "queries",
+    "enquired", "enquires", "demanded", "demands", "queried", "queries", "questioned", "questions",
 )  # fmt: skip
 _SAY_VERBS = (
     "said", "says", "replied", "replies", "answered", "answers", "added", "adds", "told", "tells",
     "continued", "continues", "explained", "explains", "agreed", "agrees", "began", "begins",
     "insisted", "insists", "offered", "offers", "admitted", "admits", "remarked", "remarks",
     "repeated", "repeats", "warned", "warns", "promised", "promises", "joked", "jokes",
-    "teased", "teases", "suggested", "suggests",
+    "teased", "teases", "suggested", "suggests", "declared", "declares", "stated", "states",
+    "observed", "observes", "noted", "notes",
 )  # fmt: skip
 _SPEECH = "|".join((*_QUIET_VERBS, *_LOUD_VERBS, *_ASK_VERBS, *_SAY_VERBS))
 _NAME = r"((?:[A-Z][a-z'\N{RIGHT SINGLE QUOTATION MARK}-]+)(?: [A-Z][a-z'-]+)?)"
 _NOT_NAMES = frozenset({"He", "She", "They", "It", "I", "We", "You", "The", "A", "An", "His", "Her", "Their",
                         "Then", "And", "But", "So", "Someone", "Somebody", "Everyone", "Nobody"})  # fmt: skip
-_TAG_AFTER = re.compile(rf"^\W*{_NAME}\s+({_SPEECH})\b|^\W*({_SPEECH})\s+{_NAME}\b")
-_TAG_BEFORE = re.compile(rf"\b{_NAME}\s+({_SPEECH})\W*$|\b({_SPEECH})\s+{_NAME}\W*$")
+_TITLED_NAME = rf"(?:[Tt]he\s+)?{_NAME}"
+_TAG = rf"(?:{_TITLED_NAME}\s+({_SPEECH})|({_SPEECH})\s+{_TITLED_NAME})"
+_TAG_AFTER = re.compile(rf"^\W*{_TAG}\b(?!['’-])")
+_TAG_BEFORE = re.compile(rf"\b{_TAG}\W*$")
+_QUOTE_END = re.compile(rf"[.!?…][{re.escape(CLOSE_QUOTES)}]$")
 _INTERJECTION = re.compile(r"^(oh|ah|wow|hey|no|yes|ouch|oops|ha|whoa|hooray|alas|what|ugh)\b[\s,!.?]*", re.I)
 _LIST_ITEM = re.compile(r"^\s*(?:[-*\N{BULLET}\N{EN DASH}]|\(?\d{1,3}[.)]|\(?[a-z][.)])\s+")
 _ANNOUNCEMENT = re.compile(
@@ -74,9 +80,7 @@ class Line:
     speaker: str | None = None  # the character a dialogue tag names
     parts: tuple[Part, ...] = ()  # quoted and unquoted pieces, when the sentence mixes them
 
-    @property
-    def dialogue(self) -> bool:
-        return any(part.quoted for part in self.parts) or self.style == DIALOGUE
+    dialogue: bool = False  # includes fully quoted questions and exclamations
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,24 +156,45 @@ def _style(text: str, parts: Sequence[Part], verb: str | None) -> str:
     return DIALOGUE if any(part.quoted for part in parts) else NARRATION
 
 
+def _attach_trailing_tag(index: int, parts: Sequence[Part], text: str, lines: dict[int, Line]) -> None:
+    """Apply a tag split into the next segment, keeping that segment in the narrator's voice."""
+    if lines[index].speaker is not None:
+        return  # the quote already has a tag
+    tag = _TAG_AFTER.search(text)
+    if tag and not text[tag.end() :].strip(" .!?…"):
+        name, verb = _named(tag)
+        lines[index] = replace(lines[index], style=_style("", parts, verb), speaker=name)
+
+
 def analyse(sentences: Sequence[Sentence]) -> dict[int, Line]:
     """How every sentence of a document should be read, in context."""
     lines: dict[int, Line] = {}
     quote_open = False
     paragraph = None
+    previous_quote: tuple[int, list[Part]] | None = None
     for sentence in sentences:
         if sentence.paragraph != paragraph:
             quote_open, paragraph = False, sentence.paragraph  # a quotation never runs over a paragraph break here
+            previous_quote = None
         text = " ".join(sentence.text.split())
         if sentence.kind == "heading":
             lines[sentence.index] = Line(NARRATION, steady=True)
+            previous_quote = None
             continue
         parts, quote_open = _split(text, quote_open)
+        dialogue = any(part.quoted for part in parts)
+        if previous_quote is not None and not dialogue:
+            _attach_trailing_tag(*previous_quote, text, lines)
+        previous_quote = (sentence.index, parts) if dialogue and not quote_open and _QUOTE_END.search(text) else None
         name, verb = _speaker(parts)
-        mixed = len(parts) > 1 and any(p.quoted for p in parts) and not all(p.quoted for p in parts)
+        mixed = dialogue and any(not part.quoted for part in parts)
         steady = bool(_LIST_ITEM.match(text) or _ANNOUNCEMENT.match(text) or (text.isupper() and len(text) > 8))
         lines[sentence.index] = Line(
-            _style(text, parts, verb), steady=steady, speaker=name, parts=tuple(parts) if mixed else ()
+            _style(text, parts, verb),
+            steady=steady,
+            speaker=name,
+            parts=tuple(parts) if mixed else (),
+            dialogue=dialogue,
         )
     return _carry_speakers(sentences, lines)
 
@@ -185,8 +210,9 @@ def _carry_speakers(sentences: Sequence[Sentence], lines: dict[int, Line]) -> di
             continue  # no speaker, or several: leave each sentence as tagged
         for i in indexes:
             line = lines[i]
-            if line.dialogue and not line.speaker:
-                lines[i] = Line(line.style, line.steady, named[0], line.parts)
+            # For standalone questions and exclamations, require a tag next to the quote.
+            if not line.speaker and (line.parts or line.style == DIALOGUE):
+                lines[i] = replace(line, speaker=named[0])
     return lines
 
 

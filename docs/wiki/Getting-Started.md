@@ -19,17 +19,19 @@ finish.
 
 Choose whichever suits you:
 
-- **Upload document** and pick a PDF, Word (DOCX), EPUB, Kindle (MOBI), FB2, HTML, Markdown or plain
-  text file, up to 25 MB.
-- Drag a file anywhere onto the Library page.
+- Choose **Upload documents** and select one or more PDF, Word (DOCX), EPUB, Kindle (MOBI), FB2,
+  HTML, Markdown or plain text files, up to 25 MB each.
+- Drag files anywhere onto the Library page.
 - **Paste text**, give it an optional title, and choose **Add to library**.
 - **Import a web page** by its address (on the computer running TTSNative).
 - Open one of the public-domain books under **Explore included books**.
 - In an empty library, **Try a sample** adds an excerpt from "A Scandal in Bohemia" by Arthur Conan
   Doyle.
 
-The text is extracted on your computer; large PDFs and books can take a few seconds. The reader opens
-when it's done. See [Reading Documents](Reading-Documents) for formats, limits and the included books.
+The text is extracted on your computer. A single file opens in the reader when it's ready. Multiple
+files are added one at a time, and the Library shows what was added and any files it couldn't read.
+Keep the Library open until the upload finishes. See [Reading Documents](Reading-Documents) for
+formats, limits and the included books.
 
 ## 3. Choose a voice
 

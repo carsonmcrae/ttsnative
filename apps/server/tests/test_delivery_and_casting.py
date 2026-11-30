@@ -23,11 +23,12 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from conftest import FakeEngine
+from conftest import FakeEngine, wait_job
 from ltts.container import Services
 from ltts.db import MIGRATIONS
 from ltts.documents import styling_router
 from ltts.documents.delivery import CALM, DIALOGUE, LIVELY, NARRATION, QUESTION, Sentence, analyse, characters
+from ltts.documents.segmenter import split_sentences
 
 STORY = "\n\n".join(
     [
@@ -89,17 +90,23 @@ def test_pronouns_and_common_words_are_never_names() -> None:
 @pytest.mark.parametrize(
     ("style", "verbs"),
     [
-        (CALM, "whispers murmurs mutters breathes sighs mumbles hisses sobs weeps"),
-        (LIVELY, "shouts yells screams cries exclaims snaps roars bellows laughs shrieks calls"),
-        (QUESTION, "asks wonders inquires enquires demands queries"),
+        (
+            CALM,
+            "whispers murmurs mutters breathes sighs mumbles hisses sobs weeps chuckles chuckled pleads pleaded begs begged",
+        ),
+        (
+            LIVELY,
+            "shouts yells screams cries exclaims snaps roars bellows laughs shrieks calls commands commanded growls growled barks barked gasps gasped",
+        ),
+        (QUESTION, "asks wonders inquires enquires demands queries questions questioned"),
         (
             DIALOGUE,
             "says replies answers adds tells continues explains agrees begins insists offers admits remarks "
-            "repeats warns promises jokes teases suggests",
+            "repeats warns promises jokes teases suggests declares declared states stated observes observed notes noted",
         ),
     ],
 )
-def test_present_tense_tags_name_speakers_and_keep_their_delivery(style: str, verbs: str) -> None:
+def test_dialogue_tags_name_speakers_and_keep_their_delivery(style: str, verbs: str) -> None:
     for verb in verbs.split():
         lines = analyse(
             [
@@ -118,23 +125,115 @@ def test_a_speech_verb_in_the_name_does_not_override_the_actual_tag() -> None:
     assert (line.speaker, line.style) == ("Anne-murmurs", LIVELY)
 
 
+@pytest.mark.parametrize(
+    ("quote", "tag", "speaker", "style"),
+    [
+        ("“Is it safe?”", "Alpha Female demands.", "Alpha Female", QUESTION),
+        ('"Run, now!"', "The Wolf Prince barks.", "Wolf Prince", LIVELY),
+        ("“It sounds strange.”", "The Wolf Prince murmurs.", "Wolf Prince", CALM),
+    ],
+)
+def test_detached_dialogue_tags_keep_original_sentence_indexes(quote: str, tag: str, speaker: str, style: str) -> None:
+    segments = split_sentences(f"{quote} {tag}")
+    assert segments == [quote, tag]
+    lines = analyse([Sentence(i, 0, "paragraph", text) for i, text in enumerate(segments)])
+    assert (lines[0].speaker, lines[0].style, lines[0].dialogue) == (speaker, style, True)
+    assert (lines[1].speaker, lines[1].style, lines[1].dialogue) == (None, NARRATION, False)
+
+
+def test_articles_are_omitted_from_trailing_character_names() -> None:
+    lines = analyse(
+        [
+            Sentence(0, 0, "paragraph", "“Listen closely,” the Wolf Prince murmurs."),
+            Sentence(1, 1, "paragraph", "«Let us speak,» notes the Alpha Female."),
+        ]
+    )
+    assert [line.speaker for line in lines.values()] == ["Wolf Prince", "Alpha Female"]
+
+
+@pytest.mark.parametrize(
+    ("text", "tag"),
+    [
+        ("“Who said that?”", "Nicole notes the time."),
+        ("“Who said that?”", "Nicole notes, “There was no warning.”"),
+        ("“Who said that?”", "Nicole grows uneasy."),
+        ("Nicole murmurs, “I know.”", "Alpha Female asks."),
+        ("“Who said that?”", "Someone notes."),
+        ("“Who said that?”", "Nicole observes-quietly."),
+    ],
+)
+def test_an_adjacent_sentence_is_not_assigned_as_a_tag_without_clear_attribution(text: str, tag: str) -> None:
+    segments = split_sentences(f"{text} {tag}")
+    lines = analyse([Sentence(i, 0, "paragraph", part) for i, part in enumerate(segments)])
+    expected = "Nicole" if text.startswith("Nicole") else None
+    assert lines[0].speaker == expected
+
+
+def test_speech_verb_prefixes_cannot_assign_a_speaker() -> None:
+    lines = analyse(
+        [
+            Sentence(0, 0, "paragraph", "“The sky was bright,” Nicole notes-taking."),
+            Sentence(1, 1, "paragraph", "“The sky was bright,” Nicole observes’ thought continues."),
+        ]
+    )
+    assert all(line.speaker is None for line in lines.values())
+
+
+def test_a_detached_tag_in_a_different_paragraph_cannot_assign_a_speaker() -> None:
+    lines = analyse(
+        [
+            Sentence(0, 0, "paragraph", "“Who said that?”"),
+            Sentence(1, 1, "paragraph", "Nicole answers."),
+        ]
+    )
+    assert lines[0].speaker is None and lines[0].dialogue
+
+
 def document(client: TestClient, text: str = STORY) -> str:
     doc_id: str = client.post("/api/documents/text", json={"text": text, "title": "Story"}).json()["id"]
     return doc_id
 
 
-def test_present_tense_character_assignment_reaches_playback(
-    client: TestClient, engines: dict[str, FakeEngine]
+@pytest.mark.parametrize("mode", ["playback", "export"])
+def test_present_tense_characters_keep_distinct_voices(
+    client: TestClient, engines: dict[str, FakeEngine], monkeypatch: pytest.MonkeyPatch, mode: str
 ) -> None:
-    doc_id = document(client, "The Wolf Prince murmurs, “You are safe beneath my protection.”")
-    cast = client.put(
-        f"/api/documents/{doc_id}/characters", json={"name": "Wolf Prince", "voiceId": "chatterbox:alpha"}
+    kokoro = engines["kokoro"]
+    narrator = kokoro.voices()[0]
+    second_voice = narrator.model_copy(update={"id": "kokoro:beta"})
+    monkeypatch.setattr(kokoro, "voices", lambda: [narrator, second_voice])
+
+    doc_id = document(
+        client,
+        "The Wolf Prince murmurs, “You are safe beneath my protection.”\n\n“Are you sure?” Alpha Female demands.",
     )
-    assert [(character["name"], character["lines"]) for character in cast.json()] == [("Wolf Prince", 1)]
-    response = client.get(f"/api/documents/{doc_id}/segments/0/audio", params={"voice": "kokoro:alpha"})
-    assert response.status_code == 200
-    assert engines["kokoro"].calls[-1][0] == "The Wolf Prince murmurs,"
-    assert engines["chatterbox"].calls[-1][0] == "You are safe beneath my protection."
+    for name, voice_id in [("Wolf Prince", "chatterbox:alpha"), ("Alpha Female", "kokoro:beta")]:
+        assert (
+            client.put(f"/api/documents/{doc_id}/characters", json={"name": name, "voiceId": voice_id}).status_code
+            == 200
+        )
+    cast = client.get(f"/api/documents/{doc_id}/characters").json()
+    assert [(character["name"], character["lines"]) for character in cast] == [("Wolf Prince", 1), ("Alpha Female", 1)]
+
+    if mode == "playback":
+        for index in range(3):
+            response = client.get(f"/api/documents/{doc_id}/segments/{index}/audio", params={"voice": narrator.id})
+            assert response.status_code == 200 and response.content.startswith(b"RIFF")
+    else:
+        started = client.post("/api/exports", json={"documentId": doc_id, "voiceId": narrator.id, "format": "mp3"})
+        assert started.status_code == 202
+        job = wait_job(client, started.json()["id"])
+        assert job["status"] == "succeeded", job
+        download = client.get(f"/api/exports/{job['id']}/download")
+        assert download.status_code == 200 and download.headers["content-type"] == "audio/mpeg"
+        assert len(download.content) > 1000
+
+    assert [(line.strip('“”"'), key) for line, key, _, _ in kokoro.calls] == [
+        ("The Wolf Prince murmurs,", "alpha"),
+        ("Are you sure?", "beta"),
+        ("Alpha Female demands.", "alpha"),
+    ]
+    assert [call[0] for call in engines["chatterbox"].calls] == ["You are safe beneath my protection."]
 
 
 def test_characters_get_voices_that_read_their_lines(client: TestClient, engines: dict[str, FakeEngine]) -> None:

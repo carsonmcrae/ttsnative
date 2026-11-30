@@ -91,8 +91,9 @@ describe('Adding documents', () => {
     });
     const { user, router } = renderLibrary();
     const click = vi.spyOn(HTMLInputElement.prototype, 'click');
-    const [upload] = await screen.findAllByRole('button', { name: 'Upload document' });
-    await user.click(upload as HTMLElement);
+    const [upload] = await screen.findAllByRole('button', { name: 'Upload documents' });
+    (upload as HTMLElement).focus();
+    await user.keyboard('{Enter}');
     expect(click).toHaveBeenCalled();
     const [input] = screen.getAllByTestId('file-input');
     fireEvent.change(input as HTMLInputElement, { target: { files: [] } }); // picker cancelled
@@ -128,6 +129,117 @@ describe('Adding documents', () => {
       expect(calls.find((call) => call.method === 'POST')?.path).toBe('/api/documents/upload'),
     );
   });
+
+  it('imports a picker selection in order, continues past bad files, and links to the documents', async () => {
+    const { calls } = mockApi({
+      ...base,
+      'GET /api/documents': [],
+      'POST /api/documents/upload': (url: URL) =>
+        url.searchParams.get('filename') === 'scan.pdf'
+          ? json({ error: { code: 'scanned_pdf', message: 'This PDF has no text layer.' } }, 422)
+          : documentDetail(),
+    });
+    const { router } = renderLibrary();
+    const user = userEvent.setup({ applyAccept: false });
+    const [input] = await screen.findAllByTestId('file-input');
+    expect(input).toHaveAttribute('multiple');
+    await user.upload(input as HTMLInputElement, [
+      pdf('first.pdf'),
+      new File(['x'], 'unsupported.bin'),
+      pdf('scan.pdf'),
+      pdf('last.pdf'),
+    ]);
+
+    expect(await screen.findByText('Added 2 of 4 documents')).toBeVisible();
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'first.pdf',
+      expect.stringContaining("“unsupported.bin” isn't a supported format."),
+      'scan.pdf: This PDF has no text layer.',
+      'last.pdf',
+    ]);
+    expect(
+      calls.filter((call) => call.method === 'POST').map((call) => call.query.get('filename')),
+    ).toEqual(['first.pdf', 'scan.pdf', 'last.pdf']);
+    expect(router.state.location.pathname).toBe('/');
+    await user.click(screen.getByRole('link', { name: 'last.pdf' }));
+    expect(router.state.location.pathname).toMatch(/^\/read\//);
+  });
+
+  it('accepts all dropped files, using only one request at a time and preserving repeated selections', async () => {
+    let finish: (() => void) | undefined;
+    let first = true;
+    const { calls } = mockApi({
+      ...base,
+      'GET /api/documents': [],
+      'POST /api/documents/upload': () => {
+        if (!first) return documentDetail({ id: 'b'.repeat(32) });
+        first = false;
+        return new Promise((resolve) => {
+          finish = () => resolve(documentDetail());
+        });
+      },
+    });
+    renderLibrary();
+    const page = await screen.findByRole('heading', { level: 1, name: 'Library' });
+    const drop = (list: File[]) =>
+      fireEvent.drop(page, { dataTransfer: { types: ['Files'], files: list } });
+    drop([pdf('same-name.pdf'), pdf('same-name.pdf', '%PDF-1.7')]);
+    expect(await screen.findByText('File 1 of 2', { exact: false })).toBeVisible();
+    expect(screen.getAllByRole('button', { name: 'Upload documents' })[0]).toBeDisabled();
+    fireEvent.dragEnter(page, { dataTransfer: { types: ['Files'] } });
+    expect(screen.getByText('Wait for the current upload to finish')).toBeVisible();
+    drop([pdf('while-busy.pdf')]);
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+    act(() => finish?.());
+    expect(await screen.findByText('Added 2 of 2 documents')).toBeVisible();
+    expect(screen.getAllByRole('link', { name: 'same-name.pdf' })).toHaveLength(2);
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(2);
+  });
+
+  it('stops the queue when the paired device budget is reached', async () => {
+    const { calls } = mockApi({
+      ...base,
+      'GET /api/documents': [],
+      'POST /api/documents/upload': json(
+        { error: { code: 'lan_busy', message: 'Wait before adding more files.' } },
+        429,
+      ),
+    });
+    const { user } = renderLibrary();
+    const [input] = await screen.findAllByTestId('file-input');
+    await user.upload(input as HTMLInputElement, [pdf('one.pdf'), pdf('two.pdf')]);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Added 0 of 2 documents');
+    expect(alert).toHaveTextContent('one.pdf: Wait before adding more files.');
+    expect(alert).toHaveTextContent('Skipped 1 from this selection.');
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+  });
+
+  it.each([1, 2])(
+    'finishes only the active request when leaving a %i-file selection',
+    async (count) => {
+      let finish: (() => void) | undefined;
+      const { calls } = mockApi({
+        ...base,
+        'GET /api/documents': [],
+        'POST /api/documents/upload': () =>
+          new Promise((resolve) => {
+            finish = () => resolve(documentDetail());
+          }),
+      });
+      const { user, router } = renderLibrary();
+      const [input] = await screen.findAllByTestId('file-input');
+      await user.upload(
+        input as HTMLInputElement,
+        [pdf('one.pdf'), pdf('two.pdf')].slice(0, count),
+      );
+      expect(await screen.findByRole('status')).toHaveTextContent('Reading one.pdf…');
+      await act(() => router.navigate('/elsewhere'));
+      await act(async () => finish?.());
+      expect(router.state.location.pathname).toBe('/elsewhere');
+      expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+    },
+  );
 
   it('pastes text with an optional title, and can be cancelled', async () => {
     const { calls, user, emptyStatePaste } = await openEmptyLibraryPaste();
