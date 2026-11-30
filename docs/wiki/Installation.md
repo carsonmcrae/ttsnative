@@ -7,7 +7,7 @@ develop it.
 | You get                     | Windows app                                 | From source                                     |
 | --------------------------- | ------------------------------------------- | ----------------------------------------------- |
 | Python, server, voice model | Included in the installer                   | Downloaded by the first `npm run dev`           |
-| Updates                     | Offered in the app, signature-checked       | `git pull`                                      |
+| Updates                     | Microsoft Store or verified by the app      | `git pull`                                      |
 | Your data                   | `%LOCALAPPDATA%\com.ttsnative.desktop\data` | `data/` in the project folder                   |
 | Usual port                  | 8770 (up to 8789 if busy)                   | 8765 for the app, 5173 for `npm run dev`'s page |
 | Phones (LAN mode)           | Yes                                         | With `npm run start`, not `npm run dev`         |

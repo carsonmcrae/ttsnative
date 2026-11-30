@@ -520,10 +520,8 @@ Open a document, press Play, and follow along as each sentence is read to you.</
           <a class="btn primary" href="%STORE_URL%">Get TTSNative from the Microsoft Store</a>
           <a class="btn" href="%WIN_URL%">Download the installer instead</a>
         </p>
-        <p class="fine">
-          The Microsoft Store version installs without a warning and the Store keeps it up to date;
-          the installer is the same app, for PCs without the Store.
-        </p>
+        <p class="fine">Microsoft Store manages updates for its copy of TTSNative.</p>
+        <h3>Direct installer instructions</h3>
         <!-- /if:store -->
         <!-- if:no-store -->
         <p class="actions">
@@ -559,7 +557,10 @@ Open a document, press Play, and follow along as each sentence is read to you.</
         </ol>
         <p class="actions">
           <a class="btn ghost" href="#requirements">System requirements</a>
-          <a class="btn ghost" href="#install">Developer installation</a>
+          <a class="btn ghost" href="#install">Run from source (macOS, Linux, Windows)</a>
+          <!-- if:store -->
+          <a class="btn ghost" href="releases.html">Release history</a>
+          <!-- /if:store -->
           <a class="btn ghost" href="https://github.com/carsonmcrae/ttsnative">View source code</a>
         </p>
       </section>
