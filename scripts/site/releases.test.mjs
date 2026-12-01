@@ -182,8 +182,8 @@ test('the download section is filled in, or replaced by the source install', () 
   );
 });
 
-test('the homepage shows published music details and the optional 2.2.0 reading features', () => {
-  const homepage = readFileSync(new URL('../../site/index.html', import.meta.url), 'utf8');
+test('the features page shows published music details and the optional 2.2.0 reading features', () => {
+  const homepage = readFileSync(new URL('../../site/features/index.html', import.meta.url), 'utf8');
   const known = ['2.1.0', '2.2.0'];
   const published = dropUnreleased(applyConditions(homepage, releasedFlags(known, known)));
   assert.match(published, /<h3>Background music<\/h3>/);
@@ -201,8 +201,12 @@ test('the homepage shows published music details and the optional 2.2.0 reading 
   assert.doesNotMatch(unpublished, /Sound effects and Immersive reading/);
 });
 
-test('2.4 features appear on the live homepage only after their release is published', () => {
-  const homepage = readFileSync(new URL('../../site/index.html', import.meta.url), 'utf8');
+test('2.4 features appear on public pages only after their release is published', () => {
+  const homepage = ['features', 'install']
+    .map((page) =>
+      readFileSync(new URL('../../site/' + page + '/index.html', import.meta.url), 'utf8'),
+    )
+    .join('\n');
   const earlier = ['2.1.0', '2.2.0', '2.3.0'];
   const known = [...earlier, '2.4.0'];
   const pending = dropUnreleased(applyConditions(homepage, releasedFlags(known, earlier)));

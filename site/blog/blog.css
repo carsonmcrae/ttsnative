@@ -1,0 +1,111 @@
+/* Purpose: Layout and typography for the TTSNative blog and posts. */
+
+.blog-page {
+  padding-block-end: clamp(2.5rem, 7vw, 5rem);
+}
+
+.post-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.post-card-body {
+  padding: clamp(1.25rem, 4vw, 3rem);
+  align-self: center;
+}
+
+.post-card-body h2 {
+  max-width: 19ch;
+  margin-block: 0.65rem;
+}
+
+.post-card-body h2 a {
+  color: var(--text);
+  text-decoration-thickness: 0.06em;
+}
+
+.post-card > img {
+  width: 100%;
+  height: 100%;
+  max-height: 25rem;
+  object-fit: cover;
+  object-position: center 45%;
+}
+
+.post-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.9rem;
+  color: var(--muted);
+  font-size: 0.87rem;
+}
+
+.post-meta img {
+  width: 3rem;
+  height: 3rem;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.post-meta strong,
+.post-meta time {
+  display: block;
+}
+
+.post-header,
+.post-prose {
+  max-width: 45rem;
+  margin-inline: auto;
+}
+
+.post-header h1 {
+  margin-block: 0.85rem;
+  text-wrap: balance;
+}
+
+.post-back {
+  font-size: 0.9rem;
+}
+
+.post-prose {
+  margin-block-start: 1rem;
+  padding-block-start: 1.75rem;
+  border-block-start: 1px solid var(--line);
+  line-height: 1.8;
+}
+
+.post-prose h2 {
+  margin-block-start: 2rem;
+}
+
+.post-use-cases li + li {
+  margin-block-start: 0.8rem;
+}
+
+.post-cta {
+  margin-block-start: 2rem;
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.post-cta h2 {
+  margin-block-start: 0;
+}
+
+@media (max-width: 620px) {
+  .post-card {
+    grid-template-columns: 1fr;
+  }
+
+  .post-card > img {
+    grid-row: 1;
+    max-height: 13rem;
+  }
+}

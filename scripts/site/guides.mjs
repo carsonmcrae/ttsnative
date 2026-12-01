@@ -201,8 +201,8 @@ function page(path, title, description, kind, body) {
       <p class="lead">${summary}</p>
       <${kind === 'article' ? 'article' : 'div'} class="release">${body}</${kind === 'article' ? 'article' : 'div'}>
       <footer class="release-pager">
-        <!-- if:download --><a class="btn primary" href="%BASE_URL%/#download">Get TTSNative for Windows</a><!-- /if:download -->
-        <!-- if:no-download --><a class="btn primary" href="%BASE_URL%/#install">Install TTSNative from source</a><!-- /if:no-download -->
+        <!-- if:download --><a class="btn primary" href="%BASE_URL%/install/">Get TTSNative for Windows</a><!-- /if:download -->
+        <!-- if:no-download --><a class="btn primary" href="%BASE_URL%/install/#install">Install TTSNative from source</a><!-- /if:no-download -->
         <a href="${repo}">Source and documentation on GitHub</a>
       </footer>
     </main>

@@ -1,0 +1,200 @@
+<!doctype html>
+<!-- Purpose: TTSNative website page for about. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>About TTSNative | TTSNative</title>
+    <meta
+      name="description"
+      content="Learn how TTSNative handles privacy, how it is built, and where to get help."
+    />
+    <link rel="canonical" href="%BASE_URL%/about/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="About TTSNative | TTSNative" />
+    <meta
+      property="og:description"
+      content="Learn how TTSNative handles privacy, how it is built, and where to get help."
+    />
+    <meta property="og:url" content="%BASE_URL%/about/" />
+    <!-- head:shared -->
+    <script src="%BASE_URL%/demo.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <main id="main">
+      <header class="wrap page-intro">
+        <h1>About TTSNative</h1>
+        <p class="lead">
+          Learn how TTSNative handles privacy, how it is built, and where to get help.
+        </p>
+        <nav aria-label="On this page" class="actions">
+          <a class="btn" href="#privacy">Privacy</a>
+          <a class="btn" href="#engineering">Engineering</a>
+          <a class="btn" href="#faq">Questions</a>
+        </nav>
+      </header>
+      <section id="privacy" class="band" aria-labelledby="privacy-title">
+        <div class="wrap two">
+          <div>
+            <h2 id="privacy-title">Private by design</h2>
+            <p>
+              Speech generation runs on your computer. The app stores documents, recordings and
+              generated audio locally, and accepts connections only from your computer by default.
+              There are no accounts, analytics or telemetry<!-- if:released-2.1.0 -->
+              (including ONNX Runtime's, which TTSNative switches off)<!-- /if:released-2.1.0 -->.
+              When the app downloads voice models, it checks them against published SHA-256
+              checksums.
+            </p>
+            <p>
+              Voice cloning is optional, needs the speaker's explicit consent, and deleting a voice
+              removes its recordings.
+            </p>
+          </div>
+          <div>
+            <h2>This website</h2>
+            <p>
+              This page has no cookies, analytics or third-party requests: everything is served from
+              this site. The browser reader uses on-device voices and keeps your text and files on
+              this device. The site is hosted on GitHub Pages, which, like any web host, logs
+              visitors' IP addresses for security and operations (see
+              <a
+                href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement"
+                >GitHub's privacy statement</a
+              >).
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="engineering" class="band" aria-labelledby="engineering-title">
+        <div class="wrap">
+          <h2 id="engineering-title">How it's built</h2>
+          <figure class="arch" aria-labelledby="arch-caption">
+            <ol>
+              <li>
+                <strong>Web app</strong><span>React 19, TypeScript, Vite, Tailwind, Radix UI</span>
+              </li>
+              <li>
+                <strong>Local server</strong><span>Python 3.12, FastAPI, SQLite, on 127.0.0.1</span>
+              </li>
+              <li>
+                <strong>Speech engines</strong
+                ><span>Kokoro-82M (ONNX Runtime); Chatterbox Turbo in an isolated worker</span>
+              </li>
+            </ol>
+            <figcaption id="arch-caption">
+              Documents are parsed in a sandboxed process; sentences are synthesised on demand,
+              cached, and streamed to the player.
+            </figcaption>
+          </figure>
+          <ul class="cards small">
+            <li>
+              <h3>Testing</h3>
+              <p>
+                Unit and integration tests with 100% line and branch coverage on the server and the
+                web app, and Playwright journeys with real inference across Chromium, Firefox,
+                WebKit and mobile emulation.
+              </p>
+            </li>
+            <li>
+              <h3>Security</h3>
+              <p>
+                Loopback-only by default, CSRF and DNS-rebinding defences, sandboxed document
+                parsing, checksum-verified models, CodeQL, dependency review and signed release
+                provenance.
+              </p>
+            </li>
+            <li>
+              <h3>Accessibility</h3>
+              <p>
+                Targets WCAG 2.2 AA: full keyboard use, visible focus, screen-reader labels, reduced
+                motion and axe checks in the browser tests.
+              </p>
+            </li>
+            <li>
+              <h3>Open development</h3>
+              <p>
+                <a href="https://github.com/carsonmcrae/ttsnative">Source</a>,
+                <a href="https://github.com/carsonmcrae/ttsnative/wiki">user guide</a>,
+                <a
+                  href="https://github.com/carsonmcrae/ttsnative/blob/main/docs/architecture/overview.md"
+                  >architecture</a
+                >
+                and
+                <a href="https://github.com/carsonmcrae/ttsnative/blob/main/CHANGELOG.md"
+                  >changelog</a
+                >. Designed and built by <a href="https://github.com/carsonmcrae">Carson McRae</a>.
+              </p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="faq" class="wrap" aria-labelledby="faq-title">
+        <h2 id="faq-title">Questions</h2>
+        <details>
+          <summary>Is it really free?</summary>
+          <p>
+            Yes. TTSNative is open source under the MIT licence, with no paid tier. The voice models
+            have their own open licences (Kokoro: Apache-2.0; Chatterbox: MIT).
+          </p>
+        </details>
+        <details>
+          <summary>Does it need the internet?</summary>
+          <p>
+            You can read and export audio offline once your voices are installed. Internet access is
+            used for setup, updates and optional voice downloads<!-- if:released-2.4.0 -->, and for
+            downloading Explore books on Windows<!-- /if:released-2.4.0 -->. The
+            <a href="%BASE_URL%/guides/">illustrated guides</a> cover setup and reading.
+          </p>
+        </details>
+        <details>
+          <summary>Can I clone anyone's voice?</summary>
+          <p>
+            Only your own, or one whose owner has given you explicit permission (for a child, a
+            parent or guardian). Voice Studio asks you to confirm this before it creates a voice.
+            Everything runs on your computer, so how you use the audio is up to you, and so is the
+            responsibility; see
+            <a href="https://github.com/carsonmcrae/ttsnative#responsible-use">responsible use</a>.
+          </p>
+        </details>
+        <details>
+          <summary>Is the browser demo the same as the app?</summary>
+          <p>
+            No. The browser reader uses on-device voices your browser provides. The app uses the
+            Kokoro and Chatterbox models on your computer, adds document reading, highlighting,
+            export and Voice Studio.
+          </p>
+        </details>
+        <details>
+          <summary>Can I use it on my phone?</summary>
+          <p>
+            Enable access from other devices in TTSNative and pair your phone on the same private
+            network. The app runs on the computer and your phone opens it in a browser. See the
+            <a href="https://github.com/carsonmcrae/ttsnative/wiki/Other-Devices"
+              >guide to other devices</a
+            >.
+          </p>
+        </details>
+        <details>
+          <summary>What about scanned PDFs?</summary>
+          <p>
+            TTSNative reads PDFs with selectable text and reports when a PDF contains only images.
+            <!-- if:released-2.4.0 -->
+            For scanned pages, install optional Tesseract OCR on the computer running TTSNative. You
+            can review and correct up to 20 pages at a time before importing the text.
+            <!-- /if:released-2.4.0 -->
+          </p>
+        </details>
+        <details>
+          <summary>It used to be called Local TTS?</summary>
+          <p>
+            Yes. Version 2.0 was released as Local TTS; the project was renamed TTSNative
+            afterwards. Old links redirect.
+          </p>
+        </details>
+      </section>
+    </main>
+  </body>
+</html>

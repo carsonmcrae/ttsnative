@@ -1,0 +1,406 @@
+<!doctype html>
+<!-- Purpose: TTSNative website page for features. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TTSNative features | TTSNative</title>
+    <meta
+      name="description"
+      content="Read documents aloud, follow along with highlighting, and save narration as audio."
+    />
+    <link rel="canonical" href="%BASE_URL%/features/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="TTSNative features | TTSNative" />
+    <meta
+      property="og:description"
+      content="Read documents aloud, follow along with highlighting, and save narration as audio."
+    />
+    <meta property="og:url" content="%BASE_URL%/features/" />
+    <!-- head:shared -->
+    <!-- discovery:videos -->
+    <script src="%BASE_URL%/demo.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <main id="main">
+      <header class="wrap page-intro">
+        <h1>TTSNative features</h1>
+        <p class="lead">
+          Read documents aloud, follow along with highlighting, and save narration as audio.
+        </p>
+        <nav aria-label="On this page" class="actions">
+          <a class="btn" href="#features">Features</a>
+          <a class="btn" href="#watch">Walkthroughs</a>
+          <a class="btn" href="#voices">Voice samples</a>
+        </nav>
+      </header>
+      <figure class="wrap feature-preview">
+        <img
+          src="%BASE_URL%/images/reader-light.png"
+          width="1440"
+          height="900"
+          alt="TTSNative highlighting the current sentence in a document"
+        />
+      </figure>
+      <section id="features" class="band" aria-labelledby="features-title">
+        <div class="wrap">
+          <h2 id="features-title">What you can do with TTSNative</h2>
+          <ul class="cards">
+            <li>
+              <h3>Read PDFs, EPUBs, Word and text files</h3>
+              <p>
+                PDF, Word (DOCX), EPUB, Markdown, plain text or pasted text. Chapters come from the
+                document's own structure<!-- if:released-2.1.0 -->, and you can fix one that starts
+                in the wrong place<!-- /if:released-2.1.0 -->.<!-- if:released-2.4.0 -->
+                Add several files at once and see which ones need attention.<!-- /if:released-2.4.0 -->
+              </p>
+            </li>
+            <li>
+              <h3>Natural voices</h3>
+              <p>
+                54 Kokoro voices in English (US and UK), Spanish, French, Hindi, Italian,
+                Portuguese, Japanese and Mandarin. Compare them side by side on your own passage.<!-- if:released-2.4.0 -->
+                Add Kristin and Norman with the optional US English Piper voice pack.<!-- /if:released-2.4.0 -->
+              </p>
+            </li>
+            <li>
+              <h3>Read along</h3>
+              <p>
+                The sentence being spoken is highlighted and kept in view. Click any sentence to
+                start there. TTSNative saves your place.<!-- if:released-2.4.0 -->
+                With sentence and word highlighting selected, the reader underlines the current word
+                when English Kokoro timings are available.<!-- /if:released-2.4.0 -->
+              </p>
+            </li>
+            <li>
+              <h3>Start listening as it reads</h3>
+              <p>
+                Sentences are generated just ahead of you and cached, so even a whole book never has
+                to be rendered up front.
+              </p>
+            </li>
+            <!-- if:released-2.5.0 -->
+            <li>
+              <h3>Simple TTS for a quick listen</h3>
+              <p>
+                Paste a passage or open a file, choose a voice and press Play. Speech is generated
+                on your computer, and the passage stays outside your library.
+              </p>
+            </li>
+            <!-- /if:released-2.5.0 -->
+            <!-- if:released-2.1.0 -->
+            <li>
+              <h3>Explore books and organize your library</h3>
+              <p>
+                Explore 25 public-domain classics, six with a curated multi-voice cast. Sort your
+                own documents into folders and collections, with favorites, genres and tags.
+                <!-- if:released-2.4.0 -->
+                On Windows you can enable the book catalog in Settings and download the books you
+                want.
+                <!-- /if:released-2.4.0 -->
+              </p>
+            </li>
+            <li>
+              <h3>Study aids</h3>
+              <p>
+                Search inside a document, bookmarks with notes, a pronunciation dictionary for
+                names, a sleep timer, and adjustable text size and spacing.<!-- if:released-2.4.0 -->
+                Repeat each sentence up to five times for practice.<!-- /if:released-2.4.0 -->
+              </p>
+            </li>
+            <!-- /if:released-2.1.0 -->
+            <!-- if:released-2.1.0 -->
+            <li>
+              <h3>Background music</h3>
+              <p>
+                Free tracks, from ambient to rain, play quietly under the narration when you turn
+                them on, with their own volume in the audio mixer.<!-- if:released-2.2.0 -->
+                New piano pieces and nature recordings run about five to eight minutes before they
+                repeat.<!-- /if:released-2.2.0 -->
+              </p>
+            </li>
+            <!-- /if:released-2.1.0 -->
+            <!-- if:released-2.2.0 -->
+            <li>
+              <h3>Sound effects and Immersive reading</h3>
+              <p>
+                Place sound effects in a document, or review suggestions from its text. Six curated
+                books offer an Immersive reading experience with a voice cast, effects and
+                recommended music. Effects and music stay off until you turn them on.
+              </p>
+            </li>
+            <!-- /if:released-2.2.0 -->
+            <li>
+              <h3>Export audio and audiobooks</h3>
+              <p>
+                Save a whole document or selected chapters as MP3 or WAV. Export a single file or
+                one file per chapter with a playlist<!-- if:released-2.1.0 -->, and optionally add
+                sentence-timed subtitles. When FFmpeg is installed, you can also export an M4B
+                audiobook with chapters<!-- /if:released-2.1.0 -->.<!-- if:released-2.4.0 -->
+                Queue up to ten MP3 or M4B audiobook exports with per-book settings, then search
+                your export history.<!-- /if:released-2.4.0 -->
+              </p>
+            </li>
+            <!-- if:released-2.4.0 -->
+            <li>
+              <h3>Read scanned PDFs</h3>
+              <p>
+                Install optional Tesseract OCR on your computer to recognize text in scanned PDFs.
+                Review and correct multiple page ranges, then save them together as one document.
+              </p>
+            </li>
+            <li>
+              <h3>Review character voices</h3>
+              <p>
+                Review suggested speakers with chapter context, correct individual quotes and teach
+                the reader new dialogue tags. Save aliases and voice assignments to reuse a cast.
+              </p>
+            </li>
+            <li>
+              <h3>Find books, settings, and help</h3>
+              <p>
+                Use the in-app walkthrough and searchable Help &amp; Tutorials. Global search finds
+                documents, passages, voices, and settings on your computer.
+              </p>
+            </li>
+            <!-- /if:released-2.4.0 -->
+            <li>
+              <h3>Voice Studio (optional)</h3>
+              <p>
+                Create a narration voice from your own recording, with explicit consent, quality
+                checks as you record<!-- if:released-2.1.0 -->
+                and noise cleanup<!-- /if:released-2.1.0 -->, and a test before you keep it.
+                Chatterbox provides optional voice cloning.<!-- if:released-2.3.0 -->
+                Voice Studio can also make a matched reading voice without downloading Chatterbox.<!-- /if:released-2.3.0 -->
+                <!-- if:released-2.5.0 -->
+                With the optional Voice Designer pack on compatible Windows PCs, describe an
+                original voice and use it in reading, character casts, and audiobook exports. Harbor
+                Narrator is included as a ready-made voice for the pack.
+                <!-- /if:released-2.5.0 -->
+              </p>
+            </li>
+            <li>
+              <h3>Works offline</h3>
+              <p>
+                Read your documents and export audio offline once your voices are installed. The
+                Windows app includes the default Kokoro voices.
+              </p>
+            </li>
+            <!-- if:released-2.3.0 -->
+            <li>
+              <h3>A free skill for local assistants</h3>
+              <p>
+                Ask an assistant on your computer to open a document, request narration or export an
+                audiobook through TTSNative. It uses agent protocol 1. You need an assistant that
+                runs commands locally, plus Node.js 22.22 or newer. A browser may ask you to press
+                Play.
+                <a
+                  href="https://github.com/carsonmcrae/ttsnative/tree/main/integrations/agent-skills/ttsnative-reader"
+                  >Get the open-source skill</a
+                >.
+              </p>
+            </li>
+            <!-- /if:released-2.3.0 -->
+          </ul>
+        </div>
+      </section>
+
+      <section id="watch" class="wrap" aria-labelledby="watch-title">
+        <h2 id="watch-title">See it working</h2>
+        <div class="videos">
+          <figure id="overview">
+            <video
+              controls
+              preload="none"
+              playsinline
+              aria-label="45-second overview of TTSNative"
+              poster="%BASE_URL%/media/ttsnative-promo-poster.webp"
+              width="1920"
+              height="1080"
+            >
+              <source src="%BASE_URL%/media/ttsnative-promo.mp4" type="video/mp4" />
+              <track
+                kind="captions"
+                src="%BASE_URL%/media/ttsnative-promo-captions.vtt"
+                srclang="en"
+                label="English"
+                default
+              />
+            </video>
+            <figcaption>
+              The 45-second overview. Its voice-over was generated by the app itself.
+            </figcaption>
+            <!-- transcript:promo -->
+          </figure>
+          <figure id="demo">
+            <video
+              controls
+              preload="none"
+              playsinline
+              aria-label="Recorded demo of the running app"
+              poster="%BASE_URL%/media/ttsnative-demo-poster.webp"
+              width="1920"
+              height="1080"
+            >
+              <source src="%BASE_URL%/media/ttsnative-demo.mp4" type="video/mp4" />
+              <track
+                kind="captions"
+                src="%BASE_URL%/media/ttsnative-demo-captions.vtt"
+                srclang="en"
+                label="English"
+                default
+              />
+            </video>
+            <figcaption>
+              A 2½-minute recording of the running app with its real narration: upload, read along,
+              compare voices, Voice Studio and export.
+              <a href="https://github.com/carsonmcrae/ttsnative/blob/main/docs/media/README.md"
+                >How the videos were made</a
+              >.
+            </figcaption>
+            <!-- transcript:demo -->
+          </figure>
+        </div>
+        <div class="gallery">
+          <!-- if:released-2.1.0 -->
+          <figure>
+            <img
+              src="%BASE_URL%/images/library.png"
+              width="1440"
+              height="900"
+              loading="lazy"
+              alt="The library with its rail of folders, collections and favorites, book covers and reading progress"
+            />
+            <figcaption>Library</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="%BASE_URL%/images/explore.png"
+              width="1440"
+              height="900"
+              loading="lazy"
+              alt="Explore: the included public-domain books grouped by kind, with covers, descriptions and where each is public domain"
+            />
+            <figcaption>Included books</figcaption>
+          </figure>
+          <!-- /if:released-2.1.0 -->
+          <figure>
+            <img
+              src="%BASE_URL%/images/voices.png"
+              width="1440"
+              height="900"
+              loading="lazy"
+              alt="The voice library with filters, quality grades and side-by-side comparison"
+            />
+            <figcaption>Voices</figcaption>
+          </figure>
+          <!-- if:released-2.1.0 -->
+          <figure>
+            <img
+              src="%BASE_URL%/images/studio.png"
+              width="1440"
+              height="900"
+              loading="lazy"
+              alt="Voice Studio with voice creation controls and optional CPU and NVIDIA engine choices"
+            />
+            <figcaption>Voice Studio</figcaption>
+          </figure>
+          <!-- /if:released-2.1.0 -->
+        </div>
+      </section>
+
+      <!-- requires: audio/af_heart.mp3 audio/af_bella.mp3 audio/am_michael.mp3 audio/bf_emma.mp3 audio/bm_george.mp3 audio/ff_siwis.mp3 audio/ef_dora.mp3 -->
+      <section id="voices" class="band" aria-labelledby="voices-title">
+        <div class="wrap">
+          <h2 id="voices-title">Hear the voices</h2>
+          <p>
+            Generated by the TTSNative app itself, on a CPU, exactly as it speaks. English voices
+            read: “TTSNative reads your documents aloud with natural voices, right on your own
+            computer. Nothing you open ever leaves it.”
+          </p>
+          <p class="fine">
+            Voices from Kokoro-82M by hexgrad (Apache-2.0). Siwis was trained on the SIWIS corpus
+            (CC BY 4.0).
+          </p>
+          <ul class="samples">
+            <li>
+              <span>Heart <small>US English · grade A</small></span
+              ><audio
+                controls
+                preload="none"
+                src="%BASE_URL%/audio/af_heart.mp3"
+                aria-label="Heart voice sample"
+              ></audio>
+            </li>
+            <li>
+              <span>Bella <small>US English · grade A−</small></span
+              ><audio
+                controls
+                preload="none"
+                src="%BASE_URL%/audio/af_bella.mp3"
+                aria-label="Bella voice sample"
+              ></audio>
+            </li>
+            <li>
+              <span>Michael <small>US English · grade C+</small></span
+              ><audio
+                controls
+                preload="none"
+                src="%BASE_URL%/audio/am_michael.mp3"
+                aria-label="Michael voice sample"
+              ></audio>
+            </li>
+            <li>
+              <span>Emma <small>UK English · grade B−</small></span
+              ><audio
+                controls
+                preload="none"
+                src="%BASE_URL%/audio/bf_emma.mp3"
+                aria-label="Emma voice sample"
+              ></audio>
+            </li>
+            <li>
+              <span>George <small>UK English · grade C</small></span
+              ><audio
+                controls
+                preload="none"
+                src="%BASE_URL%/audio/bm_george.mp3"
+                aria-label="George voice sample"
+              ></audio>
+            </li>
+            <li>
+              <span
+                >Siwis
+                <small
+                  >French ·
+                  <span lang="fr">“TTSNative lit vos documents à voix haute…”</span></small
+                ></span
+              ><audio
+                controls
+                preload="none"
+                src="%BASE_URL%/audio/ff_siwis.mp3"
+                aria-label="Siwis voice sample, French"
+              ></audio>
+            </li>
+            <li>
+              <span
+                >Dora
+                <small
+                  >Spanish ·
+                  <span lang="es">“TTSNative lee tus documentos en voz alta…”</span></small
+                ></span
+              ><audio
+                controls
+                preload="none"
+                src="%BASE_URL%/audio/ef_dora.mp3"
+                aria-label="Dora voice sample, Spanish"
+              ></audio>
+            </li>
+          </ul>
+        </div>
+      </section>
+      <!-- /requires -->
+    </main>
+  </body>
+</html>

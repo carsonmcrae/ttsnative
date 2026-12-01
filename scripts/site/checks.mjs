@@ -118,7 +118,7 @@ function discoveryMatches(head, canonical, home) {
     }
     return graph.some(
       (node) =>
-        ['WebPage', 'TechArticle', 'CollectionPage'].includes(node?.['@type']) &&
+        ['WebPage', 'TechArticle', 'CollectionPage', 'BlogPosting'].includes(node?.['@type']) &&
         node.url === canonical &&
         node['@id'] === canonical &&
         typeof node.name === 'string' &&

@@ -9,7 +9,7 @@
 import { escapeHtml } from './releases.mjs';
 
 const SUMMARY =
-  'Free, open-source offline text-to-speech for Windows 11. Read PDFs, EPUB, Word and Markdown aloud with highlighting, or export an audiobook.';
+  'Free text-to-speech in your browser or offline on Windows. Read PDFs, EPUBs and Word documents aloud, follow the highlights, or export an audiobook.';
 const REPO_URL = 'https://github.com/carsonmcrae/ttsnative';
 
 /**
@@ -37,7 +37,7 @@ export function fillHomeDiscovery(html, base, installer, listing) {
       '@type': 'Offer',
       price: 0,
       priceCurrency: 'USD',
-      url: `${home}#${installer ? 'download' : 'install'}`,
+      url: `${home}install/`,
     },
     ...(installer ? { softwareVersion: installer.version, downloadUrl: installer.url } : {}),
   };
@@ -87,12 +87,14 @@ export function publicPath(page) {
 /**
  * @param {string} html
  * @param {string} base
- * @param {{ page: string, title: string, description: string, kind?: 'article' | 'collection' }} info
+ * @param {{ page: string, title: string, description: string, kind?: 'article' | 'collection' | 'blog' }} info
  */
 export function fillPageDiscovery(html, base, { page, title, description, kind }) {
   const url = base + publicPath(page);
-  const pageTypes = { article: 'TechArticle', collection: 'CollectionPage' };
+  const pageTypes = { article: 'TechArticle', collection: 'CollectionPage', blog: 'BlogPosting' };
   const type = kind ? pageTypes[kind] : 'WebPage';
+  const authored = type === 'TechArticle' || type === 'BlogPosting';
+  const published = html.match(/<meta property="article:published_time" content="([^"]+)"/)?.[1];
   const data = jsonLd([
     {
       '@type': type,
@@ -103,11 +105,12 @@ export function fillPageDiscovery(html, base, { page, title, description, kind }
       inLanguage: 'en',
       isPartOf: { '@id': `${base}/#website` },
       about: { '@id': `${base}/#software` },
-      ...(type === 'TechArticle'
-        ? { author: { '@id': `${base}/#maintainer` }, headline: title }
+      ...(authored ? { author: { '@id': `${base}/#maintainer` }, headline: title } : {}),
+      ...(type === 'BlogPosting'
+        ? { datePublished: published, image: `${base}/blog/carson-mcrae.webp` }
         : {}),
     },
-    ...(type === 'TechArticle' ? [maintainer(base)] : []),
+    ...(authored ? [maintainer(base)] : []),
   ]);
   if (html.includes('<!-- discovery:guide -->'))
     return html.replace('<!-- discovery:guide -->', () => data);

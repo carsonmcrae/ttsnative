@@ -112,7 +112,9 @@ function copyMedia(out, guides) {
   }
   // Only the screenshots the pages use: docs/images also holds ones meant for the README.
   const sources = [
-    ...['index.html', '404.html'].map((page) => readFileSync(path.join(out, page), 'utf8')),
+    ...['index.html', '404.html', 'features/index.html'].map((page) =>
+      readFileSync(path.join(out, page), 'utf8'),
+    ),
     ...guides.map((guide) => guide.html),
   ];
   const wanted = new Set(
@@ -135,6 +137,65 @@ function copyMedia(out, guides) {
   mkdirSync(path.join(out, 'images'), { recursive: true });
   for (const file of wanted) {
     copyFileSync(path.join(repoRoot, 'docs', 'images', file), path.join(out, 'images', file));
+  }
+}
+
+/** @param {string} out @param {string} base @param {(html: string, page: string) => string} fill */
+function renderSections(out, base, fill) {
+  const sections = [
+    {
+      page: 'features/index.html',
+      title: 'TTSNative features',
+      description:
+        'Read documents aloud, follow along with highlighting, and save narration as audio.',
+    },
+    {
+      page: 'install/index.html',
+      title: 'Install TTSNative',
+      description: 'Get the Windows app or run TTSNative from source on Windows, macOS, or Linux.',
+    },
+    {
+      page: 'about/index.html',
+      title: 'About TTSNative',
+      description: 'Learn how TTSNative handles privacy, how it is built, and where to get help.',
+    },
+    {
+      page: 'blog/index.html',
+      title: 'TTSNative Blog',
+      description:
+        'Practical notes on browser text-to-speech, offline reading and audiobook export.',
+      kind: /** @type {const} */ ('collection'),
+    },
+    {
+      page: 'blog/listen-to-documents-offline/index.html',
+      title: 'Why I built TTSNative to read documents aloud',
+      description:
+        'Why Carson McRae built a free offline text-to-speech app for PDFs, EPUBs and drafts.',
+      kind: /** @type {const} */ ('blog'),
+    },
+  ];
+  return sections.map((post) => {
+    const html = fill(readFileSync(path.join(out, post.page), 'utf8'), post.page);
+    const discovered = fillPageDiscovery(html, base, post);
+    return {
+      page: post.page,
+      html:
+        post.page === 'features/index.html' ? fillPublicVideos(discovered, out, base) : discovered,
+      indexing: /** @type {const} */ ('index'),
+    };
+  });
+}
+/** @param {import('./checks.mjs').SitePage[]} pages @param {string} base @param {string} navigation */
+function addNavigation(pages, base, navigation) {
+  for (const entry of pages) {
+    if (entry.indexing !== 'index') continue;
+    const route = base + '/' + entry.page.replace(/(^|\/)index\.html$/, '$1');
+    const header = navigation
+      .replaceAll('%BASE_URL%', () => base)
+      .replaceAll(/(<a href=")([^"]+)(")/g, (link, start, href, end) =>
+        href === route ? start + href + end + ' aria-current="page"' : link,
+      );
+    entry.html = entry.html.replace(/<main\b/, (main) => header + '    ' + main);
   }
 }
 
@@ -168,6 +229,10 @@ async function main() {
   // the layout can be checked.
   const undecided = github ? dropUnreleased : keepUnreleased;
   const shared = readFileSync(path.join(repoRoot, 'site', 'partials', 'head.html'), 'utf8');
+  const navigation = readFileSync(
+    path.join(repoRoot, 'site', 'partials', 'navigation.html'),
+    'utf8',
+  );
   const listing = storeListing(
     JSON.parse(
       readFileSync(path.join(repoRoot, 'apps', 'desktop', 'store', 'identity.json'), 'utf8'),
@@ -196,7 +261,7 @@ async function main() {
       if (page === 'index.html') {
         return {
           page,
-          html: fillPublicVideos(fillHomeDiscovery(filled, base, installer, listing), out, base),
+          html: fillHomeDiscovery(filled, base, installer, listing),
           indexing: 'index',
         };
       }
@@ -235,6 +300,8 @@ async function main() {
       indexing: 'index',
     });
   }
+  pages.push(...renderSections(out, base, fill));
+  addNavigation(pages, base, navigation);
   for (const { page, html } of pages) {
     mkdirSync(path.dirname(path.join(out, page)), { recursive: true });
     writeFileSync(path.join(out, page), html);
