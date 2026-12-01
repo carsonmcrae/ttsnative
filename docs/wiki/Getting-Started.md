@@ -6,10 +6,12 @@ the [Windows app](Windows-App) or followed [Installation](Installation) to run T
 ## 1. Open the app
 
 In the Windows app, open **TTSNative** from the Start menu. From source, run `npm run dev`, and your
-browser opens the app. Either way you start in the **Library**. The sidebar (a bar along the bottom on
-phones) has five pages: **Library**, **Voices**, **Voice Studio**, **Exports** and **Settings**. The
-Library has a **My library** tab. If **Included books** is on in Settings, it also has an **Explore
-included books** tab.
+browser opens the app. Either way you start in the **Library**. The Library has a **My library**
+tab. If **Included books** is on in Settings, it also has an **Explore included books** tab.
+
+For a quick listen, open **Simple TTS** under **Documents**. Paste text or open a file, pick an
+available voice from the full voice catalog and press **Play**. See
+[Simple TTS](Reading-Documents#simple-tts) for supported files and limits.
 
 At the bottom of the sidebar, a status line says **Voices ready** once the Kokoro voice model is
 installed; the Windows app comes with it. If you see the banner **Install the voice model to start
@@ -28,10 +30,9 @@ Choose whichever suits you:
 - Choose **Upload documents** and select one or more PDF, Word (DOCX), EPUB, Kindle (MOBI), FB2,
   HTML, Markdown or plain text files, up to 25 MB each.
 - Drag files anywhere onto the Library page.
-- To preview and correct scanned PDF pages before saving, choose **Review a scanned PDF** on the
-  computer running TTSNative.
 - **Paste text**, give it an optional title, and choose **Add to library**.
-- **Import a web page** by its address (on the computer running TTSNative).
+- Open **More import options** to import a web page by its address or review and correct scanned
+  PDF pages on the computer running TTSNative.
 - Open one of the public-domain books under **Explore included books**.
 - In an empty library, **Try a sample** adds an excerpt from "A Scandal in Bohemia" by Arthur Conan
   Doyle.

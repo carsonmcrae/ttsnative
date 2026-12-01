@@ -7,11 +7,14 @@
  */
 import { ArrowLeft, ArrowRight, Minus, Square, X } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
-import { useLocation, useNavigate, useNavigationType } from 'react-router';
+import { useLocation, useMatch, useNavigate, useNavigationType } from 'react-router';
+import { useDocument } from '@/api/queries';
+import { cn } from '@/lib/cn';
 import { desktop } from '@/lib/desktop';
 
 const PAGE_NAMES: Readonly<Record<string, string>> = {
   library: 'Library',
+  'simple-tts': 'Simple TTS',
   explore: 'Included books',
   read: 'Reader',
   'agent-read': 'Reader',
@@ -60,12 +63,21 @@ const CAPTION_CONTROL = CONTROL + ' h-full';
 export function DesktopTitleBar({ nativeWindow = true }: Readonly<{ nativeWindow?: boolean }>) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const reader = useMatch('/read/:documentId');
+  const document = useDocument(reader?.params.documentId);
   const { back, forward } = useHistoryButtons();
   const dragRegion = nativeWindow ? true : undefined;
-  const heading = PAGE_NAMES[pathname.slice(1).split('/', 1).join('')] ?? 'TTSNative';
+  const heading =
+    document.data?.title ?? PAGE_NAMES[pathname.slice(1).split('/', 1).join('')] ?? 'TTSNative';
   return (
-    <header className="grid h-10 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b border-line bg-surface select-none">
-      <div className="flex h-full min-w-0 items-center" data-tauri-drag-region={dragRegion}>
+    <header
+      data-tauri-drag-region={dragRegion}
+      className={cn(
+        'relative flex h-10 shrink-0 items-center justify-between border-b border-line bg-surface select-none',
+        nativeWindow ? '[--title-gutter:8.25rem]' : '[--title-gutter:6rem]',
+      )}
+    >
+      <div className="relative z-10 flex h-full items-center" data-tauri-drag-region={dragRegion}>
         <nav aria-label="Page history" className="flex px-1">
           <button
             type="button"
@@ -91,12 +103,14 @@ export function DesktopTitleBar({ nativeWindow = true }: Readonly<{ nativeWindow
       </div>
       <div
         data-tauri-drag-region={dragRegion}
-        className="grid h-full place-items-center truncate px-2 text-xs font-semibold text-text"
+        className="absolute inset-y-0 right-(--title-gutter) left-[calc(var(--app-sidebar-width,0px)+var(--title-gutter))] flex min-w-0 items-center justify-center px-2 text-xs font-semibold text-text"
       >
-        {heading}
+        <span data-tauri-drag-region={dragRegion} className="truncate" title={heading}>
+          {heading}
+        </span>
       </div>
       {nativeWindow ? (
-        <div data-tauri-drag-region className="flex h-full min-w-0 items-stretch justify-end">
+        <div data-tauri-drag-region className="relative z-10 flex h-full items-stretch">
           <button
             type="button"
             className={CAPTION_CONTROL}

@@ -46,6 +46,8 @@ def _report_failure(operation: str, request_id: int, reply: dict[str, Any]) -> N
     )
     if reply.get("acceleratorMemory") is True:
         raise WorkerAcceleratorError("The voice engine ran out of accelerator memory.")
+    if reply.get("acceleratorUnavailable") is True:
+        raise WorkerAcceleratorError("The voice engine could not use the accelerator.", code="accelerator_unavailable")
     raise WorkerError("The voice engine reported an error.")
 
 

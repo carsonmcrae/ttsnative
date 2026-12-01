@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Exercise document revision, comments and exports against the real local server.
- * Scope: Synthetic text only, including attachment recovery and browser downloads.
+ * Scope: Synthetic text only, including attachment recovery, exports history, and browser downloads.
  * Does NOT belong: Speech engine inference or native Windows print output.
  */
 import { expect, test } from '@playwright/test';
@@ -91,6 +91,11 @@ test('revises a passage, preserves its source and shows detached private comment
   await expect(preview.getByRole('button', { name: 'Open print options' })).toBeEnabled();
   await preview.getByRole('button', { name: 'Back' }).click();
 
+  await exportDialog.getByLabel('Format').selectOption('html');
+  const pendingHtml = page.waitForEvent('download');
+  await exportDialog.getByRole('button', { name: 'Download' }).click();
+  expect((await pendingHtml).suggestedFilename()).toBe('Document editing sample.html');
+
   await exportDialog.getByLabel('Format').selectOption('source');
   const pendingOriginal = page.waitForEvent('download');
   await exportDialog.getByRole('button', { name: 'Download' }).click();
@@ -98,4 +103,25 @@ test('revises a passage, preserves its source and shows detached private comment
   const originalBytes: Buffer[] = [];
   for await (const chunk of await source.createReadStream()) originalBytes.push(Buffer.from(chunk));
   expect(Buffer.concat(originalBytes).toString('utf8')).toBe(original);
+  await expect(exportDialog.getByText('Download requested.')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Exports' })
+    .click();
+  await page.getByRole('link', { name: 'Documents', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Document downloads' })).toBeVisible();
+  const entries = page.getByRole('article', { name: 'Document editing sample', exact: true });
+  await expect(entries).toHaveCount(3);
+  await expect(entries.getByText('Plain text (.txt)', { exact: true })).toBeVisible();
+  await expect(entries.getByText('Original file', { exact: true })).toBeVisible();
+  const search = page.getByRole('searchbox', { name: 'Search document downloads' });
+  await search.fill('HTML');
+  await expect(entries).toHaveCount(1);
+  await expect(entries.getByText('HTML (.html)', { exact: true })).toBeVisible();
+  await search.fill('Document editing sample');
+  await expect(entries).toHaveCount(3);
+  await entries.first().getByRole('link', { name: 'Open document' }).click();
+  await expect(page.getByRole('button', { name: 'The lantern was green.' })).toBeVisible();
 });

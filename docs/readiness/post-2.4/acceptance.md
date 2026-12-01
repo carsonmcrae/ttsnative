@@ -36,13 +36,93 @@ On the RTX 3080, the same Kokoro warm sentence took 0.480 s on CPU and 0.099 s o
 
 The 10-minute Chromium listening comparison reached sentence 110 of 540 in both runs without page errors. The renderer started at 143 MB in both, peaked at 209 MB on 2.4.0 and 213 MB on the feature build, and settled to 204 MB and 206 MB after a minute paused. Post-GC JavaScript heap finished at 10 MB in both. Native renderer memory rose during both runs. A longer test on the final Windows build remains open.
 
+## Hardware qualification limits
+
+- The processing-device setting applies to new speech. Import and OCR use CPU, and export uses the selected engine for narration and CPU for encoding and file assembly. The speech queue gives playback priority over queued export sentences. A sentence in progress finishes before the next one starts.
+- Automatic follows the engine's runtime preference and fallback rules. It does not benchmark devices on the user's machine. Workload limits apply separately to parsing, OCR, synthesis and exports. Cross-workload resource budgets and adaptive power profiles remain open.
+- AMD, Intel and Apple Silicon detection is best effort. CPU narration is the available path on those systems. DirectML, Windows ML, OpenVINO, CoreML and the other backend candidates in the [engine performance matrix](../../guides/engine-performance.md) still need real-model qualification. Chatterbox's packaged Apple Silicon install uses CPU.
+- The Kokoro CUDA installer blocks the download when every reported NVIDIA device is known to be incompatible with the CUDA 13 runtime. Hardware must meet compute capability 7.5 and driver family 580. When compatibility data is unavailable, the app retains the staged model execution check before activation. The local RTX 3080 reported capability 8.6 and driver 621.40 and passed the preflight. Legacy cards and driver branches were covered by fixtures. CPU remains available on supported systems. [NVIDIA CUDA 13 release notes](https://docs.nvidia.com/cuda/archive/13.0.0/cuda-toolkit-release-notes/)
+- Chatterbox Auto and Prefer GPU fall back to CPU after a worker failure, recognized accelerator out-of-memory, or a documented CUDA driver or kernel incompatibility. Require NVIDIA CUDA reports the failure to the user. The new driver and kernel cases passed controlled worker and server tests. Actual older GPUs still need qualification.
+- Repeat CUDA install, synthesis, fallback, removal and preference preservation on the exact direct installer and Store candidate. The current RTX 3080 evidence comes from source-based runs.
+
+A fresh source check on the Ryzen 9 5950X passed 54 targeted hardware, worker and synthesis tests.
+Real Kokoro CPU inference generated 2.12 seconds of audio in 0.60 seconds on its warm sentence,
+with all expected word timings. The tests used synthetic input and did not exercise installed packages.
+
+The NVIDIA preflight change passed 79 targeted engine tests and reached 100% statement and branch
+coverage in its two changed server modules. The local provider inventory showed the RTX 3080 as
+the only physical GPU. AMD, Intel and Apple GPU inference remain unqualified. Their absence in this
+trial is a hardware limitation. The locked Kokoro runtime chosen for the local benchmark used CPU.
+
+The isolated ONNX Runtime DirectML 1.24.4 probe initialized its provider on the RTX 3080. The pinned
+Kokoro model then failed on its first sentence at `/N.1/pool/ConvTranspose` with `0x80070057`.
+Disabling graph optimizations yielded the same failure. The ONNX Runtime 1.32.0 CPU control
+generated 2.124 seconds of valid 24 kHz audio with complete word timing. DirectML remains a
+qualification candidate, and this result supplies no physical AMD, Intel or Apple GPU evidence.
+
+### Playback while exporting
+
+A paired source trial in Edge used real Kokoro CPU synthesis and fresh audio cache entries on the
+Ryzen 9 5950X with 63.92 GiB RAM. With an 88-sentence export advancing from 1 to 10 completed sentences,
+the reader still played through 12 measured transitions. Neither run had an underrun during a sentence
+or a page error. Export contention increased the delay between sentences. The export completed and
+returned a 28,630,558-byte WAV with a duration of approximately 596.5 seconds.
+
+| Measurement          | No test export | Concurrent export |
+| -------------------- | -------------: | ----------------: |
+| Play to first audio  |         2.28 s |            4.06 s |
+| Median sentence gap  |         0.42 s |            1.51 s |
+| Longest sentence gap |         0.58 s |            2.27 s |
+
+This was one pair on the available host. A separate export-first run restricted the server to four
+logical processors on that host. It hit the 180-second harness limit before all 12 transitions were
+recorded. The last observed reader index was 11 and export progress was 2 of 88 sentences. In a
+shorter repeat, first audio took 77.10 seconds with six transitions targeted and an export running.
+The first clip ended. No complete transition into the next clip was recorded by the 110-second
+deadline. The follow-on control took 55.57 seconds to first audio and recorded one 29.68-second
+gap before the same deadline. It started when the export reported canceled, and a render already
+running could have been finishing. Both runs show a performance risk under process affinity.
+They cannot isolate the cause or quantify the export penalty on an older physical PC. Older PCs
+and the current installed release candidate remain unverified.
+
+The follow-up isolated ONNX Runtime's intra-operation thread spinning. On the same four-processor
+affinity, disabling spinning reduced the median real Kokoro render from 5.89 to 0.85 seconds
+without changing the thread-pool size. The CPU session now uses that setting. A fresh fixed-code
+browser trial completed all six transitions in both arms. First audio measured 2.29 seconds without
+the export and 3.56 seconds during it. Median sentence gaps were 0.37 and 0.46 seconds, and the
+longest gap during export was 0.74 seconds. There were no mid-clip waits or page errors. The export
+advanced from one to seven of 88 sentences during the listening window. This is a process-affinity
+test on the Ryzen host, with genuine older hardware still outstanding. The constrained export
+finished and its entire 596.47-second WAV decoded successfully. The unrestricted follow-up also
+completed all six transitions, with median gaps of 0.32 seconds without and 0.35 seconds during
+the export.
+
+The inference suite ran against the existing project interpreter and local models with 17 passing
+checks. Seven optional Chatterbox and opt-in performance cases skipped. Separate worker and server
+tests exercised the new Chatterbox fallback with controlled CUDA compatibility errors.
+
+The optional [Voice Designer trial](../../research/voice-designer.md#local-trial-results) ran on
+the RTX 3080 using verified Qwen checkpoints in an isolated runtime. It produced three previews
+and rendered four passages plus a repeat using one saved reference. The source app then used those
+verified model files in a separate library to generate two new auditions, play one in Chromium,
+and save it. Chromium then read a new sentence with the saved voice, assigned it to Mara while
+Kokoro read the narration, and downloaded a WAV audiobook. The decoded export matched all 109,360
+PCM frames from cast playback at 24 kHz. After restart, the app kept the saved voice and cast,
+rendered a fresh Harbor Narrator sample, and exported the cast as M4B. The built server wheel
+contains the exact Harbor Narrator reference and transcript. A separate small-package test
+exercised the pinned installer flags and built the SoX wrapper with uv offline. A fresh full pack
+download and installation in the two current Windows packages remain open.
+
 ## Data preservation and packaging
 
 - The exact public 2.4.0 direct installer passed a clean Windows 11 guest installation and launched. The same installed application seeded and re-opened a synthetic library with documents, a real voice recording, metadata, a completed export and a paused export with saved sentences. [Published build acceptance](../2.4.0/acceptance.md)
 - The actual published 2.3.0 direct app verified and installed its 2.4.0 update through the updater and reopened the same synthetic document. Both versions were from the public download channel.
 - The new source tests exercise an actual SQLite snapshot, abrupt termination inside a migration, portable file integrity, unavailable disk space, and activation in a separate fixture profile. In Chromium, a real 410,062-byte ZIP upload recovered a separate verified library and preserved newer activity in the active library. This evidence applies to the temporary source library. [Safety details](../../guides/data-safety.md)
 - The direct Windows 11 rehearsals use official historical 2.1.0, 2.2.0 and 2.4.0 baselines, each seeded through the installed app. The 4332958 CI development installer reopened the seeded 2.1.0 and 2.4.0 libraries after an in-place update. Both preserved the original fixture rows, file bytes and functional readback. The 2.4.0 trial also matched the extended backup and restore inventories. [Desktop checks and test installer](https://github.com/carsonmcrae/ttsnative/actions/runs/46704480118)
+- The cached 4332958 CI NSIS (merge checkout `a20bff1a60`) also passed a same-version reinstall in a disconnected Windows 11 guest. Installer exit code was 0. The native Library reopened with five fixture documents, local health and documents endpoints answered, and the bundled Kokoro model returned 164,876 bytes of newly synthesized audio. This development build predates the current source changes. No Microsoft account was used.
 - Implementation commit `654ca01769be17ef43d21a7ce7636bf63d73ff14` passed the clean installer smoke test, persistence across restart and crash, low-space refusal, Store package build and the signed test-key update on Windows CI. Its full real-model and browser workflow also passed. These CI installers are development packages. [Desktop](https://github.com/carsonmcrae/ttsnative/actions/runs/46707204371) · [Inference and browser tests](https://github.com/carsonmcrae/ttsnative/actions/runs/46707186833)
+- The offline Store fixture tested the cached 4332958 CI MSIX (merge checkout `a20bff1a60`). Windows rejected deployment with `0x800B0100` because the artifact has no package signature. The existing `2.3.0.7` package remained installed and reported signature kind `Developer`. This verifies the offline failure and preserves the private fixture. The case needs a signed MSIX and an authentic Store-installed baseline for a Store-channel upgrade. No Microsoft account was used.
+- A follow-up confirmed the offline fixture has an expired, public-only developer signer and no matching private key. Verified Microsoft SDK tools are available in the prior release cache. The current source still requires a complete native build toolchain or a CI build from its finalized ref, plus signing for installed MSIX validation. The fixture was powered down with its optical drive restored.
 - [ ] Qualify the exact new direct installer from the current published direct build, 2.1.0 and 2.2.0.
 - [ ] Qualify the exact new MSIX against an officially acquired current published Store build.
 - [ ] Verify the same protected data through restart, failure recovery, backup restoration and use of the restored app for each installed trial.

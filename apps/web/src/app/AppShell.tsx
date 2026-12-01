@@ -18,6 +18,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
+  Speech,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -45,6 +46,12 @@ import { SpeechApiIndicator } from './SpeechApiIndicator';
 
 const NAV: readonly { to: string; label: string; group: string; icon: ReactNode }[] = [
   { to: '/library', label: 'Library', group: 'Documents', icon: <BookOpen size={19} /> },
+  {
+    to: '/simple-tts',
+    label: 'Simple TTS',
+    group: 'Documents',
+    icon: <Speech size={19} aria-hidden="true" />,
+  },
   { to: '/voices', label: 'Voices', group: 'Voice tools', icon: <AudioLines size={19} /> },
   { to: '/studio', label: 'Voice Studio', group: 'Voice tools', icon: <Mic size={19} /> },
   { to: '/exports', label: 'Exports', group: 'Documents', icon: <BookHeadphones size={19} /> },
@@ -128,10 +135,7 @@ function Sidebar({ onSearch }: Readonly<{ onSearch: () => void }>) {
   return (
     <aside
       data-collapsed={collapsed}
-      className={cn(
-        'group hidden shrink-0 flex-col gap-4 border-r border-line bg-surface px-2.5 py-3 md:flex',
-        collapsed ? 'w-[3.75rem]' : 'w-60',
-      )}
+      className="group hidden w-(--app-sidebar-width) shrink-0 flex-col gap-4 border-r border-line bg-surface px-2.5 py-3 md:flex"
     >
       <div className="flex min-h-9 items-center justify-between px-1 group-data-[collapsed=true]:flex-col group-data-[collapsed=true]:gap-2 group-data-[collapsed=true]:px-0">
         <Brand />
@@ -188,7 +192,7 @@ function Shell() {
       <UpdatesProvider>
         {/* overflow-clip, not hidden: a hidden box can still be scrolled by scrollIntoView or focus,
           which slid the whole shell up and left the sidebar ending mid-screen. */}
-        <div className="flex h-dvh flex-col overflow-clip">
+        <div className="flex h-dvh flex-col overflow-clip [--app-sidebar-width:0px] md:[--app-sidebar-width:15rem] md:has-[aside[data-collapsed=true]]:[--app-sidebar-width:3.75rem]">
           <a
             href="#main"
             className="sr-only z-50 rounded-md bg-accent px-3 py-2 text-accent-fg focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
@@ -219,12 +223,13 @@ function Shell() {
               <PlayerBar />
               <nav
                 aria-label="Main"
-                className="grid grid-cols-6 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+                className="grid grid-cols-7 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
               >
                 {NAV.map((item) => (
                   <NavLink
                     key={item.to}
                     to={item.to}
+                    title={item.label}
                     className={({ isActive }) =>
                       cn(
                         'relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium',
@@ -234,6 +239,7 @@ function Shell() {
                   >
                     {item.icon}
                     {item.label
+                      .replace('Simple TTS', 'TTS')
                       .replace('Voice Studio', 'Studio')
                       .replace('Help & Tutorials', 'Help')}
                     {item.to === '/settings' ? <SpeechApiIndicator variant="tab" /> : null}

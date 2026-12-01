@@ -157,6 +157,14 @@ it.each([
   );
 });
 
+it.each(['simple tts', 'quick reading', 'text to speech'])('finds Simple TTS for %s', (phrase) => {
+  expect(featureMatches(phrase)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ group: 'Actions', title: 'Simple TTS', to: '/simple-tts' }),
+    ]),
+  );
+});
+
 it('keeps the result count clear when the selected search has successful results', async () => {
   mockApi({
     'GET /api/discovery/search': {

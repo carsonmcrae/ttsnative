@@ -22,6 +22,8 @@ import threading
 import time
 from collections.abc import Callable
 
+from ltts.common import VOICE_ID_SEGMENT
+
 PAIR_PATH = "/api/lan/pair"
 PAIRING = {("POST", PAIR_PATH), ("GET", "/api/lan/device")}
 SHARE_PATH = "/share-target"
@@ -31,7 +33,7 @@ _ID = r"[0-9a-f]{32}"
 _PART = {
     "{id}": _ID,
     "{index}": r"[0-9]+",
-    "{voice}": r"[a-z]+:[A-Za-z0-9_-]+",
+    "{voice}": rf"(?=[A-Za-z0-9_:-]{{3,120}}/){VOICE_ID_SEGMENT}",
     "{audio}": r"[0-9a-f]{64}",
     "{work}": r"[a-z0-9][a-z0-9-]{2,79}",
 }
@@ -60,6 +62,9 @@ _ROUTES: dict[str, dict[str, tuple[str, ...]]] = {
         "POST": ("",),
         "PUT": (_ITEM_PATH,),
         "DELETE": (_ITEM_PATH,),
+    },
+    "/api/simple-tts": {
+        "POST": ("/open",),
     },
     "/api/exports": {
         "GET": ("", "/queue", "/history", _ITEM_PATH, "/{id}/download"),
@@ -111,7 +116,8 @@ _ALLOWED = tuple(
 
 # Starting work that costs minutes of synthesis or stores files.
 _COSTLY = re.compile(
-    rf"^/api/(exports|exports/{_ID}/resume|documents/(upload|text)|documents/{_ID}/cover|library/works/[a-z0-9-]+/open)/?$"
+    rf"^/api/(exports|exports/{_ID}/resume|documents/(upload|text)|documents/{_ID}/cover|"
+    r"library/works/[a-z0-9-]+/open|simple-tts/open)/?$"
 )
 COSTLY_PER_WINDOW = 20
 COSTLY_WINDOW_S = 600.0
@@ -151,7 +157,7 @@ def refused_remotely(method: str, path: str) -> bool:
 
 
 def costly(method: str, path: str) -> bool:
-    """Starting or resuming an export, or adding a document or cover (limited per device)."""
+    """Starting or resuming an export, uploading content, or extracting a file for Simple TTS."""
     return method in ("POST", "PUT") and (path == SHARE_PATH or bool(_COSTLY.match(path)))
 
 

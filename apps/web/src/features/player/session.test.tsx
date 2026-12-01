@@ -12,7 +12,14 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentDetail } from '@/api/types';
 import ReaderPage from '@/features/reader/ReaderPage';
-import { documentDetail, json, mockReaderApi, renderWithApp, voice } from '@/test/render';
+import {
+  documentDetail,
+  json,
+  mockReaderApi,
+  PlayerSpy,
+  renderWithApp,
+  voice,
+} from '@/test/render';
 import { PlayerBar } from './PlayerBar';
 import { usePlayer } from './PlayerProvider';
 import { groupVoices } from './VoicePicker';
@@ -30,6 +37,18 @@ function renderReader(doc: DocumentDetail, withPlayer = false) {
     </>,
     { path: '/read/:documentId', route: `/read/${doc.id}` },
   );
+}
+
+function observeReading(doc: DocumentDetail) {
+  const capture = vi.fn<(player: ReturnType<typeof usePlayer>) => void>();
+  renderWithApp(
+    <>
+      <ReaderPage />
+      <PlayerSpy onPlayer={capture} />
+    </>,
+    { path: '/read/:documentId', route: `/read/${doc.id}` },
+  );
+  return () => capture.mock.lastCall![0];
 }
 
 /** A Media Session stub; actions listed in `unsupported` throw, as some browsers do. */
@@ -110,6 +129,64 @@ describe('PlayerProvider', () => {
       timeout: 2000,
     });
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('The Lighthouse');
+  });
+
+  it('serializes the last position after an earlier write and clears the player when it is saved', async () => {
+    const doc = documentDetail();
+    let finish!: (value: Response) => void;
+    const earlier = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    const save = vi.fn().mockReturnValueOnce(earlier).mockReturnValue({});
+    const progress = `/api/documents/${doc.id}/progress`;
+    const { calls } = mockReaderApi(doc, { [`PUT ${progress}`]: save });
+    const { session } = installMediaSession();
+    const player = observeReading(doc);
+    await waitFor(() => expect(save).toHaveBeenCalledOnce(), { timeout: 3000 });
+    await act(() => player().controller.seek(2));
+    let closing!: Promise<boolean>;
+    act(() => {
+      closing = player().closeDocument();
+    });
+    expect(save).toHaveBeenCalledOnce();
+    expect(player().state.document?.id).toBe(doc.id);
+    await act(async () => {
+      finish(json({ error: { code: 'busy', message: 'Busy.' } }, 503));
+      await expect(closing).resolves.toBe(true);
+    });
+    expect(
+      calls.filter((call) => call.path === progress).map((call) => JSON.parse(String(call.body))),
+    ).toEqual([
+      { segmentIndex: 0, voiceId: 'kokoro:af_heart' },
+      { segmentIndex: 2, voiceId: 'kokoro:af_heart' },
+    ]);
+    expect(player().state.document).toBeNull();
+    expect(session).toMatchObject({ metadata: null, playbackState: 'none' });
+    await expect(player().closeDocument()).resolves.toBe(false);
+  });
+
+  it('keeps the current book open after a failed save and does not close a different book', async () => {
+    const doc = documentDetail();
+    const save = vi
+      .fn()
+      .mockReturnValueOnce(json({ error: { code: 'busy', message: 'Busy.' } }, 503));
+    mockReaderApi(doc, { [`PUT /api/documents/${doc.id}/progress`]: save });
+    const player = observeReading(doc);
+    await waitFor(() => expect(player().state.document?.id).toBe(doc.id));
+    await act(async () => {
+      await expect(player().closeDocument()).rejects.toThrow('Busy.');
+    });
+    const current = player().state.document!;
+    expect(current.id).toBe(doc.id);
+    const other = { ...current, id: 'd'.repeat(32), title: 'Another book' };
+    save.mockImplementationOnce(async () => {
+      await player().controller.load(other, 0, false);
+      return {};
+    });
+    await act(async () => {
+      await expect(player().closeDocument()).resolves.toBe(false);
+    });
+    expect(player().state.document?.id).toBe(other.id);
   });
 
   it('reports media failures that are not API errors in plain language', async () => {

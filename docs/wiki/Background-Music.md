@@ -33,7 +33,8 @@ TTSNative remembers which track you chose and how loud you like it, but never tu
 
 Select **Browse** in the audio mixer to open the library:
 
-- **Categories** (Ambient, Fantasy, Cinematic, Lo-fi, Focus, Nature) narrow the list.
+- **Search music** finds tracks by name, creator, or category. Open **Filters & sort** to narrow by
+  category or sort by title or duration.
 - **Preview** (the play button beside a track) lets you hear a track for up to 20 seconds. If music is
   playing, the preview replaces it for a moment; the narration keeps going. Closing the library stops
   the preview. Previewing never turns music on.

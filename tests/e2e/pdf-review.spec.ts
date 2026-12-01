@@ -10,7 +10,8 @@ import path from 'node:path';
 
 test('reviews a PDF page and imports only the corrected text', async ({ page }) => {
   await page.goto('/library');
-  await page.getByRole('button', { name: 'Review a scanned PDF' }).first().click();
+  await page.getByRole('button', { name: 'More import options' }).click();
+  await page.getByRole('button', { name: 'Review a scanned PDF' }).click();
   const dialog = page.getByRole('dialog', { name: 'Review a scanned PDF' });
   const picker = dialog.getByLabel('Choose PDF file');
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), picker.press('Space')]);

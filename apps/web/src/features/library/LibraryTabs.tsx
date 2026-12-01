@@ -19,22 +19,24 @@ export function LibraryTabs({ current }: Readonly<{ current: 'library' | 'explor
   const books = useIncludedBooks();
   if (!books.data?.enabled) return null;
   return (
-    <nav aria-label="Library sections" className="mb-6 flex gap-1 border-b border-line">
-      {TABS.map((tab) => (
-        <Link
-          key={tab.id}
-          to={tab.to}
-          aria-current={tab.id === current ? 'page' : undefined}
-          className={cn(
-            '-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors',
-            tab.id === current
-              ? 'border-accent text-accent-text'
-              : 'border-transparent text-muted hover:text-text',
-          )}
-        >
-          {tab.label}
-        </Link>
-      ))}
+    <nav aria-label="Library sections" className="mb-5 border-b border-line pb-3">
+      <div className="flex w-fit max-w-full flex-wrap gap-1 rounded-[var(--radius-md)] border border-line bg-surface p-1">
+        {TABS.map((tab) => (
+          <Link
+            key={tab.id}
+            to={tab.to}
+            aria-current={tab.id === current ? 'page' : undefined}
+            className={cn(
+              'rounded-[var(--radius-sm)] px-2.5 py-2 text-sm font-medium transition-colors sm:px-3',
+              tab.id === current
+                ? 'bg-accent-soft text-accent-text'
+                : 'text-muted hover:bg-surface-2 hover:text-text',
+            )}
+          >
+            {tab.label}
+          </Link>
+        ))}
+      </div>
     </nav>
   );
 }

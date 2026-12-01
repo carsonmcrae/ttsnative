@@ -274,7 +274,7 @@ describe('Exports page', () => {
     const user = userEvent.setup();
     expect(await screen.findByText('Low disk space')).toBeInTheDocument();
     expect(screen.getByText(/Only 300 MB is free on this computer, and TTSNative keeps 500 MB free/)).toBeInTheDocument(); // prettier-ignore
-    expect(screen.getByRole('region', { name: 'In progress' })).toHaveTextContent('A studio voice is being built or fine-tuned'); // prettier-ignore
+    expect(screen.getByRole('region', { name: 'In progress' })).toHaveTextContent('Voice Studio or Voice Designer is running a job'); // prettier-ignore
     const card = screen.getByRole('article', { name: 'The Lighthouse' });
     expect(card).toHaveTextContent('Not resumed since');
     expect(card).toHaveTextContent('Its saved sentences take 1.4 GB on this computer');
@@ -285,7 +285,7 @@ describe('Exports page', () => {
   it('explains how to make an export when there are none', async () => {
     mockExports({ 'GET /api/exports': [] });
     renderWithApp(<ExportsPage />);
-    const firstExport = within(await screen.findByRole('region', { name: 'No exports yet' }));
+    const firstExport = within(await screen.findByRole('region', { name: 'No audio exports yet' }));
     expect(firstExport.getByText(/choose Export audio in the player/)).toBeVisible();
     expect(firstExport.getByText('Read-along EPUB')).toBeVisible();
     expect(firstExport.getByRole('link', { name: 'Go to your library' })).toHaveAttribute('href', '/library'); // prettier-ignore

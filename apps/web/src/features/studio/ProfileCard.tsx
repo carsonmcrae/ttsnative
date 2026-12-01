@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: One custom voice profile in Voice Studio.
- * Scope: Name, kind (quick or studio), source, length, creation date, consent timestamp, what is
+ * Scope: Name, kind (quick, studio or designed), source, length, creation date, consent timestamp, what is
  *   stored; play the stored reference, choose the delivery, a studio voice's speaking styles and
  *   fine-tune, rename, use for reading, share it as a .ttsvoice file, make a matched voice while the
  *   cloning engine isn't installed, and permanent deletion with an explicit confirmation. On a paired
@@ -20,6 +20,7 @@ import {
   useUpdateProfile,
 } from '@/api/queries';
 import type { VoiceProfile } from '@/api/types';
+import { DESIGNER_ENGINE_LABEL } from '@/api/voiceDesignerQueries';
 import { Button, IconButton } from '@/components/ui/Button';
 import { ConfirmDialog, Dialog } from '@/components/ui/Dialog';
 import { Badge } from '@/components/ui/Feedback';
@@ -37,13 +38,17 @@ import { VoiceStyles } from './VoiceStyles';
 import { VoiceTuning } from './VoiceTuning';
 
 function describe(profile: VoiceProfile): string {
+  if (profile.kind === 'designed') return 'Synthetic narration voice';
   if (profile.kind === 'studio')
     return `Studio voice · ${Math.max(Math.round(profile.durationS / 60), 1)} min of recordings`;
   return `${profile.durationS.toFixed(0)} s ${profile.source === 'import' ? 'imported clip' : 'recording'}`;
 }
 
-/** Plays the voice's stored recording, or stops it. */
-function RecordingButton({ profileId }: Readonly<{ profileId: string }>) {
+/** Plays the voice's private audition or reference recording, or stops it. */
+function RecordingButton({
+  profileId,
+  designed,
+}: Readonly<{ profileId: string; designed: boolean }>) {
   const reference = useClipPlayer();
   const url = `/api/voice-profiles/${profileId}/reference`;
   const playing = reference.playing === url;
@@ -55,7 +60,7 @@ function RecordingButton({ profileId }: Readonly<{ profileId: string }>) {
       }
       onClick={() => reference.toggle(url)}
     >
-      {playing ? 'Stop' : 'Play recording'}
+      {playing ? 'Stop' : designed ? 'Play audition sample' : 'Play recording'}
     </Button>
   );
 }
@@ -65,7 +70,13 @@ function ReadingVoiceButton({
   voiceId,
   isDefault,
   engineReady,
-}: Readonly<{ voiceId: string; isDefault: boolean; engineReady: boolean }>) {
+  unavailableReason,
+}: Readonly<{
+  voiceId: string;
+  isDefault: boolean;
+  engineReady: boolean;
+  unavailableReason: string;
+}>) {
   const reading = useReadingVoice();
   return (
     <Button
@@ -73,13 +84,35 @@ function ReadingVoiceButton({
       variant={isDefault ? 'subtle' : 'ghost'}
       icon={isDefault ? <Check size={14} /> : undefined}
       disabled={isDefault || !engineReady}
-      title={
-        engineReady ? undefined : 'Install the optional cloning engine to use this cloned voice'
-      }
+      title={engineReady ? undefined : unavailableReason}
       onClick={() => reading.choose(voiceId)}
     >
       {isDefault ? 'Used for reading' : 'Use for reading'}
     </Button>
+  );
+}
+
+function CloneSettings({ profile, here }: Readonly<{ profile: VoiceProfile; here: boolean }>) {
+  return (
+    <>
+      {here ? <DeliveryPicker profile={profile} /> : null}
+      {here ? <VoiceStyles profile={profile} /> : null}
+      <VoiceTuning profile={profile} />
+    </>
+  );
+}
+
+function ProfileNotes({
+  profile,
+  designed,
+}: Readonly<{ profile: VoiceProfile; designed: boolean }>) {
+  return (
+    <p className="text-xs leading-relaxed text-subtle">
+      Stores: {profile.stores}
+      {!designed && profile.consentedAt
+        ? ` Consent confirmed ${new Date(profile.consentedAt).toLocaleDateString()}.`
+        : null}
+    </p>
   );
 }
 
@@ -98,6 +131,10 @@ export function ProfileCard({
   const [name, setName] = useState(profile.name);
   const isDefault = preferences.data?.defaultVoiceId === profile.voiceId;
   const here = onThisComputer(); // a paired phone may only choose the voice for reading
+  const designed = profile.kind === 'designed';
+  const deleteDetails = designed
+    ? 'This deletes the saved voice, its audition sample and cached audio from this computer. Your exported files are kept.'
+    : "This deletes the voice's recordings, the profile and all cached audio generated with this voice from this computer. Files you exported are kept. It can't be undone.";
 
   const deleteProfile = () =>
     remove.mutate(profile.id, {
@@ -109,7 +146,9 @@ export function ProfileCard({
         toast.notify(
           'success',
           `Deleted “${profile.name}”`,
-          'The recording and its generated audio were removed.',
+          designed
+            ? 'The saved voice and its cached audio were removed.'
+            : 'The recording and its generated audio were removed.',
         );
       },
     });
@@ -127,6 +166,7 @@ export function ProfileCard({
           <h3 className="flex items-center gap-2 font-medium">
             <span className="truncate">{profile.name}</span>
             {profile.kind === 'studio' ? <Badge tone="success">Studio</Badge> : null}
+            {designed ? <Badge tone="success">Designed</Badge> : null}
             {profile.source === 'shared' ? <Badge>Shared</Badge> : null}
             {isDefault ? <Badge tone="accent">Reading voice</Badge> : null}
           </h3>
@@ -151,29 +191,28 @@ export function ProfileCard({
           </>
         ) : null}
       </div>
-      <p className="text-xs leading-relaxed text-subtle">
-        Stores: {profile.stores} Consent confirmed{' '}
-        {new Date(profile.consentedAt).toLocaleDateString()}.
-      </p>
-      {engineReady && here ? <DeliveryPicker profile={profile} /> : null}
-      {engineReady && here ? <VoiceStyles profile={profile} /> : null}
-      {engineReady ? <VoiceTuning profile={profile} /> : null}
+      <ProfileNotes profile={profile} designed={designed} />
+      {engineReady && !designed ? <CloneSettings profile={profile} here={here} /> : null}
       <div className="flex flex-wrap gap-2">
-        {/* A voice's recording never travels to a phone over the network. */}
-        {here ? <RecordingButton profileId={profile.id} /> : null}
+        {here ? <RecordingButton profileId={profile.id} designed={designed} /> : null}
         <ReadingVoiceButton
           voiceId={profile.voiceId}
           isDefault={isDefault}
           engineReady={engineReady}
+          unavailableReason={
+            designed
+              ? `Install ${DESIGNER_ENGINE_LABEL} to use this voice`
+              : 'Install the optional cloning engine to use this cloned voice'
+          }
         />
-        {here && !engineReady ? <MatchedVoiceButton profile={profile} /> : null}
-        {here ? <ShareVoiceButton profile={profile} /> : null}
+        {here && !engineReady && !designed ? <MatchedVoiceButton profile={profile} /> : null}
+        {here && !designed ? <ShareVoiceButton profile={profile} /> : null}
       </div>
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}
         title={`Permanently delete “${profile.name}”?`}
-        description="This deletes the voice's recordings, the profile and all cached audio generated with this voice from this computer. Files you exported are kept. It can't be undone."
+        description={deleteDetails}
         confirmLabel="Delete voice"
         busy={remove.isPending}
         onConfirm={deleteProfile}

@@ -17,7 +17,7 @@ export interface GuideTarget {
 
 export const GUIDE_TARGETS = {
   uploads: { route: '/library', selector: 'button', label: 'Upload documents' },
-  ocr: { route: '/library', selector: 'button', label: 'Review a scanned PDF' },
+  ocr: { route: '/library', selector: 'button', label: 'More import options' },
   voices: { route: '/voices', selector: 'label', label: 'Search voices' },
   studio: { route: '/studio', selector: 'h1', label: 'Voice Studio' },
   dialogue: {

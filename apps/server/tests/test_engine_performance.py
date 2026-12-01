@@ -150,20 +150,46 @@ def test_prefer_gpu_with_cpu_runtime_reports_missing_dependency(engine: Chatterb
     assert status.diagnostic_code is None and "Install Chatterbox" in status.notice
 
 
-@pytest.mark.parametrize("error", [WorkerProcessError, WorkerAcceleratorError])
-def test_cuda_synthesis_falls_back_on_process_failure_or_out_of_memory(
-    engine: ChatterboxEngine, monkeypatch: pytest.MonkeyPatch, error: type[WorkerError]
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [
+        (WorkerProcessError, WorkerProcessError.code),
+        (WorkerAcceleratorError, "accelerator_out_of_memory"),
+        (WorkerAcceleratorError, "accelerator_unavailable"),
+    ],
+)
+def test_auto_cuda_synthesis_retries_on_cpu_after_recoverable_failure(
+    engine: ChatterboxEngine, monkeypatch: pytest.MonkeyPatch, error: type[WorkerError], code: str
 ) -> None:
     engine._ensure_worker()
     assert engine._worker is not None
 
     def fail(*_args: object, **_fields: object) -> dict[str, Any]:
-        raise error("private narration")
+        raise error("private narration", code=code)
 
     monkeypatch.setattr(engine._worker, "call", fail)
     engine.synthesize("Hello.", VoiceSpec("default"), 1.0)
     status = engine.info().performance
     assert status and status.last_inference_device == "cpu" and status.notice
+    assert status.diagnostic_code == code
+
+
+def test_required_cuda_reports_incompatible_kernel_without_cpu_retry(
+    engine: ChatterboxEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    engine.set_preference("cuda")
+    engine._ensure_worker()
+    assert engine._worker is not None
+
+    def fail(*_args: object, **_fields: object) -> dict[str, Any]:
+        raise WorkerAcceleratorError("private narration", code="accelerator_unavailable")
+
+    monkeypatch.setattr(engine._worker, "call", fail)
+    with pytest.raises(EngineUnavailableError) as error:
+        engine.synthesize("Hello.", VoiceSpec("default"), 1.0)
+    assert error.value.code == "accelerator_unavailable"
+    status = engine.info().performance
+    assert status and status.last_inference_device is None and status.initialized_device is None
 
 
 def test_device_switch_waits_for_current_synthesis(engine: ChatterboxEngine, monkeypatch: pytest.MonkeyPatch) -> None:

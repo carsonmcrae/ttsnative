@@ -82,6 +82,7 @@ export function searchDestination(hit: SearchHit): SearchResult {
 }
 
 const routes = [
+  ['Simple TTS', '/simple-tts', 'quick reading read aloud text to speech'],
   ['Paste text', '/library?add=paste', 'import document file clipboard'],
   ['Import a web page', '/library?add=web', 'website url link html'],
   ['Review a scanned PDF', '/library?add=pdf', 'ocr image recognition scan import pdf'],

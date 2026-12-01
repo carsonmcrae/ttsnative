@@ -321,9 +321,8 @@ def main():
         fixture = read_json(args.fixture)
         if args.modern:
             fixture.update(read_json(args.modern))
-        if args.action in {"restore", "extend"}:
-            exercise(api, fixture)
         if args.action == "extend":
+            exercise(api, fixture)
             result = extend(api)
         elif args.action == "restore":
             archive = api("/recovery/archives", "POST", {"scope": "complete"})

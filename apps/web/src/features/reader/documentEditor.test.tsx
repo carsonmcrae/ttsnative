@@ -8,6 +8,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { exportKeys } from '@/api/exportQueries';
 import type { CommentOut, EditorState, SectionContent } from '@/api/types';
 import type { usePlayer } from '@/features/player/PlayerProvider';
 import {
@@ -265,7 +266,9 @@ describe('document reader tools', () => {
       .spyOn(HTMLAnchorElement.prototype, 'click')
       .mockImplementation(() => undefined);
     try {
-      const { user } = await openEditor();
+      const { user, queryClient } = await openEditor();
+      const historyKey = [...exportKeys.documentHistory, '', 0];
+      queryClient.setQueryData(historyKey, []);
       await user.click(screen.getByRole('button', { name: 'Export document' }));
       const dialog = within(await screen.findByRole('dialog', { name: 'Export document' }));
       await user.click(
@@ -274,6 +277,8 @@ describe('document reader tools', () => {
       await user.click(dialog.getByRole('button', { name: 'Download' }));
       expect(await dialog.findByText('Download requested.')).toBeVisible();
       expect(anchor).toHaveBeenCalledTimes(1);
+      expect(queryClient.getQueryState(historyKey)?.isInvalidated).toBe(true);
+      queryClient.setQueryData(historyKey, []);
       await user.selectOptions(dialog.getByLabelText('Version'), '1');
       expect(dialog.queryByRole('checkbox')).toBeNull();
       await user.selectOptions(dialog.getByLabelText('Format'), 'pdf');
@@ -284,13 +289,14 @@ describe('document reader tools', () => {
       expect(frame).toHaveAttribute('sandbox', 'allow-same-origin allow-modals');
       fireEvent.load(frame);
       expect(preview.getByRole('button', { name: 'Open print options' })).toBeEnabled();
+      expect(queryClient.getQueryState(historyKey)?.isInvalidated).toBe(false);
       expect(
         calls
           .filter(({ path }) => path.endsWith('/document-export'))
           .map(({ query }) => Object.fromEntries(query)),
       ).toEqual([
         { format: 'docx', includeComments: 'true' },
-        { format: 'html', version: '1' },
+        { format: 'html', preview: 'true', version: '1' },
       ]);
     } finally {
       anchor.mockRestore();

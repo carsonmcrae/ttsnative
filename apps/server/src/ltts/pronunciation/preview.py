@@ -15,19 +15,17 @@ from collections.abc import Awaitable, Callable
 
 from pydantic import ConfigDict, Field, field_validator
 
-from ltts.common import ApiModel
+from ltts.common import VOICE_ID_PATTERN, ApiModel
 from ltts.errors import BusyError
 from ltts.pronunciation.store import MAX_SAY_AS_CHARS, PronunciationStore, spoken_respelling, tidy
 from ltts.synthesis.scheduler import PRIORITY_PREVIEW
 from ltts.synthesis.service import SpokenPlan, SynthesisService
 
-VOICE_ID = r"^[a-z]+:[A-Za-z0-9_\-]+$"
-
 
 class PronunciationPreviewIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
 
-    voice_id: str = Field(min_length=3, max_length=120, pattern=VOICE_ID)
+    voice_id: str = Field(min_length=3, max_length=120, pattern=VOICE_ID_PATTERN)
     text: str = Field(min_length=1, max_length=MAX_SAY_AS_CHARS)  # a word or name, or its respelling
     respelling: bool = False  # read as a respelling ("NYOH-kee": capitals mark stress) instead of as written
     pace: float = Field(default=1.0, ge=0.5, le=2.0)

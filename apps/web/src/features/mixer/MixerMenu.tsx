@@ -9,7 +9,7 @@
  *   dialog's contents (MusicLibrary).
  */
 import { SlidersHorizontal } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { Popover } from '@/components/ui/Menu';
@@ -40,6 +40,7 @@ export function MixerMenu() {
   const { controller, state: player } = usePlayer();
   const music = useMusic().state;
   const effects = useSfx().state;
+  const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [adjustable] = useState(narrationVolumeAdjustable);
@@ -54,6 +55,7 @@ export function MixerMenu() {
         onOpenChange={setOpen}
         trigger={
           <button
+            ref={trigger}
             type="button"
             aria-label={mixerLabel(
               music.enabled ? (music.assignedTitle ?? playing?.title) : undefined,
@@ -99,7 +101,11 @@ export function MixerMenu() {
           ) : null}
         </div>
       </Popover>
-      <MusicLibrary open={libraryOpen} onOpenChange={setLibraryOpen} />
+      <MusicLibrary
+        open={libraryOpen}
+        onOpenChange={setLibraryOpen}
+        restoreFocus={() => trigger.current?.focus()}
+      />
     </>
   );
 }

@@ -67,16 +67,37 @@ describe('Library rail', () => {
   it('lists the views with counts, marks the current one, and collapses folders', async () => {
     mockApi({});
     const { user, router } = renderRail({ kind: 'folder', id: F2 });
+    const rail = within(screen.getByRole('navigation', { name: 'Library views' }));
+    expect(
+      within(rail.getByRole('region', { name: 'Views' })).getByRole('link', {
+        name: 'All documents 2 documents',
+      }),
+    ).toBeVisible();
+    expect(
+      within(rail.getByRole('region', { name: 'Collections' })).getByRole('link', {
+        name: 'Evening 1 document',
+      }),
+    ).toBeVisible();
+    expect(
+      within(rail.getByRole('region', { name: 'Folders' })).getByRole('link', {
+        name: 'Fantasy 2 documents',
+      }),
+    ).toBeVisible();
     expect(link(/All documents/)).toHaveTextContent('2');
     expect(link(/Continue reading/)).toHaveTextContent('1');
     expect(link(/Favorites/)).toHaveTextContent('1');
     expect(link(/Recently added/)).toHaveTextContent('1');
     expect(link(/Evening/)).toHaveTextContent('1');
     expect(link(/Fantasy/)).toHaveAttribute('aria-current', 'page');
+    expect(link(/Fantasy/).parentElement).toHaveClass('bg-accent-soft');
     expect(link(/Fiction/)).not.toHaveAttribute('aria-current');
-    await user.click(screen.getByRole('button', { name: 'Collapse Fiction' }));
+    const collapse = rail.getByRole('button', { name: 'Collapse Fiction' });
+    expect(collapse).toHaveAttribute('aria-expanded', 'true');
+    await user.click(collapse);
     expect(screen.queryByRole('link', { name: /Fantasy/ })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Expand Fiction' }));
+    const expand = rail.getByRole('button', { name: 'Expand Fiction' });
+    expect(expand).toHaveAttribute('aria-expanded', 'false');
+    await user.click(expand);
     expect(link(/Fantasy/)).toBeInTheDocument();
     await user.click(link(/Favorites/));
     expect(router.state.location.search).toBe('?view=favorites');

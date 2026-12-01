@@ -20,6 +20,8 @@ interface VoicePickerProps {
   value: string;
   onChange: (voiceId: string) => void;
   compact?: boolean;
+  triggerId?: string;
+  triggerClassName?: string;
 }
 
 export function groupVoices(voices: VoiceInfo[], query: string): [string, VoiceInfo[]][] {
@@ -50,6 +52,8 @@ export function VoicePicker({
   value,
   onChange,
   compact = false,
+  triggerId,
+  triggerClassName,
 }: Readonly<VoicePickerProps>) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -66,9 +70,11 @@ export function VoicePicker({
       trigger={
         <button
           type="button"
+          id={triggerId}
           className={cn(
             'flex h-9 min-w-0 items-center gap-2 rounded-[var(--radius-md)] px-2.5 text-sm text-muted hover:bg-surface-2 hover:text-text',
             compact && 'px-2',
+            triggerClassName,
           )}
           aria-label={`Voice: ${current?.name ?? 'none selected'}. Change voice`}
         >

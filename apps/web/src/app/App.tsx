@@ -26,6 +26,7 @@ import { AppShell } from './AppShell';
 import { PageError } from './PageError';
 
 const LibraryPage = lazy(() => import('@/features/library/LibraryPage'));
+const SimpleTtsPage = lazy(() => import('@/features/simple-tts/SimpleTtsPage'));
 const ExplorePage = lazy(() => import('@/features/explore/ExplorePage'));
 const ReaderPage = lazy(() => import('@/features/reader/ReaderPage'));
 const VoiceLibraryPage = lazy(() => import('@/features/voices/VoiceLibraryPage'));
@@ -118,6 +119,14 @@ function createRouter() {
               element: (
                 <Page>
                   <LibraryPage />
+                </Page>
+              ),
+            },
+            {
+              path: 'simple-tts',
+              element: (
+                <Page>
+                  <SimpleTtsPage />
                 </Page>
               ),
             },

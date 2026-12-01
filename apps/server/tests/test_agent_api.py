@@ -291,7 +291,10 @@ def test_operation_catalog_uses_existing_validation_and_requires_native_access(a
     assert response.status_code == 200
     assert response.json()["catalogVersion"] == 1
     operations = {item["name"]: item for item in response.json()["operations"]}
-    assert len(operations) == 168
+    assert len(operations) == 173
+    assert operations["exports_document_history"]["access"] == "read"
+    export_query = operations["documents_export_text"]["inputSchema"]["properties"]["query"]
+    assert export_query["properties"]["preview"]["type"] == "boolean"
     search = operations["discovery_search"]
     assert search["access"] == "read" and search["route"] == "/actions/discovery_search"
     search_input = search["inputSchema"]["properties"]["query"]
@@ -311,6 +314,10 @@ def test_operation_catalog_uses_existing_validation_and_requires_native_access(a
     assert operations["storage_overview"]["access"] == "read"
     assert operations["media_import"]["transfer"] == "upload"
     assert operations["media_replace_audio"]["access"] == "confirm"
+    assert operations["voice_designer_generate"]["access"] == "confirm"
+    assert operations["voice_designer_status"]["access"] == "read"
+    assert operations["voice_designer_preview"]["transfer"] == "download"
+    assert operations["voice_designer_save"]["access"] == "confirm"
     paste = operations["documents_paste"]
     assert paste["method"] == "POST" and paste["inputSchema"]["required"] == ["body"]
     model = paste["inputSchema"]["$defs"]["PasteTextRequest"]
@@ -347,6 +354,16 @@ def test_named_automation_routes_share_validation_and_confirmation(agent_client:
     assert agent_client.post(f"{actions}/shell", json={}).status_code == 404
 
 
+def test_voice_designer_action_requires_confirmation_and_the_local_optional_pack(agent_client: TestClient) -> None:
+    operation = "voice_designer_generate"
+    route = f"{PREFIX}/actions/{operation}"
+    body = {"description": "A warm voice with steady pace.", "text": "The gulls called beyond the harbor.", "count": 1}
+    assert agent_client.post(route, json=body).json()["error"]["code"] == "operation_confirmation_required"
+    confirm = {"X-LTTS-Confirm-Operation": operation}
+    assert agent_client.post(route, json={**body, "count": 9}, headers=confirm).status_code == 422
+    assert agent_client.post(route, json=body, headers=confirm).json()["error"]["code"] == "engine_not_installed"
+
+
 def test_named_file_upload_preserves_existing_import_and_payload_rules(agent_client: TestClient) -> None:
     actions = f"{PREFIX}/actions"
     response = agent_client.post(f"{actions}/documents_upload?filename=agent.txt", content=b"Hello, local reader.")
@@ -357,6 +374,23 @@ def test_named_file_upload_preserves_existing_import_and_payload_rules(agent_cli
         content=b"Outside the library.",
     )
     assert blocked.status_code == 422
+
+
+def test_agent_document_downloads_join_the_read_only_history(agent_client: TestClient) -> None:
+    actions = f"{PREFIX}/actions"
+    identifier = upload(agent_client)
+    export = f"{actions}/documents_export_text/{identifier}"
+    history = f"{actions}/exports_document_history"
+    assert agent_client.get(history, headers={"Authorization": ""}).status_code == 401
+    assert agent_client.get(export, params={"format": "md"}).status_code == 403
+    assert agent_client.get(history).json() == []
+    prepared = agent_client.get(
+        export, params={"format": "md"}, headers={"X-LTTS-Confirm-Operation": "documents_export_text"}
+    )
+    assert prepared.status_code == 200 and b"A lantern lit the harbor" in prepared.content
+    result = agent_client.get(history)
+    assert result.status_code == 200
+    assert [(row["documentId"], row["format"]) for row in result.json()] == [(identifier, "markdown")]
 
 
 def test_named_dialogue_update_shares_discriminated_body_contract(agent_client: TestClient) -> None:

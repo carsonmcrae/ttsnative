@@ -125,6 +125,7 @@ def _register_routes(app: FastAPI) -> None:
     from ltts.documents.details_router import router as details_router
     from ltts.documents.edit_router import router as document_edits_router
     from ltts.documents.router import router as documents_router
+    from ltts.documents.router import simple_tts_router
     from ltts.documents.share import router as share_router
     from ltts.documents.shelf_router import router as shelf_router
     from ltts.documents.styling_router import router as styling_router
@@ -145,17 +146,20 @@ def _register_routes(app: FastAPI) -> None:
     from ltts.storage_router import router as storage_router
     from ltts.synthesis.router import router as audio_router
     from ltts.system import router as system_router
+    from ltts.voices.designer_router import router as voice_designer_router
     from ltts.voices.router import router as voices_router
     from ltts.voices.sessions_router import router as voice_sessions_router
 
     routers = (
         system_router,
         documents_router,
+        simple_tts_router,
         share_router,
         audio_router,
         engines_router,
         voices_router,
         voice_sessions_router,
+        voice_designer_router,
         exports_router,
         preferences_router,
         pronunciation_router,

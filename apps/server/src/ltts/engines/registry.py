@@ -11,11 +11,15 @@ Does NOT belong: Engine internals, caching or HTTP.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
+from threading import Lock
 
 from ltts.engines.base import (
+    DESIGNER_ENGINE,
     AcceleratorConfigurable,
+    CandidateDesigner,
     DeviceConfigurable,
     DevicePreference,
     Engine,
@@ -27,7 +31,7 @@ from ltts.engines.base import (
     VoiceTuner,
 )
 from ltts.errors import ConflictError, EngineUnavailableError, NotFoundError
-from ltts.jobs import JobManager, JobOut, JobStatus
+from ltts.jobs import VOICE_DESIGN_JOB, JobContext, JobManager, JobOut, JobStatus
 from ltts.modelstore.store import ModelDamagedError
 
 CustomVoiceResolver = Callable[[str], tuple[str, VoiceSpec, str]]
@@ -48,6 +52,7 @@ class EngineRegistry:
         self._engines = {engine.id: engine for engine in engines}
         self._jobs = jobs
         self._attached: dict[str, tuple[CustomVoiceResolver, CustomVoiceLister]] = {}
+        self._designer_maintenance = Lock()
 
     def attach_custom_voices(self, resolver: CustomVoiceResolver, lister: CustomVoiceLister) -> None:
         self.attach_voices("custom", resolver, lister)
@@ -170,37 +175,62 @@ class EngineRegistry:
             )
         return ResolvedVoice(voice_id, engine, spec, revision)
 
+    def start_voice_design(self, count: int, work: Callable[[JobContext, CandidateDesigner], dict[str, int]]) -> JobOut:
+        with self._designer_maintenance:
+            if self._jobs.find_active("install", DESIGNER_ENGINE) is not None:
+                raise ConflictError("Wait for the Voice Designer installation to finish.", code="engine_busy")
+            engine = self._engines.get(DESIGNER_ENGINE)
+            if engine is None or not isinstance(engine, CandidateDesigner) or not engine.is_ready():
+                raise EngineUnavailableError(
+                    "Install Voice Designer from Settings → Engines & models first.",
+                    code="engine_not_installed",
+                    details={"engineId": DESIGNER_ENGINE},
+                )
+            return self._jobs.submit(VOICE_DESIGN_JOB, {"count": count}, lambda context: work(context, engine))
+
+    @contextmanager
+    def _engine_change(self, engine_id: str) -> Iterator[None]:
+        designer = engine_id == DESIGNER_ENGINE
+        with self._designer_maintenance if designer else nullcontext():
+            if designer and self._jobs.list_active(VOICE_DESIGN_JOB):
+                raise ConflictError("Wait for Voice Designer to finish generating voices.", code="engine_busy")
+            yield
+
     def install(self, engine_id: str, option: str | None) -> JobOut:
         engine = self.get(engine_id)
-        return self._jobs.submit(
-            "install",
-            {"engineId": engine_id, "option": option},
-            lambda ctx: engine.install(ctx, option),
-            key=engine_id,
-        )
+        with self._engine_change(engine_id):
+            return self._jobs.submit(
+                "install",
+                {"engineId": engine_id, "option": option},
+                lambda ctx: engine.install(ctx, option),
+                key=engine_id,
+            )
 
     def update(self, engine_id: str) -> JobOut:
         """Runs as an ``install`` job so status, progress, de-duplication and uninstall guards are shared."""
         engine = self.get(engine_id)
-        if (active := self._jobs.find_active("install", engine_id)) is not None:
-            return active
-        if not (info := engine.info()).update_available:
-            raise ConflictError(f"{info.name} is already up to date.", code="no_update")
-        return self._jobs.submit("install", {"engineId": engine_id, "update": True}, engine.update, key=engine_id)
+        with self._engine_change(engine_id):
+            if (active := self._jobs.find_active("install", engine_id)) is not None:
+                return active
+            if not (info := engine.info()).update_available:
+                raise ConflictError(f"{info.name} is already up to date.", code="no_update")
+            return self._jobs.submit("install", {"engineId": engine_id, "update": True}, engine.update, key=engine_id)
 
     def repair(self, engine_id: str) -> JobOut:
         """Re-download damaged model files as an ``install`` job (shared progress, cancel and guards)."""
         engine = self.get(engine_id)
-        if (active := self._jobs.find_active("install", engine_id)) is not None:
-            return active
-        if (info := engine.info()).status != "needs_repair":
-            raise ConflictError(f"{info.name}'s model files are intact.", code="no_repair_needed")
-        return self._jobs.submit("install", {"engineId": engine_id, "repair": True}, engine.repair, key=engine_id)
+        with self._engine_change(engine_id):
+            if (active := self._jobs.find_active("install", engine_id)) is not None:
+                return active
+            if (info := engine.info()).status != "needs_repair":
+                raise ConflictError(f"{info.name}'s model files are intact.", code="no_repair_needed")
+            return self._jobs.submit("install", {"engineId": engine_id, "repair": True}, engine.repair, key=engine_id)
 
     def uninstall(self, engine_id: str) -> None:
-        active = self._jobs.find_active("install", engine_id)
-        if active is not None and active.status in (JobStatus.QUEUED, JobStatus.RUNNING):
-            raise EngineUnavailableError(
-                "Wait for the installation to finish or cancel it first.", code="install_running"
-            )
-        self.get(engine_id).uninstall()
+        with self._engine_change(engine_id):
+            active = self._jobs.find_active("install", engine_id)
+            if active is not None and active.status in (JobStatus.QUEUED, JobStatus.RUNNING):
+                raise EngineUnavailableError(
+                    "Wait for the installation to finish or cancel it first.", code="install_running"
+                )
+            self.get(engine_id).uninstall()

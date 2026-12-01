@@ -209,6 +209,13 @@ def client(settings: Settings, services: Services) -> Iterator[TestClient]:
 
 
 @pytest.fixture
+def loopback_client(settings: Settings, services: Services) -> Iterator[TestClient]:
+    app = create_app(settings, services=services)
+    with TestClient(app, client=("127.0.0.1", 50000), headers={"X-LTTS-Client": "web"}) as local:
+        yield local
+
+
+@pytest.fixture
 def root_logging() -> Iterator[logging.Logger]:
     """For a test that runs the app's real logging setup: afterwards the root handlers and level and every
     logger's level are put back, so later tests in the same worker log the way pytest set them up."""

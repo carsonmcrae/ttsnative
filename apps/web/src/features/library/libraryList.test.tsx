@@ -13,7 +13,6 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentSummary } from '@/api/types';
 import { documentDetail, mockApi, renderWithApp } from '@/test/render';
-import { describeDocument } from './DocumentCard';
 import { LibraryList } from './LibraryList';
 import { ALL, DOCUMENT_DRAG_TYPE } from './views';
 
@@ -40,7 +39,7 @@ const books = [
     genres: ['fantasy'],
     tags: ['Evening', 'Long', 'Epic', 'Dragons'],
   }),
-  summary('Atlas 10', { filename: null, progress: null }, { genres: ['science'] }),
+  summary('Atlas 10', { filename: null, fileType: 'txt', pageCount: null, sectionCount: 1, estimatedSeconds: 35, progress: null }, { genres: ['science'] }),
   summary('Atlas 9', { filename: 'notes-on-maps.docx', hasCover: true, progress: { segmentIndex: 1, voiceId: null, updatedAt: '2026-10-02T00:00:00+00:00', percent: 100 } }, { tags: ['Maps'] }),
 ]; // prettier-ignore
 
@@ -62,13 +61,14 @@ describe('Library list', () => {
     mockApi({});
     const { user } = renderList();
     expect(screen.getByRole('heading', { level: 2, name: 'All documents' })).toBeInTheDocument();
-    expect(screen.getByText('3 total · drag files anywhere to add')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('3 documents');
     const search = screen.getByRole('searchbox', { name: 'Search your library' });
     const refinements = screen.getByRole('button', { name: 'Filters & sort' });
     expect(refinements).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('combobox', { name: 'Genre' })).not.toBeInTheDocument();
     await user.type(search, 'maps');
     expect(titles()).toEqual(['Atlas 9']);
+    expect(screen.getByRole('status')).toHaveTextContent('1 of 3');
     expect(refinements).toHaveAccessibleName('Filters & sort');
     await user.clear(search);
     await user.type(search, 'dragons');
@@ -119,8 +119,9 @@ describe('Library list', () => {
     mockApi({});
     renderList();
     const list = screen.getByRole('list');
-    expect(within(list).getByText(/Mira Vale · Novel · PDF/)).toBeInTheDocument();
-    expect(describeDocument(books[1] as DocumentSummary)).toMatch(/^PDF · /);
+    expect(within(list).getByText('Mira Vale · Novel')).toBeInTheDocument();
+    expect(within(list).getAllByText(/^PDF · /)).toHaveLength(2);
+    expect(within(list).getByText('Text · 2.3 MB · 1 section · < 1 min listen')).toBeVisible();
     const tags = within(list).getAllByLabelText('Tags')[0] as HTMLElement;
     expect(
       within(tags)
@@ -129,6 +130,13 @@ describe('Library list', () => {
     ).toEqual(['Evening', 'Long', 'Epic', '+1']);
     expect(within(list).getAllByText('New')).toHaveLength(2); // no progress yet
     expect(within(list).getByText('100%')).toBeInTheDocument();
+    const [finished] = within(list)
+      .getAllByRole('listitem')
+      .filter((card) => within(card).queryByRole('link', { name: 'Atlas 9' }));
+    expect(within(finished as HTMLElement).getByRole('time')).toHaveAttribute(
+      'datetime',
+      '2026-10-02T00:00:00+00:00',
+    );
     const [cover] = within(list)
       .getAllByRole('presentation', { hidden: true })
       .filter((e) => e.tagName === 'IMG');

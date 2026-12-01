@@ -15,10 +15,12 @@ from __future__ import annotations
 from typing import Annotated
 from urllib.parse import quote
 
-from fastapi import APIRouter, Path, Query, Response
+from fastapi import APIRouter, Path, Query, Request, Response
 from fastapi.responses import FileResponse
 
 from ltts.container import ServicesDep
+from ltts.documents.router import require_local_client
+from ltts.exports.document_history import DocumentExportEntry, document_downloads
 from ltts.exports.models import ExportHistoryOut, ExportOut, ExportQueueOut, ExportRequest
 from ltts.jobs import JobOut
 
@@ -56,6 +58,13 @@ def export_history(
     limit: Annotated[int, Query(ge=1, le=50)] = 10,
 ) -> ExportHistoryOut:
     return services.exports.history(q, offset, limit)
+
+
+@router.get("/document-history")
+def document_export_history(request: Request, services: ServicesDep) -> list[DocumentExportEntry]:
+    """List recent document files prepared for download on this computer."""
+    require_local_client(request, "Open document download history on the computer running TTSNative.")
+    return document_downloads(services.db)
 
 
 @router.get("/{job_id}")

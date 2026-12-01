@@ -32,30 +32,40 @@ def _api(client: TestClient) -> Any:
 
 
 def test_captured_library_is_usable_after_complete_restore(
-    settings: Settings, client: TestClient, engines: dict[str, FakeEngine], monkeypatch: pytest.MonkeyPatch
+    settings: Settings, loopback_client: TestClient, engines: dict[str, FakeEngine], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = Path(__file__).resolve().parents[3]
     monkeypatch.syspath_prepend(str(root / "scripts" / "desktop"))
     fixture = import_module("preservation_fixture")
     inventory = import_module("preservation_inventory")
     monkeypatch.setattr(fixture, "VOICE", "kokoro:alpha")
-    api = _api(client)
+    api = _api(loopback_client)
     ids = fixture.seed(api, root / "tests" / "fixtures" / "documents", 16)
     ids.update(fixture.extend(api))
     functional = fixture.exercise(api, ids)
+    history = api("/exports/document-history")
+    assert len(history) == 1 and history[0]["documentId"] == ids["modernDocument"]
     before = inventory.inventory(settings.data_dir, modern=True)
     archive = api("/recovery/archives", "POST", {"scope": "complete"})["id"]
     api("/recovery/archives/" + archive + "/verify", "POST")
     restored = Path(api("/recovery/archives/" + archive + "/restore-copy", "POST")["directory"])
-    recovered = Settings.model_validate(settings.model_dump() | {"data_dir": restored})
-    services = build_services(recovered, isolate_extraction=False, engine_factory=lambda _s, _m: list(engines.values()))
-    with TestClient(create_app(recovered, services=services), headers={"x-ltts-client": "test"}) as reopened:
-        assert fixture.exercise(_api(reopened), ids, restored=True) == functional
     after = inventory.inventory(settings.data_dir, before, modern=True)
     copy = inventory.inventory(restored, before, modern=True)
     inventory.compare(before, after, copy)
     part = next((restored / "exports" / ids["paused"] / "parts").glob("*.flac"))
+    original = part.read_bytes()
     part.write_bytes(b"lost saved audio")
     damaged = inventory.inventory(restored, before, modern=True)
     with pytest.raises(ValueError, match="Changed after restore: export-workspace"):
         inventory.compare(before, after, damaged)
+    part.write_bytes(original)
+
+    recovered = Settings.model_validate(settings.model_dump() | {"data_dir": restored})
+    services = build_services(recovered, isolate_extraction=False, engine_factory=lambda _s, _m: list(engines.values()))
+    with TestClient(
+        create_app(recovered, services=services), client=("127.0.0.1", 50000), headers={"x-ltts-client": "test"}
+    ) as reopened:
+        restored_api = _api(reopened)
+        assert restored_api("/exports/document-history") == history
+        assert fixture.exercise(restored_api, ids, restored=True) == functional
+        assert restored_api("/exports/document-history")[1:] == history

@@ -12,6 +12,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { VoiceProfile } from '@/api/types';
+import { DESIGNER_ENGINE_ID, DESIGNER_ENGINE_LABEL } from '@/api/voiceDesignerQueries';
 import type * as LanModule from '@/features/lan/LanIndicator';
 import { kokoro, mockApi, preferences, renderWithApp, voice, voiceProfile } from '@/test/render';
 import { chatterbox } from '@/test/studio';
@@ -30,7 +31,11 @@ function pairedPage(profiles: VoiceProfile[]) {
     'GET /api/voice-sessions': [],
     'GET /api/voices': [voice()],
     'GET /api/preferences': preferences,
-    'GET /api/engines': [kokoro(), chatterbox()],
+    'GET /api/engines': [
+      kokoro(),
+      chatterbox(),
+      kokoro({ id: DESIGNER_ENGINE_ID, name: DESIGNER_ENGINE_LABEL, optional: true }),
+    ],
   });
   renderWithApp(<VoiceStudioPage />);
 }
@@ -67,5 +72,21 @@ describe('Voice Studio on a paired phone', () => {
     expect(
       screen.queryByRole('button', { name: 'Create your first voice' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('offers a designed voice for reading without exposing its saved audition', async () => {
+    pairedPage([
+      voiceProfile({
+        name: 'Juniper',
+        kind: 'designed',
+        consentedAt: null,
+        engineId: DESIGNER_ENGINE_ID,
+        source: 'designed',
+      }),
+    ]);
+    expect(await screen.findByRole('button', { name: 'Use for reading' })).toBeEnabled();
+    expect(screen.getByText('Designed')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Play audition sample' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create voice' })).not.toBeInTheDocument();
   });
 });

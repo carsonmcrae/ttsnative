@@ -6,7 +6,7 @@
  *   everything), upload progress, server error display, and the paste-text dialog.
  * Does NOT belong: Extraction rules (server) or library listing.
  */
-import { ClipboardPaste, FileUp, Globe, ScanText, UploadCloud } from 'lucide-react';
+import { ChevronDown, ClipboardPaste, FileUp, Globe, ScanText, UploadCloud } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Input, Textarea } from '@/components/ui/Field';
+import { Popover } from '@/components/ui/Menu';
 import { IndeterminateBar } from '@/components/ui/Spinner';
 import { cn } from '@/lib/cn';
 import { SpeechMarksOption } from './SpeechMarksOption';
@@ -268,17 +269,13 @@ export function UploadButtons({
   busy: boolean;
 }>) {
   const input = useRef<HTMLInputElement>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const choose = (open: () => void) => {
+    setMoreOpen(false);
+    open();
+  };
   return (
     <>
-      <Button variant="ghost" icon={<Globe size={16} />} onClick={onWebPage} disabled={busy}>
-        Import a web page
-      </Button>
-      <Button variant="ghost" icon={<ScanText size={16} />} onClick={onReviewPdf} disabled={busy}>
-        Review a scanned PDF
-      </Button>
-      <Button icon={<ClipboardPaste size={16} />} onClick={onPaste} disabled={busy}>
-        Paste text
-      </Button>
       <Button
         variant="primary"
         icon={<FileUp size={16} />}
@@ -287,6 +284,42 @@ export function UploadButtons({
       >
         Upload documents
       </Button>
+      <Button icon={<ClipboardPaste size={16} />} onClick={onPaste} disabled={busy}>
+        Paste text
+      </Button>
+      <Popover
+        label="More import options"
+        side="bottom"
+        align="end"
+        open={moreOpen}
+        onOpenChange={setMoreOpen}
+        trigger={
+          <Button disabled={busy}>
+            More import options <ChevronDown size={14} aria-hidden="true" />
+          </Button>
+        }
+      >
+        <div className="grid gap-0.5">
+          <Button
+            variant="ghost"
+            className="justify-start"
+            icon={<Globe size={16} aria-hidden="true" />}
+            onClick={() => choose(onWebPage)}
+            disabled={busy}
+          >
+            Import a web page
+          </Button>
+          <Button
+            variant="ghost"
+            className="justify-start"
+            icon={<ScanText size={16} aria-hidden="true" />}
+            onClick={() => choose(onReviewPdf)}
+            disabled={busy}
+          >
+            Review a scanned PDF
+          </Button>
+        </div>
+      </Popover>
       <input
         ref={input}
         type="file"

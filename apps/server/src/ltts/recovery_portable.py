@@ -29,6 +29,7 @@ from pydantic import ConfigDict, Field, ValidationError
 from ltts.common import MAX_PORTABLE_ARCHIVE_BYTES, ApiModel, ensure_free_space
 from ltts.db import MIGRATIONS
 from ltts.errors import ConflictError
+from ltts.jobs import VOICE_DESIGN_JOB
 from ltts.recovery_sqlite import DATABASE, check_copy
 
 Scope = Literal["essential", "complete"]
@@ -137,6 +138,7 @@ def _snapshot(source: sqlite3.Connection, target: Path, scope: Scope) -> int:
                 copy.execute("DELETE FROM lan_devices")
             if "integrations" in tables:
                 copy.execute("DELETE FROM integrations")
+            copy.execute("DELETE FROM jobs WHERE kind = ?", (VOICE_DESIGN_JOB,))
             if scope == "essential":
                 copy.execute("DELETE FROM jobs WHERE kind='export'")
         copy.execute("VACUUM")  # remove sensitive bytes from free pages as well as live rows

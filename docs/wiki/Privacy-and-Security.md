@@ -28,20 +28,21 @@ After that, the app works fully offline. The [Windows app](Windows-App) also che
 official versions (Settings → About can turn this off); the check is an ordinary download of a small
 public file and carries no information about you.
 
-| What                                    | When                                          | From                                                                                                 | Checked by                                                      |
-| --------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| uv (Python manager)                     | First run, unless uv 0.9.0+ is on your `PATH` | uv's GitHub releases                                                                                 | Pinned size and SHA-256                                         |
-| Python 3.12 and server packages         | First run, and after updates                  | Via uv, from `github.com`, `pypi.org` and `files.pythonhosted.org`                                   | Exact versions from the committed lockfile                      |
-| Kokoro model (about 340 MB)             | First run, or from Settings                   | The kokoro-onnx release on GitHub                                                                    | Pinned URL, exact size and SHA-256                              |
-| Chatterbox Turbo weights (about 3 GB)   | Only if you install voice cloning             | Resemble AI's repository on Hugging Face, at a pinned revision                                       | Pinned URL, exact size and SHA-256                              |
-| Chatterbox runtime (PyTorch and others) | Only if you install voice cloning             | Via uv: Python 3.11 from `github.com`, PyTorch from `download.pytorch.org`, other packages from PyPI | Exact versions from the worker's lockfile                       |
-| npm packages                            | `npm install`                                 | The npm registry                                                                                     | Exact versions in `package-lock.json`; install scripts disabled |
-| Update check (Windows app only)         | At most twice a day; can be turned off        | `latest.json` of the latest GitHub Release                                                           | Sends nothing about you or your documents                       |
-| Updates (Windows app only)              | When you choose Install and restart           | The installer attached to that GitHub Release                                                        | Signature checked against the key built into the app            |
+| What                                    | When                                          | From                                                                                                 | Checked by                                                        |
+| --------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| uv (Python manager)                     | First run, unless uv 0.9.0+ is on your `PATH` | uv's GitHub releases                                                                                 | Pinned size and SHA-256                                           |
+| Python 3.12 and server packages         | First run, and after updates                  | Via uv, from `github.com`, `pypi.org` and `files.pythonhosted.org`                                   | Exact versions from the committed lockfile                        |
+| Kokoro model (about 340 MB)             | First run, or from Settings                   | The kokoro-onnx release on GitHub                                                                    | Pinned URL, exact size and SHA-256                                |
+| Chatterbox Turbo weights (about 3 GB)   | Only if you install voice cloning             | Resemble AI's repository on Hugging Face, at a pinned revision                                       | Pinned URL, exact size and SHA-256                                |
+| Chatterbox runtime (PyTorch and others) | Only if you install voice cloning             | Via uv: Python 3.11 from `github.com`, PyTorch from `download.pytorch.org`, other packages from PyPI | Exact versions from the worker's lockfile                         |
+| Qwen Voice Designer models and runtime  | Only if you install Voice Designer            | Pinned Hugging Face checkpoints and packages from PyPI and PyTorch. uv can fetch Python from GitHub. | The models and package files use pinned URLs, sizes, and SHA-256. |
+| npm packages                            | `npm install`                                 | The npm registry                                                                                     | Exact versions in `package-lock.json`; install scripts disabled   |
+| Update check (Windows app only)         | At most twice a day; can be turned off        | `latest.json` of the latest GitHub Release                                                           | Sends nothing about you or your documents                         |
+| Updates (Windows app only)              | When you choose Install and restart           | The installer attached to that GitHub Release                                                        | Signature checked against the key built into the app              |
 
 Two other features reach beyond your computer, and only when you use them:
 
-- **Importing a web page** (Library → **Import a web page**, on the computer only): the computer
+- **Importing a web page** (**Library → More import options**, on the computer only): the computer
   fetches that one public page. Only `http` and `https` addresses on the standard ports are accepted,
   every address the name resolves to must be a public internet address (never your home network),
   each redirect is checked again, and only the page itself is downloaded.
@@ -51,12 +52,13 @@ Two other features reach beyond your computer, and only when you use them:
 
 Model files are only fetched over HTTPS from approved hosts (GitHub and Hugging Face), checked again on
 every redirect, and installed only after their size and SHA-256 match. If a host isn't approved or a
-checksum doesn't match, the download is refused and nothing is installed. Nothing downloaded is
-executed as a script.
+checksum doesn't match, the download is refused. Models are loaded as data. The optional Voice
+Designer runtime installs verified Python packages in an isolated environment, including an
+offline build of the pinned SoX Python wrapper.
 
-The Chatterbox engine runs with Hugging Face's offline mode switched on, so it can't fetch anything
-else. Model formats were chosen so that loading a model can't run code (ONNX and safetensors; the one
-PyTorch file is loaded with `weights_only=True`).
+Chatterbox and Voice Designer run with Hugging Face's offline mode switched on. Voice descriptions,
+audition text, and generated references stay on your computer. Model formats include ONNX and
+safetensors. The Chatterbox PyTorch file is loaded with `weights_only=True`.
 
 Details:
 [model provenance](https://github.com/carsonmcrae/ttsnative/blob/main/docs/security/model-provenance.md)

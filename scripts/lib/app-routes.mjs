@@ -11,6 +11,7 @@
 export const APP_ROUTES = [
   '/pair',
   '/library',
+  '/simple-tts',
   '/explore',
   '/read/:documentId',
   '/agent-read',

@@ -26,7 +26,7 @@ from typing import Any, Literal
 
 from pydantic import Field
 
-from ltts.common import ApiModel
+from ltts.common import VOICE_ID_PATTERN, ApiModel
 from ltts.db import Database
 from ltts.documents.cast_aliases import read_aliases
 from ltts.documents.cleanup import SKIP_REASONS, SkipReason
@@ -39,7 +39,6 @@ Sound = Literal["laugh", "chuckle", "sigh", "gasp", "cough", "clear throat", "sn
 Style = Literal["narration", "question", "lively", "dialogue", "calm"]
 SOUNDS: tuple[str, ...] = ("laugh", "chuckle", "sigh", "gasp", "cough", "clear throat", "sniff", "groan", "shush")
 STYLES: tuple[str, ...] = ("narration", "question", "lively", "dialogue", "calm")
-VOICE_ID_PATTERN = r"^[a-z]+:[A-Za-z0-9_\-]+$"
 MAX_STYLED = 5_000  # sentences changed in one request
 MAX_TAKE = 999
 MAX_PAUSE_MS = 10_000

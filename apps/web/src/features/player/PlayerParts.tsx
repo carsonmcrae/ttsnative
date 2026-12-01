@@ -66,11 +66,11 @@ export function Transport({
   playing,
 }: Readonly<{ controller: PlaybackController; busy: boolean; playing: boolean }>) {
   return (
-    <div className="flex items-center gap-0.5 md:gap-1 lg:flex-1 lg:justify-center">
+    <div className="flex items-center gap-0.5 @min-[30rem]:gap-1">
       <IconButton
         label="Previous section"
         icon={<SkipBack size={18} />}
-        className="hidden md:inline-flex"
+        className="hidden @min-[30rem]:inline-flex"
         onClick={() => void controller.previousSection()}
       />
       <IconButton
@@ -94,7 +94,7 @@ export function Transport({
       <IconButton
         label="Next section"
         icon={<SkipForward size={18} />}
-        className="hidden md:inline-flex"
+        className="hidden @min-[30rem]:inline-flex"
         onClick={() => void controller.nextSection()}
       />
     </div>

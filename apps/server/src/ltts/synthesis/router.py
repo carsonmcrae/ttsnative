@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import Field
 
-from ltts.common import ApiModel
+from ltts.common import VOICE_ID_PATTERN, ApiModel
 from ltts.container import ServicesDep
 from ltts.errors import NotFoundError
 from ltts.synthesis.cache import CachedAudio, consuming_audio
@@ -32,7 +32,7 @@ PREVIEW_TEXT = (
     "The lighthouse keeper climbed the spiral stairs, counting each step aloud. "
     "Somewhere below, the sea whispered against the rocks — patient, endless, and calm."
 )
-VoiceId = Annotated[str, Query(min_length=3, max_length=120, pattern=r"^[a-z]+:[A-Za-z0-9_\-]+$")]
+VoiceId = Annotated[str, Query(min_length=3, max_length=120, pattern=VOICE_ID_PATTERN)]
 Pace = Annotated[float, Query(ge=0.5, le=2.0)]
 
 
@@ -103,7 +103,7 @@ async def segment_audio(
 async def preview_voice(
     request: Request,
     services: ServicesDep,
-    voice_id: Annotated[str, Path(min_length=3, max_length=120, pattern=r"^[a-z]+:[A-Za-z0-9_\-]+$")],
+    voice_id: Annotated[str, Path(min_length=3, max_length=120, pattern=VOICE_ID_PATTERN)],
     body: PreviewRequest,
 ) -> Response:
     try:

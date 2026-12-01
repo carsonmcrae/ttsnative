@@ -7,15 +7,22 @@
  *   can be saved as a Markdown file. Loading, empty and error states.
  * Does NOT belong: Adding bookmarks (useBookmarkToggle) or player coordination (ReaderPage).
  */
-import { BookmarkX, FileDown, NotebookPen } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Bookmark as BookmarkIcon,
+  BookmarkX,
+  FileDown,
+  NotebookPen,
+} from 'lucide-react';
 import { useState } from 'react';
 import { describeError } from '@/api/client';
 import { useBookmarks, useDeleteBookmark, useUpdateBookmark } from '@/api/readingQueries';
 import type { Bookmark, SectionOut } from '@/api/types';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
-import { Banner, Skeleton } from '@/components/ui/Feedback';
+import { Banner, Skeleton, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Textarea } from '@/components/ui/Field';
+import { pluralize } from '@/lib/format';
 import { downloadText, notesFilename, notesMarkdown } from './notes';
 
 interface BookmarkListProps {
@@ -77,60 +84,85 @@ export function BookmarkList({ documentId, title, sections, onJump }: Readonly<B
   const bookmarks = useBookmarks(documentId);
   const remove = useDeleteBookmark(documentId);
   const [editing, setEditing] = useState<Bookmark | undefined>();
-  if (bookmarks.isPending) return <Skeleton className="h-24" />;
+  if (bookmarks.isPending) {
+    return (
+      <StatusRegion label="Loading bookmarks">
+        <Skeleton className="h-24" />
+      </StatusRegion>
+    );
+  }
   if (bookmarks.isError) return <Banner tone="error">{describeError(bookmarks.error)}</Banner>;
   const list = bookmarks.data;
   if (list.length === 0) {
     return (
-      <p className="px-2.5 py-2 text-[13px] leading-snug text-muted">
-        No bookmarks yet. Press <kbd className="font-sans font-semibold">B</kbd> or the bookmark
-        button in the player to mark the sentence being read.
-      </p>
+      <div className="flex items-start gap-2.5 rounded-[var(--radius-md)] border border-dashed border-line-strong p-3">
+        <BookmarkIcon aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-accent-text" />
+        <div className="grid gap-1">
+          <p className="text-sm font-semibold">No bookmarks yet</p>
+          <p className="text-[13px] leading-relaxed text-muted">
+            Use the player’s bookmark button or press{' '}
+            <kbd className="font-sans font-semibold">B</kbd> to save the sentence being read.
+          </p>
+        </div>
+      </div>
     );
   }
   const sectionTitle = (index: number) => sections.find((s) => s.index === index)?.title;
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2 px-1">
-        <p className="text-xs text-muted">
-          {list.length} bookmark{list.length === 1 ? '' : 's'}
-        </p>
+    <div className="flex min-w-0 flex-col gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <p className="text-xs font-semibold text-muted">{pluralize(list.length, 'bookmark')}</p>
         <Button
           size="sm"
-          variant="ghost"
+          variant="secondary"
           icon={<FileDown size={14} />}
           onClick={() => downloadText(notesFilename(title), notesMarkdown(title, sections, list))}
         >
           Export notes
         </Button>
       </div>
-      <ol className="flex flex-col gap-1">
+      <ol className="flex min-w-0 flex-col gap-2">
         {list.map((bookmark) => (
-          <li key={bookmark.id} className="group rounded-[var(--radius-md)] hover:bg-surface-2">
+          <li
+            key={bookmark.id}
+            className="min-w-0 rounded-[var(--radius-md)] border border-line bg-surface"
+          >
             <button
               type="button"
               onClick={() => onJump(bookmark)}
-              className="w-full px-2.5 pt-2 text-left text-[13px] leading-snug"
+              className="flex w-full items-start gap-2.5 rounded-t-[var(--radius-md)] p-3 text-left transition-colors hover:bg-surface-2 focus-visible:outline-offset-[-2px]"
             >
-              <span className="block text-xs text-subtle">
-                {sectionTitle(bookmark.sectionIndex)}
+              <BookmarkIcon
+                aria-hidden="true"
+                size={15}
+                className="mt-0.5 shrink-0 text-accent-text"
+              />
+              <span className="grid min-w-0 flex-1 gap-1">
+                <span className="line-clamp-1 text-xs text-muted">
+                  {sectionTitle(bookmark.sectionIndex)}
+                </span>
+                <span className="line-clamp-3 text-[13px] leading-snug wrap-anywhere">
+                  {bookmark.text}
+                </span>
               </span>
-              <span className="line-clamp-3">{bookmark.text}</span>
+              <ArrowUpRight aria-hidden="true" size={14} className="mt-0.5 shrink-0 text-muted" />
             </button>
             {bookmark.note ? (
-              <p className="px-2.5 pt-1 text-[13px] leading-snug whitespace-pre-line text-accent-text">
+              <p className="mx-3 rounded-[var(--radius-sm)] border-l-2 border-accent bg-surface-2 px-2.5 py-2 text-[13px] leading-snug wrap-anywhere whitespace-pre-line text-muted">
                 {bookmark.note}
               </p>
             ) : null}
-            <div className="flex justify-end gap-0.5 px-1 pb-1">
+            <div className="flex flex-wrap justify-end gap-1 px-2 py-1.5">
               <IconButton
                 size="sm"
+                className="pointer-coarse:size-10"
                 label={bookmark.note ? 'Edit note' : 'Add a note'}
                 icon={<NotebookPen size={15} />}
                 onClick={() => setEditing(bookmark)}
               />
               <IconButton
                 size="sm"
+                className="pointer-coarse:size-10"
                 label="Remove bookmark"
                 icon={<BookmarkX size={15} />}
                 disabled={remove.isPending}

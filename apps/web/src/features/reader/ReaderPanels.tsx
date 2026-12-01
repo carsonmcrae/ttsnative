@@ -16,8 +16,8 @@ import { SectionNav } from './SectionNav';
 import { DocumentCommentsButton } from './useDocumentTools';
 
 const TAB =
-  'flex-1 rounded-[var(--radius-sm)] px-2 py-1.5 text-[13px] font-medium text-muted transition-colors hover:text-text ' +
-  'data-[state=active]:bg-surface data-[state=active]:text-text data-[state=active]:shadow-soft';
+  'min-h-10 min-w-0 flex-1 rounded-[var(--radius-sm)] border border-transparent px-1.5 py-1.5 text-xs font-semibold text-muted transition-colors hover:bg-surface hover:text-text ' +
+  'data-[state=active]:border-accent/25 data-[state=active]:bg-accent-soft data-[state=active]:text-accent-text';
 
 interface ReaderPanelsProps {
   doc: DocumentDetail;
@@ -43,11 +43,11 @@ export function ReaderPanels({
   return (
     <Tabs.Root
       defaultValue={multiSection ? 'contents' : 'bookmarks'}
-      className={cn('flex flex-col gap-3', className)}
+      className={cn('flex min-w-0 flex-col gap-4', className)}
     >
       <Tabs.List
         aria-label="Contents, bookmarks and sounds"
-        className="flex gap-1 rounded-[var(--radius-md)] bg-surface-2 p-1"
+        className="flex gap-1 rounded-[var(--radius-md)] border border-line bg-surface p-1"
       >
         {multiSection ? (
           <Tabs.Trigger value="contents" className={TAB}>

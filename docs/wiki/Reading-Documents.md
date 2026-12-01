@@ -83,7 +83,7 @@ language such as `spa`, or combine languages with `+` as in `eng+spa`. This sett
 recognition. Choose the reading voice separately in the player.
 
 Uploads can recognize up to 20 scanned pages. For longer scans or to correct the text before adding
-it, open **Library → Review a scanned PDF** on the computer running TTSNative. Choose the PDF,
+it, open **More import options → Review a scanned PDF** in the Library on the computer running TTSNative. Choose the PDF,
 enter the first and last page numbers, and select **Preview pages**. Leave the last page blank to
 review up to 20 pages starting at the first page you entered. Edit the text for each page. Use
 **Add another range** to review more of the same PDF, and use **Reviewed range** to return to earlier
@@ -151,6 +151,18 @@ have its citation markers and footnotes found.
 **Paste text** in the Library opens a dialog with an optional **Title** and a **Text** box that counts
 characters. **Add to library** saves it like any other document. Blank lines separate paragraphs; text
 without blank lines is read one paragraph per line. Pasted text is stored only on your computer.
+
+## Simple TTS
+
+Open **Simple TTS** under **Documents**, or tap **TTS** on a paired phone. Paste up to 6,000
+characters or open a short plain text (TXT), Markdown, text-based PDF, Word (DOCX) or EPUB file.
+You can edit the text on the page before you play it. Search the same catalog as **Voices**,
+including voices you imported or created in Voice Studio. Unavailable choices appear disabled.
+Use **Play**, **Pause** or **Stop** to control playback.
+
+Speech is generated on the computer running TTSNative. Your draft and opened file stay outside
+the Library, and leaving the page clears the draft. Generated audio can stay in the local cache.
+To keep a document and your place in it, add it from **Library**.
 
 ## Getting around
 
@@ -301,6 +313,14 @@ you've heard ("New" if you haven't started), and the **Continue listening** card
 your most recent unfinished document. Opening a document puts you back where you stopped; press
 **Resume** to carry on.
 
+Hover over the player or move keyboard focus to it to reveal the resize grip and **Close reader**.
+On a touchscreen, both controls are visible. Select **Close reader** in the top-right corner and
+confirm to save your current sentence and close the book.
+
+On a new device, the player starts at the largest size that fits. Drag the grip down or scroll down
+over it to shrink the player, or focus **Player size** and use the arrow keys. TTSNative remembers
+the size you choose on that device.
+
 ## Playback speed and speaking pace
 
 TTSNative has two ways to change how fast you hear the text:
@@ -315,12 +335,12 @@ TTSNative has two ways to change how fast you hear the text:
 
 ## Your library
 
-With more than one document, the Library has a search box (titles, authors, file names and tags)
-and a **Sort by** menu: **Last read or added** (the default), **Title**, **Author**, **Date added**
-or **Least listened**. The sort is remembered on this device. Filter by **Genre**, **Type** or
-**Progress** (new, in progress, finished).
+With more than one document, the Library has a search box for titles, authors, file names and tags.
+Open **Filters & sort** to filter by **Genre**, **Type** or **Progress**. Choose **Last read or added**
+(the default), **Title**, **Author**, **Date added** or **Least listened** to change the sort order.
+TTSNative remembers the sort on this device.
 
-The rail on the left (a menu on phones) shows **All documents**, **Continue reading**,
+The rail on the left (the **Show** list in narrow windows) shows **All documents**, **Continue reading**,
 **Favorites**, **Recently added**, your **Collections** and your **Folders**:
 
 - **Folders** hold documents the way folders on a disk do, nested as deep as you like. Deleting a
@@ -331,6 +351,9 @@ The rail on the left (a menu on phones) shows **All documents**, **Continue read
 - **Favorites** is the star on a card.
 - **Details** (from a card's menu) set a document's **type** (novel, short story collection,
   poetry, essay, memoir…), its **genres** and your own **tags**. Tags match without regard to case.
+
+The counts and action buttons use the same columns in every group. In narrow windows, select
+**Organize** to open the folder and collection actions.
 
 **Select** turns on a checkbox on every card so you can move, tag, favorite, collect or delete
 several documents at once.
@@ -377,6 +400,16 @@ choose the experience again). **Use this voice** hands the suggested reading voi
 to the player. **Use this track** makes the recommended background music track, at its suggested
 level, this device's choice in the player (Immersive does the same); music still stays off until you
 turn it on there, and never starts on its own.
+
+## Exporting a document
+
+On the computer running TTSNative, open a library document and choose **Export document** in
+the reader. Save the reading text as Word, plain text, Markdown or printable HTML. Choose
+**Original imported file** to download the retained source when it is available.
+
+**Exports → Documents** lists recent prepared downloads. Use it to find a document and open it
+again. Downloaded files are saved by the browser or desktop app. For a PDF, choose **PDF through
+print**, then **Save as PDF** in the system print dialog. The system dialog controls the destination.
 
 ## Deleting a document
 

@@ -49,26 +49,37 @@ export function documentFacts(doc: DocumentSummary): string[] {
   ];
 }
 
-/** The line under the title: author and type first, then the file facts. */
-export function describeDocument(doc: DocumentSummary): string {
-  const type = doc.shelf.documentType ? typeLabel(doc.shelf.documentType) : null;
-  return [doc.author, type, ...documentFacts(doc)].filter(Boolean).join(' · ');
-}
-
-function Cover({ doc }: Readonly<{ doc: DocumentSummary }>) {
+export function DocumentCover({
+  doc,
+  className,
+}: Readonly<{
+  doc: Pick<DocumentSummary, 'id' | 'fileType' | 'hasCover'>;
+  className?: string;
+}>) {
   const Icon = ICONS[doc.fileType as keyof typeof ICONS] ?? FileText;
+  const frame = cn(
+    'h-[4.25rem] w-12 shrink-0 rounded-[var(--radius-sm)] sm:h-20 sm:w-14',
+    className,
+  );
   if (doc.hasCover) {
     return (
       <img
         src={`/api/documents/${doc.id}/cover`}
         alt=""
-        className="h-16 w-11 shrink-0 rounded-[6px] object-cover shadow-soft"
+        loading="lazy"
+        className={cn(frame, 'object-cover shadow-soft')}
       />
     );
   }
   return (
-    <div className="flex h-16 w-11 shrink-0 items-center justify-center rounded-[6px] bg-accent-soft text-accent-text">
-      <Icon size={20} />
+    <div
+      aria-hidden="true"
+      className={cn(
+        frame,
+        'grid place-items-center border border-accent/20 bg-accent-soft/70 text-accent-text',
+      )}
+    >
+      <Icon size={21} />
     </div>
   );
 }
@@ -96,7 +107,7 @@ function CardMenu({
           label={`Options for ${doc.title}`}
           icon={<MoreHorizontal size={16} />}
           size="sm"
-          className="relative z-10"
+          className="relative z-10 max-sm:size-11"
         />
       }
     >
@@ -132,6 +143,9 @@ export function DocumentCard({
   const shelf = useUpdateShelf();
   const percent = doc.progress?.percent ?? 0;
   const favorite = doc.shelf.favorite;
+  const documentType = doc.shelf.documentType ? typeLabel(doc.shelf.documentType) : null;
+  const byline = [doc.author, documentType].filter(Boolean).join(' · ');
+  const activity = doc.progress?.updatedAt ?? doc.createdAt;
   const dragStart = (event: DragEvent<HTMLLIElement>) => {
     event.dataTransfer.setData(DOCUMENT_DRAG_TYPE, doc.id);
     event.dataTransfer.effectAllowed = 'move';
@@ -142,72 +156,77 @@ export function DocumentCard({
       draggable
       onDragStart={dragStart}
       className={cn(
-        'group relative flex gap-4 rounded-[var(--radius-lg)] border bg-surface p-4 shadow-soft transition-shadow hover:shadow-raised',
-        selected ? 'border-accent' : 'border-line',
+        'relative grid min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[1fr_auto] gap-x-2 gap-y-3 rounded-[var(--radius-lg)] border bg-surface p-3 shadow-soft transition-[border-color,box-shadow] sm:p-4',
+        selected ? 'border-accent' : 'border-line hover:border-line-strong hover:shadow-raised',
       )}
     >
-      {selectable ? (
-        <input
-          type="checkbox"
-          aria-label={`Select ${doc.title}`}
-          checked={selected}
-          onChange={(event) => onSelectChange?.(event.target.checked)}
-          className="relative z-10 mt-1 size-5 shrink-0 accent-[var(--accent)]"
+      <div className="flex min-w-0 items-start gap-3">
+        <div className="relative shrink-0">
+          <DocumentCover doc={doc} />
+          {selectable ? (
+            <label className="absolute top-0 left-0 z-10 grid size-11 cursor-pointer place-items-center rounded-[var(--radius-sm)] bg-surface shadow-soft">
+              <input
+                type="checkbox"
+                aria-label={`Select ${doc.title}`}
+                checked={selected}
+                onChange={(event) => onSelectChange?.(event.target.checked)}
+                className="size-5 cursor-pointer accent-[var(--accent)]"
+              />
+            </label>
+          ) : null}
+        </div>
+        <div className="min-w-0 flex-1">
+          <h3 className="line-clamp-2 text-[15px] leading-snug font-semibold wrap-anywhere">
+            <Link
+              to={`/read/${doc.id}`}
+              className="after:absolute after:inset-0 after:rounded-[var(--radius-lg)] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent"
+            >
+              {doc.title}
+            </Link>
+          </h3>
+          {byline ? <p className="mt-1 text-sm wrap-anywhere text-muted">{byline}</p> : null}
+          <p className="mt-1 text-[13px] leading-snug wrap-anywhere text-muted">
+            {documentFacts(doc).join(' · ')}
+          </p>
+        </div>
+      </div>
+      <div className="flex shrink-0 flex-col items-end">
+        <IconButton
+          label={favorite ? `Remove ${doc.title} from favorites` : `Add ${doc.title} to favorites`}
+          icon={<Star size={16} className={cn(favorite && 'fill-current')} />}
+          size="sm"
+          active={favorite}
+          className="relative z-10 max-sm:size-11"
+          onClick={() => shelf.mutate({ documentId: doc.id, favorite: !favorite })}
         />
-      ) : null}
-      <Cover doc={doc} />
-      <div className="min-w-0 flex-1">
-        <h3 className="truncate font-medium">
-          <Link
-            to={`/read/${doc.id}`}
-            className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
-          >
-            {doc.title}
-          </Link>
-        </h3>
-        <p className="mt-0.5 truncate text-[13px] text-muted">{describeDocument(doc)}</p>
+        <CardMenu doc={doc} onAction={(action) => onAction(action, doc)} />
+      </div>
+      <div className="col-span-full min-w-0 space-y-2.5 border-t border-line pt-2.5">
         {doc.shelf.tags.length ? (
-          <p className="mt-1.5 flex flex-wrap gap-1" aria-label="Tags">
+          <p className="flex min-w-0 flex-wrap gap-1.5" aria-label="Tags">
             {doc.shelf.tags.slice(0, SHOWN_TAGS).map((tag) => (
-              <Badge key={tag}>{tag}</Badge>
+              <Badge key={tag} className="max-w-full wrap-anywhere whitespace-normal">
+                {tag}
+              </Badge>
             ))}
             {doc.shelf.tags.length > SHOWN_TAGS ? (
               <Badge>+{doc.shelf.tags.length - SHOWN_TAGS}</Badge>
             ) : null}
           </p>
         ) : null}
-        <div className="mt-3 flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           {doc.progress ? (
-            <>
-              <ProgressBar
-                value={percent / 100}
-                label={`${percent}% listened`}
-                className="max-w-48"
-              />
+            <div className="flex min-w-24 flex-[1_1_7rem] items-center gap-2">
+              <ProgressBar value={percent / 100} label={`${percent}% listened`} />
               <span className="text-xs text-muted tabular-nums">{Math.round(percent)}%</span>
-            </>
+            </div>
           ) : (
             <Badge>New</Badge>
           )}
-          <span className="ml-auto text-xs text-subtle">
-            {formatRelativeDate(doc.progress?.updatedAt ?? doc.createdAt)}
-          </span>
+          <time dateTime={activity} className="ml-auto text-xs text-muted">
+            {formatRelativeDate(activity)}
+          </time>
         </div>
-      </div>
-      <div className="flex shrink-0 flex-col items-end gap-1">
-        <IconButton
-          label={favorite ? `Remove ${doc.title} from favorites` : `Add ${doc.title} to favorites`}
-          icon={<Star size={16} className={cn(favorite && 'fill-current')} />}
-          size="sm"
-          active={favorite}
-          className={cn(
-            'relative z-10',
-            !favorite &&
-              'opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100',
-          )}
-          onClick={() => shelf.mutate({ documentId: doc.id, favorite: !favorite })}
-        />
-        <CardMenu doc={doc} onAction={(action) => onAction(action, doc)} />
       </div>
     </li>
   );

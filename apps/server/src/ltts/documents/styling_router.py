@@ -21,7 +21,7 @@ from typing import Annotated
 from fastapi import APIRouter, Path, Query, Request, Response
 from pydantic import Field
 
-from ltts.common import ApiModel
+from ltts.common import VOICE_ID_PATTERN, ApiModel
 from ltts.container import Services, ServicesDep
 from ltts.documents.cast_aliases import CharacterAliasesUpdate
 from ltts.documents.casting import (
@@ -45,7 +45,7 @@ _making_take = asyncio.Lock()
 
 
 class TakeRequest(ApiModel):
-    voice_id: str = Field(max_length=120, pattern=r"^[a-z]+:[A-Za-z0-9_\-]+$")
+    voice_id: str = Field(max_length=120, pattern=VOICE_ID_PATTERN)
     pace: float = Field(default=1.0, ge=0.5, le=2.0)
     take: int | None = Field(default=None, ge=0, le=MAX_TAKE)  # None: the one after the sentence's current take
 

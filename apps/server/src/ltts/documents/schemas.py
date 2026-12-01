@@ -23,6 +23,11 @@ from ltts.documents.shelf import ShelfFacets
 CHARS_PER_SECOND = 15.0
 MAX_TITLE_CHARS = 200
 MAX_PDF_REVIEW_RANGES = 32
+SIMPLE_TTS_MAX_CHARS = 6_000
+
+
+class SimpleTtsText(ApiModel):
+    text: str = Field(max_length=SIMPLE_TTS_MAX_CHARS)
 
 
 class ReadingProgress(ApiModel):

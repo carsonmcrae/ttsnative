@@ -25,6 +25,10 @@ from ltts.errors import NotFoundError
 CHUNK = 256 * 1024
 
 
+def source_extension(file_type: str) -> str:
+    return "txt" if file_type == "paste" else file_type
+
+
 class PreviewFile:
     """A bounded copy of one PDF shared by its outstanding previews. The OS cleans up on exit."""
 

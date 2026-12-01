@@ -21,13 +21,15 @@ import {
   Star,
 } from 'lucide-react';
 import type { DragEvent, ReactNode } from 'react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useOrganize } from '@/api/libraryQueries';
 import type { Collection, DocumentSummary, Folder } from '@/api/types';
 import { IconButton } from '@/components/ui/Button';
+import { Select } from '@/components/ui/Field';
 import { Popover } from '@/components/ui/Menu';
 import { cn } from '@/lib/cn';
+import { pluralize } from '@/lib/format';
 import {
   CollectionDialog,
   DeleteCollectionDialog,
@@ -90,12 +92,13 @@ function RailItem({
   return (
     <div
       className={cn(
-        'group flex items-center gap-1 rounded-[var(--radius-md)] pr-1',
+        'grid min-w-0 grid-cols-[minmax(0,1fr)_1.5rem_1.75rem] items-center rounded-[var(--radius-md)] transition-colors',
+        active
+          ? 'bg-accent-soft font-medium text-accent-text'
+          : 'text-muted hover:bg-surface-2 hover:text-text',
         over && 'bg-accent-soft outline-2 outline-accent',
       )}
-      style={{ paddingLeft: depth * 14 }}
     >
-      {toggle ?? <span className="w-6 shrink-0" />}
       <Link
         to={{ pathname: '/library', search: viewSearch(item) }}
         aria-current={active ? 'page' : undefined}
@@ -111,20 +114,22 @@ function RailItem({
               }
             : undefined
         }
-        className={cn(
-          'flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-md)] px-2 text-sm',
-          active
-            ? 'bg-accent-soft font-medium text-accent-text'
-            : 'text-muted hover:bg-surface-2 hover:text-text',
-        )}
+        className="col-span-full row-start-1 grid min-h-9 min-w-0 grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-1.5 rounded-[var(--radius-md)] py-1.5 pr-14 text-[13px] leading-snug focus-visible:outline-offset-[-2px]"
+        style={{ paddingInlineStart: `min(${8 + depth * 8}px, 25%)` }}
       >
         <span className="shrink-0" aria-hidden="true">
           {icon}
         </span>
-        <span className="min-w-0 flex-1 truncate">{label}</span>
-        <span className="text-xs text-subtle tabular-nums">{count}</span>
+        <span className="line-clamp-2 min-w-0 wrap-anywhere" title={label}>
+          {label}
+        </span>{' '}
+        <span aria-hidden="true" className="text-right text-xs tabular-nums">
+          {count}
+        </span>
+        <span className="sr-only">{pluralize(count, 'document')}</span>
       </Link>
-      {menu}
+      {toggle ? <div className="z-10 col-start-2 row-start-1">{toggle}</div> : null}
+      {menu ? <div className="z-10 col-start-3 row-start-1">{menu}</div> : null}
     </div>
   );
 }
@@ -140,7 +145,7 @@ function ItemMenu({ label, children }: Readonly<{ label: string; children: React
           label={label}
           icon={<MoreHorizontal size={15} />}
           size="sm"
-          className="opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100 sm:data-[state=open]:opacity-100"
+          className="size-7 text-muted hover:text-text data-[state=open]:bg-surface-2 data-[state=open]:text-text"
         />
       }
     >
@@ -190,7 +195,8 @@ function FolderNode({
               label={open ? `Collapse ${folder.name}` : `Expand ${folder.name}`}
               icon={open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
               size="sm"
-              className="size-6"
+              className="size-6 text-muted"
+              aria-expanded={open}
               onClick={() => onToggle(folder.id)}
             />
           ) : undefined
@@ -240,12 +246,22 @@ function FolderNode({
   );
 }
 
-function SectionHeading({ title, action }: Readonly<{ title: string; action: ReactNode }>) {
+function RailGroup({
+  title,
+  action,
+  children,
+}: Readonly<{ title: string; action?: ReactNode; children: ReactNode }>) {
+  const heading = useId();
   return (
-    <div className="mt-5 mb-1 flex items-center justify-between pr-1 pl-8">
-      <h2 className="text-[11px] font-semibold tracking-wider text-subtle uppercase">{title}</h2>
-      {action}
-    </div>
+    <section aria-labelledby={heading} className="grid min-w-0 gap-1.5 p-2">
+      <div className="flex min-h-7 items-center justify-between gap-2 pl-2">
+        <h2 id={heading} className="text-xs font-semibold text-muted">
+          {title}
+        </h2>
+        {action}
+      </div>
+      <div className="grid min-w-0 gap-0.5">{children}</div>
+    </section>
   );
 }
 
@@ -271,92 +287,105 @@ export function LibraryRail({ view, documents, folders, collections }: Readonly<
   };
 
   return (
-    <nav aria-label="Library views" className="flex flex-col gap-0.5">
-      {FIXED.map((fixed) => (
-        <RailItem
-          key={fixed.label}
-          item={fixed.view}
-          active={sameView(view, fixed.view)}
-          label={fixed.label}
-          icon={fixed.icon}
-          count={selectDocuments(documents, fixed.view).length}
-          onDrop={fixed.view.kind === 'all' ? (documentId) => drop(null, documentId) : undefined}
-        />
-      ))}
-      <SectionHeading
+    <nav
+      aria-label="Library views"
+      className="min-w-0 divide-y divide-line rounded-[var(--radius-lg)] border border-line bg-surface"
+    >
+      <RailGroup title="Views">
+        {FIXED.map((fixed) => (
+          <RailItem
+            key={fixed.label}
+            item={fixed.view}
+            active={sameView(view, fixed.view)}
+            label={fixed.label}
+            icon={fixed.icon}
+            count={selectDocuments(documents, fixed.view).length}
+            onDrop={fixed.view.kind === 'all' ? (documentId) => drop(null, documentId) : undefined}
+          />
+        ))}
+      </RailGroup>
+      <RailGroup
         title="Collections"
         action={
           <IconButton
             label="New collection"
             icon={<Plus size={15} />}
             size="sm"
+            className="size-7"
             onClick={() => setDialog({ kind: 'collection', collection: null })}
           />
         }
-      />
-      {collections.length === 0 ? (
-        <p className="pl-8 text-[13px] text-subtle">Group documents any way you like.</p>
-      ) : null}
-      {collections.map((collection) => {
-        const item: LibraryView = { kind: 'collection', id: collection.id };
-        return (
-          <RailItem
-            key={collection.id}
-            item={item}
-            active={sameView(view, item)}
-            label={collection.name}
-            icon={<Layers size={16} />}
-            count={collection.documentCount}
-            menu={
-              <ItemMenu label={`Options for ${collection.name}`}>
-                <button
-                  type="button"
-                  className={menuItem}
-                  onClick={() => setDialog({ kind: 'collection', collection })}
-                >
-                  Edit…
-                </button>
-                <button
-                  type="button"
-                  className={cn(menuItem, 'text-danger')}
-                  onClick={() => setDialog({ kind: 'delete-collection', collection })}
-                >
-                  Delete…
-                </button>
-              </ItemMenu>
-            }
-          />
-        );
-      })}
-      <SectionHeading
+      >
+        {collections.length === 0 ? (
+          <p className="px-2 pb-1.5 text-[13px] leading-snug text-muted">
+            Group documents any way you like.
+          </p>
+        ) : null}
+        {collections.map((collection) => {
+          const item: LibraryView = { kind: 'collection', id: collection.id };
+          return (
+            <RailItem
+              key={collection.id}
+              item={item}
+              active={sameView(view, item)}
+              label={collection.name}
+              icon={<Layers size={16} />}
+              count={collection.documentCount}
+              menu={
+                <ItemMenu label={`Options for ${collection.name}`}>
+                  <button
+                    type="button"
+                    className={menuItem}
+                    onClick={() => setDialog({ kind: 'collection', collection })}
+                  >
+                    Edit…
+                  </button>
+                  <button
+                    type="button"
+                    className={cn(menuItem, 'text-danger')}
+                    onClick={() => setDialog({ kind: 'delete-collection', collection })}
+                  >
+                    Delete…
+                  </button>
+                </ItemMenu>
+              }
+            />
+          );
+        })}
+      </RailGroup>
+      <RailGroup
         title="Folders"
         action={
           <IconButton
             label="New folder"
             icon={<FolderPlus size={15} />}
             size="sm"
+            className="size-7"
             onClick={() => setDialog({ kind: 'folder', folder: null, parentId: null })}
           />
         }
-      />
-      {folders.length === 0 ? (
-        <p className="pl-8 text-[13px] text-subtle">Give each document a place of its own.</p>
-      ) : null}
-      {folders
-        .filter((folder) => !folder.parentId)
-        .map((folder) => (
-          <FolderNode
-            key={folder.id}
-            folder={folder}
-            folders={folders}
-            depth={0}
-            view={view}
-            collapsed={collapsed}
-            onToggle={toggle}
-            onDrop={drop}
-            onDialog={setDialog}
-          />
-        ))}
+      >
+        {folders.length === 0 ? (
+          <p className="px-2 pb-1.5 text-[13px] leading-snug text-muted">
+            Give each document a place of its own.
+          </p>
+        ) : null}
+        {folders
+          .filter((folder) => !folder.parentId)
+          .map((folder) => (
+            <FolderNode
+              key={folder.id}
+              folder={folder}
+              folders={folders}
+              depth={0}
+              view={view}
+              collapsed={collapsed}
+              onToggle={toggle}
+              onDrop={drop}
+              onDialog={setDialog}
+            />
+          ))}
+      </RailGroup>
       {dialog?.kind === 'folder' ? (
         <FolderDialog
           folder={dialog.folder}
@@ -389,9 +418,8 @@ export function LibraryRail({ view, documents, folders, collections }: Readonly<
 export function RailSelect({ view, folders, collections }: Readonly<Omit<RailProps, 'documents'>>) {
   const navigate = useNavigate();
   return (
-    <select
+    <Select
       aria-label="Show"
-      className="h-10 w-full rounded-[var(--radius-md)] border border-line-strong bg-surface px-3 text-sm lg:hidden"
       value={viewSearch(view)}
       onChange={(event) => void navigate(`/library${event.target.value}`)}
     >
@@ -421,6 +449,6 @@ export function RailSelect({ view, folders, collections }: Readonly<Omit<RailPro
           ))}
         </optgroup>
       ) : null}
-    </select>
+    </Select>
   );
 }

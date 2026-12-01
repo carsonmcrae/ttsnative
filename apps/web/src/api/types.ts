@@ -53,6 +53,7 @@ export type SessionTake = Schemas['TakeOut'];
 export type ExportRequest = Schemas['ExportRequest'];
 export type ExportFormat = ExportRequest['format'];
 export type ExportOut = Schemas['ExportOut'];
+export type DocumentExportEntry = Schemas['DocumentExportEntry'];
 export type AudiobookDetails = Schemas['DetailsOut'];
 export type AudiobookDetailsInput = Schemas['DetailsIn'];
 export type ShelfSettings = Schemas['AbsSettingsOut'];

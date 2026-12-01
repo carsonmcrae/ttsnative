@@ -53,6 +53,13 @@ CLONED = Credit(
         "designed to be inaudible."
     ),
 )
+DESIGNED = Credit(
+    short="Synthetic voice · Qwen3-TTS, Apache-2.0",
+    full=(
+        "A voice created from a written description using Qwen3-TTS by Alibaba's Qwen team (Apache-2.0). "
+        "The generated audition and its text let the local engine reproduce the voice for narration."
+    ),
+)
 BLEND = Credit(
     short="Synthetic blend · Kokoro-82M, Apache-2.0",
     full=f"A weighted mix of built-in Kokoro voices. {KOKORO.full}",

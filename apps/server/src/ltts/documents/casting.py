@@ -18,13 +18,13 @@ from typing import Literal
 
 from pydantic import Field, field_validator
 
-from ltts.common import ApiModel, new_id, utc_now
+from ltts.common import VOICE_ID_PATTERN, ApiModel, new_id, utc_now
 from ltts.db import Database
 from ltts.documents.cast_aliases import NAME_LIMIT, CharacterAliasesUpdate, merge_aliases, read_aliases, replace_aliases
 from ltts.documents.delivery import Line
 from ltts.documents.repository import DocumentRepository
 from ltts.documents.schemas import SegmentOut
-from ltts.documents.styling import VOICE_ID_PATTERN, StylingStore
+from ltts.documents.styling import StylingStore
 from ltts.errors import AppError, NotFoundError
 
 MAX_CHARACTERS = 200

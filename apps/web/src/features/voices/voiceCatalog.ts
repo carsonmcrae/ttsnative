@@ -6,6 +6,7 @@
  * Does NOT belong: Voice synthesis or grading voices in TTSNative.
  */
 import type { VoiceInfo } from '@/api/types';
+import { DESIGNER_ENGINE_ID, DESIGNER_ENGINE_LABEL } from '@/api/voiceDesignerQueries';
 import { readDeviceSetting, saveDeviceSetting } from '@/lib/deviceSettings';
 
 const GRADE_ORDER = [...'ABCDEF'].flatMap((letter) => ['+', '', '-'].map((sign) => letter + sign));
@@ -13,6 +14,7 @@ const ENGINE_LABELS = new Map([
   ['kokoro', 'Kokoro'],
   ['chatterbox', 'Chatterbox'],
   ['piper', 'Piper'],
+  [DESIGNER_ENGINE_ID, DESIGNER_ENGINE_LABEL],
 ]);
 
 const FAVORITES_KEY = 'ltts.voiceFavorites';

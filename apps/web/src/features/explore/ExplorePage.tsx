@@ -88,7 +88,7 @@ export default function ExplorePage() {
     );
   }
   return (
-    <div className="mx-auto min-h-full max-w-6xl px-4 py-6 sm:px-8 sm:py-10">
+    <div className="mx-auto min-h-full max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
       <PageHeader
         title="Explore"
         description={

@@ -193,7 +193,7 @@ def main() -> None:
             reply = {"id": request.get("id"), "ok": True, **handlers[request["op"]](request)}
         # Any failure is reported to the server, which maps it to a user-facing error.
         except Exception as exc:  # noqa: BLE001
-            reply = {"id": request.get("id"), "ok": False, **failure_details(exc)}
+            reply = {"id": request.get("id"), "ok": False, **failure_details(exc, cuda=worker.device == "cuda")}
         protocol.write(json.dumps(reply) + "\n")
 
 

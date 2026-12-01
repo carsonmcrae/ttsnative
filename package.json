@@ -29,6 +29,7 @@
     "agent:package": "node scripts/agent/package.mjs",
     "build": "npm run build --workspace @ltts/web",
     "brand:build": "node scripts/brand/build-brand.mjs",
+    "help:review": "node scripts/help-review.mjs",
     "change": "node scripts/release/new-change.mjs",
     "release:status": "node scripts/release/status.mjs",
     "release:prepare": "node scripts/release/prepare.mjs",

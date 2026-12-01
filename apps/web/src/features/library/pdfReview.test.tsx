@@ -40,14 +40,14 @@ async function review(routes: Record<string, unknown> = {}) {
   });
   const user = userEvent.setup({ applyAccept: false });
   const { router } = renderWithApp(<LibraryPage />);
-  const [trigger] = await screen.findAllByRole('button', { name: 'Review a scanned PDF' });
-  await user.click(trigger as HTMLButtonElement);
+  await user.click(screen.getByRole('button', { name: 'More import options' }));
+  await user.click(await screen.findByRole('button', { name: 'Review a scanned PDF' }));
   const dialog = await screen.findByRole('dialog', { name: 'Review a scanned PDF' });
   return { user, router, dialog: within(dialog), calls: mocks.calls };
 }
 
 describe('reviewing scanned PDF pages', () => {
-  it('opens from the empty library prompt as well as the toolbar', async () => {
+  it('keeps scanned-PDF review discoverable from the empty Library by keyboard', async () => {
     mockApi({
       'GET /api/engines': [kokoro()],
       'GET /api/preferences': preferences,
@@ -56,12 +56,13 @@ describe('reviewing scanned PDF pages', () => {
     });
     const user = userEvent.setup();
     renderWithApp(<LibraryPage />);
-    await waitFor(() =>
-      expect(screen.getAllByRole('button', { name: 'Review a scanned PDF' })).toHaveLength(2),
-    );
-    const trigger = screen.getAllByRole('button', { name: 'Review a scanned PDF' }).at(-1);
-    expect(trigger).toBeVisible();
-    await user.click(trigger as HTMLElement);
+    await screen.findByText('Drop a document here to start listening');
+    const options = screen.getByRole('button', { name: 'More import options' });
+    options.focus();
+    await user.keyboard('{Enter}');
+    const trigger = await screen.findByRole('button', { name: 'Review a scanned PDF' });
+    trigger.focus();
+    await user.keyboard('{Enter}');
     expect(await screen.findByRole('dialog', { name: 'Review a scanned PDF' })).toBeVisible();
   });
 

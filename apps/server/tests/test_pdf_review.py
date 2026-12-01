@@ -8,7 +8,6 @@ keep the uploaded PDF temporary. Does NOT belong: Tesseract execution tests (``t
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -24,10 +23,8 @@ PREVIEW = "/api/documents/ocr-preview"
 
 
 @pytest.fixture
-def client(settings: Settings, services: Services) -> Iterator[TestClient]:
-    app = create_app(settings, services=services)
-    with TestClient(app, client=("127.0.0.1", 50000), headers={"X-LTTS-Client": "web"}) as local:
-        yield local
+def client(loopback_client: TestClient) -> TestClient:
+    return loopback_client
 
 
 def test_preview_scans_only_the_requested_pages_and_imports_edits(

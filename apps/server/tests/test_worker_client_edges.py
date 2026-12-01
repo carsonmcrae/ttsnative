@@ -108,12 +108,27 @@ def test_a_worker_that_could_not_start_is_reported(client: WorkerClient, monkeyp
         client.call("ping", 1)
 
 
-def test_out_of_memory_is_a_recoverable_accelerator_failure(client: WorkerClient) -> None:
+@pytest.mark.parametrize(
+    ("field", "code"),
+    [
+        ("acceleratorMemory", "accelerator_out_of_memory"),
+        ("acceleratorUnavailable", "accelerator_unavailable"),
+    ],
+)
+def test_reports_recoverable_accelerator_failure(client: WorkerClient, field: str, code: str) -> None:
     client._proc = FakeProcess(Pipe())  # type: ignore[assignment]
-    client._replies.put({"id": 1, "ok": False, "acceleratorMemory": True})
+    client._replies.put({"id": 1, "ok": False, field: True})
     with pytest.raises(WorkerAcceleratorError) as error:
         client.call("synthesize", 1)
-    assert error.value.code == "accelerator_out_of_memory"
+    assert error.value.code == code
+
+
+def test_non_boolean_accelerator_marker_is_a_regular_failure(client: WorkerClient) -> None:
+    client._proc = FakeProcess(Pipe())  # type: ignore[assignment]
+    client._replies.put({"id": 1, "ok": False, "acceleratorUnavailable": "true"})
+    with pytest.raises(WorkerError) as error:
+        client.call("synthesize", 1)
+    assert type(error.value) is WorkerError
 
 
 def test_loaded_worker_dying_between_preparation_and_call_is_reported(client: WorkerClient) -> None:

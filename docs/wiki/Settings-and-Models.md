@@ -70,10 +70,15 @@ Each speech engine has a panel with its status (**Installed**, **Installing**, *
 **Optional** or **Needs attention**), hardware advice, the disk space it uses or needs, and its
 licence. Model files are downloaded from pinned sources and verified with SHA-256 before use.
 
-| Engine           | Role                                                                                    | Licence                                   |
-| ---------------- | --------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Kokoro           | The default engine: the 54 built-in voices. CPU only; about 1 GB of RAM while speaking. | Apache-2.0 model weights; ONNX export MIT |
-| Chatterbox Turbo | Optional voice cloning for [Voice Studio](Voice-Studio). Several GB to download.        | MIT (code and weights)                    |
+| Engine           | Role                                                                                                                | Licence                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Kokoro           | The default engine: the 54 built-in voices. Starts on CPU, with optional NVIDIA CUDA on compatible Windows x64 PCs. | Apache-2.0 model weights; ONNX export MIT |
+| Chatterbox Turbo | Optional voice cloning for [Voice Studio](Voice-Studio). Several GB to download.                                    | MIT (code and weights)                    |
+
+**Performance & hardware acceleration** shows your hardware and where each engine last generated
+speech. Choose a processing preference for Kokoro and Chatterbox separately. See the
+[engine performance guide](https://github.com/carsonmcrae/ttsnative/blob/main/docs/guides/engine-performance.md)
+for available devices and CPU fallback.
 
 - **Install.** The install button names the engine and its download size, for example
   **Install Kokoro**. For Chatterbox Turbo, first choose how to run it (see

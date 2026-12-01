@@ -5,12 +5,14 @@
       "id": "importing-documents",
       "title": "Add a document to the Library",
       "summary": "Upload, drag in, paste or import a document and keep your place between sessions.",
-      "terms": "upload file book import drag drop multi batch text clipboard PDF Word EPUB Markdown MOBI FB2 HTML webpage Open with",
+      "terms": "upload file book import drag drop multi batch text clipboard PDF Word EPUB Markdown MOBI FB2 HTML webpage Open with simple tts quick read",
       "target": "uploads",
       "steps": [
+        "For a quick listen, open Simple TTS under Documents. Paste text or open a file, then search the voice picker, which includes imported voices and Voice Studio profiles. Unavailable voices appear disabled. Press Play to listen. The passage stays outside your Library.",
         "In Library, choose Upload documents or drag files onto the page. You can select several files together.",
-        "Use Paste text for a short passage. On the host computer, Import a web page accepts a public web address.",
-        "Open a document to read it. Use Library filters, collections, folders or Favorites to find it again."
+        "Use Paste text for a short passage. On the host computer, open More import options to import a public web page.",
+        "Open a document to read it. Find it again with Library search, Filters & sort, or the views on the left.",
+        "Use the menus beside Collections and Folders to organize documents. In a narrow window, open Organize to find those actions."
       ],
       "example": "Choose a PDF and an EPUB together. Their individual import results tell you which ones are ready to open.",
       "related": ["reading-and-listening", "scanned-pdfs", "included-books"],
@@ -40,6 +42,8 @@
         "Open a document in Library. Choose Play to resume, or select the sentence where you want the narration to start.",
         "Open Contents to jump to a section or bookmark. Search this document finds a word or phrase across sections.",
         "Use the player to change speed, start a sleep timer, or mix background music and sound effects where available.",
+        "The player starts at the largest size that fits. Hover over the player or move keyboard focus to it to find the resize grip and Close reader button.",
+        "Drag the grip down or scroll down over it to shrink the player. Choose Close reader in the upper-right corner and confirm to save your place and close the book.",
         "In Settings → Playback, use Play each sentence to repeat a passage before the player advances."
       ],
       "example": "Choose two plays per sentence for listening practice.",
@@ -167,7 +171,7 @@
       "steps": [
         "In the reader, open Export audio and choose a format and chapter range. Use audiobook details for the title, credits and cover.",
         "For a batch, select documents in Library and choose Export selected. Review the formats and the result for each document.",
-        "Go to Exports to track progress, pause or resume a job, and download a finished file. M4B needs local FFmpeg on the host computer."
+        "Go to Exports → Audiobooks to track progress, pause or resume a job, and download a finished file. M4B needs local FFmpeg on the host computer."
       ],
       "example": "Choose MP3 for broad player support or M4B to keep chapter navigation in a compatible audiobook player.",
       "related": ["character-casting", "voices", "reading-and-listening"],
@@ -217,17 +221,19 @@
     {
       "id": "voice-studio",
       "title": "Make a custom voice in Voice Studio",
-      "summary": "Use a recording you have permission to use, and choose how to build your voice.",
-      "terms": "studio voice cloning clone microphone recording consent licence sample custom voice Chatterbox matched",
+      "summary": "Design a voice from a description or use a recording you have permission to use.",
+      "terms": "studio voice designer original synthetic Qwen Harbor narrator cloning clone microphone recording consent licence sample custom voice Chatterbox matched",
       "target": "studio",
       "steps": [
-        "On the host computer, open Voice Studio and choose Create voice. Record yourself or someone who has explicitly agreed.",
-        "Follow the recording guidance and preview the result. A matched voice is ready without downloading the optional cloning engine.",
-        "If the cloning engine is available later, a saved recording can be used to make a cloned voice. Your Studio voices appear in Voices."
+        "On the host computer, open Voice Studio and choose Create voice.",
+        "To design an original voice, choose Voice Designer. Install the optional pack, enter a description and sample text, then preview the candidates and save the one you like.",
+        "To use a recording, choose Quick voice or Studio voice. Follow the recording guidance, then preview and save. A matched voice is ready without installing a cloning engine.",
+        "Use your saved voice for reading, choose it for a character, or use it in an audiobook export."
       ],
       "related": ["voices", "phone-and-tablet"],
       "troubleshooting": [
         "If recording checks flag clipping, silence or background noise, try a clean recording with one speaker.",
+        "If Voice Designer is unavailable, check its hardware requirements in Settings → Engines & models. It needs a compatible NVIDIA GPU on Windows.",
         "If cloning is unavailable, check optional engine requirements on the host or make a matched voice from installed voices."
       ],
       "media": {
@@ -250,7 +256,7 @@
       "target": "ocr",
       "steps": [
         "Install Tesseract and the recognition language you need on the host computer, then restart TTSNative. PDFs with selectable text work without it.",
-        "In Library choose Review a scanned PDF. Select the file and page range, preview the pages, and read any warnings.",
+        "In Library, open More import options and choose Review a scanned PDF. Select the file and page range, preview the pages, and read any warnings.",
         "Correct text before choosing Add to library. Shaded, multi-column or handwritten pages may need extra review. The original PDF remains unchanged."
       ],
       "related": ["importing-documents", "pronunciations"],
@@ -280,7 +286,8 @@
         "Choose a paragraph, edit Reading text and select Save edit. Use a blank line to split a paragraph.",
         "Open Edit history to compare the original passage and the revised text. Use Undo edit or Redo edit to move between saved states.",
         "Select a passage and choose Add a comment to keep a private note with the document. Review detached comments after editing their passages.",
-        "Use Export document to save the revised text. Choose Original imported file when you want the retained source file."
+        "Use Export document to save the revised text. Choose Original imported file when you want the retained source file.",
+        "Open Exports → Documents to find recent document downloads. To save a PDF, open the print preview and choose Save as PDF in the system dialog."
       ],
       "example": "Correct an OCR error such as grene to green, then listen to that sentence and review the edit before exporting.",
       "related": ["reading-and-listening", "scanned-pdfs", "managing-storage"],

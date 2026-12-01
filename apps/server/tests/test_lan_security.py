@@ -42,6 +42,7 @@ from ltts.lan.trust import NetworkTrust
 REACHABLE = {
     "GET /api/health", "GET /api/system", "GET /api/engines", "GET /api/jobs", "GET /api/jobs/{job_id}",
     "GET /api/voices", "POST /api/voices/{voice_id}/preview", "GET /api/audio/{key}",
+    "POST /api/simple-tts/open",
     "GET /api/discovery/search",
     "GET /api/voice-profiles", "GET /api/voice-profiles/blends", "GET /api/voice-profiles/consent",
     "GET /api/preferences", "PUT /api/preferences", "POST /api/preferences/reset",
@@ -221,6 +222,13 @@ def test_paired_devices_cannot_preview_or_commit_reviewed_pdf_pages(client: Test
     for endpoint in ("ocr-preview", "ocr-preview/commit"):
         reply = device.post(f"/api/documents/{endpoint}")
         assert reply.status_code == 403 and reply.json()["error"]["code"] == "not_allowed_remotely"
+
+
+def test_paired_devices_cannot_read_document_download_history(client: TestClient, lan: Services) -> None:
+    device = paired(client, lan)
+    assert device.get("/api/exports/history").status_code == 200
+    reply = device.get("/api/exports/document-history")
+    assert reply.status_code == 403 and reply.json()["error"]["code"] == "not_allowed_remotely"
 
 
 def test_only_the_computer_controls_included_books(client: TestClient, lan: Services) -> None:

@@ -23,7 +23,7 @@ import re
 import shutil
 import zipfile
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from pydantic import Field, ValidationError, field_validator
 
@@ -183,13 +183,14 @@ class VoiceSharing:
             format="ttsnative-voice",
             version=1,
             name=profile.name,
-            kind=profile.kind,
+            # shareable_files accepts only consented recording profiles.
+            kind=cast(VoiceKind, profile.kind),
             engine_id="chatterbox",
             delivery=profile.delivery,
             duration_s=profile.duration_s,
             sample_rate=profile.sample_rate,
             consent_statement=statement,
-            consented_at=profile.consented_at,
+            consented_at=cast(str, profile.consented_at),
             created_at=profile.created_at,
             exported_at=utc_now(),
             app_version=__version__,

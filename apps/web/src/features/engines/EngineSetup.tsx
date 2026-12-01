@@ -21,6 +21,7 @@ import {
   useUninstallEngine,
 } from '@/api/queries';
 import type { EngineInfo, InstallOption, JobOut } from '@/api/types';
+import { DESIGNER_ENGINE_ID } from '@/api/voiceDesignerQueries';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Badge, Banner } from '@/components/ui/Feedback';
@@ -240,6 +241,10 @@ function MaintenanceNotice({
 function RemoveEngine({ engine }: Readonly<{ engine: EngineInfo }>) {
   const uninstall = useUninstallEngine();
   const [open, setOpen] = useState(false);
+  const description =
+    engine.id === DESIGNER_ENGINE_ID
+      ? 'This removes the downloaded models and runtime. Your designed voices, audition samples and documents are kept. Reinstall to generate new narration with these voices.'
+      : 'The model files are deleted and cached audio is cleared. Your documents and voice recordings are kept. You can reinstall at any time.';
   return (
     <>
       <Button size="sm" variant="ghost" icon={<Trash2 size={15} />} onClick={() => setOpen(true)}>
@@ -249,7 +254,7 @@ function RemoveEngine({ engine }: Readonly<{ engine: EngineInfo }>) {
         open={open}
         onOpenChange={setOpen}
         title={`Remove ${engine.name}?`}
-        description="The model files are deleted and cached audio is cleared. Your documents and voice recordings are kept. You can reinstall at any time."
+        description={description}
         confirmLabel="Remove"
         busy={uninstall.isPending}
         onConfirm={() => uninstall.mutate(engine.id, { onSettled: () => setOpen(false) })}
@@ -266,8 +271,12 @@ export function EnginePanel({
   const recommended =
     engine.installOptions.find((option) => option.recommended) ?? engine.installOptions[0];
   const [option, setOption] = useState(recommended?.id);
+  const [confirmInstall, setConfirmInstall] = useState(false);
   const { active, present, blocked, installable } = installState(engine, job);
   const chosen = engine.installOptions.find((item) => item.id === option);
+  const download = formatBytes(chosen?.downloadBytes ?? 0);
+  const designer = engine.id === DESIGNER_ENGINE_ID;
+  const startInstall = () => install.mutate({ engineId: engine.id, option });
   const panel = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -322,12 +331,30 @@ export function EnginePanel({
           <Button
             variant="primary"
             icon={<Download size={16} />}
-            onClick={() => install.mutate({ engineId: engine.id, option })}
+            onClick={() => (designer ? setConfirmInstall(true) : startInstall())}
             loading={install.isPending}
           >
-            Install {engine.name} ({formatBytes(chosen?.downloadBytes ?? 0)})
+            Install {engine.name} ({download})
           </Button>
         </div>
+      ) : null}
+      {designer ? (
+        <ConfirmDialog
+          open={confirmInstall}
+          onOpenChange={setConfirmInstall}
+          title={`Install ${engine.name}?`}
+          description={
+            chosen
+              ? `This downloads about ${download} of models and runtime for local voice design. Allow about ${formatBytes(chosen.diskBytes)} of disk space.`
+              : 'This downloads models and a runtime for local voice design.'
+          }
+          confirmLabel="Start download"
+          destructive={false}
+          onConfirm={() => {
+            setConfirmInstall(false);
+            startInstall();
+          }}
+        />
       ) : null}
     </article>
   );

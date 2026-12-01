@@ -22,6 +22,7 @@ from fastapi.testclient import TestClient
 from starlette.requests import Request
 
 from conftest import wait_job
+from ltts import hardware
 from ltts.app import create_app
 from ltts.config import Settings
 from ltts.container import Services, build_services
@@ -34,6 +35,7 @@ from ltts.engines.kokoro_cuda_pins import CUDA_WHEELS, PACK_VERSION
 from ltts.engines.router import _require_host
 from ltts.engines.worker_client import WorkerClient, WorkerError
 from ltts.errors import ConflictError, EngineUnavailableError, ForbiddenError
+from ltts.hardware import GpuInfo
 from ltts.jobs import JobCanceledError
 from ltts.lan.policy import refused_remotely
 from ltts.modelstore.store import Artifact, ArtifactFile, ModelStore
@@ -139,12 +141,49 @@ def test_platform_prerequisites(
     monkeypatch.setattr(kokoro_cuda_pack, "sys", SimpleNamespace(platform=platform, version_info=version))
     monkeypatch.setattr(kokoro_cuda_pack, "platform", SimpleNamespace(machine=lambda: machine))
     monkeypatch.setattr(kokoro_cuda_pack, "install_blocker", lambda: s_mode)
-    monkeypatch.setattr(kokoro_cuda_pack, "detect_gpus", lambda: [SimpleNamespace(vendor=v) for v in vendors])
+    monkeypatch.setattr(
+        kokoro_cuda_pack, "detect_gpus", lambda: [GpuInfo(vendor=v, name=v, memory_mb=None) for v in vendors]
+    )
     blocker = kokoro_cuda_pack._blocker()
     if reason:
         assert blocker and reason in blocker
     else:
         assert blocker is None
+
+
+@pytest.mark.parametrize(
+    "devices,reason",
+    [
+        (["621.40, 6.1"], "compute capability 7.5"),
+        (["621.40, 7.0"], "compute capability 7.5"),
+        (["579.99, 8.6"], "driver to version 580"),
+        (["579.99, [N/A]"], "driver to version 580"),
+        (["[N/A], 5.2"], "compute capability 7.5"),
+        (["621.40, 6.1", "579.99, 8.6"], "and an NVIDIA driver"),
+        (["621.40, 6.1", "621.40, 8.6"], None),
+        (["621.40, 6.1", "[N/A], [N/A]"], None),
+        (["580.0, 7.5"], None),
+        (["621.40, 12.0"], None),
+        (["579.invalid, bad"], None),
+    ],
+)
+def test_nvidia_preflight_blocks_only_when_every_detected_device_has_a_known_incompatibility(
+    devices: list[str], reason: str | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(kokoro_cuda_pack, "sys", SimpleNamespace(platform="win32", version_info=(3, 12)))
+    monkeypatch.setattr(kokoro_cuda_pack, "platform", SimpleNamespace(machine=lambda: "AMD64"))
+    monkeypatch.setattr(kokoro_cuda_pack, "install_blocker", lambda: None)
+    profiles = [hardware._nvidia_adapter(f"fixture, 6144, 4096, {device}") for device in devices]
+    monkeypatch.setattr(kokoro_cuda_pack, "detect_gpus", lambda: profiles)
+    pack = KokoroCudaPack(tmp_path / "accelerator", 0)
+    info = pack.info()
+    if reason is None:
+        assert info.status == "available" and info.blocked_reason is None
+    else:
+        assert info.status == "blocked" and info.blocked_reason and reason in info.blocked_reason
+        with pytest.raises(EngineUnavailableError, match=reason):
+            pack.install(Context(), Mock(), Mock())  # type: ignore[arg-type]
+        assert not pack.root.exists()  # no working files or downloads created
 
 
 def test_damaged_marker_runtime_and_blocked_install(pack: KokoroCudaPack, monkeypatch: pytest.MonkeyPatch) -> None:

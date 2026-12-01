@@ -52,7 +52,7 @@ function renderLibrary() {
 const pdf = (name = 'notes.pdf', content = '%PDF-1.4') =>
   new File([content], name, { type: 'application/pdf' });
 
-/** An empty library with pasting mocked; returns the empty state's Paste text button. */
+/** An empty library with pasting mocked; returns the toolbar's Paste text button. */
 async function openEmptyLibraryPaste() {
   const { calls } = mockApi({
     ...base,
@@ -61,8 +61,8 @@ async function openEmptyLibraryPaste() {
   });
   const { user } = renderLibrary();
   await screen.findByText('Drop a document here to start listening');
-  const [, emptyStatePaste] = screen.getAllByRole('button', { name: 'Paste text' });
-  return { calls, user, emptyStatePaste: emptyStatePaste as HTMLElement };
+  const emptyStatePaste = screen.getByRole('button', { name: 'Paste text' });
+  return { calls, user, emptyStatePaste };
 }
 
 describe('Adding documents', () => {
@@ -324,6 +324,18 @@ describe('Adding documents', () => {
 });
 
 describe('Document list', () => {
+  it('offers folder and collection management from the compact toolbar', async () => {
+    mockApi({ ...base, 'GET /api/documents': [documentDetail()] });
+    const { user } = renderLibrary();
+    const open = await screen.findByRole('button', { name: 'Organize library' });
+    await user.click(open);
+    const dialog = await screen.findByRole('dialog', { name: 'Organize library' });
+    expect(within(dialog).getByRole('button', { name: 'New collection' })).toBeVisible();
+    expect(within(dialog).getByRole('button', { name: 'New folder' })).toBeVisible();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(open).toHaveFocus());
+  });
+
   it('retries after the library fails to load', async () => {
     let fail = true;
     mockApi({
@@ -365,7 +377,7 @@ describe('Document list', () => {
       within(list).getByText(/Text · 2.3 MB · 1 section · < 1 min listen/),
     ).toBeInTheDocument();
     expect(within(list).getByText('New')).toBeInTheDocument();
-    expect(screen.getByText('2 total · drag files anywhere to add')).toBeInTheDocument();
+    expect(screen.getByText('2 documents', { selector: 'output' })).toBeInTheDocument();
   });
 
   it('deletes a document after confirmation and stops it if it is playing', async () => {

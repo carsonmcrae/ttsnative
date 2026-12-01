@@ -37,7 +37,7 @@ from ltts.exports import capacity
 from ltts.exports import service as service_module
 from ltts.exports.capacity import UPLOAD_KIND
 from ltts.exports.workspace import ExportWorkspace
-from ltts.jobs import VOICE_LANE, JobContext, JobStatus
+from ltts.jobs import VOICE_DESIGN_JOB, VOICE_LANE, JobContext, JobStatus
 from ltts.synthesis import scheduler as scheduler_module
 from ltts.synthesis.scheduler import (
     PRIORITY_EXPORT,
@@ -142,10 +142,8 @@ def test_a_stop_while_the_audiobook_is_built_tidies_or_removes_its_files(
 
 
 # -- other kinds of job ---------------------------------------------------------------------------
-def test_one_studio_voice_job_runs_at_a_time_and_uploads_wait_their_turn(
-    client: TestClient, services: Services
-) -> None:
-    assert {BUILD_JOB, STYLES_JOB, TUNE_JOB} == VOICE_LANE.kinds  # the kinds the voice services start
+def test_one_voice_job_runs_at_a_time_and_uploads_wait_their_turn(client: TestClient, services: Services) -> None:
+    assert {BUILD_JOB, STYLES_JOB, TUNE_JOB, VOICE_DESIGN_JOB} == VOICE_LANE.kinds
     release = threading.Event()
 
     def hold(_ctx: JobContext) -> None:

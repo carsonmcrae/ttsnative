@@ -150,7 +150,8 @@ export function LibraryFilterBar({
             <Input
               type="search"
               aria-label="Search your library"
-              placeholder="Search by title, author, file name or tag"
+              placeholder="Search library"
+              title="Search by title, author, file name or tag"
               className="pl-9 max-sm:h-11"
               value={filters.query}
               onChange={(event) => set({ query: event.target.value })}
@@ -158,7 +159,7 @@ export function LibraryFilterBar({
           </div>
         }
       >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 @min-[24rem]:grid-cols-2 @min-[41rem]:grid-cols-4">
           <FilterSelect
             label="Sort by"
             value={filters.sort}

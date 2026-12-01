@@ -11,7 +11,7 @@
  * Does NOT belong: Rows (EffectRows), the library (SoundLibraryDialog), adjusting (EffectDialog),
  *   or when effects play (session.ts).
  */
-import { Plus, Sparkles } from 'lucide-react';
+import { AudioLines, Plus, Sparkles } from 'lucide-react';
 import { useId, useState } from 'react';
 import { describeError } from '@/api/client';
 import type { SectionOut, SfxAnalysis, SfxEffect, SfxSound } from '@/api/types';
@@ -37,8 +37,7 @@ import { useSfx } from './SfxProvider';
 import { SoundLibraryDialog } from './SoundLibraryDialog';
 
 const CHIP =
-  'flex h-8 flex-1 cursor-pointer items-center justify-center rounded-full border px-2 text-[13px] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent';
-const HEADING = 'text-xs font-semibold tracking-wide text-muted uppercase';
+  'flex min-h-9 min-w-0 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border px-1.5 text-center text-xs has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent';
 /** How many sentences an ambience added by hand plays under, at most. */
 const HAND_AMBIENCE_SENTENCES = 10;
 
@@ -70,7 +69,10 @@ function Controls() {
   const { sfx, state } = useSfx();
   const chips = useId();
   return (
-    <div className="flex flex-col gap-4">
+    <section
+      aria-label="Sound playback"
+      className="grid gap-3.5 rounded-[var(--radius-md)] border border-line bg-surface p-3"
+    >
       <Switch
         checked={state.enabled}
         onCheckedChange={(enabled) => sfx.setEnabled(enabled)}
@@ -78,10 +80,10 @@ function Controls() {
         description={
           state.enabled
             ? 'Playing with the narration.'
-            : 'Off at the start of every narration. Suggestions and your effects wait here.'
+            : 'Off at the start of every narration. Turn on to hear your effects.'
         }
       />
-      <div className="flex flex-col gap-1.5">
+      <div className="flex min-w-0 flex-col gap-1.5 border-t border-line pt-3">
         <div className="flex items-center justify-between text-sm">
           <span className="font-medium" aria-hidden="true">
             Effects volume
@@ -99,7 +101,7 @@ function Controls() {
           onChange={(value) => sfx.setVolume(value)}
         />
       </div>
-      <fieldset className="flex gap-1.5">
+      <fieldset className="grid min-w-0 grid-cols-3 gap-1">
         <legend className="mb-1.5 text-sm font-medium">Intensity</legend>
         {INTENSITIES.map((intensity) => (
           <label
@@ -109,7 +111,7 @@ function Controls() {
               CHIP,
               intensity.id === state.intensity
                 ? 'border-accent bg-accent-soft font-medium text-accent-text'
-                : 'border-line text-muted hover:bg-surface-2 hover:text-text',
+                : 'border-line bg-surface-2 text-muted hover:bg-surface-3 hover:text-text',
             )}
           >
             <input
@@ -123,7 +125,7 @@ function Controls() {
           </label>
         ))}
       </fieldset>
-    </div>
+    </section>
   );
 }
 
@@ -199,14 +201,27 @@ function SuggestionList({
   onReplace,
 }: Readonly<ListProps>) {
   const review = useReviewSoundEffects(documentId);
+  const heading = useId();
   const pending = busy || review.isPending;
   const rowProps = useRowProps(nameOf, pending, onJump);
   if (effects.length === 0) return null;
   return (
-    <section aria-labelledby="sfx-suggestions" className="flex flex-col gap-2">
-      <h3 id="sfx-suggestions" className={HEADING}>
-        Suggested
-      </h3>
+    <section aria-labelledby={heading} className="flex min-w-0 flex-col gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <h3 id={heading} className="text-sm font-semibold">
+          Suggested
+        </h3>
+        {effects.length > 1 ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={pending}
+            onClick={() => review.mutate({ accept: effects.map((effect) => effect.id) })}
+          >
+            Accept all
+          </Button>
+        ) : null}
+      </div>
       <ol className="flex flex-col gap-2">
         {effects.map((effect) => (
           <SuggestionRow
@@ -218,17 +233,6 @@ function SuggestionList({
           />
         ))}
       </ol>
-      {effects.length > 1 ? (
-        <Button
-          size="sm"
-          variant="ghost"
-          className="self-end"
-          disabled={pending}
-          onClick={() => review.mutate({ accept: effects.map((effect) => effect.id) })}
-        >
-          Accept all
-        </Button>
-      ) : null}
       {review.isError ? <Banner tone="error">{describeError(review.error)}</Banner> : null}
     </section>
   );
@@ -237,14 +241,15 @@ function SuggestionList({
 function PlacedList({ documentId, effects, nameOf, busy, onJump, onReplace }: Readonly<ListProps>) {
   const update = useUpdateSoundEffect(documentId);
   const remove = useRemoveSoundEffect(documentId);
+  const heading = useId();
   const [editing, setEditing] = useState<SfxEffect | undefined>();
   const pending = busy || update.isPending || remove.isPending;
   const rowProps = useRowProps(nameOf, pending, onJump);
   if (effects.length === 0) return null;
   const error = latestError([update, remove]);
   return (
-    <section aria-labelledby="sfx-placed" className="flex flex-col gap-2">
-      <h3 id="sfx-placed" className={HEADING}>
+    <section aria-labelledby={heading} className="flex min-w-0 flex-col gap-2.5">
+      <h3 id={heading} className="text-sm font-semibold">
         In this document
       </h3>
       <ol className="flex flex-col gap-2">
@@ -324,27 +329,21 @@ export function SoundPanel({
   const copy = libraryCopy(picking, activeIndex);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="@container flex min-w-0 flex-col gap-4">
       <Controls />
-      <div className="flex flex-wrap gap-1.5">
+      <div className="grid gap-2 @min-[20rem]:grid-cols-2">
+        <Button icon={<Plus size={15} />} onClick={() => setPicking('add')}>
+          Add an effect
+        </Button>
         <Button
-          size="sm"
-          variant="secondary"
-          icon={<Sparkles size={14} />}
+          variant="subtle"
+          icon={<Sparkles size={15} />}
           loading={analyse.isPending}
           onClick={() =>
             analyse.mutate({ sectionIndex: viewedSection, intensity: state.intensity })
           }
         >
           Analyse this chapter
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={<Plus size={14} />}
-          onClick={() => setPicking('add')}
-        >
-          Add an effect
         </Button>
       </div>
       <AnalysisNote result={analyse.data} />
@@ -359,9 +358,15 @@ export function SoundPanel({
         <Banner tone="error">{describeError(arrangement.error)}</Banner>
       ) : null}
       {arrangement.data && effects.length === 0 && !analyse.data ? (
-        <p className="px-1 text-[13px] leading-snug text-muted">
-          No sound effects yet. Analyse this chapter for suggestions, or add one by hand.
-        </p>
+        <div className="flex items-start gap-2.5 rounded-[var(--radius-md)] border border-dashed border-line-strong p-3">
+          <AudioLines aria-hidden="true" size={17} className="mt-0.5 shrink-0 text-accent-text" />
+          <div className="grid gap-1">
+            <p className="text-sm font-semibold">No sound effects yet</p>
+            <p className="text-[13px] leading-relaxed text-muted">
+              Add an effect at your reading position or ask for suggestions for this chapter.
+            </p>
+          </div>
+        </div>
       ) : null}
       <SuggestionList effects={suggestions} {...lists} />
       <PlacedList effects={placed} {...lists} />

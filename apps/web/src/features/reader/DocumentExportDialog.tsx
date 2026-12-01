@@ -2,12 +2,13 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Download a local document version or open its browser print preview.
- * Scope: Original bytes, script-free HTML preview, editable formats, and explicit Word comments.
+ * Scope: Browser downloads and their history, script-free HTML preview, and explicit Word comments.
  * Does NOT belong: Audio exports, filesystem access or external upload.
  */
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { apiBlob, describeError } from '@/api/client';
+import { exportKeys } from '@/api/exportQueries';
 import type { DocumentDetail, EditorState } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -17,11 +18,8 @@ import { Checkbox, Field, Select } from '@/components/ui/Field';
 type Format = 'source' | 'docx' | 'txt' | 'md' | 'html' | 'pdf';
 
 function downloadFile(blob: Blob, title: string, extension: string) {
-  const name =
-    title
-      .replace(/[^\p{L}\p{N}\- ]+/gu, '')
-      .trim()
-      .slice(0, 100) || 'Document';
+  const safeTitle = title.replace(/[^\p{L}\p{N}\- ]+/gu, '').trim();
+  const name = Array.from(safeTitle).slice(0, 100).join('') || 'Document';
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -71,22 +69,26 @@ function useDocumentDownload({
   setPreview: (html: string) => void;
   setDownloaded: (ready: boolean) => void;
 }>) {
+  const client = useQueryClient();
+  const printPreview = format === 'pdf';
   return useMutation({
     mutationFn: () =>
       apiBlob('/api/documents/' + doc.id + '/document-export', {
         query: {
-          format: format === 'pdf' ? 'html' : format,
+          format: printPreview ? 'html' : format,
+          preview: printPreview ? true : undefined,
           version: format !== 'source' && version !== '' ? Number(version) : undefined,
           includeComments: includeComments ? true : undefined,
         },
       }),
     onSuccess: async (blob) => {
-      if (format === 'pdf') {
+      if (printPreview) {
         setPreview(await blob.text());
       } else {
         const extension = doc.fileType === 'paste' ? 'txt' : doc.fileType;
         downloadFile(blob, doc.title, format === 'source' ? extension : format);
         setDownloaded(true);
+        void client.invalidateQueries({ queryKey: exportKeys.documentHistory });
       }
     },
   });

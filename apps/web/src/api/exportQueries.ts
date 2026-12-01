@@ -30,6 +30,7 @@ export type ExportQueue = components['schemas']['ExportQueueOut'];
 
 export const exportKeys = {
   all: ['exports'] as const,
+  documentHistory: ['exports', 'document-history'] as const,
   queue: ['exports', 'queue'] as const, // refreshed with the list: every export change invalidates both
   one: (id: string) => ['exports', id] as const,
   details: (documentId: string) => ['documents', documentId, 'details'] as const,

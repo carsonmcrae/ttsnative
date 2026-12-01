@@ -84,6 +84,94 @@ test('settings has a category chooser on phones @mobile', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Playback' })).toHaveCount(0);
 });
 
+test('Library counts align with labels and controls across views and nested folders', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 760 });
+  await pasteText(page, 'A sample document to organize.', 'Library alignment sample');
+  await page.goto('/library');
+  const rail = page.getByRole('navigation', { name: 'Library views' });
+  await rail.getByRole('button', { name: 'New collection' }).click();
+  const collection = page.getByRole('dialog', { name: 'New collection' });
+  await collection.getByLabel('Name').fill('Alignment collection');
+  await collection.getByRole('button', { name: 'Create collection' }).click();
+  await rail.getByRole('button', { name: 'New folder' }).click();
+  const folder = page.getByRole('dialog', { name: 'New folder' });
+  await folder.getByLabel('Name').fill('Alignment folder');
+  await folder.getByRole('button', { name: 'Create folder' }).click();
+  for (const [parent, name] of [
+    ['Alignment folder', 'Alignment subfolder'],
+    ['Alignment subfolder', 'Alignment grandchild'],
+  ] as const) {
+    await rail.getByRole('button', { name: `Options for ${parent}` }).press('Enter');
+    await page.getByRole('button', { name: 'New subfolder…' }).click();
+    await folder.getByLabel('Name').fill(name);
+    await folder.getByRole('button', { name: 'Create folder' }).click();
+  }
+
+  const rows = rail.getByRole('link', {
+    name: /^(All documents|Continue reading|Favorites|Recently added|Alignment)/,
+  });
+  const spread = (positions: number[]) => Math.max(...positions) - Math.min(...positions);
+  const counts = rows.locator('.tabular-nums');
+  await expect(counts).toHaveCount(8);
+  const ends = await counts.evaluateAll((items) =>
+    items.map((item) => item.getBoundingClientRect().right),
+  );
+  expect(spread(ends)).toBeLessThan(1);
+
+  const topLevel = rail.getByRole('link', {
+    name: /^(All documents|Continue reading|Favorites|Recently added|Alignment collection|Alignment folder) /,
+  });
+  await expect(topLevel).toHaveCount(6);
+  for (const selector of ['svg', 'span[title]']) {
+    const left = await topLevel
+      .locator(selector)
+      .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().left));
+    expect(spread(left)).toBeLessThan(1);
+    const nested = await rows
+      .filter({ hasText: 'Alignment grandchild' })
+      .locator(selector)
+      .boundingBox();
+    expect(nested?.x).toBeGreaterThan(Math.max(...left));
+  }
+
+  const menuColumn = rail.getByRole('button', {
+    name: /^(New collection|New folder|Options for Alignment)/,
+  });
+  await expect(menuColumn).toHaveCount(6);
+  expect(
+    spread(
+      await menuColumn.evaluateAll((items) =>
+        items.map((item) => item.getBoundingClientRect().left),
+      ),
+    ),
+  ).toBeLessThan(1);
+  const disclosure = rail.getByRole('button', { name: /^Collapse Alignment/ });
+  await expect(disclosure).toHaveCount(2);
+  expect(
+    spread(
+      await disclosure.evaluateAll((items) =>
+        items.map((item) => item.getBoundingClientRect().left),
+      ),
+    ),
+  ).toBeLessThan(1);
+
+  const subfolder = rail.getByRole('link', { name: /^Alignment subfolder/ });
+  await subfolder.click();
+  await expect(subfolder).toHaveAttribute('aria-current', 'page');
+  expect(
+    await subfolder.evaluate((element) =>
+      Math.abs(
+        element.getBoundingClientRect().width -
+          element.parentElement!.getBoundingClientRect().width,
+      ),
+    ),
+  ).toBeLessThan(1);
+  await rail.getByRole('button', { name: 'Collapse Alignment subfolder' }).click();
+  await expect(rail.getByRole('link', { name: /^Alignment grandchild/ })).toHaveCount(0);
+});
+
 for (const mode of ['narrow window', 'phone @mobile']) {
   test(`voice catalog filters fit at 320 CSS pixels on a ${mode}`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 });

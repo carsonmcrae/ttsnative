@@ -10,7 +10,7 @@ import { expect, test } from '@playwright/test';
 import { readdir, readFile } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
 import path from 'node:path';
-import { isSegmentAudio, waitForActiveSegment } from './helpers';
+import { expectNarrationAudio, isSegmentAudio, waitForActiveSegment } from './helpers';
 
 interface Instance {
   origin: string;
@@ -132,10 +132,7 @@ test('agent handoff plays real local speech and advances sentence highlighting',
   await page.goto(`/agent-read#${handoff.ticket}`).catch(() => {
     throw new Error('The agent reader handoff page could not be opened.');
   });
-  const audio = await firstAudio;
-  expect(audio.status()).toBe(200);
-  expect(audio.headers()['content-type']).toBe('audio/wav');
-  expect(Number(audio.headers()['x-audio-duration'])).toBeGreaterThan(0.5);
+  expectNarrationAudio(await firstAudio);
   await expect
     .poll(
       async () =>

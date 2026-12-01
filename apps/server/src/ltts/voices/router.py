@@ -232,6 +232,8 @@ def export_voice(profile_id: ProfileId, services: ServicesDep, confirm: Annotate
 def create_matched(profile_id: ProfileId, services: ServicesDep, body: MatchedVoiceIn | None = None) -> MatchedVoiceOut:
     """A stand-in for a voice whose cloning engine can't be installed: built-in voices at the recording's pitch."""
     profile = services.voices.get(profile_id)
+    if profile.kind == "designed":
+        raise ConflictError("Matched voices need a recording.", code="voice_source_unsupported")
     return create_matched_voice(
         profile.name,
         services.voices.reference_path(profile_id),

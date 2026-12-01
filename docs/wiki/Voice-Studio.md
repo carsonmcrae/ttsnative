@@ -1,9 +1,30 @@
 # Voice Studio
 
-Voice Studio creates a narration voice from your own recordings, or from those of someone who has given
-you permission. It's optional: the reader and its 54 built-in voices work without it. There are two
-ways to create a voice: a **quick voice** from one short recording, and a **studio voice** from a
-longer guided session for the most faithful result.
+Voice Studio can make a narration voice from a written description or from a recording you have
+permission to use. You can make a **quick voice** from one short recording or a **studio voice** from
+a longer guided session. The reader and default voices are available without Voice Studio.
+
+## Design an original voice
+
+1. On the host computer, open **Voice Studio → Create voice → Voice Designer**. Install the optional
+   Qwen Voice Designer pack when prompted. It needs Windows x64, an NVIDIA Ampere or newer GPU, an
+   NVIDIA driver at version 560 or newer, and at least 5 GB of video memory. The app displays the
+   download size and disk space needed before installation.
+2. Describe the voice and how it should speak. For example, ask for a mature, warm, low narrator
+   with a measured cadence. Enter a short passage that sounds like what you want the voice to read.
+3. Generate candidates and listen to each using the same passage. Give the one you want to keep a
+   name and save it.
+4. Use the saved voice in **Voices**, select it in the reader, or assign it to a character in the
+   cast. An audiobook export uses the narrator and cast you selected. **Harbor Narrator** is a
+   ready-made voice in the catalog and uses the same optional engine.
+
+Generation, previewing, and narration run on your computer. The engine supports English in
+TTSNative. New sentences can take longer to generate than they take to hear, so live reading may
+pause between uncached sentences. You can export an audiobook to listen without those pauses.
+
+The host manages voice design and installation. A paired phone or tablet can listen with a saved
+voice when the engine is available on the host. Removing the engine keeps your saved voices, which
+you can use again after reinstalling it.
 
 ## How it works
 
@@ -28,16 +49,16 @@ It copies a voice from a short reference recording at the moment it speaks ("zer
 These requirements apply to cloned voices and guided studio builds. A matched voice from a quick
 recording uses the voices already in the app and needs no additional download.
 
-|          |                                                                                                               |
-| -------- | ------------------------------------------------------------------------------------------------------------- |
-| Engine   | Chatterbox Turbo, installed from **Settings → Engines & models** or from the Voice Studio page                |
-| Hardware | Best with an NVIDIA GPU (4 GB+ VRAM) or Apple Silicon; 4 GB+ RAM. CPU works but is much slower than real time |
-| Disk     | About +8 GB with NVIDIA CUDA (measured); about +4.5 GB CPU-only (estimated)                                   |
-| Network  | A one-time download; the install button shows its size for the option you choose                              |
+|          |                                                                                                             |
+| -------- | ----------------------------------------------------------------------------------------------------------- |
+| Engine   | Chatterbox Turbo, installed from **Settings → Engines & models** or from the Voice Studio page              |
+| Hardware | 4 GB+ RAM. Compatible NVIDIA CUDA can speed up warm synthesis on Windows and Linux. Apple Silicon uses CPU. |
+| Disk     | About +8 GB with NVIDIA CUDA (measured); about +4.5 GB CPU-only (estimated)                                 |
+| Network  | A one-time download; the install button shows its size for the option you choose                            |
 
-When you install, you choose how to run it. **NVIDIA GPU (CUDA)** is offered, and recommended, when an
-NVIDIA graphics card is detected (not on macOS). Otherwise the option is **CPU only**, shown as
-**Apple Silicon / CPU** on a Mac. The engine goes into its own isolated environment under
+When you install, you choose how to run it. **NVIDIA GPU (CUDA)** is offered when an NVIDIA graphics
+card is detected on Windows or Linux. The worker checks that it can load the CUDA model. You can
+also choose **CPU only**, shown as **Apple Silicon / CPU** on a Mac. The engine goes into its own isolated environment under
 `data/engines/chatterbox`, separate from the main app, and is only marked as installed after the model
 has loaded successfully.
 

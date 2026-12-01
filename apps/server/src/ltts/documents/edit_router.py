@@ -10,15 +10,18 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import StreamingResponse
+from pydantic import Field
 from starlette.types import Receive, Scope, Send
 
+from ltts.common import ApiModel
 from ltts.container import ServicesDep
 from ltts.documents import comments, revisions
 from ltts.documents.document_export import TYPES, render
 from ltts.documents.edit_models import CommentIn, CommentOut, CommentText, EditorState, EditRequest, RestoreRequest
-from ltts.documents.originals import SourceReader, source_chunks
+from ltts.documents.originals import SourceReader, source_chunks, source_extension
 from ltts.documents.router import DocumentId, require_local_client
 from ltts.errors import ConflictError
+from ltts.exports.document_history import record_document_export
 
 router = APIRouter(prefix="/api/documents", tags=["document editing"])
 
@@ -87,26 +90,37 @@ class OriginalResponse(StreamingResponse):
             self.reader.close()
 
 
+class DocumentDownloadQuery(ApiModel):
+    format: Literal["source", "docx", "txt", "md", "html"] = "docx"
+    version: int | None = Field(default=None, ge=0)
+    include_comments: bool = False
+    preview: bool = Field(default=False, description="Prepare HTML for printing without recording a download.")
+
+
 @router.get("/{document_id}/document-export", response_class=Response)
 def download_document(
     document_id: DocumentId,
     services: ServicesDep,
     request: Request,
-    fmt: Annotated[Literal["source", "docx", "txt", "md", "html"], Query(alias="format")] = "docx",
-    version: Annotated[int | None, Query(ge=0)] = None,
-    include_comments: Annotated[bool, Query(alias="includeComments")] = False,
+    query: Annotated[DocumentDownloadQuery, Query()],
 ) -> Response:
-    if include_comments:
+    fmt = query.format
+    if query.preview and fmt != "html":
+        raise ConflictError("Choose HTML to preview for printing.", code="preview_format")
+    if query.include_comments:
         require_local_client(request, "Export private comments on the computer running TTSNative.")
         if fmt != "docx":
             raise ConflictError("Choose Word to include native comments.", code="comment_format")
     if fmt == "source":
-        if version is not None:
+        if query.version is not None:
             raise ConflictError("The imported source file has no edited versions.", code="source_version")
         doc = services.document_repo.summary(document_id)
-        ext = "txt" if doc.file_type == "paste" else doc.file_type
-        return OriginalResponse(source_chunks(services.db, document_id), ext)
-    data = render(services.db, document_id, fmt, version, include_comments=include_comments)
+        source = source_chunks(services.db, document_id)
+        record_document_export(services.db, document_id, "original")
+        return OriginalResponse(source, source_extension(doc.file_type))
+    data = render(services.db, document_id, fmt, query.version, include_comments=query.include_comments)
+    if not query.preview:
+        record_document_export(services.db, document_id, "markdown" if fmt == "md" else fmt)
     return Response(
         data,
         media_type=TYPES[fmt],

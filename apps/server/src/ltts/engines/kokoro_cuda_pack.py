@@ -25,13 +25,31 @@ from ltts.engines.base import AcceleratorInfo
 from ltts.engines.device_policy import install_blocker
 from ltts.engines.kokoro_cuda_pins import CUDA_WHEELS, DISK_BYTES, PACK_VERSION
 from ltts.errors import EngineUnavailableError
-from ltts.hardware import detect_gpus
+from ltts.hardware import GpuInfo, detect_gpus
 from ltts.jobs import JobContext
 from ltts.modelstore.store import ModelStore
 
 log = logging.getLogger("ltts.engines.kokoro.cuda")
 _RUNTIME_NAME = re.compile(r"runtime-[0-9a-f]{32}\Z")
 _WORKING_BYTES = CUDA_WHEELS.total_bytes + DISK_BYTES
+
+# Minimum architecture for the pinned CUDA 13 libraries and CUDA 13 minimum driver family.
+# https://docs.nvidia.com/deploy/cuda-compatibility/latest/minor-version-compatibility.html
+# https://docs.nvidia.com/deeplearning/cudnn/backend/v9.28.1/reference/support-matrix.html
+_MIN_COMPUTE_CAPABILITY = (7, 5)
+_MIN_DRIVER_MAJOR = 580
+_GPU_TOO_OLD = "This runtime needs an NVIDIA GPU with CUDA compute capability 7.5 (Turing) or newer."
+_DRIVER_TOO_OLD = "Update the NVIDIA graphics driver to version 580 or newer to install this runtime."
+
+
+def _nvidia_blocker(gpu: GpuInfo) -> str | None:
+    compute = gpu.cuda_compute_capability
+    if compute is not None and compute < _MIN_COMPUTE_CAPABILITY:
+        return _GPU_TOO_OLD
+    driver = gpu.nvidia_driver_major
+    if driver is not None and driver < _MIN_DRIVER_MAJOR:
+        return _DRIVER_TOO_OLD
+    return None
 
 
 def _blocker() -> str | None:
@@ -42,9 +60,18 @@ def _blocker() -> str | None:
         return "This optional CUDA pack requires the app’s Python 3.12 runtime."
     if install_blocker():
         return "Windows S mode blocks optional runtimes downloaded outside the Microsoft Store."
-    if not any(gpu.vendor == "NVIDIA" for gpu in detect_gpus()):
+    blockers = {_nvidia_blocker(gpu) for gpu in detect_gpus() if gpu.vendor == "NVIDIA"}
+    if not blockers:
         return "A compatible NVIDIA GPU and CUDA 13 driver are required."
-    return None
+    # A compatible or unknown device can still be checked by the installed worker's speech probe.
+    if None in blockers:
+        return None
+    return (
+        next(iter(blockers))
+        if len(blockers) == 1
+        else "This runtime needs an NVIDIA GPU with CUDA compute capability 7.5 (Turing) or newer "
+        "and an NVIDIA driver version 580 or newer."
+    )
 
 
 class KokoroCudaPack:

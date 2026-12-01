@@ -24,6 +24,7 @@ interface DialogProps {
   /** Keeps the shell steady while its child manages a scrolling results list. */
   fixedBody?: boolean;
   onOpenAutoFocus?: (event: Event) => void;
+  onCloseAutoFocus?: ((event: Event) => void) | undefined;
 }
 
 const WIDTHS = {
@@ -53,6 +54,7 @@ export function Dialog({
   size = 'md',
   fixedBody = false,
   onOpenAutoFocus,
+  onCloseAutoFocus,
 }: Readonly<DialogProps>) {
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
@@ -60,6 +62,7 @@ export function Dialog({
         <RadixDialog.Overlay className="fixed inset-0 z-50 bg-overlay backdrop-blur-[2px]" />
         <RadixDialog.Content
           onOpenAutoFocus={onOpenAutoFocus}
+          onCloseAutoFocus={onCloseAutoFocus}
           className={cn(
             'fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] w-full flex-col rounded-t-[var(--radius-xl)] border border-line bg-surface shadow-overlay',
             'sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[85dvh] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[var(--radius-xl)]',
@@ -113,6 +116,7 @@ interface ConfirmDialogProps {
   /** The dismiss button's text, when "Cancel" would be ambiguous (e.g. cancelling an export). */
   cancelLabel?: string;
   onConfirm: () => void;
+  onCloseAutoFocus?: (event: Event) => void;
   busy?: boolean;
   destructive?: boolean;
   /** Keeps the confirm button off until the dialog's own condition is met (e.g. a tick box). */
@@ -127,6 +131,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = 'Cancel',
   onConfirm,
+  onCloseAutoFocus,
   busy = false,
   destructive = true,
   confirmDisabled = false,
@@ -135,6 +140,7 @@ export function ConfirmDialog({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
+      onCloseAutoFocus={onCloseAutoFocus}
       title={title}
       size="sm"
       footer={

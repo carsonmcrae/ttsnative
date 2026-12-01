@@ -54,9 +54,9 @@ test('local browser history keeps the exact page and the Library heading fits a 
 }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto('/library?view=recent');
-  const description = page.getByText(
-    'Documents stay on this computer. Pick up exactly where you left off.',
-  );
+  const title = page.getByRole('heading', { level: 1, name: 'Library' });
+  const description = page.locator('main header').filter({ has: title }).getByRole('paragraph');
+  await expect(description).toBeVisible();
   expect((await description.boundingBox())?.height).toBeLessThan(75);
 
   const sidebar = page.getByRole('navigation', { name: 'Main' }).first();
@@ -115,15 +115,30 @@ test('the populated Library keeps actions and long text inside its available wid
     const header = main.locator('header').filter({ has: title });
     const search = main.getByRole('searchbox', { name: 'Search your library' });
     await expect(search).toBeVisible();
-    for (const action of [
-      'Import a web page',
-      'Review a scanned PDF',
-      'Paste text',
-      'Upload documents',
-    ]) {
+    for (const action of ['More import options', 'Paste text', 'Upload documents']) {
       const button = header.getByRole('button', { name: action, exact: true });
       await expectInside(button, header);
       await button.click({ trial: true });
+    }
+    const imports = header.getByRole('button', { name: 'More import options' });
+    await imports.click();
+    const menu = page.getByRole('dialog', { name: 'More import options' });
+    await expect(menu.getByRole('button', { name: 'Import a web page' })).toBeVisible();
+    await expect(menu.getByRole('button', { name: 'Review a scanned PDF' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(imports).toBeFocused();
+
+    if (width === 320) {
+      const openOrganizer = main.getByRole('button', { name: 'Organize library' });
+      await openOrganizer.click();
+      const organize = page.getByRole('dialog', { name: 'Organize library' });
+      await expect(organize.getByRole('button', { name: 'New collection' })).toBeVisible();
+      await expect(organize.getByRole('button', { name: 'New folder' })).toBeVisible();
+      await expect(
+        organize.getByRole('button', { name: `Options for ${folderName}` }),
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(openOrganizer).toBeFocused();
     }
 
     await search.fill(query);

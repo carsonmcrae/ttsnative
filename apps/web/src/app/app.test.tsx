@@ -3,7 +3,7 @@
 /**
  * Purpose: Tests for the application root: lazy routes and the shell's engine status.
  * Scope: Opening a document by URL through the real router (lazy page with a loading state), moving
- *   between the main sections with the navigation (five places, also on the phone tab bar), the
+ *   between the main sections with the navigation (including the phone tab bar), the
  *   sidebar status while the default voices are installing, and the sidebar's version link.
  * Does NOT belong: Page behaviour (feature tests) or the not-found/offline cases (flows.test.tsx).
  */
@@ -71,6 +71,10 @@ describe('App', () => {
     expect(within(sidebar).getByRole('link', { name: 'Exports' })).toHaveAttribute(
       'href',
       '/exports',
+    );
+    expect(within(sidebar).getByRole('link', { name: 'Simple TTS' })).toHaveAttribute(
+      'href',
+      '/simple-tts',
     );
     expect(within(sidebar).getByRole('link', { name: 'Version test' })).toBeInTheDocument();
     expect(localStorage.getItem('ttsnative.sidebar.collapsed')).toBe('true');
@@ -195,7 +199,19 @@ describe('App', () => {
       within(tabs as HTMLElement)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Library', 'Voices', 'Studio', 'Exports', 'Settings', 'Help']);
+    ).toEqual(['Library', 'TTS', 'Voices', 'Studio', 'Exports', 'Settings', 'Help']);
+    const documents = within(nav as HTMLElement).getByRole('region', { name: 'Documents' });
+    expect(
+      within(documents)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Library', 'Simple TTS', 'Exports']);
+    const simpleTab = within(tabs as HTMLElement).getByRole('link', { name: 'TTS' });
+    expect(simpleTab).toHaveAttribute('title', 'Simple TTS');
+    await user.click(simpleTab);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Simple TTS' })).toBeVisible();
+    expect(simpleTab).toHaveAttribute('aria-current', 'page');
+    expect(window.location.pathname).toBe('/simple-tts');
     // Source comments must never reach the page (the shell's layout note once did).
     expect(document.body).not.toHaveTextContent(/overflow-clip|\/\/ /);
     const go = async (link: string, heading: string) => {

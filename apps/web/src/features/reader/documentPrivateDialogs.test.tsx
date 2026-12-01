@@ -167,6 +167,13 @@ it('downloads original bytes with a safe filename, and keeps a failed export ret
   expect(names).toEqual(['Document.txt']);
   expect(Object.fromEntries(calls.at(-1)!.query)).toEqual({ format: 'source' });
   await waitFor(() => expect(revoke).toHaveBeenCalled(), { timeout: 2500 });
+
+  const longName = 'a'.repeat(99) + '\u{10400}';
+  view.rerender(
+    <DocumentExportDialog {...props} doc={{ ...doc, title: `!${longName}over` }} editor={editor} />,
+  );
+  await user.click(screen.getByRole('button', { name: 'Download' }));
+  await waitFor(() => expect(names).toEqual(['Document.txt', longName + '.txt']));
   await user.keyboard('{Escape}');
   expect(props.onClose).toHaveBeenCalledOnce();
 });

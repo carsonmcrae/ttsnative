@@ -32,6 +32,9 @@ MAX_RECORDING_IMPORT_BYTES = 600 * MB  # a studio recording: 30 minutes of 48 kH
 MAX_VOICE_PACKAGE_BYTES = 40 * MB  # a .ttsvoice file
 MAX_RIFF_WAVE_BYTES = (1 << 32) + 6  # 32-bit RIFF chunk size, word-aligned, plus its eight-byte header
 MAX_PORTABLE_ARCHIVE_BYTES = 1 << 40
+ENGINE_ID_SEGMENT = r"[a-z]+(?:-[a-z]+)*"
+VOICE_ID_SEGMENT = rf"{ENGINE_ID_SEGMENT}:[A-Za-z0-9_-]+"
+VOICE_ID_PATTERN = rf"^{VOICE_ID_SEGMENT}$"
 # CREATE_NO_WINDOW: helper processes (uv, the voice-cloning worker, nvidia-smi) never open a console
 # window, which matters when the server itself runs windowless inside the desktop app.
 NO_CONSOLE_WINDOW = 0x08000000 if sys.platform == "win32" else 0

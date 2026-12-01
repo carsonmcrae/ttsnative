@@ -14,7 +14,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Request, Response
 from pydantic import ConfigDict, Field
 
-from ltts.common import ApiModel
+from ltts.common import ENGINE_ID_SEGMENT, ApiModel
 from ltts.container import ServicesDep
 from ltts.engines.base import DevicePreference, EngineInfo, EnginePerformance, VoiceInfo
 from ltts.errors import ForbiddenError
@@ -23,7 +23,7 @@ from ltts.security import TEST_CLIENT
 from ltts.speech_api.guard import is_local
 
 router = APIRouter(prefix="/api", tags=["engines"])
-EngineId = Annotated[str, Path(pattern=r"^[a-z]+$", max_length=40)]
+EngineId = Annotated[str, Path(pattern=rf"^{ENGINE_ID_SEGMENT}$", max_length=40)]
 JobId = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")]
 
 

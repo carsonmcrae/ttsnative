@@ -77,10 +77,14 @@ class KokoroEngine(Engine):
                     rt = onnxruntime()  # before kokoro_onnx, which imports onnxruntime itself
                     from kokoro_onnx import Kokoro
 
+                    # Idle inference threads can crowd out active work when few CPU cores are available.
+                    options = rt.SessionOptions()
+                    options.add_session_config_entry("session.intra_op.allow_spinning", "0")
                     # Pin the CPU provider explicitly: kokoro-onnx otherwise enables every provider the
                     # installed onnxruntime exposes, which on some builds includes a remote (Azure) one.
                     session = rt.InferenceSession(
                         str(self._store.file_path(ARTIFACT, "kokoro-v1.0.onnx")),
+                        sess_options=options,
                         providers=["CPUExecutionProvider"],
                     )
                     model = Kokoro.from_session(session, str(self._store.file_path(ARTIFACT, "voices-v1.0.bin")))

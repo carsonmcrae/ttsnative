@@ -23,6 +23,7 @@ from pydantic import Field
 from ltts.common import ApiModel
 from ltts.jobs import JobContext
 
+DESIGNER_ENGINE = "qwen-designer"
 EngineStatus = Literal["ready", "not_installed", "installing", "needs_repair", "error"]
 Delivery = Literal["steady", "natural", "expressive"]
 DevicePreference = Literal["auto", "cpu", "gpu", "cuda"]
@@ -155,6 +156,11 @@ class AudioClip:
     samples: npt.NDArray[np.float32]
     sample_rate: int
     word_times: tuple[tuple[int, int], ...] = ()
+
+
+@runtime_checkable
+class CandidateDesigner(Protocol):
+    def generate_candidate(self, description: str, text: str, output: Path) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)

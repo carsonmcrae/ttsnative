@@ -63,14 +63,15 @@ class Lane:
 
 # Building, restyling and fine-tuning a studio voice each keep the cloning engine (and the GPU, when
 # there is one) busy for many minutes and hold its working memory: one runs at a time and none waits.
+VOICE_DESIGN_JOB = "voice-design"
 VOICE_LANE = Lane(
     name="voice",
-    kinds=frozenset({"voice-build", "voice-styles", "voice-tune"}),
+    kinds=frozenset({"voice-build", "voice-styles", "voice-tune", VOICE_DESIGN_JOB}),
     running=1,
     waiting=0,
     noun="voice job",
     code="voice_job_running",
-    message="Another studio voice is being built or fine-tuned. Try again when it has finished.",
+    message="Another voice is being generated, built or fine-tuned. Try again when it has finished.",
 )
 
 

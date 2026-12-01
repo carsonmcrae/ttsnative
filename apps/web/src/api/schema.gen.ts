@@ -1346,6 +1346,26 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/exports/document-history': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Document Export History
+     * @description List recent document files prepared for download on this computer.
+     */
+    get: operations['document_export_history_api_exports_document_history_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/exports/history': {
     parameters: {
       query?: never;
@@ -2249,6 +2269,26 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/simple-tts/open': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Open Simple Tts File
+     * @description Return editable text for Simple TTS without creating a library entry.
+     */
+    post: operations['open_simple_tts_file_api_simple_tts_open_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/sound-effects/library': {
     parameters: {
       query?: never;
@@ -2435,6 +2475,74 @@ export type paths = {
     put?: never;
     /** Cleanup Item */
     post: operations['cleanup_item_api_system_storage_cleanup_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/voice-designer/generations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Generate */
+    post: operations['generate_api_voice_designer_generations_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/voice-designer/generations/{job_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Generation */
+    get: operations['generation_api_voice_designer_generations__job_id__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/voice-designer/generations/{job_id}/candidates/{candidate_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Preview */
+    get: operations['preview_api_voice_designer_generations__job_id__candidates__candidate_id__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/voice-designer/generations/{job_id}/save': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Save */
+    post: operations['save_api_voice_designer_generations__job_id__save_post'];
     delete?: never;
     options?: never;
     head?: never;
@@ -3623,6 +3731,28 @@ export type components = {
       /** Statement */
       statement: string;
     };
+    /** DesignCandidate */
+    DesignCandidate: {
+      /** Id */
+      id: string;
+      /** Previewurl */
+      previewUrl: string;
+    };
+    /** DesignRequest */
+    DesignRequest: {
+      /** Count */
+      count: number;
+      /** Description */
+      description: string;
+      /** Text */
+      text: string;
+    };
+    /** DesignResult */
+    DesignResult: {
+      /** Candidates */
+      candidates: components['schemas']['DesignCandidate'][];
+      job: components['schemas']['JobOut'];
+    };
     /** DetailsIn */
     DetailsIn: {
       /** Author */
@@ -3762,6 +3892,27 @@ export type components = {
       analyses: components['schemas']['SectionAnalysis'][];
       /** Effects */
       effects: components['schemas']['EffectOut'][];
+    };
+    /** DocumentExportEntry */
+    DocumentExportEntry: {
+      /**
+       * Createdat
+       * Format: date-time
+       */
+      createdAt: string;
+      /** Documentid */
+      documentId: string;
+      /** Filename */
+      fileName: string;
+      /**
+       * Format
+       * @enum {string}
+       */
+      format: 'original' | 'txt' | 'markdown' | 'html' | 'docx';
+      /** Id */
+      id: string;
+      /** Title */
+      title: string;
     };
     /** DocumentStylesOut */
     DocumentStylesOut: {
@@ -5091,6 +5242,13 @@ export type components = {
       /** Dismiss */
       dismiss?: string[];
     };
+    /** SaveCandidate */
+    SaveCandidate: {
+      /** Candidateid */
+      candidateId: string;
+      /** Name */
+      name: string;
+    };
     /** SearchResults */
     SearchResults: {
       /** Hits */
@@ -5390,6 +5548,11 @@ export type components = {
         | null;
       /** Tags */
       tags?: string[] | null;
+    };
+    /** SimpleTtsText */
+    SimpleTtsText: {
+      /** Text */
+      text: string;
     };
     /** SoundOut */
     SoundOut: {
@@ -5816,7 +5979,7 @@ export type components = {
        */
       canTune: boolean;
       /** Consentedat */
-      consentedAt: string;
+      consentedAt: string | null;
       /** Createdat */
       createdAt: string;
       /**
@@ -5846,7 +6009,7 @@ export type components = {
        * @default quick
        * @enum {string}
        */
-      kind: 'quick' | 'studio';
+      kind: 'quick' | 'studio' | 'designed';
       /** Name */
       name: string;
       quality: components['schemas']['QualityReport'];
@@ -7411,6 +7574,8 @@ export interface operations {
       query?: {
         format?: 'source' | 'docx' | 'txt' | 'md' | 'html';
         includeComments?: boolean;
+        /** @description Prepare HTML for printing without recording a download. */
+        preview?: boolean;
         version?: number | null;
       };
       header?: never;
@@ -8927,6 +9092,26 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  document_export_history_api_exports_document_history_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DocumentExportEntry'][];
         };
       };
     };
@@ -10826,6 +11011,37 @@ export interface operations {
       };
     };
   };
+  open_simple_tts_file_api_simple_tts_open_post: {
+    parameters: {
+      query: {
+        filename: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SimpleTtsText'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   get_library_api_sound_effects_library_get: {
     parameters: {
       query?: never;
@@ -11138,6 +11354,137 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CleanupResult'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  generate_api_voice_designer_generations_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DesignRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  generation_api_voice_designer_generations__job_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        job_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DesignResult'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  preview_api_voice_designer_generations__job_id__candidates__candidate_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        candidate_id: string;
+        job_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'audio/wav': unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  save_api_voice_designer_generations__job_id__save_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        job_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SaveCandidate'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VoiceProfileOut'];
         };
       };
       /** @description Validation Error */

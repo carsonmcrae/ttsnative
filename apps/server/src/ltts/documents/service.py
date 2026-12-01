@@ -17,7 +17,7 @@ import hashlib
 import json
 import logging
 import threading
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import NamedTuple, cast
 
@@ -35,6 +35,7 @@ from ltts.documents.sandbox import extract_isolated
 from ltts.documents.schemas import (
     MAX_PDF_REVIEW_RANGES,
     MAX_TITLE_CHARS,
+    SIMPLE_TTS_MAX_CHARS,
     DocumentDetail,
     PdfPreview,
     PdfPreviewCommit,
@@ -56,7 +57,7 @@ from ltts.documents.structures import (
 )
 from ltts.documents.styling import KINDS
 from ltts.documents.url_import import fetch_page
-from ltts.errors import BusyError, ConflictError, DocumentExtractionError
+from ltts.errors import BusyError, ConflictError, DocumentExtractionError, UnsupportedDocumentError
 
 log = logging.getLogger("ltts.documents")
 
@@ -78,6 +79,7 @@ class _Preview(NamedTuple):
 
 _BUSY_WAIT_S = 30.0
 _RECENT_PREVIEWS = MAX_PDF_REVIEW_RANGES
+_SIMPLE_TTS_EXTENSIONS = frozenset({".txt", ".md", ".markdown", ".pdf", ".docx", ".epub"})
 
 
 def _checked(rows: list[Annotation]) -> list[Annotation]:
@@ -135,12 +137,20 @@ class DocumentService:
             )
 
     def _run_extraction(
-        self, path: Path, doc_type: DocumentType, title: str, *, preview: tuple[int, int | None] | None = None
+        self,
+        path: Path,
+        doc_type: DocumentType,
+        title: str,
+        *,
+        preview: tuple[int, int | None] | None = None,
+        max_text_chars: int | None = None,
     ) -> Extraction:
         if not self._slots.acquire(timeout=_BUSY_WAIT_S):
             raise BusyError("Other documents are still being processed. Try again in a moment.")
         try:
             limits = self._extraction_limits(preview)
+            if max_text_chars is not None:
+                limits = replace(limits, max_text_chars=min(limits.max_text_chars, max_text_chars))
             if not self._isolate:
                 return extract(path, doc_type, title, limits)
             return extract_isolated(
@@ -161,6 +171,36 @@ class DocumentService:
             doc_type = detect_type(path, label)
             extraction = self._run_extraction(path, doc_type, Path(label).stem)
             return self._store(extraction, _Source(doc_type, label, size, sha256, path))
+        finally:
+            path.unlink(missing_ok=True)
+
+    def extract_simple_tts(self, path: Path, filename: str) -> str:
+        """Read a short document with the same limits and parser isolation as Library uploads."""
+        limit = min(SIMPLE_TTS_MAX_CHARS, self._settings.max_text_chars)
+        too_long = DocumentExtractionError(
+            f"Simple TTS can open up to {limit:,} characters. Add longer documents in the Library.",
+            code="simple_tts_text_limit",
+        )
+        try:
+            label = display_filename(filename)
+            if Path(label).suffix.lower() not in _SIMPLE_TTS_EXTENSIONS:
+                raise UnsupportedDocumentError(
+                    "Choose a TXT, Markdown, PDF, DOCX, or EPUB file. Open other supported formats in the Library.",
+                    code="unsupported_file_type",
+                )
+            kind = detect_type(path, label)
+            extracted = self._run_extraction(path, kind, Path(label).stem, max_text_chars=limit)
+            text = "\n\n".join(
+                "".join(block.text + ("\n" if block.line_break else "\n\n") for block in section.blocks).rstrip()
+                for section in extracted.sections
+            )
+            if len(text) > limit:
+                raise too_long
+            return text
+        except DocumentExtractionError as exc:
+            if exc.code == "text_limit":
+                raise too_long from None
+            raise
         finally:
             path.unlink(missing_ok=True)
 
