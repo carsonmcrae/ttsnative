@@ -192,6 +192,13 @@ def extend(api):
             "quoteOffset": 4,
         },
     )
+    api(prefix + "/characters", "PUT", {"name": "Mara", "voiceId": VOICE})
+    api(prefix + "/characters/aliases", "PUT", {"name": "Mara", "aliases": ["Captain"]})
+    api(
+        prefix + "/sound-effects",
+        "POST",
+        {"segmentIndex": 0, "soundId": "door-creak", "position": 0, "offsetMs": 0},
+    )
     for kind, hz, section in (("music", 220, None), ("effect", 330, 0)):
         item = api(f"/media?name=Heron-{kind}&kind={kind}", "POST", recording(hz))
         api(
