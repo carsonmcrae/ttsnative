@@ -140,9 +140,11 @@ class CastingStore:
         found: dict[str, list[int]] = {}
         for index in span:
             line = lines.get(index)
-            if line is not None:
-                for speaker in _speakers(choices.get(index, {}), line):
-                    found.setdefault(speaker, []).append(index)
+            if line is None:
+                continue
+            speakers = _speakers(choices.get(index, {}), line)
+            for speaker in speakers:
+                found.setdefault(speaker, []).append(index)
         assigned = self.voices(document_id)
         return [
             SectionCharacterOut(name=name, voice_id=assigned.get(name), indexes=found[name])

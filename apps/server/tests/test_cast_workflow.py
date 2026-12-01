@@ -260,3 +260,24 @@ def test_section_cast_omits_a_quote_deliberately_set_to_the_dialogue_voice(clien
     assert client.get(route + "/sections/0/characters").json()[0]["name"] == "Amira"
     assert client.put(route + "/cast/review/0", json={"speaker": ""}).status_code == 204
     assert client.get(route + "/sections/0/characters").json() == []
+
+
+def test_section_cast_handles_a_shortened_text_snapshot(
+    client: TestClient, services: Services, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    created = client.post(
+        "/api/documents/text",
+        json={"title": "A changing passage", "text": "“Wait here,” Amira says. “This way now,” Bruno says."},
+    )
+    assert created.status_code == 201
+    document_id = created.json()["id"]
+    route = f"/api/documents/{document_id}/sections/0/characters"
+    assert {row["name"] for row in client.get(route).json()} == {"Amira", "Bruno"}
+    original = services.styling.lines
+
+    def shortened(doc: str):
+        return {idx: line for idx, line in original(doc).items() if idx == 0}
+
+    # The chapter range was read before a concurrent edit shortened its analysis.
+    monkeypatch.setattr(services.styling, "lines", shortened)
+    assert client.get(route).json() == [{"name": "Amira", "indexes": [0], "voiceId": None}]

@@ -49,8 +49,14 @@ checks below require the public 2.4.0 release. [PR #125](https://github.com/cars
 
 ## After publishing
 
-- [ ] (required) **The real signed update.** The published 2.3.0 direct-download app offers 2.4.0,
+- [x] (required) **The real signed update.** The published 2.3.0 direct-download app offers 2.4.0,
       verifies its signature, installs after consent, and reopens with the user's data intact.
+      — verified: 2026-12-01 on disposable Windows 11 build 26300. The published 2.3.0 app
+      created and read a synthetic document offline. After reconnecting, Settings offered 2.4.0
+      and the operator chose Install and restart. Setup completed and the app reopened when
+      the installer closed. The installed version was 2.4.0. The local server returned the same
+      document ID, title and first sentence. [Before update](signed-update-before.png),
+      [public offer](signed-update-offer.png), [after restart](signed-update-after.png).
 - [x] (required) **The public direct download.** The live website serves the 2.4.0 installer.
       Verify its SHA-256 against the release manifest and install those bytes on a clean Windows
       environment.

@@ -28,6 +28,7 @@ const published = {
   installers: { '2.1.0': hex, '2.2.0': hex, '2.4.0': hex },
   store,
 };
+const candidatePackages = { nsis: 'c'.repeat(64), msix: 'd'.repeat(64) };
 const channelBaselines = {
   nsis: { sourceVersion: previous, sha256: hex },
   msix: {
@@ -76,7 +77,6 @@ function evidence(overrides = {}) {
     channel: 'nsis',
     fixture: 'synthetic-gate-test',
     sourcePackageSha256: hex,
-    candidatePackageSha256: 'c'.repeat(64),
     migrationPath: [20, 21],
     comparisons: Object.fromEntries(
       names.map((name) => [name, { before: hex, after: hex, restored: hex, usable: true }]),
@@ -86,8 +86,8 @@ function evidence(overrides = {}) {
   };
 }
 
-/** @param {Record<string,unknown>} [changes] */
-function input(changes = {}) {
+/** @param {Record<string,unknown>} [changes] @param {string} [changedRun] */
+function input(changes = {}, changedRun = 'msix') {
   /** @type {Map<string, Buffer>} */
   const files = new Map();
   /** @type {Record<string,{file:string,sha256:string}>} */
@@ -102,10 +102,12 @@ function input(changes = {}) {
     const result = evidence({
       sourceVersion: origin,
       channel,
+      candidatePackageSha256: candidatePackages[channel],
       migrationPath: Array.from({ length: 22 - first }, (_, i) => first + i),
       ...(key === 'msix'
-        ? { sourcePackageFullName: store.fullName, sourceSignatureKind: 'Store', ...changes }
+        ? { sourcePackageFullName: store.fullName, sourceSignatureKind: 'Store' }
         : {}),
+      ...(key === changedRun ? changes : {}),
     });
     const bytes = Buffer.from(JSON.stringify(result));
     files.set(file, bytes);
@@ -119,6 +121,7 @@ function input(changes = {}) {
     reportText: JSON.stringify({
       format: 2,
       channelBaselines,
+      candidatePackages,
       candidateCommit: commit,
       targetSchema: 21,
       runs,
@@ -129,6 +132,13 @@ function input(changes = {}) {
 
 test('validates both current installation channels and retained migration boundaries', () => {
   assert.equal(dataPreservationVerdict(input()).ok, true);
+});
+
+test('rejects different candidate bytes in one historical NSIS trial', () => {
+  const different = input({ candidatePackageSha256: 'e'.repeat(64) }, 'nsis-2.1.0');
+  const verdict = dataPreservationVerdict(different);
+  assert.equal(verdict.ok, false);
+  assert.match(verdict.detail, /nsis-2\.1\.0/);
 });
 
 test('rejects simulated passes, broken restores and mismatched upgrades', () => {

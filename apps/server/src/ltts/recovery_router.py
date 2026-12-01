@@ -84,13 +84,13 @@ def _inside(folder: Path, name: str) -> Path:
 
 def _checkpoints(root: Path) -> Iterator[Path]:
     for item in root.glob("schema-*"):
-        if ID.fullmatch(item.name):
+        if ID.fullmatch(item.name) and item.is_dir():
             yield item
 
 
 def _manifest(folder: Path) -> Manifest:
-    path = _inside(folder, "manifest.json")
     try:
+        path = _inside(folder, "manifest.json")
         if path.stat().st_size > 4096:
             raise ValueError
         return Manifest.model_validate(json.loads(path.read_bytes()))
@@ -130,7 +130,7 @@ def _verified(services: ServicesDep, checkpoint_id: str) -> tuple[Path, Manifest
     root = _inside(services.db.path.parent, "recovery")
     # A caller selects a known directory entry; only the filesystem supplies the path.
     folder = next((_inside(root, item.name) for item in _checkpoints(root) if item.name == checkpoint_id), None)
-    if folder is None or not folder.is_dir():
+    if folder is None:
         raise NotFoundError("This checkpoint could not be found.", code="checkpoint_missing")
     manifest = _manifest(folder)
     if manifest.source_schema > len(MIGRATIONS):

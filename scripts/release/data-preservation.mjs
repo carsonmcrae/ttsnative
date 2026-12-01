@@ -85,7 +85,7 @@ function migrationPath(value, previous, target) {
  * candidateMatches: (commit: string) => boolean, readEvidence: (name: string) => Buffer | null}} GateInput
  */
 
-/** @param {Record<string,unknown>} result @param {{version:string,previous:string|null,commit:string,channel:string}} run */
+/** @param {Record<string,unknown>} result @param {{version:string,previous:string|null,commit:string,channel:string,candidateDigest:unknown}} run */
 function sameBuild(result, run) {
   return (
     result.sourceVersion === run.previous &&
@@ -98,6 +98,7 @@ function sameBuild(result, run) {
     sha256.test(result.sourcePackageSha256) &&
     typeof result.candidatePackageSha256 === 'string' &&
     sha256.test(result.candidatePackageSha256) &&
+    result.candidatePackageSha256 === run.candidateDigest &&
     result.sourcePackageSha256 !== result.candidatePackageSha256
   );
 }
@@ -129,7 +130,7 @@ function baselinesMatch(map, published, previous) {
 
 /**
  * @param {unknown} entry
- * @param {{version:string, previous:string|null, commit:string, channel:string, target:number, sourceDigest:string, fullName?:string}} run
+ * @param {{version:string, previous:string|null, commit:string, channel:string, target:number, sourceDigest:string, candidateDigest:unknown, fullName?:string}} run
  * @param {GateInput['readEvidence']} readEvidence
  */
 function verified(entry, run, readEvidence) {
@@ -199,6 +200,14 @@ export function dataPreservationVerdict({
       };
     }
     const { candidateCommit: commit, targetSchema: target, runs } = report;
+    const packages = report.candidatePackages;
+    if (!record(packages) || packages.nsis === packages.msix) {
+      return {
+        item,
+        ok: false,
+        detail: 'Record the distinct NSIS and MSIX candidate package digests.',
+      };
+    }
     const map = report.channelBaselines;
     if (
       !published ||
@@ -233,6 +242,7 @@ export function dataPreservationVerdict({
               commit,
               channel,
               target,
+              candidateDigest: packages[channel],
               sourceDigest:
                 channel === 'msix' ? published.store.sha256 : (published.installers[source] ?? ''),
               fullName: published.store.fullName,

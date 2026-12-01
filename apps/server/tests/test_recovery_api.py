@@ -107,7 +107,7 @@ def test_checkpoint_lookup_only_accepts_existing_managed_directories(client: Tes
     (root / unlisted).touch()
     assert client.post(f"{ROOT}/{unlisted}/verify").status_code == 404
     assert client.post(f"{ROOT}/{saved['id']}/verify").json() == saved
-    assert all(item["id"] != "schema-not-a-checkpoint" for item in client.get(ROOT).json())
+    assert client.get(ROOT).json() == [saved]
 
 
 def test_local_recovery_refuses_a_reparse_point_even_if_its_path_resolves_normally(
