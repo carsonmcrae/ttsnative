@@ -8,12 +8,12 @@
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { zip } from '../agent/package.mjs';
-import { inspectMsix } from './store-artifact.mjs';
+import { compareMsixDirectory, inspectMsix } from './store-artifact.mjs';
 
 const binary = Buffer.from('synthetic executable');
 const manifest =
@@ -89,5 +89,49 @@ test(
     assert.throws(() => inspectMsix(file), /Part missing from block map/);
     await writeFile(file, zip(original.filter((row) => row.name !== 'TTSNative.exe')));
     assert.throws(() => inspectMsix(file), /missing block map part/);
+  },
+);
+
+test(
+  'requires all installed payload and signing bytes without asserting fixture Store identity',
+  { skip: process.platform !== 'win32' },
+  async (t) => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'ttsnative-store-installation-'));
+    t.after(() => rm(dir, { recursive: true }));
+    const file = path.join(dir, 'test.msix');
+    const fixture = path.join(dir, 'installation');
+    const unsigned = withBlockMap(mappedFiles());
+    const signed = [
+      ...unsigned,
+      { name: 'AppxSignature.p7x', data: Buffer.from('synthetic signature footprint') },
+      { name: 'AppxMetadata/CodeIntegrity.cat', data: Buffer.from('synthetic integrity catalog') },
+    ];
+
+    for (const { name, data } of signed) {
+      const target = path.join(fixture, decodeURIComponent(name));
+      await mkdir(path.dirname(target), { recursive: true });
+      await writeFile(target, data);
+    }
+    await writeFile(file, zip(unsigned));
+    assert.throws(() => compareMsixDirectory(file, fixture), /archive has no AppxSignature/);
+    await writeFile(file, zip(signed));
+    const observed = compareMsixDirectory(file, fixture);
+    assert.equal(observed.signatureKind, null);
+    assert.equal(observed.installedFullName, null);
+    assert.deepEqual(observed.installedContents, {
+      blockMapSha256: observed.blockMapSha256,
+      manifestSha256: observed.manifestSha256,
+      payloadSha256: observed.payloadSha256,
+      signatureFootprintSha256: observed.signatureFootprintSha256,
+    });
+
+    for (const { name, data } of signed.filter(({ name }) => name !== '[Content_Types].xml')) {
+      const target = path.join(fixture, decodeURIComponent(name));
+      await writeFile(target, 'changed');
+      assert.throws(() => compareMsixDirectory(file, fixture), /does not match signed archive/);
+      await writeFile(target, data);
+    }
+    await rm(path.join(fixture, 'AppxSignature.p7x'));
+    assert.throws(() => compareMsixDirectory(file, fixture), /Cannot read installed package part/);
   },
 );

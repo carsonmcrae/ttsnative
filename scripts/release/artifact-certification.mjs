@@ -47,6 +47,17 @@ export function windowsFiles(version) {
 /** @typedef {Record<keyof ReturnType<typeof windowsFiles>, string>} ArtifactFiles */
 /** @typedef {{commit:string,tag:string,runId:number,runAttempt:number,files:ArtifactFiles,storeReceipt:Record<string,unknown>}} Certification */
 
+/** @param {Record<string, unknown>} qualification */
+function matchesInstalledStoreContents(qualification) {
+  const { installedContents } = qualification;
+  return (
+    record(installedContents) &&
+    ['manifestSha256', 'blockMapSha256', 'payloadSha256', 'signatureFootprintSha256'].every(
+      (key) => digest(qualification[key]) && qualification[key] === installedContents[key],
+    )
+  );
+}
+
 /** @param {unknown} receipt @param {string} version @param {string} fullName @param {unknown} uploadSha @param {unknown} signedSha */
 function validStoreReceipt(receipt, version, fullName, uploadSha, signedSha) {
   if (
@@ -72,7 +83,8 @@ function validStoreReceipt(receipt, version, fullName, uploadSha, signedSha) {
       (row) =>
         row.packageName === name && row.version === `${version}.0` && digest(row.blockMapSha256),
     ) &&
-    matchingMsixContents(upload, qualification)
+    matchingMsixContents(upload, qualification) &&
+    matchesInstalledStoreContents(qualification)
   );
 }
 
@@ -227,9 +239,16 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   if (mode === 'plan') {
     const repo = process.env.GITHUB_REPOSITORY ?? 'carsonmcrae/ttsnative';
     const run = JSON.parse(
-      execFileSync('gh', ['api', `repos/${repo}/actions/runs/${certification.runId}`], {
-        encoding: 'utf8',
-      }),
+      execFileSync(
+        'gh',
+        [
+          'api',
+          `repos/${repo}/actions/runs/${certification.runId}/attempts/${certification.runAttempt}`,
+        ],
+        {
+          encoding: 'utf8',
+        },
+      ),
     );
     if (!approvedCandidateRun(run, certification, repo))
       throw new Error('The pinned candidate workflow run is not approved.');

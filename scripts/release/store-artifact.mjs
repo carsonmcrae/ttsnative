@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Compare Partner Center submission contents with the signed package used in a Store trial.
- * Scope: Windows ZIP64 inspection, SHA-256 block and payload validation, and a read-only signed receipt.
+ * Scope: Windows ZIP64 inspection, SHA-256 block and payload validation, and a read-only installed receipt.
  * Does NOT belong: Signing, installing packages, importing certificates or connecting to Partner Center.
  */
 import { execFileSync } from 'node:child_process';
@@ -42,7 +42,7 @@ try {
   $parts = [Collections.Generic.Dictionary[string, IO.Compression.ZipArchiveEntry]]::new([StringComparer]::OrdinalIgnoreCase)
   foreach ($entry in $archive.Entries) {
     $name = [uri]::UnescapeDataString($entry.FullName)
-    if ($name -match '[<>:"\\|?*\x00-\x1f]|^/|(?:^|/)\.{1,2}(?:/|$)|//|/$') { throw "Invalid package part: $name" }
+    if ($name -match '[<>:"\\|?*\x00-\x1f]|^/|[ .](?:/|$)|//|/$') { throw "Invalid package part: $name" }
     $parts.Add($name, $entry)
   }
   $footprints = @('AppxBlockMap.xml', '[Content_Types].xml', 'AppxSignature.p7x', 'AppxMetadata/CodeIntegrity.cat')
@@ -111,14 +111,51 @@ try {
     $rows = @($entries.GetEnumerator() | ForEach-Object { $_.Key + '|' + $_.Value })
     return Hex ([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes(($rows -join "\n"))))
   }
+  function InstalledPartHash([string]$root, [string]$name) {
+    $file = [IO.Path]::GetFullPath([IO.Path]::Combine($root, $name))
+    if (!$file.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { throw "Installed part is outside the package: $name" }
+    try { $stream = [IO.File]::OpenRead($file) }
+    catch { throw "Cannot read installed package part: $name" }
+    try { return Digest $stream } finally { $stream.Dispose() }
+  }
+  function MatchInstalledParts([string]$root, $expected) {
+    $observed = [Collections.Generic.SortedDictionary[string,string]]::new([StringComparer]::Ordinal)
+    foreach ($entry in $expected.GetEnumerator()) {
+      $hash = InstalledPartHash $root $entry.Key
+      if ($hash -cne $entry.Value) { throw "Installed package part does not match signed archive: $($entry.Key)" }
+      $observed.Add($entry.Key, $hash)
+    }
+    return ,$observed
+  }
+  $signingParts = [Collections.Generic.SortedDictionary[string,string]]::new([StringComparer]::Ordinal)
+  foreach ($name in @('AppxSignature.p7x', 'AppxMetadata/CodeIntegrity.cat')) {
+    if (!$parts.ContainsKey($name)) { continue }
+    $stream = $parts[$name].Open()
+    try { $signingParts.Add($name, (Digest $stream)) } finally { $stream.Dispose() }
+  }
   $blockMap = $parts['AppxBlockMap.xml'].Open()
   try { $blockMapHash = Digest $blockMap } finally { $blockMap.Dispose() }
   $installed = $null
+  $installedRoot = $env:TTSNATIVE_INSPECT_MSIX_DIRECTORY
   if ($env:TTSNATIVE_INSPECT_STORE_INSTALLED -eq '1') {
     $installed = Get-AppxPackage -Name $expectedName -PackageTypeFilter Main | Where-Object { $_.Version.ToString() -ceq $identity.Version -and $_.SignatureKind.ToString() -ceq 'Store' }
-    if (@($installed).Count -ne 1 -or !$parts.ContainsKey('AppxSignature.p7x')) { throw 'Install the matching Microsoft Store-signed candidate before verifying the trial.' }
-    $binary = Join-Path $installed.InstallLocation 'TTSNative.exe'
-    if ((Get-FileHash -LiteralPath $binary -Algorithm SHA256).Hash.ToLowerInvariant() -cne $payload['TTSNative.exe']) { throw 'The installed executable does not match the supplied signed package.' }
+    if (@($installed).Count -ne 1 -or !$installed.InstallLocation) { throw 'Install the matching Microsoft Store-signed candidate before verifying the trial.' }
+    $installedRoot = $installed.InstallLocation
+  }
+  $installedContents = $null
+  if ($installedRoot) {
+    if (!$signingParts.ContainsKey('AppxSignature.p7x')) { throw 'The archive has no AppxSignature.p7x to compare with the installed package.' }
+    $prefix = [IO.Path]::GetFullPath($installedRoot).TrimEnd([char[]]@('\', '/')) + [IO.Path]::DirectorySeparatorChar
+    $installedMap = InstalledPartHash $prefix 'AppxBlockMap.xml'
+    if ($installedMap -cne $blockMapHash) { throw 'Installed package part does not match signed archive: AppxBlockMap.xml' }
+    $installedPayload = MatchInstalledParts $prefix $payload
+    $installedSignature = MatchInstalledParts $prefix $signingParts
+    $installedContents = [pscustomobject]@{
+      manifestSha256 = $installedPayload['AppxManifest.xml']
+      blockMapSha256 = $installedMap
+      payloadSha256 = (InventoryHash $installedPayload)
+      signatureFootprintSha256 = (InventoryHash $installedSignature)
+    }
   }
   [pscustomobject]@{
     sha256 = (Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -129,14 +166,16 @@ try {
     contentTypesSha256 = (Hex ([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes(($types -join "\n")))))
     packageName = $expectedName
     version = $identity.Version
+    signatureFootprintSha256 = if ($signingParts.ContainsKey('AppxSignature.p7x')) { InventoryHash $signingParts } else { $null }
     installedFullName = $installed.PackageFullName
     signatureKind = if ($installed) { $installed.SignatureKind.ToString() } else { $null }
+    installedContents = $installedContents
   } | ConvertTo-Json -Compress
 } finally { $archive.Dispose(); if ($blockHasher) { $blockHasher.Dispose() } }
 `;
 
-/** @param {string} file @param {boolean} [installed] */
-export function inspectMsix(file, installed = false) {
+/** @param {string} file @param {boolean} installed @param {string} [directory] */
+function inspectPackageFile(file, installed, directory = '') {
   const identity = JSON.parse(
     readFileSync(path.join(repoRoot, 'apps/desktop/store/identity.json'), 'utf8'),
   );
@@ -151,10 +190,23 @@ export function inspectMsix(file, installed = false) {
         TTSNATIVE_INSPECT_STORE_NAME: identity.name,
         TTSNATIVE_INSPECT_STORE_PUBLISHER: identity.publisher,
         TTSNATIVE_INSPECT_STORE_INSTALLED: installed ? '1' : '0',
+        TTSNATIVE_INSPECT_MSIX_DIRECTORY: directory,
       },
       windowsHide: true,
     }),
   );
+}
+
+/** @param {string} file @param {boolean} [installed] */
+export function inspectMsix(file, installed = false) {
+  return inspectPackageFile(file, installed);
+}
+
+/** Compare a directory without asserting installation or Store acquisition.
+ * @param {string} file @param {string} directory
+ */
+export function compareMsixDirectory(file, directory) {
+  return inspectPackageFile(file, false, path.resolve(directory));
 }
 
 /** @param {string} file */

@@ -1,0 +1,2 @@
+# This one historical value is the public Qwen tokenizer SHA-256 from the shipped model manifest.
+d10b74b7652ede390c90f3eff9519ed5c3143208:tests/perf/voice_design_trial.py:generic-api-key:23

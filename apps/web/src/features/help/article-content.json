@@ -186,7 +186,7 @@
         "transcript": [
           "Open Export audio from the player and choose WAV.",
           "Review What to export and choose Start export.",
-          "In Exports, wait for the finished job and choose Download."
+          "In Exports → Audiobooks, wait for the finished job and choose Download."
         ]
       }
     },
@@ -212,7 +212,8 @@
         "alt": "The Voices catalogue is searching for Bella and shows the comparison passage.",
         "caption": "Compare Bella and Heart on the same sentence and set a default reading voice.",
         "transcript": [
-          "In Voices, search for Bella and enter “The lantern glows beside the gate” as the comparison passage.",
+          "In Voices, search for Bella. Open Filters & sort to see the optional catalog controls, then close it.",
+          "Enter “The lantern glows beside the gate” as the comparison passage.",
           "Preview Bella, search for Heart and play the same sentence again.",
           "Choose Use for reading next to the voice you prefer."
         ]
@@ -269,7 +270,7 @@
         "alt": "The PDF review dialog shows corrected extracted text for page 2 before import.",
         "caption": "See the warning for a scan without Tesseract, then review a PDF with selectable text.",
         "transcript": [
-          "Choose Review a scanned PDF. An image-only file produces a missing-Tesseract message on this host.",
+          "In Library, open More import options and choose Review a scanned PDF. The image-only example needs Tesseract on this computer.",
           "Select a PDF with a text layer and preview page 2.",
           "Correct the extracted text and choose Add to library."
         ]
@@ -437,10 +438,10 @@
       ],
       "media": {
         "id": "managing-storage",
-        "alt": "The Storage screen shows 173 KB of generated audio in a 512 MB cache.",
+        "alt": "Storage settings show generated audio and a 512 MB cache limit before it is applied.",
         "caption": "Inspect a category, change the cache limit and clear generated audio.",
         "transcript": [
-          "Open the Audio cache category and sort its items.",
+          "Under Audio and exports, open Audio cache and sort its generated clips.",
           "Enter a maximum in MB or GB and choose Apply limit.",
           "Review and confirm Clear audio cache. Storage reports the space recovered."
         ]
@@ -473,7 +474,7 @@
         "alt": "Portable backups shows a verified archive and its download and restore controls.",
         "caption": "Verify a database checkpoint and a portable archive, then download the archive.",
         "transcript": [
-          "In Settings → Backup & recovery, create a database checkpoint and choose Verify. The video shows the earlier location under Storage.",
+          "In Settings → Backup & recovery, create a database checkpoint and choose Verify.",
           "In Portable backups, select Complete with exports as the backup scope.",
           "Create a portable backup and choose Verify backup to check the archive.",
           "Review the contents and choose Download."

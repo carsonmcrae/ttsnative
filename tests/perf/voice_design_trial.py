@@ -18,9 +18,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
-DESIGN_DIGEST = "391e8db219f292c515297cdceeb43e4eae67cdde35fa57e79a6a8a532fca0522"
-BASE_DIGEST = "180b3b10eb1c9f1b4db7806d5475bae3071c0243c299d49926bab1da3b6946f6"
-TOKENIZER_DIGEST = "836b7b357f5ea43e889936a3709af68dfe3751881acefe4ecf0dbd30ba571258"
+MODEL_MANIFEST = (
+    Path(__file__).resolve().parents[2]
+    / "apps/server/src/ltts/engines/voice_designer_assets/models.json"
+)
 REFERENCE_TEXT = "The train should be here by now. Wait, did you hear that bell?"
 LANGUAGE = "English"
 
@@ -30,13 +31,18 @@ def digest(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def verify_weights(model_dir: Path, model_digest: str) -> None:
-    for relative, expected in (
-        ("model.safetensors", model_digest),
-        ("speech_tokenizer/model.safetensors", TOKENIZER_DIGEST),
-    ):
-        if digest(model_dir / relative) != expected:
+def verify_weights(model_dir: Path, variant: str) -> str:
+    manifest = json.loads(MODEL_MANIFEST.read_text(encoding="utf-8"))
+    weights = {
+        name: sha256
+        for model, _, _, files in manifest
+        if model == variant
+        for name, _, _, sha256 in files
+    }
+    for relative in ("model.safetensors", "speech_tokenizer/model.safetensors"):
+        if digest(model_dir / relative) != weights[relative]:
             raise ValueError(f"Unexpected checkpoint weights: {relative}")
+    return weights["model.safetensors"]
 
 
 def load_model(model_dir: Path, device: str) -> tuple[Any, Any]:
@@ -50,7 +56,9 @@ def load_model(model_dir: Path, device: str) -> tuple[Any, Any]:
 
     cuda = device == "cuda"
     if cuda and not torch.cuda.is_available():
-        raise ValueError("This trial requires a working CUDA runtime for the requested GPU run.")
+        raise ValueError(
+            "This trial requires a working CUDA runtime for the requested GPU run."
+        )
     if cuda:
         torch.cuda.reset_peak_memory_stats()
     model = Qwen3TTSModel.from_pretrained(
@@ -63,7 +71,9 @@ def load_model(model_dir: Path, device: str) -> tuple[Any, Any]:
         trust_remote_code=False,
     )
     if model.device.type != device:
-        raise ValueError(f"The model initialized on {model.device.type}, expected {device}.")
+        raise ValueError(
+            f"The model initialized on {model.device.type}, expected {device}."
+        )
     return model, torch
 
 
@@ -72,7 +82,12 @@ def write_clip(path: Path, samples: Any, rate: int, seconds: float) -> dict[str,
     import soundfile as sf
 
     samples = np.asarray(samples)
-    if rate <= 0 or samples.ndim != 1 or samples.size == 0 or not np.isfinite(samples).all():
+    if (
+        rate <= 0
+        or samples.ndim != 1
+        or samples.size == 0
+        or not np.isfinite(samples).all()
+    ):
         raise ValueError("The model produced invalid audio.")
     duration = samples.size / rate
     if duration < 0.25 or np.max(np.abs(samples)) < 0.01:
@@ -93,11 +108,15 @@ def design(model: Any, stage: Path, description: str) -> list[dict[str, float]]:
     metrics = []
     for index in range(1, 4):
         start = time.perf_counter()
-        audio, rate = model.generate_voice_design(text=REFERENCE_TEXT, language=LANGUAGE, instruct=description)
+        audio, rate = model.generate_voice_design(
+            text=REFERENCE_TEXT, language=LANGUAGE, instruct=description
+        )
         candidate = stage / f"candidate-{index}"
         candidate.mkdir()
         reference = candidate / "reference.wav"
-        metrics.append(write_clip(reference, audio[0], rate, time.perf_counter() - start))
+        metrics.append(
+            write_clip(reference, audio[0], rate, time.perf_counter() - start)
+        )
         write_json(
             candidate / "voice.json",
             {
@@ -124,27 +143,41 @@ def read_voice(path: Path) -> tuple[Path, str]:
     return reference, data["text"]
 
 
-def render(model: Any, stage: Path, voice: Path, passages_file: Path) -> list[dict[str, float]]:
+def render(
+    model: Any, stage: Path, voice: Path, passages_file: Path
+) -> list[dict[str, float]]:
     import soundfile as sf
     from torch.nn.functional import cosine_similarity
 
     reference, text = read_voice(voice)
     audio, rate = sf.read(reference, dtype="float32")
     prompt = model.create_voice_clone_prompt(ref_audio=(audio, rate), ref_text=text)
-    passages = [line.strip() for line in passages_file.read_text(encoding="utf-8").splitlines() if line.strip()]
+    passages = [
+        line.strip()
+        for line in passages_file.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
     if not passages:
         raise ValueError("Provide at least one passage on its own line.")
     metrics = []
     for index, passage in enumerate(passages, start=1):
         start = time.perf_counter()
-        output, rate = model.generate_voice_clone(text=passage, language=LANGUAGE, voice_clone_prompt=prompt)
+        output, rate = model.generate_voice_clone(
+            text=passage, language=LANGUAGE, voice_clone_prompt=prompt
+        )
         path = stage / f"passage-{index:03}.wav"
         clip = write_clip(path, output[0], rate, time.perf_counter() - start)
         saved, saved_rate = sf.read(path, dtype="float32")
-        measured = model.create_voice_clone_prompt(ref_audio=(saved, saved_rate), x_vector_only_mode=True)
+        measured = model.create_voice_clone_prompt(
+            ref_audio=(saved, saved_rate), x_vector_only_mode=True
+        )
         # This model's own embedding is a comparison aid for listening, not independent validation.
         clip["referenceEmbeddingCosine"] = float(
-            cosine_similarity(prompt[0].ref_spk_embedding.float(), measured[0].ref_spk_embedding.float(), dim=-1).item()
+            cosine_similarity(
+                prompt[0].ref_spk_embedding.float(),
+                measured[0].ref_spk_embedding.float(),
+                dim=-1,
+            ).item()
         )
         metrics.append(clip)
     return metrics
@@ -153,9 +186,13 @@ def render(model: Any, stage: Path, voice: Path, passages_file: Path) -> list[di
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="operation", required=True)
-    design_args = commands.add_parser("design", help="Generate three comparable preview voices.")
+    design_args = commands.add_parser(
+        "design", help="Generate three comparable preview voices."
+    )
     design_args.add_argument("--description", required=True)
-    render_args = commands.add_parser("render", help="Reuse a saved preview as a voice identity.")
+    render_args = commands.add_parser(
+        "render", help="Reuse a saved preview as a voice identity."
+    )
     render_args.add_argument("--voice", type=Path, required=True)
     render_args.add_argument("--passages", type=Path, required=True)
     for command in (design_args, render_args):
@@ -169,11 +206,15 @@ def main() -> None:
             raise ValueError("Choose a new output folder for each trial.")
         model_dir = args.model.resolve(strict=True)
         creating = args.operation == "design"
-        verify_weights(model_dir, DESIGN_DIGEST if creating else BASE_DIGEST)
+        weights_sha256 = verify_weights(
+            model_dir, "VoiceDesign" if creating else "Base"
+        )
         start = time.perf_counter()
         model, torch = load_model(model_dir, args.device)
         load_seconds = time.perf_counter() - start
-        with TemporaryDirectory(prefix="voice-design-", dir=args.output.parent) as temporary:
+        with TemporaryDirectory(
+            prefix="voice-design-", dir=args.output.parent
+        ) as temporary:
             stage = Path(temporary) / "results"
             stage.mkdir()
             with torch.inference_mode():
@@ -184,7 +225,7 @@ def main() -> None:
                 )
             report = {
                 "device": args.device,
-                "weightsSha256": DESIGN_DIGEST if creating else BASE_DIGEST,
+                "weightsSha256": weights_sha256,
                 "modelLoadSeconds": load_seconds,
                 "clips": clips,
             }

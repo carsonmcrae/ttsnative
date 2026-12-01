@@ -48,6 +48,13 @@ const signingReceipt = Buffer.from(
       sha256: candidatePackages.msix,
       installedFullName: storeFullName('2.5.0'),
       signatureKind: 'Store',
+      signatureFootprintSha256: hex,
+      installedContents: {
+        blockMapSha256: hex,
+        manifestSha256: hex,
+        payloadSha256: hex,
+        signatureFootprintSha256: hex,
+      },
     },
   }),
 );

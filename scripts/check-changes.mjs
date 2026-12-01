@@ -3,16 +3,10 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Make every pull request declare its release impact, and keep release notes trustworthy.
- * Scope: Always: every change file and release notes file is valid, and every release tag has its
- *   notes in docs/releases/. With `--base <commit>` (pull requests): an ordinary PR adds or edits a
- *   change file whose declared surfaces match what it changes (site/ ↔ "website", documentation ↔
- *   "docs"), leaves the version and CHANGELOG.md alone, and edits published notes only with a new
- *   `revised` date; a release PR (one that changes the version) sets exactly the version its base's
- *   change files lead to, consumes all of them, adds that version's finished notes and dated
- *   CHANGELOG entry, and uses a version that was never tagged; an amendment PR (same version, change
- *   files consumed and none added: `npm run release:amend`) leaves none pending and that untagged
- *   version's notes and entry in place. A prepared version may gain release evidence by itself
- *   without changing its build inputs. Usage: `node scripts/check-changes.mjs [--base <commit>]`.
+ * Scope: Validate changes and release notes, including a new revised date for published edits.
+ *   With `--base <commit>`, check surface declarations for ordinary changes. For prepared or
+ *   amended releases, confirm the version, consumed change files, finished notes and dated
+ *   CHANGELOG. A prepared version can add readiness evidence without altering the build inputs.
  * Does NOT belong: Version consistency across files (check-version.mjs).
  */
 import { existsSync, readFileSync } from 'node:fs';

@@ -35,6 +35,12 @@ const stamp = {
   packageName: 'CarsonMcRae.TTSNative',
   version: '2.5.0.0',
 };
+const installedContents = {
+  blockMapSha256: stamp.blockMapSha256,
+  manifestSha256: stamp.manifestSha256,
+  payloadSha256: stamp.payloadSha256,
+  signatureFootprintSha256: sha('Store signing footprints'),
+};
 
 /** @param {Record<string,unknown>} [changed] */
 function fixture(changed = {}) {
@@ -47,6 +53,8 @@ function fixture(changed = {}) {
         sha256: signed,
         installedFullName: 'CarsonMcRae.TTSNative_2.5.0.0_x64__ecs8pz4eqe1py',
         signatureKind: 'Store',
+        signatureFootprintSha256: installedContents.signatureFootprintSha256,
+        installedContents,
         ...changed,
       },
     }),
@@ -73,7 +81,11 @@ function fixture(changed = {}) {
 test('requires a separately signed installed Store package with identical application content', () => {
   const { report, read } = fixture();
   assert.ok(certifiedArtifacts(report, version, read));
-  const recompressed = fixture({ blockMapSha256: sha('same blocks in a different container') });
+  const blockMapSha256 = sha('same blocks in a different container');
+  const recompressed = fixture({
+    blockMapSha256,
+    installedContents: { ...installedContents, blockMapSha256 },
+  });
   assert.ok(certifiedArtifacts(recompressed.report, version, recompressed.read));
   assert.equal(
     certifiedArtifacts(report, version, () => null),
@@ -101,6 +113,11 @@ test('requires a separately signed installed Store package with identical applic
     { contentTypesSha256: sha('different types') },
     { payloadSha256: sha('different executable') },
     { sha256: sha('different signed bytes') },
+    { signatureFootprintSha256: null },
+    { installedContents: null },
+    ...Object.keys(installedContents).map((key) => ({
+      installedContents: { ...installedContents, [key]: sha(`unmatched installed ${key}`) },
+    })),
   ]) {
     const { report: details, read: evidence } = fixture(changed);
     assert.equal(certifiedArtifacts(details, version, evidence), null);

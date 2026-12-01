@@ -147,3 +147,9 @@ covered the player grip, document-close confirmation and focus return, and globa
 The grip’s target measured 24 CSS pixels after the correction. The sampled routes and the active
 reader at 640 by 500 had no serious or critical findings in the automated axe checks. This covers
 Chromium reflow and keyboard interaction. Native WebView2 zoom and a screen-reader pass are separate.
+
+All 16 Help video and poster files decoded, and the captions stayed within each video's duration.
+Importing, reading, voices, audiobook exports, scanned PDFs, Storage, and Backup and Recovery were
+re-recorded in the integrated interface. The remaining demonstrations show the earlier app shell.
+Their illustrated steps were checked against the text guides. Help explains Simple TTS and Voice
+Designer in text. The updated videos were captured with synthetic documents and recordings.

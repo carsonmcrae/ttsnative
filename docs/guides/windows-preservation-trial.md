@@ -26,6 +26,11 @@ python "$tool\preservation_inventory.py" capture $data before.json
 
 Apply the candidate using the supported channel without uninstalling. For a signed public in-app update, record the offer and consent before installation, then observe automatic reopening. For a direct installer, install over the existing app. For MSIX use the same package family and a higher version. Record the actual acquisition and update mechanisms, source evidence, candidate package hash, versions, candidate commit and intermediate schema checkpoint. Restart the candidate, read the original fixture, and create, verify and restore a **complete** portable backup. The restore command returns a fresh directory. Stop the app before file inventories.
 
+The Store signing receipt binds the trusted signed archive to its actual installed package. The
+verifier reads the installed manifest, block map, signature, and mapped payload. A missing or
+unreadable file blocks certification. Use a disposable test environment with existing read access.
+Leave WindowsApps ownership, permissions, and signing trust intact.
+
 ```powershell
 python "$tool\preservation_fixture.py" exercise --port $port --fixture fixture.json --output after-open.json
 python "$tool\preservation_fixture.py" restore --port $port --fixture fixture.json --output backup.json

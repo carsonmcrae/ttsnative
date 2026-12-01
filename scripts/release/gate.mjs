@@ -8,7 +8,7 @@
  *   published from its release commit, reads the version's acceptance checklist and any SonarQube
  *   evidence under docs/readiness/X.Y.Z/ (and the previous gated version's checks after publishing),
  *   prints every requirement with its evidence and fails if a required one is unmet (SonarQube is
- *   optional: shown, never required). release.yml runs it before anything is built. Versions before 2.2.0
+ *   optional: shown, never required). release.yml runs it before promoting the certified packages. Versions before 2.2.0
  *   predate the gate.
  * Does NOT belong: The judgements themselves (lib/gate.mjs) or recording SonarQube's result
  *   (sonar-evidence.mjs).

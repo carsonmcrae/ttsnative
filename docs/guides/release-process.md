@@ -147,7 +147,9 @@ These need the repository owner; none of them is in the repository.
       approval is enough; up to six reviewers may be listed. Leave the wait timer at 0.
    3. **Deployment branches and tags → Selected branches and tags → Add deployment branch or tag rule →
       Tag → `v*`.** Only protected version and candidate tags use the environment. A branch build
-      cannot reach the key.
+      cannot reach the key. The environment rule controls which ref may use the environment. The
+      separate active **Protect release tags** ruleset covers `refs/tags/v*` and restricts updates and
+      deletion. Candidate preparation checks the tag’s protection as well as the environment review.
    4. **Environment secrets → Add secret:** `TAURI_SIGNING_PRIVATE_KEY` with the whole contents of
       `updater.key` (paste from the file; never from a terminal that echoes it), then
       `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` with the password. Secrets are write-only afterwards.

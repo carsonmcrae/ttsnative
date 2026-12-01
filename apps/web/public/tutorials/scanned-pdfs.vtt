@@ -1,10 +1,13 @@
 WEBVTT
 
-00:00:01.877 --> 00:00:06.265
-[On screen: This image-only PDF needs Tesseract. The app shows how to recover.]
+00:00:00.178 --> 00:00:04.976
+[On screen: Open More import options, then Review a scanned PDF.]
 
-00:00:06.265 --> 00:00:09.211
-[On screen: This PDF has selectable text. Preview one page and correct the extracted words.]
+00:00:04.976 --> 00:00:09.657
+[On screen: The image-only example needs Tesseract on this computer.]
 
-00:00:09.211 --> 00:00:11.814
-[On screen: Add to library saves the reviewed text as a new document.]
+00:00:09.657 --> 00:00:12.119
+[On screen: Preview page two of a PDF with text, then correct the extracted words.]
+
+00:00:12.119 --> 00:00:13.939
+[On screen: Add to library saves the reviewed text.]
