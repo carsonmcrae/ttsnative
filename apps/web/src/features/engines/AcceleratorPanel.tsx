@@ -101,9 +101,9 @@ export function AcceleratorPanel({
         {download} bytes to download · {formatBytes(accelerator.diskBytes)} installed ·{' '}
         {formatBytes(accelerator.stagingBytes)} free space during installation
       </p>
-      {!engineReady ? (
+      {engineReady ? null : (
         <p className="text-sm text-muted">Install the Kokoro voice model first.</p>
-      ) : null}
+      )}
       {accelerator.blockedReason ? (
         <p className="text-sm text-muted">{accelerator.blockedReason}</p>
       ) : (

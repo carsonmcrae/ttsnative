@@ -26,6 +26,8 @@ from ltts.errors import AppError, ConflictError, NotFoundError
 from ltts.media_wav import MediaKind, WavInfo
 from ltts.storage_files import linked, regular
 
+_BEGIN_IMMEDIATE = "BEGIN IMMEDIATE"
+
 type Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 type Tag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)]
 type MediaId = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{32}$")]
@@ -138,7 +140,7 @@ class MediaStore:
     def put_audio(self, path: Path, info: WavInfo, kind: MediaKind, name: str, existing: str | None) -> MediaOut:
         item = existing or new_id()
         with self.db.connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(_BEGIN_IMMEDIATE)
             old = self._row(conn, item)["digest"] if existing else None
             target = self.path(info.digest)
             # A new copy replaces a missing or damaged file; atomic rename never follows the leaf.
@@ -167,7 +169,7 @@ class MediaStore:
     def collect(self, digest: str) -> None:
         """Serialize reclamation with installs. On Windows a reader may hold the file until playback finishes."""
         with self.db.connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(_BEGIN_IMMEDIATE)
             if not conn.execute("SELECT 1 FROM imported_media WHERE digest=?", (digest,)).fetchone():
                 path = self.path(digest)
                 if regular(path, self.root.parent.parent):
@@ -185,7 +187,7 @@ class MediaStore:
 
     def remove(self, item: str) -> None:
         with self.db.connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(_BEGIN_IMMEDIATE)
             digest = self._row(conn, item)["digest"]
             conn.execute("DELETE FROM imported_media WHERE id=?", (item,))
         self.collect(digest)
@@ -212,7 +214,7 @@ class MediaStore:
     def assign(self, doc: str, body: AssignmentIn) -> list[AssignmentOut]:
         section = -1 if body.section_index is None else body.section_index
         with self.db.connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(_BEGIN_IMMEDIATE)
             self._document(conn, doc)
             if (
                 section != -1
@@ -238,7 +240,7 @@ class MediaStore:
 
     def open_audio(self, item: str, document: str | None) -> tuple[BinaryIO, int, str]:
         with self.db.connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(_BEGIN_IMMEDIATE)
             if (
                 document is not None
                 and not conn.execute(

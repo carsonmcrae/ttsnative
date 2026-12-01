@@ -107,7 +107,16 @@ def snapshot(
             section = sections[row["section_idx"]]
             if row["kind"] == "heading" and section["title"] == row["after_text"]:
                 section["title"] = row["before_text"]
-    chapters = [Chapter(section["title"], []) for section in sections]
+    return doc["title"], _chapters([section["title"] for section in sections], blocks, formats, notes)
+
+
+def _chapters(
+    titles: list[str],
+    blocks: dict[tuple[int, int], tuple[str, str]],
+    formats: dict[int, ParagraphFormat],
+    notes: list[sqlite3.Row],
+) -> list[Chapter]:
+    chapters = [Chapter(title, []) for title in titles]
     locations: dict[tuple[int, int], list[ExportBlock]] = {}
     for (section_index, root), (kind, text) in sorted(blocks.items()):
         for para in text.split("\n\n"):
@@ -117,12 +126,23 @@ def snapshot(
                 chapters[section_index].blocks.append(block)
                 locations.setdefault((section_index, root), []).append(block)
     _place_notes(chapters, locations, notes)
-    return doc["title"], chapters
+    return chapters
 
 
 def _blocks(chapters: list[Chapter]) -> Iterator[ExportBlock]:
     for chapter in chapters:
         yield from chapter.rendered()
+
+
+def _place_paragraph_note(blocks: list[ExportBlock], note: sqlite3.Row) -> bool:
+    start, length = note["quote_offset"], len(note["quote"])
+    for block in blocks:
+        if 0 <= start < len(block.text):
+            stop = min(len(block.text), start + length) if length else len(block.text)
+            block.notes.append(Note(start, stop, note["body"]))
+            return True
+        start -= len(block.text) + 2
+    return False
 
 
 def _place_notes(
@@ -134,16 +154,8 @@ def _place_notes(
         if not note["detached"] and root is None and 0 <= section < len(chapters):
             chapters[section].notes.append(Note(0, len(chapters[section].title), body))
             continue
-        start, length = note["quote_offset"], len(note["quote"])
         candidates = [] if note["detached"] else locations.get((section, root), [])
-        for block in candidates:
-            if 0 <= start < len(block.text):
-                block.notes.append(
-                    Note(start, min(len(block.text), start + length) if length else len(block.text), body)
-                )
-                break
-            start -= len(block.text) + 2
-        else:
+        if not _place_paragraph_note(candidates, note):
             # Older or damaged anchors can be unavailable without a stored detached flag.
             # Honor the explicit request to include those notes without attaching them elsewhere.
             quote = note["quote"] or "Deleted paragraph"
@@ -159,6 +171,32 @@ def _html_run(run: Run) -> str:
     return "<em>" + value + "</em>" if run.italic else value
 
 
+def _html_block(block: ExportBlock, cells: list[str]) -> str:
+    if cells:
+        return "<tr>" + "".join("<td>" + escape(cell) + "</td>" for cell in cells) + "</tr>"
+    tag = "h2" if block.kind == "heading" else "p"
+    return f"<{tag}>" + "".join(_html_run(run) for run in block.runs()) + f"</{tag}>"
+
+
+def _html_section(chapter: Chapter) -> list[str]:
+    parts = ["<section>"]
+    table_id = None
+    for block in chapter.rendered():
+        cells = block.cells()
+        current = block.fmt.table if cells and block.fmt else None
+        if current != table_id:
+            if table_id is not None:
+                parts.append("</table>")
+            if current is not None:
+                parts.append("<table>")
+            table_id = current
+        parts.append(_html_block(block, cells))
+    if table_id is not None:
+        parts.append("</table>")
+    parts.append("</section>")
+    return parts
+
+
 def _html(title: str, chapters: list[Chapter]) -> str:
     parts = [
         "<!doctype html><html><head><meta charset=utf-8><title>",
@@ -168,25 +206,7 @@ def _html(title: str, chapters: list[Chapter]) -> str:
         "</style></head><body>",
     ]
     for chapter in chapters:
-        parts.append("<section>")
-        table_id = None
-        for block in _blocks([chapter]):
-            cells = block.cells()
-            current = block.fmt.table if cells and block.fmt else None
-            if current != table_id:
-                if table_id is not None:
-                    parts.append("</table>")
-                if current is not None:
-                    parts.append("<table>")
-                table_id = current
-            if cells:
-                parts.append("<tr>" + "".join("<td>" + escape(cell) + "</td>" for cell in cells) + "</tr>")
-            else:
-                tag = "h2" if block.kind == "heading" else "p"
-                parts.append(f"<{tag}>" + "".join(_html_run(run) for run in block.runs()) + f"</{tag}>")
-        if table_id is not None:
-            parts.append("</table>")
-        parts.append("</section>")
+        parts.extend(_html_section(chapter))
     return "".join([*parts, "</body></html>"])
 
 

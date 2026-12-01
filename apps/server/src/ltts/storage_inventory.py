@@ -129,6 +129,13 @@ def _file_id(parts: tuple[str, ...], info: os.stat_result) -> str:
     return hashlib.sha256(repr(fingerprint).encode()).hexdigest()
 
 
+def _export_item(parts: tuple[str, ...], path: Path, job: sqlite3.Row) -> tuple[Category, bool, str]:
+    completed = job[1] == "succeeded" and parts[2:] == (job[2],)
+    category: Category = "exports" if completed else "temporary"
+    removable = completed or (job[1] not in {"running", "queued"} and _temporary(parts, job[3] or "audio"))
+    return category, removable, f"{job[3] or 'Export'} / {path.name}"
+
+
 def _add_file(
     snap: Snapshot,
     parts: tuple[str, ...],
@@ -144,10 +151,7 @@ def _add_file(
     if parts[:2] == ("cache", "audio") and last_used and parts[2:] == (path.stem[:2], path.stem + ".wav"):
         category, touched, name = "audio", last_used, path.name
     elif job:
-        completed = job[1] == "succeeded" and parts[2:] == (job[2],)
-        category = "exports" if completed else "temporary"
-        removable = completed or (job[1] not in {"running", "queued"} and _temporary(parts, job[3] or "audio"))
-        name = f"{job[3] or 'Export'} / {path.name}"
+        category, removable, name = _export_item(parts, path, job)
     if category == "other":
         group = parts[0] if len(parts) > 1 else "Other files"
         snap.add(category, group, group, info.st_size, touched)
@@ -177,6 +181,29 @@ class StorageInventory:
                 self._expires = time.monotonic() + 10
             return self._snapshot
 
+    def _asset_roots(self) -> list[tuple[Path, Category, Path]]:
+        groups: list[tuple[Path, Category, Path]] = []
+        for category, configured, default, owned in (
+            ("models", self.settings.models_dir, "models", load_manifest()[0].keys()),
+            ("engines", self.settings.engines_dir, "engines", ("chatterbox",)),
+        ):
+            folder = configured or self.root / default
+            roots = (folder,) if folder.parent == self.root else tuple(folder / name for name in owned)
+            for scan in roots:
+                groups.append((scan, "models" if category == "models" else "engines", folder))
+        bundled = self.settings.bundled_models_dir
+        if bundled is not None and bundled != (self.settings.models_dir or self.root / "models"):
+            groups.extend((bundled / name, "models", bundled) for name in load_manifest()[0])
+        return groups
+
+    def _measure_assets(self, snap: Snapshot, groups: list[tuple[Path, Category, Path]], errors: list[Path]) -> None:
+        bundled = self.settings.bundled_models_dir
+        for scan, kind, folder in groups:
+            for path, info in files_under(scan, set(), errors):
+                name = path.relative_to(folder).parts[0]
+                label = f"{name} (included with the app)" if folder == bundled else name
+                snap.add(kind, label, label, info.st_size, _stamp(info.st_mtime))
+
     def _scan(self) -> Snapshot:
         snap = Snapshot()
         with self.db.connect() as conn:
@@ -199,24 +226,9 @@ class StorageInventory:
                 )
             }
             used = dict(conn.execute("SELECT key, last_used_at FROM audio_cache"))
-        groups: list[tuple[Path, Category, Path]] = []
-        for category, configured, default, owned in (
-            ("models", self.settings.models_dir, "models", load_manifest()[0].keys()),
-            ("engines", self.settings.engines_dir, "engines", ("chatterbox",)),
-        ):
-            folder = configured or self.root / default
-            roots = (folder,) if folder.parent == self.root else tuple(folder / name for name in owned)
-            for scan in roots:
-                groups.append((scan, "models" if category == "models" else "engines", folder))
-        bundled = self.settings.bundled_models_dir
-        if bundled is not None and bundled != (self.settings.models_dir or self.root / "models"):
-            groups.extend((bundled / name, "models", bundled) for name in load_manifest()[0])
+        groups = self._asset_roots()
         errors: list[Path] = []
-        for scan, kind, folder in groups:
-            for path, info in files_under(scan, set(), errors):
-                name = path.relative_to(folder).parts[0]
-                label = f"{name} (included with the app)" if folder == bundled else name
-                snap.add(kind, label, label, info.st_size, _stamp(info.st_mtime))
+        self._measure_assets(snap, groups, errors)
         db_size = 0
         for path, info in files_under(self.root, {p for p, _, _ in groups}, errors):
             parts = path.relative_to(self.root).parts

@@ -119,7 +119,7 @@ def gpu_snapshot() -> tuple[GpuInfo, ...]:
     """Prefer NVIDIA's reported memory and merge the rest of the OS display inventory."""
     nvidia = _nvidia_adapters()
     other = [gpu for gpu in _platform_adapters() if gpu.vendor != "NVIDIA" or not nvidia]
-    return tuple([*nvidia, *other])
+    return (*nvidia, *other)
 
 
 def _nvidia_adapters() -> list[GpuInfo]:

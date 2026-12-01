@@ -22,6 +22,13 @@ type Mode =
   | { type: 'edit'; comment: CommentOut }
   | { type: 'delete'; comment: CommentOut };
 
+const COMMENT_TITLES = {
+  list: 'Document comments',
+  add: 'Add a comment',
+  edit: 'Edit comment',
+  delete: 'Delete this comment?',
+} as const;
+
 interface CommentsProps {
   documentId: string;
   comments: readonly CommentOut[] | undefined;
@@ -96,15 +103,11 @@ function CommentCard({
   }, [selected]);
 
   const { detached, segmentIndex } = comment;
+  const locationType = comment.paragraphIndex == null ? 'Section or page' : 'Paragraph';
   return (
     <li className="flex flex-col gap-2 rounded-[var(--radius-md)] border border-line p-3">
       <h3 ref={heading} tabIndex={-1} className="text-sm font-medium">
-        {location} ·{' '}
-        {comment.quote
-          ? 'Selected text'
-          : comment.paragraphIndex == null
-            ? 'Section or page'
-            : 'Paragraph'}
+        {location} · {comment.quote ? 'Selected text' : locationType}
       </h3>
       {detached ? (
         <p className="text-xs text-warning">
@@ -172,6 +175,13 @@ function CommentsList({
     | 'retry'
   > & { onAction: (mode: Mode) => void }
 >) {
+  const loading = loadingError ? (
+    <Banner tone="error" action={<Button onClick={retry}>Retry</Button>}>
+      {describeError(loadingError)}
+    </Banner>
+  ) : (
+    <StatusRegion label="Loading comments">Loading comments…</StatusRegion>
+  );
   return (
     <>
       <Checkbox
@@ -203,13 +213,61 @@ function CommentsList({
             </ul>
           )}
         </>
-      ) : loadingError ? (
-        <Banner tone="error" action={<Button onClick={retry}>Retry</Button>}>
-          {describeError(loadingError)}
-        </Banner>
       ) : (
-        <StatusRegion label="Loading comments">Loading comments…</StatusRegion>
+        loading
       )}
+    </>
+  );
+}
+
+function CommentEditor({
+  mode,
+  quote,
+  passages,
+  paragraph,
+  setParagraph,
+  busy,
+  body,
+  searchable,
+  setBody,
+  setSearchable,
+}: Readonly<{
+  mode: Exclude<Mode, { type: 'list' }>;
+  quote: string;
+  passages: readonly Passage[];
+  paragraph: number;
+  setParagraph: (value: number) => void;
+  busy: boolean;
+  body: string;
+  searchable: boolean;
+  setBody: (value: string) => void;
+  setSearchable: (value: boolean) => void;
+}>) {
+  if (mode.type === 'delete')
+    return <p className="text-sm wrap-anywhere whitespace-pre-wrap">{mode.comment.body}</p>;
+  return (
+    <>
+      {mode.type === 'add' &&
+        (mode.selection ? (
+          <blockquote className="max-h-32 overflow-y-auto border-l-2 border-accent pl-2 text-sm wrap-anywhere whitespace-pre-wrap text-muted">
+            {quote}
+          </blockquote>
+        ) : (
+          <PassagePicker
+            passages={passages}
+            index={paragraph}
+            onChange={setParagraph}
+            allowSection
+            disabled={busy}
+          />
+        ))}
+      <CommentFields
+        body={body}
+        searchable={searchable}
+        busy={busy}
+        onBody={setBody}
+        onSearchable={setSearchable}
+      />
     </>
   );
 }
@@ -266,19 +324,11 @@ export function DocumentCommentsDialog({
       );
     }
   };
-  const title =
-    mode.type === 'list'
-      ? 'Document comments'
-      : mode.type === 'add'
-        ? 'Add a comment'
-        : mode.type === 'edit'
-          ? 'Edit comment'
-          : 'Delete this comment?';
   return (
     <Dialog
       open
       size="lg"
-      title={title}
+      title={COMMENT_TITLES[mode.type]}
       description={mode.type === 'add' ? section.title : undefined}
       onOpenChange={() => {
         if (!busy) onClose();
@@ -321,32 +371,19 @@ export function DocumentCommentsDialog({
             loadingError={loadingError}
             retry={retry}
           />
-        ) : mode.type === 'delete' ? (
-          <p className="text-sm wrap-anywhere whitespace-pre-wrap">{mode.comment.body}</p>
         ) : (
-          <>
-            {mode.type === 'add' &&
-              (mode.selection ? (
-                <blockquote className="max-h-32 overflow-y-auto border-l-2 border-accent pl-2 text-sm wrap-anywhere whitespace-pre-wrap text-muted">
-                  {quote}
-                </blockquote>
-              ) : (
-                <PassagePicker
-                  passages={passages}
-                  index={paragraph}
-                  onChange={setParagraph}
-                  allowSection
-                  disabled={busy}
-                />
-              ))}
-            <CommentFields
-              body={body}
-              searchable={searchable}
-              busy={busy}
-              onBody={setBody}
-              onSearchable={setSearchable}
-            />
-          </>
+          <CommentEditor
+            mode={mode}
+            quote={quote}
+            passages={passages}
+            paragraph={paragraph}
+            setParagraph={setParagraph}
+            busy={busy}
+            body={body}
+            searchable={searchable}
+            setBody={setBody}
+            setSearchable={setSearchable}
+          />
         )}
         {change.isError ? <Banner tone="error">{describeError(change.error)}</Banner> : null}
         {quoteTooLong ? (

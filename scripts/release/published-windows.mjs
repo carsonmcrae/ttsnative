@@ -32,6 +32,20 @@ function catalogEntry(pkg, match) {
   return { version, fullName: pkg.PackageFullName, sha256 };
 }
 
+/** @param {Map<string,StoreBaseline>} found @param {any} pkg */
+function collectStorePackage(found, pkg) {
+  if (pkg.PackageFamilyName !== STORE_FAMILY || pkg.PackageFormat !== 'Msix') return true;
+  const match = packageName.exec(pkg.PackageFullName);
+  if (!match) return true;
+  const item = catalogEntry(pkg, match);
+  if (!item) return false;
+  const { version, sha256 } = item;
+  const existing = found.get(version);
+  if (existing && existing.sha256 !== sha256) return false;
+  found.set(version, item);
+  return true;
+}
+
 /** @param {any} catalog @returns {StoreBaseline|null} */
 export function latestStorePackage(catalog) {
   if (catalog?.Product?.ProductId !== '9PP3BKBDJP9R') return null;
@@ -40,17 +54,7 @@ export function latestStorePackage(catalog) {
   const packages = (catalog.Product.DisplaySkuAvailabilities ?? []).flatMap(
     (/** @type {any} */ sku) => sku.Sku?.Properties?.Packages ?? [],
   );
-  for (const pkg of packages) {
-    if (pkg.PackageFamilyName !== STORE_FAMILY || pkg.PackageFormat !== 'Msix') continue;
-    const match = packageName.exec(pkg.PackageFullName);
-    if (!match) continue;
-    const item = catalogEntry(pkg, match);
-    if (!item) return null;
-    const { version, sha256 } = item;
-    const existing = found.get(version);
-    if (existing && existing.sha256 !== sha256) return null;
-    found.set(version, item);
-  }
+  if (!packages.every((/** @type {any} */ pkg) => collectStorePackage(found, pkg))) return null;
   return [...found.values()].sort((a, b) => compareVersions(b.version, a.version))[0] ?? null;
 }
 

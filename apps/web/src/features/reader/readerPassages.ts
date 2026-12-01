@@ -62,6 +62,16 @@ export function readerSelection(
   const range = selection?.rangeCount ? selection.getRangeAt(0) : undefined;
   const passage = passages.find(({ segments }) => segments.some(({ index }) => index === first));
   if (!passage || !range || !root.contains(range.commonAncestorContainer)) return null;
+  return selectedRange(root, passage, range, first, last);
+}
+
+function selectedRange(
+  root: HTMLElement,
+  passage: Passage,
+  range: Range,
+  first: number | undefined,
+  last: number | undefined,
+): PassageSelection | null {
   let offset = 0;
   let start = 0;
   for (const segment of passage.segments) {

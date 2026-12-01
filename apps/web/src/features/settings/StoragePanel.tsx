@@ -154,7 +154,9 @@ function CacheAllocation({
           Apply limit
         </Button>
       </div>
-      {valid ? null : <p role="status">Choose a size from 64 MB to 64 GB, in whole megabytes.</p>}
+      {valid ? null : (
+        <StatusRegion>Choose a size from 64 MB to 64 GB, in whole megabytes.</StatusRegion>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button
           disabled={busy || overview.cacheLimitBytes === overview.recommendedBytes}
@@ -245,7 +247,7 @@ function ItemList({
               </li>
             ))}
           </ul>
-          {!query.data.items.length ? <p>No items on this page.</p> : null}
+          {query.data.items.length === 0 ? <p>No items on this page.</p> : null}
           {offset > 0 || query.data.total > PAGE_SIZE ? (
             <div className="flex items-center gap-2">
               <Button disabled={!offset} onClick={() => setOffset(offset - PAGE_SIZE)}>
@@ -280,13 +282,76 @@ function StorageResult({ result }: Readonly<{ result: CleanupResult }>) {
   );
 }
 
+function confirmation(action: Action) {
+  switch (action.kind) {
+    case 'clear':
+      return {
+        title: 'Clear the audio cache?',
+        description:
+          'Generated narration will be regenerated as you listen. Documents, voices and completed exports stay in your library.',
+        confirmLabel: 'Clear cache',
+      };
+    case 'limit':
+      return {
+        title: 'Reduce the audio cache?',
+        description:
+          'The oldest unused clips will be removed to fit the new limit. Active audio stays available until it finishes.',
+        confirmLabel: 'Apply limit',
+      };
+    case 'item':
+      return {
+        title: 'Remove this file?',
+        description: `${action.item.name} (${formatBytes(action.item.bytes)}) will be deleted from managed storage.`,
+        confirmLabel: 'Remove file',
+      };
+  }
+}
+
+function StorageCategories({
+  data,
+  request,
+  busy,
+}: Readonly<{ data: StorageOverview; request: (action: Action) => void; busy: boolean }>) {
+  const [category, setCategory] = useState<StorageCategory | null>(null);
+  return (
+    <div>
+      <h3 className="font-semibold">Storage by category</h3>
+      <p className="mt-1 text-muted">
+        Only generated audio is cleared with the cache. Documents, recordings and finished exports
+        are managed separately.
+      </p>
+      {data.unreadable ? (
+        <Banner tone="warning">Some files could not be measured. Sizes shown are partial.</Banner>
+      ) : null}
+      <ul className="mt-2 divide-y divide-line">
+        {data.categories.map((row) => (
+          <li key={row.category}>
+            <button
+              className="flex w-full flex-wrap items-center justify-between gap-2 rounded-sm py-2 text-left focus-visible:outline-2"
+              aria-expanded={category === row.category}
+              onClick={() => setCategory(category === row.category ? null : row.category)}
+            >
+              <span className="font-medium text-accent-text">{labels[row.category][0]}</span>
+              <span className="text-muted">
+                {pluralize(row.count, 'item')} · {formatBytes(row.bytes)}
+              </span>
+            </button>
+            {category === row.category ? (
+              <ItemList category={category} request={request} busy={busy} />
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function StoragePanel() {
   const client = useQueryClient();
   const overview = useQuery({
     queryKey: ['storage', 'overview'],
     queryFn: ({ signal }) => api<StorageOverview>(URL, { signal }),
   });
-  const [category, setCategory] = useState<StorageCategory | null>(null);
   const [pending, setPending] = useState<Action | null>(null);
   const change = useMutation({
     mutationFn: runAction,
@@ -319,18 +384,6 @@ export function StoragePanel() {
     else setPending(action);
   };
   const result = change.data;
-  const clear = pending?.kind === 'clear';
-  const limit = pending?.kind === 'limit';
-  const info = clear
-    ? 'Generated narration will be regenerated as you listen. Documents, voices and completed exports stay in your library.'
-    : limit
-      ? 'The oldest unused clips will be removed to fit the new limit. Active audio stays available until it finishes.'
-      : pending?.kind === 'item'
-        ? pending.item.name +
-          ' (' +
-          formatBytes(pending.item.bytes) +
-          ') will be deleted from managed storage.'
-        : '';
   return (
     <div className="grid min-w-0 gap-5 text-sm">
       <p className="break-all text-muted">Data folder: {data.dataDir}</p>
@@ -354,49 +407,13 @@ export function StoragePanel() {
       {change.isPending ? <StatusRegion>Updating storage…</StatusRegion> : null}
       {result ? <StorageResult result={result} /> : null}
       {change.isError ? <Banner tone="error">{describeError(change.error)}</Banner> : null}
-      <div>
-        <h3 className="font-semibold">Storage by category</h3>
-        <p className="mt-1 text-muted">
-          Only generated audio is cleared with the cache. Documents, recordings and finished exports
-          are managed separately.
-        </p>
-        {data.unreadable ? (
-          <Banner tone="warning">Some files could not be measured. Sizes shown are partial.</Banner>
-        ) : null}
-        <ul className="mt-2 divide-y divide-line">
-          {data.categories.map((row) => (
-            <li key={row.category}>
-              <button
-                className="flex w-full flex-wrap items-center justify-between gap-2 rounded-sm py-2 text-left focus-visible:outline-2"
-                aria-expanded={category === row.category}
-                onClick={() => setCategory(category === row.category ? null : row.category)}
-              >
-                <span className="font-medium text-accent-text">{labels[row.category][0]}</span>
-                <span className="text-muted">
-                  {pluralize(row.count, 'item')} · {formatBytes(row.bytes)}
-                </span>
-              </button>
-              {category === row.category ? (
-                <ItemList category={category} request={request} busy={change.isPending} />
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      </div>
+      <StorageCategories data={data} request={request} busy={change.isPending} />
       <ImportedMediaPanel />
       {pending ? (
         <ConfirmDialog
           open
           onOpenChange={() => setPending(null)}
-          title={
-            clear
-              ? 'Clear the audio cache?'
-              : limit
-                ? 'Reduce the audio cache?'
-                : 'Remove this file?'
-          }
-          description={info}
-          confirmLabel={clear ? 'Clear cache' : limit ? 'Apply limit' : 'Remove file'}
+          {...confirmation(pending)}
           busy={change.isPending}
           onConfirm={() => change.mutate(pending)}
         />

@@ -72,6 +72,81 @@ interface HistoryProps {
   onClose: () => void;
 }
 
+const RESTORE_TITLES = {
+  section: 'Restore this section?',
+  document: 'Restore the original reading text?',
+};
+type RestoreScope = keyof typeof RESTORE_TITLES;
+
+function HistoryEntries({
+  editor,
+  sections,
+  sectionIndex,
+  busy,
+  onRestore,
+  setRestore,
+  loadingError,
+  onRetry,
+}: Readonly<
+  Omit<HistoryProps, 'onClose' | 'error'> & { setRestore: (scope: RestoreScope) => void }
+>) {
+  if (!editor)
+    return loadingError ? (
+      <Banner tone="error" action={<Button onClick={onRetry}>Retry</Button>}>
+        {describeError(loadingError)}
+      </Banner>
+    ) : (
+      <StatusRegion label="Loading edit history">Loading edit history…</StatusRegion>
+    );
+  const active = editor.history.filter((edit) => edit.action === 'edit' && edit.active);
+  return (
+    <>
+      {editor.history.length === 0 ? <p className="text-sm text-muted">No edits yet.</p> : null}
+      {active.length ? (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            disabled={busy || !active.some((edit) => edit.sectionIndex === sectionIndex)}
+            onClick={() => setRestore('section')}
+          >
+            Restore this section
+          </Button>
+          <Button size="sm" disabled={busy} onClick={() => setRestore('document')}>
+            Restore original
+          </Button>
+        </div>
+      ) : null}
+      {editor.history.map((edit) => {
+        const location = sections[edit.sectionIndex]?.title;
+        const status = edit.active ? ' · Active' : ' · Reverted';
+        return (
+          <details key={edit.version} className="rounded-[var(--radius-md)] border border-line p-3">
+            <summary className="cursor-pointer text-sm font-medium">
+              {ACTIONS[edit.action]} · Version {edit.version} · {location} · Paragraph{' '}
+              {edit.paragraphIndex + 1}
+            </summary>
+            <p className="mt-1 mb-3 text-xs text-muted">
+              <time dateTime={edit.createdAt}>{new Date(edit.createdAt).toLocaleString()}</time>
+              {edit.action === 'edit' && status}
+            </p>
+            <ChangeText edit={edit} />
+            {edit.action === 'edit' ? (
+              <Button
+                size="sm"
+                className="mt-3"
+                disabled={busy}
+                onClick={() => onRestore({ expectedVersion: editor.version, editId: edit.version })}
+              >
+                {edit.active ? 'Undo edit' : 'Redo edit'}
+              </Button>
+            ) : null}
+          </details>
+        );
+      })}
+    </>
+  );
+}
+
 export function DocumentHistoryDialog({
   editor,
   sections,
@@ -83,19 +158,12 @@ export function DocumentHistoryDialog({
   onRestore,
   onClose,
 }: Readonly<HistoryProps>) {
-  const [restore, setRestore] = useState<'section' | 'document' | null>(null);
-  const active = editor?.history.filter((edit) => edit.action === 'edit' && edit.active) ?? [];
+  const [restore, setRestore] = useState<RestoreScope | null>(null);
   const sectionTitle = sections[sectionIndex]?.title;
   return (
     <Dialog
       open
-      title={
-        restore
-          ? restore === 'section'
-            ? 'Restore this section?'
-            : 'Restore the original reading text?'
-          : 'Edit history'
-      }
+      title={restore ? RESTORE_TITLES[restore] : 'Edit history'}
       description={
         restore
           ? 'This restores the text and keeps its edit history. Comments whose passages change may become detached.'
@@ -140,65 +208,17 @@ export function DocumentHistoryDialog({
             Restore {restore === 'section' ? sectionTitle : 'every section'} to its original reading
             text.
           </p>
-        ) : editor ? (
-          <>
-            {editor.history.length === 0 ? (
-              <p className="text-sm text-muted">No edits yet.</p>
-            ) : null}
-            {active.length ? (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  disabled={busy || !active.some((edit) => edit.sectionIndex === sectionIndex)}
-                  onClick={() => setRestore('section')}
-                >
-                  Restore this section
-                </Button>
-                <Button size="sm" disabled={busy} onClick={() => setRestore('document')}>
-                  Restore original
-                </Button>
-              </div>
-            ) : null}
-            {editor.history.map((edit) => {
-              const location = sections[edit.sectionIndex]?.title;
-              return (
-                <details
-                  key={edit.version}
-                  className="rounded-[var(--radius-md)] border border-line p-3"
-                >
-                  <summary className="cursor-pointer text-sm font-medium">
-                    {ACTIONS[edit.action]} · Version {edit.version} · {location} · Paragraph{' '}
-                    {edit.paragraphIndex + 1}
-                  </summary>
-                  <p className="mt-1 mb-3 text-xs text-muted">
-                    <time dateTime={edit.createdAt}>
-                      {new Date(edit.createdAt).toLocaleString()}
-                    </time>
-                    {edit.action === 'edit' ? (edit.active ? ' · Active' : ' · Reverted') : null}
-                  </p>
-                  <ChangeText edit={edit} />
-                  {edit.action === 'edit' ? (
-                    <Button
-                      size="sm"
-                      className="mt-3"
-                      disabled={busy}
-                      onClick={() =>
-                        onRestore({ expectedVersion: editor.version, editId: edit.version })
-                      }
-                    >
-                      {edit.active ? 'Undo edit' : 'Redo edit'}
-                    </Button>
-                  ) : null}
-                </details>
-              );
-            })}
-          </>
-        ) : loadingError ? (
-          <Banner tone="error" action={<Button onClick={onRetry}>Retry</Button>}>
-            {describeError(loadingError)}
-          </Banner>
         ) : (
-          <StatusRegion label="Loading edit history">Loading edit history…</StatusRegion>
+          <HistoryEntries
+            editor={editor}
+            sections={sections}
+            sectionIndex={sectionIndex}
+            busy={busy}
+            onRestore={onRestore}
+            setRestore={setRestore}
+            loadingError={loadingError}
+            onRetry={onRetry}
+          />
         )}
       </div>
     </Dialog>

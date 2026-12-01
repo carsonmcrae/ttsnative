@@ -109,6 +109,16 @@ def create_app(
     app.state.agent = agent
     install_error_handlers(app)
 
+    _register_routes(app)
+    if static_dir is not None:
+        _mount_static(app, static_dir)
+    app.add_middleware(SecurityMiddleware, settings=settings, lan=services.lan)
+    services.lan.attach(app)  # LAN mode serves this same app, with the same checks
+    return app
+
+
+def _register_routes(app: FastAPI) -> None:
+    """Mount the application routes and register explicitly supported agent operations."""
     from ltts.agent.router import _native
     from ltts.agent.router import reader_router as agent_reader_router
     from ltts.agent.router import router as agent_router
@@ -138,18 +148,36 @@ def create_app(
     from ltts.voices.router import router as voices_router
     from ltts.voices.sessions_router import router as voice_sessions_router
 
-    routers = (system_router, documents_router, share_router, audio_router, engines_router, voices_router,
-                   voice_sessions_router, exports_router, preferences_router, pronunciation_router,
-                   styling_router, details_router, document_edits_router, shelf_router, catalog_router, presets_router, integrations_router,
-                   speech_api_settings_router, speech_api_router, lan_router, sfx_router,
-                   agent_router, agent_reader_router, discovery_router, storage_router, media_router)  # fmt: skip
+    routers = (
+        system_router,
+        documents_router,
+        share_router,
+        audio_router,
+        engines_router,
+        voices_router,
+        voice_sessions_router,
+        exports_router,
+        preferences_router,
+        pronunciation_router,
+        styling_router,
+        details_router,
+        document_edits_router,
+        shelf_router,
+        catalog_router,
+        presets_router,
+        integrations_router,
+        speech_api_settings_router,
+        speech_api_router,
+        lan_router,
+        sfx_router,
+        agent_router,
+        agent_reader_router,
+        discovery_router,
+        storage_router,
+        media_router,
+    )
     for router in routers:
         app.include_router(router)
     app.include_router(portable_router)
     app.include_router(recovery_router)
     add_operations(app, _native, routers)
-    if static_dir is not None:
-        _mount_static(app, static_dir)
-    app.add_middleware(SecurityMiddleware, settings=settings, lan=services.lan)
-    services.lan.attach(app)  # LAN mode serves this same app, with the same checks
-    return app

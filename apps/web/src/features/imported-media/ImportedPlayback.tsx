@@ -6,6 +6,7 @@
  * Does NOT belong: Playing bundled tracks or changing the stored arrangement.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { StatusRegion } from '@/components/ui/Feedback';
 import { useMusic } from '@/features/music/MusicProvider';
 import { usePlayer } from '@/features/player/PlayerProvider';
 import { ramp } from '@/lib/audio/webAudio';
@@ -79,9 +80,9 @@ function Stream({ item, volume, playing, documentId }: Readonly<ChannelProps>) {
   return (
     <>
       {failed || !item.available ? (
-        <p role="status" className="text-sm text-danger">
+        <StatusRegion className="text-sm text-danger">
           Couldn’t play “{item.name}”. Check the managed copy in Storage settings.
-        </p>
+        </StatusRegion>
       ) : null}
     </>
   );

@@ -10,6 +10,7 @@ Does NOT belong: Secret export or switching the running library.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -62,11 +63,19 @@ def _root(services: ServicesDep) -> Path:
     return _inside(recovery, "portable")
 
 
+def _archives(root: Path) -> Iterator[Path]:
+    for entry in root.glob("*.zip"):
+        if entry.suffix == ".zip" and re.fullmatch(_ID, entry.stem):
+            yield entry
+
+
 def _item(services: ServicesDep, archive_id: str) -> Path:
-    path = _inside(_root(services), f"{archive_id}.zip")
-    if not path.is_file():
+    root = _root(services)
+    # An external ID selects a known entry. It never becomes part of a path.
+    selected = next((_inside(root, entry.name) for entry in _archives(root) if entry.stem == archive_id), None)
+    if selected is None or not selected.is_file():
         raise NotFoundError("That portable backup is unavailable.", code="backup_missing")
-    return path
+    return selected
 
 
 def _info(path: Path, manifest: PortableManifest | None) -> ArchiveInfo:
@@ -89,12 +98,8 @@ def _info(path: Path, manifest: PortableManifest | None) -> ArchiveInfo:
 @router.get("")
 def list_archives(services: ServicesDep) -> list[ArchiveInfo]:
     root = _root(services)
-    if not root.exists():
-        return []
     records = []
-    for entry in root.iterdir():
-        if not re.fullmatch(_ID, entry.stem) or entry.suffix != ".zip":
-            continue
+    for entry in _archives(root):
         path = _inside(root, entry.name)
         if not path.is_file():
             continue
@@ -125,7 +130,7 @@ def download_archive(archive_id: ArchiveId, services: ServicesDep) -> FileRespon
     path = _item(services, archive_id)
     return FileResponse(
         path,
-        filename=f"TTSNative-backup-{archive_id[:8]}.zip",
+        filename=f"TTSNative-backup-{path.stem[:8]}.zip",
         media_type="application/zip",
     )
 
@@ -139,7 +144,7 @@ def verify_portable(archive_id: ArchiveId, services: ServicesDep) -> ArchiveInfo
 @router.post("/{archive_id}/restore-copy", status_code=201)
 def restore_portable(archive_id: ArchiveId, services: ServicesDep) -> RecoveredCopy:
     path = _item(services, archive_id)
-    restored = restore_archive(path, path.parent.parent, services.settings.min_free_disk_mb)
+    restored = restore_archive(path, _root(services).parent, services.settings.min_free_disk_mb)
     return RecoveredCopy(directory=str(restored))
 
 

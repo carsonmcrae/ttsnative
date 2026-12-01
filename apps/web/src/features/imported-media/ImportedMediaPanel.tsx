@@ -11,6 +11,7 @@ import { useSearchParams } from 'react-router';
 import { api, describeError } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Dialog';
+import { StatusRegion } from '@/components/ui/Feedback';
 import { Input, Select } from '@/components/ui/Field';
 import { formatBytes, formatClock } from '@/lib/format';
 import { MediaAssignment } from './MediaAssignment';
@@ -73,9 +74,9 @@ function MediaEditor({ item, documentId }: Readonly<{ item: ImportedMedia; docum
           src={audioUrl(item)}
         />
       ) : (
-        <p role="status">
+        <StatusRegion>
           The managed copy is missing. Replace it to restore playback and assignments.
-        </p>
+        </StatusRegion>
       )}
       <form
         className="grid gap-3 sm:grid-cols-2"
@@ -133,7 +134,7 @@ function MediaEditor({ item, documentId }: Readonly<{ item: ImportedMedia; docum
         </label>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} />
-          Loop during narration
+          <span>Loop during narration</span>
         </label>
         <Button type="submit" disabled={change.isPending}>
           Save audio settings
@@ -164,7 +165,7 @@ function MediaEditor({ item, documentId }: Readonly<{ item: ImportedMedia; docum
         </Button>
       </div>
       {change.isError ? <p role="alert">{describeError(change.error)}</p> : null}
-      {change.isSuccess ? <p role="status">Audio library updated.</p> : null}
+      {change.isSuccess ? <StatusRegion>Audio library updated.</StatusRegion> : null}
       {pending ? (
         <ConfirmDialog
           open
@@ -246,7 +247,7 @@ export function ImportedMediaPanel() {
           }}
         />
       </label>
-      {upload.isPending ? <p role="status">Importing audio…</p> : null}
+      {upload.isPending ? <StatusRegion>Importing audio…</StatusRegion> : null}
       {upload.isError || library.isError ? (
         <p role="alert">{describeError(upload.error ?? library.error)}</p>
       ) : null}

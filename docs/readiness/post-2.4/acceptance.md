@@ -34,6 +34,8 @@ Source preview timings compare 2.4.0 with the feature branch on the same Windows
 
 On the RTX 3080, the same Kokoro warm sentence took 0.480 s on CPU and 0.099 s on CUDA. CUDA produced the same sample counts and 0.989–0.997 waveform cosine similarity. The production CUDA worker paid 8.068 s on its cold first request. Chatterbox's warm sample took 9.244 s on CPU and 2.005 s on CUDA. Start-up and sustained-memory behavior should be evaluated separately from warm generation. [Method and raw observations](../../guides/engine-performance.md)
 
+The 10-minute Chromium listening comparison reached sentence 110 of 540 in both runs without page errors. The renderer started at 143 MB in both, peaked at 209 MB on 2.4.0 and 213 MB on the feature build, and settled to 204 MB and 206 MB after a minute paused. Post-GC JavaScript heap finished at 10 MB in both. Native renderer memory rose during both runs. A longer test on the final Windows build remains open.
+
 ## Data preservation and packaging
 
 - The exact public 2.4.0 direct installer passed a clean Windows 11 guest installation and launched. The same installed application seeded and re-opened a synthetic library with documents, a real voice recording, metadata, a completed export and a paused export with saved sentences. [Published build acceptance](../2.4.0/acceptance.md)

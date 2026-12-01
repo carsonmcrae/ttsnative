@@ -40,9 +40,12 @@ it('opens multiple notes from one indicator and jumps to their common passage', 
   expect(dialog.getByText('Observation west')).toBeVisible();
   const first = dialog.getByText('Observation east').closest('li')!;
   expect(within(first).getByRole('heading')).toHaveFocus();
+  const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
   await user.click(within(first).getByRole('button', { name: 'Go to passage' }));
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(container.querySelector('[data-index="1"]')).toBeVisible();
+  const target = container.querySelector('[data-index="1"]');
+  await waitFor(() => expect(target).toHaveAttribute('data-active', 'true'));
+  expect(scroll.mock.contexts).toContain(target);
 });
 
 it('removes only the deep-linked comment parameter when navigating to a different section', async () => {
@@ -54,7 +57,9 @@ it('removes only the deep-linked comment parameter when navigating to a differen
   const dialog = within(await screen.findByRole('dialog', { name: 'Document comments' }));
   await userEvent.setup().click(await dialog.findByRole('button', { name: 'Go to passage' }));
   await waitFor(() => expect(router.state.location.search).toBe('?source=library'));
-  await waitFor(() => expect(container.querySelector('[data-index="3"]')).toBeVisible());
+  await waitFor(() =>
+    expect(container.querySelector('[data-index="3"]')).toHaveAttribute('data-active', 'true'),
+  );
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 

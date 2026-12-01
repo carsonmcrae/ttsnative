@@ -239,8 +239,6 @@ def _read_manifest(zipped: ZipFile) -> PortableManifest:
 def _read_file(zipped: ZipFile, item: BackupFile, target: Path | None) -> None:
     checksum = hashlib.sha256()
     size = 0
-    if target:
-        target.parent.mkdir(parents=True, exist_ok=True)
     with zipped.open(item.path) as source, target.open("xb") if target else nullcontext() as output:
         while block := source.read(BLOCK):
             size += len(block)
@@ -272,15 +270,33 @@ def _check_database(path: Path, version: int) -> None:
             raise _invalid("The portable archive contains device credentials or integration configuration.")
 
 
+def _staged_file(root: Path, item: BackupFile, scope: Scope) -> Path:
+    """Resolve each checked archive name against the private, independently chosen staging root."""
+    relative = _name(item.path, scope)
+    target = root / relative
+    resolved = target.resolve()
+    if not resolved.is_relative_to(root) or resolved != target:
+        raise _invalid("A restored file must stay within its staging directory.")
+    parent = root
+    for part in relative.parts[:-1]:
+        parent /= part
+        parent.mkdir(mode=0o700, exist_ok=True)
+        _regular(parent)  # also reject Windows reparse points that resolve inside the directory
+    return target
+
+
 def verify_archive(path: Path, staging: Path | None = None) -> PortableManifest:
     """Verify bounds, names and byte hashes. Optional output must be a new app-owned staging directory."""
     try:
         with ZipFile(path) as zipped:
             manifest = _read_manifest(zipped)
+            if staging:
+                _regular(staging)
+                staging = staging.resolve()
             for item in manifest.files:
                 # Restore a verified database even in a verify-only run to validate actual SQLite access.
                 if staging:
-                    _read_file(zipped, item, staging / item.path)
+                    _read_file(zipped, item, _staged_file(staging, item, manifest.scope))
                 elif item.path == DATABASE:
                     with TemporaryDirectory(prefix="ttsnative-verify-") as temporary:
                         target = Path(temporary) / DATABASE

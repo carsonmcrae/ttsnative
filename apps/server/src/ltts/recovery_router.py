@@ -12,6 +12,7 @@ import json
 import re
 import shutil
 import sqlite3
+from collections.abc import Iterator
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
@@ -30,6 +31,7 @@ from ltts.errors import ConflictError, ForbiddenError, NotFoundError
 from ltts.recovery_sqlite import DATABASE, check_copy, checkpoint, digest
 from ltts.security import TEST_CLIENT
 from ltts.speech_api.guard import is_local
+from ltts.storage_files import linked
 
 ID = re.compile(r"^schema-\d{1,6}-[0-9a-f]{32}$", re.ASCII)
 CheckpointId = Annotated[str, RoutePath(pattern=ID)]
@@ -67,9 +69,23 @@ class RecoveredCopy(ApiModel):
 
 def _inside(folder: Path, name: str) -> Path:
     path = folder / name
-    if path.resolve() != folder.resolve() / name:
+    anchor = folder.resolve()
+    resolved = path.resolve()
+    if resolved.parent != anchor or resolved != anchor / name:
         raise ConflictError("This recovery item points outside its folder.", code="invalid_checkpoint")
+    try:
+        entry = path.lstat()
+    except FileNotFoundError:
+        return path
+    if linked(entry):
+        raise ConflictError("This recovery item is linked or redirected.", code="invalid_checkpoint")
     return path
+
+
+def _checkpoints(root: Path) -> Iterator[Path]:
+    for item in root.glob("schema-*"):
+        if ID.fullmatch(item.name):
+            yield item
 
 
 def _manifest(folder: Path) -> Manifest:
@@ -95,9 +111,7 @@ def _info(folder: Path) -> CheckpointInfo:
 @router.get("")
 def available(services: ServicesDep) -> list[CheckpointInfo]:
     root = _inside(services.db.path.parent, "recovery")
-    if not root.exists():
-        return []
-    result = [_info(_inside(root, item.name)) for item in root.iterdir() if re.fullmatch(ID, item.name)]
+    result = [_info(_inside(root, item.name)) for item in _checkpoints(root)]
     return sorted(result, key=lambda item: item.manifest.created_at.isoformat() if item.manifest else "", reverse=True)
 
 
@@ -114,8 +128,9 @@ def create(services: ServicesDep) -> CheckpointInfo:
 
 def _verified(services: ServicesDep, checkpoint_id: str) -> tuple[Path, Manifest]:
     root = _inside(services.db.path.parent, "recovery")
-    folder = _inside(root, checkpoint_id)
-    if not folder.is_dir():
+    # A caller selects a known directory entry; only the filesystem supplies the path.
+    folder = next((_inside(root, item.name) for item in _checkpoints(root) if item.name == checkpoint_id), None)
+    if folder is None or not folder.is_dir():
         raise NotFoundError("This checkpoint could not be found.", code="checkpoint_missing")
     manifest = _manifest(folder)
     if manifest.source_schema > len(MIGRATIONS):
@@ -139,7 +154,7 @@ def verify(checkpoint_id: CheckpointId, services: ServicesDep) -> CheckpointInfo
 @router.post("/{checkpoint_id}/restore-copy", status_code=201)
 def restore_copy(checkpoint_id: CheckpointId, services: ServicesDep) -> RecoveredCopy:
     source, manifest = _verified(services, checkpoint_id)
-    root = source.parent.parent
+    root = _inside(services.db.path.parent, "recovery")
     ensure_free_space(root, manifest.size, services.settings.min_free_disk_mb)
     with TemporaryDirectory(dir=root, prefix=".restoring-") as temporary:
         folder = Path(temporary) / "library"

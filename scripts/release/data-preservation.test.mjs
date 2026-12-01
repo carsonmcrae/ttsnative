@@ -16,9 +16,11 @@ const hex = 'a'.repeat(64);
 const commit = 'b'.repeat(40);
 const version = '2.5.0';
 const previous = '2.4.0';
+/** @param {string} version */
+const storeFullName = (version) => `CarsonMcRae.TTSNative_${version}.0_x64__ecs8pz4eqe1py`;
 const store = {
   version: '2.3.0',
-  fullName: 'CarsonMcRae.TTSNative_2.3.0.0_x64__ecs8pz4eqe1py',
+  fullName: storeFullName('2.3.0'),
   sha256: hex,
 };
 const published = {
@@ -90,14 +92,13 @@ function input(changes = {}) {
   const files = new Map();
   /** @type {Record<string,{file:string,sha256:string}>} */
   const runs = {};
-  for (const [key, origin, channel] of [
-    ['nsis', previous, 'nsis'],
-    ['msix', store.version, 'msix'],
-    ['nsis-2.1.0', '2.1.0', 'nsis'],
-    ['nsis-2.2.0', '2.2.0', 'nsis'],
-  ]) {
+  for (const [key, origin, channel, first] of /** @type {const} */ ([
+    ['nsis', previous, 'nsis', 20],
+    ['msix', store.version, 'msix', 17],
+    ['nsis-2.1.0', '2.1.0', 'nsis', 16],
+    ['nsis-2.2.0', '2.2.0', 'nsis', 17],
+  ])) {
     const file = `preservation-${key?.replaceAll('.', '-')}.json`;
-    const first = origin === '2.1.0' ? 16 : origin === '2.2.0' || origin === '2.3.0' ? 17 : 20;
     const result = evidence({
       sourceVersion: origin,
       channel,
@@ -181,7 +182,7 @@ test('matches the newest x64 Store package and rejects ambiguous or unauthentica
     },
   });
   assert.deepEqual(latestStorePackage(catalog([pkg, pkg])), store);
-  const later = { ...pkg, PackageFullName: pkg.PackageFullName.replace('2.3.0.0', '2.4.0.0') };
+  const later = { ...pkg, PackageFullName: storeFullName('2.4.0') };
   assert.equal(latestStorePackage(catalog([pkg, later]))?.version, '2.4.0');
   for (const malformed of [
     { HashAlgorithm: 'MD5' },

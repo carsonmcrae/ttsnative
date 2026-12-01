@@ -39,6 +39,7 @@ from ltts.documents.spoken import UNREAD_SQL, Unread, unread
 from ltts.documents.structures import SectionInfo, Segment
 from ltts.errors import ConflictError, NotFoundError
 
+_SECTION_GONE = "That section does not exist."
 _DOCUMENT_GONE = "That document no longer exists."
 # One complete query: every document (most recently read or added first), or only the one whose id
 # is passed as :document_id.
@@ -172,7 +173,7 @@ class DocumentRepository:
                 (f"$[{section_index}]", document_id),
             ).fetchone()
         if row is None or row[0] is None:
-            raise NotFoundError("That section does not exist.", code="section_not_found")
+            raise NotFoundError(_SECTION_GONE, code="section_not_found")
         section = json.loads(row[0])
         start = int(section["start_segment"])
         return range(start, start + int(section["segment_count"]))
@@ -184,7 +185,7 @@ class DocumentRepository:
                 (document_id, section_index),
             ).fetchall()
         if not rows:
-            raise NotFoundError("That section does not exist.", code="section_not_found")
+            raise NotFoundError(_SECTION_GONE, code="section_not_found")
         return SectionContent(section_index=section_index, segments=[_segment(r) for r in rows])
 
     def segments_detail(self, document_id: str) -> list[SegmentOut]:
@@ -204,7 +205,7 @@ class DocumentRepository:
                 raise NotFoundError(_DOCUMENT_GONE, code="document_not_found")
             sections = json.loads(row["sections_json"])
             if not 0 <= section_index < len(sections):
-                raise NotFoundError("That section does not exist.", code="section_not_found")
+                raise NotFoundError(_SECTION_GONE, code="section_not_found")
             if title is not None:
                 sections[section_index]["title"] = title
             if start_segment is not None and start_segment != sections[section_index]["start_segment"]:

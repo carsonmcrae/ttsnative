@@ -21,6 +21,9 @@ from urllib.request import ProxyHandler, Request, build_opener
 from preservation_inventory import digest, read_json, require
 
 VOICE = "kokoro:af_heart"
+EXPORT_PATH = "/exports/"
+DOCUMENT_PATH = "/documents/"
+PREFERENCES = "/preferences"
 EDIT = "The silver heron returned beside a blue lantern."
 NOTE = "Check the lantern colour in revision two."
 
@@ -59,14 +62,16 @@ class LocalApp:
         req = Request(self.prefix + path, data=body, headers=headers, method=method)
         with self.http.open(req, timeout=180) as response:
             value = response.read()
-        return value if binary else (json.loads(value) if value else None)
+        if binary:
+            return value
+        return json.loads(value) if value else None
 
 
 def wait_export(api, job, pause=False):
     deadline = time.monotonic() + 600
     requested = False
     while time.monotonic() < deadline:
-        item = api("/exports/" + job)
+        item = api(EXPORT_PATH + job)
         status = item["job"]["status"]
         if pause and status == "paused" and item["savedSentences"] > 0:
             return
@@ -74,7 +79,7 @@ def wait_export(api, job, pause=False):
             return
         require(status in {"queued", "running"}, f"Unexpected export status {status}")
         if pause and not requested and item["savedSentences"] > 0:
-            api("/exports/" + job + "/pause", "POST")
+            api(EXPORT_PATH + job + "/pause", "POST")
             requested = True
         time.sleep(0.15)
     raise TimeoutError("Export did not reach the requested state")
@@ -97,7 +102,7 @@ def seed(api, samples, schema):
     book = "\n\n".join(f'Chapter note {i}. "The river is rising," said Mara.' for i in range(1, 121))
     long_id = api("/documents/text", "POST", {"title": "Heron field notes", "text": book})["id"]
     docs.append(long_id)
-    prefix = "/documents/" + long_id
+    prefix = DOCUMENT_PATH + long_id
     api(prefix + "/progress", "PUT", {"segmentIndex": 2, "voiceId": VOICE})
     api(
         prefix + "/bookmarks",
@@ -141,9 +146,9 @@ def seed(api, samples, schema):
     )
     api("/pronunciations", "POST", {"word": "Kael", "sayAs": "Kale"})
     api(
-        "/preferences",
+        PREFERENCES,
         "PUT",
-        {**api("/preferences"), "playbackRate": 1.25, "exportFormat": "wav"},
+        {**api(PREFERENCES), "playbackRate": 1.25, "exportFormat": "wav"},
     )
     api(
         "/integrations/audiobookshelf",
@@ -170,7 +175,7 @@ def seed(api, samples, schema):
 
 def extend(api):
     doc = api("/documents/upload?filename=lantern.txt", "POST", b"A heron waited by the path.")["id"]
-    prefix = "/documents/" + doc
+    prefix = DOCUMENT_PATH + doc
     api(
         prefix + "/edits",
         "POST",
@@ -207,11 +212,11 @@ def exercise(api, fixture, restored=False):
 
     payload = {}
     for doc in fixture["documents"]:
-        prefix = "/documents/" + doc
+        prefix = DOCUMENT_PATH + doc
         detail = api(prefix)
         payload[doc] = [api(prefix + f"/sections/{s['index']}") for s in detail["sections"]]
         require(any(s["segments"] for s in payload[doc]), "Unreadable document")
-    prefix = "/documents/" + fixture["documents"][-1]
+    prefix = DOCUMENT_PATH + fixture["documents"][-1]
     require(
         api(prefix + "/bookmarks") and api(prefix + "/characters"),
         "Missing bookmark or cast",
@@ -220,7 +225,7 @@ def exercise(api, fixture, restored=False):
         api("/cast-presets") and api("/pronunciations"),
         "Missing cast preset or pronunciation",
     )
-    require(api("/preferences")["playbackRate"] == 1.25, "Reading preference lost")
+    require(math.isclose(api(PREFERENCES)["playbackRate"], 1.25, rel_tol=0.0, abs_tol=1e-12), "Reading preference lost")
     settings = api("/integrations/audiobookshelf")
     require(
         settings["url"] == (None if restored else "http://127.0.0.1:8077"),
@@ -234,19 +239,19 @@ def exercise(api, fixture, restored=False):
         )
     for name, url in (
         ("recording", "/voice-profiles/" + fixture["voice"] + "/reference"),
-        ("export", "/exports/" + fixture["complete"] + "/download"),
+        ("export", EXPORT_PATH + fixture["complete"] + "/download"),
     ):
         data = api(url, binary=True)
         with wave.open(io.BytesIO(data), "rb") as wav:
             require(wav.getnframes() > 0, "Unreadable WAV")
         payload[name] = hashlib.sha256(data).hexdigest()
-    paused = api("/exports/" + fixture["paused"])
+    paused = api(EXPORT_PATH + fixture["paused"])
     require(
         paused["job"]["status"] == "paused" and paused["savedSentences"] > 0,
         "No resumable export",
     )
     if doc := fixture.get("modernDocument"):
-        prefix = "/documents/" + doc
+        prefix = DOCUMENT_PATH + doc
         require(api(prefix + "/editor")["history"][0]["after"] == EDIT, "Missing revision")
         [comment] = api(prefix + "/comments")
         require(

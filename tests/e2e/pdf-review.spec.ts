@@ -26,5 +26,6 @@ test('reviews a PDF page and imports only the corrected text', async ({ page }) 
   await dialog.getByRole('button', { name: 'Add to library' }).click();
   await expect(page).toHaveURL(/\/read\/[0-9a-f]{32}$/);
   await expect(page.getByText('The boats came back at dusk.')).toBeVisible();
-  await expect(page.getByText('Page 2', { exact: true })).toBeVisible();
+  const experience = page.getByRole('region', { name: 'Reading experience' });
+  await expect(experience.getByText('Page 2', { exact: true })).toBeVisible();
 });

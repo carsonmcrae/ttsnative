@@ -65,6 +65,7 @@
     "sonar:evidence": "node scripts/release/sonar-evidence.mjs",
     "sonar:gate": "node scripts/release/sonar-gate.mjs",
     "media:demo": "npm run build && node scripts/media/record-demo.mjs",
+    "media:dialogue-guide": "node scripts/media/record-dialogue-guide.mjs",
     "media:promo": "node scripts/media/render-promo.mjs",
     "media:screenshots": "npm run build && node scripts/capture-screenshots.mjs",
     "media:voices": "node scripts/media/voice-samples.mjs",

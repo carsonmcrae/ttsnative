@@ -21,6 +21,7 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from ltts.errors import ConflictError, InsufficientStorageError
+from ltts.storage_files import linked
 
 DATABASE = "ltts.sqlite3"
 
@@ -65,7 +66,7 @@ def checkpoint(path: Path, version: int, target_version: int) -> Path:
     """The migration caller holds a reserved writer lock. A separate reader can copy committed WAL pages."""
     root = path.parent / "recovery"
     root.mkdir(exist_ok=True, mode=0o700)
-    if root.resolve() != path.parent.resolve() / "recovery":
+    if root.resolve() != path.parent.resolve() / "recovery" or linked(root.lstat()):
         raise ConflictError("Move the redirected recovery folder before upgrading.", code="checkpoint_redirected")
     with TemporaryDirectory(dir=root, prefix=".preparing-") as staging, closing(_read_only(path)) as source:
         folder = Path(staging) / "checkpoint"

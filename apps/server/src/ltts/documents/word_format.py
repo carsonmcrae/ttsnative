@@ -17,10 +17,18 @@ from ltts.documents.normalize import clean_inline
 from ltts.documents.structures import ParagraphFormat
 
 
+def _list_style(style: str) -> str:
+    if style.startswith("List Bullet"):
+        return "bullet"
+    if style.startswith("List Number"):
+        return "number"
+    return ""
+
+
 def formatting(paragraph: Paragraph) -> ParagraphFormat | None:
     text = paragraph.text
     style = (paragraph.style.name if paragraph.style is not None else "") or ""
-    listing = "bullet" if style.startswith("List Bullet") else "number" if style.startswith("List Number") else ""
+    listing = _list_style(style)
     spans: list[tuple[int, int, bool, bool]] = []
     # Runs do not include nested hyperlink content. Use offsets only when the concatenated text
     # is demonstrably the same reading text, with no whitespace normalization shifting an offset.

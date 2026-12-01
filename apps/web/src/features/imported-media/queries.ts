@@ -8,8 +8,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api/client';
 
-import type { Assignment, ImportedMedia, MediaKind, MediaOptions } from '@/api/types';
-export type { Assignment, ImportedMedia, MediaKind, MediaOptions };
+import type { Assignment, ImportedMedia, MediaKind } from '@/api/types';
+export type { Assignment, ImportedMedia, MediaKind, MediaOptions } from '@/api/types';
 
 export const libraryKey = ['imported-media'] as const;
 export const arrangementKey = (id: string | undefined) => ['media-assignments', id] as const;

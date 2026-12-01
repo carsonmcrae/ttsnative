@@ -9,7 +9,7 @@ import { describeError } from '@/api/client';
 import { useEngineDevice, useSystem } from '@/api/queries';
 import type { DevicePreference, EngineInfo, EnginePerformance, SystemInfo } from '@/api/types';
 import { Button } from '@/components/ui/Button';
-import { Banner, Skeleton } from '@/components/ui/Feedback';
+import { Banner, Skeleton, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Select } from '@/components/ui/Field';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { formatBytes } from '@/lib/format';
@@ -96,9 +96,9 @@ function DeviceChoice({
         </Button>
       ) : null}
       {save.isPending ? (
-        <p role="status" className="w-full text-sm text-muted">
+        <StatusRegion className="w-full text-sm text-muted">
           Saving processing preference…
-        </p>
+        </StatusRegion>
       ) : null}
     </div>
   );

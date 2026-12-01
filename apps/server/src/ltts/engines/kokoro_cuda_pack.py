@@ -72,9 +72,11 @@ class KokoroCudaPack:
 
     def info(self) -> AcceleratorInfo:
         blocker = _blocker()
-        status: Literal["available", "installed", "needs_repair"] = (
-            "installed" if self.runtime() else "needs_repair" if self._marker.is_file() else "available"
-        )
+        status: Literal["available", "installed", "needs_repair"] = "available"
+        if self.runtime():
+            status = "installed"
+        elif self._marker.is_file():
+            status = "needs_repair"
         return AcceleratorInfo(
             status="blocked" if blocker and status == "available" else status,
             download_bytes=CUDA_WHEELS.total_bytes,

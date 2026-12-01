@@ -147,6 +147,31 @@ function SectionCast({
   );
 }
 
+function sectionDialogue(
+  cast: ReturnType<typeof useSectionCharacters>,
+  text: ReturnType<typeof useSection>,
+  dialogueVoiceId: string | null | undefined,
+  voiceName: (id: string) => string,
+  location: PassageLocation,
+) {
+  if (cast.isError || text.isError)
+    return (
+      <p className="text-muted">
+        Couldn't load section dialogue. {describeError(cast.error ?? text.error)}
+      </p>
+    );
+  if (cast.isFetching || text.isFetching || !cast.data)
+    return <StatusRegion className="text-muted">Loading section dialogue…</StatusRegion>;
+  return (
+    <SectionCast
+      characters={cast.data}
+      dialogueVoice={dialogueVoiceId ? voiceName(dialogueVoiceId) : 'Reading voice'}
+      voiceName={voiceName}
+      location={location}
+    />
+  );
+}
+
 interface SectionReadingProps {
   documentId: string;
   section: SectionOut;
@@ -204,20 +229,7 @@ export function SectionReadingDetails(props: Readonly<SectionReadingProps>) {
           Reading voice · {narratorId ? voiceName(narratorId) : 'Default reading voice'}
         </p>
       </div>
-      {cast.isError || text.isError ? (
-        <p className="text-muted">
-          Couldn't load section dialogue. {describeError(cast.error ?? text.error)}
-        </p>
-      ) : cast.isFetching || text.isFetching || !cast.data ? (
-        <StatusRegion className="text-muted">Loading section dialogue…</StatusRegion>
-      ) : (
-        <SectionCast
-          characters={cast.data}
-          dialogueVoice={dialogueVoiceId ? voiceName(dialogueVoiceId) : 'Reading voice'}
-          voiceName={voiceName}
-          location={location}
-        />
-      )}
+      {sectionDialogue(cast, text, dialogueVoiceId, voiceName, location)}
       <SectionAudio
         documentId={documentId}
         location={location}
@@ -285,21 +297,22 @@ function SectionMusic({
   const track = TRACKS.find(({ id }) => id === state.trackId)?.title;
   const source = scope === null ? 'Book assignment' : 'Section assignment';
 
+  let details;
+  if (loading) details = <StatusRegion className="text-muted">Loading section music…</StatusRegion>;
+  else if (error) details = <p className="text-muted">Couldn't load section music.</p>;
+  else
+    details = (
+      <p className="text-muted">
+        {media?.name ?? track ?? 'No track selected'} ·{' '}
+        {playerHasDocument && state.enabled ? 'On' : 'Off'} · {state.volume}% mixer volume
+        {media ? ' · ' + source + ' at ' + media.volume + '%' : ' · Device choice'}
+        {media && !media.available ? ' · Audio unavailable' : ''}
+      </p>
+    );
   return (
     <div>
       <h3 className="font-medium">Background music</h3>
-      {loading ? (
-        <StatusRegion className="text-muted">Loading section music…</StatusRegion>
-      ) : error ? (
-        <p className="text-muted">Couldn't load section music.</p>
-      ) : (
-        <p className="text-muted">
-          {media?.name ?? track ?? 'No track selected'} ·{' '}
-          {playerHasDocument && state.enabled ? 'On' : 'Off'} · {state.volume}% mixer volume
-          {media ? ' · ' + source + ' at ' + media.volume + '%' : ' · Device choice'}
-          {media && !media.available ? ' · Audio unavailable' : ''}
-        </p>
-      )}
+      {details}
     </div>
   );
 }

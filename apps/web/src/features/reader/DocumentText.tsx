@@ -223,10 +223,12 @@ export function DocumentText({
       '[data-index="' + navigationTarget.index + '"]',
     );
     if (!target) return undefined;
-    target.setAttribute('data-destination', 'true');
+    target.dataset.destination = 'true';
     target.focus({ preventScroll: true });
     target.scrollIntoView?.({ block: 'center' });
-    const clear = () => target.removeAttribute('data-destination');
+    const clear = () => {
+      delete target.dataset.destination;
+    };
     const timer = setTimeout(clear, 2400);
     return () => {
       clearTimeout(timer);

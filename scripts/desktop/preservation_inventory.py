@@ -115,6 +115,43 @@ def read_rows(conn, table, columns, group):
     return sorted(records)
 
 
+def check_references(conn, root, columns):
+    docs = {row[0] for row in conn.execute("SELECT id FROM documents")}
+    require(len(docs) >= 4, "Missing imported fixture documents")
+    for table in ("progress", "bookmarks", "segment_annotations", "sound_effects"):
+        if table not in columns:
+            continue
+        missing = conn.execute(
+            f'SELECT 1 FROM "{table}" t LEFT JOIN segments s '
+            "ON t.document_id=s.document_id AND t.segment_idx=s.idx WHERE s.idx IS NULL"
+        ).fetchone()
+        require(not missing, f"Unresolved segment reference in {table}")
+    for job, status, payload, data in conn.execute(
+        "SELECT id,status,payload_json,result_json FROM jobs WHERE kind='export'"
+    ):
+        require(
+            json.loads(payload)["documentId"] in docs,
+            f"Missing document for export {job}",
+        )
+        if status == "succeeded":
+            name = json.loads(data)["filename"]
+            require(Path(name).name == name, "Unsafe export filename")
+            require(
+                (root / "exports" / job / name).is_file(),
+                f"Missing output for {job}",
+            )
+        if status == "paused":
+            require(
+                any((root / "exports" / job / "parts").glob("*.flac")),
+                f"Missing saved sentences for {job}",
+            )
+    for (profile,) in conn.execute("SELECT id FROM voice_profiles"):
+        require(
+            (root / "voices" / profile / "reference.wav").is_file(),
+            "Missing profile recording",
+        )
+
+
 def inventory(root, baseline=None, modern=False):
     root = root.resolve(strict=True)
     database = root / "ltts.sqlite3"
@@ -151,40 +188,7 @@ def inventory(root, baseline=None, modern=False):
                 result["columns"][table] = columns
                 entries[table] = read_rows(conn, table, columns, group)
             result["groups"][group] = entries
-        docs = {row[0] for row in conn.execute("SELECT id FROM documents")}
-        require(len(docs) >= 4, "Missing imported fixture documents")
-        for table in ("progress", "bookmarks", "segment_annotations", "sound_effects"):
-            if table not in result["columns"]:
-                continue
-            missing = conn.execute(
-                f'SELECT 1 FROM "{table}" t LEFT JOIN segments s '
-                "ON t.document_id=s.document_id AND t.segment_idx=s.idx WHERE s.idx IS NULL"
-            ).fetchone()
-            require(not missing, f"Unresolved segment reference in {table}")
-        for job, status, payload, data in conn.execute(
-            "SELECT id,status,payload_json,result_json FROM jobs WHERE kind='export'"
-        ):
-            require(
-                json.loads(payload)["documentId"] in docs,
-                f"Missing document for export {job}",
-            )
-            if status == "succeeded":
-                name = json.loads(data)["filename"]
-                require(Path(name).name == name, "Unsafe export filename")
-                require(
-                    (root / "exports" / job / name).is_file(),
-                    f"Missing output for {job}",
-                )
-            if status == "paused":
-                require(
-                    any((root / "exports" / job / "parts").glob("*.flac")),
-                    f"Missing saved sentences for {job}",
-                )
-        for (profile,) in conn.execute("SELECT id FROM voice_profiles"):
-            require(
-                (root / "voices" / profile / "reference.wav").is_file(),
-                "Missing profile recording",
-            )
+        check_references(conn, root, result["columns"])
         # A portable restore deliberately strips local integration settings. Compare these separately.
         result["localIntegration"] = sorted(
             digest(list(row)) for row in conn.execute("SELECT name,config_json FROM integrations")

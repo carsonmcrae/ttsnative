@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 import docx
 from docx.document import Document
+from docx.table import _Row
 from docx.text.paragraph import Paragraph
 from docx.text.run import Run
 
@@ -50,6 +51,18 @@ def _paragraph(document: Document, block: ExportBlock, *, page_break: bool) -> N
         document.add_comment(runs=selected, text=note.body, author="Reader", initials="")
 
 
+def _fill_table_row(document: Document, row: _Row, cells: list[str], block: ExportBlock) -> None:
+    for cell, text in zip(row.cells, cells, strict=True):
+        cell.text = text
+    for note in block.notes:
+        document.add_comment(
+            runs=[r for cell in row.cells for p in cell.paragraphs for r in p.runs],
+            text=note.body,
+            author="Reader",
+            initials="",
+        )
+
+
 def word_document(chapters: list[Chapter]) -> bytes:
     document = docx.Document()
     document.core_properties.author = ""
@@ -62,16 +75,7 @@ def word_document(chapters: list[Chapter]) -> bytes:
             if cells and block.fmt:
                 if table is None or previous != block.fmt.table or len(table.columns) != len(cells):
                     table = document.add_table(rows=0, cols=len(cells))
-                row = table.add_row()
-                for cell, text in zip(row.cells, cells, strict=True):
-                    cell.text = text
-                for note in block.notes:
-                    document.add_comment(
-                        runs=[r for cell in row.cells for p in cell.paragraphs for r in p.runs],
-                        text=note.body,
-                        author="Reader",
-                        initials="",
-                    )
+                _fill_table_row(document, table.add_row(), cells, block)
                 previous = block.fmt.table
             else:
                 table = None

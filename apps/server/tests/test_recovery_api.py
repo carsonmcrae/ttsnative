@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from ltts import recovery_router, recovery_sqlite
 from ltts.container import Services
 from ltts.db import MIGRATIONS
 from ltts.recovery_sqlite import DATABASE
@@ -96,6 +97,27 @@ def test_redirected_recovery_location_is_refused(
     monkeypatch.setattr(Path, "resolve", lambda path: root.with_name("elsewhere") if path == root else original(path))
     assert client.get(ROOT).status_code == 409
     assert client.post(ROOT).status_code == 409
+
+
+def test_checkpoint_lookup_only_accepts_existing_managed_directories(client: TestClient, services: Services) -> None:
+    saved = client.post(ROOT).json()
+    root = services.db.path.parent / "recovery"
+    (root / "schema-not-a-checkpoint").mkdir()
+    unlisted = "schema-1-" + "e" * 32
+    (root / unlisted).touch()
+    assert client.post(f"{ROOT}/{unlisted}/verify").status_code == 404
+    assert client.post(f"{ROOT}/{saved['id']}/verify").json() == saved
+    assert all(item["id"] != "schema-not-a-checkpoint" for item in client.get(ROOT).json())
+
+
+def test_local_recovery_refuses_a_reparse_point_even_if_its_path_resolves_normally(
+    client: TestClient, services: Services, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (services.db.path.parent / "recovery").mkdir()
+    monkeypatch.setattr(recovery_router, "linked", lambda _: True)
+    monkeypatch.setattr(recovery_sqlite, "linked", lambda _: True)
+    assert client.get(ROOT).json()["error"]["code"] == "invalid_checkpoint"
+    assert client.post(ROOT).json()["error"]["code"] == "checkpoint_redirected"
 
 
 def test_partial_restored_copy_is_never_published(

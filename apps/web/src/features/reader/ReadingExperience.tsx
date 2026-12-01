@@ -152,6 +152,7 @@ export function ReadingExperience({
     offered.some((c) => IMMERSIVE_PARTS.has(c.name)) && offered.every((c) => c.available);
   const busy = pendingMode !== undefined;
   const active = report ? currentExperience(report) : 'standard';
+  const summary = report ? LABELS[active] : sectionDetails.section.title;
   const known = new Map<string, VoiceInfo>((voices.data ?? []).map((voice) => [voice.id, voice]));
   const label = (voiceId: string) => {
     const voice = known.get(voiceId);
@@ -201,11 +202,7 @@ export function ReadingExperience({
           <SlidersHorizontal size={16} aria-hidden="true" />
           <span className="font-semibold">Reading settings</span>
           <span className="min-w-0 flex-1 text-xs text-muted">
-            {pendingMode
-              ? `Preparing ${LABELS[pendingMode]}…`
-              : report
-                ? LABELS[active]
-                : sectionDetails.section.title}
+            {pendingMode ? `Preparing ${LABELS[pendingMode]}…` : summary}
           </span>
           <ChevronDown
             size={16}

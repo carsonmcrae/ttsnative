@@ -28,7 +28,69 @@ function downloadFile(blob: Blob, title: string, extension: string) {
   link.download = name + '.' + extension;
   link.click();
   // The browser may start consuming the URL asynchronously.
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  globalThis.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function ExportDetails({ format, hasSource }: Readonly<{ format: Format; hasSource: boolean }>) {
+  const source = format === 'source';
+  return (
+    <div className="flex flex-col gap-2 text-sm text-muted">
+      {source ? (
+        <p>This downloads the preserved file in its imported format.</p>
+      ) : (
+        <p>
+          Exports use the document’s reading text and available formatting. Page layout, images,
+          links, or scanned elements may differ from the imported file. Print preview shows how that
+          text reflows.
+        </p>
+      )}
+      {format === 'docx' ? (
+        <p>You can import the Word file into Google Docs. This download stays on your device.</p>
+      ) : null}
+      {hasSource ? null : (
+        <p>
+          The imported file is unavailable for this library entry. You can export its original
+          reading text instead.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function useDocumentDownload({
+  doc,
+  format,
+  version,
+  includeComments,
+  setPreview,
+  setDownloaded,
+}: Readonly<{
+  doc: DocumentDetail;
+  format: Format;
+  version: string;
+  includeComments: boolean;
+  setPreview: (html: string) => void;
+  setDownloaded: (ready: boolean) => void;
+}>) {
+  return useMutation({
+    mutationFn: () =>
+      apiBlob('/api/documents/' + doc.id + '/document-export', {
+        query: {
+          format: format === 'pdf' ? 'html' : format,
+          version: format !== 'source' && version !== '' ? Number(version) : undefined,
+          includeComments: includeComments ? true : undefined,
+        },
+      }),
+    onSuccess: async (blob) => {
+      if (format === 'pdf') {
+        setPreview(await blob.text());
+      } else {
+        const extension = doc.fileType === 'paste' ? 'txt' : doc.fileType;
+        downloadFile(blob, doc.title, format === 'source' ? extension : format);
+        setDownloaded(true);
+      }
+    },
+  });
 }
 
 function ExportForm({
@@ -45,24 +107,13 @@ function ExportForm({
   const frame = useRef<HTMLIFrameElement>(null);
   const source = format === 'source';
   const wordComments = format === 'docx' && version === '';
-  const request = useMutation({
-    mutationFn: () =>
-      apiBlob('/api/documents/' + doc.id + '/document-export', {
-        query: {
-          format: format === 'pdf' ? 'html' : format,
-          version: !source && version !== '' ? Number(version) : undefined,
-          includeComments: wordComments && includeComments ? true : undefined,
-        },
-      }),
-    onSuccess: async (blob) => {
-      if (format === 'pdf') {
-        setPreview(await blob.text());
-      } else {
-        const extension = doc.fileType === 'paste' ? 'txt' : doc.fileType;
-        downloadFile(blob, doc.title, source ? extension : format);
-        setDownloaded(true);
-      }
-    },
+  const request = useDocumentDownload({
+    doc,
+    format,
+    version,
+    includeComments: wordComments && includeComments,
+    setPreview,
+    setDownloaded,
   });
   const submit = () => {
     setDownloaded(false);
@@ -148,7 +199,7 @@ function ExportForm({
               </Select>
             )}
           </Field>
-          {!source ? (
+          {source ? null : (
             <Field label="Version">
               {({ id }) => (
                 <Select
@@ -172,7 +223,7 @@ function ExportForm({
                 </Select>
               )}
             </Field>
-          ) : null}
+          )}
           {wordComments ? (
             <Checkbox
               checked={includeComments}
@@ -182,28 +233,7 @@ function ExportForm({
               label="Include private comments as Word comments"
             />
           ) : null}
-          <div className="flex flex-col gap-2 text-sm text-muted">
-            {source ? (
-              <p>This downloads the preserved file in its imported format.</p>
-            ) : (
-              <p>
-                Exports use the document’s reading text and available formatting. Page layout,
-                images, links, or scanned elements may differ from the imported file. Print preview
-                shows how that text reflows.
-              </p>
-            )}
-            {format === 'docx' ? (
-              <p>
-                You can import the Word file into Google Docs. This download stays on your device.
-              </p>
-            ) : null}
-            {!editor.hasSource ? (
-              <p>
-                The imported file is unavailable for this library entry. You can export its original
-                reading text instead.
-              </p>
-            ) : null}
-          </div>
+          <ExportDetails format={format} hasSource={editor.hasSource} />
           {request.isError ? <Banner tone="error">{describeError(request.error)}</Banner> : null}
           {downloaded ? (
             <StatusRegion label="Download requested">Download requested.</StatusRegion>

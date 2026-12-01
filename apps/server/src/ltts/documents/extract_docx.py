@@ -14,6 +14,7 @@ from pathlib import Path
 
 import docx
 from docx.document import Document as DocxDocument
+from docx.table import Table
 from docx.text.paragraph import Paragraph
 
 from ltts.documents.normalize import clean_inline
@@ -38,6 +39,16 @@ def _starts_section(level: int | None) -> bool:
     return level is not None and level <= 2
 
 
+def _table_rows(table: Table, table_id: int) -> list[ParagraphFormat]:
+    result = []
+    for row in table.rows:
+        cells = [clean_inline(cell.text) for cell in row.cells]
+        visible = list(dict.fromkeys(cell for cell in cells if cell))
+        if visible:
+            result.append(ParagraphFormat(text="; ".join(visible), table=table_id, cells=cells))
+    return result
+
+
 def _iter_blocks(document: DocxDocument) -> tuple[list[tuple[str, int | None]], dict[int, ParagraphFormat]]:
     items: list[tuple[str, int | None]] = []
     formats: dict[int, ParagraphFormat] = {}
@@ -49,13 +60,9 @@ def _iter_blocks(document: DocxDocument) -> tuple[list[tuple[str, int | None]], 
                 formats[len(items)] = fmt
             items.append((element.text, _heading_level(element)))
         else:
-            for row in element.rows:
-                cells = [clean_inline(cell.text) for cell in row.cells]
-                visible = list(dict.fromkeys(cell for cell in cells if cell))
-                if visible:
-                    text = "; ".join(visible)
-                    formats[len(items)] = ParagraphFormat(text=text, table=table_id, cells=cells)
-                    items.append((text, None))
+            for fmt in _table_rows(element, table_id):
+                formats[len(items)] = fmt
+                items.append((fmt.text, None))
     return items, formats
 
 

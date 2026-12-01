@@ -120,10 +120,7 @@ describe('Performance & hardware acceleration', () => {
     ).not.toBeInTheDocument();
     const select = within(panel).getByRole('combobox', { name: 'Kokoro processing device' });
     await user.selectOptions(select, 'cpu');
-    expect(await within(panel).findByText('Saving processing preference…')).toHaveAttribute(
-      'role',
-      'status',
-    );
+    expect(await within(panel).findByText('Saving processing preference…')).toHaveRole('status');
     expect(select).toHaveValue('cpu');
     expect(select).toBeDisabled();
     await act(async () => finish({ ...state, preference: 'cpu' }));

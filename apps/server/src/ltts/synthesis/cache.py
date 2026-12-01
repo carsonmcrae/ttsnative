@@ -67,6 +67,8 @@ class CleanupResult(ApiModel):
     failed_entries: int = 0
 
 
+_BEGIN_IMMEDIATE = "BEGIN IMMEDIATE"
+_DELETE_PREFERENCE = "DELETE FROM preferences WHERE key=?"
 _LIMIT_KEY = "audio-cache-limit-bytes"
 _LEASE = "audio-cache-lease/"
 _DROP = "audio-cache-retired/"
@@ -89,7 +91,7 @@ def _live_pins(conn: sqlite3.Connection) -> set[str]:
         if owners[owner]:
             pins.add(key)
         else:
-            conn.execute("DELETE FROM preferences WHERE key=?", (record,))
+            conn.execute(_DELETE_PREFERENCE, (record,))
     return pins
 
 
@@ -148,7 +150,7 @@ class AudioCache:
                 if not self._pins[key]:
                     del self._pins[key]
                     with self._db.connect() as conn:
-                        conn.execute("DELETE FROM preferences WHERE key=?", (record,))
+                        conn.execute(_DELETE_PREFERENCE, (record,))
                         retired = conn.execute("SELECT 1 FROM preferences WHERE key=?", (_DROP + key,)).fetchone()
                     if retired:
                         self._remove(only=key)
@@ -181,7 +183,7 @@ class AudioCache:
                     stream.write(wav)
                 now = datetime.now(UTC).isoformat()
                 with self._db.connect() as conn:
-                    conn.execute("BEGIN IMMEDIATE")
+                    conn.execute(_BEGIN_IMMEDIATE)
                     existing = conn.execute(
                         "SELECT duration_s, word_timing FROM audio_cache WHERE key=?", (key,)
                     ).fetchone()
@@ -216,7 +218,7 @@ class AudioCache:
     def _reconcile(self) -> None:
         """Recheck actual file sizes after a restart or before the owner changes the budget."""
         with self._db.connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(_BEGIN_IMMEDIATE)
             _live_pins(conn)
             for key, size in conn.execute("SELECT key, size_bytes FROM audio_cache").fetchall():
                 try:
@@ -233,18 +235,31 @@ class AudioCache:
             self._reconcile()
             with self._db.connect() as conn:
                 if limit is None:
-                    conn.execute("DELETE FROM preferences WHERE key=?", (_LIMIT_KEY,))
+                    conn.execute(_DELETE_PREFERENCE, (_LIMIT_KEY,))
                 else:
                     conn.execute("INSERT OR REPLACE INTO preferences VALUES (?, ?)", (_LIMIT_KEY, str(limit)))
             self._max_bytes = self.recommended_bytes if limit is None else limit
             return self._remove(excess=self.total_bytes() - self._max_bytes)
+
+    def _remove_file(self, key: str, result: CleanupResult) -> bool:
+        try:
+            path = self._path(key)
+            info = regular(path, self.root.parent)
+            if info is not None:
+                path.unlink()
+                result.removed_entries += 1
+                result.recovered_bytes += info.st_size if info.st_nlink == 1 else 0
+        except (OSError, ValueError):
+            result.failed_entries += 1
+            return False
+        return True
 
     def _remove(self, *, excess: int | None = None, voice: str | None = None, only: str | None = None) -> CleanupResult:
         result = CleanupResult()
         if excess is not None and excess <= 0:
             return result
         with self._db.connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(_BEGIN_IMMEDIATE)
             pins = _live_pins(conn)
             rows = conn.execute(
                 "SELECT key, size_bytes FROM audio_cache WHERE (? IS NULL OR voice_id=?) AND (? IS NULL OR key=?) "
@@ -257,18 +272,10 @@ class AudioCache:
                         conn.execute("INSERT OR REPLACE INTO preferences VALUES (?, 'true')", (_DROP + key,))
                     result.active_entries += 1
                     continue
-                try:
-                    path = self._path(key)
-                    info = regular(path, self.root.parent)
-                    if info is not None:
-                        path.unlink()
-                        result.removed_entries += 1
-                        result.recovered_bytes += info.st_size if info.st_nlink == 1 else 0
-                except (OSError, ValueError):
-                    result.failed_entries += 1
+                if not self._remove_file(key, result):
                     continue
                 conn.execute("DELETE FROM audio_cache WHERE key=?", (key,))
-                conn.execute("DELETE FROM preferences WHERE key=?", (_DROP + key,))
+                conn.execute(_DELETE_PREFERENCE, (_DROP + key,))
                 if excess is not None:
                     excess -= size
                     if excess <= 0:

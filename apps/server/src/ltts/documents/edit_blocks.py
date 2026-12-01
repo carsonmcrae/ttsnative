@@ -132,14 +132,13 @@ def move_section_anchors(conn: sqlite3.Connection, document: str, section: int, 
     # A journal entry and a selected-text offset describe a whole logical paragraph. A boundary
     # cutting that paragraph would change its text without recording a corresponding edit.
     partial = conn.execute(
-        "SELECT 1"  # noqa: S608 - fixed schema expressions, user values bound below
-        + ORIGINS
-        + "WHERE s.document_id=? AND (s.idx<? OR s.idx>=?) AND "
-        + ROOT
-        + " IN (SELECT root FROM moving_roots) AND "
-        + ROOT
-        + """ IN (SELECT paragraph_idx FROM paragraph_edits WHERE document_id=?
-              UNION SELECT paragraph_idx FROM document_comments WHERE document_id=?) LIMIT 1""",
+        """SELECT 1 FROM segments s LEFT JOIN paragraph_origins p
+               ON p.document_id=s.document_id AND p.paragraph_idx=s.paragraph_idx
+               WHERE s.document_id=? AND (s.idx<? OR s.idx>=?)
+               AND COALESCE(p.origin_idx,s.paragraph_idx) IN (SELECT root FROM moving_roots)
+               AND COALESCE(p.origin_idx,s.paragraph_idx) IN (
+                   SELECT paragraph_idx FROM paragraph_edits WHERE document_id=?
+                   UNION SELECT paragraph_idx FROM document_comments WHERE document_id=?) LIMIT 1""",
         (document, low, high, document, document),
     ).fetchone()
     if partial:

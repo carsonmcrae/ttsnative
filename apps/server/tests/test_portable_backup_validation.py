@@ -199,6 +199,26 @@ def test_backup_listing_reports_a_corrupt_copy_and_does_not_block_valid_copies(
         router._ARCHIVING.release()
 
 
+@pytest.mark.parametrize("within_stage", [True, False])
+def test_archive_restore_checks_canonical_target_before_opening_output(
+    services: Services, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, within_stage: bool
+) -> None:
+    archived = _archive(services, tmp_path)
+    stage = tmp_path / "stage"
+    stage.mkdir()
+    member = stage / "covers" / "two.webp"
+    alternate = (stage if within_stage else tmp_path) / "other.webp"
+    original = Path.resolve
+
+    def redirected(path: Path) -> Path:
+        return alternate if path == member else original(path)
+
+    monkeypatch.setattr(Path, "resolve", redirected)
+    with pytest.raises(ConflictError, match="staging directory"):
+        backup.verify_archive(archived, stage)
+    assert not alternate.exists() and not member.exists()
+
+
 def test_member_stream_and_publication_are_bounded(tmp_path: Path) -> None:
     checksum = hashlib.sha256(b"limited").hexdigest()
     item = backup.BackupFile(path="covers/one.webp", bytes=2, sha256=checksum)
