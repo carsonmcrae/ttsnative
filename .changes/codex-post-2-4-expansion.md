@@ -37,3 +37,4 @@ docs: changed
 - Preserve new source bytes, edit history, comments and managed media through SQLite migrations.
 - Keep local agent and paired-device capabilities aligned with ownership and privacy boundaries.
 - Require exact-candidate evidence of installed Windows upgrade and recovery trials for publication.
+- Scan the Rust desktop shell with CodeQL, run advisory OpenSSF Scorecard checks, and restrict release retries to unpublished versions.

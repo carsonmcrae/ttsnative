@@ -51,8 +51,9 @@ maintenance. The design behind this guide is in
     names it.
 11. Installed copies of the Windows app find the update at their next check.
 
-If anything fails, nothing is published; fix the cause and run the workflow again for the same tag
-(**Actions → Release → Run workflow**). A published version is never replaced or reused, and tags
+If a step fails before publication, fix the cause and run **Actions → Release → Run workflow** for
+the same tag. The workflow can resume an existing draft. If publication succeeded and only the site
+refresh failed, rerun the Pages workflow. A published version is never replaced or reused, and tags
 matching `v*` are protected.
 
 ## Readiness gate
@@ -130,7 +131,7 @@ These need the repository owner; none of them is in the repository.
       release workflow verifies this itself and **fails closed** before anything is built: it stops if
       the environment is missing or has no required reviewer, if either secret is empty, if the test
       hooks would be compiled in, and if the installer's signature does not verify against the key in the
-      app. A failed release leaves nothing published (the GitHub Release is created as a draft last).
+      app. The GitHub Release stays a draft until the required assets have been uploaded and checked.
 3. **Back the key up and know how to recover.** Every update an installed copy accepts must carry a
    signature from this key; the public half is compiled into the app.
    - Keep the key file and its password as two entries in your password manager, and a second copy

@@ -1,4 +1,4 @@
-# Purpose: Static security analysis with CodeQL for TypeScript/JavaScript and Python.
+# Purpose: Static security analysis with CodeQL for TypeScript/JavaScript, Python and Rust.
 # Scope: Runs on pull requests, pushes to main and weekly; no build step needed (build-mode: none).
 # Does NOT belong: Dependency auditing (ci.yml / dependency-review.yml).
 name: CodeQL
@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [javascript-typescript, python]
+        language: [javascript-typescript, python, rust]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
