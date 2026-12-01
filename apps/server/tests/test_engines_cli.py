@@ -16,6 +16,7 @@ import sys
 import time
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -77,20 +78,18 @@ def test_worker_idle_unload(tmp_path: Path) -> None:
     client._lock.release()
 
 
-def test_idle_watcher_skips_a_worker_handling_a_request(worker: WorkerClient, monkeypatch: pytest.MonkeyPatch) -> None:
-    worker.close()
-    ticks = iter((False, True))
-    attempts: list[bool] = []
+def test_idle_watcher_skips_a_worker_handling_a_request() -> None:
+    worker = Mock(spec=WorkerClient)
+    worker._closed = Mock()
+    worker._closed.wait.side_effect = (False, True)
+    worker._idle_check_s = 15.0
+    worker._lock = Mock()
+    worker._lock.acquire.return_value = False
 
-    def active_request(*, blocking: bool) -> bool:
-        attempts.append(blocking)
-        return False
+    WorkerClient._idle_watch(worker)
 
-    monkeypatch.setattr(worker, "_closed", SimpleNamespace(wait=lambda _timeout: next(ticks)))
-    monkeypatch.setattr(worker, "_lock", SimpleNamespace(acquire=active_request))
-    worker._idle_watch()
-
-    assert attempts == [False]
+    worker._lock.acquire.assert_called_once_with(blocking=False)
+    worker.stop.assert_not_called()
 
 
 def test_kokoro_not_installed(tmp_path: Path) -> None:
