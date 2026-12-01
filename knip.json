@@ -6,6 +6,7 @@
         "scripts/media/demo-page.js",
         "scripts/media/promo/promo.js",
         "site/demo.js",
+        "site/theme.js",
         "apps/desktop/splash/splash.js",
         "scripts/release/*.mjs",
         "scripts/desktop/*.mjs",

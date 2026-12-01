@@ -10,12 +10,14 @@
 import { expect, test } from '@playwright/test';
 import { pasteText, play, seriousViolations, uploadFixture } from './helpers';
 
-const NO_MODELS = 'http://127.0.0.1:8798';
-
 test('missing voice model shows install guidance and an actionable player error @cross-browser', async ({
   page,
+  baseURL,
 }) => {
-  await page.goto(`${NO_MODELS}/library`);
+  if (!baseURL) throw new Error('The E2E app URL is required.');
+  const withoutModels = new URL('/library', baseURL);
+  withoutModels.port = String(Number(withoutModels.port) - 1);
+  await page.goto(withoutModels.href);
   await expect(page.getByText('Install the voice model to start listening')).toBeVisible();
   await expect(page.getByRole('button', { name: /Install Kokoro/ }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Paste text' }).first().click();
@@ -31,7 +33,7 @@ test('main screens have no serious accessibility violations', async ({ page }) =
   await pasteText(page, 'Accessibility check. Second sentence.', 'A11y');
   for (const path of [
     '/library',
-    page.url().replace('http://127.0.0.1:8799', ''),
+    new URL(page.url()).pathname,
     '/voices',
     '/studio',
     '/settings',

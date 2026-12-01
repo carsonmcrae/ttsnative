@@ -199,6 +199,57 @@ function addNavigation(pages, base, navigation) {
   }
 }
 
+/**
+ * @param {string} out
+ * @param {string} base
+ * @param {(html: string, page: string) => string} fill
+ * @param {Parameters<typeof fillHomeDiscovery>[2]} installer
+ * @param {Parameters<typeof fillHomeDiscovery>[3]} listing
+ * @returns {import('./checks.mjs').SitePage[]}
+ */
+function renderBasePages(out, base, fill, installer, listing) {
+  return ['index.html', 'download/index.html', 'code-signing/index.html', '404.html'].map(
+    (page) => {
+      const filled = fill(readFileSync(path.join(out, page), 'utf8'), page);
+      if (page === 'index.html') {
+        return {
+          page,
+          html: fillHomeDiscovery(filled, base, installer, listing),
+          indexing: 'index',
+        };
+      }
+      if (page === 'code-signing/index.html') {
+        const html = fillPageDiscovery(filled, base, {
+          page,
+          title: 'Code signing policy',
+          description:
+            "How TTSNative's Windows releases are signed, who may approve a signature, and what the app sends over the network.",
+        });
+        return { page, html, indexing: 'index' };
+      }
+      return { page, html: filled, indexing: 'excluded' };
+    },
+  );
+}
+
+/** @param {import('./checks.mjs').SitePage[]} pages @param {string} out @param {string} base */
+function writeVerifiedPages(pages, out, base) {
+  for (const { page, html } of pages) {
+    mkdirSync(path.dirname(path.join(out, page)), { recursive: true });
+    writeFileSync(path.join(out, page), html);
+  }
+  // Every page exists now, so the links and fragment IDs between them can be checked.
+  const problems = pages.flatMap((entry) => [
+    ...pageProblems(entry, base),
+    ...brokenLinks(entry.html, out, base, entry.page).map(
+      (ref) => entry.page + ': broken link ' + ref,
+    ),
+  ]);
+  if (problems.length) {
+    throw new Error('Site verification failed:\n  ' + problems.join('\n  '));
+  }
+}
+
 async function main() {
   const out = path.resolve(option('--out'));
   let base = option('--base-url');
@@ -254,29 +305,7 @@ async function main() {
       latest,
     ).replaceAll('%BASE_URL%', () => base);
   };
-  /** @type {import('./checks.mjs').SitePage[]} */
-  const pages = ['index.html', 'download/index.html', 'code-signing/index.html', '404.html'].map(
-    (page) => {
-      const filled = fill(readFileSync(path.join(out, page), 'utf8'), page);
-      if (page === 'index.html') {
-        return {
-          page,
-          html: fillHomeDiscovery(filled, base, installer, listing),
-          indexing: 'index',
-        };
-      }
-      if (page === 'code-signing/index.html') {
-        const html = fillPageDiscovery(filled, base, {
-          page,
-          title: 'Code signing policy',
-          description:
-            "How TTSNative's Windows releases are signed, who may approve a signature, and what the app sends over the network.",
-        });
-        return { page, html, indexing: 'index' };
-      }
-      return { page, html: filled, indexing: 'excluded' };
-    },
-  );
+  const pages = renderBasePages(out, base, fill, installer, listing);
   const template = readFileSync(path.join(out, 'releases.html'), 'utf8');
   for (const release of releasePages(releases)) {
     const { file: page, title, description } = release;
@@ -302,21 +331,7 @@ async function main() {
   }
   pages.push(...renderSections(out, base, fill));
   addNavigation(pages, base, navigation);
-  for (const { page, html } of pages) {
-    mkdirSync(path.dirname(path.join(out, page)), { recursive: true });
-    writeFileSync(path.join(out, page), html);
-  }
-  // Every page exists now, so the links and fragment IDs between them can be checked.
-  const problems = pages.flatMap((entry) => [
-    ...pageProblems(entry, base),
-    ...brokenLinks(entry.html, out, base, entry.page).map(
-      (ref) => entry.page + ': broken link ' + ref,
-    ),
-  ]);
-  if (problems.length) {
-    console.error('Site verification failed:\n  ' + problems.join('\n  '));
-    process.exit(1);
-  }
+  writeVerifiedPages(pages, out, base);
   writeFileSync(path.join(out, 'sitemap.xml'), sitemap(pages, base));
   writeFileSync(path.join(out, 'robots.txt'), robotsText(base));
   const offered = installer ? `Windows installer ${installer.version}` : 'no Windows installer';
