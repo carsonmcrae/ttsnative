@@ -26,7 +26,7 @@ from zipfile import ZIP_STORED, BadZipFile, ZipFile
 
 from pydantic import ConfigDict, Field, ValidationError
 
-from ltts.common import ApiModel, ensure_free_space
+from ltts.common import MAX_PORTABLE_ARCHIVE_BYTES, ApiModel, ensure_free_space
 from ltts.db import MIGRATIONS
 from ltts.errors import ConflictError
 from ltts.recovery_sqlite import DATABASE, check_copy
@@ -37,7 +37,7 @@ ROOTS = ("covers", "voices", "media/imports")
 MAX_ENTRIES = 100_000
 MAX_MANIFEST = 32 * 1024 * 1024
 BLOCK = 1024 * 1024
-MAX_UNPACK_BYTES = 1 << 40
+MAX_UNPACK_BYTES = MAX_PORTABLE_ARCHIVE_BYTES
 _WINDOWS = os.name == "nt"
 _SAFE = re.compile(r"[A-Za-z0-9_. -]{1,180}")
 _RESERVED = re.compile(r"(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?")

@@ -30,6 +30,7 @@ MB = 1024 * 1024
 # The largest bodies any route accepts; the security middleware allows them on those routes only.
 MAX_RECORDING_IMPORT_BYTES = 600 * MB  # a studio recording: 30 minutes of 48 kHz, 24-bit stereo WAV fits
 MAX_VOICE_PACKAGE_BYTES = 40 * MB  # a .ttsvoice file
+MAX_PORTABLE_ARCHIVE_BYTES = 1 << 40
 # CREATE_NO_WINDOW: helper processes (uv, the voice-cloning worker, nvidia-smi) never open a console
 # window, which matters when the server itself runs windowless inside the desktop app.
 NO_CONSOLE_WINDOW = 0x08000000 if sys.platform == "win32" else 0

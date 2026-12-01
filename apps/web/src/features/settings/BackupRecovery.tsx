@@ -52,7 +52,7 @@ function Checkpoints() {
         Create database checkpoint
       </Button>
       {error && <Banner tone="error">{describeError(error)}</Banner>}
-      <p role="status">{action.isPending ? 'Working…' : action.data}</p>
+      <output>{action.isPending ? 'Working…' : action.data}</output>
       {list.data?.length === 0 && <p>No database checkpoints yet.</p>}
       {list.data?.map(({ id, manifest, compatible }) => (
         <div key={id} className="flex flex-wrap items-center gap-2 border-t border-line py-2">

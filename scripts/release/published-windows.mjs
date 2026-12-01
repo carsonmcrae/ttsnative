@@ -17,19 +17,19 @@ const packageName = /^CarsonMcRae\.TTSNative_(\d+\.\d+\.\d+)\.(\d+)_x64__ecs8pz4
 /** @typedef {{latestDirect:string, installers:Record<string,string>, store:StoreBaseline}} PublishedPackages */
 
 /** @param {any} pkg @param {RegExpExecArray} match @returns {StoreBaseline|null} */
-function catalogEntry(pkg,match) {
-      const [, version, revision] = match;
-      if (
-        !version ||
-        revision !== '0' ||
-        pkg.HashAlgorithm !== 'SHA256' ||
-        typeof pkg.Hash !== 'string' ||
-        !/^[A-Za-z0-9+/]{43}=$/.test(pkg.Hash)
-      )
-        return null;
-      const sha256 = Buffer.from(pkg.Hash, 'base64').toString('hex');
+function catalogEntry(pkg, match) {
+  const [, version, revision] = match;
+  if (
+    !version ||
+    revision !== '0' ||
+    pkg.HashAlgorithm !== 'SHA256' ||
+    typeof pkg.Hash !== 'string' ||
+    !/^[A-Za-z0-9+/]{43}=$/.test(pkg.Hash)
+  )
+    return null;
+  const sha256 = Buffer.from(pkg.Hash, 'base64').toString('hex');
 
-  return {version,fullName:pkg.PackageFullName,sha256};
+  return { version, fullName: pkg.PackageFullName, sha256 };
 }
 
 /** @param {any} catalog @returns {StoreBaseline|null} */
@@ -37,18 +37,19 @@ export function latestStorePackage(catalog) {
   if (catalog?.Product?.ProductId !== '9PP3BKBDJP9R') return null;
   /** @type {Map<string, StoreBaseline>} */
   const found = new Map();
-  for (const sku of catalog.Product.DisplaySkuAvailabilities ?? []) {
-    for (const pkg of sku.Sku?.Properties?.Packages ?? []) {
-      if (pkg.PackageFamilyName !== STORE_FAMILY || pkg.PackageFormat !== 'Msix') continue;
-      const match = packageName.exec(pkg.PackageFullName);
-      if (!match) continue;
-      const item = catalogEntry(pkg,match);
-      if (!item) return null;
-      const {version,sha256} = item;
-      const existing = found.get(version);
-      if (existing && existing.sha256 !== sha256) return null;
-      found.set(version, item);
-    }
+  const packages = (catalog.Product.DisplaySkuAvailabilities ?? []).flatMap(
+    (/** @type {any} */ sku) => sku.Sku?.Properties?.Packages ?? [],
+  );
+  for (const pkg of packages) {
+    if (pkg.PackageFamilyName !== STORE_FAMILY || pkg.PackageFormat !== 'Msix') continue;
+    const match = packageName.exec(pkg.PackageFullName);
+    if (!match) continue;
+    const item = catalogEntry(pkg, match);
+    if (!item) return null;
+    const { version, sha256 } = item;
+    const existing = found.get(version);
+    if (existing && existing.sha256 !== sha256) return null;
+    found.set(version, item);
   }
   return [...found.values()].sort((a, b) => compareVersions(b.version, a.version))[0] ?? null;
 }

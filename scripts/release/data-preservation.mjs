@@ -104,17 +104,27 @@ function sameBuild(result, run) {
 
 /** @param {Record<string,unknown>} result @param {{channel:string, sourceDigest:string, fullName?:string}} run */
 function officialSource(result, run) {
-  return result.sourcePackageSha256 === run.sourceDigest &&
-    (run.channel !== 'msix' || (result.sourcePackageFullName === run.fullName && result.sourceSignatureKind === 'Store'));
+  return (
+    result.sourcePackageSha256 === run.sourceDigest &&
+    (run.channel !== 'msix' ||
+      (result.sourcePackageFullName === run.fullName && result.sourceSignatureKind === 'Store'))
+  );
 }
 
 /** @param {unknown} map @param {import('./published-windows.mjs').PublishedPackages} published @param {string} previous */
 function baselinesMatch(map, published, previous) {
-  return record(map) && record(map.msix) && record(map.nsis) &&
-    published.latestDirect === previous && map.nsis.sourceVersion === previous &&
-    map.nsis.sha256 === published.installers[previous] && map.msix.catalogUrl === storeCatalogUrl &&
-    map.msix.sourceVersion === published.store.version && map.msix.fullName === published.store.fullName &&
-    map.msix.sha256 === published.store.sha256;
+  return (
+    record(map) &&
+    record(map.msix) &&
+    record(map.nsis) &&
+    published.latestDirect === previous &&
+    map.nsis.sourceVersion === previous &&
+    map.nsis.sha256 === published.installers[previous] &&
+    map.msix.catalogUrl === storeCatalogUrl &&
+    map.msix.sourceVersion === published.store.version &&
+    map.msix.fullName === published.store.fullName &&
+    map.msix.sha256 === published.store.sha256
+  );
 }
 
 /**
@@ -147,7 +157,26 @@ function verified(entry, run, readEvidence) {
 
 /** @param {string} source @param {string} previous @param {string} target */
 function eligibleVersions(source, previous, target) {
-  return compareVersions(source,'2.3.0') >= 0 && compareVersions(source,target) < 0 && compareVersions(previous,target) < 0;
+  return (
+    compareVersions(source, '2.3.0') >= 0 &&
+    compareVersions(source, target) < 0 &&
+    compareVersions(previous, target) < 0
+  );
+}
+
+/** @param {Record<string, unknown>} report @param {GateInput['candidateMatches']} candidateMatches
+ * @returns {report is Record<string, unknown> & {candidateCommit:string,targetSchema:number}}
+ */
+function candidateBound(report, candidateMatches) {
+  return (
+    report.format === 2 &&
+    typeof report.candidateCommit === 'string' &&
+    sha1.test(report.candidateCommit) &&
+    candidateMatches(report.candidateCommit) &&
+    typeof report.targetSchema === 'number' &&
+    Number.isSafeInteger(report.targetSchema) &&
+    report.targetSchema >= 21
+  );
 }
 
 /** @param {GateInput} input */
@@ -162,17 +191,7 @@ export function dataPreservationVerdict({
   const item = 'Data Preservation & Recovery';
   try {
     const report = JSON.parse(reportText ?? 'null');
-    if (
-      !record(report) ||
-      report.format !== 2 ||
-      !previous ||
-      typeof report.candidateCommit !== 'string' ||
-      typeof report.targetSchema !== 'number' ||
-      !Number.isSafeInteger(report.targetSchema) ||
-      report.targetSchema < 21 ||
-      !sha1.test(report.candidateCommit) ||
-      !candidateMatches(report.candidateCommit)
-    ) {
+    if (!record(report) || !previous || !candidateBound(report, candidateMatches)) {
       return {
         item,
         ok: false,

@@ -21,7 +21,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request
 from fastapi import Path as RoutePath
-from pydantic import Field, ValidationError
+from pydantic import Field
 
 from ltts.common import ApiModel, ensure_free_space
 from ltts.container import ServicesDep
@@ -31,7 +31,7 @@ from ltts.recovery_sqlite import DATABASE, check_copy, checkpoint, digest
 from ltts.security import TEST_CLIENT
 from ltts.speech_api.guard import is_local
 
-ID = r"^schema-[0-9]{1,6}-[0-9a-f]{32}$"
+ID = re.compile(r"^schema-\d{1,6}-[0-9a-f]{32}$", re.ASCII)
 CheckpointId = Annotated[str, RoutePath(pattern=ID)]
 
 
@@ -78,7 +78,7 @@ def _manifest(folder: Path) -> Manifest:
         if path.stat().st_size > 4096:
             raise ValueError
         return Manifest.model_validate(json.loads(path.read_bytes()))
-    except (OSError, ValidationError, ValueError) as err:
+    except (OSError, ValueError) as err:
         raise ConflictError("The recovery manifest is missing or damaged.", code="invalid_checkpoint") from err
 
 

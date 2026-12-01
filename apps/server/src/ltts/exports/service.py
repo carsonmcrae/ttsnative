@@ -222,15 +222,10 @@ class ExportService:
             return 0
         removed, stale, stale_bytes = 0, 0, 0
         for folder in root.iterdir():
-            if not folder.is_dir():
+            job = self._closed_export(folder)
+            if job is None:
                 continue
-            try:
-                job = self._jobs.get(folder.name)
-            except NotFoundError:
-                continue  # a restored database may predate a completed export
             workspace = ExportWorkspace(folder)
-            if job.kind != KIND or job.status in ACTIVE:
-                continue  # in use
             if job.status == JobStatus.CANCELED:
                 workspace.remove()
                 removed += 1
@@ -242,6 +237,15 @@ class ExportService:
         if stale:
             log.warning("stopped exports kept for a resume", extra={"exports": stale, "bytes": stale_bytes})
         return removed
+
+    def _closed_export(self, folder: Path) -> JobOut | None:
+        if not folder.is_dir():
+            return None
+        try:
+            job = self._jobs.get(folder.name)
+        except NotFoundError:
+            return None  # A restored database may predate a completed export in this folder.
+        return job if job.kind == KIND and job.status not in ACTIVE else None
 
     # -- the job ---------------------------------------------------------------
     def _rows(self, req: ExportRequest) -> list[Row]:

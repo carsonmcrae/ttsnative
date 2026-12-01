@@ -37,11 +37,12 @@ Pace = Annotated[float, Query(ge=0.5, le=2.0)]
 
 
 async def request_leases() -> AsyncIterator[ExitStack]:
+    # FastAPI keeps an async-generator dependency open until the file response finishes.
     with consuming_audio() as stack:
         yield stack
 
 
-RequestLeases = Annotated[ExitStack, Depends(request_leases, scope="request")]
+RequestLeases = Annotated[ExitStack, Depends(request_leases)]
 
 
 class PreviewRequest(ApiModel):
@@ -77,7 +78,7 @@ def cached_audio(
 @router.get(
     "/documents/{document_id}/segments/{index}/audio",
     response_class=FileResponse,
-    dependencies=[Depends(request_leases, scope="request")],
+    dependencies=[Depends(request_leases)],
 )
 async def segment_audio(
     request: Request,
@@ -98,9 +99,7 @@ async def segment_audio(
     return _audio_response(audio, words)
 
 
-@router.post(
-    "/voices/{voice_id}/preview", response_class=FileResponse, dependencies=[Depends(request_leases, scope="request")]
-)
+@router.post("/voices/{voice_id}/preview", response_class=FileResponse, dependencies=[Depends(request_leases)])
 async def preview_voice(
     request: Request,
     services: ServicesDep,

@@ -258,3 +258,40 @@ def test_bad_sqlite_bytes_and_archive_size_keeps_restore_unavailable(
     with pytest.raises(ConflictError):
         backup.verify_archive(path)
     assert path.exists()
+
+
+def test_upload_restores_a_downloaded_zip_into_a_new_library(
+    services: Services, client: TestClient, tmp_path: Path
+) -> None:
+    portable = _archive(services, tmp_path)
+    raw = portable.read_bytes()
+    response = client.post(ROUTE + "/restore-upload", content=raw, headers={"Content-Type": "application/zip"})
+    assert response.status_code == 201, response.text
+    recovered = Path(response.json()["directory"])
+    assert (recovered / "covers/two.webp").read_bytes() == b"fixture cover"
+    with closing(sqlite3.connect(recovered / backup.DATABASE)) as reader:
+        assert reader.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+    assert services.db.path.is_file()
+    assert portable.read_bytes() == raw
+    assert not list(recovered.parent.glob(".uploading-portable-*"))
+    assert client.get(ROUTE).json() == []
+
+
+@pytest.mark.parametrize(
+    ("length", "payload", "status"),
+    [("", b"zip", 400), ("1099511627777", b"", 413), ("4096", b"partial", 409), ("4", b"junk", 409)],
+)
+def test_upload_bounds_and_rejects_an_incomplete_or_invalid_backup(
+    services: Services, client: TestClient, length: str, payload: bytes, status: int
+) -> None:
+    response = client.post(ROUTE + "/restore-upload", content=payload, headers={"Content-Length": length})
+    assert response.status_code == status, response.text
+    recovery = services.db.path.parent / "recovery"
+    assert not list(recovery.glob("restored-*"))
+    assert not list(recovery.glob(".uploading-portable-*"))
+
+
+def test_upload_waits_until_an_active_backup_finishes(client: TestClient) -> None:
+    with router._ARCHIVING:
+        response = client.post(ROUTE + "/restore-upload", content=b"zip")
+    assert response.status_code == 409 and response.json()["error"]["code"] == "backup_busy"

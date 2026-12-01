@@ -59,6 +59,17 @@ copy when no other item uses it. If the managed copy goes missing, select the it
 Both portable backup options include imported audio. Paired devices can play audio assigned to a document.
 Use the host computer to manage the library. Audiobook exports contain narration only.
 
+## Two optional offline tracks
+
+The [optional music ZIP](https://github.com/carsonmcrae/ttsnative/raw/refs/heads/main/docs/media/optional-music.zip)
+contains Joth’s soft piano loop **JRPG Piano** (25 seconds) and Kilua Boy’s ambient **Sunset Walk**
+(77 seconds). Download the 3.64 MiB ZIP once and extract it. On the host computer, open
+**Settings → Storage → Imported music and sound effects**, select **Background music** and use
+**Import WAV file** for each track. Follow the assignment steps above to play either one offline.
+
+Both creators released these recordings under CC0. The included credits list the original sources,
+recording and WAV checksums, and loop edits. The two WAVs use 4.65 MiB of managed storage.
+
 ## Volume
 
 The music's volume goes from 0 to 100 %. It starts at 10 %, which keeps the music well below the

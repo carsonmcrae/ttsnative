@@ -45,7 +45,9 @@ it('creates, verifies and restores a separate copy', async () => {
   await user.click(screen.getByRole('button', { name: 'Verify' }));
   await screen.findByText('Checksum, database integrity and relationships verified.');
   await user.click(screen.getByRole('button', { name: 'Restore to a new folder' }));
-  await screen.findByText(/Verified database copy saved to test\/recovery\/restored-copy/);
+  expect(
+    await screen.findByText(/Verified database copy saved to test\/recovery\/restored-copy/),
+  ).toBeVisible();
 });
 
 it('shows incompatible and damaged items and reports a failed creation', async () => {

@@ -2212,6 +2212,26 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/recovery/archives/restore-upload': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Restore Uploaded
+     * @description Restore the selected file into a new library without touching the active library.
+     */
+    post: operations['restore_uploaded_api_recovery_archives_restore_upload_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/sound-effects/library': {
     parameters: {
       query?: never;
@@ -10702,6 +10722,26 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  restore_uploaded_api_recovery_archives_restore_upload_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RecoveredCopy'];
         };
       };
     };

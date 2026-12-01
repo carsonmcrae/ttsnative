@@ -14,7 +14,7 @@ Choose **Essential library** to keep documents, edits, notes, covers, voices, re
 
 Pause active jobs before you create a backup. The archive includes a consistent SQLite snapshot and checksums of the application-owned files. TTSNative refuses to finish if it detects that those files or the database changed during the copy. When the backup appears in Settings, use **Verify**, then **Download** to store it on another drive. The ZIP is readable by anyone with access to that file. Use an encrypted drive or volume for private material.
 
-Use **Restore separate library** to create and verify a new library folder. Keep the original library available and close its app before switching profiles. Backups downloaded to another machine can be checked and restored without starting the server through the included Python runtime or a source setup.
+Use **Restore separate library** for a backup listed in Settings. For a ZIP saved to another drive or downloaded on a different computer, choose the file under **Portable backups** and restore it into its own verified folder. Keep the current library available and close its app before switching profiles. The program also includes offline commands for machines where the Settings page cannot open.
 
 ```powershell
 ltts recovery verify 'D:\My backups\TTSNative-library.zip'

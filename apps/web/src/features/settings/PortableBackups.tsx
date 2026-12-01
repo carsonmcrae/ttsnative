@@ -7,12 +7,12 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api, describeError } from '@/api/client';
 import type { components } from '@/api/schema.gen';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
-import { Field, Select } from '@/components/ui/Field';
+import { Field, Input, Select } from '@/components/ui/Field';
 import { formatBytes } from '@/lib/format';
 
 const ROOT = '/api/recovery/archives';
@@ -26,25 +26,38 @@ const CONTENT_NAMES: Record<string, string> = {
 };
 type Backup = components['schemas']['ArchiveInfo'];
 type Scope = NonNullable<Backup['scope']>;
-type Action = { kind: 'create'; scope: Scope } | { kind: 'verify' | 'restore-copy'; id: string };
+type Action =
+  | { kind: 'create'; scope: Scope }
+  | { kind: 'restore-upload'; file: File }
+  | { kind: 'verify' | 'restore-copy'; id: string };
 
 async function perform(action: Action) {
   if (action.kind === 'create') {
     await api(ROOT, { method: 'POST', json: { scope: action.scope } });
     return 'Backup created. Use Download to save a copy to another drive.';
   }
-  const path = ROOT + '/' + action.id + '/' + action.kind;
   if (action.kind === 'verify') {
-    await api(path, { method: 'POST' });
+    await api(ROOT + '/' + action.id + '/verify', { method: 'POST' });
     return 'Backup verified, including its database and file checksums.';
   }
-  const result = await api<{ directory: string }>(path, { method: 'POST' });
+  const result =
+    action.kind === 'restore-upload'
+      ? await api<{ directory: string }>(ROOT + '/restore-upload', {
+          method: 'POST',
+          body: action.file.slice(0, action.file.size, 'application/zip'),
+        })
+      : await api<{ directory: string }>(ROOT + '/' + action.id + '/restore-copy', {
+          method: 'POST',
+        });
   return 'Recovered library saved to ' + result.directory + '.';
 }
 
 export function PortableBackups() {
   const cache = useQueryClient();
   const [scope, setScope] = useState<Scope>('essential');
+  const [file, setFile] = useState<File>();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const archive = file?.name.toLowerCase().endsWith('.zip') ? file : undefined;
   const backups = useQuery({
     queryKey: KEY,
     queryFn: () => api<Backup[]>(ROOT),
@@ -84,14 +97,68 @@ export function PortableBackups() {
         </Field>
         <Button
           onClick={() => action.mutate({ kind: 'create', scope })}
+          disabled={action.isPending}
           loading={action.isPending && action.variables?.kind === 'create'}
         >
           Create portable backup
         </Button>
       </div>
+      <div className="grid gap-2">
+        <Field
+          label="Restore a portable ZIP"
+          hint="Choose a TTSNative backup from this computer or another drive to restore a separate library."
+          error={file && !archive ? 'Choose a .zip backup file.' : undefined}
+        >
+          {({ id, describedBy, invalid }) => (
+            <Input
+              id={id}
+              ref={fileInput}
+              type="file"
+              accept=".zip,application/zip"
+              disabled={action.isPending}
+              aria-describedby={describedBy}
+              aria-invalid={invalid}
+              onChange={(event) => {
+                action.reset();
+                setFile(event.currentTarget.files?.[0]);
+              }}
+            />
+          )}
+        </Field>
+        {file ? (
+          <p className="text-sm break-all">
+            {file.name} · {formatBytes(file.size)}
+          </p>
+        ) : null}
+        <Button
+          className="justify-self-start"
+          disabled={!archive || action.isPending}
+          loading={action.isPending && action.variables?.kind === 'restore-upload'}
+          onClick={
+            archive
+              ? () =>
+                  action.mutate(
+                    { kind: 'restore-upload', file: archive },
+                    {
+                      onSuccess: () => {
+                        setFile(undefined);
+                        fileInput.current!.value = '';
+                      },
+                    },
+                  )
+              : undefined
+          }
+        >
+          Restore ZIP as separate library
+        </Button>
+      </div>
       {error ? <Banner tone="error">{describeError(error)}</Banner> : null}
       <StatusRegion className="text-muted">
-        {action.isPending ? 'Checking library files. This can take a while…' : action.data}
+        {action.isPending
+          ? action.variables.kind === 'restore-upload'
+            ? 'Uploading and restoring the selected backup…'
+            : 'Checking library files. This can take a while…'
+          : action.data}
       </StatusRegion>
       {backups.data?.length ? (
         <ul className="divide-y divide-line">

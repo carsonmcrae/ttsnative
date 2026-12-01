@@ -12,18 +12,20 @@ from __future__ import annotations
 import re
 from datetime import datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Lock
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi import Path as RoutePath
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import ConfigDict
 
-from ltts.common import ApiModel
+from ltts.common import MAX_PORTABLE_ARCHIVE_BYTES, ApiModel, ensure_free_space, save_request_body
 from ltts.container import ServicesDep
-from ltts.errors import ConflictError, NotFoundError
+from ltts.errors import AppError, ConflictError, NotFoundError, PayloadTooLargeError
 from ltts.recovery_portable import (
     PortableManifest,
     Scope,
@@ -139,3 +141,30 @@ def restore_portable(archive_id: ArchiveId, services: ServicesDep) -> RecoveredC
     path = _item(services, archive_id)
     restored = restore_archive(path, path.parent.parent, services.settings.min_free_disk_mb)
     return RecoveredCopy(directory=str(restored))
+
+
+@router.post("/restore-upload", status_code=201)
+async def restore_uploaded(request: Request, services: ServicesDep) -> RecoveredCopy:
+    """Restore the selected file into a new library without touching the active library."""
+    declared = request.headers.get("content-length", "")
+    if not declared.isdecimal() or len(declared) > 13:
+        raise AppError("Choose a local TTSNative backup ZIP with a known file size.", code="backup_length_required")
+    size = int(declared)
+    if size > MAX_PORTABLE_ARCHIVE_BYTES:
+        raise PayloadTooLargeError("This file exceeds the portable backup size limit.")
+    if not _ARCHIVING.acquire(blocking=False):
+        raise ConflictError("Another library backup or restore is in progress.", code="backup_busy")
+    try:
+        root = _root(services).parent
+        root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        reserve = services.settings.min_free_disk_mb
+        await run_in_threadpool(ensure_free_space, root, size, reserve)
+        with TemporaryDirectory(dir=root, prefix=".uploading-portable-") as staging:
+            archive = Path(staging) / "backup.zip"
+            written, _ = await save_request_body(request, archive, size)
+            if written != size:
+                raise ConflictError("The selected backup file was not copied completely.", code="backup_upload_partial")
+            restored = await run_in_threadpool(restore_archive, archive, root, reserve)
+            return RecoveredCopy(directory=str(restored))
+    finally:
+        _ARCHIVING.release()

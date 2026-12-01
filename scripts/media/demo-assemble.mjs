@@ -247,8 +247,9 @@ async function deliverRecording({
     '-preset', guide ? 'fast' : 'veryslow', '-crf', guide ? '25' : '26', '-profile:v', 'high', '-level:v', '4.1', '-pix_fmt', 'yuv420p', '-g', '60',
     '-tune', 'stillimage', '-shortest', '-movflags', '+faststart', video]); // prettier-ignore
   const play = captions.find((c) => c.text?.startsWith('Press Play'));
+  const narrationPosterAt = play ? play.t - t0 + 7 : 10;
   const posterAt =
-    guidePosterAt !== undefined ? Math.max(0, guidePosterAt - t0) : play ? play.t - t0 + 7 : 10;
+    guidePosterAt === undefined ? narrationPosterAt : Math.max(0, guidePosterAt - t0);
   await run(ffmpeg, ['-y', '-v', 'error', '-ss', posterAt.toFixed(2), '-i', master, '-frames:v', '1', '-c:v', 'libwebp',
     '-quality', '82', path.join(destination, guide ? `${name}.webp` : `${name}-poster.webp`)]); // prettier-ignore
   writeFileSync(
