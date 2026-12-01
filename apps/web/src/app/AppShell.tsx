@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Application chrome shared by every route.
- * Scope: Skip link, desktop sidebar (with privacy note, engine status, the speech API in-use sign,
+ * Scope: Skip link, desktop title bar and sidebar (with engine alerts, the speech API in-use sign,
  *   the LAN mode sign and the version), phone tab bar (the speech API sign on Settings), the
  *   reconnect banner, the routed page area, the docked player that persists across navigation, and
  *   (in the desktop app) the update notice and What's new after an update.
@@ -12,44 +12,61 @@ import {
   AudioLines,
   BookHeadphones,
   BookOpen,
+  CircleHelp,
   Info,
   Mic,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings,
-  ShieldCheck,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { useEngines } from '@/api/queries';
 import type { EngineInfo } from '@/api/types';
 import { cn } from '@/lib/cn';
+import { readDeviceSetting, saveDeviceSetting } from '@/lib/deviceSettings';
+import { isDesktop } from '@/lib/desktop';
+import { GlobalSearch, SearchTrigger, useGlobalSearch } from '@/features/discovery/GlobalSearch';
+import { GuideSpotlight } from '@/features/help/GuideSpotlight';
+import { WalkthroughCard } from '@/features/help/WalkthroughCard';
+import { WalkthroughProvider } from '@/features/help/WalkthroughProvider';
 import { LanIndicator } from '@/features/lan/LanIndicator';
 import { PlayerBar } from '@/features/player/PlayerBar';
 import { UpdateNotice } from '@/features/updates/UpdateNotice';
 import { UpdatesProvider } from '@/features/updates/UpdatesProvider';
 import { WhatsNew } from '@/features/updates/WhatsNew';
+import { baseVersion } from '@/lib/releaseHistory';
 import { appVersion } from '@/lib/version';
 import { ConnectionBanner } from './ConnectionBanner';
+import { DesktopTitleBar } from './DesktopTitleBar';
+import { DesktopZoomProvider } from './DesktopZoom';
 import { SpeechApiIndicator } from './SpeechApiIndicator';
 
-const NAV: readonly { to: string; label: string; icon: ReactNode }[] = [
-  { to: '/library', label: 'Library', icon: <BookOpen size={19} /> },
-  { to: '/voices', label: 'Voices', icon: <AudioLines size={19} /> },
-  { to: '/studio', label: 'Voice Studio', icon: <Mic size={19} /> },
-  { to: '/exports', label: 'Exports', icon: <BookHeadphones size={19} /> },
-  { to: '/settings', label: 'Settings', icon: <Settings size={19} /> },
+const NAV: readonly { to: string; label: string; group: string; icon: ReactNode }[] = [
+  { to: '/library', label: 'Library', group: 'Documents', icon: <BookOpen size={19} /> },
+  { to: '/voices', label: 'Voices', group: 'Voice tools', icon: <AudioLines size={19} /> },
+  { to: '/studio', label: 'Voice Studio', group: 'Voice tools', icon: <Mic size={19} /> },
+  { to: '/exports', label: 'Exports', group: 'Documents', icon: <BookHeadphones size={19} /> },
+  { to: '/settings', label: 'Settings', group: 'App', icon: <Settings size={19} /> },
+  { to: '/help', label: 'Help & Tutorials', group: 'App', icon: <CircleHelp size={19} /> },
 ];
+const NAV_GROUPS = ['Documents', 'Voice tools', 'App'];
+const SIDEBAR = 'ttsnative.sidebar.collapsed';
 
 function Brand() {
   return (
-    <div className="flex items-center gap-2.5 px-2">
-      <img src="/favicon.svg" alt="" className="size-8" />
-      <div className="leading-tight">
-        <p className="text-[15px] font-bold tracking-tight">
-          TTS<span className="text-accent-text">Native</span>
-        </p>
-        <p className="text-xs text-muted">Reader &amp; voice studio</p>
-      </div>
-    </div>
+    <Link
+      to="/library"
+      aria-label="TTSNative Home"
+      title="Library home"
+      className="flex min-w-0 items-center gap-2.5 rounded-md focus-visible:outline-2 focus-visible:outline-accent"
+    >
+      <img src="/favicon.svg" alt="" className="size-8 shrink-0" />
+      <span className="truncate text-[15px] font-bold tracking-tight group-data-[collapsed=true]:sr-only">
+        TTS<span className="text-accent-text">Native</span>
+      </span>
+    </Link>
   );
 }
 
@@ -57,7 +74,7 @@ function Brand() {
 function engineStatus(offline: boolean, engines: readonly EngineInfo[] | undefined) {
   if (offline) return { label: 'Server offline', dot: 'bg-danger' };
   const status = engines?.find((engine) => engine.id === 'kokoro')?.status;
-  if (status === 'ready') return { label: 'Voices ready', dot: 'bg-success' };
+  if (status === 'ready') return null;
   if (status === 'installing') return { label: 'Installing voices…', dot: 'bg-warning' };
   if (status === 'needs_repair') return { label: 'Voices need repair', dot: 'bg-danger' };
   return { label: 'Voices not installed', dot: 'bg-warning' };
@@ -65,111 +82,177 @@ function engineStatus(offline: boolean, engines: readonly EngineInfo[] | undefin
 
 function EngineStatus() {
   const engines = useEngines();
-  const { label, dot } = engineStatus(engines.isError, engines.data);
+  const status = engineStatus(engines.isError, engines.data);
+  if (!status) return null;
   return (
     <NavLink
       to="/settings#engines"
-      className="flex items-center gap-2 rounded-[var(--radius-md)] px-2 py-1.5 text-xs text-muted hover:bg-surface-2"
+      title={status.label}
+      className="flex min-h-8 items-center gap-2 rounded-[var(--radius-md)] px-2 text-xs text-muted group-data-[collapsed=true]:justify-center hover:bg-surface-2"
     >
-      <span className={cn('size-2 rounded-full', dot)} aria-hidden="true" />
-      {label}
+      <span className={cn('size-2 shrink-0 rounded-full', status.dot)} aria-hidden="true" />
+      <span className="group-data-[collapsed=true]:sr-only">{status.label}</span>
     </NavLink>
   );
 }
 
 /** The version this copy runs, leading to About (What's new and the release history). */
 function VersionLink() {
-  const version = appVersion();
+  const version = baseVersion(appVersion());
   return (
     <Link
       to="/settings#about"
-      className="flex items-center gap-2 rounded-[var(--radius-md)] px-2 py-1.5 text-xs text-muted hover:bg-surface-2"
+      title={`Version ${version}`}
+      className="flex min-h-8 items-center gap-2 rounded-[var(--radius-md)] px-2 text-xs text-muted group-data-[collapsed=true]:justify-center hover:bg-surface-2"
     >
       <Info size={14} className="shrink-0" aria-hidden="true" />
-      <span className="truncate">Version {version}</span>
+      <span className="truncate group-data-[collapsed=true]:sr-only">Version {version}</span>
     </Link>
   );
 }
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'flex h-10 items-center gap-3 rounded-[var(--radius-md)] px-3 text-sm font-medium transition-colors',
+    'flex h-10 items-center gap-3 rounded-[var(--radius-md)] px-3 text-sm font-medium transition-colors group-data-[collapsed=true]:justify-center group-data-[collapsed=true]:px-0',
     isActive ? 'bg-accent-soft text-accent-text' : 'text-muted hover:bg-surface-2 hover:text-text',
   );
 
+function Sidebar({ onSearch }: Readonly<{ onSearch: () => void }>) {
+  const [collapsed, setCollapsed] = useState(() => readDeviceSetting(SIDEBAR) === true);
+  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
+  const label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+  function toggle() {
+    saveDeviceSetting(SIDEBAR, !collapsed);
+    setCollapsed(!collapsed);
+  }
+  return (
+    <aside
+      data-collapsed={collapsed}
+      className={cn(
+        'group hidden shrink-0 flex-col gap-4 border-r border-line bg-surface px-2.5 py-3 md:flex',
+        collapsed ? 'w-[3.75rem]' : 'w-60',
+      )}
+    >
+      <div className="flex min-h-9 items-center justify-between px-1 group-data-[collapsed=true]:flex-col group-data-[collapsed=true]:gap-2 group-data-[collapsed=true]:px-0">
+        <Brand />
+        <button
+          type="button"
+          aria-label={label}
+          title={label}
+          aria-controls="desktop-sidebar-nav"
+          aria-expanded={!collapsed}
+          onClick={toggle}
+          className="grid size-8 shrink-0 place-items-center rounded-[var(--radius-md)] text-muted hover:bg-surface-2 hover:text-text"
+        >
+          <ToggleIcon size={17} aria-hidden="true" />
+        </button>
+      </div>
+      <SearchTrigger compact={collapsed} onOpen={onSearch} />
+      <nav
+        aria-label="Main"
+        id="desktop-sidebar-nav"
+        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto"
+      >
+        {NAV_GROUPS.map((group) => (
+          <section key={group} aria-label={group} className="flex flex-col gap-1">
+            <p
+              aria-hidden="true"
+              className="px-3 text-[11px] font-medium text-muted group-data-[collapsed=true]:sr-only"
+            >
+              {group}
+            </p>
+            {NAV.filter((item) => item.group === group).map((item) => (
+              <NavLink key={item.to} to={item.to} title={item.label} className={linkClass}>
+                {item.icon}
+                <span className="group-data-[collapsed=true]:sr-only">{item.label}</span>
+              </NavLink>
+            ))}
+          </section>
+        ))}
+      </nav>
+      <div className="flex flex-col gap-1 border-t border-line pt-2">
+        <EngineStatus />
+        <SpeechApiIndicator variant="sidebar" />
+        <LanIndicator />
+        <VersionLink />
+      </div>
+    </aside>
+  );
+}
+
+function Shell() {
+  const search = useGlobalSearch();
+  const openSearch = () => search.setOpen(true);
+  return (
+    <DesktopZoomProvider>
+      <UpdatesProvider>
+        {/* overflow-clip, not hidden: a hidden box can still be scrolled by scrollIntoView or focus,
+          which slid the whole shell up and left the sidebar ending mid-screen. */}
+        <div className="flex h-dvh flex-col overflow-clip">
+          <a
+            href="#main"
+            className="sr-only z-50 rounded-md bg-accent px-3 py-2 text-accent-fg focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+          >
+            Skip to content
+          </a>
+          <DesktopTitleBar nativeWindow={isDesktop()} />
+          <div className="flex min-h-0 flex-1">
+            <Sidebar onSearch={openSearch} />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div className="border-b border-line bg-surface px-3 py-1 md:hidden">
+                <SearchTrigger onOpen={openSearch} />
+              </div>
+              <ConnectionBanner />
+              <UpdateNotice />
+              <WhatsNew version={appVersion()} />
+              <main
+                id="main"
+                tabIndex={-1}
+                // relative: visually hidden (absolutely positioned) elements stay inside this scroll area
+                // instead of stretching the page beyond the window.
+                className="relative min-h-0 flex-1 scrollbar-thin overflow-y-auto focus:outline-none"
+              >
+                <WalkthroughCard />
+                <GuideSpotlight />
+                <Outlet />
+              </main>
+              <PlayerBar />
+              <nav
+                aria-label="Main"
+                className="grid grid-cols-6 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+              >
+                {NAV.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    className={({ isActive }) =>
+                      cn(
+                        'relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium',
+                        isActive ? 'text-accent-text' : 'text-muted',
+                      )
+                    }
+                  >
+                    {item.icon}
+                    {item.label
+                      .replace('Voice Studio', 'Studio')
+                      .replace('Help & Tutorials', 'Help')}
+                    {item.to === '/settings' ? <SpeechApiIndicator variant="tab" /> : null}
+                  </NavLink>
+                ))}
+              </nav>
+            </div>
+          </div>
+        </div>
+        {search.open ? <GlobalSearch onClose={() => search.setOpen(false)} /> : null}
+      </UpdatesProvider>
+    </DesktopZoomProvider>
+  );
+}
+
 export function AppShell() {
   return (
-    <UpdatesProvider>
-      {/* overflow-clip, not hidden: a hidden box can still be scrolled by scrollIntoView or focus,
-          which slid the whole shell up and left the sidebar ending mid-screen. */}
-      <div className="flex h-dvh overflow-clip">
-        <a
-          href="#main"
-          className="sr-only z-50 rounded-md bg-accent px-3 py-2 text-accent-fg focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
-        >
-          Skip to content
-        </a>
-        <aside className="hidden w-64 shrink-0 flex-col gap-6 border-r border-line bg-surface px-3 py-5 md:flex">
-          <Brand />
-          <nav aria-label="Main" className="flex flex-col gap-1">
-            {NAV.map((item) => (
-              <NavLink key={item.to} to={item.to} className={linkClass}>
-                {item.icon}
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
-          <div className="mt-auto flex flex-col gap-3">
-            <div className="rounded-[var(--radius-lg)] border border-line bg-surface-2 p-3 text-xs leading-relaxed text-muted">
-              <p className="mb-1 flex items-center gap-1.5 font-medium text-text">
-                <ShieldCheck size={14} className="text-success" /> Private by design
-              </p>
-              Documents, voices and audio stay on this computer, unless you send a book to your own
-              Audiobookshelf.
-            </div>
-            <EngineStatus />
-            <SpeechApiIndicator variant="sidebar" />
-            <LanIndicator />
-            <VersionLink />
-          </div>
-        </aside>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <ConnectionBanner />
-          <UpdateNotice />
-          <WhatsNew version={appVersion()} />
-          <main
-            id="main"
-            tabIndex={-1}
-            // relative: visually hidden (absolutely positioned) elements stay inside this scroll area
-            // instead of stretching the page beyond the window.
-            className="relative min-h-0 flex-1 scrollbar-thin overflow-y-auto focus:outline-none"
-          >
-            <Outlet />
-          </main>
-          <PlayerBar />
-          <nav
-            aria-label="Main"
-            className="grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
-          >
-            {NAV.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  cn(
-                    'relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium',
-                    isActive ? 'text-accent-text' : 'text-muted',
-                  )
-                }
-              >
-                {item.icon}
-                {item.label.replace('Voice Studio', 'Studio')}
-                {item.to === '/settings' ? <SpeechApiIndicator variant="tab" /> : null}
-              </NavLink>
-            ))}
-          </nav>
-        </div>
-      </div>
-    </UpdatesProvider>
+    <WalkthroughProvider>
+      <Shell />
+    </WalkthroughProvider>
   );
 }

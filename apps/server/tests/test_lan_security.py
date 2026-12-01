@@ -42,12 +42,15 @@ from ltts.lan.trust import NetworkTrust
 REACHABLE = {
     "GET /api/health", "GET /api/system", "GET /api/engines", "GET /api/jobs", "GET /api/jobs/{job_id}",
     "GET /api/voices", "POST /api/voices/{voice_id}/preview", "GET /api/audio/{key}",
+    "GET /api/discovery/search",
     "GET /api/voice-profiles", "GET /api/voice-profiles/blends", "GET /api/voice-profiles/consent",
-    "GET /api/preferences", "PUT /api/preferences", "GET /api/lan/device", "POST /api/lan/pair",
+    "GET /api/preferences", "PUT /api/preferences", "POST /api/preferences/reset",
+    "GET /api/lan/device", "POST /api/lan/pair",
+    "GET /api/preferences/dialogue", "PUT /api/preferences/dialogue", "PATCH /api/preferences/dialogue",
     "GET /api/pronunciations", "POST /api/pronunciations", "PUT /api/pronunciations/{rule_id}",
     "DELETE /api/pronunciations/{rule_id}", "GET /api/cast-presets",
     "GET /api/exports", "POST /api/exports", "GET /api/exports/queue", "GET /api/exports/{job_id}",
-    "GET /api/exports/{job_id}/download",
+    "GET /api/exports/history", "GET /api/exports/{job_id}/download",
     "POST /api/exports/{job_id}/pause", "POST /api/exports/{job_id}/resume",
     "GET /api/documents", "POST /api/documents/text", "POST /api/documents/upload", "GET /api/documents/{document_id}",
     "GET /api/documents/{document_id}/bookmarks", "POST /api/documents/{document_id}/bookmarks",
@@ -55,6 +58,8 @@ REACHABLE = {
     "DELETE /api/documents/{document_id}/bookmarks/{bookmark_id}",
     "POST /api/documents/{document_id}/cast-presets", "POST /api/documents/{document_id}/cast-presets/{preset_id}/apply",
     "PUT /api/documents/{document_id}/cast", "GET /api/documents/{document_id}/characters",
+    "GET /api/documents/{document_id}/cast/review", "PUT /api/documents/{document_id}/cast/review/{index}",
+    "PUT /api/documents/{document_id}/characters/aliases",
     "PUT /api/documents/{document_id}/characters", "GET /api/documents/{document_id}/cleanup",
     "POST /api/documents/{document_id}/cleanup/apply", "POST /api/documents/{document_id}/cleanup/undo",
     "GET /api/documents/{document_id}/cover", "PUT /api/documents/{document_id}/cover",
@@ -69,7 +74,7 @@ REACHABLE = {
     "DELETE /api/library/folders/{folder_id}", "GET /api/library/collections", "POST /api/library/collections",
     "PATCH /api/library/collections/{collection_id}", "DELETE /api/library/collections/{collection_id}",
     "POST /api/library/collections/{collection_id}/documents",
-    "GET /api/library/works", "POST /api/library/works/{work_id}/open", "GET /api/library/works/{work_id}/cover",
+    "GET /api/library/works", "GET /api/library/works/settings", "POST /api/library/works/{work_id}/open", "GET /api/library/works/{work_id}/cover",
     "PUT /api/library/works/{work_id}/hidden", "GET /api/library/works/credits",
     "GET /api/documents/{document_id}/preset", "POST /api/documents/{document_id}/preset/apply",
     "DELETE /api/documents/{document_id}/preset",
@@ -113,6 +118,25 @@ def test_every_api_route_a_paired_device_can_reach_is_listed(client: TestClient)
         if path.startswith("/api/") and not refused_remotely(method.upper(), _sample(path))
     }
     assert reachable == REACHABLE
+
+
+def test_dialogue_tag_edits_merge_with_the_latest_tags_across_devices(client: TestClient, lan: Services) -> None:
+    device = paired(client, lan)
+    route = "/api/preferences/dialogue"
+    initial = client.put(route, json={"tags": ["glints softly", "murmured"]})
+    assert initial.status_code == 200
+    assert device.get(route).json() == {"tags": ["glints softly", "murmured"]}
+    added = client.patch(route, json={"action": "add", "tags": ["  Retorts ", "MURMURED"]})
+    assert added.json() == {"tags": ["glints softly", "murmured", "retorts"]}
+    replaced = device.patch(
+        route, json={"action": "replace", "tag": " Glints Softly ", "tags": ["glinted", "murmured"]}
+    )
+    assert replaced.json() == {"tags": ["glinted", "murmured", "retorts"]}
+    removed = client.patch(route, json={"action": "remove", "tag": "murmured"})
+    assert removed.json() == {"tags": ["glinted", "retorts"]}
+    stale = device.patch(route, json={"action": "remove", "tag": "murmured"})
+    assert (stale.status_code, stale.json()["error"]["code"]) == (409, "dialogue_tag_missing")
+    assert device.get(route).json() == {"tags": ["glinted", "retorts"]}
 
 
 def test_a_copied_cookie_only_works_from_the_address_that_paired(client: TestClient, lan: Services) -> None:
@@ -186,6 +210,26 @@ def test_an_unpaired_device_can_only_send_a_few_kilobytes(client: TestClient, la
     assert unreadable.status_code == 200  # a length that isn't a number counts as none
     device = paired(client, lan)  # once paired, ordinary uploads are allowed again
     assert device.post("/api/documents/text", json={"text": "x" * 20_000}).status_code == 201
+    oversized = device.post("/api/lan/pair", json={"name": "x" * 5000, "code": "ABCD-EFGH"})
+    assert oversized.status_code == 413
+
+
+def test_paired_devices_cannot_preview_or_commit_reviewed_pdf_pages(client: TestClient, lan: Services) -> None:
+    device = paired(client, lan)
+    for endpoint in ("ocr-preview", "ocr-preview/commit"):
+        reply = device.post(f"/api/documents/{endpoint}")
+        assert reply.status_code == 403 and reply.json()["error"]["code"] == "not_allowed_remotely"
+
+
+def test_only_the_computer_controls_included_books(client: TestClient, lan: Services) -> None:
+    device = paired(client, lan)
+    assert device.get("/api/library/works/settings").status_code == 200
+    assert (
+        device.put("/api/library/works/settings", json={"enabled": False}).json()["error"]["code"]
+        == "not_allowed_remotely"
+    )
+    removed = device.delete("/api/library/works/downloads", params={"workId": "the-time-machine"})
+    assert removed.status_code == 403 and removed.json()["error"]["code"] == "not_allowed_remotely"
 
 
 def test_the_speech_api_answers_for_itself_on_the_lan_listener(client: TestClient, lan: Services) -> None:

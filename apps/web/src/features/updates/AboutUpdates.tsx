@@ -128,7 +128,7 @@ export function AboutUpdates({ version }: Readonly<{ version: string }>) {
   return (
     <div className="mt-6 flex flex-col gap-4 border-t border-line pt-5">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-semibold">Version {version}</h3>
+        <h3 className="text-sm font-semibold">Version {baseVersion(version)}</h3>
         <Badge tone={development ? 'warning' : 'success'}>
           {development ? 'Development build' : 'Stable release'}
         </Badge>

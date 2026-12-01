@@ -9,7 +9,7 @@
  *   Windows download, the latest version and the release history, one page per version plus the index
  *   (releases.mjs; with `--releases github` only published releases and a verified installer,
  *   otherwise no installer is advertised) and the Microsoft Store listing once it is live (store.mjs);
- *   writes sitemap.xml and robots.txt; fails if a local link or in-page anchor points nowhere. Usage: `node scripts/site/build-site.mjs --out _site --base-url https://example.com [--releases github]
+ *   builds the public guides and verifies canonical pages before writing sitemap.xml and robots.txt.  Usage: `node scripts/site/build-site.mjs --out _site --base-url https://example.com [--releases github]
  *   [--expect-installer X.Y.Z]` (the last fails the build unless that version's installer is advertised).
  * Does NOT belong: The page content (site/) or deployment (.github/workflows/pages.yml).
  */
@@ -34,12 +34,15 @@ import {
   fillReleasePage,
   githubReleases,
   releasePages,
-  releasePath,
   releasedFlags,
   dropUnreleased,
   keepUnreleased,
 } from './releases.mjs';
 import { fillStore, storeListing } from './store.mjs';
+import { fillHomeDiscovery, fillPageDiscovery, robotsText } from './discovery.mjs';
+import { brokenLinks, checkReleaseFlags, pageProblems, sitemap } from './checks.mjs';
+import { renderPublicGuides } from './guides.mjs';
+import { fillPublicVideos } from './videos.mjs';
 
 /** @param {string} name */
 function option(name) {
@@ -63,30 +66,6 @@ export function applyRequirements(/** @type {string} */ html, /** @type {string}
 }
 
 /**
- * Local references (href/src/srcset/poster) and in-page anchors that point nowhere. A reference
- * through the site's own base URL counts as local, so pages in folders can be checked too.
- * @param {string} html
- * @param {string} out
- * @param {string} [base]
- * @param {string} [page] the page's path in the site; a relative link is resolved from its folder
- */
-export function brokenLinks(html, out, base = '', page = 'index.html') {
-  const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
-  const refs = [...html.matchAll(/\s(?:href|src|srcset|poster)="([^"]+)"/g)].map((m) =>
-    String(m[1]),
-  );
-  return refs.filter((ref) => {
-    const own = base !== '' && ref.startsWith(`${base}/`);
-    const local = own ? ref.slice(base.length + 1) : ref;
-    // An anchor reached through the base URL is on the home page, not on this one.
-    if (local.startsWith('#')) return own ? false : !ids.has(local.slice(1));
-    if (/^(https?:|mailto:|data:)/.test(local) || local === './') return false;
-    const from = own ? out : path.join(out, path.dirname(page));
-    return !existsSync(path.join(from, local.split(/[?#]/)[0] ?? ''));
-  });
-}
-
-/**
  * After a release, the Pages run is told which installer it must find (`--expect-installer`), so a
  * site that would not advertise the new version fails visibly instead of quietly keeping the old
  * download.
@@ -102,28 +81,13 @@ function installerAsExpected(installer) {
   return false;
 }
 
-/**
- * The download page is noindex until an installer exists, so it joins the sitemap only then.
- * @param {{ version: string }[]} releases
- * @param {import('./releases.mjs').Installer | null} installer
- */
-function sitemapUrls(releases, installer) {
-  return [
-    '/',
-    '/releases.html',
-    ...(installer ? ['/download/'] : []),
-    '/code-signing/',
-    ...releases.map((release) => `/${releasePath(release.version)}`),
-  ];
-}
-
 /** Published release notes (drafts never) and the installer to advertise, if any. */
 async function releaseInfo() {
   const finished = readReleases().releases.filter((release) => !release.draft);
   const known = finished.map((release) => release.version);
-  if (!process.argv.includes('--releases') || option('--releases') !== 'github') {
-    return { releases: finished, installer: null, known, github: false };
-  }
+  const mode = process.argv.includes('--releases') ? option('--releases') : 'local';
+  if (mode === 'local') return { releases: finished, installer: null, known, github: false };
+  if (mode !== 'github') throw new Error('Unknown --releases mode: ' + mode);
   const { published, installer } = await githubReleases();
   return {
     releases: finished.filter((release) => published.has(release.version)),
@@ -131,6 +95,33 @@ async function releaseInfo() {
     known,
     github: true,
   };
+}
+
+/**
+ * Only copy website media and the screenshots that the home page and public guides reference.
+ * @param {string} out
+ * @param {{ html: string }[]} guides
+ */
+function copyMedia(out, guides) {
+  const media = path.join(repoRoot, 'docs', 'media');
+  mkdirSync(path.join(out, 'media'), { recursive: true });
+  for (const file of readdirSync(media).filter(
+    (f) => /\.(mp4|webp|vtt)$/.test(f) || f === 'social-preview.png',
+  )) {
+    copyFileSync(path.join(media, file), path.join(out, 'media', file));
+  }
+  // Only the screenshots the pages use: docs/images also holds ones meant for the README.
+  const sources = [
+    ...['index.html', '404.html'].map((page) => readFileSync(path.join(out, page), 'utf8')),
+    ...guides.map((guide) => guide.html),
+  ];
+  const wanted = new Set(
+    sources.flatMap((html) => [...html.matchAll(/images\/([\w.-]+)/g)].map((m) => String(m[1]))),
+  );
+  mkdirSync(path.join(out, 'images'), { recursive: true });
+  for (const file of wanted) {
+    copyFileSync(path.join(repoRoot, 'docs', 'images', file), path.join(out, 'images', file));
+  }
 }
 
 async function main() {
@@ -145,24 +136,8 @@ async function main() {
   // The shared head partial is inserted into the pages, never published on its own.
   rmSync(path.join(out, 'partials'), { recursive: true, force: true });
 
-  const media = path.join(repoRoot, 'docs', 'media');
-  mkdirSync(path.join(out, 'media'), { recursive: true });
-  for (const file of readdirSync(media).filter(
-    (f) => /\.(mp4|webp|vtt)$/.test(f) || f === 'social-preview.png',
-  )) {
-    copyFileSync(path.join(media, file), path.join(out, 'media', file));
-  }
-  // Only the screenshots the pages use: docs/images also holds ones meant for the README.
-  const sources = ['index.html', '404.html'].map((page) =>
-    readFileSync(path.join(out, page), 'utf8'),
-  );
-  const wanted = new Set(
-    sources.flatMap((html) => [...html.matchAll(/images\/([\w.-]+)/g)].map((m) => String(m[1]))),
-  );
-  mkdirSync(path.join(out, 'images'), { recursive: true });
-  for (const file of wanted) {
-    copyFileSync(path.join(repoRoot, 'docs', 'images', file), path.join(out, 'images', file));
-  }
+  const guides = renderPublicGuides();
+  copyMedia(out, guides);
 
   const { releases, installer, known, github } = await releaseInfo();
   if (!installerAsExpected(installer)) {
@@ -185,8 +160,9 @@ async function main() {
     ),
   );
   // The store blocks sit inside the download section, so they are decided once that section is.
-  const fill = (/** @type {string} */ html, /** @type {string} */ page) =>
-    fillLatest(
+  const fill = (/** @type {string} */ html, /** @type {string} */ page) => {
+    checkReleaseFlags(html);
+    return fillLatest(
       fillStore(
         fillDownload(
           undecided(
@@ -198,46 +174,70 @@ async function main() {
       ),
       latest,
     ).replaceAll('%BASE_URL%', () => base);
+  };
+  /** @type {import('./checks.mjs').SitePage[]} */
   const pages = ['index.html', 'download/index.html', 'code-signing/index.html', '404.html'].map(
-    (page) => ({
-      page,
-      html: fill(readFileSync(path.join(out, page), 'utf8'), page),
-    }),
+    (page) => {
+      const filled = fill(readFileSync(path.join(out, page), 'utf8'), page);
+      if (page === 'index.html') {
+        return {
+          page,
+          html: fillPublicVideos(fillHomeDiscovery(filled, base, installer, listing), out, base),
+          indexing: 'index',
+        };
+      }
+      if (page === 'code-signing/index.html') {
+        const html = fillPageDiscovery(filled, base, {
+          page,
+          title: 'Code signing policy',
+          description:
+            "How TTSNative's Windows releases are signed, who may approve a signature, and what the app sends over the network.",
+        });
+        return { page, html, indexing: 'index' };
+      }
+      return { page, html: filled, indexing: 'excluded' };
+    },
   );
   const template = readFileSync(path.join(out, 'releases.html'), 'utf8');
-  for (const page of releasePages(releases)) {
+  for (const release of releasePages(releases)) {
+    const { file: page, title, description } = release;
+    const html = fill(fillReleasePage(template, releases, release), page);
+    if (page === 'releases/index.html')
+      pages.push({ page, html, indexing: 'alias', canonical: base + '/releases.html' });
+    else
+      pages.push({
+        page,
+        html: fillPageDiscovery(html, base, { page, title, description }),
+        indexing: 'index',
+      });
+  }
+  for (const guide of guides) {
+    const { page } = guide;
+    if (!/^guides\/(?:[a-z0-9-]+\/)?index\.html$/.test(page))
+      throw new Error('Invalid public guide path: ' + page);
     pages.push({
-      page: page.file,
-      html: fill(fillReleasePage(template, releases, page), page.file),
+      page,
+      html: fillPageDiscovery(fill(guide.html, page), base, guide),
+      indexing: 'index',
     });
   }
   for (const { page, html } of pages) {
     mkdirSync(path.dirname(path.join(out, page)), { recursive: true });
     writeFileSync(path.join(out, page), html);
   }
-  // Every page exists now, so the links between them can be checked.
-  const problems = pages
-    .filter(({ page }) => page !== '404.html')
-    .flatMap(({ page, html }) =>
-      brokenLinks(html, out, base, page).map((ref) => `${page}: ${ref}`),
-    );
-  writeFileSync(
-    path.join(out, 'sitemap.xml'),
-    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapUrls(
-      releases,
-      installer,
-    )
-      .map((url) => `  <url><loc>${base}${url}</loc></url>`)
-      .join('\n')}\n</urlset>\n`,
-  );
-  writeFileSync(
-    path.join(out, 'robots.txt'),
-    `User-agent: *\nAllow: /\n\nSitemap: ${base}/sitemap.xml\n`,
-  );
+  // Every page exists now, so the links and fragment IDs between them can be checked.
+  const problems = pages.flatMap((entry) => [
+    ...pageProblems(entry, base),
+    ...brokenLinks(entry.html, out, base, entry.page).map(
+      (ref) => entry.page + ': broken link ' + ref,
+    ),
+  ]);
   if (problems.length) {
-    console.error(`Broken links:\n  ${problems.join('\n  ')}`);
+    console.error('Site verification failed:\n  ' + problems.join('\n  '));
     process.exit(1);
   }
+  writeFileSync(path.join(out, 'sitemap.xml'), sitemap(pages, base));
+  writeFileSync(path.join(out, 'robots.txt'), robotsText(base));
   const offered = installer ? `Windows installer ${installer.version}` : 'no Windows installer';
   console.log(
     `Site built in ${path.relative(repoRoot, out) || out} for ${base} (${releases.length} releases, ${offered})`,

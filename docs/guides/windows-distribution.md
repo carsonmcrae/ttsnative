@@ -100,7 +100,7 @@ and the model) arrives after install. TTSNative says so and offers a matched voi
 1. **The package:** after a release, open its run (Actions → Release), download the
    `ttsnative-store-package` artifact and unzip it: `TTSNative-X.Y.Z.msix` with the Partner Center
    identity. Check it against the `.sha256` file beside it.
-2. **Partner Center → Apps and games → TTSNative → Start your submission.**
+2. In **Partner Center → Apps and games → TTSNative**, choose **Start update** for the live listing.
 3. **Pricing and availability:** free, all markets, public audience, discoverable. This page can't be
    changed once a submission has been sent, even after it fails: to change the audience, delete the
    draft and start a new submission (the age rating and the notes for certification are kept; the
@@ -274,4 +274,5 @@ first. Neither failed submission below would have reached Microsoft with these c
       discovery, authentication, narration/highlighting, MP3 export, missing prerequisites and output
       protection passed. This was an update of the preserved test VM; exact hashes and limits are in
       the acceptance record. Final release-commit workflows and the gate must also pass before tagging.
-- [ ] The next submission (owner), then `listed: true`.
+- [x] The Microsoft Store listing went live with TTSNative 2.3.0 on 2026-11-30. The website uses the
+      recorded Store ID and keeps the direct installer available.

@@ -11,6 +11,8 @@
  * Does NOT belong: React bindings (PlayerProvider) or UI.
  */
 
+import type { WordTime } from '@/lib/wordTiming';
+
 type PlayerStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
 
 export interface PlayerDocument {
@@ -31,6 +33,9 @@ export interface PlayerError {
 /** Stop playing after a time, or when the section being read ends. */
 export type SleepTimer = { kind: 'minutes'; endsAt: number } | { kind: 'section' };
 
+export const SENTENCE_REPETITIONS = [1, 2, 3, 5] as const;
+type SentenceRepetitions = (typeof SENTENCE_REPETITIONS)[number];
+
 export interface PlayerState {
   document: PlayerDocument | null;
   segmentIndex: number;
@@ -43,7 +48,9 @@ export interface PlayerState {
   pace: number;
   currentTime: number;
   duration: number;
+  wordTimes?: readonly WordTime[] | undefined;
   sleep: SleepTimer | null;
+  sentenceRepetitions: SentenceRepetitions;
   /** Narration loudness, 0–1 (the audio mixer's narration channel). */
   volume: number;
 }
@@ -51,6 +58,7 @@ export interface PlayerState {
 interface SegmentAudio {
   url: string;
   duration: number;
+  wordTimes?: readonly WordTime[];
 }
 
 export interface MediaLike {
@@ -105,6 +113,7 @@ export class PlaybackController {
   private readonly listeners = new Set<Listener>();
   private readonly cache = new Map<number, CacheEntry>();
   private generation = 0;
+  private completedPlays = 0;
   /** Cache key of the audio currently loaded into the media element. */
   private loadedKey: string | null = null;
 
@@ -121,6 +130,7 @@ export class PlaybackController {
       currentTime: 0,
       duration: 0,
       sleep: null,
+      sentenceRepetitions: 1,
       volume: 1,
       ...initial,
     };
@@ -251,6 +261,11 @@ export class PlaybackController {
     else this.set({ sleep: { kind: 'minutes', endsAt: this.now() + choice * 60_000 } });
   }
 
+  setSentenceRepetitions(sentenceRepetitions: SentenceRepetitions): void {
+    this.completedPlays = 0;
+    this.set({ sentenceRepetitions });
+  }
+
   /** How sentences are read changed (their voice or effect): fetch the audio again from here. */
   refreshAudio(): Promise<void> {
     return this.restartWithNewAudio();
@@ -275,6 +290,7 @@ export class PlaybackController {
       autoplayBlocked: false,
       currentTime: 0,
       duration: 0,
+      wordTimes: undefined,
     });
   }
 
@@ -376,6 +392,7 @@ export class PlaybackController {
         ? (this.spoken(clamped, toward) ?? this.spoken(clamped, -toward) ?? clamped)
         : clamped;
     const generation = ++this.generation;
+    this.completedPlays = 0;
     this.deps.media.pause();
     this.set({
       segmentIndex: index,
@@ -383,6 +400,7 @@ export class PlaybackController {
       error: null,
       autoplayBlocked: false,
       currentTime: 0,
+      wordTimes: undefined,
     });
     this.persist();
     this.loadedKey = null;
@@ -396,7 +414,7 @@ export class PlaybackController {
       this.loadedKey = this.key(index);
       this.deps.media.playbackRate = this.state.rate;
       this.deps.media.preservesPitch = true;
-      this.set({ duration: audio.duration });
+      this.set({ duration: audio.duration, wordTimes: audio.wordTimes });
       // Paused while the sentence was being generated: keep the audio ready, but don't start it.
       if (this.state.status !== 'loading') return;
       await this.startMedia(generation);
@@ -429,7 +447,15 @@ export class PlaybackController {
 
   private onEnded(): void {
     if (!this.state.document) return;
-    const next = this.spoken(this.state.segmentIndex + 1);
+    const { segmentIndex, sentenceRepetitions } = this.state;
+    this.completedPlays += 1;
+    if (this.completedPlays < sentenceRepetitions && !this.sleepsBefore(segmentIndex)) {
+      this.deps.media.currentTime = 0;
+      this.set({ currentTime: 0 });
+      void this.startMedia(this.generation);
+      return;
+    }
+    const next = this.spoken(segmentIndex + 1);
     if (next === null) {
       this.set({ status: 'ended' });
       this.persist();

@@ -7,6 +7,7 @@
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
+import type { components } from './schema.gen';
 import type { Bookmark, Pronunciation, PronunciationInput, SearchResults } from './types';
 
 const readingKeys = {
@@ -80,11 +81,11 @@ export function usePronunciations() {
   });
 }
 
-function usePronunciationMutation<Input>(run: (input: Input) => Promise<unknown>) {
+function usePronunciationMutation<Input, Output>(run: (input: Input) => Promise<Output>) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: run,
-    onSuccess: () => client.invalidateQueries({ queryKey: readingKeys.pronunciations }),
+    onSettled: () => client.invalidateQueries({ queryKey: readingKeys.pronunciations }),
   });
 }
 
@@ -100,5 +101,37 @@ export function useSavePronunciation() {
 export function useDeletePronunciation() {
   return usePronunciationMutation((id: string) =>
     api<void>(`/api/pronunciations/${id}`, { method: 'DELETE' }),
+  );
+}
+
+export const PRONUNCIATION_DICTIONARY_URL = '/api/pronunciation-dictionary';
+const MAX_DICTIONARY_BYTES = 2 * 1024 * 1024;
+
+async function readDictionary(file: File): Promise<unknown> {
+  if (file.size > MAX_DICTIONARY_BYTES) {
+    throw new Error('Choose a pronunciation dictionary no larger than 2 MB.');
+  }
+  try {
+    return JSON.parse(await file.text()) as unknown;
+  } catch {
+    throw new Error('Choose a readable JSON pronunciation dictionary.');
+  }
+}
+
+export function useImportPronunciationDictionary() {
+  return usePronunciationMutation(async (file: File) =>
+    api<components['schemas']['DictionaryImport']>(PRONUNCIATION_DICTIONARY_URL + '/import', {
+      method: 'POST',
+      json: await readDictionary(file),
+    }),
+  );
+}
+
+export function useClearPronunciationDictionary() {
+  return usePronunciationMutation((expectedRuleIds: string[]) =>
+    api<void>(PRONUNCIATION_DICTIONARY_URL + '/clear', {
+      method: 'POST',
+      json: { expectedRuleIds },
+    }),
   );
 }

@@ -9,14 +9,15 @@
 import { useDeviceChoice } from './deviceChoice';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
+export const DEFAULT_THEME: ThemeChoice = 'system';
 const STORAGE_KEY = 'ltts.theme';
 
 function readChoice(): ThemeChoice {
   try {
     const stored = globalThis.localStorage.getItem(STORAGE_KEY);
-    return stored === 'light' || stored === 'dark' ? stored : 'system';
+    return stored === 'light' || stored === 'dark' ? stored : DEFAULT_THEME;
   } catch {
-    return 'system';
+    return DEFAULT_THEME;
   }
 }
 

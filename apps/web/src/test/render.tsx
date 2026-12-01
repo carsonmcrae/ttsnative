@@ -206,7 +206,7 @@ export const documentDetail = (overrides: Partial<DocumentDetail> = {}): Documen
 });
 
 /** Text of one section: its title as a heading, then "Sentence N." for each later segment. */
-function sectionText(doc: DocumentDetail, sectionIndex: number) {
+export function sectionText(doc: DocumentDetail, sectionIndex: number) {
   const section = doc.sections[sectionIndex];
   const start = section?.startSegment ?? 0;
   const count = section?.segmentCount ?? doc.segmentCount;

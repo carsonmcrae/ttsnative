@@ -87,7 +87,7 @@ describe('Voices and effects', () => {
 
     dialog = await openCast(user);
     await user.selectOptions(within(dialog).getByLabelText('Dialogue voice'), '');
-    await user.selectOptions(await within(dialog).findByLabelText(/Nicole/), '');
+    await user.selectOptions(await within(dialog).findByRole('combobox', { name: /Nicole/ }), '');
     const put = (suffix: string) =>
       calls
         .filter((call) => call.method === 'PUT' && call.path.endsWith(suffix))
@@ -104,7 +104,9 @@ describe('Voices and effects', () => {
     expect(within(dialog).getByText(/^Series/)).toHaveTextContent('Series (1 characters)');
     await user.click(within(dialog).getByRole('button', { name: 'Use here' }));
     await waitFor(() => expect(calls.some((call) => call.path.endsWith('/apply'))).toBe(true));
-    expect(await within(dialog).findByLabelText(/Nicole/)).toHaveValue('custom:sam');
+    expect(await within(dialog).findByRole('combobox', { name: /Nicole/ })).toHaveValue(
+      'custom:sam',
+    );
     await user.click(within(dialog).getByRole('button', { name: 'Remove the saved cast Series' }));
     await waitFor(() =>
       expect(within(dialog).queryByRole('button', { name: 'Use here' })).not.toBeInTheDocument(),
@@ -141,7 +143,7 @@ describe('Voices and effects', () => {
     const user = userEvent.setup();
     await screen.findByText('Sentence 2.', { selector: '.reader-seg' });
     const dialog = await openCast(user);
-    const nicole = await within(dialog).findByLabelText(/Nicole/);
+    const nicole = await within(dialog).findByRole('combobox', { name: /Nicole/ });
     const options = (select: HTMLElement) =>
       within(select)
         .getAllByRole('option')

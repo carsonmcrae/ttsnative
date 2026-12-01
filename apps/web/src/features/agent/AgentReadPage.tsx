@@ -38,8 +38,8 @@ export default function AgentReadPage() {
         handToReader(request);
         void navigate(`/read/${encodeURIComponent(request.documentId)}`, { replace: true });
       },
-      (failure: unknown) => {
-        if (active) setError(describeError(failure));
+      (error_: unknown) => {
+        if (active) setError(describeError(error_));
       },
     );
     return () => {

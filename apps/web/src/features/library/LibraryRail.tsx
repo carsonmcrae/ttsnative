@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: The library's side rail: the views, the collections and the folder tree.
- * Scope: All documents, Continue reading, Favourites and Recently added with their counts; each
+ * Scope: All documents, Continue reading, Favorites and Recently added with their counts; each
  *   collection and each folder (nested, collapsible) with a menu to rename, move or delete it and to
  *   add a subfolder; dropping a dragged document on a folder moves it there (on All documents, out
  *   of its folder). On phones the same choices are a single select.
@@ -54,7 +54,7 @@ interface RailProps {
 const FIXED: readonly { view: LibraryView; label: string; icon: ReactNode }[] = [
   { view: { kind: 'all' }, label: 'All documents', icon: <BookOpen size={16} /> },
   { view: { kind: 'continue' }, label: 'Continue reading', icon: <Clock size={16} /> },
-  { view: { kind: 'favorites' }, label: 'Favourites', icon: <Star size={16} /> },
+  { view: { kind: 'favorites' }, label: 'Favorites', icon: <Star size={16} /> },
   { view: { kind: 'recent' }, label: 'Recently added', icon: <Plus size={16} /> },
 ];
 

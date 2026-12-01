@@ -8,6 +8,7 @@ gutenberg_dickinson.py for the Project Gutenberg text), scales each cover with f
 shipped book back through the app's own EPUB extractor to count words and chapters and to refuse any
 external reference, and writes apps/server/src/ltts/library/{catalog.json,works,covers,CREDITS.md}.
 Usage: ``node scripts/uv-run.mjs --cwd apps/server run --frozen python -I ../../scripts/library/build_catalog.py --sources <dir> [--only <work_id>]``.
+Use --check-credits to verify the generated Markdown from the committed catalog without source downloads.
 Does NOT belong: Downloading anything (sources are fetched by hand and recorded), choosing works
 (sources.json) or serving the catalog (ltts/library/catalog.py).
 """
@@ -318,9 +319,17 @@ def credits(records: list[dict[str, Any]]) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build the bundled literary catalog.")
-    parser.add_argument("--sources", required=True, help="folder holding the downloaded source files")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--sources", help="folder holding the downloaded source files")
+    mode.add_argument("--check-credits", action="store_true", help="compare the shipped credits with the committed catalog")
     parser.add_argument("--only", help="build one work (for checking a change)")
     args = parser.parse_args()
+    if args.check_credits:
+        records = json.loads((PACKAGE / "catalog.json").read_text("utf-8"))["works"]
+        if (PACKAGE / "CREDITS.md").read_text("utf-8") != credits(records) + "\n":
+            raise SystemExit("Included book credits are stale: regenerate apps/server/src/ltts/library/CREDITS.md.")
+        print(f"Verified generated credits for all {len(records)} included books.")
+        return
     config = json.loads((HERE / "sources.json").read_text("utf-8"))
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:

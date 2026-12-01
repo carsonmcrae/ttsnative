@@ -14,6 +14,23 @@
     <script src="splash.js" defer></script>
   </head>
   <body>
+    <header class="titlebar" data-tauri-drag-region>
+      <span data-tauri-drag-region>TTSNative</span>
+      <div class="window-actions">
+        <button type="button" id="minimize-window" aria-label="Minimize window" title="Minimize">
+          −
+        </button>
+        <button
+          type="button"
+          id="maximize-window"
+          aria-label="Maximize or restore window"
+          title="Maximize or restore"
+        >
+          □
+        </button>
+        <button type="button" id="close-window" aria-label="Close window" title="Close">×</button>
+      </div>
+    </header>
     <main class="card" aria-labelledby="title">
       <img src="icon.png" alt="" width="72" height="72" />
       <h1 id="title">TTSNative</h1>

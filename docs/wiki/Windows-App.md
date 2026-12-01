@@ -1,9 +1,9 @@
 # The Windows app
 
-TTSNative has an installer for **Windows 11 (64-bit)**, published since version 2.1.0: no Git,
-Node.js, Python or terminal needed. Download it from
-**[ttsnative.com/download](https://ttsnative.com/download/)**, which always points at the newest
-installer. The file is also attached to the
+TTSNative is available for **Windows 11 (x64)** from the
+**[Microsoft Store](https://apps.microsoft.com/detail/9PP3BKBDJP9R)** and as a
+**[direct installer](https://ttsnative.com/download/)**. Both include the default voices and all the
+software you need to start reading. The direct installer is also attached to the
 [release on GitHub](https://github.com/carsonmcrae/ttsnative/releases/latest) as
 `TTSNative-Setup-<version>.exe`.
 
@@ -23,15 +23,23 @@ differences.
 
 ## What's included, and what is an optional download
 
-| Part                                                                           | How you get it                                                                                                                                                                                                             |
-| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The app window, the local server, its own Python, the web interface            | In the installer                                                                                                                                                                                                           |
-| The Kokoro voice model (the 54 built-in voices)                                | In the installer, checked against its published SHA-256 when the installer is built and again before the app first loads it. You can read offline straight away.                                                           |
-| The 25 included books, the background music and (from 2.2.0) the sound effects | In the installer                                                                                                                                                                                                           |
-| Voice cloning (Chatterbox Turbo), for [Voice Studio](Voice-Studio)             | Optional, from **Settings → Engines & models**. About 4.5 GB on disk for **CPU only**, or about 8 GB for **NVIDIA GPU (CUDA)**, offered when an NVIDIA card is found; Settings shows each option's download and disk size. |
-| ffmpeg, for M4B audiobooks                                                     | Optional; you install it yourself (see [Exporting Audio](Exporting-Audio#m4b-and-ffmpeg)). TTSNative never downloads it.                                                                                                   |
+| Part                                                                | How you get it                                                                                                                                                                                                             |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The app window, the local server, its own Python, the web interface | In the installer                                                                                                                                                                                                           |
+| The Kokoro voice model (the 54 built-in voices)                     | In the installer, checked against its published SHA-256 when the installer is built and again before the app first loads it. You can read offline straight away.                                                           |
+| Background music and sound effects                                  | In the installer                                                                                                                                                                                                           |
+| The 25 included books                                               | Turn on **Included books** in Settings, then download individual books from Explore.                                                                                                                                       |
+| Voice cloning (Chatterbox Turbo), for [Voice Studio](Voice-Studio)  | Optional, from **Settings → Engines & models**. About 4.5 GB on disk for **CPU only**, or about 8 GB for **NVIDIA GPU (CUDA)**, offered when an NVIDIA card is found; Settings shows each option's download and disk size. |
+| ffmpeg, for M4B audiobooks                                          | Optional; you install it yourself (see [Exporting Audio](Exporting-Audio#m4b-and-ffmpeg)). TTSNative never downloads it.                                                                                                   |
 
 ## Install
+
+### Microsoft Store
+
+Open the [Microsoft Store listing](https://apps.microsoft.com/detail/9PP3BKBDJP9R), choose
+**Get**, then open **TTSNative** from the Start menu.
+
+### Direct installer
 
 1. Run `TTSNative-Setup-<version>.exe`. It installs for your Windows account only; no administrator
    rights are needed. Tick **Create desktop shortcut** on the last page if you want one.
@@ -45,9 +53,16 @@ differences.
 The default Kokoro voices come with the app, so you can start reading straight away, offline.
 Voice cloning is optional and installed from **Settings → Engines & models**, as in the source version.
 
+### Open documents from File Explorer
+
+Right-click a PDF, Word, EPUB, text, Markdown, MOBI or FB2 file and choose **Open with → TTSNative**.
+The app adds the selected file to your library and opens it in the reader. Press Play to listen.
+
 ## Updates
 
-TTSNative checks GitHub for a newer **official** release (never a test or development build, and never
+The Microsoft Store updates its copy of TTSNative. The direct installer uses the app's own updater.
+
+The updater checks GitHub for a newer **official** release (never a test or development build, and never
 an older version) when it starts and while it is open, contacting GitHub at most once every 12 hours.
 When one is available, a notice at the top of the window shows what's new:
 
@@ -77,8 +92,8 @@ notes: [ttsnative.com/releases.html](https://ttsnative.com/releases.html).
 
 ## Where your data is
 
-The app and your data are kept in separate folders, so updates and uninstalling replace the app
-without touching your files.
+Both Windows copies keep your library in the same data folder, separate from the app. The app
+installation path and update settings in this table apply to the direct installer.
 
 | What                                                            | Where                                               |
 | --------------------------------------------------------------- | --------------------------------------------------- |
@@ -116,19 +131,19 @@ working.
 
 ## Licences
 
-TTSNative is MIT-licensed. The installer also contains open-source components under their own
-licences, including espeak-ng and phonemizer (GPL-3.0) and libsndfile, LAME, mpg123 and GNU libiconv
-(LGPL-2.1). Every licence is listed in `THIRD-PARTY-NOTICES.txt` in `%LOCALAPPDATA%\TTSNative\runtime`
-(**Settings → About → Third-party notices** opens it), and the source code of the GPL and LGPL parts
-is attached to each release on GitHub as `ttsnative-<version>-third-party-sources.tar.gz`.
+TTSNative is MIT-licensed. It also contains open-source components under their own licences,
+including espeak-ng and phonemizer (GPL-3.0) and libsndfile, LAME, mpg123 and GNU libiconv (LGPL-2.1).
+**Settings → About → Third-party notices** opens the list of licences. The source code of the GPL
+and LGPL parts is attached to each release on GitHub as `ttsnative-<version>-third-party-sources.tar.gz`.
 
 ## Uninstall
 
-Use **Settings → Apps → Installed apps → TTSNative → Uninstall**. By default your data is kept for a
-later reinstall: only the app is removed.
+Use **Settings → Apps → Installed apps → TTSNative → Uninstall**. Both copies keep your data by
+default for a later reinstall. For the Microsoft Store copy, delete your data from inside TTSNative
+before uninstalling if you want to remove it too.
 
-Deleting your data too takes two explicit steps. Tick **Delete the application data**, and TTSNative
-asks once more, naming everything it would delete for your Windows account:
+The direct installer also offers to delete your data during uninstall. Tick **Delete the application
+data**, and TTSNative asks once more, naming everything it would delete for your Windows account:
 
 - `%LOCALAPPDATA%\com.ttsnative.desktop`: the documents in your library, your custom voices and
   recordings, exported audio kept by TTSNative, downloaded models, settings and logs;
@@ -139,9 +154,7 @@ Choose **No** to uninstall the app and keep all of it for a later reinstall. Upd
 
 You can also delete your data from inside the app: **Settings → About → Delete my data…** names the
 same two folders' contents, needs a tick before its button works, then closes TTSNative and deletes
-them. Files you saved elsewhere, such as downloaded MP3s, stay where they are. A copy from the
-Microsoft Store, once it's listed there, keeps your data when Windows uninstalls it, so this is the way
-to remove it.
+them. Files you saved elsewhere, such as downloaded MP3s, stay where they are.
 
 ## Troubleshooting
 
@@ -150,7 +163,7 @@ to remove it.
   they contain no document text. Reinstalling from the website keeps your data.
 - **Another program uses port 8770**: TTSNative picks the next free port (up to 8789); your reading
   settings then start from their defaults for that session.
-- **Antivirus or Smart App Control blocks a file**: the app isn't code-signed yet. Allow TTSNative, or run
-  it from source instead.
+- **SmartScreen or Smart App Control blocks the direct installer**: install from the Microsoft Store
+  or [run from source](Installation).
 
 More in [Troubleshooting](Troubleshooting#the-windows-app).

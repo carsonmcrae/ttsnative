@@ -66,6 +66,10 @@ def test_network_mode_requires_token_for_remote_clients(settings: Settings, serv
     assert remote.get("/api/health", headers={"Authorization": f"Bearer {token}"}).status_code == 200
     remote.cookies.set("ltts_token", token)
     assert remote.get("/api/health").status_code == 200
+    dictionary = "/api/pronunciation-dictionary"
+    denied = remote.get(dictionary)
+    assert (denied.status_code, denied.json()["error"]["code"]) == (403, "not_allowed_remotely")
+    assert remote.post(dictionary + "/clear", json={"expectedRuleIds": []}).status_code == 403
     local = TestClient(app, client=("127.0.0.1", 50000))
     assert local.get("/api/health").status_code == 200
     first_visit = TestClient(app, client=("192.168.1.51", 50000))

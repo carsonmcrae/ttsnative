@@ -24,6 +24,7 @@ import { closeOnly, Dialog } from '@/components/ui/Dialog';
 import { Banner, Skeleton } from '@/components/ui/Feedback';
 import { OptionList } from '@/components/ui/Menu';
 import { usePlayer } from '@/features/player/PlayerProvider';
+import { PronunciationReference } from './PronunciationReference';
 import { rulesFor } from './pronunciationRules';
 import { RespellingFields } from './RespellingFields';
 import { usePronunciationPreview } from './usePronunciationPreview';
@@ -114,6 +115,7 @@ function FixForm({
         wordHint="Every place it is written this way, in any letter case."
         sayAsRef={sayAsField}
       />
+      <PronunciationReference />
       <div className="flex flex-col gap-1.5">
         <p className="text-sm font-medium" aria-hidden="true">
           Use it in

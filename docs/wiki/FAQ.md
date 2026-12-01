@@ -50,7 +50,7 @@ website, GitHub or the release notes open in your browser only when you click th
 
 | Platform                | Status                                                                                                                                                                                                                                                                  |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows 11, Windows app | [Published](https://ttsnative.com/download/) since version 2.1.0. Every change to it is built and tested on GitHub's Windows Server 2025 runners (install, speech, an export, data kept after a close and a crash, the update path); see [the Windows app](Windows-App) |
+| Windows 11, Windows app | [Published](https://ttsnative.com/#download) since version 2.1.0. Every change to it is built and tested on GitHub's Windows Server 2025 runners (install, speech, an export, data kept after a close and a crash, the update path); see [the Windows app](Windows-App) |
 | Windows, from source    | The server's tests run in CI on Windows Server 2025                                                                                                                                                                                                                     |
 | macOS, Linux            | The server's tests run in CI on macOS 15 and Ubuntu 24.04, and the web and browser tests on Ubuntu; the full app hasn't been tested by hand on them                                                                                                                     |
 | Chrome, Edge, Firefox   | End-to-end tested                                                                                                                                                                                                                                                       |
@@ -72,14 +72,16 @@ Not yet. In this app, Chatterbox Turbo is an English engine. Multilingual voice 
 
 ## Can it read scanned PDFs?
 
-Not yet: OCR isn't supported, so PDFs that are only images of text are refused, and image-only pages
-in other PDFs are skipped with a warning. Optional OCR is on the roadmap. See
+Yes, with optional Tesseract OCR installed on the computer running TTSNative. It recognizes up to
+20 scanned pages per upload. To import a longer scan, use **Review a scanned PDF** to preview
+and correct up to 20 pages at a time, then save the ranges together. PDFs with selectable text
+work on their own. See
 [Reading Documents](Reading-Documents#scanned-pdfs).
 
 ## Does it highlight each word as it's spoken?
 
-It highlights the whole sentence being spoken. Each sentence is its own audio clip, so the highlight is
-always in sync. Word-level highlighting from real model timings is on the roadmap.
+The reader highlights the current sentence during playback. With an English Kokoro voice, it also
+underlines the current word when the model's measured timings line up with the text.
 
 ## Can I make audiobooks?
 

@@ -15,7 +15,6 @@ import subprocess
 import sys
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -41,7 +40,6 @@ class Pipe:
 class FakeProcess:
     def __init__(self, stdin: Pipe | None, *, running: bool = True, ignores_shutdown: bool = False) -> None:
         self.stdin = stdin
-        self.stderr: Any = None
         self._running = running
         self._ignores_shutdown = ignores_shutdown
         self.killed = False
@@ -67,15 +65,14 @@ def client(tmp_path: Path) -> Iterator[WorkerClient]:
     worker.stop()
 
 
-@pytest.mark.parametrize("stderr", [None, ["\n", "private passage\n", r"C:\private\original recording.wav" * 600]])
-def test_private_worker_stderr_is_drained_without_logging(stderr: Any, caplog: pytest.LogCaptureFixture) -> None:
-    process = FakeProcess(None)
-    process.stderr = iter(stderr) if stderr else None
+def test_private_worker_stderr_is_discarded_without_logging(
+    client: WorkerClient, caplog: pytest.LogCaptureFixture, capfd: pytest.CaptureFixture[str]
+) -> None:
     with caplog.at_level(logging.DEBUG, logger="ltts.worker"):
-        WorkerClient._read_stderr(process)  # type: ignore[arg-type]
+        assert client.call("private-stderr", 5)["ok"]
     assert not caplog.records
-    if process.stderr is not None:
-        assert list(process.stderr) == []
+    assert client._proc is not None and client._proc.stderr is None
+    assert "private passage" not in capfd.readouterr().err
 
 
 def test_worker_failure_is_logged_at_normal_levels_without_private_reply_or_request_fields(

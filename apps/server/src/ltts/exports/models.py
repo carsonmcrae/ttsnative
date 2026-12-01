@@ -44,6 +44,13 @@ class ExportOut(ApiModel):
     stale: bool = False  # stopped and untouched for weeks: kept, but its saved sentences still use space
 
 
+class ExportHistoryOut(ApiModel):
+    """One page of inactive exports and the number that match the search."""
+
+    items: list[ExportOut]
+    total: int
+
+
 class ExportQueueOut(ApiModel):
     """How busy exporting is, and why a new export (or a resume) can't start now."""
 

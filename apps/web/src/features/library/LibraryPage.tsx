@@ -12,6 +12,8 @@ import { BookMarked, BookOpen, PlayCircle, Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { FoundCast } from '@/features/discovery/FoundCast';
+import { useIncludedBooks } from '@/api/catalogQueries';
 import { describeError } from '@/api/client';
 import { useCollections, useFolders } from '@/api/libraryQueries';
 import { useDocuments, usePasteText } from '@/api/queries';
@@ -24,6 +26,7 @@ import { documentFacts } from './DocumentCard';
 import { LibraryList } from './LibraryList';
 import { LibraryRail, RailSelect } from './LibraryRail';
 import { LibraryTabs } from './LibraryTabs';
+import { PdfReviewDialog } from './PdfReviewDialog';
 import { SAMPLE_TEXT, SAMPLE_TITLE } from './sample';
 import {
   DropTarget,
@@ -67,9 +70,15 @@ function ContinueCard({
 function LibraryContent({
   documents,
   emptyActions,
-}: Readonly<{ documents: ReturnType<typeof useDocuments>; emptyActions: ReactNode }>) {
+  showBooks,
+}: Readonly<{
+  documents: ReturnType<typeof useDocuments>;
+  emptyActions: ReactNode;
+  showBooks: boolean;
+}>) {
   const [params] = useSearchParams();
   const view = parseView(params);
+  const tag = params.get('tag');
   const folders = useFolders();
   const collections = useCollections();
   if (documents.isPending) {
@@ -105,9 +114,10 @@ function LibraryContent({
           title="Drop a document here to start listening"
           actions={emptyActions}
         >
-          PDF, Word (DOCX), EPUB, Kindle (MOBI), FB2, HTML, Markdown and plain text, up to 25 MB, or
-          a web page by its address. Text is extracted on this computer; scanned PDFs without a text
-          layer aren't supported yet. Or start with one of the books that come with TTSNative.
+          PDF, Word (DOCX), EPUB, Kindle (MOBI), FB2, HTML, Markdown and plain text, up to 25 MB
+          each, or a web page by its address. Scanned PDFs use optional text recognition on the
+          computer running TTSNative.{' '}
+          {showBooks ? 'Or start with one of the included books.' : null}
         </EmptyState>
       </div>
     );
@@ -129,7 +139,7 @@ function LibraryContent({
         <div className="mb-4 lg:hidden">
           <RailSelect view={view} folders={folderList} collections={collectionList} />
         </div>
-        {recent ? (
+        {recent && !tag ? (
           <ContinueCard
             id={recent.id}
             title={recent.title}
@@ -137,8 +147,18 @@ function LibraryContent({
             facts={documentFacts(recent).join(' · ')}
           />
         ) : null}
+        {tag ? (
+          <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+            <span>Tagged {tag}</span>
+            <Link to="/library" className={buttonClasses('secondary', 'sm')}>
+              Clear tag
+            </Link>
+          </div>
+        ) : null}
         <LibraryList
-          documents={selectDocuments(list, view)}
+          documents={selectDocuments(list, view).filter(
+            (doc) => !tag || doc.shelf.tags.includes(tag),
+          )}
           view={view}
           folders={folderList}
           collections={collectionList}
@@ -150,12 +170,27 @@ function LibraryContent({
 }
 
 export default function LibraryPage() {
+  const [params, setParams] = useSearchParams();
+  const entry = params.get('add');
+  const savedCast = params.get('cast');
+  const clearEntry = () =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete('add');
+        return next;
+      },
+      { replace: true },
+    );
   const documents = useDocuments();
+  const showBooks = useIncludedBooks().data?.enabled ?? false;
   const intake = useDocumentIntake();
   const paste = usePasteText();
   const navigate = useNavigate();
   const [pasteOpen, setPasteOpen] = useState(false);
   const [webOpen, setWebOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const uploading = intake.state?.kind === 'uploading';
 
   const trySample = () =>
     paste.mutate(
@@ -165,7 +200,8 @@ export default function LibraryPage() {
 
   return (
     <DropTarget
-      onFile={intake.submit}
+      onFiles={intake.submit}
+      busy={uploading}
       className="mx-auto min-h-full max-w-6xl px-4 py-6 sm:px-8 sm:py-10"
     >
       <PageHeader
@@ -173,19 +209,18 @@ export default function LibraryPage() {
         description="Documents stay on this computer. Pick up exactly where you left off."
         actions={
           <UploadButtons
-            onFile={intake.submit}
+            onFiles={intake.submit}
             onPaste={() => setPasteOpen(true)}
             onWebPage={() => setWebOpen(true)}
+            onReviewPdf={() => setReviewOpen(true)}
+            busy={uploading}
           />
         }
       />
       <LibraryTabs current="library" />
       <DefaultVoicesBanner />
-      <UploadStatus
-        uploading={intake.uploading}
-        error={intake.error}
-        onDismiss={intake.clearError}
-      />
+      {savedCast ? <FoundCast presetId={savedCast} /> : null}
+      <UploadStatus state={intake.state} onDismiss={intake.dismiss} />
       {paste.isError ? (
         <Banner tone="error" className="mb-6">
           {describeError(paste.error)}
@@ -193,29 +228,55 @@ export default function LibraryPage() {
       ) : null}
       <LibraryContent
         documents={documents}
+        showBooks={showBooks}
         emptyActions={
           <>
             <UploadButtons
-              onFile={intake.submit}
+              onFiles={intake.submit}
               onPaste={() => setPasteOpen(true)}
               onWebPage={() => setWebOpen(true)}
+              onReviewPdf={() => setReviewOpen(true)}
+              busy={uploading}
             />
-            <Link to="/explore" className={buttonClasses('secondary')}>
-              <BookMarked size={16} /> Browse the included books
-            </Link>
+            {showBooks ? (
+              <Link to="/explore" className={buttonClasses('secondary')}>
+                <BookMarked size={16} /> Browse the included books
+              </Link>
+            ) : null}
             <Button
               variant="ghost"
               icon={<Sparkles size={16} />}
               onClick={trySample}
               loading={paste.isPending}
+              disabled={uploading}
             >
               Try a sample
             </Button>
           </>
         }
       />
-      <PasteTextDialog open={pasteOpen} onOpenChange={setPasteOpen} />
-      <WebPageDialog open={webOpen} onOpenChange={setWebOpen} />
+      <PasteTextDialog
+        open={pasteOpen || entry === 'paste'}
+        onOpenChange={(open) => {
+          setPasteOpen(open);
+          if (!open && entry === 'paste') clearEntry();
+        }}
+      />
+      <WebPageDialog
+        open={webOpen || entry === 'web'}
+        onOpenChange={(open) => {
+          setWebOpen(open);
+          if (!open && entry === 'web') clearEntry();
+        }}
+      />
+      {reviewOpen || entry === 'pdf' ? (
+        <PdfReviewDialog
+          close={() => {
+            setReviewOpen(false);
+            if (entry === 'pdf') clearEntry();
+          }}
+        />
+      ) : null}
     </DropTarget>
   );
 }

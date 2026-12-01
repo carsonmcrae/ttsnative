@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://ttsnative.com/"><strong>Website</strong></a> ·
-  <a href="https://ttsnative.com/download/"><strong>Download for Windows</strong></a> ·
+  <a href="https://ttsnative.com/#download"><strong>Get TTSNative for Windows</strong></a> ·
   <a href="#quick-start"><strong>Install from source</strong></a> ·
   <a href="https://github.com/carsonmcrae/ttsnative/wiki"><strong>User guide</strong></a> ·
   <a href="https://github.com/carsonmcrae/ttsnative/releases/latest"><strong>Latest release</strong></a> ·
@@ -33,7 +33,7 @@ a narration voice from a recording of yourself, with your consent built in.
 TTSNative is free and open source (MIT). It was called **Local TTS** until version 2.0.
 
 **Which version has what.** The badge above names the newest published release, which you can
-[download for Windows 11](https://ttsnative.com/download/). The Windows installer first came with
+[download for Windows 11](https://ttsnative.com/#download). The Windows installer first came with
 [2.1.0](docs/releases/2.1.0.md) and sound effects with [2.2.0](docs/releases/2.2.0.md). This page
 describes the code on `main`, which a source install runs, so it can be ahead of the newest release.
 Each version's [release notes](docs/releases/) say exactly what it has.
@@ -55,10 +55,10 @@ Each version's [release notes](docs/releases/) say exactly what it has.
 - **Study and listening aids** — search inside a document, bookmarks with notes (exported as Markdown), a
   sleep timer, adjustable text size, spacing and typeface, a searchable and sortable library, and a fix for
   chapters that start in the wrong place.
-- **A library you can organise, with 25 books included** — folders, collections, favourites, genres, types
-  and tags, filters and bulk actions; and an Explore page of public-domain classics (Alice, Frankenstein,
-  Pride and Prejudice, Sherlock Holmes, Poe, Dickinson, Douglass…) that ship inside the app with their
-  rights recorded, six of them with a curated multi-voice cast.
+- **A library you can organise** — folders, collections, favorites, genres, types and tags, filters and
+  bulk actions. Explore offers 25 public-domain books with their rights recorded, six with a curated
+  multi-voice cast. Source installations include the books. In the Windows app, enable Included books
+  in Settings and download the titles you want to read.
 - **Characters and effects** — select text to read it in another voice or accent, as a loudspeaker
   announcement, a phone call or a radio broadcast, give each character a voice (reusable cast presets), or
   choose one voice for all dialogue while the narration keeps yours; exports sound the same. Blend built-in
@@ -76,6 +76,7 @@ Each version's [release notes](docs/releases/) say exactly what it has.
   playback begins in about a second and long documents never need to be rendered up front.
 - **54 natural voices** (Kokoro-82M) across English (US/UK), Spanish, French, Hindi, Italian, Portuguese,
   Japanese and Mandarin, with quality grades and side-by-side comparison on your own passage.
+  Star favorites on this device. The optional Piper pack adds Kristin and Norman for US English.
 - **Voice Studio (optional)** — create a voice from a 10–20 second recording or an existing clip, or record a
   guided studio session (lossless, resumable, a foundation passage and about 15 suggested passages with reading
   hints, an early version after about a minute) that the app builds into your most faithful voice, with its own
@@ -85,13 +86,17 @@ Each version's [release notes](docs/releases/) say exactly what it has.
 - **Export** — WAV, MP3, M4B audiobooks with chapters and a cover, or read-along EPUB 3; the whole document or
   selected chapters, one file or one per chapter, with optional sentence-timed subtitles (SRT). Long exports
   pause, resume and survive a restart, and can be sent to your Audiobookshelf server.
+- **Search and help** — use the first-run walkthrough or open Help & Tutorials for local guides.
+  Press **Ctrl+K** (**Cmd+K** on Mac) to search installed voices, document text, bookmarks, settings, and help.
+  The [public guides](https://ttsnative.com/guides/) cover released workflows.
 - **Private by design** — binds to `127.0.0.1`, works offline after setup, and never sends documents or
   recordings anywhere.
 - **Local agent skill** — let an assistant on this computer open a document, request narration with
   sentence highlighting, or export an audiobook through the existing app. The free, portable
   [TTSNative reader skill](integrations/agent-skills/ttsnative-reader/) needs a local execution
   environment and Node.js; browser autoplay may require a Play click. See the
-  [agent guide](docs/guides/agent-skill.md) for setup and supported builds.
+  [agent guide](docs/guides/agent-skill.md) for setup and supported builds. Builds with the native
+  operation catalog also support [local MCP, CLI, and HTTP automation](docs/guides/agent-automation.md).
 - **Phones and tablets (optional)** — pair a phone on the same Wi-Fi to read and listen from it; the computer
   does the reading, and voices are created on the computer
   ([what works where](docs/wiki/What-Works-Where.md)).
@@ -100,11 +105,10 @@ Each version's [release notes](docs/releases/) say exactly what it has.
 
 ## Quick start
 
-**Windows 11:** download the installer from **[ttsnative.com/download](https://ttsnative.com/download/)**,
-which always points at the newest release: no developer tools needed, the default voice is included,
-updates arrive in the app, and your data stays in your user folder. The installer isn't code-signed
-yet, so Windows SmartScreen warns before it runs; updates are checked against the project's own update
-signature. See the [Windows app guide](docs/wiki/Windows-App.md).
+**Windows 11 (x64):** [get the app from the Microsoft Store or download the direct installer](https://ttsnative.com/#download).
+Both include the default voices for offline reading and your data stays in your user folder. The Store
+updates its copy. The direct installer can trigger a Windows SmartScreen warning, and updates are
+verified by the app. See the [Windows app guide](docs/wiki/Windows-App.md).
 
 **From source** (Windows, macOS, Linux, and for development): you need **Node.js 22.22 or newer** and Git. That's all — the first run installs everything else inside
 this folder.
@@ -134,15 +138,15 @@ Nothing is installed system-wide. To remove everything, delete the folder.
 
 ## Supported formats
 
-| Format        | Notes                                                                                                                                                                                                                              |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PDF           | Text PDFs; chapters from the outline or one section per page; running headers, footers and page numbers skipped when reading (still visible; undo). Scanned (image-only) PDFs are detected and reported — OCR isn't supported yet. |
-| DOCX          | Headings become chapters; tables are read row by row. Macros and embedded objects are ignored.                                                                                                                                     |
-| EPUB 2/3      | Chapters from the table of contents. Scripts and styles are ignored.                                                                                                                                                               |
-| Markdown, TXT | Headings / "Chapter N" lines become sections; UTF-8, UTF-16 and Windows-1252 text.                                                                                                                                                 |
-| MOBI          | Kindle MOBI (PalmDOC). DRM-protected books are refused, never unlocked; KF8/AZW3 isn't supported yet.                                                                                                                              |
-| FB2           | FictionBook, also zipped (`.fb2.zip`); sections, authors and footnotes.                                                                                                                                                            |
-| HTML, web     | Saved pages, or a public page by its address: the main text only, without menus, scripts or hidden parts.                                                                                                                          |
+| Format        | Notes                                                                                                                                                                                           |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PDF           | Text PDFs with chapter or page navigation and automatic cleanup. Install optional [Tesseract OCR](docs/wiki/Reading-Documents.md#scanned-pdfs) on the host computer to recognize scanned pages. |
+| DOCX          | Headings become chapters; tables are read row by row. Macros and embedded objects are ignored.                                                                                                  |
+| EPUB 2/3      | Chapters from the table of contents. Scripts and styles are ignored.                                                                                                                            |
+| Markdown, TXT | Headings / "Chapter N" lines become sections; UTF-8, UTF-16 and Windows-1252 text.                                                                                                              |
+| MOBI          | Kindle MOBI (PalmDOC). DRM-protected books are refused, never unlocked; KF8/AZW3 isn't supported yet.                                                                                           |
+| FB2           | FictionBook, also zipped (`.fb2.zip`); sections, authors and footnotes.                                                                                                                         |
+| HTML, web     | Saved pages, or a public page by its address: the main text only, without menus, scripts or hidden parts.                                                                                       |
 
 Limits (configurable): 25 MB per file, 2 million characters, 2,000 PDF pages.
 
@@ -150,7 +154,7 @@ Limits (configurable): 25 MB per file, 2 million characters, 2,000 PDF pages.
 
 | Platform                | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows 11, Windows app | [Published](https://ttsnative.com/download/) since 2.1.0. Every change to it is built and tested by CI on GitHub's Windows Server 2025 runners: an installer smoke test (silent install, real speech, an MP3 export, every page), data kept across a close and a crash, and the update path (a bad signature or broken download refused, a verified update installed). The interactive installer and SmartScreen prompt are checked by hand before each major or minor release ([details](docs/guides/windows-app-testing.md)). |
+| Windows 11, Windows app | [Published](https://ttsnative.com/#download) since 2.1.0. Every change to it is built and tested by CI on GitHub's Windows Server 2025 runners: an installer smoke test (silent install, real speech, an MP3 export, every page), data kept across a close and a crash, and the update path (a bad signature or broken download refused, a verified update installed). The interactive installer and SmartScreen prompt are checked by hand before each major or minor release ([details](docs/guides/windows-app-testing.md)). |
 | Windows, macOS, Linux   | From source. Server unit and API tests run in CI on Ubuntu 24.04, Windows Server 2025 and macOS 15; web tests and the Playwright journeys on Ubuntu. The full app was not manually tested on macOS or Linux.                                                                                                                                                                                                                                                                                                                    |
 | Chrome / Edge, Firefox  | ✅ End-to-end tested                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Safari                  | Tested with Playwright's WebKit build; not verified on real Apple hardware                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -162,6 +166,7 @@ Limits (configurable): 25 MB per file, 2 million characters, 2,000 PDF pages.
 | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
 | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) via [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) | Default. 54 built-in voices, adjustable pace, fast on any modern CPU.                                                                                 | Weights Apache-2.0, code MIT |
 | [Chatterbox Turbo](https://github.com/resemble-ai/chatterbox)                                                          | Optional. Zero-shot voice cloning from a short reference recording. Installed from **Settings → Engines & models** into its own isolated environment. | Code and weights MIT         |
+| [Piper Kristin and Norman](https://brycebeattie.com/files/tts/)                                                        | Optional US English reading voices. Download them together from **Settings → Engines & models**, then use them offline for reading and exports.       | Public-domain voice models   |
 
 ### How custom voices work
 
@@ -198,7 +203,7 @@ watermark.
 No telemetry, analytics or accounts (ONNX Runtime's default telemetry is switched off). Documents,
 recordings and generated audio stay in the `data/` folder (in the Windows app,
 `%LOCALAPPDATA%\com.ttsnative.desktop\data`). The only network requests are the downloads
-you start (setup and optional engines) from GitHub, PyPI, npm and Hugging Face, using pinned URLs with
+you start (setup, optional engines and books) from GitHub, PyPI, npm and Hugging Face, using pinned URLs with
 checksums (like any download, those hosts see your IP address), a web page you choose to import, an
 export you choose to send to your own Audiobookshelf server and, in the Windows app, a check of GitHub
 Releases for a new official version at most twice a day (you can turn it off). After that the app works fully offline. See [SECURITY.md](SECURITY.md) and the
@@ -253,13 +258,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md), [testing](docs/g
 
 ## Roadmap
 
-- Word-level highlighting from real model timings
-- OCR for scanned PDFs (optional, to keep setup light)
 - Multilingual voice cloning (Chatterbox Multilingual) and a lighter CPU cloning option
 - Better English pronunciation with the misaki G2P used to train Kokoro
 - Improve a saved studio voice later with new takes, comparing before replacing it
 - Voices and effects for part of a sentence ([ADR-17](docs/architecture/decisions.md))
-- A secure (HTTPS) mode for phones and tablets ([design](docs/research/lan-https.md))
+- Easier HTTPS setup for phones and tablets ([current setup](docs/wiki/Other-Devices.md#share-a-document-from-android))
 - More expressive questions and exclamations for studio voices, if an engine shows it in a blind test
   (Chatterbox Turbo has no expression control; see the [studio voice audit](docs/research/studio-voice-audit.md))
 
@@ -300,6 +303,8 @@ Built on the work of:
   CC-BY material from the Koniwa (CC BY 3.0) and SIWIS (CC BY 4.0) corpora.
 - [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) by thewh1teagle (MIT).
 - [Chatterbox](https://github.com/resemble-ai/chatterbox) by Resemble AI (MIT).
+- [Kristin and Norman](https://brycebeattie.com/files/tts/) by Bryce Beattie, public-domain Piper
+  voice models trained on [LibriVox recordings](https://librivox.org/pages/public-domain/).
 - Voice Studio's noise reduction follows the spectral gating approach of
   [noisereduce](https://github.com/timsainb/noisereduce) by Tim Sainburg (MIT), re-implemented in NumPy.
 - [espeak-ng](https://github.com/espeak-ng/espeak-ng) (GPL-3.0) for phonemisation, installed as a dependency.

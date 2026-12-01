@@ -24,15 +24,17 @@ limits, and the app says so on the phone (for example, **Do this on the computer
 | ------------------------------------------------------------------------ | ----------- | ----------------------- | --------------- | ------- |
 | Read and listen, with the sentence highlighted                           | ✓           | ✓                       | ✓               | –       |
 | Upload, drop or paste a document                                         | ✓           | ✓                       | ✓ (1)           | –       |
+| Preview and correct selected PDF pages                                   | ✓           | ✓                       | ✗ (4)           | –       |
 | Import a web page by its address                                         | ✓           | ✓                       | ✗ (2)           | –       |
 | Open or hide the included books (Explore)                                | ✓           | ✓                       | ✓ (1)           | –       |
-| Organise the library: folders, collections, favourites, genres, tags     | ✓           | ✓                       | ✓               | –       |
+| Organise the library: folders, collections, favorites, genres, tags      | ✓           | ✓                       | ✓               | –       |
 | Delete a document                                                        | ✓           | ✓                       | ✗ (3)           | –       |
 | Bookmarks and notes, search, sleep timer, chapter fixes                  | ✓           | ✓                       | ✓               | –       |
 | Characters, dialogue voice, saved casts, effects and reading experiences | ✓           | ✓                       | ✓ (1)           | –       |
 | Remove a saved cast                                                      | ✓           | ✓                       | ✗ (3)           | –       |
 | Sound effects: suggestions, adding and adjusting                         | ✓           | ✓                       | ✓               | –       |
 | Background music and the audio mixer (plays on the device you're using)  | ✓           | ✓                       | ✓               | –       |
+| Dialogue review and custom dialogue tags                                 | ✓           | ✓                       | ✓               | –       |
 | Pronunciation rules: add, change, remove                                 | ✓           | ✓                       | ✓               | –       |
 | Pronunciation: hear a word before saving the rule                        | ✓           | ✓                       | ✗ (4)           | –       |
 
@@ -71,7 +73,7 @@ device.
 | Check for and install updates                                    | ✓                  | – (12)                  | – (12)          | –                      |
 | Open the data and log folders, third-party notices               | ✓                  | ✗ (13)                  | ✗ (13)          | –                      |
 | What's new and the release history                               | ✓                  | ✓                       | ✓               | ✓ (release notes page) |
-| Install as a browser app; screens open while TTSNative is closed | – (an app already) | ✓ (9)                   | ✗ (5)           | –                      |
+| Install as a browser app; screens open while TTSNative is closed | – (an app already) | ✓ (9)                   | With HTTPS (5)  | –                      |
 | Download the Windows installer                                   | –                  | –                       | –               | ✓ (14)                 |
 
 ## Notes and reasons
@@ -87,9 +89,10 @@ device.
    voices you assigned. Pausing an export works on a phone.
 4. **Not opened to phones yet.** New features stay on the computer until they are added to the list of
    what paired devices may do.
-5. **Browsers allow these only on secure (HTTPS) pages.** On the computer, `127.0.0.1` counts as
-   secure; LAN mode uses plain HTTP, so a phone can't record or install TTSNative as an app. In the
-   Windows app, a permission prompt asks before the microphone is used.
+5. **Browsers allow installation only on secure pages.** On the computer, `127.0.0.1` counts as
+   secure. A phone needs [trusted LAN HTTPS](Other-Devices#use-a-trusted-certificate-for-https) and a
+   supporting browser to install TTSNative. Recordings are made on the computer. In the Windows app,
+   a permission prompt asks before the microphone is used.
 6. **Voices and their recordings stay on the computer.** LAN traffic isn't encrypted, so LAN mode
    keeps voice recordings off the network, and voices are created and managed only on the computer.
    Phones list your voices and read with them.

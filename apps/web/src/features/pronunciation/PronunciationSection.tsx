@@ -13,6 +13,7 @@
 import { Pencil, Plus, Trash2, Volume2 } from 'lucide-react';
 import type { SubmitEvent } from 'react';
 import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { describeError } from '@/api/client';
 import {
   useDeletePronunciation,
@@ -24,7 +25,10 @@ import { Button, IconButton } from '@/components/ui/Button';
 import { Banner, Badge, Skeleton } from '@/components/ui/Feedback';
 import { Checkbox, Field, Select } from '@/components/ui/Field';
 import { Section } from '@/components/ui/Layout';
+import { SearchableRuleList } from '@/components/ui/SearchableRuleList';
+import { onThisComputer } from '@/features/lan/LanIndicator';
 import { usePlayer } from '@/features/player/PlayerProvider';
+import { DictionaryControls } from './DictionaryControls';
 import { scopeLabel } from './pronunciationRules';
 import { RespellingFields } from './RespellingFields';
 import type { PronunciationPreview } from './usePronunciationPreview';
@@ -125,7 +129,7 @@ function RuleRow({
   const remove = useDeletePronunciation();
   return (
     <li className="flex items-center gap-3 border-b border-line py-2 text-sm last:border-b-0">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 wrap-break-word">
         <span className="font-medium">{rule.word}</span>
         <span className="text-muted"> → </span>
         <span>{rule.sayAs}</span>
@@ -176,6 +180,8 @@ function editing(rule: Pronunciation): Draft {
 }
 
 export function PronunciationSection() {
+  const [params] = useSearchParams();
+  const focused = params.get('rule');
   const rules = usePronunciations();
   const { state } = usePlayer();
   const preview = usePronunciationPreview(state.voiceId, state.pace);
@@ -192,26 +198,37 @@ export function PronunciationSection() {
           Words added here apply to every document. To fix a word in one document only, select it
           while reading and choose Fix pronunciation.
         </p>
+        <Link
+          to="/help/pronunciations"
+          className="w-fit text-sm font-medium text-accent-text hover:underline"
+        >
+          Learn about pronunciation rules
+        </Link>
+        {focused ? (
+          <Link to="/settings#pronunciation" className="text-sm text-accent-text">
+            Show all pronunciations
+          </Link>
+        ) : null}
         {rules.isPending ? <Skeleton className="h-16" /> : null}
         {rules.isError ? <Banner tone="error">{describeError(rules.error)}</Banner> : null}
-        {rules.data && rules.data.length > 0 ? (
-          <ul aria-label="Pronunciations" className="flex flex-col">
-            {rules.data.map((rule) => (
+        {rules.data ? (
+          <SearchableRuleList
+            title="Saved pronunciations"
+            searchLabel="Search pronunciations"
+            items={focused ? rules.data.filter(({ id }) => id === focused) : rules.data}
+            searchText={(rule) => [rule.word, rule.sayAs, scopeLabel(rule)].join(' ')}
+            empty="No words yet. Character names, made-up places and borrowed words are the usual candidates."
+            renderRow={(rule) => (
               <RuleRow
                 key={rule.id}
                 rule={rule}
                 onHear={() => void preview.hear('respelling', rule.sayAs)}
                 onEdit={() => setDraft(editing(rule))}
               />
-            ))}
-          </ul>
+            )}
+          />
         ) : null}
-        {rules.data?.length === 0 ? (
-          <p className="text-[13px] text-muted">
-            No words yet. Character names, made-up places and borrowed words are the usual
-            candidates.
-          </p>
-        ) : null}
+        {rules.data && onThisComputer() ? <DictionaryControls rules={rules.data} /> : null}
       </div>
     </Section>
   );

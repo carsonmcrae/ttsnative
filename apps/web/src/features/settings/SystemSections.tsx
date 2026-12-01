@@ -24,7 +24,8 @@ import { isDesktop } from '@/lib/desktop';
 import { formatBytes } from '@/lib/format';
 import { AUTHOR, COPYRIGHT, HOMEPAGE, LICENSE, PROJECT } from '@/lib/provenance';
 
-declare const __APP_VERSION__: string;
+import { baseVersion } from '@/lib/releaseHistory';
+import { appVersion } from '@/lib/version';
 
 export function EnginesSection() {
   const engines = useEngines();
@@ -181,14 +182,14 @@ export function AboutSection() {
   const toast = useToast();
   // The report, when the browser wouldn't copy it.
   const [uncopied, setUncopied] = useState<string | null>(null);
-  const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
+  const version = appVersion();
   const info = system.data;
   return (
     <Section id="about" title="About & diagnostics">
       <dl className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
         {(
           [
-            ['App version', version],
+            ['App version', baseVersion(version)],
             ['Server version', info?.version ?? '…'],
             ['Runtime', info ? `Python ${info.python}` : '…'],
             [

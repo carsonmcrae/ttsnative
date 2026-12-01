@@ -5,26 +5,30 @@
 Scope: Lists the characters the delivery analysis found (names that dialogue tags give speakers,
 with how many lines each speaks and a sample line), and the names the reader added by hand. Stores
 which voice plays each character (``document_characters``), and saves a document's cast as a
-reusable preset (``cast_presets``) that can be applied to another book in a series. Names are plain
-text, matched exactly, and never executed or interpreted.
+reusable preset (``cast_presets``) for another book in a series. A book’s aliases apply only in attribution contexts.
 Does NOT belong: Finding speakers (``delivery.py``), planning sentences (``styling.py``) or HTTP.
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+import sqlite3
+from collections import Counter
+from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from ltts.common import ApiModel, new_id, utc_now
 from ltts.db import Database
-from ltts.documents.delivery import Line, characters
-from ltts.documents.styling import VOICE_ID_PATTERN
-from ltts.errors import NotFoundError
+from ltts.documents.cast_aliases import NAME_LIMIT, CharacterAliasesUpdate, merge_aliases, read_aliases, replace_aliases
+from ltts.documents.delivery import Line
+from ltts.documents.repository import DocumentRepository
+from ltts.documents.schemas import SegmentOut
+from ltts.documents.styling import VOICE_ID_PATTERN, StylingStore
+from ltts.errors import AppError, NotFoundError
 
-NAME_LIMIT = 60
 MAX_CHARACTERS = 200
+REVIEW_PAGE_SIZE = 20
 
 
 class CharacterOut(ApiModel):
@@ -32,11 +36,43 @@ class CharacterOut(ApiModel):
     lines: int  # sentences the analysis gives this speaker (0 for a name added by hand)
     sample: str | None
     voice_id: str | None
+    aliases: list[str] = Field(default_factory=list)
 
 
 class CharacterAssignment(ApiModel):
     name: str = Field(min_length=1, max_length=NAME_LIMIT)
     voice_id: str | None = Field(default=None, max_length=120, pattern=VOICE_ID_PATTERN)  # None removes the voice
+
+
+class CastReviewLine(ApiModel):
+    index: int
+    text: str
+    speaker: str | None
+    suggested_speaker: str | None
+    source: Literal["detected", "manual", "preset", "unassigned"]
+    before: str | None = None
+    after: str | None = None
+    section_index: int | None = None
+    section_title: str | None = None
+    detected_speakers: list[str] = Field(default_factory=list)
+    evidence: str | None = None
+
+
+class CastReviewPage(ApiModel):
+    lines: list[CastReviewLine]
+    total: int
+    page_size: int
+
+
+class CastLineUpdate(ApiModel):
+    # null uses automatic/preset attribution, empty string chooses the dialogue voice
+    speaker: str | None = Field(max_length=NAME_LIMIT)
+    expected_speaker: str | None = Field(default=None, max_length=NAME_LIMIT)
+
+    @field_validator("speaker", "expected_speaker")
+    @classmethod
+    def normalize(cls, speaker: str | None) -> str | None:
+        return None if speaker is None else " ".join(speaker.split())
 
 
 class CastPresetIn(ApiModel):
@@ -48,13 +84,14 @@ class CastPresetOut(ApiModel):
     name: str
     characters: dict[str, str]
     created_at: str
+    aliases: dict[str, str] = Field(default_factory=dict)
 
 
 class CastingStore:
-    def __init__(self, db: Database, lines: Callable[[str], dict[int, Line]], texts: Callable[[str], dict[int, str]]):
+    def __init__(self, db: Database, styling: StylingStore, documents: DocumentRepository):
         self._db = db
-        self._lines = lines
-        self._texts = texts
+        self._styling = styling
+        self._documents = documents
 
     def voices(self, document_id: str) -> dict[str, str]:
         """The voice playing each character, for sentence planning."""
@@ -65,34 +102,95 @@ class CastingStore:
         return {row["name"]: row["voice_id"] for row in rows}
 
     def list_for(self, document_id: str) -> list[CharacterOut]:
-        lines = self._lines(document_id)
-        found = characters(lines)
+        choices = self._styling.speaker_choices(document_id)
+        found: Counter[str] = Counter()
+        first: dict[str, int] = {}
+        for index, line in self._styling.lines(document_id).items():
+            for speaker in _speakers(choices.get(index, {}), line):
+                found[speaker] += 1
+                first.setdefault(speaker, index)
         assigned = self.voices(document_id)
-        texts = self._texts(document_id) if found else {}
-        out = []
-        for name, count in found[:MAX_CHARACTERS]:
-            first = next((index for index, line in sorted(lines.items()) if line.speaker == name), None)
-            sample = texts.get(first) if first is not None else None
-            out.append(CharacterOut(name=name, lines=count, sample=sample, voice_id=assigned.get(name)))
-        known = {character.name for character in out}
-        out += [
-            CharacterOut(name=name, lines=0, sample=None, voice_id=voice)
-            for name, voice in sorted(assigned.items())
-            if name not in known
+        aliases: dict[str, list[str]] = {}
+        for alias, name in self._styling.aliases(document_id).items():
+            aliases.setdefault(name, []).append(alias)
+        texts = {s.index: s.text for s in self._documents.segments_detail(document_id)} if found else {}
+        ranked = [name for name, _ in found.most_common(MAX_CHARACTERS)]
+        extra = sorted((assigned.keys() | aliases.keys()) - set(ranked))
+        return [
+            CharacterOut(
+                name=name,
+                lines=found[name],
+                sample=texts.get(first.get(name, -1)),
+                voice_id=assigned.get(name),
+                aliases=aliases.get(name, []),
+            )
+            for name in (*ranked, *extra)
         ]
-        return out
+
+    def review(
+        self, document_id: str, offset: int, unassigned: bool, *, query: str = "", section: int | None = None
+    ) -> CastReviewPage:
+        document = self._documents.get(document_id)
+        chapters = {chapter.index: chapter.title for chapter in document.sections}
+        segments = {segment.index: segment for segment in self._documents.segments_detail(document_id)}
+        choices = self._styling.speaker_choices(document_id)
+        needle = " ".join(query.split()).casefold()
+        page = []
+        total = 0
+        for index, line in self._styling.lines(document_id).items():
+            kinds = choices.get(index, {})
+            segment = segments[index]
+            if not _reviewable(line, kinds, segment, section):
+                continue
+            speaker = self._styling.speaker_for(kinds, line.speaker)
+            source = _source(kinds, line)
+            suggestion = line.suggestion if source == "unassigned" else None
+            if unassigned and source != "unassigned":
+                continue
+            names = sorted(_speakers(kinds, line))
+            if needle and not any(needle in value.casefold() for value in (segment.text, *names, suggestion or "")):
+                continue
+            if offset <= total < offset + REVIEW_PAGE_SIZE:
+                page.append(
+                    CastReviewLine(
+                        index=index,
+                        text=segment.text,
+                        speaker=speaker,
+                        suggested_speaker=suggestion,
+                        source=source,
+                        section_index=segment.section_index,
+                        section_title=chapters.get(segment.section_index),
+                        detected_speakers=names,
+                        evidence=line.evidence,
+                        before=_nearby(segments, segment, -1),
+                        after=_nearby(segments, segment, 1),
+                    )
+                )
+            total += 1
+        return CastReviewPage(lines=page, total=total, page_size=REVIEW_PAGE_SIZE)
+
+    def correct_speaker(self, document_id: str, index: int, body: CastLineUpdate) -> None:
+        line = self._styling.lines(document_id)[index]
+        choices = self._styling.speaker_choices(document_id)
+        if not line.dialogue and index not in choices:
+            raise AppError("Choose a sentence with dialogue.", code="not_dialogue")
+        self._styling.correct_speaker(
+            document_id,
+            index,
+            body.speaker,
+            expected=body.expected_speaker,
+            check_expected="expected_speaker" in body.model_fields_set,
+        )
+
+    def set_aliases(self, document_id: str, update: CharacterAliasesUpdate) -> list[CharacterOut]:
+        with self._db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            replace_aliases(conn, document_id, update)
+        return self.list_for(document_id)
 
     def assign(self, document_id: str, assignment: CharacterAssignment) -> list[CharacterOut]:
-        name = " ".join(assignment.name.split())
         with self._db.connect() as conn:
-            if assignment.voice_id is None:
-                conn.execute("DELETE FROM document_characters WHERE document_id = ? AND name = ?", (document_id, name))
-            else:
-                conn.execute(
-                    "INSERT INTO document_characters (document_id, name, voice_id) VALUES (?, ?, ?) "
-                    "ON CONFLICT(document_id, name) DO UPDATE SET voice_id = excluded.voice_id",
-                    (document_id, name, assignment.voice_id),
-                )
+            _assign(conn, document_id, assignment)
         return self.list_for(document_id)
 
     # -- presets ---------------------------------------------------------------
@@ -101,7 +199,11 @@ class CastingStore:
             rows = conn.execute("SELECT * FROM cast_presets ORDER BY created_at DESC").fetchall()
         return [
             CastPresetOut(
-                id=r["id"], name=r["name"], characters=json.loads(r["mapping_json"]), created_at=r["created_at"]
+                id=r["id"],
+                name=r["name"],
+                characters=json.loads(r["mapping_json"]),
+                created_at=r["created_at"],
+                aliases=json.loads(r["aliases_json"]),
             )
             for r in rows
         ]
@@ -111,8 +213,14 @@ class CastingStore:
         preset_id = new_id()
         with self._db.connect() as conn:
             conn.execute(
-                "INSERT INTO cast_presets (id, name, mapping_json, created_at) VALUES (?, ?, ?, ?)",
-                (preset_id, preset.name.strip(), json.dumps(mapping), utc_now()),
+                "INSERT INTO cast_presets (id, name, mapping_json, created_at, aliases_json) VALUES (?, ?, ?, ?, ?)",
+                (
+                    preset_id,
+                    preset.name.strip(),
+                    json.dumps(mapping),
+                    utc_now(),
+                    json.dumps(read_aliases(conn, document_id)),
+                ),
             )
         return next(p for p in self.presets() if p.id == preset_id)
 
@@ -120,10 +228,52 @@ class CastingStore:
         preset = next((p for p in self.presets() if p.id == preset_id), None)
         if preset is None:
             raise NotFoundError("That saved cast no longer exists.", code="cast_preset_not_found")
-        for name, voice in preset.characters.items():
-            self.assign(document_id, CharacterAssignment(name=name, voice_id=voice))
+        with self._db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            merge_aliases(conn, document_id, preset.aliases)
+            for name, voice in preset.characters.items():
+                _assign(conn, document_id, CharacterAssignment(name=name, voice_id=voice))
         return self.list_for(document_id)
 
     def delete_preset(self, preset_id: str) -> None:
         with self._db.connect() as conn:
             conn.execute("DELETE FROM cast_presets WHERE id = ?", (preset_id,))
+
+
+def _assign(conn: sqlite3.Connection, document_id: str, assignment: CharacterAssignment) -> None:
+    name = " ".join(assignment.name.split())
+    if assignment.voice_id is None:
+        conn.execute("DELETE FROM document_characters WHERE document_id = ? AND name = ?", (document_id, name))
+    else:
+        conn.execute(
+            "INSERT INTO document_characters (document_id, name, voice_id) VALUES (?, ?, ?) "
+            "ON CONFLICT(document_id, name) DO UPDATE SET voice_id = excluded.voice_id",
+            (document_id, name, assignment.voice_id),
+        )
+
+
+def _reviewable(line: Line, kinds: dict[str, str], segment: SegmentOut, section: int | None) -> bool:
+    return (line.dialogue or bool(kinds)) and (section is None or section == segment.section_index)
+
+
+def _nearby(segments: dict[int, SegmentOut], segment: SegmentOut, step: int) -> str | None:
+    neighbor = segments.get(segment.index + step)
+    return neighbor.text if neighbor and neighbor.section_index == segment.section_index else None
+
+
+def _speakers(kinds: dict[str, str], line: Line) -> set[str]:
+    named = StylingStore.speaker_for(kinds, line.speaker)
+    if named:
+        return {named}
+    if "speaker_override" in kinds:
+        return set()
+    return {part.speaker for part in line.parts if part.speaker is not None}
+
+
+def _source(kinds: dict[str, str], line: Line) -> Literal["detected", "manual", "preset", "unassigned"]:
+    if "speaker_override" in kinds:
+        return "manual"
+    if "speaker" in kinds:
+        return "preset"
+    named_parts = bool(line.parts) and line.dialogue and all(part.speaker for part in line.parts if part.quoted)
+    return "detected" if line.speaker or named_parts else "unassigned"

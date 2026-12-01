@@ -315,6 +315,8 @@ describe('in a browser', () => {
     const user = userEvent.setup();
     render(<AboutUpdates version="2.1.0-dev.4+feat.abc" />);
     expect(screen.getByText('Development build')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Version 2.1.0' })).toBeVisible();
+    expect(screen.queryByText(/dev\.4/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /What’s new/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Release history' }));
     expect(await screen.findByText(/built without release notes/)).toBeInTheDocument();

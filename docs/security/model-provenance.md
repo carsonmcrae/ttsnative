@@ -2,7 +2,8 @@
 
 Every file the app can download is listed in
 [`manifest.json`](../../apps/server/src/ltts/modelstore/manifest.json) with an exact URL, size and
-SHA-256. Hashes were confirmed against the publisher's own metadata and a local download on 2026-10-19.
+SHA-256. Kokoro and Chatterbox hashes were confirmed against publisher metadata and a local
+download on 2026-10-19. The optional Piper pack's checksum sources are documented below.
 
 ## Kokoro-82M v1.0 (default)
 
@@ -28,6 +29,28 @@ SHA-256. Hashes were confirmed against the publisher's own metadata and a local 
 | Format risk              | safetensors (data). `conds.pt` is a PyTorch pickle loaded with `torch.load(weights_only=True)`, which blocks arbitrary code. The worker runs with `HF_HUB_OFFLINE=1`, so it cannot fetch anything else. |
 | Output                   | Every clip carries Resemble AI's imperceptible Perth watermark (resemble-perth, MIT).                                                                                                                   |
 | Environment              | `apps/chatterbox-worker/uv.lock`: chatterbox-tts 0.1.7, torch 2.11.0 (+cpu or +cu126 from download.pytorch.org), transformers 5.11.0, gradio removed via override.                                      |
+
+## Piper US English voices (optional)
+
+The pack contains the single-speaker 22,050 Hz **Kristin** and **Norman** voice models. Bryce
+Beattie trained both from scratch on LibriVox readings and publishes them as public-domain
+models. The cards describe about 11.5 hours of training audio for Kristin and 15.5 hours for
+Norman. LibriVox's public-domain policy describes the status of its recordings in the United
+States. [Trainer's release](https://brycebeattie.com/files/tts/),
+[LibriVox recording policy](https://librivox.org/pages/public-domain/).
+
+| Voice   | Immutable Piper model card                                                                                                                     | Files and bytes                    |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| Kristin | [Kristin medium](https://huggingface.co/rhasspy/piper-voices/blob/bae641dcb5a608cff81ccaf7ff018baaca1a33e1/en/en_US/kristin/medium/MODEL_CARD) | ONNX 63,531,379 B and JSON 4,968 B |
+| Norman  | [Norman medium](https://huggingface.co/rhasspy/piper-voices/blob/e70533d22ac02da609b7427dd1a8bd5349295e98/en/en_US/norman/medium/MODEL_CARD)   | ONNX 63,531,379 B and JSON 4,968 B |
+
+The ONNX SHA-256 and byte counts come from the pinned Hugging Face file-tree API's LFS entries.
+The two JSON checksums were computed from the exact response bytes on 2026-11-30. Each response
+matched the file size and Git blob ID in its pinned tree. The application verifies all four
+files against the manifest when it installs the pack. The two ONNX graphs carry synthesis
+weights and the JSON files provide the voice configurations. TTSNative uses its existing ONNX
+Runtime and eSpeak NG dependencies to synthesize audio on the computer. The pack is a separate
+download from **Settings → Engines & models**.
 
 ## Reference audio and samples
 

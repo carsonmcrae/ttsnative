@@ -25,7 +25,7 @@ from typing import Literal
 from pydantic import ConfigDict, Field, model_validator
 
 from ltts.common import ApiModel
-from ltts.documents.casting import NAME_LIMIT
+from ltts.documents.cast_aliases import NAME_LIMIT
 from ltts.documents.styling import VOICE_ID_PATTERN
 from ltts.sfx.events import CATEGORY_OF
 

@@ -11,11 +11,15 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { cleanupKey, refreshSpokenCounts } from './cleanupQueries';
-import { api } from './client';
+import { ApiError, api } from './client';
 import type {
+  CastLineUpdate,
   CastPreset,
+  CastReviewPage,
   Character,
   CharacterAssignment,
+  DialogueTagEdit,
+  DialogueTags,
   DocumentStyles,
   SentenceStyleChange,
   SentenceTake,
@@ -24,6 +28,8 @@ import type {
 const stylesKey = (documentId: string) => ['documents', documentId, 'styles'] as const;
 const charactersKey = (documentId: string) => ['documents', documentId, 'characters'] as const;
 const presetsKey = ['cast-presets'] as const;
+const reviewKey = (documentId: string) => ['documents', documentId, 'cast-review'] as const;
+const dialogueKey = ['preferences', 'dialogue'] as const;
 
 export function useDocumentStyles(documentId: string) {
   return useQuery({
@@ -75,6 +81,24 @@ export function useAssignCharacter(documentId: string) {
   });
 }
 
+export function useUpdateCharacterAliases(documentId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (update: { name: string; aliases: string[] }) =>
+      api<Character[]>(`/api/documents/${documentId}/characters/aliases`, {
+        method: 'PUT',
+        json: update,
+      }),
+    onSuccess: async (characters) => {
+      client.setQueryData(charactersKey(documentId), characters);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: reviewKey(documentId) }),
+        client.invalidateQueries({ queryKey: stylesKey(documentId) }),
+      ]);
+    },
+  });
+}
+
 export function useCastPresets(enabled = true) {
   return useQuery({
     queryKey: presetsKey,
@@ -112,6 +136,70 @@ export function useDeletePreset() {
     mutationFn: (presetId: string) =>
       api<void>(`/api/cast-presets/${presetId}`, { method: 'DELETE' }),
     onSuccess: () => client.invalidateQueries({ queryKey: presetsKey }),
+  });
+}
+
+export function useCastReview(
+  documentId: string,
+  query: Readonly<{ offset: number; unassigned: boolean; q: string; section?: number | undefined }>,
+) {
+  return useQuery({
+    queryKey: [...reviewKey(documentId), query],
+    queryFn: ({ signal }) =>
+      api<CastReviewPage>(`/api/documents/${documentId}/cast/review`, { query, signal }),
+  });
+}
+
+export function useCorrectSpeaker(documentId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      index,
+      ...change
+    }: CastLineUpdate & { index: number; expectedSpeaker?: string | null }) =>
+      api<void>(`/api/documents/${documentId}/cast/review/${index}`, {
+        method: 'PUT',
+        json: change,
+      }),
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === 'speaker_changed') {
+        return client.invalidateQueries({ queryKey: reviewKey(documentId) });
+      }
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: reviewKey(documentId) }),
+        client.invalidateQueries({ queryKey: charactersKey(documentId) }),
+        client.invalidateQueries({ queryKey: stylesKey(documentId) }),
+      ]);
+    },
+  });
+}
+
+export function useDialogueTags() {
+  return useQuery({
+    queryKey: dialogueKey,
+    queryFn: () => api<DialogueTags>('/api/preferences/dialogue'),
+  });
+}
+
+export type DialogueTagChange = DialogueTagEdit | { action: 'clear' };
+
+export function useSaveDialogueTags() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (edit: DialogueTagChange) =>
+      api<DialogueTags>(
+        '/api/preferences/dialogue',
+        edit.action === 'clear'
+          ? { method: 'PUT', json: { tags: [] } }
+          : { method: 'PATCH', json: edit },
+      ),
+    onSuccess: (tags) => {
+      client.setQueryData(dialogueKey, tags);
+      void client.invalidateQueries({ queryKey: ['documents'] });
+    },
+    onError: () => void client.invalidateQueries({ queryKey: dialogueKey }),
   });
 }
 

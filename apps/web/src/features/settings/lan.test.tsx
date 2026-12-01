@@ -89,6 +89,12 @@ async function expand(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('Phones and tablets (LAN mode)', () => {
+  it('shows Android sharing when the listener reports HTTPS', async () => {
+    const { user } = setup(on({ url: 'https://192.168.1.20:8765' }));
+    const section = await expand(user);
+    expect(await within(section).findByText(/This connection uses HTTPS/)).toBeInTheDocument();
+    expect(within(section).getByText(/receive files through Share/)).toBeInTheDocument();
+  });
   it('says what it shares before the switch, then turns on with a QR code, the code and a countdown', async () => {
     const { sent, user } = setup(
       off({ addresses: [net('192.168.1.20'), net('10.0.0.5', 'Ethernet')] }),
@@ -263,7 +269,7 @@ describe('Phones and tablets (LAN mode)', () => {
     const section = await expand(user);
     expect(await within(section).findByText('Phones and tablets are managed on the computer running TTSNative.')).toBeInTheDocument(); // prettier-ignore
     expect(within(section).queryByRole('switch')).not.toBeInTheDocument();
-    expect(within(section).getByText('What works over LAN mode (plain HTTP)')).toBeInTheDocument();
+    expect(within(section).getByText('What works over LAN mode')).toBeInTheDocument();
     expect(
       within(section).getByText(/Works: reading and listening, bookmarks/),
     ).toBeInTheDocument();
@@ -275,10 +281,12 @@ describe('Phones and tablets (LAN mode)', () => {
     const broken = json({ error: { code: 'internal', message: 'Something broke.' } }, 500);
     const { user } = setup(off(), { 'GET /api/lan': broken, 'GET /api/preferences': preferences }, <SettingsPage />); // prettier-ignore
     const index = await screen.findByRole('navigation', { name: 'Settings sections' });
-    expect(within(index).getByRole('link', { name: 'Phones & tablets' })).toHaveAttribute('href', '#lan'); // prettier-ignore
-    const section = await expand(user);
+    const link = within(index).getByRole('link', { name: 'Phones & tablets' });
+    expect(link).toHaveAttribute('href', '/settings#lan');
+    await user.click(link);
+    const section = await screen.findByRole('region', { name: 'Phones and tablets' });
     expect(await within(section).findByRole('alert')).toHaveTextContent('Something broke.');
-    expect(within(section).queryByText('What works over LAN mode (plain HTTP)')).not.toBeInTheDocument(); // prettier-ignore
+    expect(within(section).queryByText('What works over LAN mode')).not.toBeInTheDocument();
   });
 
   it('labels virtual and VPN adapters, warns about them and never picks a VPN by itself', async () => {

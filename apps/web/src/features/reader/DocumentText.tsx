@@ -16,6 +16,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { useEffect, useId, useMemo, useRef } from 'react';
 import type { SegmentOut } from '@/api/types';
 import { readingTextStyle, useReadingText } from '@/lib/readingText';
+import { wordBounds, type ReadingWord } from '@/lib/wordTiming';
 
 interface Block {
   key: number;
@@ -47,6 +48,8 @@ const MOVES: Readonly<Record<string, number>> = {
 interface SentenceProps {
   segment: SegmentOut;
   active: boolean;
+  highlight: boolean;
+  word?: ReadingWord | undefined;
   bookmarked: boolean;
   /** "Sound effect: …" when a sound effect is placed on this sentence. */
   effect: string | undefined;
@@ -64,6 +67,8 @@ interface SentenceProps {
 function Sentence({
   segment,
   active,
+  highlight,
+  word,
   bookmarked,
   effect,
   describedBy,
@@ -73,6 +78,7 @@ function Sentence({
   onSelect,
   onMove,
 }: Readonly<SentenceProps>) {
+  const bounds = word ? wordBounds(segment.text, word) : undefined;
   const onKeyDown = (event: KeyboardEvent<HTMLSpanElement>) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
@@ -93,7 +99,7 @@ function Sentence({
       tabIndex={tabStop ? 0 : -1}
       className={skipped ? 'reader-seg text-muted' : 'reader-seg'}
       data-index={segment.index}
-      data-active={active}
+      data-active={active && highlight}
       data-bookmarked={bookmarked}
       data-effect={effect !== undefined}
       data-styled={styled !== undefined}
@@ -107,7 +113,17 @@ function Sentence({
       }}
       onKeyDown={onKeyDown}
     >
-      {segment.text}
+      {bounds ? (
+        <>
+          {segment.text.slice(0, bounds[0])}
+          <span className="underline decoration-2" data-active-word="true">
+            {segment.text.slice(...bounds)}
+          </span>
+          {segment.text.slice(bounds[1])}
+        </>
+      ) : (
+        segment.text
+      )}
       {skipped ? (
         // Not colour alone: a visible label, also part of the sentence's accessible name.
         <>
@@ -124,6 +140,7 @@ function Sentence({
 interface DocumentTextProps {
   segments: readonly SegmentOut[];
   activeIndex: number | null;
+  word?: ReadingWord | undefined;
   bookmarked: ReadonlySet<number>;
   /** Descriptions of the sentences with their own voice or effect, by segment index. */
   styled?: ReadonlyMap<number, string>;
@@ -132,17 +149,20 @@ interface DocumentTextProps {
   /** Descriptions of the sentences that carry a sound effect, by segment index. */
   effects?: ReadonlyMap<number, string> | undefined;
   autoScroll: boolean;
+  requestedSentence?: number | null;
   onSelect: (index: number) => void;
 }
 
 export function DocumentText({
   segments,
   activeIndex,
+  word,
   bookmarked,
   styled,
   skipped,
   effects,
   autoScroll,
+  requestedSentence,
   onSelect,
 }: Readonly<DocumentTextProps>) {
   const blocks = useMemo(() => toBlocks(segments), [segments]);
@@ -178,6 +198,14 @@ export function DocumentText({
       element.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
     }
   }, [activeIndex, autoScroll]);
+
+  useEffect(() => {
+    if (requestedSentence === undefined || requestedSentence === null) return;
+    const target = container.current?.querySelector<HTMLElement>(
+      '[data-index="' + requestedSentence + '"]',
+    );
+    target?.scrollIntoView?.({ block: 'center' });
+  }, [requestedSentence, segments]);
 
   // The text is one tab stop: the sentence being spoken, or the first one in this section.
   const tabStop = segments.some((segment) => segment.index === activeIndex)
@@ -223,6 +251,12 @@ export function DocumentText({
               <Sentence
                 segment={segment}
                 active={segment.index === activeIndex}
+                highlight={readingText.highlight !== 'off'}
+                word={
+                  segment.index === activeIndex && readingText.highlight === 'words'
+                    ? word
+                    : undefined
+                }
                 bookmarked={bookmarked.has(segment.index)}
                 effect={effect}
                 describedBy={described.length ? described.join(' ') : undefined}

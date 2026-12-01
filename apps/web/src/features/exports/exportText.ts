@@ -7,7 +7,7 @@
  *   link and the larger touch size used for actions on phones.
  * Does NOT belong: Components or requests.
  */
-import type { ExportFormat, JobOut } from '@/api/types';
+import type { ExportFormat, ExportOut, JobOut } from '@/api/types';
 import { HOMEPAGE } from '@/lib/provenance';
 
 export const EXPORT_HELP_URL = `${HOMEPAGE}/wiki/Exporting-Audio`;
@@ -52,6 +52,25 @@ export const RESUMABLE: ReadonlySet<JobOut['status']> = new Set([
   'interrupted',
   'failed',
 ]);
+
+export function exportTitle(item: ExportOut): string {
+  return item.title || 'Untitled export';
+}
+
+export function matchesExport(item: ExportOut, terms: readonly string[]): boolean {
+  const status = STATUS[item.job.status];
+  const text = [
+    exportTitle(item),
+    exportResult(item.job)?.filename,
+    FORMATS[item.format].name,
+    status.label,
+    item.job.status,
+  ]
+    .join(' ')
+    .normalize('NFC')
+    .toLowerCase();
+  return terms.every((term) => text.includes(term));
+}
 
 export function savedText(saved: number, total: number): string {
   const count = saved.toLocaleString();

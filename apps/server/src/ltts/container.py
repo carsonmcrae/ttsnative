@@ -105,6 +105,7 @@ def build_services(
     # Engines load heavy runtimes, and preferences imports this module for its routes: both stay lazy.
     from ltts.engines.chatterbox import ChatterboxEngine
     from ltts.engines.kokoro import KokoroEngine
+    from ltts.engines.piper import PiperEngine
     from ltts.preferences import PreferenceStore
 
     db = Database(settings.database_path)
@@ -116,13 +117,20 @@ def build_services(
     store = ModelStore(
         settings.resolved_models_dir, reserve_mb=settings.min_free_disk_mb, bundled_dir=settings.bundled_models_dir
     )
-    factory = engine_factory or (lambda s, m: [KokoroEngine(m), ChatterboxEngine(s, m)])
+    factory = engine_factory or (lambda s, m: [KokoroEngine(m), PiperEngine(m), ChatterboxEngine(s, m)])
     registry = EngineRegistry(factory(settings, store), jobs)
     cache = AudioCache(settings.path("cache", "audio"), db, settings.audio_cache_max_mb * MB)
     pronunciations = PronunciationStore(db)
-    styling = StylingStore(db, lambda doc: [Sentence(s.index, s.paragraph_index, s.kind, s.text)
-                                             for s in documents.segments_detail(doc)])  # fmt: skip
-    casting = CastingStore(db, styling.lines, lambda doc: {s.index: s.text for s in documents.segments_detail(doc)})
+    preferences = PreferenceStore(db)
+    styling = StylingStore(
+        db,
+        lambda doc: [
+            Sentence(s.index, s.paragraph_index, s.kind, s.text, section=s.section_index)
+            for s in documents.segments_detail(doc)
+        ],
+        preferences.dialogue_words,
+    )
+    casting = CastingStore(db, styling, documents)
     synthesis = SynthesisService(registry, cache, documents, pronunciations.apply, styling, casting)
     speech_store = SpeechApiStore(db, lambda: {profile.voice_id for profile in voices.list_all()})
 
@@ -152,13 +160,13 @@ def build_services(
         synthesis=synthesis,
         voices=voices,
         blends=blends,
-        lan=LanService(db),
+        lan=LanService(db, certfile=settings.lan_certfile, keyfile=settings.lan_keyfile),
         voice_sessions=sessions,
         studio=studio,
         tuning=TuningService(voices, jobs, lambda: registry.voice_tuner(CLONING_ENGINE)),
         voice_sharing=VoiceSharing(settings, voices),
-        exports=ExportService(settings, jobs, documents, synthesis, details),
-        preferences=PreferenceStore(db),
+        exports=ExportService(settings, jobs, documents, synthesis, details, db),
+        preferences=preferences,
         pronunciations=pronunciations,
         bookmarks=BookmarkStore(db),
         styling=styling,

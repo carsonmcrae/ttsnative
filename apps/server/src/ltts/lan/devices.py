@@ -115,17 +115,17 @@ class PairingCodes:
 
     def use(self, supplied: str, address: str) -> None:
         """Accept the live code once, or raise; wrong guesses count against the code and the address."""
-        guess = "".join(char for char in supplied.upper() if char in ALPHABET)
         with self._lock:
             now = self._now()
+            pairing = self._current
+            if pairing is None or pairing.expires <= now:
+                raise PairingFailedError("That code has expired. Show a new one on the computer.")
             self._tries = {key: kept for key, moments in self._tries.items() if (kept := _recent(moments, now))}
             recent = self._tries.get(address, [])
             if len(recent) >= MAX_TRIES_PER_MINUTE:
                 raise PairingFailedError("Too many tries. Wait a minute, then try again.", code="pairing_rate_limited")
             self._tries[address] = [*recent, now]
-            pairing = self._current
-            if pairing is None or pairing.expires <= now:
-                raise PairingFailedError("That code has expired. Show a new one on the computer.")
+            guess = "".join(char for char in supplied.upper() if char in ALPHABET)
             if not hmac.compare_digest(guess.encode(), pairing.code.encode()):
                 pairing.wrong += 1
                 if pairing.wrong >= MAX_WRONG_PER_CODE:

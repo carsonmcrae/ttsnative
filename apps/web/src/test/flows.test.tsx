@@ -297,13 +297,13 @@ describe('Voices and library flows', () => {
 });
 
 describe('App shell', () => {
-  it('renders navigation, engine status and a not-found page', async () => {
+  it('renders navigation and a not-found page with a quiet footer when voices are ready', async () => {
     mockApi({ ...base, 'GET /api/documents': [] });
     window.history.pushState({}, '', '/missing/page');
     render(<App />);
     expect(await screen.findByText("This page doesn't exist")).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /Voice Studio|Studio/ }).length).toBeGreaterThan(0);
-    expect(await screen.findByText('Voices ready')).toBeInTheDocument();
+    expect(screen.queryByText('Voices ready')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Skip to content' })).toHaveAttribute('href', '#main');
   });
 

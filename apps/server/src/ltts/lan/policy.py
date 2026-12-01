@@ -22,37 +22,91 @@ import threading
 import time
 from collections.abc import Callable
 
-PAIRING = {("POST", "/api/lan/pair"), ("GET", "/api/lan/device")}
+PAIR_PATH = "/api/lan/pair"
+PAIRING = {("POST", PAIR_PATH), ("GET", "/api/lan/device")}
+SHARE_PATH = "/share-target"
 LOCAL_ONLY = "Do this on the computer running TTSNative."
 _READ = frozenset({"GET", "HEAD"})
-_ANY = frozenset({"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"})
-# Everything a paired device may reach, by method and path (a prefix covers the paths under it).
-_ALLOWED: tuple[tuple[frozenset[str], str], ...] = (
-    (_READ, "/api/health"),
-    (_READ, "/api/system"),  # versions and storage sizes; the data folder's path is hidden
-    (_ANY, "/api/documents"),  # except what _ON_THE_COMPUTER keeps here
-    (_ANY, "/api/library"),  # folders, collections, tags and organising; nothing here deletes a document
-    (_ANY, "/api/cast-presets"),  # except removing one (_ON_THE_COMPUTER)
-    (_READ, "/api/audio"),
-    (_ANY, "/api/voices"),  # the voice list and previews
-    (_READ, "/api/engines"),
-    (_READ, "/api/jobs"),
-    (_ANY, "/api/exports"),  # except what _ON_THE_COMPUTER keeps here
-    (_ANY, "/api/preferences"),
-    (_ANY, "/api/pronunciations"),
-    (_READ, "/api/sound-effects"),  # the bundled sound library (effects themselves live under documents)
-)
-_EXACT_READS = {"/api/voice-profiles", "/api/voice-profiles/blends", "/api/voice-profiles/consent"}
-# Sensitive operations under an allowed prefix, which a paired device must still do on the computer.
-_ON_THE_COMPUTER: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("POST", re.compile(r"^/api/documents/url/?$")),  # the server would fetch the page from the internet
-    ("DELETE", re.compile(r"^/api/documents/[^/]+/?$")),  # a document and everything made from it
-    ("DELETE", re.compile(r"^/api/exports/[^/]+/?$")),  # an export's files: minutes or hours of synthesis
-    ("POST", re.compile(r"^/api/exports/[^/]+/cancel/?$")),  # throws away the sentences it has saved
-    ("POST", re.compile(r"^/api/exports/[^/]+/audiobookshelf/?$")),  # this computer's account, another server
-    ("DELETE", re.compile(r"^/api/cast-presets/[^/]+/?$")),  # a saved cast: the person's work assigning voices
-)
 _ID = r"[0-9a-f]{32}"
+_PART = {
+    "{id}": _ID,
+    "{index}": r"[0-9]+",
+    "{voice}": r"[a-z]+:[A-Za-z0-9_-]+",
+    "{audio}": r"[0-9a-f]{64}",
+    "{work}": r"[a-z0-9][a-z0-9-]{2,79}",
+}
+_ITEM_PATH = "/{id}"
+_DOCUMENT_COVER = _ITEM_PATH + "/cover"
+_DIALOGUE_TAGS = "/dialogue"
+# Only the routes below are reachable. Constrain variable segments as well, so a new
+# literal route under the same prefix doesn't inherit the permissions of an ID route.
+_ROUTES: dict[str, dict[str, tuple[str, ...]]] = {
+    "/api": {
+        "GET": (
+            "/health", "/system", "/engines", "/jobs", "/jobs/{id}", "/voices", "/audio/{audio}",
+            "/voice-profiles", "/voice-profiles/blends", "/voice-profiles/consent", "/cast-presets",
+            "/sound-effects/library", "/discovery/search",
+        ),
+        "POST": ("/voices/{voice}/preview",),
+    },
+    "/api/preferences": {
+        "GET": ("", _DIALOGUE_TAGS),
+        "PUT": ("", _DIALOGUE_TAGS),
+        "POST": ("/reset",),
+        "PATCH": (_DIALOGUE_TAGS,),
+    },
+    "/api/pronunciations": {
+        "GET": ("",),
+        "POST": ("",),
+        "PUT": (_ITEM_PATH,),
+        "DELETE": (_ITEM_PATH,),
+    },
+    "/api/exports": {
+        "GET": ("", "/queue", "/history", _ITEM_PATH, "/{id}/download"),
+        "POST": ("", "/{id}/pause", "/{id}/resume"),
+    },
+    "/api/documents": {
+        "GET": (
+            "", _ITEM_PATH, "/{id}/bookmarks", "/{id}/characters", "/{id}/cast/review", "/{id}/cleanup",
+            _DOCUMENT_COVER, "/{id}/details", "/{id}/search", "/{id}/sections/{index}",
+            "/{id}/segments/{index}/audio", "/{id}/styles", "/{id}/preset", "/{id}/sound-effects",
+        ),
+        "POST": (
+            "/text", "/upload", "/{id}/bookmarks", "/{id}/cast-presets", "/{id}/cast-presets/{id}/apply",
+            "/{id}/cleanup/apply", "/{id}/cleanup/undo", "/{id}/segments/{index}/takes", "/{id}/preset/apply",
+            "/{id}/sound-effects", "/{id}/sound-effects/analyse", "/{id}/sound-effects/review",
+        ),
+        "PUT": (
+            "/{id}/cast", "/{id}/cast/review/{index}", "/{id}/characters", "/{id}/characters/aliases", _DOCUMENT_COVER,
+            "/{id}/details", "/{id}/progress", "/{id}/styles", "/{id}/shelf",
+        ),
+        "PATCH": ("/{id}/bookmarks/{id}", "/{id}/sections/{index}", "/{id}/sound-effects/{id}"),
+        "DELETE": ("/{id}/bookmarks/{id}", _DOCUMENT_COVER, "/{id}/preset", "/{id}/sound-effects/{id}"),
+    },
+    "/api/library": {
+        "GET": (
+            "/tags", "/folders", "/collections", "/works", "/works/settings", "/works/credits",
+            "/works/{work}/cover",
+        ),
+        "POST": ("/organize", "/folders", "/collections", "/collections/{id}/documents", "/works/{work}/open"),
+        "PUT": ("/works/{work}/hidden",),
+        "PATCH": ("/folders/{id}", "/collections/{id}"),
+        "DELETE": ("/folders/{id}", "/collections/{id}"),
+    },
+}  # fmt: skip
+
+
+def _route_pattern(path: str) -> re.Pattern[str]:
+    return re.compile("/".join(_PART[part] if part.startswith("{") else re.escape(part) for part in path.split("/")))
+
+
+_ALLOWED = tuple(
+    (method, _route_pattern(prefix + path))
+    for prefix, methods in _ROUTES.items()
+    for method, paths in methods.items()
+    for path in paths
+)
+
 # Starting work that costs minutes of synthesis or stores files.
 _COSTLY = re.compile(
     rf"^/api/(exports|exports/{_ID}/resume|documents/(upload|text)|documents/{_ID}/cover|library/works/[a-z0-9-]+/open)/?$"
@@ -68,30 +122,35 @@ def _under(path: str, prefix: str) -> bool:
     return path == prefix or path.startswith(f"{prefix}/")
 
 
+def _api_path(path: str) -> bool:
+    return any(_under(path, prefix) for prefix in ("/api", "/v1", "/docs", "/redoc", "/openapi.json"))
+
+
+def lan_administration(method: str, path: str) -> bool:
+    return _under(path, "/api/lan") and (method, path) not in PAIRING
+
+
 def open_to_unpaired(method: str, path: str) -> bool:
     """The app itself (not the API) and pairing are all a device may reach before it is paired."""
     if (method, path) in PAIRING:
         return True
-    api = path.startswith(("/api/", "/v1/")) or path in ("/api", "/docs", "/redoc", "/openapi.json")
-    return method in _READ and not api
+    return method in _READ and not _api_path(path)
 
 
 def refused_remotely(method: str, path: str) -> bool:
     """Whether a paired device must do this on the computer instead."""
-    if (method, path) in PAIRING:
+    if (method, path) in PAIRING or (method, path) == ("POST", SHARE_PATH):
         return False
-    if not path.startswith("/api/") and path != "/api":
+    if not _api_path(path):
         return method not in _READ  # the app's own pages
-    if any(method == kept and pattern.match(path) for kept, pattern in _ON_THE_COMPUTER):
-        return True
-    if method in _READ and path in _EXACT_READS:
-        return False
-    return not any(method in methods and _under(path, prefix) for methods, prefix in _ALLOWED)
+    method = "GET" if method == "HEAD" else method
+    path = path.removesuffix("/")
+    return not any(method == allowed and pattern.fullmatch(path) for allowed, pattern in _ALLOWED)
 
 
 def costly(method: str, path: str) -> bool:
     """Starting or resuming an export, or adding a document or cover (limited per device)."""
-    return method in ("POST", "PUT") and bool(_COSTLY.match(path))
+    return method in ("POST", "PUT") and (path == SHARE_PATH or bool(_COSTLY.match(path)))
 
 
 def brief(method: str, path: str) -> bool:

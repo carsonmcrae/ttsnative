@@ -57,6 +57,7 @@ class FakePlayer implements PlayerSource {
     currentTime: 0,
     duration: 10,
     sleep: null,
+    sentenceRepetitions: 1,
     volume: 1,
   };
   private readonly listeners = new Set<(state: PlayerState) => void>();

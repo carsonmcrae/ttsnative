@@ -147,7 +147,7 @@ describe('Library views', () => {
       { id: ID_B, name: 'Evening', description: '', position: 1, documentCount: 1, createdAt: '' },
     ];
     expect(viewTitle(ALL, folders, collections)).toBe('All documents');
-    expect(viewTitle({ kind: 'favorites' }, folders, collections)).toBe('Favourites');
+    expect(viewTitle({ kind: 'favorites' }, folders, collections)).toBe('Favorites');
     expect(viewTitle({ kind: 'folder', id: ID_A }, folders, collections)).toBe('Fantasy');
     expect(viewTitle({ kind: 'folder', id: ID_B }, folders, collections)).toBe('Folder');
     expect(viewTitle({ kind: 'collection', id: ID_B }, folders, collections)).toBe('Evening');

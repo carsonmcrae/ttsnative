@@ -19,9 +19,9 @@ from typing import Any, override
 import numpy as np
 
 from ltts.engines.base import (
+    SPEAKING_PACE,
     AudioClip,
     Engine,
-    EngineControl,
     EngineInfo,
     EngineStatus,
     InstallOption,
@@ -30,6 +30,7 @@ from ltts.engines.base import (
 )
 from ltts.engines.credits import KOKORO
 from ltts.engines.kokoro_voices import GRADES, describe
+from ltts.engines.word_timing import word_times
 from ltts.errors import ConflictError, EngineUnavailableError, SynthesisError
 from ltts.jobs import JobContext
 from ltts.modelstore.store import Damage, ModelStore, describe_damage
@@ -37,9 +38,8 @@ from ltts.onnx import onnxruntime
 
 log = logging.getLogger("ltts.engines.kokoro")
 ARTIFACT = "kokoro-v1.0"
-ENGINE_CODE_VERSION = "kokoro-onnx-0.6"
+ENGINE_CODE_VERSION = "kokoro-onnx-0.6-timed"
 SAMPLE_RATE = 24_000
-PACE = EngineControl(name="pace", label="Speaking pace", minimum=0.5, maximum=2.0, default=1.0, step=0.05)
 
 
 class KokoroEngine(Engine):
@@ -125,7 +125,7 @@ class KokoroEngine(Engine):
             status=status,
             status_message=message,
             supports_cloning=False,
-            controls=[PACE],
+            controls=[SPEAKING_PACE],
             languages=[
                 "English (US)",
                 "English (UK)",
@@ -210,14 +210,14 @@ class KokoroEngine(Engine):
         model = self._ensure_loaded()
         if voice.key not in self._voice_ids or any(key not in self._voice_ids for key, _ in voice.blend):
             raise SynthesisError("That Kokoro voice doesn't exist.", code="voice_not_found")
-        pace = min(max(pace, PACE.minimum), PACE.maximum)
+        pace = min(max(pace, SPEAKING_PACE.minimum), SPEAKING_PACE.maximum)
         style: Any = voice.key
         if voice.blend:
             style = sum(
                 np.asarray(model.get_voice_style(key), dtype=np.float32) * weight for key, weight in voice.blend
             )
         try:
-            samples, sample_rate = model.create(text, voice=style, speed=pace, lang=voice.language_code)
+            samples, sample_rate, timings = model.create_timed(text, voice=style, speed=pace, lang=voice.language_code)
         except Exception as exc:
             # The type only: kokoro-onnx error messages quote the passage (or its phonemes), and logs get
             # pasted into bug reports.
@@ -232,4 +232,5 @@ class KokoroEngine(Engine):
                 "Settings → Engines & models.",
                 code="synthesis_invalid_audio",
             )
-        return AudioClip(audio, int(sample_rate))
+        words = word_times(text, timings, len(audio) / sample_rate) if voice.language_code.startswith("en") else ()
+        return AudioClip(audio, int(sample_rate), words)

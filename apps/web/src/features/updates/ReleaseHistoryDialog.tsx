@@ -176,7 +176,7 @@ export function ReleaseHistoryDialog({
       onOpenChange={onOpenChange}
       title="Release history"
       description="What changed in each version of TTSNative, one version at a time."
-      size="lg"
+      size="xl"
     >
       <ReleaseBrowser
         releases={entries}

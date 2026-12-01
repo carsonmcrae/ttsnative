@@ -7,6 +7,7 @@
  * Does NOT belong: Starting the server (src-tauri/src/backend.rs).
  */
 const { invoke } = window.__TAURI__.core;
+const appWindow = window.__TAURI__.window.getCurrentWindow();
 
 const element = (id) => document.getElementById(id);
 const SLOW_AFTER_MS = 20_000;
@@ -48,5 +49,8 @@ element('retry').addEventListener('click', () => {
 });
 element('logs').addEventListener('click', () => void invoke('open_folder', { which: 'logs' }));
 element('quit').addEventListener('click', () => void invoke('app_quit'));
+element('minimize-window').addEventListener('click', () => void appWindow.minimize());
+element('maximize-window').addEventListener('click', () => void appWindow.toggleMaximize());
+element('close-window').addEventListener('click', () => void appWindow.close());
 
 void poll();

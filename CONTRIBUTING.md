@@ -75,7 +75,7 @@ Before declaring, answer for every user-facing change:
 2. Does the browser on the computer need it?
 3. Does a phone need it, or an explicit, explained limitation (never a weaker LAN security rule)?
 4. Does ttsnative.com need new product information, once the version that has it is published?
-5. Do the README, wiki, guides or release notes need updating?
+5. Do the README, wiki, public guides or release notes need updating? See the [website discoverability guide](docs/guides/site-discoverability.md) for the public documentation and release checks.
 6. Which surfaces need new or changed regression tests?
 
 - Review which surfaces the change affects.

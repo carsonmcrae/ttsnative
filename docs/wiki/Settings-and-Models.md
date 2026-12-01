@@ -1,18 +1,27 @@
 # Settings and models
 
-**Settings** has ten sections: **Appearance**, **Playback**, **Pronunciation**, **Engines &
-models**, **Storage**, **Phones and tablets**, **Audiobookshelf**, **Local speech API**, **Privacy**
-and **About**. On wide screens, an index on the left jumps between them.
+Choose a category from the left side of **Settings**, or use the **Settings section** chooser on a
+phone or tablet. Each category has its own address. Use Back or Forward to revisit a category.
+The page’s **Restore defaults…** action restores both appearance on this device and the shared
+playback preferences after confirmation. Your library, models, custom entries, included books,
+integrations, and networking settings stay in place.
 
 ## Appearance
 
 Choose the **System**, **Light** or **Dark** theme, **Standard** or **High** contrast, and the
 reading text's **Text size**, **Line spacing**, **Typeface** and **Letter and word spacing** (with a
-preview). These are saved on this device only, so each browser can have its own.
+preview). **Playback highlighting** tracks the sentence and timed words, the sentence alone, or
+turns off visual highlighting. Each browser saves its own settings. **Restore appearance defaults**
+returns them to their standard values. In the Windows app, **App zoom** changes the interface
+size and reflows the layout. Use **Ctrl+plus** or **Ctrl+minus** to change it and **Ctrl+0** to
+return to 100%. Browsers have their own zoom controls.
 
 ## Playback
 
-These preferences are saved by the local server and shared by every browser that opens the app.
+The local server shares reading voice, speeds, export format and follow-along preferences with
+every browser that opens the app. **Play each sentence** plays a sentence one, two, three or five
+times during the current window’s listening session. **Restore playback defaults** resets those
+preferences and returns repetition to once per sentence.
 
 | Setting                          | What it does                                                                                                 |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -39,13 +48,21 @@ rules for all documents to voice previews and the [local speech API](#local-spee
 the sentences that contain a changed word are generated again. Words added here apply to **All
 documents**. To fix a word in one document only, select it in the reader and choose **Fix
 pronunciation** (see [Reading Documents](Reading-Documents#fixing-a-words-pronunciation)). The list
-shows each rule's scope, **All documents** or **Only in** a document; a document's rule wins over the
+supports searching the original word, respelling, and scope. It shows each rule's scope, **All documents** or **Only in** a document; a document's rule wins over the
 one for all documents there, and **Change** can move it to all documents. A document's rules are
 deleted with it.
 
 Up to 500 words for all documents, and up to 500 more for each document; rules are plain text, never
 patterns. Hearing a word before saving it is limited to 30 previews a minute, of up to 200 characters
 each.
+
+## Dialogue recognition
+
+Enter an extra dialogue tag or short phrase per line, such as “glints softly” and “glinted softly”,
+and choose **Save dialogue tags**. Add every form you use. TTSNative looks for the exact expression
+beside quoted speech and a character's name. Changes apply to your existing documents. Search the
+**Saved dialogue tags** list to find, change or remove individual entries. Use **Review
+dialogue** in the reader's **Voices & effects** dialog to check and correct individual lines.
 
 ## Engines & models
 
@@ -89,6 +106,14 @@ The audio cache holds generated speech so that sentences you've heard play insta
 a limit (2 GB by default, `LTTS_AUDIO_CACHE_MAX_MB`); older audio is removed automatically when it's
 full. **Clear audio cache** deletes all generated audio after you confirm. Documents, voices and models
 are kept, and audio is generated again as you listen.
+
+## Included books
+
+Use **Show included books** to show or hide the public-domain collection in **Explore**. Books you
+have already opened stay in your library. If your installation downloads books on demand, this
+category reports the number and size of the downloaded originals. **Remove book downloads** frees
+that space. You can download the originals again from Explore. Manage these options on the computer
+running TTSNative.
 
 ## Phones and tablets
 

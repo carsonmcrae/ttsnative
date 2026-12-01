@@ -33,7 +33,7 @@ const collections: Collection[] = [
 const docs: DocumentSummary[] = [
   documentDetail({
     id: 'a'.repeat(32),
-    title: 'Favourite',
+    title: 'Favorite',
     createdAt: new Date().toISOString(), // Recently added counts the last 14 days, so added today whatever the date
     shelf: {
       folderId: F1,
@@ -69,7 +69,7 @@ describe('Library rail', () => {
     const { user, router } = renderRail({ kind: 'folder', id: F2 });
     expect(link(/All documents/)).toHaveTextContent('2');
     expect(link(/Continue reading/)).toHaveTextContent('1');
-    expect(link(/Favourites/)).toHaveTextContent('1');
+    expect(link(/Favorites/)).toHaveTextContent('1');
     expect(link(/Recently added/)).toHaveTextContent('1');
     expect(link(/Evening/)).toHaveTextContent('1');
     expect(link(/Fantasy/)).toHaveAttribute('aria-current', 'page');
@@ -78,7 +78,7 @@ describe('Library rail', () => {
     expect(screen.queryByRole('link', { name: /Fantasy/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Expand Fiction' }));
     expect(link(/Fantasy/)).toBeInTheDocument();
-    await user.click(link(/Favourites/));
+    await user.click(link(/Favorites/));
     expect(router.state.location.search).toBe('?view=favorites');
   });
 
@@ -249,7 +249,7 @@ describe('Library rail', () => {
     const user = userEvent.setup();
     const select = screen.getByRole('combobox', { name: 'Show' });
     expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      'All documents', 'Continue reading', 'Favourites', 'Recently added', 'Evening', 'Fiction', 'Fiction / Fantasy',
+      'All documents', 'Continue reading', 'Favorites', 'Recently added', 'Evening', 'Fiction', 'Fiction / Fantasy',
     ]); // prettier-ignore
     await user.selectOptions(select, `?folder=${F2}`);
     expect(router.state.location.search).toBe(`?folder=${F2}`);
@@ -277,18 +277,16 @@ describe('Library page views', () => {
       'PUT /api/documents/': { ...docs[1], shelf: { ...docs[1]?.shelf, favorite: true } },
     });
     renderWithApp(<LibraryPage />, { path: '/library', route: '/library?view=favorites' });
-    expect(
-      await screen.findByRole('heading', { level: 2, name: 'Favourites' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Favorites' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Continue listening' })).not.toBeInTheDocument();
     expect(await screen.findByRole('link', { name: /Fantasy/ })).toBeInTheDocument();
     expect(screen.getByText('1 of 2')).toBeInTheDocument();
     const user = userEvent.setup();
     await user.click(screen.getByRole('link', { name: /All documents/ }));
-    await user.click(await screen.findByRole('button', { name: 'Add Plain to favourites' }));
+    await user.click(await screen.findByRole('button', { name: 'Add Plain to favorites' }));
     expect(
-      await screen.findByRole('button', { name: 'Remove Plain from favourites' }),
+      await screen.findByRole('button', { name: 'Remove Plain from favorites' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Favourites/ })).toHaveTextContent('2');
+    expect(screen.getByRole('link', { name: /Favorites/ })).toHaveTextContent('2');
   });
 });

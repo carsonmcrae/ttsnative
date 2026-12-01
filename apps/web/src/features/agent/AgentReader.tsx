@@ -25,6 +25,6 @@ export function AgentReader({
   useAgentRead(controller, document, progress?.segmentIndex ?? 0, preferencesReady && stylesReady);
   useFailedAgentRead(document.id, stylesFailed);
   return state.document?.id === document.id && state.autoplayBlocked ? (
-    <p role="status">Press Play to allow audio.</p>
+    <output className="block">Press Play to allow audio.</output>
   ) : null;
 }

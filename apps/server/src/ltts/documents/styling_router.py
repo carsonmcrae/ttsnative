@@ -18,12 +18,20 @@ import asyncio
 import dataclasses
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Request, Response
+from fastapi import APIRouter, Path, Query, Request, Response
 from pydantic import Field
 
 from ltts.common import ApiModel
 from ltts.container import Services, ServicesDep
-from ltts.documents.casting import CastPresetIn, CastPresetOut, CharacterAssignment, CharacterOut
+from ltts.documents.cast_aliases import CharacterAliasesUpdate
+from ltts.documents.casting import (
+    CastLineUpdate,
+    CastPresetIn,
+    CastPresetOut,
+    CastReviewPage,
+    CharacterAssignment,
+    CharacterOut,
+)
 from ltts.documents.cleanup_store import CleanupOut, CleanupStore
 from ltts.documents.styling import MAX_TAKE, CastUpdate, DocumentStylesOut, SegmentStyleUpdate
 from ltts.errors import BusyError, ConflictError
@@ -114,6 +122,35 @@ def assign_character(document_id: DocumentId, body: CharacterAssignment, service
     services.document_repo.get(document_id)
     _check_voice(services, body.voice_id)
     return services.casting.assign(document_id, body)
+
+
+@router.put("/documents/{document_id}/characters/aliases")
+def set_character_aliases(
+    document_id: DocumentId, body: CharacterAliasesUpdate, services: ServicesDep
+) -> list[CharacterOut]:
+    services.document_repo.get(document_id)
+    return services.casting.set_aliases(document_id, body)
+
+
+@router.get("/documents/{document_id}/cast/review")
+def review_cast(
+    document_id: DocumentId,
+    services: ServicesDep,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    unassigned: bool = False,
+    q: Annotated[str, Query(max_length=160)] = "",
+    section: Annotated[int | None, Query(ge=0)] = None,
+) -> CastReviewPage:
+    return services.casting.review(document_id, offset, unassigned, query=q, section=section)
+
+
+@router.put("/documents/{document_id}/cast/review/{index}", status_code=204)
+def correct_speaker(
+    document_id: DocumentId, index: Annotated[int, Path(ge=0)], body: CastLineUpdate, services: ServicesDep
+) -> Response:
+    _check_sentences(services, document_id, [index])
+    services.casting.correct_speaker(document_id, index, body)
+    return Response(status_code=204)
 
 
 @router.get("/cast-presets")

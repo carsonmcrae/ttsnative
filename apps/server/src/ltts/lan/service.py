@@ -22,6 +22,7 @@ import io
 import logging
 import time
 from collections.abc import MutableMapping
+from pathlib import Path
 from typing import Any, Literal
 
 import segno
@@ -61,18 +62,19 @@ class LanStatus(ApiModel):
 
 
 class LanService:
-    def __init__(self, db: Database):
+    def __init__(self, db: Database, *, certfile: Path | None = None, keyfile: Path | None = None):
         self.devices = DeviceStore(db)
         self.codes = PairingCodes()
         self.budget = WorkBudget()  # exports and uploads
         self.previews = WorkBudget(BRIEF_PER_WINDOW)  # voice previews and sentence takes
         self._app: Any = None
-        self.listener = LanListener(lambda: self._app)
+        self.listener = LanListener(lambda: self._app, certfile=certfile, keyfile=keyfile)
         self.interface: str | None = None
         self.trust = NetworkTrust()
         self.category: Category | None = None
         self.turned_off: TurnedOff | None = None
         self._watch: asyncio.Task[None] | None = None
+        self._transition = asyncio.Lock()
         self.wall = time.time  # the wall clock, which keeps counting while the computer sleeps
 
     def attach(self, app: Any) -> None:
@@ -103,7 +105,10 @@ class LanService:
     def origin(self) -> str | None:
         if not self.listener.running:
             return None
-        return f"http://{self.listener.address}:{self.listener.port}"
+        scheme = self.listener.scheme
+        default_port = 443 if scheme == "https" else 80
+        port = "" if self.listener.port == default_port else f":{self.listener.port}"
+        return f"{scheme}://{self.listener.address}{port}"
 
     def hosts(self) -> set[str]:
         return {self.listener.address} if self.listener.running and self.listener.address else set()
@@ -118,6 +123,10 @@ class LanService:
     async def enable(self, address: str | None, port: int, trusted: bool = False) -> LanStatus:
         """Listen on ``address``, or on the first ordinary network (never a VPN unless it is chosen), once the
         network is one the person trusts: on Windows its category, elsewhere ``trusted`` (they confirmed it)."""
+        async with self._transition:
+            return await self._enable(address, port, trusted)
+
+    async def _enable(self, address: str | None, port: int, trusted: bool) -> LanStatus:
         choices = network.network_addresses()
         if address is None:
             chosen = next((choice for choice in choices if choice.kind != "vpn"), None)
@@ -138,10 +147,11 @@ class LanService:
         return self.status()
 
     async def disable(self) -> LanStatus:
-        await self._stop_watching()
-        self.turned_off = None
-        await self._turn_off()
-        return self.status()
+        async with self._transition:
+            await self._stop_watching()
+            self.turned_off = None
+            await self._turn_off()
+            return self.status()
 
     async def _turn_off(self) -> None:
         self.codes.cancel()
@@ -177,9 +187,10 @@ class LanService:
             elif self.trust.check == "category" and (checks := checks + 1) % CATEGORY_EVERY == 0:
                 reason, misses = await self._read_category(misses)
             if reason:
-                self.turned_off, self._watch = reason, None
-                log.warning("LAN mode turned itself off: %s", reason)
-                await self._turn_off()
+                async with self._transition:
+                    self.turned_off, self._watch = reason, None
+                    log.warning("LAN mode turned itself off: %s", reason)
+                    await self._turn_off()
                 return
 
     async def _read_category(self, misses: int) -> tuple[TurnedOff | None, int]:

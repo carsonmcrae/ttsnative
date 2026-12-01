@@ -49,6 +49,7 @@ class FakePlayer {
     currentTime: 0,
     duration: 0,
     sleep: null,
+    sentenceRepetitions: 1,
     volume: 1,
   };
   private readonly listeners = new Set<(state: PlayerState) => void>();

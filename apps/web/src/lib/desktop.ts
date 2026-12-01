@@ -9,6 +9,8 @@
  * Does NOT belong: Update UI or timing (features/updates) or anything that works in a browser.
  */
 import { Channel, invoke } from '@tauri-apps/api/core';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 
 export interface DesktopInfo {
   version: string;
@@ -49,6 +51,9 @@ export const desktop = {
   snooze: (version: string) => invoke<void>('update_snooze', { version }),
   setAutoCheck: (enabled: boolean) => invoke<void>('update_set_auto', { enabled }),
   openFolder: (which: 'data' | 'logs' | 'notices') => invoke<void>('open_folder', { which }),
+  takeOpenDocument: () => invoke<ArrayBuffer>('take_open_document'),
+  windowAction: (action: 'minimize' | 'toggleMaximize' | 'close') => getCurrentWindow()[action](),
+  setZoom: (factor: number) => getCurrentWebview().setZoom(factor),
   /** Stops the server and closes the app; the user's folders are deleted once it has closed. */
   deleteUserData: () => invoke<void>('delete_user_data'),
   /** Downloads, verifies and starts the installer; on success the app closes and reopens itself. */

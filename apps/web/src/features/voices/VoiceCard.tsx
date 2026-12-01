@@ -8,23 +8,26 @@
  *   and "use for reading" (sets the default voice).
  * Does NOT belong: Filtering or the preview audio itself (useVoicePreview).
  */
-import { Check, Loader2, Play, Square } from 'lucide-react';
+import { Check, Loader2, Play, Square, Star } from 'lucide-react';
 import type { VoiceInfo } from '@/api/types';
-import { Button } from '@/components/ui/Button';
+import { Button, IconButton } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Feedback';
 import { cn } from '@/lib/cn';
+import { voiceEngineLabel, voiceGrade, voiceSource } from './voiceCatalog';
 import { CREDITS_ID, showCredits } from './VoiceCredits';
 
-const ENGINE_NAMES: Record<string, string> = { kokoro: 'Kokoro', chatterbox: 'Chatterbox' };
+const SOURCE_LABELS = { 'built-in': 'Built-in', custom: 'Custom', optional: 'Optional pack' };
 
 interface VoiceCardProps {
   voice: VoiceInfo;
   isDefault: boolean;
+  isFavorite: boolean;
   previewStatus: 'idle' | 'loading' | 'playing';
   previewError?: string | undefined;
   onPreview: () => void;
   onStop: () => void;
   onUse: () => void;
+  onFavorite: () => void;
 }
 
 function PreviewButton({
@@ -72,7 +75,7 @@ function PreviewButton({
 
 function describeVoice(voice: VoiceInfo): string {
   const gender = voice.gender === 'unspecified' ? '' : ` · ${voice.gender}`;
-  return `${voice.language}${gender} · ${ENGINE_NAMES[voice.engineId] ?? voice.engineId}`;
+  return `${voice.language}${gender} · ${voiceEngineLabel(voice.engineId)}`;
 }
 
 /** The voice's one-line credit, with a link to the library's full credits when it has them. */
@@ -101,13 +104,17 @@ function VoiceCredit({ voice }: Readonly<{ voice: VoiceInfo }>) {
 export function VoiceCard({
   voice,
   isDefault,
+  isFavorite,
   previewStatus,
   previewError,
   onPreview,
   onStop,
   onUse,
+  onFavorite,
 }: Readonly<VoiceCardProps>) {
   const initials = voice.name.slice(0, 2).toUpperCase();
+  const source = voiceSource(voice);
+  const grade = voiceGrade(voice);
   return (
     <li
       className={cn(
@@ -137,19 +144,20 @@ export function VoiceCard({
           </h3>
           <p className="truncate text-[13px] text-muted">{describeVoice(voice)}</p>
         </div>
-        {voice.qualityGrade ? (
+        {grade ? (
           <span
-            title="Upstream quality grade (A is best)"
+            title="Upstream voice grade"
             className="rounded-md border border-line px-1.5 py-0.5 text-xs font-semibold text-muted tabular-nums"
           >
-            {voice.qualityGrade}
+            {grade}
           </span>
         ) : null}
       </div>
       <div className="flex flex-wrap gap-1.5">
         <Badge tone={voice.category === 'custom' ? 'success' : 'neutral'}>
-          {voice.category === 'custom' ? 'Custom' : 'Built-in'}
+          {SOURCE_LABELS[source]}
         </Badge>
+        {grade ? null : <Badge>Ungraded</Badge>}
         {voice.available ? null : <Badge tone="warning">Engine not installed</Badge>}
       </div>
       {voice.description ? (
@@ -161,7 +169,7 @@ export function VoiceCard({
           {previewError}
         </p>
       ) : null}
-      <div className="mt-auto flex gap-2">
+      <div className="mt-auto flex flex-wrap gap-2">
         <PreviewButton voice={voice} status={previewStatus} onPreview={onPreview} onStop={onStop} />
         <Button
           size="sm"
@@ -172,6 +180,15 @@ export function VoiceCard({
         >
           {isDefault ? 'Reading voice' : 'Use for reading'}
         </Button>
+        <IconButton
+          size="sm"
+          label={'Favorite ' + voice.name}
+          icon={<Star size={16} fill={isFavorite ? 'currentColor' : 'none'} aria-hidden="true" />}
+          active={isFavorite}
+          aria-pressed={isFavorite}
+          onClick={onFavorite}
+          className="ml-auto max-sm:size-11"
+        />
       </div>
     </li>
   );

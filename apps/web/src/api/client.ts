@@ -8,6 +8,7 @@
  *   needs pairing (LAN mode).
  * Does NOT belong: Caching or React state (queries.ts) — keep this framework-free and testable.
  */
+import { readWordTimes, type WordTime } from '@/lib/wordTiming';
 import { reportPairing, reportServerReachable } from './connection';
 
 export const CLIENT_HEADER = { 'X-LTTS-Client': 'web' } as const;
@@ -113,6 +114,7 @@ export interface PreparedAudio {
   /** Direct same-origin URL for an audio element (WebKit refuses media from Blob URLs). */
   url: string;
   duration: number;
+  wordTimes?: readonly WordTime[];
 }
 
 /**
@@ -127,7 +129,12 @@ export async function prepareAudio(
   const duration = Number(response.headers.get('X-Audio-Duration') ?? '0');
   const url = response.headers.get('X-Audio-Url') ?? buildUrl(path, options.query);
   await response.body?.cancel().catch(() => undefined);
-  return { url, duration: Number.isFinite(duration) ? duration : 0 };
+  const wordTimes = readWordTimes(response.headers.get('X-Word-Timings'));
+  return {
+    url,
+    duration: Number.isFinite(duration) ? duration : 0,
+    ...(wordTimes ? { wordTimes } : {}),
+  };
 }
 
 export function describeError(error: unknown): string {

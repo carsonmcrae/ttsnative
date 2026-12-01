@@ -31,7 +31,7 @@ from ltts.documents.repository import DocumentRepository
 from ltts.documents.styling import SegmentPlan, Sound, StylingStore
 from ltts.engines.registry import EngineRegistry, ResolvedVoice
 from ltts.errors import AppError, SynthesisError
-from ltts.synthesis.cache import AudioCache, CachedAudio
+from ltts.synthesis.cache import AudioCache, CachedAudio, encode_word_timing
 from ltts.synthesis.english import english_speech
 from ltts.synthesis.render import TAKE_ENGINES, Piece, RenderJob, render, tuned
 from ltts.synthesis.scheduler import EngineScheduler
@@ -156,7 +156,10 @@ class SynthesisService:
                 "elapsed_s": round(time.perf_counter() - started, 3),
             },
         )
-        return self._cache.put(key, encode_wav(clip.samples, clip.sample_rate), duration, job.engine_id, job.voice_id)
+        words = encode_word_timing(job.pieces[0].spoken, clip.word_times)
+        return self._cache.put(
+            key, encode_wav(clip.samples, clip.sample_rate), duration, job.engine_id, job.voice_id, words
+        )
 
     def _submit(
         self, voice: str | SegmentPlan, text: str, boundary: str, pace: float, priority: int
@@ -231,10 +234,11 @@ class SynthesisService:
         pace: float,
         priority: int,
         disconnected: Callable[[], Awaitable[bool]],
-    ) -> CachedAudio:
+    ) -> tuple[CachedAudio, str | None]:
         text, boundary = self._documents.segment(document_id, index)
         plan = self.plan_segment(document_id, index, text, voice_id)
-        return await self.render(plan, text, boundary, pace, priority, disconnected)
+        audio = await self.render(plan, text, boundary, pace, priority, disconnected)
+        return audio, audio.words_for(speech_text(text))
 
     def purge_voice(self, voice_id: str) -> int:
         return self._cache.purge_voice(voice_id)

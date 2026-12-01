@@ -22,6 +22,7 @@ class FakeListener:
     """Stands in for the network listener: 'running' on the LAN address without a socket."""
 
     running = True
+    scheme = "http"
     address: str | None = LAN_ADDRESS
     port: int | None = 8765
 

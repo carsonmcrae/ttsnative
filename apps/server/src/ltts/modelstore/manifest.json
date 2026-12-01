@@ -91,6 +91,38 @@
           "sha256": "72e4ab6acb0d9309ac3df4b526ae5fd80a2da5bc5ab7bb02d85096a374f69193"
         }
       ]
+    },
+    "piper-librivox-en-us": {
+      "engine": "piper",
+      "label": "Piper US English (Kristin and Norman)",
+      "source": "https://huggingface.co/rhasspy/piper-voices/tree/e70533d22ac02da609b7427dd1a8bd5349295e98",
+      "license": "Public-domain voice models published by Bryce Beattie, trained on LibriVox recordings.",
+      "files": [
+        {
+          "name": "en_US-kristin-medium.onnx",
+          "url": "https://huggingface.co/rhasspy/piper-voices/resolve/bae641dcb5a608cff81ccaf7ff018baaca1a33e1/en/en_US/kristin/medium/en_US-kristin-medium.onnx",
+          "size": 63531379,
+          "sha256": "5849957f929cbf720c258f8458692d6103fff2f0e3d3b19c8259474bb06a18d4"
+        },
+        {
+          "name": "en_US-kristin-medium.onnx.json",
+          "url": "https://huggingface.co/rhasspy/piper-voices/resolve/bae641dcb5a608cff81ccaf7ff018baaca1a33e1/en/en_US/kristin/medium/en_US-kristin-medium.onnx.json",
+          "size": 4968,
+          "sha256": "5681426d4aead22195de70531eeeeddb46493cfaffc5764b2ea3db73428b651c"
+        },
+        {
+          "name": "en_US-norman-medium.onnx",
+          "url": "https://huggingface.co/rhasspy/piper-voices/resolve/e70533d22ac02da609b7427dd1a8bd5349295e98/en/en_US/norman/medium/en_US-norman-medium.onnx",
+          "size": 63531379,
+          "sha256": "b9739443232a80a59c7d18810dd856899bf16a7964725f5ab81ea49b1351cb71"
+        },
+        {
+          "name": "en_US-norman-medium.onnx.json",
+          "url": "https://huggingface.co/rhasspy/piper-voices/resolve/e70533d22ac02da609b7427dd1a8bd5349295e98/en/en_US/norman/medium/en_US-norman-medium.onnx.json",
+          "size": 4968,
+          "sha256": "6c2db7f558a4a8deb9fe822583c1c5105f6c4e834dd0f9de8ad17a888ee9fe1d"
+        }
+      ]
     }
   }
 }

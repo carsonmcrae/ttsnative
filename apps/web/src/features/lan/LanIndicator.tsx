@@ -25,10 +25,11 @@ export function LanIndicator() {
   return (
     <NavLink
       to="/settings#lan"
-      className="flex items-center gap-2 rounded-[var(--radius-md)] px-2 py-1.5 text-xs text-muted hover:bg-surface-2"
+      title={`LAN mode on (${where})`}
+      className="flex min-h-8 items-center gap-2 rounded-[var(--radius-md)] px-2 text-xs text-muted group-data-[collapsed=true]:justify-center hover:bg-surface-2"
     >
       <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warning" />
-      <span className="min-w-0">
+      <span className="min-w-0 group-data-[collapsed=true]:sr-only">
         LAN mode on ({where})
         <span className="sr-only">
           : devices on this network can reach TTSNative and ask to pair

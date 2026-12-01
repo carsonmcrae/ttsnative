@@ -14,6 +14,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from ltts.discovery.index import SEGMENT_INDEX
+
 MIGRATIONS: tuple[str, ...] = (
     # 1: initial schema
     """
@@ -336,6 +338,21 @@ MIGRATIONS: tuple[str, ...] = (
         PRIMARY KEY (document_id, section_idx)
     );
     """,
+    # 18: Optional measured word intervals accompanying the cached WAV file.
+    "ALTER TABLE audio_cache ADD COLUMN word_timing TEXT;",
+    # 19: Explicit aliases for a document's cast. Old cast presets retain their voice maps.
+    """
+    CREATE TABLE IF NOT EXISTS character_aliases (
+        document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+        alias_key TEXT NOT NULL,
+        alias TEXT NOT NULL,
+        name TEXT NOT NULL,
+        PRIMARY KEY (document_id, alias_key)
+    );
+    ALTER TABLE cast_presets ADD COLUMN aliases_json TEXT NOT NULL DEFAULT '{}';
+    """,
+    # 20: local full-text search for existing and newly imported document passages.
+    SEGMENT_INDEX,
 )
 
 

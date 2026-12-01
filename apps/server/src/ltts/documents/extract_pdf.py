@@ -8,9 +8,9 @@ foot of pages (``page_notes.py``, one block per note) apart as blocks of their o
 kept to be skipped when reading and never joined into the text; rebuilds paragraphs across line and page
 breaks (de-hyphenating); groups paragraphs into chapters from the PDF outline, starting each chapter at
 its heading line when the heading is found on the outline's page (outlines only point at pages, and
-chapters often start partway down one), or into "Page N" sections when there is none; detects
-scanned/image-only PDFs and reports them instead of pretending they were read. Encrypted PDFs are rejected.
-Does NOT belong: OCR (not supported) or generic text clean-up (``normalize.py``).
+chapters often start partway down one), or into "Page N" sections when there is none; uses local OCR
+when available for scanned pages and reports anything unreadable. Encrypted PDFs are rejected.
+Does NOT belong: Rendering scans and running Tesseract (``pdf_ocr.py``) or generic text clean-up.
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ import pypdfium2.raw as pdfium_c
 from ltts.documents.cleanup import find_furniture, is_top
 from ltts.documents.normalize import clean_inline
 from ltts.documents.page_notes import LineBox, find_notes, note_label
+from ltts.documents.pdf_ocr import MAX_OCR_PAGES, find_tesseract, read_scanned_pages
 from ltts.documents.structures import Block, ExtractedSection, Extraction, ExtractionLimits, Furniture
 from ltts.errors import DocumentExtractionError
 
@@ -300,13 +301,13 @@ def _line_boxes(textpage: pdfium.PdfTextPage, text: str) -> list[LineBox | None]
 
 
 def _read_pages(
-    pdf: pdfium.PdfDocument, limits: ExtractionLimits
+    pdf: pdfium.PdfDocument, limits: ExtractionLimits, indices: range
 ) -> tuple[list[list[str]], list[list[LineBox | None]]]:
     """Each page's lines of text, and the box of each line."""
     pages: list[list[str]] = []
     boxes: list[list[LineBox | None]] = []
     total = 0
-    for index in range(len(pdf)):
+    for index in indices:
         page = pdf[index]
         try:
             textpage = page.get_textpage()
@@ -326,6 +327,98 @@ def _read_pages(
     return pages, boxes
 
 
+def _replace_scanned_pages(
+    recovered: dict[int, list[str]],
+    pages: list[list[str]],
+    boxes: list[list[LineBox | None]],
+    indices: range,
+) -> int:
+    kept = 0
+    for number, lines in recovered.items():
+        index = number - indices.start
+        if sum(map(len, lines)) > sum(map(len, pages[index])):
+            pages[index] = lines
+            # The OCR text has no geometry for identifying notes or resetting line heights.
+            boxes[index] = [None] * len(lines)
+            kept += 1
+    return kept
+
+
+def _scan_warnings(kept: int, scanned: int, total: int, preview: bool) -> list[str]:
+    warnings = []
+    if kept:
+        warnings.append(f"Used text recognition on {kept} of {scanned} scanned pages. Check the text for mistakes.")
+    skipped = scanned - kept
+    if skipped:
+        warnings.append(
+            f"{skipped} of {total} selected pages had little or no readable text."
+            if preview
+            else f"{skipped} of {total} pages had no readable text (likely scanned images) and were skipped."
+        )
+    return warnings
+
+
+def _recover_scans(
+    pdf: pdfium.PdfDocument,
+    pages: list[list[str]],
+    boxes: list[list[LineBox | None]],
+    limits: ExtractionLimits,
+    indices: range,
+) -> list[str]:
+    scanned = [index for index, lines in enumerate(pages) if sum(map(len, lines)) < MIN_PAGE_CHARS]
+    if not scanned:
+        return []
+    requires_recognition = len(scanned) == len(pages) and (limits.pdf_preview is None or not any(pages))
+    executable = find_tesseract()
+    recovered: dict[int, list[str]] = {}
+    warnings: list[str] = []
+    failures: dict[int, DocumentExtractionError] = {}
+    if executable is not None:
+        try:
+            recovered = read_scanned_pages(
+                executable,
+                pdf,
+                [indices[index] for index in scanned],
+                text_limit=limits.max_text_chars,
+                deadline=limits.command_deadline,
+                failures=failures,
+            )
+        except DocumentExtractionError as exc:
+            if requires_recognition:
+                raise
+            warnings.append(exc.message)
+    kept = _replace_scanned_pages(recovered, pages, boxes, indices)
+    if requires_recognition and not kept and failures:
+        failure = next(iter(failures.values()))
+        raise DocumentExtractionError(
+            failure.message, code=failure.code, details=failure.details, headers=failure.headers
+        ) from failure
+    warnings.extend(f"{error.message} Page {index + 1}." for index, error in failures.items())
+    if requires_recognition and not kept:
+        message = (
+            "This PDF has no text layer. Install Tesseract OCR on the computer running TTSNative and restart the app, "
+            "or upload a text copy."
+            if executable is None
+            else "This PDF has no text layer, and text recognition found no readable text. Try a clearer scan."
+        )
+        raise DocumentExtractionError(message, code="scanned_pdf")
+    return warnings + _scan_warnings(kept, len(scanned), len(pages), limits.pdf_preview is not None)
+
+
+def _selected_pages(page_count: int, preview: tuple[int, int | None] | None) -> range:
+    if preview is None:
+        return range(page_count)
+    first, last = preview
+    last = min(page_count, first + MAX_OCR_PAGES - 1) if last is None else last
+    if not 1 <= first <= last <= page_count:
+        raise DocumentExtractionError(f"Choose a page range between 1 and {page_count}.", code="pdf_preview_range")
+    if last - first >= MAX_OCR_PAGES:
+        raise DocumentExtractionError(
+            f"Choose at most {MAX_OCR_PAGES} pages to preview at a time.", code="ocr_page_limit"
+        )
+    return range(first - 1, last)
+
+
 def extract_pdf_file(path: Path, title: str | None, limits: ExtractionLimits) -> Extraction:
     pdf = _open(path)
     try:
@@ -336,22 +429,25 @@ def extract_pdf_file(path: Path, title: str | None, limits: ExtractionLimits) ->
             raise DocumentExtractionError(
                 f"This PDF has {page_count} pages; the limit is {limits.max_pdf_pages}.", code="page_limit"
             )
-        pages, boxes = _read_pages(pdf, limits)
-        starts = _outline_starts(pdf, page_count)
+        selected = _selected_pages(page_count, limits.pdf_preview)
+        pages, boxes = _read_pages(pdf, limits, selected)
+        warnings = _recover_scans(pdf, pages, boxes, limits, selected)
         meta_title = (pdf.get_metadata_value("Title") or "").strip()
+        usable_title = meta_title if meta_title and not meta_title.lower().startswith("microsoft") else None
+        if limits.pdf_preview is not None:
+            sections = [
+                ExtractedSection(
+                    f"Page {index + 1}",
+                    [Block("paragraph", "\n\n".join(para.text for para in _paragraphs([lines], set(), {})))],
+                    index + 1,
+                )
+                for index, lines in zip(selected, pages, strict=True)
+            ]
+            return Extraction(title=usable_title or title, sections=sections, page_count=page_count, warnings=warnings)
+        starts = _outline_starts(pdf, page_count)
     finally:
         pdf.close()
 
-    blank = sum(1 for lines in pages if sum(map(len, lines)) < MIN_PAGE_CHARS)
-    if blank == page_count:
-        raise DocumentExtractionError(
-            "This PDF has no text layer — it looks like scanned images. OCR isn't supported yet, so it can't "
-            "be read aloud.",
-            code="scanned_pdf",
-        )
-    warnings = []
-    if blank:
-        warnings.append(f"{blank} of {page_count} pages had no readable text (likely scanned images) and were skipped.")
     found = find_furniture(pages, [title for _, title in starts])
     found = [{**page, **notes} for page, notes in zip(found, find_notes(pages, boxes, found), strict=True)]
     lines = _without_furniture(pages, found)
@@ -359,5 +455,4 @@ def extract_pdf_file(path: Path, title: str | None, limits: ExtractionLimits) ->
     paragraphs = _paragraphs(lines, {chapter.position for chapter in chapters}, headings)
     in_order = sorted([*paragraphs, *_furniture(pages, found, lines)], key=lambda p: (p.position, p.rank))
     sections = _group(in_order, chapters)
-    usable_title = meta_title if meta_title and not meta_title.lower().startswith("microsoft") else None
     return Extraction(title=usable_title or title, sections=sections, page_count=page_count, warnings=warnings)

@@ -9,10 +9,12 @@
  */
 import { readFileSync, readdirSync, lstatSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { isBuiltin } from 'node:module';
 import { crc32 } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
+import { compareCodeUnits } from '../lib/code-unit-order.mjs';
 import { repoRoot } from '../lib/paths.mjs';
 
 export const FILES = [
@@ -22,6 +24,9 @@ export const FILES = [
   'references/commands.md',
   'scripts/ttsnative.mjs',
   'scripts/launch.mjs',
+  'scripts/ttsnative-cli.mjs',
+  'scripts/operations.mjs',
+  'scripts/ttsnative-mcp.mjs',
 ];
 export const SKILL = path.join(repoRoot, 'integrations', 'agent-skills', 'ttsnative-reader');
 const utf8 = new TextDecoder('utf-8', { fatal: true });
@@ -33,7 +38,7 @@ function requireThat(condition, reason) {
 /** Parse only the skill's deliberately small YAML string/mapping subset, failing on other syntax.
  * @param {string} markdown @param {string} directory */
 export function metadata(markdown, directory) {
-  const lines = markdown.replace(/\r\n/g, '\n').split('\n');
+  const lines = markdown.replaceAll('\r\n', '\n').split('\n');
   requireThat(lines[0] === '---', 'SKILL.md needs YAML frontmatter');
   const end = lines.indexOf('---', 1);
   requireThat(end > 1, 'Unclosed frontmatter');
@@ -48,14 +53,15 @@ export function metadata(markdown, directory) {
       inMetadata = true;
       continue;
     }
-    const match = /^( {2})?([a-z][a-z0-9_-]*):\s+(.+)$/.exec(line);
+    const match = /^( {2})?([a-z][a-z0-9_-]*):\s+/.exec(line);
     requireThat(match && (!match[1] || inMetadata), 'Use simple YAML string fields');
+    const raw = line.slice(match[0].length);
+    requireThat(raw && !/[\r\u2028\u2029]/.test(raw), 'Use simple YAML string fields');
     const nested = !!match[1],
       key = `${nested ? 'metadata.' : ''}${match[2]}`;
     requireThat(!keys.has(key), 'Duplicate frontmatter key');
     keys.add(key);
     if (!nested) inMetadata = false;
-    const raw = match[3] || '';
     const value = scalar(raw);
     if (!nested) {
       requireThat(
@@ -113,9 +119,9 @@ function paths(root, prefix = '') {
 }
 /** @param {string} root */
 export function readSkill(root) {
-  const names = paths(root).sort();
+  const names = paths(root).sort(compareCodeUnits);
   requireThat(
-    JSON.stringify(names) === JSON.stringify([...FILES].sort()),
+    JSON.stringify(names) === JSON.stringify(FILES.toSorted(compareCodeUnits)),
     'Skill contents differ from the explicit allowlist',
   );
   const files = names.map((name) => ({
@@ -127,10 +133,16 @@ export function readSkill(root) {
     requireThat(!text.includes('\0'), 'Only UTF-8 text belongs in the skill');
     if (file.name.endsWith('.mjs')) {
       requireThat(file.data.length < 20_000, 'Every standalone script must be below 20 KB');
-      requireThat(
-        !/\bfrom\s*['"](?!node:)|\bimport\s*\(\s*['"](?!node:)/.test(text),
-        'Scripts may import only Node standard libraries',
-      );
+      for (const [, name] of text.matchAll(
+        /\b(?:from\s*|import\s*(?:\(\s*)?)['"]([^'"\r\n]+)['"]/g,
+      )) {
+        requireThat(
+          name &&
+            ((name.startsWith('node:') && isBuiltin(name)) ||
+              (/^\.\/[a-z][a-z-]*\.mjs$/.test(name) && FILES.includes('scripts/' + name.slice(2)))),
+          'Scripts may import only Node standard libraries and packaged sibling modules',
+        );
+      }
     }
   }
   const info = metadata(

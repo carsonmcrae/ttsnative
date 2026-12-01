@@ -99,7 +99,15 @@ def pair_device(body: PairRequest, request: Request, response: Response, service
     device, token = services.lan.pair(
         body.code, plain_text(body.name) or "Phone or tablet", address, request.cookies.get(COOKIE)
     )
-    response.set_cookie(COOKIE, token, max_age=COOKIE_MAX_AGE_S, path="/", httponly=True, samesite="strict")
+    response.set_cookie(
+        COOKIE,
+        token,
+        max_age=COOKIE_MAX_AGE_S,
+        path="/",
+        httponly=True,
+        samesite="strict",
+        secure=request.url.scheme == "https",
+    )
     return device
 
 

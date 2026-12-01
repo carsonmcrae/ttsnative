@@ -24,11 +24,23 @@ from collections.abc import Awaitable, Callable, Iterable, MutableMapping
 from typing import Any
 from urllib.parse import parse_qs
 
+from starlette.responses import RedirectResponse
+
+from ltts.agent.operation_map import UPLOAD_SOURCES
 from ltts.common import MAX_RECORDING_IMPORT_BYTES, MAX_VOICE_PACKAGE_BYTES
 from ltts.config import LOOPBACK_HOSTS, Settings
 from ltts.errors import BODY_TOO_LARGE
 from ltts.lan.devices import Recognised
-from ltts.lan.policy import LOCAL_ONLY, brief, costly, open_to_unpaired, refused_remotely
+from ltts.lan.policy import (
+    LOCAL_ONLY,
+    PAIR_PATH,
+    SHARE_PATH,
+    brief,
+    costly,
+    lan_administration,
+    open_to_unpaired,
+    refused_remotely,
+)
 from ltts.lan.service import COOKIE, LanService
 from ltts.speech_api.guard import is_local
 
@@ -41,6 +53,7 @@ Problem = tuple[int, str, str]
 
 CLIENT_HEADER = b"x-ltts-client"
 API_PREFIX = "/api/"  # the app's own API, which only its pages call
+DICTIONARY_PATH = "/api/pronunciation-dictionary"
 SPEECH_API_PREFIX = "/v1/"  # speech_api/router.py: its own bearer token and network permission
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 UNPAIRED_MAX_BODY = 4096  # a pairing request is a few dozen bytes
@@ -142,6 +155,23 @@ def _cookie(headers: dict[bytes, bytes], wanted: str) -> str:
     return ""
 
 
+def _sharing(scope: Scope) -> bool:
+    return (scope["method"], scope["path"]) == ("POST", SHARE_PATH)
+
+
+def _trusted_share(scope: Scope, headers: dict[bytes, bytes]) -> bool:
+    # Browse or app-share navigations can have no Origin under Referrer-Policy: no-referrer.
+    # Validate the browser-generated network metadata before accepting that opaque origin.
+    origin = headers.get(b"origin")
+    expected = scope["scheme"].encode() + b"://" + headers[b"host"]
+    return (
+        headers.get(b"sec-fetch-site") in (b"none", b"same-origin")
+        and headers.get(b"sec-fetch-mode") == b"navigate"
+        and headers.get(b"sec-fetch-dest") == b"document"
+        and origin in (None, b"null", expected)
+    )
+
+
 class SecurityMiddleware:
     def __init__(self, app: ASGIApp, settings: Settings, lan: LanService | None = None):
         self.app = app
@@ -163,20 +193,29 @@ class SecurityMiddleware:
         headers = {k.lower(): v for k, v in scope.get("headers", [])}
         problem = self._check(scope, headers)
         if problem:
-            await _reject(send, *problem)
+            if problem[0] == 401 and _sharing(scope):
+                redirect = RedirectResponse(f"{SHARE_PATH}?reason=pair", status_code=303)
+                await redirect(scope, receive, _with_headers(send, SHARE_PATH))
+            else:
+                await _reject(send, *problem)
             return
         state = scope.setdefault("state", {})
         max_body = self._body_cap(scope["path"])
-        if "lan_device" in state and state["lan_device"] is None:  # on the LAN listener, not paired
+        unpaired = "lan_device" in state and state["lan_device"] is None
+        if unpaired or scope["path"].removesuffix("/") == PAIR_PATH:
             max_body = UNPAIRED_MAX_BODY
             if _content_length(headers) > max_body:
-                await _reject(send, 413, "payload_too_large", "Pair this device first.")
+                await _reject(send, 413, "payload_too_large", "Pairing requests may be at most 4 KB.")
                 return
         wrapped = _with_headers(send, scope["path"], self._login_cookie(scope))
         await self.app(scope, _limited(receive, max_body, state), wrapped)
 
     def _body_cap(self, path: str) -> int:
         """The general upload limit, or a route's own larger one, with room for headers and framing."""
+        agent_prefix = "/api/agent/v1/actions/"
+        if path.startswith(agent_prefix):
+            action = path.removeprefix(agent_prefix).split("/", 1)[0]
+            path = UPLOAD_SOURCES.get(action, path)
         caps = [cap for prefix, cap in ROUTE_BODY_CAPS if path.startswith(prefix)]
         return max([self.settings.max_upload_bytes, *caps]) + 64 * 1024
 
@@ -207,6 +246,8 @@ class SecurityMiddleware:
             return 421, "invalid_host", "Unexpected Host header."
         if headers.get(b"sec-fetch-site") == b"cross-site":
             return 403, "cross_site_blocked", "Cross-site requests are not allowed."
+        if _sharing(scope) and not _trusted_share(scope, headers):
+            return 403, "origin_mismatch", "Share files from the TTSNative app."
         if (
             scope["path"].startswith(API_PREFIX)
             and scope["method"] not in SAFE_METHODS
@@ -221,18 +262,30 @@ class SecurityMiddleware:
         client = scope.get("client")
         address = client[0] if client else None
         local = _is_loopback(address) or (address == TEST_CLIENT and self.settings.env == "test")
-        if not local and not self.settings.allow_network and not path.startswith(SPEECH_API_PREFIX):
-            # Other devices come in through the LAN listener (``/v1`` applies its own network permission).
-            return 403, "not_local", "Only this computer may use its own address; a phone or tablet uses LAN mode."
-        if local and host not in self.own_names:
+        if not local:
+            return self._check_network(scope, headers)
+        if host not in self.own_names:
             return 403, "proxy_not_supported", OWN_NAME
-        if self.settings.allow_network and not local:
-            return None if path.startswith(SPEECH_API_PREFIX) else self._check_token(headers, scope)
-        if scope["method"] in SAFE_METHODS or path.startswith(SPEECH_API_PREFIX):
+        if scope["method"] in SAFE_METHODS or _sharing(scope) or path.startswith(SPEECH_API_PREFIX):
             return None  # the speech API refuses every browser page itself
         if not self._own_origin(headers.get(b"origin")):
             return 403, "origin_mismatch", "Changes must come from this app's own page."
         return None
+
+    def _check_network(self, scope: Scope, headers: dict[bytes, bytes]) -> Problem | None:
+        """A remote peer on the main listener only gets the separate speech or legacy API."""
+        path: str = scope["path"]
+        if path.startswith(SPEECH_API_PREFIX):
+            return None  # the speech API applies its own network permission
+        if not self.settings.allow_network:
+            return 403, "not_local", "Only this computer may use its own address; a phone or tablet uses LAN mode."
+        if (
+            path == DICTIONARY_PATH
+            or path.startswith(DICTIONARY_PATH + "/")
+            or lan_administration(scope["method"], path)
+        ):
+            return 403, "not_allowed_remotely", LOCAL_ONLY
+        return self._check_token(headers, scope)
 
     def _own_origin(self, origin: bytes | None) -> bool:
         """No Origin (a program on this computer), or a page on one of this computer's own names."""
@@ -250,7 +303,11 @@ class SecurityMiddleware:
         if path.startswith(API_PREFIX) and headers.get(b"sec-fetch-site") == b"same-site":
             # another port on the same address: its requests would carry the device cookie too
             return 403, "cross_site_blocked", "Requests must come from this app's own page."
-        if method not in SAFE_METHODS and headers.get(b"origin", b"").decode("latin-1") != self.lan.origin():
+        if (
+            method not in SAFE_METHODS
+            and not _sharing(scope)
+            and headers.get(b"origin", b"").decode("latin-1") != self.lan.origin()
+        ):
             return 403, "origin_mismatch", "Changes must come from this app's own page."
         client = scope.get("client")
         seen = self.lan.recognise(_cookie(headers, COOKIE), client[0] if client else "")

@@ -43,11 +43,10 @@ export function WhatLanModeShares() {
       </p>
       <ul className={`flex flex-col gap-1.5 ${NOTE}`}>
         <li>
-          Traffic is plain HTTP on your network, not encrypted, so it isn&apos;t secure against
-          other devices on that network: anyone on the same Wi-Fi could read the documents and audio
-          a device opens, and copy its cookie. A copied cookie only works from that device&apos;s
-          own address, and pairings end after 30 days. Only use LAN mode on networks you trust, such
-          as your home Wi-Fi, never on public Wi-Fi.
+          By default, traffic is plain HTTP on your network, not encrypted. Other devices on that
+          network could read the documents and audio a device opens, and copy its cookie. A copied
+          cookie only works from that device&apos;s own address, and pairings end after 30 days. Use
+          LAN mode on a network you trust, such as your home Wi-Fi.
         </li>
         <li>
           Nothing is opened on your router (no port forwarding or UPnP), so only devices on your own
@@ -78,8 +77,10 @@ export function OpenToTheNetwork({
   return (
     <Banner tone="warning" title="Open to devices on your network">
       Any device on {where ? `this computer’s ${where} network` : 'this network'} can open {url} and
-      ask to pair. Only paired devices can use your library, but what they open isn&apos;t encrypted
-      on the way, so other devices on the network could read it.
+      ask to pair. Only paired devices can use your library.
+      {url.startsWith('https://')
+        ? ' This connection uses HTTPS. Compatible Android browsers can install TTSNative and receive files through Share.'
+        : ' Plain HTTP leaves traffic unencrypted, so other devices on the network could read it.'}
       {category ? ` ${CATEGORY[category]}` : ''}
     </Banner>
   );
@@ -344,7 +345,7 @@ const ICON = { size: 14, className: 'mt-0.5 shrink-0', 'aria-hidden': true } as 
 export function HttpLimits() {
   return (
     <div className={`flex flex-col gap-2 ${NOTE}`}>
-      <h3 className="text-sm font-medium text-text">What works over LAN mode (plain HTTP)</h3>
+      <h3 className="text-sm font-medium text-text">What works over LAN mode</h3>
       <p className="flex gap-2">
         <BookOpenCheck {...ICON} />
         Works: reading and listening, bookmarks, reading settings and pronunciations, adding
@@ -357,9 +358,8 @@ export function HttpLimits() {
       </p>
       <p className="flex gap-2">
         <Lock {...ICON} />
-        Needs HTTPS: installing TTSNative as an app, and its screens opening while the computer
-        can&apos;t be reached. Browsers only allow those on a secure page, and LAN mode uses plain
-        HTTP.
+        Needs HTTPS: installing TTSNative as an app, sharing a file to it on compatible Android
+        browsers, and its screens opening while the computer can&apos;t be reached.
       </p>
       <p className="flex gap-2">
         <ShieldAlert {...ICON} />

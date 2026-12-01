@@ -92,8 +92,7 @@ def tables(path: Path) -> set[str]:
         return {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
 
 
-def test_the_migration_is_the_last_entry_and_the_only_one_with_its_tables() -> None:
-    assert SOUND_EFFECTS == CURRENT, "the sound-effects migration must stay after every released one"
+def test_the_migration_is_the_only_one_that_creates_its_tables() -> None:
     earlier = "\n".join(MIGRATIONS[: SOUND_EFFECTS - 1])
     assert "sound_effects" not in earlier and "sound_analyses" not in earlier
     script = MIGRATIONS[SOUND_EFFECTS - 1]

@@ -116,7 +116,7 @@ class JobContext:
 JobFn = Callable[[JobContext], dict[str, Any] | None]
 
 
-def _row_to_job(row: Any) -> JobOut:
+def job_from_row(row: Any) -> JobOut:
     return JobOut(
         id=row["id"],
         kind=row["kind"],
@@ -359,7 +359,7 @@ class JobManager:
             row = conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
         if row is None:
             raise NotFoundError("That job does not exist.", code="job_not_found")
-        return _row_to_job(row)
+        return job_from_row(row)
 
     def list_recent(self, *, kind: str | None = None, limit: int = 50) -> list[JobOut]:
         with self._db.connect() as conn:
@@ -369,7 +369,7 @@ class JobManager:
                 ).fetchall()
             else:
                 rows = conn.execute("SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
-        return [_row_to_job(row) for row in rows]
+        return [job_from_row(row) for row in rows]
 
     def list_active(self, kind: str) -> list[JobOut]:
         """Every queued or running job of ``kind``, oldest first (however long ago it was created)."""
@@ -377,7 +377,7 @@ class JobManager:
             rows = conn.execute(
                 "SELECT * FROM jobs WHERE kind = ? AND status IN (?, ?) ORDER BY created_at", (kind, *ACTIVE)
             ).fetchall()
-        return [_row_to_job(row) for row in rows]
+        return [job_from_row(row) for row in rows]
 
     def _stop(self, job_id: str, *, pause: bool) -> JobOut:
         with self._lock:

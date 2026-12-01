@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Local TTSNative client for Node 22.
- * Scope: Authenticated discovery, reading and verified exports.
+ * Purpose: Local reader client.
+ * Scope: Local discovery, reading and exports.
  * Does NOT belong: Installation or synthesis.
  */
 import { promises as fs, createWriteStream } from 'node:fs';
@@ -164,7 +164,7 @@ export async function request(d, route, method = 'GET', body) {
   fail(code, unsupported ? 'unsupported' : action ? ACTION : 'error');
 }
 /** @template T @param {import('node:http').IncomingMessage} res @param {number} [limit] @returns {Promise<T>} */
-async function readJson(res, limit = 2_000_000) {
+export async function readJson(res, limit = 2_000_000) {
   const parts = [];
   let size = 0;
   for await (const chunk of res) {
@@ -224,7 +224,7 @@ export function launch(file, args) {
   }).catch(() => false);
 }
 /** @param {Args} a */
-async function connect(a) {
+export async function connect(a) {
   const root = localPath(a.values['discovery-dir'] || discoveryRoot());
   const selected = a.values['source-root'];
   const source = selected ? await fs.realpath(localPath(selected)) : undefined;
@@ -277,8 +277,8 @@ async function voice(d, wanted) {
   if (!selected.available) fail('voice_unavailable', ACTION);
   return selected.id;
 }
-/** @param {D} d @param {string} ticket @param {H} hooks */
-async function reader(d, ticket, hooks) {
+/** @param {D} d @param {string} ticket @param {Pick<H,'launch'>} hooks */
+export async function reader(d, ticket, hooks) {
   if (!/^[0-9a-f]{64}$/.test(ticket)) fail(BAD);
   if (
     d.kind === 'desktop' &&

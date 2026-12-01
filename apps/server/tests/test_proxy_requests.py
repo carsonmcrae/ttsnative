@@ -197,6 +197,11 @@ def test_network_mode_never_takes_a_proxy_for_this_computer(settings: Settings, 
     remote = at(app, "mybox.local:8765", "192.168.1.50")
     assert remote.get("/api/health").status_code == 401
     assert remote.get("/api/health", headers=bearer).status_code == 200
+    assert code(remote.get("/api/lan", headers=bearer)) == (403, "not_allowed_remotely")
+    assert code(remote.post("/api/lan/pairing", headers={**bearer, "X-LTTS-Client": "web"})) == (
+        403,
+        "not_allowed_remotely",
+    )
     assert code(remote.get("/api/health", headers={"X-Forwarded-For": "127.0.0.1"})) == (403, "proxy_not_supported")
     # The proxy's connection comes from 127.0.0.1: under another name it isn't this computer, token or not.
     assert code(at(app, "mybox.local:8765").get("/api/health", headers=bearer)) == (403, "proxy_not_supported")

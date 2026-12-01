@@ -19,6 +19,8 @@ from ltts.agent.schemas import (
     Acknowledge,
     AgentExportRequest,
     ClaimRequest,
+    NavigationRequest,
+    NavigationTarget,
     ReadClaim,
     ReadCreated,
     ReadProgress,
@@ -84,6 +86,15 @@ def status(agent: Native, services: ServicesDep) -> dict[str, Any]:
         "ffmpegAvailable": find_ffmpeg() is not None,
         "engines": services.engines.infos(),
     }
+
+
+@router.post("/navigation")
+def navigation(body: NavigationRequest) -> NavigationTarget:
+    """Open a named TTSNative section or settings pane in the local app browser."""
+    section = body.section
+    if section.startswith("settings-"):
+        return NavigationTarget(path=f"/settings#{section.removeprefix('settings-')}")
+    return NavigationTarget(path=f"/{section}")
 
 
 @router.post("/documents/upload", status_code=201)

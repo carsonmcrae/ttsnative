@@ -158,7 +158,9 @@ function main() {
   step(`Building TTSNative ${version} for Windows${kind}…`);
   node([npmCli, 'run', 'build', '--workspace', '@ltts/web'], { env });
   node([path.join(repoRoot, 'scripts', 'desktop', 'build-runtime.mjs')], { env });
-  node([path.join(repoRoot, 'scripts', 'desktop', 'notices.mjs'), version], { env });
+  const noticeArgs = [path.join(repoRoot, 'scripts', 'desktop', 'notices.mjs'), version];
+  if (store) noticeArgs.push('--store');
+  node(noticeArgs, { env });
   if (store) {
     storeBuild(version, env);
     return;

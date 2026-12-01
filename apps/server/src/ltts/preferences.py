@@ -3,23 +3,42 @@
 """Purpose: User preferences shared by every browser that opens this local app.
 
 Scope: A typed preferences document (default voice, playback rate, pace, export format, read-along
-behaviour) persisted as one JSON row, with GET/PUT endpoints. Unknown keys are rejected.
+behaviour) and literal dialogue tags, including atomic changes to individual tags. Unknown keys are
+rejected.
 Does NOT belong: Per-device UI state such as theme (kept in the browser).
 """
 
 from __future__ import annotations
 
 import json
-from typing import Literal
+import re
+import sqlite3
+import threading
+from typing import Annotated, Literal
 
-from fastapi import APIRouter
-from pydantic import ConfigDict, Field
+from fastapi import APIRouter, Body
+from pydantic import AfterValidator, ConfigDict, Field, field_validator
 
 from ltts.common import ApiModel
 from ltts.container import ServicesDep
 from ltts.db import Database
+from ltts.errors import ConflictError
 
 _KEY = "user"
+_DIALOGUE = "dialogue"
+_WORD = r"[a-z]+(?:[-'][a-z]+)*"
+_TAG = re.compile(rf"{_WORD}(?: {_WORD}){{0,2}}")
+_TAG_LIMIT = 64
+
+
+def _normalize_tag(tag: str) -> str:
+    words = " ".join(tag.casefold().split())
+    if len(words) > 40 or not _TAG.fullmatch(words):
+        raise ValueError("Use one to three English words per dialogue tag, at most 40 characters.")
+    return words
+
+
+DialogueTag = Annotated[str, AfterValidator(_normalize_tag)]
 
 
 class Preferences(ApiModel):
@@ -33,26 +52,129 @@ class Preferences(ApiModel):
     skip_seconds: int = Field(default=15, ge=5, le=60)
 
 
+class ResetPreferences(ApiModel):
+    model_config = ConfigDict(extra="forbid")
+    scope: Literal["playback", "reading", "voice"]
+
+
+_RESET_FIELDS = {
+    "playback": ("playback_rate", "pace", "export_format", "skip_seconds"),
+    "reading": ("auto_scroll",),
+    "voice": ("default_voice_id",),
+}
+
+
+class DialogueTags(ApiModel):
+    """Extra literal words or short phrases that introduce quoted dialogue."""
+
+    model_config = ConfigDict(extra="forbid")
+    tags: list[DialogueTag] = Field(default_factory=list, max_length=_TAG_LIMIT)
+
+    @field_validator("tags")
+    @classmethod
+    def unique(cls, tags: list[str]) -> list[str]:
+        return sorted(set(tags))
+
+
+class _DialogueTagInput(ApiModel):
+    model_config = ConfigDict(extra="forbid")
+    tags: list[DialogueTag] = Field(min_length=1, max_length=_TAG_LIMIT)
+
+
+class AddDialogueTags(_DialogueTagInput):
+    action: Literal["add"]
+
+
+class ReplaceDialogueTag(_DialogueTagInput):
+    action: Literal["replace"]
+    tag: DialogueTag
+
+
+class RemoveDialogueTag(ApiModel):
+    model_config = ConfigDict(extra="forbid")
+    action: Literal["remove"]
+    tag: DialogueTag
+
+
+DialogueTagEdit = AddDialogueTags | ReplaceDialogueTag | RemoveDialogueTag
+
+
 class PreferenceStore:
     def __init__(self, db: Database):
         self._db = db
+        self._lock = threading.Lock()
+        self._dialogue = tuple(DialogueTags.model_validate(self._read(_DIALOGUE)).tags)
+
+    @staticmethod
+    def _read_value(conn: sqlite3.Connection, key: str) -> dict[str, object]:
+        row = conn.execute("SELECT value_json FROM preferences WHERE key = ?", (key,)).fetchone()
+        return dict(json.loads(row[0])) if row is not None else {}
+
+    @staticmethod
+    def _save_value(conn: sqlite3.Connection, key: str, value: ApiModel) -> None:
+        conn.execute(
+            "INSERT OR REPLACE INTO preferences (key, value_json) VALUES (?, ?)",
+            (key, value.model_dump_json(by_alias=False)),
+        )
+
+    def _read(self, key: str) -> dict[str, object]:
+        with self._db.connect() as conn:
+            return self._read_value(conn, key)
 
     def get(self) -> Preferences:
-        with self._db.connect() as conn:
-            row = conn.execute("SELECT value_json FROM preferences WHERE key = ?", (_KEY,)).fetchone()
-        if row is None:
-            return Preferences()
-        stored = json.loads(row[0])
+        return self._decode(self._read(_KEY))
+
+    @staticmethod
+    def _decode(stored: dict[str, object]) -> Preferences:
         known = {name: stored[name] for name in Preferences.model_fields if name in stored}
         return Preferences.model_validate(known)
 
-    def put(self, prefs: Preferences) -> Preferences:
+    def reset(self, body: ResetPreferences) -> Preferences:
         with self._db.connect() as conn:
-            conn.execute(
-                "INSERT OR REPLACE INTO preferences (key, value_json) VALUES (?, ?)",
-                (_KEY, json.dumps(prefs.model_dump(by_alias=False))),
-            )
+            # Read and update one snapshot even if another device is saving preferences.
+            conn.execute("BEGIN IMMEDIATE")
+            current = self._decode(self._read_value(conn, _KEY))
+            defaults = Preferences().model_dump(by_alias=False)
+            updated = current.model_copy(update={key: defaults[key] for key in _RESET_FIELDS[body.scope]})
+            self._save_value(conn, _KEY, updated)
+        return updated
+
+    def _save(self, key: str, value: ApiModel) -> None:
+        with self._db.connect() as conn:
+            self._save_value(conn, key, value)
+
+    def put(self, prefs: Preferences) -> Preferences:
+        self._save(_KEY, prefs)
         return prefs
+
+    def dialogue_words(self) -> tuple[str, ...]:
+        with self._lock:
+            return self._dialogue
+
+    def set_dialogue(self, body: DialogueTags) -> DialogueTags:
+        with self._lock:
+            return self._write_dialogue(body)
+
+    def edit_dialogue(self, edit: DialogueTagEdit) -> DialogueTags:
+        """Merge a change into the latest list, while holding the same lock as the PUT."""
+        with self._lock:
+            tags = set(self._dialogue)
+            if edit.action != "add":
+                if edit.tag not in tags:
+                    raise ConflictError("This dialogue tag was changed or removed.", code="dialogue_tag_missing")
+                tags.remove(edit.tag)
+            if edit.action != "remove":
+                tags.update(edit.tags)
+            if len(tags) > _TAG_LIMIT:
+                raise ConflictError(
+                    f"Save at most {_TAG_LIMIT} dialogue tags. Remove a tag first.", code="dialogue_tag_limit"
+                )
+            return self._write_dialogue(DialogueTags(tags=list(tags)))
+
+    def _write_dialogue(self, body: DialogueTags) -> DialogueTags:
+        self._save(_DIALOGUE, body)
+        self._dialogue = tuple(body.tags)
+        return body
 
 
 router = APIRouter(prefix="/api/preferences", tags=["preferences"])
@@ -66,3 +188,25 @@ def get_preferences(services: ServicesDep) -> Preferences:
 @router.put("")
 def put_preferences(body: Preferences, services: ServicesDep) -> Preferences:
     return services.preferences.put(body)
+
+
+@router.post("/reset")
+def reset_preferences(body: ResetPreferences, services: ServicesDep) -> Preferences:
+    return services.preferences.reset(body)
+
+
+@router.get("/dialogue")
+def get_dialogue_tags(services: ServicesDep) -> DialogueTags:
+    return DialogueTags(tags=list(services.preferences.dialogue_words()))
+
+
+@router.put("/dialogue")
+def put_dialogue_tags(body: DialogueTags, services: ServicesDep) -> DialogueTags:
+    return services.preferences.set_dialogue(body)
+
+
+@router.patch("/dialogue")
+def patch_dialogue_tags(
+    body: Annotated[DialogueTagEdit, Body(discriminator="action")], services: ServicesDep
+) -> DialogueTags:
+    return services.preferences.edit_dialogue(body)

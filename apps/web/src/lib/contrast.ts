@@ -11,14 +11,15 @@
 import { useDeviceChoice } from './deviceChoice';
 
 export type ContrastChoice = 'system' | 'more';
+export const DEFAULT_CONTRAST: ContrastChoice = 'system';
 const STORAGE_KEY = 'ltts.contrast';
 const QUERY = '(prefers-contrast: more)';
 
 function readChoice(): ContrastChoice {
   try {
-    return globalThis.localStorage.getItem(STORAGE_KEY) === 'more' ? 'more' : 'system';
+    return globalThis.localStorage.getItem(STORAGE_KEY) === 'more' ? 'more' : DEFAULT_CONTRAST;
   } catch {
-    return 'system';
+    return DEFAULT_CONTRAST;
   }
 }
 

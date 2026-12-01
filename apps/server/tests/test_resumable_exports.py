@@ -59,6 +59,9 @@ def test_an_interrupted_export_resumes_after_a_restart(
     _, job_id = paused_export(client, services, monkeypatch, after=4)
     services.jobs.mark(job_id, JobStatus.INTERRUPTED, "Stopped when the app shut down.")  # as after a crash
     assert client.get("/api/exports").json()[0]["job"]["status"] == "interrupted"
+    listed = client.get("/api/exports/history", params={"q": "Trains interrupted"}).json()
+    assert listed["total"] == 1 and listed["items"][0]["job"]["id"] == job_id
+    assert listed["items"][0]["savedSentences"] == 4
     before = len(engines["kokoro"].calls)
     client.post(f"/api/exports/{job_id}/resume")
     assert wait_job(client, job_id)["status"] == "succeeded"
@@ -91,7 +94,9 @@ def test_a_failing_sentence_fails_the_export_and_a_retry_carries_on(
     started = client.post("/api/exports", json=request(doc_id)).json()
     failed = wait_job(client, started["id"])
     assert failed["status"] == "failed"
-    saved = client.get(f"/api/exports/{started['id']}").json()["savedSentences"]
+    listed = client.get("/api/exports/history", params={"q": "Trains failed"}).json()
+    assert listed["total"] == 1 and listed["items"][0]["job"]["id"] == started["id"]
+    saved = listed["items"][0]["savedSentences"]
     assert saved == 6  # everything before the failing sentence is kept (two headings, four sentences)
     client.post(f"/api/exports/{started['id']}/resume")
     assert wait_job(client, started["id"])["status"] == "succeeded"

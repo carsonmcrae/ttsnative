@@ -27,7 +27,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ltts.container import Services
-from ltts.documents.delivery import Sentence, analyse
+from ltts.documents.delivery import Sentence, analyse, characters
 from ltts.documents.extract_epub import extract_epub_file
 from ltts.documents.segmenter import segment_extraction
 from ltts.documents.structures import ExtractionLimits
@@ -71,8 +71,8 @@ def test_a_shipped_preset_points_at_real_sentences_and_real_speakers(work_id: st
         assert index is not None, anchor
         assert chapters[by_index[index].section_index] == anchor.chapter, anchor
         assert sentence_hash(by_index[index].text) == anchor.hash, anchor  # the hash matched, not only the quote
-    lines = analyse([Sentence(s.index, s.paragraph_index, s.kind, s.text) for s in segments])
-    found = {line.speaker for line in lines.values() if line.speaker}
+    lines = analyse([Sentence(s.index, s.paragraph_index, s.kind, s.text, s.section_index) for s in segments])
+    found = {name for name, _ in characters(lines)}
     spoken = {speaker.speaker for speaker in preset.speakers}
     for character in preset.characters:
         assert set(character.names) & found or character.id in spoken, character.name

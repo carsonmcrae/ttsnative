@@ -14,19 +14,21 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Response
+from fastapi import APIRouter, Path, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import PlainTextResponse
 
 from ltts.container import ServicesDep
+from ltts.documents.router import require_local_client
 from ltts.documents.schemas import DocumentDetail
-from ltts.library.catalog import WORK_ID_PATTERN, HiddenUpdate, WorkOut
+from ltts.library.catalog import WORK_ID_PATTERN, HiddenUpdate, IncludedBooksChoice, IncludedBooksStatus, WorkOut
 from ltts.library.preset_service import PresetApplyRequest, ReadingPresetOut
 
 router = APIRouter(prefix="/api/library/works", tags=["library"])
 presets_router = APIRouter(prefix="/api/documents", tags=["library"])
 WorkId = Annotated[str, Path(pattern=WORK_ID_PATTERN)]
 DocumentId = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")]
+_BOOKS_LOCAL_ONLY = "Manage Included books on the computer running TTSNative."
 
 
 @router.get("")
@@ -34,10 +36,35 @@ def list_works(services: ServicesDep) -> list[WorkOut]:
     return services.catalog.list_all()
 
 
+@router.get("/settings")
+def included_book_status(services: ServicesDep) -> IncludedBooksStatus:
+    return services.catalog.included_status()
+
+
+@router.put("/settings")
+def set_included_books(body: IncludedBooksChoice, request: Request, services: ServicesDep) -> IncludedBooksStatus:
+    require_local_client(request, _BOOKS_LOCAL_ONLY)
+    return services.catalog.set_enabled(body)
+
+
+@router.delete("/downloads")
+def remove_book_downloads(
+    request: Request,
+    services: ServicesDep,
+    work_id: Annotated[str | None, Query(alias="workId", pattern=WORK_ID_PATTERN)] = None,
+) -> IncludedBooksStatus:
+    require_local_client(request, _BOOKS_LOCAL_ONLY)
+    return services.catalog.remove_downloads(work_id)
+
+
 @router.post("/{work_id}/open", status_code=201)
-async def open_work(work_id: WorkId, services: ServicesDep) -> DocumentDetail:
+async def open_work(
+    work_id: WorkId,
+    services: ServicesDep,
+    refresh_download: Annotated[bool, Query(alias="refreshDownload")] = False,
+) -> DocumentDetail:
     """Add the book to the library (read through the ordinary document pipeline), or return it if it is there."""
-    return await run_in_threadpool(services.catalog.open, work_id)
+    return await run_in_threadpool(services.catalog.open, work_id, refresh_download=refresh_download)
 
 
 @router.get("/{work_id}/cover")

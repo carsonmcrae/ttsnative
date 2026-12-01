@@ -27,12 +27,14 @@ from ltts.config import Settings
 from ltts.container import build_services
 from ltts.db import MIGRATIONS, Database
 
-CURRENT = 17
+CURRENT = 20
 OWNED = {
     14: {"folders", "document_shelf", "document_genres", "document_tags", "collections", "collection_documents"},
     15: {"bundled_documents", "hidden_works"},
     16: {"document_presets"},
     17: {"sound_effects", "sound_analyses"},
+    19: {"character_aliases"},
+    20: {"discovery_segment_refs"},
 }
 ADDED = set().union(*OWNED.values())
 DOC = "d" * 32
@@ -114,7 +116,7 @@ def _rows(path: Path) -> dict[str, list[tuple[object, ...]]]:
         return rows
 
 
-@pytest.mark.parametrize("version", [1, 5, 13, 16])
+@pytest.mark.parametrize("version", [1, 5, 13, 16, 19])
 def test_a_database_people_already_have_upgrades_with_its_rows_intact(
     version: int, settings: Settings, engines: dict[str, FakeEngine]
 ) -> None:
@@ -132,7 +134,8 @@ def test_a_database_people_already_have_upgrades_with_its_rows_intact(
     for table, rows in before.items():
         # Every row is still there with every value it had; later migrations only append columns with defaults.
         assert [row[: len(rows[0])] if rows else row for row in after[table]] == rows, table
-    for table in ADDED:
+    assert [row[1:] for row in after["discovery_segment_refs"]] == [(DOC, 0), (DOC, 1)]
+    for table in ADDED - {"discovery_segment_refs"}:
         assert after[table] == []  # nothing is organised or bundled on a person's behalf
 
     # The app opens the upgraded database and shows the same document with default facets.
@@ -165,4 +168,5 @@ def test_a_fresh_database_is_at_the_current_version(tmp_path: Path) -> None:
         assert conn.execute("PRAGMA user_version").fetchone()[0] == CURRENT
         assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        assert "word_timing" in {row[1] for row in conn.execute("PRAGMA table_info(audio_cache)")}
     assert tables >= ADDED

@@ -59,3 +59,31 @@ class AgentExportRequest(ExportRequest):
     voice_id: Voice
     pace: Pace = 1.0
     format: Literal["mp3", "wav", "m4b"] = "mp3"
+
+
+class NavigationRequest(ApiModel):
+    section: Literal[
+        "library",
+        "explore",
+        "voices",
+        "studio",
+        "exports",
+        "help",
+        "settings",
+        "settings-appearance",
+        "settings-playback",
+        "settings-pronunciation",
+        "settings-dialogue",
+        "settings-engines",
+        "settings-storage",
+        "settings-included-books",
+        "settings-lan",
+        "settings-audiobookshelf",
+        "settings-speech-api",
+        "settings-privacy",
+        "settings-about",
+    ]
+
+
+class NavigationTarget(ApiModel):
+    path: str

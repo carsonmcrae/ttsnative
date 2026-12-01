@@ -42,14 +42,21 @@ export function renderConditions(html, decide) {
   const parents = [];
   let current = root;
   let cursor = 0;
-  const markers = / *<!-- if:([a-z0-9.-]+) -->|<!-- \/if:([a-z0-9.-]+) -->\n?/g;
+  const markers = /<!-- if:([a-z0-9.-]+) -->|<!-- \/if:([a-z0-9.-]+) -->\n?/g;
   for (const marker of html.matchAll(markers)) {
-    current.parts.push(html.slice(cursor, marker.index));
+    const end = marker.index + marker[0].length;
     if (marker[1]) {
+      // Opening markers include their indentation, but ordinary spaces elsewhere are untouched.
+      let start = marker.index;
+      while (start > cursor && html[start - 1] === ' ') start--;
+      current.parts.push(html.slice(cursor, start));
       parents.push(current);
-      current = { name: marker[1], opening: marker[0], parts: [] };
-    } else current = closeCondition(current, parents, marker[2] ?? '', marker[0], decide);
-    cursor = marker.index + marker[0].length;
+      current = { name: marker[1], opening: html.slice(start, end), parts: [] };
+    } else {
+      current.parts.push(html.slice(cursor, marker.index));
+      current = closeCondition(current, parents, marker[2] ?? '', marker[0], decide);
+    }
+    cursor = end;
   }
   if (parents.length) {
     throw new Error(`Website conditional is never closed: if:${current.name}`);

@@ -15,6 +15,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { compareCodeUnits } from '../lib/code-unit-order.mjs';
 import { hasDanglingCertificateTable } from '../lib/pe-certificates.mjs';
 import { PE_LENGTH, peFile } from '../lib/pe-fixture.mjs';
 import {
@@ -85,6 +86,13 @@ test('the manifest is a full-trust Windows 11 app that keeps its user folder out
   );
   assert.match(xml, /<rescap:Capability Name="runFullTrust" \/>/);
   assert.match(xml, /<rescap:Capability Name="unvirtualizedResources" \/>/);
+  assert.match(xml, /Category="windows.fileTypeAssociation"/);
+  assert.match(xml, /desktop4:SupportsMultipleInstances="true"/);
+  assert.match(
+    xml,
+    /uap3:FileTypeAssociation Name="ttsnativedocument" Parameters="&quot;%1&quot;"/,
+  );
+  assert.match(xml, /<uap:FileType>\.epub<\/uap:FileType>/);
   for (const logo of ['StoreLogo', 'Square150x150Logo', 'Square44x44Logo']) {
     assert.match(xml, new RegExp(`Assets\\\\${logo}\\.png`));
   }
@@ -121,7 +129,7 @@ test('a pointer to a removed signature is cleared in the package, and only there
     };
     for (const [name, data] of Object.entries(files)) writeFileSync(path.join(folder, name), data);
 
-    assert.deepEqual(clearDanglingSignatures(folder).sort(), [
+    assert.deepEqual(clearDanglingSignatures(folder).sort(compareCodeUnits), [
       'runtime/python/DLLs/_ssl.PYD',
       'runtime/python/DLLs/zlib1.dll',
     ]);

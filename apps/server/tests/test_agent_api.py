@@ -21,6 +21,7 @@ from starlette.requests import Request
 from conftest import FakeEngine, wait_job
 from export_support import pause_after_saving, request
 from ltts.agent import router as agent_router
+from ltts.agent.operations import _input_schema
 from ltts.app import create_app
 from ltts.config import Settings
 from ltts.container import Services
@@ -283,3 +284,122 @@ def test_m4b_missing_ffmpeg_is_refused_before_synthesis(
     response = agent_client.post(f"{PREFIX}/exports", json=body)
     assert response.status_code == 409 and response.json()["error"]["code"] == "export_queue_full"
     assert len(attempted) == 1 and attempted[0].format == "m4b"
+
+
+def test_operation_catalog_uses_existing_validation_and_requires_native_access(agent_client: TestClient) -> None:
+    response = agent_client.get(f"{PREFIX}/operations")
+    assert response.status_code == 200
+    assert response.json()["catalogVersion"] == 1
+    operations = {item["name"]: item for item in response.json()["operations"]}
+    assert len(operations) == 145
+    search = operations["discovery_search"]
+    assert search["access"] == "read" and search["route"] == "/actions/discovery_search"
+    search_input = search["inputSchema"]["properties"]["query"]
+    assert search_input["required"] == ["q"] and search_input["properties"]["q"]["maxLength"] == 120
+    native = agent_client.get(f"{PREFIX}/actions/discovery_search", params={"q": "alpha"})
+    local = agent_client.get("/api/discovery/search", params={"q": "alpha"})
+    assert native.status_code == 200 and native.json() == local.json()
+    assert operations["cast_update_aliases"]["method"] == "PUT"
+    assert "disable_network" not in operations and "run_shell" not in operations
+    assert all(len(name) <= 60 for name in operations)
+    paste = operations["documents_paste"]
+    assert paste["method"] == "POST" and paste["inputSchema"]["required"] == ["body"]
+    model = paste["inputSchema"]["$defs"]["PasteTextRequest"]
+    assert model["properties"]["text"]["maxLength"] == 2_000_000
+    assert operations["documents_get"]["inputSchema"]["properties"]["path"]["required"] == ["document_id"]
+    dialogue = operations["preferences_patch_dialogue"]["inputSchema"]
+    assert len(dialogue["properties"]["body"]["oneOf"]) == 3
+    assert all(item["$ref"].startswith("#/$defs/") for item in dialogue["properties"]["body"]["oneOf"])
+    denied = agent_client.get(f"{PREFIX}/operations", headers={"Authorization": ""})
+    browser = agent_client.get(f"{PREFIX}/operations", headers={"Origin": UI})
+    assert denied.status_code == 401 and browser.json()["error"]["code"] == "browser_not_allowed"
+
+
+def test_named_automation_routes_share_validation_and_confirmation(agent_client: TestClient) -> None:
+    actions = f"{PREFIX}/actions"
+    invalid = agent_client.post(f"{actions}/documents_paste", json={"text": 42})
+    original = agent_client.post("/api/documents/text", json={"text": 42})
+    assert original.status_code == invalid.status_code == 422
+    assert original.json() == invalid.json()
+    created = agent_client.post(f"{actions}/documents_paste", json={"text": "A new local document.", "title": "Local"})
+    assert created.status_code == 201
+    document = created.json()
+    identifier = document["id"]
+    opened = agent_client.get(f"{actions}/documents_get/{identifier}")
+    assert opened.status_code == 200 and opened.json()["title"] == document["title"]
+    assert opened.json()["lastOpenedAt"] is not None
+    deletion = f"{actions}/documents_delete/{identifier}"
+    denied = agent_client.delete(deletion, headers={"X-LTTS-Confirm-Operation": "jobs_cancel"})
+    assert denied.status_code == 403 and denied.json()["error"]["code"] == "operation_confirmation_required"
+    assert agent_client.get(f"{actions}/documents_get/{identifier}").status_code == 200
+    confirmed = agent_client.delete(deletion, headers={"X-LTTS-Confirm-Operation": "documents_delete"})
+    assert confirmed.status_code == 204 and not confirmed.content
+    assert agent_client.get(f"{actions}/documents_get/{identifier}").status_code == 404
+    assert agent_client.post(f"{actions}/shell", json={}).status_code == 404
+
+
+def test_named_file_upload_preserves_existing_import_and_payload_rules(agent_client: TestClient) -> None:
+    actions = f"{PREFIX}/actions"
+    response = agent_client.post(f"{actions}/documents_upload?filename=agent.txt", content=b"Hello, local reader.")
+    assert response.status_code == 201 and response.json()["filename"] == "agent.txt"
+    blocked = agent_client.post(
+        f"{actions}/documents_upload",
+        params={"filename": "../escape.txt"},
+        content=b"Outside the library.",
+    )
+    assert blocked.status_code == 422
+
+
+def test_named_dialogue_update_shares_discriminated_body_contract(agent_client: TestClient) -> None:
+    patch = f"{PREFIX}/actions/preferences_patch_dialogue"
+    allowed = {"X-LTTS-Confirm-Operation": "preferences_patch_dialogue"}
+    body = {"action": "add", "tags": ["intoned"]}
+    assert agent_client.patch(patch, json=body).status_code == 403
+    result = agent_client.patch(patch, json=body, headers=allowed)
+    assert result.status_code == 200 and result.json() == {"tags": ["intoned"]}
+    rejected = agent_client.patch(patch, json={"action": "replace", "tags": ["warbled"]}, headers=allowed)
+    assert rejected.status_code == 422
+    assert agent_client.get("/api/preferences/dialogue").json() == {"tags": ["intoned"]}
+
+
+def test_named_navigation_is_restricted_to_local_app_sections(agent_client: TestClient) -> None:
+    navigation = f"{PREFIX}/actions/navigation_open"
+    targets = (
+        ("library", "/library"),
+        ("studio", "/studio"),
+        ("help", "/help"),
+        ("settings-dialogue", "/settings#dialogue"),
+    )
+    for section, path in targets:
+        result = agent_client.post(navigation, json={"section": section})
+        assert result.status_code == 200 and result.json() == {"path": path}
+    for external in ("https://example.invalid/", "//example.invalid/", "../settings", "desktop-open"):
+        assert agent_client.post(navigation, json={"section": external}).status_code == 422
+
+
+def test_engine_management_requires_confirmation_and_preserves_job_route(agent_client: TestClient) -> None:
+    start = f"{PREFIX}/actions/engines_install/kokoro"
+    allowed = {"X-LTTS-Confirm-Operation": "engines_install"}
+    assert agent_client.post(start, json={}).status_code == 403
+    invalid = agent_client.post(start, json={"option": "https://example.invalid/"}, headers=allowed)
+    assert invalid.status_code == 422
+    job = agent_client.post(start, json={}, headers=allowed)
+    assert job.status_code == 202
+    assert wait_job(agent_client, job.json()["id"])["status"] == "succeeded"
+
+
+def test_catalog_deduplicates_shared_and_recursive_schema_references() -> None:
+    reference = {"$ref": "#/components/schemas/Collection"}
+    collection = {"type": "object", "properties": {"children": {"type": "array", "items": reference}}}
+    spec = {
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": {"oneOf": [reference, {"items": reference, "type": "array"}]}}},
+        }
+    }
+    schema = _input_schema(spec, {"Collection": collection})
+    local = {"$ref": "#/$defs/Collection"}
+    assert schema["properties"]["body"] == {"oneOf": [local, {"items": local, "type": "array"}]}
+    assert schema["$defs"] == {
+        "Collection": {"type": "object", "properties": {"children": {"type": "array", "items": local}}},
+    }

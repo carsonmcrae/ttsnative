@@ -42,20 +42,99 @@ test('main screens have no serious accessibility violations', async ({ page }) =
   }
 });
 
-test('settings section links scroll the page area, never the whole window', async ({ page }) => {
-  await page.goto('/settings');
+test('settings category links preserve URL history and focus', async ({ page }) => {
+  await page.goto('/settings#privacy');
   const sections = page.getByRole('navigation', { name: 'Settings sections' });
-  for (const name of ['Privacy', 'About']) {
-    await sections.getByRole('link', { name }).click();
-    await expect(page.locator('#main')).not.toHaveJSProperty('scrollTop', 0);
-    // The app shell fills the window exactly; nothing may scroll it out of line.
-    expect(
-      await page.evaluate(() => ({
-        window: document.documentElement.scrollTop,
-        overflow: document.documentElement.scrollHeight - window.innerHeight,
-      })),
-    ).toEqual({ window: 0, overflow: 0 });
-  }
+  await expect(sections.getByRole('heading', { name: 'Connections', level: 2 })).toBeVisible();
+  const system = sections.getByRole('list', { name: 'System' });
+  await expect(system.getByRole('link', { name: 'Privacy' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(page.getByRole('group', { name: 'Privacy settings' })).toBeFocused();
+  await system.getByRole('link', { name: 'About' }).press('Enter');
+  await expect(page).toHaveURL(/#about$/);
+  await expect(page.getByRole('group', { name: 'About settings' })).toBeFocused();
+  await expect(page.getByRole('region', { name: 'Privacy' })).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByRole('region', { name: 'Privacy' })).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole('region', { name: 'About & diagnostics' })).toBeVisible();
+  expect(
+    await page.evaluate(() => ({
+      window: document.documentElement.scrollTop,
+      overflow: document.documentElement.scrollHeight - window.innerHeight,
+    })),
+  ).toEqual({ window: 0, overflow: 0 });
+});
+
+test('settings has a category chooser on phones @mobile', async ({ page }) => {
+  await page.goto('/settings#playback');
+  const picker = page.getByRole('combobox', { name: 'Settings section', exact: true });
+  await expect(picker).toHaveValue('playback');
+  await expect(picker.locator('optgroup')).toHaveCount(4);
+  await expect(picker.locator('optgroup[label="Connections"] option[value="lan"]')).toHaveText(
+    'Phones & tablets',
+  );
+  await expect(page.getByRole('navigation', { name: 'Settings sections' })).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Playback' })).toBeVisible();
+  await picker.selectOption('appearance');
+  await expect(page).toHaveURL(/#appearance$/);
+  await expect(page.getByRole('region', { name: 'Appearance' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Playback' })).toHaveCount(0);
+});
+
+for (const mode of ['narrow window', 'phone @mobile']) {
+  test(`voice catalog filters fit at 320 CSS pixels on a ${mode}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto('/voices');
+    const grade = page.getByLabel('Upstream grade');
+    await expect(grade.locator('option[value="A"]')).toHaveCount(1);
+    await page.getByLabel('Sort by').selectOption('grade');
+    await grade.selectOption('A');
+    await expect(page.getByRole('heading', { level: 3, name: /^Heart/ })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 3, name: /^Bella/ })).toHaveCount(0);
+    await expect(page.getByLabel('Comparison passage')).toBeVisible();
+    const maxRight = await page
+      .getByRole('main')
+      .locator('input, select, textarea')
+      .evaluateAll((elements) =>
+        Math.max(...elements.map((element) => element.getBoundingClientRect().right)),
+      );
+    expect(maxRight).toBeLessThanOrEqual(321);
+  });
+}
+
+test('multiple files are added from the picker with individual results @mobile @cross-browser', async ({
+  page,
+}) => {
+  await page.goto('/library');
+  const input = page.getByTestId('file-input').first();
+  await expect(input).toHaveAttribute('multiple', '');
+  await input.setInputFiles([
+    {
+      name: 'first.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('The first document can be read.'),
+    },
+    {
+      name: 'disguised.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('This file is really plain text.'),
+    },
+    {
+      name: 'last.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('The last document can be read too.'),
+    },
+  ]);
+  await expect(page.getByText('Added 2 of 3 documents')).toBeVisible();
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(page.getByText(/disguised.pdf: .*extension/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'first.txt', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'last.txt', exact: true }).click();
+  await expect(page).toHaveURL(/\/read\/[0-9a-f]{32}$/);
+  await expect(page.getByText('The last document can be read too.')).toBeVisible();
 });
 
 test.describe('phones @mobile', () => {

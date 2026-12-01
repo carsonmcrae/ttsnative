@@ -18,7 +18,8 @@ import { toBlocks } from '@/features/reader/DocumentText';
 import SettingsPage from '@/features/settings/SettingsPage';
 import { diagnosticsReport } from '@/features/settings/SystemSections';
 import VoiceStudioPage from '@/features/studio/VoiceStudioPage';
-import VoiceLibraryPage, { filterVoices } from '@/features/voices/VoiceLibraryPage';
+import VoiceLibraryPage from '@/features/voices/VoiceLibraryPage';
+import { DEFAULT_VOICE_FILTERS, filterVoices } from '@/features/voices/voiceCatalog';
 import { PlayerBar } from '@/features/player/PlayerBar';
 import {
   documentDetail,
@@ -302,13 +303,9 @@ describe('Voices', () => {
 
   it('filters and groups voices', () => {
     expect(
-      filterVoices(voices, { query: 'geo', language: 'all', gender: 'all', source: 'all' }).map(
-        (v) => v.name,
-      ),
+      filterVoices(voices, { ...DEFAULT_VOICE_FILTERS, query: 'geo' }).map((v) => v.name),
     ).toEqual(['George']);
-    expect(
-      filterVoices(voices, { query: '', language: 'all', gender: 'all', source: 'custom' }),
-    ).toHaveLength(1);
+    expect(filterVoices(voices, { ...DEFAULT_VOICE_FILTERS, source: 'custom' })).toHaveLength(1);
     expect(groupVoices(voices, '').map(([group]) => group)).toEqual([
       'Your voices',
       'English (UK)',
@@ -366,6 +363,7 @@ describe('Settings', () => {
     expect(document.documentElement).toHaveClass('dark');
     await user.click(screen.getByRole('radio', { name: 'Light' }));
     expect(document.documentElement).not.toHaveClass('dark');
+    await user.click(screen.getByRole('link', { name: 'Engines & models' }));
     expect(await screen.findByText(/Using 337 MB/)).toBeInTheDocument();
   });
 

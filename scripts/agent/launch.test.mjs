@@ -25,12 +25,12 @@ async function workspace(t) {
 
 test('quoted NSIS metadata and unquoted Store metadata resolve the real executable name', () => {
   assert.equal(
-    installationExecutable('"C:\\Program Files\\TTSNative"'),
-    'C:\\Program Files\\TTSNative\\TTSNative.exe',
+    installationExecutable(String.raw`"C:\Program Files\TTSNative"`),
+    String.raw`C:\Program Files\TTSNative\TTSNative.exe`,
   );
   assert.equal(
-    installationExecutable('C:\\Program Files\\WindowsApps\\TTSNative'),
-    'C:\\Program Files\\WindowsApps\\TTSNative\\TTSNative.exe',
+    installationExecutable(String.raw`C:\Program Files\WindowsApps\TTSNative`),
+    String.raw`C:\Program Files\WindowsApps\TTSNative\TTSNative.exe`,
   );
 });
 
@@ -49,7 +49,7 @@ test('missing/invalid installations require action without spawning', async (t) 
   };
   assert.equal((await main([], hooks)).code, 'installation_required');
   assert.equal(
-    (await main(['--app', '\\\\server\\TTSNative.exe'], hooks)).code,
+    (await main(['--app', String.raw`\\server\TTSNative.exe`], hooks)).code,
     'installation_detection_unavailable',
   );
   assert.equal(

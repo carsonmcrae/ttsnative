@@ -24,6 +24,9 @@ LOOPBACK_HOSTS = ("127.0.0.1", "::1", "localhost")
 
 
 def loopback_origin(host: str, port: int) -> str:
+    """Origin for the private native-agent listener and its local UI."""
+    if host not in LOOPBACK_HOSTS:
+        raise ValueError("A loopback host is required.")
     hostname = f"[{host}]" if ":" in host else host
     suffix = f":{port}" if port != 80 else ""
     return f"http://{hostname}{suffix}"
@@ -42,6 +45,7 @@ class Settings(BaseSettings):
     engines_dir: Path | None = Field(default=None, description="Defaults to <data_dir>/engines")
     # Read-only models shipped with the desktop app, used until the user's own copy exists.
     bundled_models_dir: Path | None = None
+    bundled_books: bool = True
     # The desktop app's version (a release number or a development identifier), so every version the
     # app shows is the same; the package version otherwise.
     build_version: str | None = Field(default=None, max_length=120)
@@ -51,6 +55,8 @@ class Settings(BaseSettings):
     allow_network: bool = False
     access_token: str | None = Field(default=None, min_length=24)
     extra_allowed_hosts: list[str] = Field(default_factory=list)
+    lan_certfile: Path | None = None
+    lan_keyfile: Path | None = None
 
     # Private native-agent discovery. A zero port leaves the bridge unpublished and disabled.
     agent_port: int = Field(default=0, ge=0, le=65535)

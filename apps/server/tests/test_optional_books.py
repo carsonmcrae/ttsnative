@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Carson McRae
+"""Purpose: Verify the optional Windows book catalog, pinned downloads and local storage controls.
+
+Scope: A staged catalog with no EPUB files, user opt-in, import and reuse, hash/size failures, and
+removing cached book bytes without deleting a personal library document.
+Does NOT belong: Content licensing checks or the packaging script itself.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from collections.abc import Iterator
+from dataclasses import replace
+from pathlib import Path
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from ltts.app import create_app
+from ltts.config import Settings
+from ltts.container import Services
+from ltts.errors import ConflictError
+from ltts.library import book_download, catalog
+
+BASE = "/api/library/works"
+BOOK = "the-time-machine"
+
+
+@pytest.fixture
+def packaged(settings: Settings, services: Services, tmp_path: Path) -> Iterator[TestClient]:
+    package = tmp_path / "optional-catalog"
+    package.mkdir()
+    catalog.copy_to(package)
+    for file in (package / "works").glob("*.epub"):
+        file.unlink()
+    config = settings.model_copy(update={"bundled_books": False})
+    stores = catalog.LibraryStores(services.document_service, services.document_repo, services.details, services.shelf)
+    replacement = replace(services, catalog=catalog.Catalog(config, services.db, stores, package=package))
+    app = create_app(config, services=replacement)
+    with TestClient(app, client=("127.0.0.1", 50000), headers={"X-LTTS-Client": "web"}) as client:
+        yield client
+
+
+@pytest.fixture
+def downloads(monkeypatch: pytest.MonkeyPatch) -> list[httpx.URL]:
+    calls: list[httpx.URL] = []
+
+    def download(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url)
+        filename = request.url.path.rsplit("/", 1)[-1]
+        assert str(request.url) == f"{book_download._ORIGIN}{filename}"
+        data = catalog._package().joinpath("works", filename).read_bytes()
+        return httpx.Response(200, content=data)
+
+    monkeypatch.setattr(book_download, "default_client", lambda: httpx.Client(transport=httpx.MockTransport(download)))
+    return calls
+
+
+def test_windows_opts_in_and_can_remove_or_get_epubs_again(packaged: TestClient, downloads: list[httpx.URL]) -> None:
+    initial = packaged.get(f"{BASE}/settings").json()
+    assert initial == {"enabled": False, "bundled": False, "downloadedCount": 0, "downloadedBytes": 0}
+    assert len(packaged.get(BASE).json()) == 25 and not downloads
+    assert packaged.get(f"{BASE}/{BOOK}/cover").status_code == 200
+    open_book = f"{BASE}/{BOOK}/open"
+    assert packaged.post(open_book).json()["error"]["code"] == "books_disabled"
+    assert packaged.put(f"{BASE}/settings", json={"enabled": True}).json()["enabled"] and not downloads
+    response = packaged.post(open_book)
+    assert response.status_code == 201 and len(downloads) == 1
+    document_path = "/api/documents/" + response.json()["id"]
+    cached = packaged.get(f"{BASE}/settings").json()
+    assert cached["downloadedCount"] == 1 and cached["downloadedBytes"] > 0
+    assert not next(item for item in packaged.get(BASE).json() if item["workId"] == BOOK)["downloadRequired"]
+
+    assert packaged.delete(document_path).status_code == 204
+    cached_copy = packaged.post(open_book).json()
+    assert len(downloads) == 1 and cached_copy["id"] != response.json()["id"]
+    document_path = "/api/documents/" + cached_copy["id"]
+    cleared = packaged.delete(f"{BASE}/downloads").json()
+    assert cleared["downloadedCount"] == 0 and cleared["downloadedBytes"] == 0
+    assert packaged.get(document_path).status_code == 200
+    assert packaged.post(open_book).json()["id"] == cached_copy["id"] and len(downloads) == 1
+    assert packaged.delete(document_path).status_code == 204
+    assert packaged.post(open_book).status_code == 201 and len(downloads) == 2
+
+
+def test_tampered_local_book_can_be_downloaded_again(
+    packaged: TestClient, downloads: list[httpx.URL], settings: Settings
+) -> None:
+    assert packaged.put(f"{BASE}/settings", json={"enabled": True}).status_code == 200
+    folder = settings.resolved_data_dir / "included-books"
+    folder.mkdir()
+    path = folder / f"{BOOK}.epub"
+    path.write_bytes(b"Something else")
+    response = packaged.post(f"{BASE}/{BOOK}/open")
+    assert response.status_code == 409 and response.json()["error"]["code"] == "book_checksum"
+    assert not path.exists() and not downloads
+    assert packaged.post(f"{BASE}/{BOOK}/open").status_code == 201 and len(downloads) == 1
+
+
+def test_one_download_can_be_removed_and_replaced_without_changing_other_books_or_progress(
+    packaged: TestClient, downloads: list[httpx.URL]
+) -> None:
+    assert packaged.put(f"{BASE}/settings", json={"enabled": True}).status_code == 200
+    opener = f"{BASE}/{BOOK}/open"
+    first = packaged.post(opener).json()
+    second = packaged.post(f"{BASE}/a-christmas-carol/open").json()
+    assert len(downloads) == 2
+    progress = packaged.put(f"/api/documents/{first['id']}/progress", json={"segmentIndex": 1, "voiceId": None})
+    assert progress.status_code == 204
+    cleared = packaged.delete(f"{BASE}/downloads", params={"workId": BOOK}).json()
+    assert cleared["downloadedCount"] == 1
+    works = {work["workId"]: work for work in packaged.get(BASE).json()}
+    assert not works[BOOK]["downloaded"] and works["a-christmas-carol"]["downloaded"]
+    reopened = packaged.post(opener, params={"refreshDownload": True}).json()
+    assert reopened["id"] == first["id"] and reopened["progress"]["segmentIndex"] == 1
+    assert len(downloads) == 3
+    assert packaged.get(f"/api/documents/{second['id']}").status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("status", "data", "code"),
+    [
+        (404, b"", "book_download_failed"),
+        (200, b"larger", "book_checksum"),
+        (200, b"edit", "book_checksum"),
+    ],
+)
+def test_download_rejects_wrong_release_bytes(
+    monkeypatch: pytest.MonkeyPatch, status: int, data: bytes, code: str
+) -> None:
+    transport = httpx.MockTransport(lambda _: httpx.Response(status, content=data))
+    monkeypatch.setattr(book_download, "default_client", lambda: httpx.Client(transport=transport))
+    with pytest.raises(ConflictError) as failed:
+        book_download.download_book(BOOK, 4, hashlib.sha256(b"book").hexdigest())
+    assert failed.value.code == code

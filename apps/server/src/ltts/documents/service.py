@@ -18,24 +18,40 @@ import json
 import logging
 import threading
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, cast
 
 from ltts.common import MB, ensure_free_space, new_id
 from ltts.config import Settings
 from ltts.documents import cleanup
 from ltts.documents.cleanup_store import Annotation, records
 from ltts.documents.extract_html import decode_html
-from ltts.documents.extract_text import text_to_extraction
+from ltts.documents.extract_text import text_paragraphs, text_to_extraction
 from ltts.documents.extractors import extract
 from ltts.documents.normalize import clean_inline, word_count
 from ltts.documents.repository import DocumentRepository
 from ltts.documents.sandbox import extract_isolated
-from ltts.documents.schemas import MAX_TITLE_CHARS, DocumentDetail
+from ltts.documents.schemas import (
+    MAX_PDF_REVIEW_RANGES,
+    MAX_TITLE_CHARS,
+    DocumentDetail,
+    PdfPreview,
+    PdfPreviewCommit,
+    PdfPreviewPage,
+    PdfReviewedRange,
+)
 from ltts.documents.segmenter import segment_extraction
 from ltts.documents.sniff import detect_type
 from ltts.documents.speech_marks import Annotation as MarkAnnotation
 from ltts.documents.speech_marks import Encoded, MarkHooks, apply, encode, fold, strip
-from ltts.documents.structures import DocumentType, Extraction, ExtractionLimits, SectionInfo, Segment
+from ltts.documents.structures import (
+    Block,
+    DocumentType,
+    ExtractedSection,
+    Extraction,
+    ExtractionLimits,
+    SectionInfo,
+    Segment,
+)
 from ltts.documents.styling import KINDS
 from ltts.documents.url_import import fetch_page
 from ltts.errors import BusyError, ConflictError, DocumentExtractionError
@@ -50,7 +66,15 @@ class _Source(NamedTuple):
     sha256: str
 
 
+class _Preview(NamedTuple):
+    source: _Source
+    title: str | None
+    pages: tuple[int, ...]
+    warnings: tuple[str, ...]
+
+
 _BUSY_WAIT_S = 30.0
+_RECENT_PREVIEWS = MAX_PDF_REVIEW_RANGES
 
 
 def _checked(rows: list[Annotation]) -> list[Annotation]:
@@ -82,9 +106,14 @@ class DocumentService:
         self._isolate = isolate
         self._marks = marks  # speech marks in pasted text; off without them
         self._slots = threading.BoundedSemaphore(settings.max_concurrent_extractions)
+        self._pdf_previews: dict[str, _Preview] = {}
+        self._preview_lock = threading.Lock()
 
     @property
     def limits(self) -> ExtractionLimits:
+        return self._extraction_limits(None)
+
+    def _extraction_limits(self, preview: tuple[int, int | None] | None) -> ExtractionLimits:
         s = self._settings
         return ExtractionLimits(
             max_text_chars=s.max_text_chars,
@@ -92,6 +121,7 @@ class DocumentService:
             max_archive_entries=s.max_archive_entries,
             max_archive_uncompressed_bytes=s.max_archive_uncompressed_mb * MB,
             max_compression_ratio=s.max_compression_ratio,
+            pdf_preview=preview,
         )
 
     def _check_capacity(self) -> None:
@@ -101,17 +131,20 @@ class DocumentService:
                 code="document_limit",
             )
 
-    def _run_extraction(self, path: Path, doc_type: DocumentType, title: str) -> Extraction:
+    def _run_extraction(
+        self, path: Path, doc_type: DocumentType, title: str, *, preview: tuple[int, int | None] | None = None
+    ) -> Extraction:
         if not self._slots.acquire(timeout=_BUSY_WAIT_S):
             raise BusyError("Other documents are still being processed. Try again in a moment.")
         try:
+            limits = self._extraction_limits(preview)
             if not self._isolate:
-                return extract(path, doc_type, title, self.limits)
+                return extract(path, doc_type, title, limits)
             return extract_isolated(
                 path,
                 doc_type,
                 title,
-                self.limits,
+                limits,
                 timeout_s=self._settings.extraction_timeout_s,
                 memory_mb=self._settings.extraction_memory_mb,
             )
@@ -127,6 +160,77 @@ class DocumentService:
             return self._store(extraction, _Source(doc_type, label, size, sha256))
         finally:
             path.unlink(missing_ok=True)
+
+    def preview_pdf(
+        self, path: Path, filename: str, size: int, sha256: str, first: int, last: int | None
+    ) -> PdfPreview:
+        try:
+            label = display_filename(filename)
+            doc_type = detect_type(path, label)
+            if doc_type is not DocumentType.PDF:
+                raise DocumentExtractionError("Choose a PDF to review its pages.", code="pdf_required")
+            result = self._run_extraction(path, doc_type, Path(label).stem, preview=(first, last))
+        finally:
+            path.unlink(missing_ok=True)
+        pages = [
+            PdfPreviewPage(page=first + index, text=section.blocks[0].text)
+            for index, section in enumerate(result.sections)
+        ]
+        preview_id = new_id()
+        with self._preview_lock:
+            if len(self._pdf_previews) >= _RECENT_PREVIEWS:
+                self._pdf_previews.pop(next(iter(self._pdf_previews)))
+            self._pdf_previews[preview_id] = _Preview(
+                _Source(doc_type, label, size, sha256),
+                result.title,
+                tuple(page.page for page in pages),
+                tuple(result.warnings),
+            )
+        # Preview extractions retain the original PDF count and one section per selected page.
+        return PdfPreview(id=preview_id, page_count=cast(int, result.page_count), pages=pages, warnings=result.warnings)
+
+    def _reviewed_range(self, body: PdfReviewedRange) -> _Preview:
+        preview = self._pdf_previews.get(body.preview_id)
+        if preview is None:
+            raise ConflictError(
+                "This PDF preview is no longer available. Preview the pages again.", code="pdf_preview_expired"
+            )
+        if len(body.pages) != len(preview.pages):
+            raise DocumentExtractionError("Send the corrected text for each previewed page.", code="pdf_preview_pages")
+        return preview
+
+    def _reviewed_pages(self, source: _Source, batches: list[tuple[PdfReviewedRange, _Preview]]) -> dict[int, str]:
+        pages: dict[int, str] = {}
+        for body, preview in batches:
+            if preview.source.sha256 != source.sha256:
+                raise DocumentExtractionError(
+                    "Review all page ranges from the same PDF file.", code="pdf_preview_source"
+                )
+            if pages.keys() & preview.pages:
+                raise DocumentExtractionError(
+                    "These reviewed ranges overlap. Review each original page only once.", code="pdf_preview_overlap"
+                )
+            pages.update(zip(preview.pages, body.pages, strict=True))
+        if sum(map(len, pages.values())) > self._settings.max_text_chars:
+            raise DocumentExtractionError("The reviewed text is longer than the configured limit.", code="text_limit")
+        return pages
+
+    def import_preview(self, body: PdfPreviewCommit) -> DocumentDetail:
+        with self._preview_lock:
+            primary = self._reviewed_range(body)
+            ranges = [(body, primary), *((batch, self._reviewed_range(batch)) for batch in body.additional_ranges)]
+            pages = self._reviewed_pages(primary.source, ranges)
+            self._check_capacity()
+            sections = [
+                ExtractedSection(f"Page {page}", [Block("paragraph", text) for text in text_paragraphs(edited)], page)
+                for page, edited in sorted(pages.items())
+            ]
+            warnings = list(dict.fromkeys(warning for _, preview in ranges for warning in preview.warnings))
+            extraction = Extraction(primary.title, sections, page_count=len(sections), warnings=warnings)
+            stored = self._store(extraction, primary.source)
+            for batch, _ in ranges:
+                del self._pdf_previews[batch.preview_id]
+            return stored
 
     def import_web_page(self, url: str) -> DocumentDetail:
         """Fetch a public web page and add its readable text, read in the sandbox like an upload."""

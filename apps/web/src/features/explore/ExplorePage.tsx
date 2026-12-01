@@ -10,16 +10,16 @@
  */
 import { BookMarked, Search } from 'lucide-react';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
-import { useBundledWorks, useCatalogCredits } from '@/api/catalogQueries';
+import { Link, useSearchParams } from 'react-router';
+import { useBundledWorks, useIncludedBooks } from '@/api/catalogQueries';
 import { describeError } from '@/api/client';
 import type { BundledWork } from '@/api/types';
-import { Button } from '@/components/ui/Button';
-import { Dialog } from '@/components/ui/Dialog';
-import { Banner, Skeleton, StatusRegion } from '@/components/ui/Feedback';
+import { Button, buttonClasses } from '@/components/ui/Button';
+import { Banner, EmptyState, Skeleton, StatusRegion } from '@/components/ui/Feedback';
 import { Input, Switch } from '@/components/ui/Field';
 import { PageHeader } from '@/components/ui/Layout';
 import { LibraryTabs } from '@/features/library/LibraryTabs';
+import { BookCreditsDialog } from './BookCreditsDialog';
 import { WorkCard } from './WorkCard';
 
 type Group = { title: string; types: readonly BundledWork['documentType'][] };
@@ -57,46 +57,45 @@ export function groupWorks(
   return featured.length ? [{ title: 'Featured experiences', works: featured }, ...groups] : groups;
 }
 
-function CreditsDialog({
-  open,
-  onOpenChange,
-}: Readonly<{ open: boolean; onOpenChange: (open: boolean) => void }>) {
-  const credits = useCatalogCredits(open);
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title="Where these books come from"
-      description="Every book is public domain in the United States; this is the record of each edition, its cover, and where else it is known to be free."
-      size="lg"
-    >
-      {credits.isPending ? <Skeleton className="h-40" /> : null}
-      {credits.isError ? <Banner tone="error">{describeError(credits.error)}</Banner> : null}
-      {credits.data ? (
-        <pre className="font-sans text-[13px] leading-relaxed whitespace-pre-wrap text-muted">
-          {credits.data}
-        </pre>
-      ) : null}
-    </Dialog>
-  );
-}
-
 export default function ExplorePage() {
-  const works = useBundledWorks();
+  const books = useIncludedBooks();
+  const works = useBundledWorks(books.data?.enabled === true);
   const [params] = useSearchParams();
   const [query, setQuery] = useState(params.get('q') ?? '');
+  const focused = params.get('work');
   const [showHidden, setShowHidden] = useState(false);
   const [creditsOpen, setCreditsOpen] = useState(false);
   const shown = (works.data ?? []).filter(
-    (work) => (showHidden || !work.hidden) && matchesWork(work, query),
+    (work) =>
+      (showHidden || !work.hidden) &&
+      (focused ? work.workId === focused : matchesWork(work, query)),
   );
   const hiddenCount = (works.data ?? []).filter((work) => work.hidden).length;
   const groups = groupWorks(shown);
+  if (books.data?.enabled === false) {
+    return (
+      <EmptyState
+        icon={<BookMarked size={26} />}
+        title="Included books are off"
+        actions={
+          <Link to="/settings#included-books" className={buttonClasses('primary')}>
+            Open Included books settings
+          </Link>
+        }
+      >
+        Turn them on in Settings to browse the public-domain catalog.
+      </EmptyState>
+    );
+  }
   return (
     <div className="mx-auto min-h-full max-w-6xl px-4 py-6 sm:px-8 sm:py-10">
       <PageHeader
         title="Explore"
-        description="Public-domain books that come with TTSNative. Open one to add it to your library; nothing is downloaded."
+        description={
+          books.data?.bundled
+            ? 'Public-domain books supplied with this installation. Open one to add it to your library without a download.'
+            : 'Public-domain books. Download a book to add it to your library and read it offline.'
+        }
         actions={
           <Button
             variant="ghost"
@@ -108,24 +107,32 @@ export default function ExplorePage() {
         }
       />
       <LibraryTabs current="explore" />
-      {works.isPending ? (
+      {focused ? (
+        <Link to="/explore" className={buttonClasses('secondary', 'sm')}>
+          Show all included books
+        </Link>
+      ) : null}
+      {books.isPending || (books.data?.enabled && works.isPending) ? (
         <StatusRegion label="Loading the included books" className="flex flex-col gap-3">
           {[0, 1, 2].map((key) => (
             <Skeleton key={key} className="h-40" />
           ))}
         </StatusRegion>
       ) : null}
-      {works.isError ? (
+      {books.isError || works.isError ? (
         <Banner
           tone="error"
           title="Couldn't load the included books"
           action={
-            <Button size="sm" onClick={() => void works.refetch()}>
+            <Button
+              size="sm"
+              onClick={() => void (books.isError ? books.refetch() : works.refetch())}
+            >
               Retry
             </Button>
           }
         >
-          {describeError(works.error)}
+          {describeError(books.error ?? works.error)}
         </Banner>
       ) : null}
       {works.data ? (
@@ -182,7 +189,7 @@ export default function ExplorePage() {
           ))}
         </>
       ) : null}
-      <CreditsDialog open={creditsOpen} onOpenChange={setCreditsOpen} />
+      <BookCreditsDialog open={creditsOpen} onOpenChange={setCreditsOpen} />
     </div>
   );
 }
