@@ -1,89 +1,100 @@
 <!doctype html>
-<!-- Purpose: Public TTSNative blog content. -->
+<!-- Purpose: Explain why TTSNative exists and help readers choose a way to listen. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>How to listen to documents with free text-to-speech · TTSNative</title>
+    <title>Why I built TTSNative to read documents aloud | TTSNative</title>
     <meta
       name="description"
-      content="Use free text-to-speech to listen to a draft, PDF or EPUB. Carson McRae explains when to use a browser reader and when to use an offline Windows app."
+      content="Carson McRae shares why he built TTSNative, a free text-to-speech app for reading PDFs, EPUBs and drafts aloud offline on Windows."
     />
     <link rel="canonical" href="%BASE_URL%/blog/listen-to-documents-offline/" />
     <meta property="og:type" content="article" />
-    <meta property="og:title" content="How to listen to documents with free text-to-speech" />
+    <meta property="og:title" content="Why I built TTSNative to read documents aloud" />
     <meta
       property="og:description"
-      content="Use free text-to-speech to listen to a draft, PDF or EPUB. Carson McRae explains when to use a browser reader and when to use an offline Windows app."
+      content="A free, offline way to hear a draft, finish a PDF, or turn an EPUB into audio."
     />
     <meta property="og:url" content="%BASE_URL%/blog/listen-to-documents-offline/" />
-    <meta property="og:image" content="%BASE_URL%/blog/carson-mcrae.webp" />
+    <meta property="article:published_time" content="2026-12-01T16:20:00-06:00" />
     <!-- head:shared -->
+    <link rel="stylesheet" href="%BASE_URL%/blog/blog.css" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
-    <main id="main" class="wrap releases blog-page">
-      <nav aria-label="Breadcrumb">
-        <a href="%BASE_URL%/">TTSNative</a> / <a href="%BASE_URL%/blog/">Blog</a>
-      </nav>
-      <h1>How to listen to documents with free text-to-speech</h1>
+    <main id="main" class="wrap blog-page">
       <article>
-        <p class="lead">
-          A paragraph can look fine on the page and still be hard to get through when you hear it.
-          Reading it aloud changes what you notice. A long sentence suddenly feels long. Repeated
-          words become obvious. And sometimes a document is simply easier to listen to than to look
-          at.
-        </p>
-        <div class="post-author">
-          <img src="../carson-mcrae.webp" width="480" height="456" alt="Carson McRae" />
-          <div>
-            <strong>Carson McRae</strong><br /><span class="fine">TTSNative maintainer</span>
+        <header class="page-intro post-header">
+          <a href="%BASE_URL%/blog/" class="post-back">← Back to the blog</a>
+          <h1>Why I built TTSNative to read documents aloud</h1>
+          <p class="lead">
+            Sometimes listening is the easiest way to get through a document. I wanted that to be as
+            simple as opening the file and pressing Play.
+          </p>
+          <div class="post-meta">
+            <img src="../carson-mcrae.webp" width="480" height="456" alt="" />
+            <div>
+              <strong>Carson McRae</strong>
+              <time datetime="2026-12-01T16:20:00-06:00">December 1, 2026 at 4:20 PM CT</time>
+            </div>
           </div>
+        </header>
+        <div class="post-prose">
+          <p>
+            A sentence can look fine on the page and still be hard to follow when you hear it.
+            That’s useful when you’re revising a draft. For a long PDF, hearing the text while
+            following the highlight can make it easier to pick up where you left off. An EPUB
+            presents a different problem. You might want to listen on a walk, away from the screen
+            altogether.
+          </p>
+          <h2>From a Python script to a reader</h2>
+          <p>
+            TTSNative started as a small Python project called Local TTS. It could read plain text
+            and EPUBs on my computer, but getting it running meant using a terminal. Some PDFs
+            produced no usable audio. I rebuilt it as a reader with a library, sentence
+            highlighting, and a Windows installer because opening a book or paper should be the easy
+            part.
+          </p>
+          <p>
+            I also wanted to keep the original document on the computer. A draft or a work PDF can
+            contain things you wouldn’t want to upload just to hear a few paragraphs. TTSNative
+            generates speech locally. The app is free and open source, and there’s no account to
+            create.
+          </p>
+          <h2>Start with the job you need done</h2>
+          <ul class="post-use-cases">
+            <li>
+              <strong>Hear a paragraph before sending it.</strong> Paste it into the
+              <a href="%BASE_URL%/#try">free browser reader</a> and listen with an installed voice.
+              If the sentence sounds hurried, try a slower speed first.
+            </li>
+            <li>
+              <strong>Stay oriented in a long PDF.</strong> Open it in TTSNative and follow the
+              sentence highlight. For an image-only scan, start with the
+              <a href="%BASE_URL%/guides/pdf-accessibility/">PDF accessibility guide</a> to see how
+              text recognition fits in.
+            </li>
+            <li>
+              <strong>Take an EPUB with you.</strong> Export a short chapter as MP3 and play it in
+              your usual audio player before exporting the rest. The
+              <a href="%BASE_URL%/guides/convert-epub-pdf-to-audiobook/">audiobook guide</a> walks
+              through the steps.
+            </li>
+          </ul>
+          <p>
+            The browser reader is handy for quick text. If you want to use TTSNative’s own Kokoro
+            voices, keep a library of documents, or save an audiobook, use the Windows app. Once
+            your voices are installed, you can listen and export offline.
+          </p>
+          <aside class="post-cta" aria-labelledby="post-cta-title">
+            <h2 id="post-cta-title">Try it with something you already need to read</h2>
+            <div class="actions">
+              <a class="btn primary" href="%BASE_URL%/#try">Open the browser reader</a>
+              <a class="btn" href="%BASE_URL%/install/">Get TTSNative for Windows</a>
+            </div>
+          </aside>
         </div>
-        <p>
-          I built TTSNative so I could get from a document to something I could listen to on my own
-          computer. There are two ways to try it, depending on how much you want to read.
-        </p>
-        <h2>Start with a paragraph in your browser</h2>
-        <p>
-          If you just want to hear an email draft or a few paragraphs, paste them into the
-          <a href="%BASE_URL%/#try">free browser text-to-speech reader</a>. Pick an on-device voice,
-          press Speak, and watch the sentence highlight move. If the voice sounds rushed, slow it
-          down a little before changing the text. Sometimes the pace was the problem.
-        </p>
-        <p>
-          The browser reader also opens plain text files. It uses the voices available on your
-          device, so the choices vary. If your browser has no on-device voice, install a system
-          voice or try the Windows app.
-        </p>
-        <h2>Use the offline Windows app for longer documents</h2>
-        <p>
-          For a book, manuscript, or long PDF, I’d open the original file in TTSNative. On Windows
-          11, the app reads EPUB, PDF, Word, Markdown, and plain text. It generates speech on your
-          computer using its own Kokoro voices. With your voices installed, you can keep listening
-          offline.
-        </p>
-        <p>
-          Start with one page or chapter and pick a voice you can comfortably follow. For a PDF, try
-          selecting a sentence first. If you can only select an image, you’ll need text recognition
-          before a reader can get the words. The
-          <a href="%BASE_URL%/guides/pdf-accessibility/">PDF accessibility guide</a> walks through
-          that distinction.
-        </p>
-        <h2>Export audio when you want to listen later</h2>
-        <p>
-          If you’re proof-listening to an EPUB, export one chapter before committing to the whole
-          book. Open the MP3 in your usual audio player and listen for names, pauses, or changes of
-          speaker. It’s quicker to adjust the voice or pace on one chapter. The
-          <a href="%BASE_URL%/guides/convert-epub-pdf-to-audiobook/"
-            >EPUB and PDF audiobook guide</a
-          >
-          shows the export workflow.
-        </p>
-        <p>
-          Try a paragraph now, or <a href="%BASE_URL%/download/">get TTSNative for Windows</a> and
-          open a document you’ve been meaning to finish.
-        </p>
       </article>
     </main>
   </body>

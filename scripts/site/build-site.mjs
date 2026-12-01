@@ -140,6 +140,65 @@ function copyMedia(out, guides) {
   }
 }
 
+/** @param {string} out @param {string} base @param {(html: string, page: string) => string} fill */
+function renderSections(out, base, fill) {
+  const sections = [
+    {
+      page: 'features/index.html',
+      title: 'TTSNative features',
+      description:
+        'Read documents aloud, follow along with highlighting, and save narration as audio.',
+    },
+    {
+      page: 'install/index.html',
+      title: 'Install TTSNative',
+      description: 'Get the Windows app or run TTSNative from source on Windows, macOS, or Linux.',
+    },
+    {
+      page: 'about/index.html',
+      title: 'About TTSNative',
+      description: 'Learn how TTSNative handles privacy, how it is built, and where to get help.',
+    },
+    {
+      page: 'blog/index.html',
+      title: 'TTSNative Blog',
+      description:
+        'Practical notes on browser text-to-speech, offline reading and audiobook export.',
+      kind: /** @type {const} */ ('collection'),
+    },
+    {
+      page: 'blog/listen-to-documents-offline/index.html',
+      title: 'Why I built TTSNative to read documents aloud',
+      description:
+        'Why Carson McRae built a free offline text-to-speech app for PDFs, EPUBs and drafts.',
+      kind: /** @type {const} */ ('blog'),
+    },
+  ];
+  return sections.map((post) => {
+    const html = fill(readFileSync(path.join(out, post.page), 'utf8'), post.page);
+    const discovered = fillPageDiscovery(html, base, post);
+    return {
+      page: post.page,
+      html:
+        post.page === 'features/index.html' ? fillPublicVideos(discovered, out, base) : discovered,
+      indexing: /** @type {const} */ ('index'),
+    };
+  });
+}
+/** @param {import('./checks.mjs').SitePage[]} pages @param {string} base @param {string} navigation */
+function addNavigation(pages, base, navigation) {
+  for (const entry of pages) {
+    if (entry.indexing !== 'index') continue;
+    const route = base + '/' + entry.page.replace(/(^|\/)index\.html$/, '$1');
+    const header = navigation
+      .replaceAll('%BASE_URL%', () => base)
+      .replaceAll(/(<a href=")([^"]+)(")/g, (link, start, href, end) =>
+        href === route ? start + href + end + ' aria-current="page"' : link,
+      );
+    entry.html = entry.html.replace(/<main\b/, (main) => header + '    ' + main);
+  }
+}
+
 async function main() {
   const out = path.resolve(option('--out'));
   let base = option('--base-url');
@@ -241,57 +300,8 @@ async function main() {
       indexing: 'index',
     });
   }
-  const sections = [
-    {
-      page: 'features/index.html',
-      title: 'TTSNative features',
-      description:
-        'Read documents aloud, follow along with highlighting, and save narration as audio.',
-    },
-    {
-      page: 'install/index.html',
-      title: 'Install TTSNative',
-      description: 'Get the Windows app or run TTSNative from source on Windows, macOS, or Linux.',
-    },
-    {
-      page: 'about/index.html',
-      title: 'About TTSNative',
-      description: 'Learn how TTSNative handles privacy, how it is built, and where to get help.',
-    },
-    {
-      page: 'blog/index.html',
-      title: 'TTSNative Blog',
-      description:
-        'Practical notes on browser text-to-speech, offline reading and audiobook export.',
-      kind: /** @type {const} */ ('collection'),
-    },
-    {
-      page: 'blog/listen-to-documents-offline/index.html',
-      title: 'How to listen to documents with free text-to-speech',
-      description: 'Use free text-to-speech in your browser or listen to PDFs and EPUBs offline.',
-      kind: /** @type {const} */ ('article'),
-    },
-  ];
-  for (const post of sections) {
-    const html = fill(readFileSync(path.join(out, post.page), 'utf8'), post.page);
-    const discovered = fillPageDiscovery(html, base, post);
-    pages.push({
-      page: post.page,
-      html:
-        post.page === 'features/index.html' ? fillPublicVideos(discovered, out, base) : discovered,
-      indexing: 'index',
-    });
-  }
-  for (const entry of pages) {
-    if (entry.indexing !== 'index') continue;
-    const route = base + '/' + entry.page.replace(/(^|\/)index\.html$/, '$1');
-    const header = navigation
-      .replaceAll('%BASE_URL%', () => base)
-      .replaceAll(/(<a href=")([^"]+)(")/g, (link, start, href, end) =>
-        href === route ? start + href + end + ' aria-current="page"' : link,
-      );
-    entry.html = entry.html.replace(/<main\b/, (main) => header + '    ' + main);
-  }
+  pages.push(...renderSections(out, base, fill));
+  addNavigation(pages, base, navigation);
   for (const { page, html } of pages) {
     mkdirSync(path.dirname(path.join(out, page)), { recursive: true });
     writeFileSync(path.join(out, page), html);

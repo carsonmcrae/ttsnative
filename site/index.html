@@ -55,15 +55,19 @@
             <label for="speech-text">Text to read</label>
             <textarea id="speech-text" rows="6" maxlength="10000" aria-describedby="speech-help">
 Paste a passage and press Speak. Follow along as each sentence is read to you.</textarea>
-            <label for="speech-file">Open a plain text file</label>
-            <input id="speech-file" type="file" accept=".txt,text/plain" />
-            <p class="fine">Up to 10,000 characters per reading.</p>
+            <div class="reader-file">
+              <label for="speech-file">Open a text file</label>
+              <input id="speech-file" type="file" accept=".txt,text/plain" />
+              <span class="fine">.txt · up to 10,000 characters</span>
+            </div>
             <div class="demo-row">
               <div>
                 <label for="speech-voice">Browser voice</label>
-                <select id="speech-voice" disabled>
-                  <option>Loading voices…</option>
-                </select>
+                <div class="reader-select">
+                  <select id="speech-voice" disabled>
+                    <option>Loading voices…</option>
+                  </select>
+                </div>
               </div>
               <div>
                 <label for="speech-rate"
@@ -82,6 +86,43 @@ Paste a passage and press Speak. Follow along as each sentence is read to you.</
           </form>
         </section>
       </div>
+      <section class="wrap home-voice-samples" aria-labelledby="home-samples">
+        <h2 id="home-samples">Hear TTSNative’s voices</h2>
+        <p>
+          These samples come from the Windows app. The browser reader above uses your device’s
+          installed voices for your own text.
+        </p>
+        <ul class="samples">
+          <li>
+            <span>Heart <small>US English</small></span>
+            <audio
+              controls
+              preload="none"
+              src="audio/af_heart.mp3"
+              aria-label="Heart voice sample"
+            ></audio>
+          </li>
+          <li>
+            <span>Emma <small>UK English</small></span>
+            <audio
+              controls
+              preload="none"
+              src="audio/bf_emma.mp3"
+              aria-label="Emma voice sample"
+            ></audio>
+          </li>
+          <li>
+            <span>Dora <small>Spanish</small></span>
+            <audio
+              controls
+              preload="none"
+              src="audio/ef_dora.mp3"
+              aria-label="Dora voice sample"
+            ></audio>
+          </li>
+        </ul>
+        <p><a href="%BASE_URL%/features/#voices">Hear more voice samples</a></p>
+      </section>
       <section class="band" aria-labelledby="explore-title">
         <div class="wrap">
           <h2 id="explore-title">Read, listen, and export</h2>

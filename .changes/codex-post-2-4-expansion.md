@@ -41,3 +41,4 @@ docs: changed
 - Require exact-candidate evidence of installed Windows upgrade and recovery trials for publication.
 - Scan the Rust desktop shell with CodeQL, run advisory OpenSSF Scorecard checks, and restrict release retries to unpublished versions.
 - Organize the public site into standalone pages and bound browser speech to one local reading at a time.
+- Add a website theme toggle, refresh walkthrough screenshots, and improve the homepage reader and blog.

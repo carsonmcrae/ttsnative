@@ -101,7 +101,10 @@
       const previous = chosen()?.voiceURI;
       voices = rank(synth.getVoices());
       select.replaceChildren(
-        ...voices.map((voice, index) => new Option(`${voice.name} (${voice.lang})`, String(index))),
+        ...voices.map((voice, index) => {
+          const name = voice.name.replace(/^Microsoft (.+?) - .+$/, '$1');
+          return new Option(`${name} · ${voice.lang}`, String(index));
+        }),
       );
       select.disabled = voices.length === 0;
       play.disabled = select.disabled || Boolean(reading);
