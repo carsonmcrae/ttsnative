@@ -8,6 +8,7 @@
  */
 import { createHash } from 'node:crypto';
 import { compareVersions } from '../lib/semver.mjs';
+import { certifiedArtifacts } from './artifact-certification.mjs';
 import { storeCatalogUrl } from './published-windows.mjs';
 
 const categories = [
@@ -176,7 +177,7 @@ function eligibleVersions(source, previous, target) {
  */
 function candidateBound(report, candidateMatches) {
   return (
-    report.format === 2 &&
+    report.format === 3 &&
     typeof report.candidateCommit === 'string' &&
     sha1.test(report.candidateCommit) &&
     candidateMatches(report.candidateCommit) &&
@@ -225,6 +226,13 @@ export function dataPreservationVerdict({
         ok: false,
         detail:
           'The channel baselines must match the currently published GitHub installer and US Microsoft Store package.',
+      };
+    }
+    if (!certifiedArtifacts(report, version, readEvidence)) {
+      return {
+        item,
+        ok: false,
+        detail: 'Missing or mismatched Windows artifact and Store signing certification.',
       };
     }
     const paths = [

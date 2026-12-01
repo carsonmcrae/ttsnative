@@ -87,9 +87,45 @@ Use a disposable Windows VM and synthetic material only. Record the exact source
 
 Follow the [Windows trial procedure](windows-preservation-trial.md) to create the synthetic source library, capture its hashes, exercise the candidate and open its verified restore in another disposable profile.
 
-In `docs/readiness/<version>/data-preservation.json`, record format `2`, the exact tested `candidateCommit`, the integer `targetSchema` and a `runs` object. Required keys are `nsis` and `msix` from the most recent published version **on their respective channels**, plus `nsis-2.1.0` and `nsis-2.2.0` for the earlier installer boundaries. Each entry contains `file` (a flat filename, for example `preservation-msix.json`) and the SHA-256 of those exact file bytes in `sha256`. Store the evidence file alongside the report.
+In `docs/readiness/<version>/data-preservation.json`, record format `3`, the exact tested `candidateCommit`, the integer `targetSchema` and a `runs` object. Required keys are `nsis` and `msix` from the most recent published version **on their respective channels**, plus `nsis-2.1.0` and `nsis-2.2.0` for the earlier installer boundaries. Each entry contains `file` (a flat filename, for example `preservation-msix.json`) and the SHA-256 of those exact file bytes in `sha256`. Store the evidence file alongside the report.
 
-Hash the exact NSIS and MSIX candidate packages once and commit those SHA-256 strings as `candidatePackages.nsis` and `candidatePackages.msix` in the release report. Every installation trial for a channel must use those same bytes.
+Hash the installer and the **Store-signed** MSIX used in the trials. Record them as `candidatePackages.nsis` and `candidatePackages.msix`. Every installation trial for a channel must use those same bytes. Set `artifactCertification.tag` to the protected `vX.Y.Z-candidate.N` tag and record `runId` and `runAttempt` as the numbers of its successful preparation run and attempt. Fill `artifactCertification.files` with SHA-256 hashes of the original preparation artifacts.
+
+| Field              | File                            |
+| ------------------ | ------------------------------- |
+| `nsis`             | `TTSNative-Setup-X.Y.Z.exe`     |
+| `updaterSignature` | `TTSNative-Setup-X.Y.Z.exe.sig` |
+| `updaterManifest`  | `latest.json`                   |
+| `runtimeManifest`  | `desktop-runtime-manifest.json` |
+| `desktopSbom`      | `sbom-desktop-shell.cdx.json`   |
+| `storeSubmission`  | `TTSNative-X.Y.Z.msix`          |
+
+Microsoft signs Store packages during distribution. With the maintainer's approval, obtain the
+matching signed build through an official restricted Store route on a trusted test machine. Keep
+the acquired package file and install it before recording the receipt. A private flight may need an
+authorized tester account and separate submission approval. Preserve the official acquisition evidence
+and Windows package identity with the trial records. Keep the release blocked when you cannot obtain
+the necessary signed package. [Microsoft Store package signing](https://learn.microsoft.com/en-us/windows/apps/publish/get-started)
+
+On the Windows 11 test machine with the Windows SDK and PowerShell 7, run the verification command
+after installing the signed candidate. Supply the exact original upload file as the first argument.
+
+```powershell
+node scripts/release/store-artifact.mjs 'D:\Candidate\TTSNative-X.Y.Z.msix' 'D:\Candidate\Store-signed.msix' > store-signing.json
+```
+
+This command verifies the signed file with SignTool, checks the installed Store identity and
+executable, and records the full package hashes, manifest, block map and payload. Certification
+requires matching application contents and permits signing changes only to the signing metadata.
+Commit `store-signing.json` with the other readiness evidence. Put its file digest in
+`artifactCertification.storeReceiptSha256`. The release workflow independently checks the upload
+contents against that receipt, verifies the signed build provenance, and forwards the original
+Partner Center upload unchanged.
+
+The reviewed readiness commit carries the Windows signature and installed-package evidence. Keep the
+original signed package with the private trial evidence so the reviewer can rerun SignTool. The
+promoting runner receives the original submission from the pinned Actions run and revalidates it
+against the receipt. It receives no Store credentials and makes no Store submission.
 
 Commit a `channelBaselines` object in that release report. Its `nsis` entry contains `sourceVersion` and its package `sha256`. Its `msix` entry contains `sourceVersion`, `fullName`, `sha256` and `catalogUrl`. The gate checks the latest public GitHub release, exact EXE asset names and digests for all required source installers, and the newest official x64 Store package each time. An unavailable catalog or a newer Store publication requires refreshed verification. New published source versions must have a reviewed schema mapping before they can satisfy the gate.
 

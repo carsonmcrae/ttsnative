@@ -15,6 +15,7 @@ import { test } from 'node:test';
 import {
   acceptanceVerdicts,
   isGated,
+  isReadinessEvidenceUpdate,
   previousAcceptanceVerdict,
   previousReleaseVerdict,
   qualityEvidence,
@@ -22,6 +23,26 @@ import {
   unmet,
   workflowVerdicts,
 } from './gate.mjs';
+
+test('allows a clean evidence-only change for the current prepared version', () => {
+  const diff = [
+    { status: 'A', file: 'docs/readiness/2.5.0/store-signing.json' },
+    { status: 'M', file: 'docs/readiness/2.5.0/acceptance.md' },
+  ];
+  assert.equal(isReadinessEvidenceUpdate('2.5.0', ['2.4.0'], 0, diff), true);
+  assert.equal(isReadinessEvidenceUpdate('2.5.0', ['2.5.0'], 0, diff), false);
+  assert.equal(isReadinessEvidenceUpdate('2.5.0', [], 1, diff), false);
+  assert.equal(isReadinessEvidenceUpdate('2.5.0', [], 0, []), false);
+  for (const extra of [
+    { status: 'M', file: 'package.json' },
+    { status: 'M', file: 'docs/releases/2.5.0.md' },
+    { status: 'A', file: 'docs/readiness/2.5.0-other/evidence.json' },
+    { status: 'M', file: 'docs/readiness/2.4.0/quality.json' },
+    { status: 'D', file: 'docs/readiness/2.5.0/quality.json' },
+  ]) {
+    assert.equal(isReadinessEvidenceUpdate('2.5.0', [], 0, [...diff, extra]), false);
+  }
+});
 
 /** Measures that meet the project's policy. */
 const MEASURES = {

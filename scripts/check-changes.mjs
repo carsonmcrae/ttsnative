@@ -11,7 +11,8 @@
  *   change files lead to, consumes all of them, adds that version's finished notes and dated
  *   CHANGELOG entry, and uses a version that was never tagged; an amendment PR (same version, change
  *   files consumed and none added: `npm run release:amend`) leaves none pending and that untagged
- *   version's notes and entry in place. Usage: `node scripts/check-changes.mjs [--base <commit>]`.
+ *   version's notes and entry in place. A prepared version may gain release evidence by itself
+ *   without changing its build inputs. Usage: `node scripts/check-changes.mjs [--base <commit>]`.
  * Does NOT belong: Version consistency across files (check-version.mjs).
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -24,6 +25,7 @@ import {
   parseChange,
   readChanges,
 } from './lib/changes.mjs';
+import { isReadinessEvidenceUpdate } from './lib/gate.mjs';
 import { changedFiles, fileAt, git, releaseTags } from './lib/git.mjs';
 import { color, ok } from './lib/log.mjs';
 import { repoRoot } from './lib/paths.mjs';
@@ -184,6 +186,8 @@ function main() {
     if (order < 0) problems.push(`the version moves backwards (${baseVersion} → ${headVersion})`);
     else if (order > 0) checkReleasePr(base, baseVersion, headVersion, headChanges);
     else if (isAmendment(diff)) checkAmendmentPr(base, headVersion, headChanges, diff);
+    else if (isReadinessEvidenceUpdate(headVersion, releaseTags(), headChanges.length, diff))
+      checkPrepared(headVersion, headChanges, 'a readiness evidence update');
     else checkOrdinaryPr(base, diff);
   }
   for (const problem of problems) console.error(`${color.red('✗')} ${problem}`);

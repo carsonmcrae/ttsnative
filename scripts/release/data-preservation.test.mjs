@@ -29,6 +29,28 @@ const published = {
   store,
 };
 const candidatePackages = { nsis: 'c'.repeat(64), msix: 'd'.repeat(64) };
+const submission = 'e'.repeat(64);
+const storeContents = {
+  blockMapSha256: hex,
+  blockCoverageSha256: hex,
+  payloadSha256: hex,
+  manifestSha256: hex,
+  contentTypesSha256: hex,
+  packageName: 'CarsonMcRae.TTSNative',
+  version: '2.5.0.0',
+};
+const signingReceipt = Buffer.from(
+  JSON.stringify({
+    method: 'windows-signtool',
+    upload: { ...storeContents, sha256: submission },
+    qualification: {
+      ...storeContents,
+      sha256: candidatePackages.msix,
+      installedFullName: storeFullName('2.5.0'),
+      signatureKind: 'Store',
+    },
+  }),
+);
 const channelBaselines = {
   nsis: { sourceVersion: previous, sha256: hex },
   msix: {
@@ -90,6 +112,7 @@ function evidence(overrides = {}) {
 function input(changes = {}, changedRun = 'msix') {
   /** @type {Map<string, Buffer>} */
   const files = new Map();
+  files.set('store-signing.json', signingReceipt);
   /** @type {Record<string,{file:string,sha256:string}>} */
   const runs = {};
   for (const [key, origin, channel, first] of /** @type {const} */ ([
@@ -119,12 +142,26 @@ function input(changes = {}, changedRun = 'msix') {
     candidateMatches: (/** @type {string} */ id) => id === commit,
     published,
     reportText: JSON.stringify({
-      format: 2,
+      format: 3,
       channelBaselines,
       candidatePackages,
       candidateCommit: commit,
       targetSchema: 21,
       runs,
+      artifactCertification: {
+        runId: 1200,
+        runAttempt: 1,
+        tag: 'v2.5.0-candidate.1',
+        files: {
+          nsis: candidatePackages.nsis,
+          updaterSignature: hex,
+          updaterManifest: hex,
+          runtimeManifest: hex,
+          desktopSbom: hex,
+          storeSubmission: submission,
+        },
+        storeReceiptSha256: createHash('sha256').update(signingReceipt).digest('hex'),
+      },
     }),
     readEvidence: (/** @type {string} */ file) => files.get(file) ?? null,
   };

@@ -13,7 +13,7 @@
  *   shown, but it is optional and never fails the gate. Versions before 2.2.0 predate the gate.
  * Does NOT belong: Fetching the evidence (scripts/release/gate.mjs) or the checks the workflows run.
  */
-import { compareVersions } from './semver.mjs';
+import { compareVersions, isStable } from './semver.mjs';
 
 /** The first version the gate applies to. */
 export const GATED_FROM = '2.2.0';
@@ -34,6 +34,25 @@ export const readinessDir = (/** @type {string} */ version) => `docs/readiness/$
 
 /** @param {string} version */
 export const isGated = (version) => compareVersions(version, GATED_FROM) >= 0;
+
+/**
+ * A prepared candidate may gain evidence without changing the inputs that produced its binaries.
+ * @param {string} version @param {string[]} tagged @param {number} pending
+ * @param {{ file: string, status: string }[]} diff
+ */
+export function isReadinessEvidenceUpdate(version, tagged, pending, diff) {
+  return (
+    isStable(version) &&
+    isGated(version) &&
+    !tagged.includes(version) &&
+    pending === 0 &&
+    diff.length > 0 &&
+    diff.every(
+      ({ file, status }) =>
+        (status === 'A' || status === 'M') && file.startsWith(`${readinessDir(version)}/`),
+    )
+  );
+}
 
 /**
  * The verdicts that stop a release: unmet and not optional.

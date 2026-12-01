@@ -29,8 +29,30 @@ maintenance. The design behind this guide is in
    request unless the version is exactly the one the change files lead to, the notes are finished, and
    the version was never used.
 
-6. Merge the release pull request.
-7. **Publishing** is your explicit approval: tag the merge commit and push the tag.
+6. Merge the release pull request. With the maintainer's approval, create and push a lightweight
+   `vX.Y.Z-candidate.N` tag on its main commit. Dispatch preparation by that protected tag, then
+   approve the required `release` environment review. The run checks out that exact commit and builds
+   the release-version installer and Partner Center MSIX once. Download `candidate-direct-<attempt>`
+   and `candidate-store-<attempt>` from the completed run. This step creates workflow artifacts and
+   build attestations. It creates no release, Store submission or website deployment.
+
+   If either Windows job fails, rerun all jobs or start a fresh preparation. Record both packages
+   from the same successful attempt.
+
+   ```bash
+   git tag vX.Y.Z-candidate.1 <prepared-commit>
+   git push origin vX.Y.Z-candidate.1
+   gh workflow run release.yml --ref vX.Y.Z-candidate.1 -f prepare_only=true
+   ```
+
+7. Run the [installed Windows trials](windows-preservation-trial.md) on those artifacts. Record the
+   candidate commit, tag, run ID, attempt and artifact hashes in `docs/readiness/X.Y.Z/`, following the
+   [data safety evidence format](data-safety.md#recording-an-installed-upgrade-trial). Store signing
+   and acquisition require a separate authorized route. If a signed package is unavailable, hold
+   the release. Merge the evidence by itself, with every change after the candidate under
+   `docs/readiness/X.Y.Z/`. A change to the code, release notes or build inputs requires a new candidate.
+8. **Publishing** requires the maintainer's explicit approval. Tag the commit with the reviewed
+   evidence, then push the tag.
 
    ```bash
    git switch main && git pull
@@ -38,23 +60,24 @@ maintenance. The design behind this guide is in
    git push origin vX.Y.Z
    ```
 
-8. The [Release workflow](../../.github/workflows/release.yml) verifies the tag, runs every check,
-   builds the installer signed for updates, checks that signature against the key in the app,
-   smoke-tests the installer on a clean Windows runner, and then waits for approval of the `release`
-   environment (if you configured reviewers). It creates the GitHub Release as a draft, attaches the
-   installer, `latest.json`, the source and web-UI archives, the source of the installer's GPL and LGPL
-   parts, SBOMs, the runtime manifest and `SHA256SUMS.txt` with signed provenance, checks they are all
-   there, and only then publishes it.
-9. The reviewed notes become the release's description (with the developer changes folded away).
-10. ttsnative.com rebuilds: the download button points at the new installer, the new version gets its
-    own release notes page (`/releases/X.Y.Z/`), the release history opens on it, and the footer
-    names it.
-11. Installed copies of the Windows app find the update at their next check.
+9. The [Release workflow](../../.github/workflows/release.yml) verifies the tag and readiness checks,
+   confirms both Windows artifacts came from the approved run at the candidate commit, then compares
+   their SHA-256 hashes and verifies the installer update signature and Store package contents. It
+   promotes the certified Windows files without rebuilding them. It builds the public source and
+   web archives, attaches the release files to a draft, verifies every draft asset against its
+   expected digest, and publishes the complete release. The notes become the release description.
+10. The promoted MSIX appears as `ttsnative-store-package-<attempt>`. Only use those verified upload
+    bytes for an authorized Partner Center submission. That action remains separate from the GitHub
+    release workflow.
+11. ttsnative.com rebuilds with the new installer and release notes. Installed copies of the Windows
+    app find the update at their next check.
 
-If a step fails before publication, fix the cause and run **Actions → Release → Run workflow** for
-the same tag. The workflow can resume an existing draft. If publication succeeded and only the site
-refresh failed, rerun the Pages workflow. A published version is never replaced or reused, and tags
-matching `v*` are protected.
+If artifact checks or upload fail, the public release is held. Fix the cause and dispatch Release
+again for the same tag to resume the draft. Leave the prepare option off. If the certified Actions
+artifacts expired before tagging, repeat preparation and certification. Once a final tag exists,
+expired evidence requires a new version rather than moving the tag. If publication succeeded and
+only the site refresh failed, rerun the Pages workflow. A published version is never replaced or
+reused, and tags matching `v*` are protected.
 
 ## Readiness gate
 
@@ -123,7 +146,8 @@ These need the repository owner; none of them is in the repository.
       self-review** unticked, otherwise the only reviewer could never approve their own release. One
       approval is enough; up to six reviewers may be listed. Leave the wait timer at 0.
    3. **Deployment branches and tags → Selected branches and tags → Add deployment branch or tag rule →
-      Tag → `v*`.** Only version tags can use the environment, so a branch build can never reach the key.
+      Tag → `v*`.** Only protected version and candidate tags use the environment. A branch build
+      cannot reach the key.
    4. **Environment secrets → Add secret:** `TAURI_SIGNING_PRIVATE_KEY` with the whole contents of
       `updater.key` (paste from the file; never from a terminal that echoes it), then
       `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` with the password. Secrets are write-only afterwards.
