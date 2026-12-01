@@ -117,7 +117,7 @@ export function PlayerBar() {
   return (
     <section
       aria-label="Audio player"
-      className="player-dock relative shrink-0 border-t border-line bg-surface/95 pt-(--dock-chrome) backdrop-blur [--dock-chrome:1.25rem] supports-[backdrop-filter]:bg-surface/85 pointer-coarse:[--dock-chrome:1.5rem]"
+      className="player-dock relative shrink-0 border-t border-line bg-surface/95 pt-(--dock-chrome) backdrop-blur [--dock-chrome:1.5rem] supports-[backdrop-filter]:bg-surface/85"
     >
       <div className="dock-actions absolute inset-x-0 top-0 z-10 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start">
         <DockResizeHandle {...dock} />

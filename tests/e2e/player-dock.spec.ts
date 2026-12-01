@@ -22,6 +22,7 @@ test('resizes the dock and saves the current position when closing', async ({ pa
   await expect(grip).toHaveAttribute('aria-valuenow', '145');
   const original = (await play.boundingBox())!.height;
   const bounds = (await grip.boundingBox())!;
+  expect(bounds.height).toBeGreaterThanOrEqual(24);
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
   await page.mouse.down();
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2 + 80, {

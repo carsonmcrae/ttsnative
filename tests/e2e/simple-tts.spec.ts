@@ -9,6 +9,12 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { expectNarrationAudio } from './helpers';
 
+async function chooseVoice(page: Page, name: string) {
+  await page.getByRole('button', { name: /^Voice: .*Change voice$/ }).click();
+  await page.getByRole('textbox', { name: 'Search voices' }).fill(name);
+  await page.getByRole('option', { name: new RegExp(`^${name}\\b`) }).click();
+}
+
 async function listen(page: Page, voiceId: string) {
   const prepared = page.waitForResponse((response) => {
     const endpoint = new URL(response.url()).pathname;
@@ -29,11 +35,19 @@ test('pastes and reads with a chosen voice, then opens and edits a file outside 
   await expect(page).toHaveTitle(/Simple TTS/);
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeDisabled();
   const editor = page.getByLabel('Text to read');
+  await editor.fill('a'.repeat(6001));
+  await expect(page.getByText(/longer than 6,000 characters/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeDisabled();
   await editor.fill('The small garden is quiet this morning.');
   const voice = 'kokoro:bm_george';
-  await page.getByRole('button', { name: /Voice: Heart/ }).click();
-  await page.getByRole('textbox', { name: 'Search voices' }).fill('George');
-  await page.getByRole('option', { name: /George/ }).click();
+  await chooseVoice(page, 'George');
+  const sample = page.waitForResponse((response) =>
+    response.url().endsWith('/api/voices/' + voice + '/preview'),
+  );
+  await page.getByRole('button', { name: 'Preview voice' }).click();
+  expectNarrationAudio(await sample);
+  await page.getByRole('button', { name: 'Stop preview' }).click();
+  await expect(editor).toHaveValue('The small garden is quiet this morning.');
   await listen(page, voice);
   await page
     .getByLabel('Open file')
@@ -56,7 +70,7 @@ test('fits the phone and plays a short passage @mobile', async ({ page }) => {
     await page.evaluate(() => window.innerWidth),
   );
   await page.getByLabel('Text to read').fill('A short passage plays on the phone.');
-  await expect(page.getByRole('button', { name: /Voice: Heart/ })).toBeVisible();
+  await chooseVoice(page, 'Heart');
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeInViewport();
   await listen(page, 'kokoro:af_heart');
 });

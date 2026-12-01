@@ -18,6 +18,10 @@ a longer guided session. The reader and default voices are available without Voi
    cast. An audiobook export uses the narrator and cast you selected. **Harbor Narrator** is a
    ready-made voice in the catalog and uses the same optional engine.
 
+Essential and complete library backups include saved designed voices and their references. When
+you open a restored library, install the optional pack on a compatible host before generating new
+speech. The backup archive contains private library data and is unencrypted.
+
 Generation, previewing, and narration run on your computer. The engine supports English in
 TTSNative. New sentences can take longer to generate than they take to hear, so live reading may
 pause between uncached sentences. You can export an audiobook to listen without those pauses.

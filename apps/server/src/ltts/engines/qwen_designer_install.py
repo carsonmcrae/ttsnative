@@ -78,7 +78,7 @@ def _run(command: list[str], env: dict[str, str], working: Path, context: JobCon
 
 
 def _compatible() -> str | None:
-    if sys.platform != "win32" or platform.machine().lower() not in ("amd64", "x86_64"):
+    if platform.system() != "Windows" or platform.machine().lower() not in ("amd64", "x86_64"):
         return "Voice Designer currently installs on Windows x64 with supported NVIDIA graphics."
     if install_blocker():
         return "Windows S mode prevents the separate Voice Designer runtime from running."

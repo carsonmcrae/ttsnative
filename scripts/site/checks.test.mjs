@@ -199,6 +199,8 @@ test('the production-mode build keeps new claims gated and advertises the two ve
   assert.match(home, /id="speech"/);
   assert.match(home, /aria-current="page">Home/);
   assert.match(features, /"@type":"VideoObject"/);
+  assert.match(features, /<a class="skip" href="#main">Skip to content<\/a>\s*<header/);
+  assert.doesNotMatch(features, /Simple TTS for a quick listen|Harbor Narrator/);
   for (const route of ['/features/', '/install/', '/about/']) {
     assert.ok(sitemapXml.includes(base + route));
   }

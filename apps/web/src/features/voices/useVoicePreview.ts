@@ -36,7 +36,9 @@ export function useVoicePreview() {
   const stop = useCallback(() => {
     pending.current?.abort();
     element.pause();
-    setState((s) => ({ ...s, status: 'idle', voiceId: null }));
+    setState((s) =>
+      s.status === 'idle' && !s.error ? s : { status: 'idle', voiceId: null, error: null },
+    );
   }, [element]);
 
   /** Plays `text` (or the server's standard sample when it is blank) in the given voice. */

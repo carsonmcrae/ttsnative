@@ -10,6 +10,14 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+// Navigation assertions exercise the real routes without timing their Vite module transforms.
+import '@/features/exports/ExportsPage';
+import '@/features/explore/ExplorePage';
+import '@/features/library/LibraryPage';
+import '@/features/settings/SettingsPage';
+import '@/features/simple-tts/SimpleTtsPage';
+import '@/features/studio/VoiceStudioPage';
+import '@/features/voices/VoiceLibraryPage';
 import { desktop } from '@/lib/desktop';
 import {
   documentDetail,
@@ -28,6 +36,31 @@ afterEach(() => {
   window.history.pushState({}, '', '/');
   localStorage.removeItem('ttsnative.sidebar.collapsed');
 });
+
+async function renderNavigation(path = '/library') {
+  mockApi({
+    'GET /api/engines': [kokoro()],
+    'GET /api/preferences': preferences,
+    'GET /api/voices': [voice()],
+    'GET /api/voice-profiles': [],
+    'GET /api/system': () => json({ error: { code: 'starting', message: 'Starting.' } }, 503),
+    'GET /api/documents': [],
+    'GET /api/library/works': [],
+    'GET /api/library/works/settings': {
+      enabled: true,
+      bundled: true,
+      downloadedCount: 0,
+      downloadedBytes: 0,
+    },
+    'GET /api/exports': [],
+    'GET /api/integrations/audiobookshelf': { configured: false, hasKey: false },
+  });
+  window.history.pushState({}, '', path);
+  const user = userEvent.setup();
+  render(<App />);
+  const [sidebar, tabs] = await screen.findAllByRole('navigation', { name: 'Main' });
+  return { user, nav: within(sidebar as HTMLElement), tabs: within(tabs as HTMLElement) };
+}
 
 describe('App', () => {
   it('mounts the title bar inside the native window', async () => {
@@ -173,40 +206,25 @@ describe('App', () => {
     expect(await screen.findByText('Voices need repair')).toBeInTheDocument();
   });
 
-  it('moves between the main sections from the navigation', async () => {
-    mockApi({
-      'GET /api/engines': [kokoro()],
-      'GET /api/preferences': preferences,
-      'GET /api/voices': [voice()],
-      'GET /api/voice-profiles': [],
-      'GET /api/system': () => json({ error: { code: 'starting', message: 'Starting.' } }, 503),
-      'GET /api/documents': [],
-      'GET /api/library/works': [],
-      'GET /api/library/works/settings': {
-        enabled: true,
-        bundled: true,
-        downloadedCount: 0,
-        downloadedBytes: 0,
-      },
-      'GET /api/exports': [],
-      'GET /api/integrations/audiobookshelf': { configured: false, hasKey: false },
-    });
-    window.history.pushState({}, '', '/');
-    const user = userEvent.setup();
-    render(<App />);
-    const [nav, tabs] = await screen.findAllByRole('navigation', { name: 'Main' });
-    expect(
-      within(tabs as HTMLElement)
-        .getAllByRole('link')
-        .map((link) => link.textContent),
-    ).toEqual(['Library', 'TTS', 'Voices', 'Studio', 'Exports', 'Settings', 'Help']);
-    const documents = within(nav as HTMLElement).getByRole('region', { name: 'Documents' });
+  it('shows the main navigation and opens Simple TTS from its phone tab', async () => {
+    const { nav, tabs, user } = await renderNavigation('/');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Library' })).toBeInTheDocument();
+    expect(tabs.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Library',
+      'TTS',
+      'Voices',
+      'Studio',
+      'Exports',
+      'Settings',
+      'Help',
+    ]);
+    const documents = nav.getByRole('region', { name: 'Documents' });
     expect(
       within(documents)
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual(['Library', 'Simple TTS', 'Exports']);
-    const simpleTab = within(tabs as HTMLElement).getByRole('link', { name: 'TTS' });
+    const simpleTab = tabs.getByRole('link', { name: 'TTS' });
     expect(simpleTab).toHaveAttribute('title', 'Simple TTS');
     await user.click(simpleTab);
     expect(await screen.findByRole('heading', { level: 1, name: 'Simple TTS' })).toBeVisible();
@@ -214,20 +232,27 @@ describe('App', () => {
     expect(window.location.pathname).toBe('/simple-tts');
     // Source comments must never reach the page (the shell's layout note once did).
     expect(document.body).not.toHaveTextContent(/overflow-clip|\/\/ /);
-    const go = async (link: string, heading: string) => {
-      await user.click(within(nav as HTMLElement).getByRole('link', { name: link }));
-      expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
-    };
-    await go('Voices', 'Voices');
-    await go('Voice Studio', 'Voice Studio');
-    await go('Exports', 'Exports');
-    await go('Settings', 'Settings');
-    await go('Library', 'Library');
-    // The included books are a tab of the library, not a section of their own.
+  });
+
+  it.each(['Voices', 'Voice Studio', 'Exports', 'Settings'])(
+    'opens %s from the sidebar',
+    async (title) => {
+      const { nav, user } = await renderNavigation();
+      await user.click(nav.getByRole('link', { name: title }));
+      expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+    },
+  );
+
+  it('opens included books inside Library and returns from the sidebar', async () => {
+    const { nav, user } = await renderNavigation();
     await user.click(await screen.findByRole('link', { name: 'Explore included books' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Explore' })).toBeInTheDocument();
-    await go('Library', 'Library');
-    // The sidebar shows the version this copy runs and leads to About.
+    await user.click(nav.getByRole('link', { name: 'Library' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Library' })).toBeInTheDocument();
+  });
+
+  it('links the displayed version to About', async () => {
+    const { user } = await renderNavigation();
     const version = screen.getByRole('link', { name: 'Version test' });
     expect(version).toHaveAttribute('href', '/settings#about');
     await user.click(version);

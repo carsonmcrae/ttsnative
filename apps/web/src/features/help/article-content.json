@@ -8,7 +8,7 @@
       "terms": "upload file book import drag drop multi batch text clipboard PDF Word EPUB Markdown MOBI FB2 HTML webpage Open with simple tts quick read",
       "target": "uploads",
       "steps": [
-        "For a quick listen, open Simple TTS under Documents. Paste text or open a file, then search the voice picker, which includes imported voices and Voice Studio profiles. Unavailable voices appear disabled. Press Play to listen. The passage stays outside your Library.",
+        "For a quick listen, open Simple TTS under Documents. Paste text or open a file, then search the voice picker, which includes imported voices and Voice Studio profiles. Unavailable voices appear disabled. Try a sample with Preview voice, or press Play to read your draft. The passage stays outside your Library.",
         "In Library, choose Upload documents or drag files onto the page. You can select several files together.",
         "Use Paste text for a short passage. On the host computer, open More import options to import a public web page.",
         "Open a document to read it. Find it again with Library search, Filters & sort, or the views on the left.",

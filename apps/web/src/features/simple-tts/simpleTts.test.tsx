@@ -55,6 +55,53 @@ it('fits long input into preview limits without dropping non-BMP characters or s
   expect(speechChunks('a'.repeat(240) + ' b')).toEqual(['a'.repeat(240), 'b']);
 });
 
+it('previews the chosen voice without using or saving the draft and can cancel or stop it', async () => {
+  const endpoint = '/api/voices/' + GEORGE + '/preview';
+  let complete: (response: Response) => void = () => {};
+  const pending = new Promise<Response>((resolve) => {
+    complete = resolve;
+  });
+  const { calls } = mockApi({
+    ...base,
+    ['POST ' + endpoint]: vi.fn().mockReturnValueOnce(pending).mockImplementation(fakeAudio),
+  });
+  const user = userEvent.setup();
+  renderWithApp(<SimpleTtsPage />);
+  await user.click(await screen.findByRole('button', { name: DEFAULT_PICKER }));
+  await user.click(screen.getByRole('option', { name: /George/ }));
+  await user.click(screen.getByRole('button', { name: 'Preview voice' }));
+  await user.click(await screen.findByRole('button', { name: 'Cancel preview' }));
+  await act(async () => complete(fakeAudio()));
+  expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole('button', { name: 'Preview voice' }));
+  await user.click(await screen.findByRole('button', { name: 'Stop preview' }));
+  expect(screen.getByRole('button', { name: 'Preview voice' })).toBeEnabled();
+  expect(screen.getByLabelText('Text to read')).toHaveValue('');
+  expect(
+    calls.filter(({ method }) => method === 'POST').map(({ path, body }) => [path, body]),
+  ).toEqual(Array.from({ length: 2 }, () => [endpoint, JSON.stringify({ text: null, pace: 1 })]));
+});
+
+it('clears a failed preview when reading the draft succeeds', async () => {
+  mockApi({
+    ...base,
+    'POST /api/voices/': vi
+      .fn()
+      .mockReturnValueOnce(new Response(null, { status: 503 }))
+      .mockImplementation(fakeAudio),
+  });
+  const user = userEvent.setup();
+  renderWithApp(<SimpleTtsPage />);
+  await user.click(await screen.findByRole('button', { name: 'Preview voice' }));
+  expect(await screen.findByText('Couldn’t play audio')).toBeVisible();
+
+  setText(PASSAGE);
+  await user.click(screen.getByRole('button', { name: /^Play$/ }));
+  await screen.findByText('Reading aloud');
+  expect(screen.queryByText('Couldn’t play audio')).not.toBeInTheDocument();
+});
+
 it('makes the full catalog searchable and reads with imported and Studio voices', async () => {
   const imported = voice({
     id: 'custom:imported',
@@ -282,4 +329,9 @@ it('keeps only one reader speaking and can resume after the browser blocks autop
   await screen.findByText('Reading aloud');
   await act(() => reader.play());
   await waitFor(() => expect(screen.getByRole('button', { name: 'Resume' })).toBeVisible());
+  await user.click(screen.getByRole('button', { name: 'Preview voice' }));
+  await screen.findByRole('button', { name: 'Stop preview' });
+  expect(reader.getState().status).toBe('paused');
+  await act(() => reader.play());
+  await screen.findByRole('button', { name: 'Preview voice' });
 });

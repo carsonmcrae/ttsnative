@@ -71,12 +71,16 @@ async function instanceFor(baseURL: string): Promise<Instance> {
   const origin = new URL(baseURL);
   if (origin.hostname !== '127.0.0.1' || origin.protocol !== 'http:')
     throw new Error('Agent E2E requires its isolated loopback server.');
+  const runId = process.env.LTTS_E2E_RUN_ID;
+  if (!runId || !/^[a-f0-9]{32}$/.test(runId)) {
+    throw new Error('Agent E2E requires a valid run identifier.');
+  }
   const directory = path.resolve(
     import.meta.dirname,
     '..',
     '..',
     '.e2e-data',
-    origin.port,
+    `${origin.port}-${runId}`,
     'agent-discovery',
   );
   for (const name of await readdir(directory)) {

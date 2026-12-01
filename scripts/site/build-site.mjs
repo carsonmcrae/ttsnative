@@ -195,7 +195,11 @@ function addNavigation(pages, base, navigation) {
       .replaceAll(/(<a href=")([^"]+)(")/g, (link, start, href, end) =>
         href === route ? start + href + end + ' aria-current="page"' : link,
       );
-    entry.html = entry.html.replace(/<main\b/, (main) => header + '    ' + main);
+    const skip =
+      entry.html.includes('id="main"') && !entry.html.includes('class="skip"')
+        ? '<a class="skip" href="#main">Skip to content</a>\n    '
+        : '';
+    entry.html = entry.html.replace(/<main\b/, (main) => skip + header + '    ' + main);
   }
 }
 

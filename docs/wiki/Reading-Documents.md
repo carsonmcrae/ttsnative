@@ -158,6 +158,7 @@ Open **Simple TTS** under **Documents**, or tap **TTS** on a paired phone. Paste
 characters or open a short plain text (TXT), Markdown, text-based PDF, Word (DOCX) or EPUB file.
 You can edit the text on the page before you play it. Search the same catalog as **Voices**,
 including voices you imported or created in Voice Studio. Unavailable choices appear disabled.
+Select **Preview voice** to hear a short sample without changing your draft.
 Use **Play**, **Pause** or **Stop** to control playback.
 
 Speech is generated on the computer running TTSNative. Your draft and opened file stay outside

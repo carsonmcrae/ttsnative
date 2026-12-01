@@ -9,7 +9,7 @@ docs: changed
 
 ## New
 
-- Read a short passage in Simple TTS. Paste text or open a file, choose a voice, and listen without adding a document to your library.
+- Read a short passage in Simple TTS. Paste text or open a file, preview a voice, and listen without adding a document to your library.
 - Edit the reading text in your library, review previous changes, and undo or restore revisions while keeping the imported original.
 - Attach private comments to a passage or chapter and jump to their text from the reader.
 - Save a text, Markdown or Word copy of a document, or open a print preview to save a PDF.

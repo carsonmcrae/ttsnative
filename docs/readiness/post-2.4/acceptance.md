@@ -113,12 +113,20 @@ contains the exact Harbor Narrator reference and transcript. A separate small-pa
 exercised the pinned installer flags and built the SoX wrapper with uv offline. A fresh full pack
 download and installation in the two current Windows packages remain open.
 
+The integrated source, with the Windows platform detection correction, also generated two new
+auditions (2.40 and 2.56 seconds) on the RTX 3080 using the already installed verified models. A
+526,056-byte essential backup restored the chosen voice ID, reference WAV, exact transcript, and
+character assignment in a separate library. A newly started app using that library synthesized an
+uncached sentence on CUDA and exported a 5.031-second cast WAV. All 90,512 newly generated Qwen
+frames and 30,239 Kokoro narration frames matched the decoded export. This exercises a real restored
+voice with source builds. It leaves the clean pack install and installed-package trial open.
+
 ## Data preservation and packaging
 
 - The exact public 2.4.0 direct installer passed a clean Windows 11 guest installation and launched. The same installed application seeded and re-opened a synthetic library with documents, a real voice recording, metadata, a completed export and a paused export with saved sentences. [Published build acceptance](../2.4.0/acceptance.md)
 - The actual published 2.3.0 direct app verified and installed its 2.4.0 update through the updater and reopened the same synthetic document. Both versions were from the public download channel.
 - The new source tests exercise an actual SQLite snapshot, abrupt termination inside a migration, portable file integrity, unavailable disk space, and activation in a separate fixture profile. In Chromium, a real 410,062-byte ZIP upload recovered a separate verified library and preserved newer activity in the active library. This evidence applies to the temporary source library. [Safety details](../../guides/data-safety.md)
-- The direct Windows 11 rehearsals use official historical 2.1.0, 2.2.0 and 2.4.0 baselines, each seeded through the installed app. The 4332958 CI development installer reopened the seeded 2.1.0 and 2.4.0 libraries after an in-place update. Both preserved the original fixture rows, file bytes and functional readback. The 2.4.0 trial also matched the extended backup and restore inventories. [Desktop checks and test installer](https://github.com/carsonmcrae/ttsnative/actions/runs/46704480118)
+- The direct Windows 11 rehearsals used official historical 2.1.0, 2.2.0 and 2.4.0 baselines, each seeded through the installed app. The 4332958 CI development installer reopened all three seeded libraries after in-place updates. Their receipts record matching original and extended fixture data and reopening both restored libraries in the installed app. These rehearsals apply to that earlier development installer. [Desktop checks and test installer](https://github.com/carsonmcrae/ttsnative/actions/runs/46704480118)
 - The cached 4332958 CI NSIS (merge checkout `a20bff1a60`) also passed a same-version reinstall in a disconnected Windows 11 guest. Installer exit code was 0. The native Library reopened with five fixture documents, local health and documents endpoints answered, and the bundled Kokoro model returned 164,876 bytes of newly synthesized audio. This development build predates the current source changes. No Microsoft account was used.
 - Implementation commit `654ca01769be17ef43d21a7ce7636bf63d73ff14` passed the clean installer smoke test, persistence across restart and crash, low-space refusal, Store package build and the signed test-key update on Windows CI. Its full real-model and browser workflow also passed. These CI installers are development packages. [Desktop](https://github.com/carsonmcrae/ttsnative/actions/runs/46707204371) · [Inference and browser tests](https://github.com/carsonmcrae/ttsnative/actions/runs/46707186833)
 - The offline Store fixture tested the cached 4332958 CI MSIX (merge checkout `a20bff1a60`). Windows rejected deployment with `0x800B0100` because the artifact has no package signature. The existing `2.3.0.7` package remained installed and reported signature kind `Developer`. This verifies the offline failure and preserves the private fixture. The case needs a signed MSIX and an authentic Store-installed baseline for a Store-channel upgrade. No Microsoft account was used.
@@ -129,3 +137,13 @@ download and installation in the two current Windows packages remain open.
 - [ ] Attach final report URLs and the passing quality-gate evidence for the PR head and final release candidate. Record any test with actual limited scope, such as browser print preview.
 
 Use [the installed trial procedure](../../guides/windows-preservation-trial.md) and [the permanent data-safety gate instructions](../../guides/data-safety.md) to record new results.
+
+## Browser accessibility spot checks
+
+On Windows Chromium, the Library reflowed from 1,600 to 640 CSS pixels, covering the horizontal
+space available at 80% through 200% zoom in a 1,280-pixel window, and at a 360-pixel phone size.
+Voices, Storage, and Exports also fit their sampled desktop and phone widths. Keyboard checks
+covered the player grip, document-close confirmation and focus return, and global search.
+The grip’s target measured 24 CSS pixels after the correction. The sampled routes and the active
+reader at 640 by 500 had no serious or critical findings in the automated axe checks. This covers
+Chromium reflow and keyboard interaction. Native WebView2 zoom and a screen-reader pass are separate.

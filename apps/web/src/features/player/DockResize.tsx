@@ -155,7 +155,7 @@ export function DockResizeHandle({
       aria-disabled={max === MIN_SIZE || undefined}
       tabIndex={0}
       title="Drag or scroll to resize the player"
-      className="group col-start-2 grid h-5 w-28 cursor-ns-resize touch-none place-items-center rounded-[var(--radius-sm)] select-none focus-visible:-outline-offset-2 aria-disabled:cursor-default aria-disabled:opacity-50 pointer-coarse:h-6"
+      className="group col-start-2 grid h-6 w-28 cursor-ns-resize touch-none place-items-center rounded-[var(--radius-sm)] select-none focus-visible:-outline-offset-2 aria-disabled:cursor-default aria-disabled:opacity-50"
       onPointerDown={start}
       onPointerMove={move}
       onPointerUp={finish}

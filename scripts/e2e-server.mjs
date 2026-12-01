@@ -8,7 +8,8 @@
  *   (`--no-models`, to test the "model not installed" experience). Stops its process tree on exit.
  * Does NOT belong: Building the UI (npm run build runs first) or the tests themselves.
  */
-import { mkdirSync, mkdtempSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { color, printFailure } from './lib/log.mjs';
 import { repoRoot, serverDir, webDir } from './lib/paths.mjs';
@@ -24,10 +25,13 @@ async function main() {
   if (!Number.isInteger(port) || port < 1024 || port > 65535) {
     throw new Error('--port must be a port from 1024 to 65535.');
   }
+  const runId = process.env.LTTS_E2E_RUN_ID ?? randomUUID().replaceAll('-', '');
+  if (!/^[a-f0-9]{32}$/.test(runId)) throw new Error('Invalid E2E run identifier.');
   const uv = await resolveUv({ allowDownload: false });
   const testData = path.join(repoRoot, '.e2e-data');
   mkdirSync(testData, { recursive: true });
-  const dataDir = mkdtempSync(path.join(testData, `${port}-`));
+  const dataDir = path.join(testData, `${port}-${runId}`);
+  mkdirSync(dataDir);
   const env = {
     ...uvEnv(),
     LTTS_ENV: 'production',

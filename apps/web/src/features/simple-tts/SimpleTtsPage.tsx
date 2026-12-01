@@ -6,7 +6,7 @@
  * Does NOT belong: The Library, saved reading sessions, or installing voices.
  */
 import { useMutation } from '@tanstack/react-query';
-import { Pause, Play, Square } from 'lucide-react';
+import { AudioLines, Pause, Play, Square } from 'lucide-react';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router';
 import { api, describeError } from '@/api/client';
@@ -20,6 +20,7 @@ import { usePageTitle } from '@/components/ui/Layout';
 import type { PlaybackController, PlayerState } from '@/features/player/controller';
 import { usePlayer } from '@/features/player/PlayerProvider';
 import { VoicePicker } from '@/features/player/VoicePicker';
+import { useVoicePreview, type PreviewState } from '@/features/voices/useVoicePreview';
 import { createSimplePlayback, SIMPLE_TTS_CHAR_LIMIT } from './simplePlayback';
 
 const ACCEPT = '.txt,.md,.markdown,.pdf,.docx,.epub';
@@ -29,7 +30,7 @@ function isPlaying(status: PlayerState['status']): boolean {
   return status === 'playing' || status === 'loading';
 }
 
-function useSimplePlayback(reader: PlaybackController) {
+function useSimplePlayback(reader: PlaybackController, stopPreview: () => void) {
   const [{ controller, start }] = useState(() => createSimplePlayback(new Audio()));
   const state = useSyncExternalStore(
     (listener) => controller.subscribe(listener),
@@ -37,13 +38,16 @@ function useSimplePlayback(reader: PlaybackController) {
   );
   useEffect(() => {
     const unsubscribe = reader.subscribe(({ status }) => {
-      if (isPlaying(status)) controller.pause(false);
+      if (isPlaying(status)) {
+        controller.pause(false);
+        stopPreview();
+      }
     });
     return () => {
       unsubscribe();
       controller.unload();
     };
-  }, [controller, reader]);
+  }, [controller, reader, stopPreview]);
   return { controller, state, start };
 }
 
@@ -116,13 +120,20 @@ function PlaybackControls({
   );
 }
 
+const PREVIEW_LABEL: Record<PreviewState['status'], string> = {
+  idle: 'Preview voice',
+  loading: 'Cancel preview',
+  playing: 'Stop preview',
+};
+
 export default function SimpleTtsPage() {
   usePageTitle('Simple TTS');
   const [text, setText] = useState('');
   const [fileName, setFileName] = useState('');
   const [selected, setSelected] = useState('');
   const { controller: reader, state: readerState } = usePlayer();
-  const { controller, state, start } = useSimplePlayback(reader);
+  const preview = useVoicePreview();
+  const { controller, state, start } = useSimplePlayback(reader, preview.stop);
   const catalog = useVoices();
   const voices = catalog.data ?? [];
   const voice =
@@ -132,6 +143,7 @@ export default function SimpleTtsPage() {
   const voiceId = voice?.id ?? '';
   const length = useMemo(() => Array.from(text.trim()).length, [text]);
   const tooLong = length > SIMPLE_TTS_CHAR_LIMIT;
+  const audioError = state.error ?? preview.state.error;
   const openFile = useMutation({
     gcTime: 0,
     mutationFn: (file: File) =>
@@ -147,12 +159,23 @@ export default function SimpleTtsPage() {
   });
 
   function play() {
+    preview.stop();
     if (isPlaying(reader.getState().status)) reader.pause();
     if (state.document) void controller.play();
     else {
       setSelected(voiceId);
       void start(text, voiceId);
     }
+  }
+
+  function previewVoice() {
+    if (preview.state.status !== 'idle') {
+      preview.stop();
+      return;
+    }
+    if (isPlaying(reader.getState().status)) reader.pause();
+    controller.pause(false);
+    void preview.play(voiceId, '');
   }
 
   return (
@@ -228,6 +251,7 @@ export default function SimpleTtsPage() {
                   triggerId={id}
                   triggerClassName="h-11 w-full justify-start border border-line-strong bg-surface text-text shadow-soft"
                   onChange={(id) => {
+                    preview.stop();
                     controller.unload();
                     setSelected(id);
                   }}
@@ -241,6 +265,14 @@ export default function SimpleTtsPage() {
               )
             }
           </Field>
+          <Button
+            className="max-sm:h-11"
+            disabled={!voice}
+            icon={<AudioLines size={16} aria-hidden="true" />}
+            onClick={previewVoice}
+          >
+            {PREVIEW_LABEL[preview.state.status]}
+          </Button>
           <PlaybackControls
             controller={controller}
             state={state}
@@ -262,9 +294,9 @@ export default function SimpleTtsPage() {
             </Link>
           </Banner>
         ) : null}
-        {state.error ? (
-          <Banner tone="error" title="Couldn’t play this passage">
-            {state.error.message}
+        {audioError ? (
+          <Banner tone="error" title="Couldn’t play audio">
+            {audioError.message}
           </Banner>
         ) : null}
       </div>

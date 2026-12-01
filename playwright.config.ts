@@ -6,6 +6,7 @@
  * Does NOT belong: Unit tests (Vitest/pytest) or building the UI (`npm run test:e2e` builds first).
  */
 import { defineConfig, devices } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 
 const CI = Boolean(process.env.CI);
 const port = Number(process.env.LTTS_E2E_PORT ?? 8799);
@@ -13,6 +14,7 @@ if (!Number.isInteger(port) || port < 1025 || port > 65535) {
   throw new Error('LTTS_E2E_PORT must be a port from 1025 to 65535.');
 }
 const baseURL = `http://127.0.0.1:${port}`;
+process.env.LTTS_E2E_RUN_ID ??= randomUUID().replaceAll('-', '');
 
 export default defineConfig({
   testDir: 'tests/e2e',

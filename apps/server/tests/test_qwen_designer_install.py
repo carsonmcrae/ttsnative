@@ -93,20 +93,20 @@ def gpu(
 @pytest.mark.parametrize(
     ("system", "machine", "s_mode", "devices", "message"),
     [
-        ("linux", "amd64", False, (gpu(),), "Windows x64"),
-        ("win32", "arm64", False, (gpu(),), "Windows x64"),
-        ("win32", "amd64", True, (gpu(),), "S mode"),
-        ("win32", "amd64", False, (gpu(vendor="AMD"),), "Ampere"),
-        ("win32", "amd64", False, (gpu(cc=(7, 5)),), "Ampere"),
-        ("win32", "x86_64", False, (gpu(driver=559),), "Ampere"),
-        ("win32", "amd64", False, (gpu(memory=4096),), "Ampere"),
-        ("win32", "amd64", False, (gpu(cc=(7, 5)), gpu()), ""),
-        ("win32", "amd64", False, (gpu(cc=None), gpu()), ""),
-        ("win32", "amd64", False, (gpu(driver=None), gpu(cc=(7, 5))), "could not verify"),
-        ("win32", "amd64", False, (gpu(cc=None),), "could not verify"),
-        ("win32", "amd64", False, (gpu(driver=None),), "could not verify"),
-        ("win32", "amd64", False, (gpu(memory=None),), "could not verify"),
-        ("win32", "amd64", False, (gpu(cc=None, driver=None, memory=None),), "could not verify"),
+        ("Linux", "amd64", False, (gpu(),), "Windows x64"),
+        ("Windows", "arm64", False, (gpu(),), "Windows x64"),
+        ("Windows", "amd64", True, (gpu(),), "S mode"),
+        ("Windows", "amd64", False, (gpu(vendor="AMD"),), "Ampere"),
+        ("Windows", "amd64", False, (gpu(cc=(7, 5)),), "Ampere"),
+        ("Windows", "x86_64", False, (gpu(driver=559),), "Ampere"),
+        ("Windows", "amd64", False, (gpu(memory=4096),), "Ampere"),
+        ("Windows", "amd64", False, (gpu(cc=(7, 5)), gpu()), ""),
+        ("Windows", "amd64", False, (gpu(cc=None), gpu()), ""),
+        ("Windows", "amd64", False, (gpu(driver=None), gpu(cc=(7, 5))), "could not verify"),
+        ("Windows", "amd64", False, (gpu(cc=None),), "could not verify"),
+        ("Windows", "amd64", False, (gpu(driver=None),), "could not verify"),
+        ("Windows", "amd64", False, (gpu(memory=None),), "could not verify"),
+        ("Windows", "amd64", False, (gpu(cc=None, driver=None, memory=None),), "could not verify"),
     ],
 )
 def test_windows_cuda_hardware_requirements(
@@ -117,7 +117,7 @@ def test_windows_cuda_hardware_requirements(
     devices: tuple[SimpleNamespace, ...],
     message: str,
 ) -> None:
-    monkeypatch.setattr(installer.sys, "platform", system)
+    monkeypatch.setattr(installer.platform, "system", lambda: system)
     monkeypatch.setattr(installer.platform, "machine", lambda: machine)
     monkeypatch.setattr(installer, "install_blocker", lambda: "Restricted" if s_mode else None)
     monkeypatch.setattr(installer, "detect_gpus", lambda: devices)
@@ -128,7 +128,7 @@ def test_windows_cuda_hardware_requirements(
 def test_unknown_gpu_is_rejected_before_preparing_any_download(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(installer.sys, "platform", "win32")
+    monkeypatch.setattr(installer.platform, "system", lambda: "Windows")
     monkeypatch.setattr(installer.platform, "machine", lambda: "amd64")
     monkeypatch.setattr(installer, "install_blocker", lambda: None)
     monkeypatch.setattr(installer, "detect_gpus", lambda: (gpu(memory=None),))

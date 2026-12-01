@@ -10,6 +10,9 @@ import { onlineManager } from '@tanstack/react-query';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+// Load the view modules independently of the local API requests this suite exercises.
+import '@/features/library/LibraryPage';
+import '@/features/reader/ReaderPage';
 import { documentDetail, kokoro, mockApi, preferences, readerRoutes, voice } from '@/test/render';
 import { App } from './App';
 
@@ -69,11 +72,10 @@ describe('Local API without an internet connection', () => {
       act(() => onlineManager.setOnline(false));
       await user.click(screen.getByRole('button', { name: 'Paste text' }));
       const dialog = screen.getByRole('dialog', { name: 'Paste text' });
-      await user.type(within(dialog).getByLabelText('Title (optional)'), added.title);
-      await user.type(
-        within(dialog).getByLabelText('Text'),
-        'A new sentence, stored on this computer.',
-      );
+      await user.click(within(dialog).getByLabelText('Title (optional)'));
+      await user.paste(added.title);
+      await user.click(within(dialog).getByLabelText('Text'));
+      await user.paste('A new sentence, stored on this computer.');
       await user.click(within(dialog).getByRole('button', { name: 'Add to library' }));
       expect(
         await screen.findByRole('heading', { level: 1, name: added.title }, { timeout: 3500 }),
