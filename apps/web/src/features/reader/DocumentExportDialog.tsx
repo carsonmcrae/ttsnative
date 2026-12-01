@@ -199,7 +199,7 @@ function ExportForm({
               </Select>
             )}
           </Field>
-          {source ? null : (
+          {!source && (
             <Field label="Version">
               {({ id }) => (
                 <Select
@@ -224,7 +224,7 @@ function ExportForm({
               )}
             </Field>
           )}
-          {wordComments ? (
+          {wordComments && (
             <Checkbox
               checked={includeComments}
               onCheckedChange={(value) => {
@@ -232,12 +232,12 @@ function ExportForm({
               }}
               label="Include private comments as Word comments"
             />
-          ) : null}
+          )}
           <ExportDetails format={format} hasSource={editor.hasSource} />
-          {request.isError ? <Banner tone="error">{describeError(request.error)}</Banner> : null}
-          {downloaded ? (
+          {request.isError && <Banner tone="error">{describeError(request.error)}</Banner>}
+          {downloaded && (
             <StatusRegion label="Download requested">Download requested.</StatusRegion>
-          ) : null}
+          )}
         </div>
       )}
     </Dialog>

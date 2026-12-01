@@ -67,6 +67,13 @@ export function PortableBackups() {
     onSuccess: () => cache.invalidateQueries({ queryKey: KEY }),
   });
   const error = action.error ?? backups.error;
+  let status = action.data;
+  if (action.isPending) {
+    status =
+      action.variables.kind === 'restore-upload'
+        ? 'Uploading and restoring the selected backup…'
+        : 'Checking library files. This can take a while…';
+  }
   return (
     <section aria-label="Portable backups" className="mt-4 grid gap-3 border-t border-line pt-4">
       <h4 className="font-semibold">Portable backups</h4>
@@ -153,13 +160,7 @@ export function PortableBackups() {
         </Button>
       </div>
       {error ? <Banner tone="error">{describeError(error)}</Banner> : null}
-      <StatusRegion className="text-muted">
-        {action.isPending
-          ? action.variables.kind === 'restore-upload'
-            ? 'Uploading and restoring the selected backup…'
-            : 'Checking library files. This can take a while…'
-          : action.data}
-      </StatusRegion>
+      <StatusRegion className="text-muted">{status}</StatusRegion>
       {backups.data?.length ? (
         <ul className="divide-y divide-line">
           {backups.data.map((backup) => (

@@ -65,7 +65,7 @@ checks below require the public 2.4.0 release. [PR #125](https://github.com/cars
       guest: d44ce7d7628ec1783a4c411645bf4f702aa719cefcb894114bd9ba5b343300e4. The registry reported
       2.4.0 after installation, the first-run Library opened, and the local health and document
       requests succeeded. [Clean install result](public-install-check.png).
-- [x] **Website and release notes.** Verified on 2026-12-01. The [home page](https://ttsnative.com/),
+- [x] **Website and release notes.** — verified: 2026-12-01. The [home page](https://ttsnative.com/),
       [download page](https://ttsnative.com/download) and [release history](https://ttsnative.com/releases.html)
       returned HTTP 200 and linked to the published 2.4.0 installer. Its release digest and size
       matched the downloaded installer used in the clean trial.

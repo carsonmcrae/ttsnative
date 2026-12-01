@@ -13,7 +13,7 @@ import re
 import shutil
 import sqlite3
 from collections.abc import Iterator
-from contextlib import closing
+from contextlib import closing, suppress
 from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -73,12 +73,9 @@ def _inside(folder: Path, name: str) -> Path:
     resolved = path.resolve()
     if resolved.parent != anchor or resolved != anchor / name:
         raise ConflictError("This recovery item points outside its folder.", code="invalid_checkpoint")
-    try:
-        entry = path.lstat()
-    except FileNotFoundError:
-        return path
-    if linked(entry):
-        raise ConflictError("This recovery item is linked or redirected.", code="invalid_checkpoint")
+    with suppress(FileNotFoundError):
+        if linked(path.lstat()):
+            raise ConflictError("This recovery item is linked or redirected.", code="invalid_checkpoint")
     return path
 
 
