@@ -74,19 +74,18 @@ function selectedRange(
 ): PassageSelection | null {
   let offset = 0;
   let start = 0;
-  const endIndexes = [first, last];
   for (const segment of passage.segments) {
-    if (endIndexes.includes(segment.index)) {
-      const text = root.querySelector('.reader-seg[data-index="' + segment.index + '"]');
-      if (!text) return null;
-      if (segment.index === first)
-        start = offset + selectionOffset(range, text, segment.text.length, 'start');
-      if (segment.index === last) {
-        const end = offset + selectionOffset(range, text, segment.text.length, 'end');
-        return end > start ? { passage, start, end } : null;
-      }
-    }
+    const segmentOffset = offset;
     offset += segment.text.length + breakAfter(segment).length;
+    if (segment.index !== first && segment.index !== last) continue;
+    const text = root.querySelector('.reader-seg[data-index="' + segment.index + '"]');
+    if (!text) return null;
+    if (segment.index === first)
+      start = segmentOffset + selectionOffset(range, text, segment.text.length, 'start');
+    if (segment.index === last) {
+      const end = segmentOffset + selectionOffset(range, text, segment.text.length, 'end');
+      return end > start ? { passage, start, end } : null;
+    }
   }
   // The end belonged to a different physical paragraph.
   return null;
