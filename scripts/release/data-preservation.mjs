@@ -94,21 +94,27 @@ function sameBuild(result, run) {
     result.channel === run.channel &&
     typeof result.fixture === 'string' &&
     result.fixture.trim().length > 0 &&
-    typeof result.sourcePackageSha256 === 'string' &&
-    sha256.test(result.sourcePackageSha256) &&
     typeof result.candidatePackageSha256 === 'string' &&
     sha256.test(result.candidatePackageSha256) &&
-    result.candidatePackageSha256 === run.candidateDigest &&
-    result.sourcePackageSha256 !== result.candidatePackageSha256
+    result.candidatePackageSha256 === run.candidateDigest
   );
 }
 
 /** @param {Record<string,unknown>} result @param {{channel:string, sourceDigest:string, fullName?:string}} run */
 function officialSource(result, run) {
+  const digest = run.sourceDigest;
+  if (!sha256.test(digest) || digest === result.candidatePackageSha256) return false;
+  const archiveMatches = result.sourcePackageSha256 === digest;
+  const catalogMatches = result.sourceCatalogSha256 === digest;
+  if (result.sourcePackageSha256 !== undefined && !archiveMatches) return false;
+  if (result.sourceCatalogSha256 !== undefined && !catalogMatches) return false;
+
+  const fromStore = result.sourceAcquisition === 'microsoft-store';
+  if (run.channel !== 'msix') return archiveMatches && !fromStore;
   return (
-    result.sourcePackageSha256 === run.sourceDigest &&
-    (run.channel !== 'msix' ||
-      (result.sourcePackageFullName === run.fullName && result.sourceSignatureKind === 'Store'))
+    result.sourcePackageFullName === run.fullName &&
+    result.sourceSignatureKind === 'Store' &&
+    (fromStore ? catalogMatches : archiveMatches)
   );
 }
 

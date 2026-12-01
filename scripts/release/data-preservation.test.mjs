@@ -134,6 +134,63 @@ test('validates both current installation channels and retained migration bounda
   assert.equal(dataPreservationVerdict(input()).ok, true);
 });
 
+test('accepts a Store-acquired installed baseline with or without the matching source archive', () => {
+  const installed = { sourceAcquisition: 'microsoft-store', sourceCatalogSha256: store.sha256 };
+  for (const sourcePackageSha256 of [undefined, store.sha256]) {
+    assert.equal(dataPreservationVerdict(input({ ...installed, sourcePackageSha256 })).ok, true);
+  }
+});
+
+test('requires signed Store identity and the independently matched catalog digest for online acquisition', () => {
+  const installed = {
+    sourceAcquisition: 'microsoft-store',
+    sourceCatalogSha256: store.sha256,
+    sourcePackageSha256: undefined,
+  };
+  for (const changed of [
+    { sourceSignatureKind: 'Developer' },
+    { sourcePackageFullName: storeFullName('2.4.0') },
+    { sourceCatalogSha256: undefined },
+    { sourceCatalogSha256: null },
+    { sourceCatalogSha256: 'invalid' },
+    { sourceCatalogSha256: 'f'.repeat(64) },
+    { sourcePackageSha256: null },
+    { sourcePackageSha256: 'f'.repeat(64) },
+    { sourceAcquisition: 'unverified' },
+    { checks: {} },
+    { comparisons: {} },
+  ]) {
+    assert.equal(dataPreservationVerdict(input({ ...installed, ...changed })).ok, false);
+  }
+  assert.equal(dataPreservationVerdict(input({ sourcePackageSha256: undefined })).ok, false);
+  assert.equal(dataPreservationVerdict(input({ sourceCatalogSha256: 'f'.repeat(64) })).ok, false);
+  assert.equal(dataPreservationVerdict(input(installed, 'nsis')).ok, false);
+  assert.equal(
+    dataPreservationVerdict(input({ sourcePackageSha256: undefined }, 'nsis')).ok,
+    false,
+  );
+});
+
+test('rejects an invalid live Store digest or the candidate itself as the source', () => {
+  for (const digest of ['not-a-catalog-digest', candidatePackages.msix]) {
+    const trial = input({
+      sourceAcquisition: 'microsoft-store',
+      sourceCatalogSha256: digest,
+      sourcePackageSha256: undefined,
+    });
+    const report = JSON.parse(trial.reportText);
+    report.channelBaselines.msix.sha256 = digest;
+    assert.equal(
+      dataPreservationVerdict({
+        ...trial,
+        reportText: JSON.stringify(report),
+        published: { ...published, store: { ...store, sha256: digest } },
+      }).ok,
+      false,
+    );
+  }
+});
+
 test('rejects different candidate bytes in one historical NSIS trial', () => {
   const different = input({ candidatePackageSha256: 'e'.repeat(64) }, 'nsis-2.1.0');
   const verdict = dataPreservationVerdict(different);
