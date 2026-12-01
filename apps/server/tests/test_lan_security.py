@@ -65,6 +65,8 @@ REACHABLE = {
     "GET /api/documents/{document_id}/cover", "PUT /api/documents/{document_id}/cover",
     "DELETE /api/documents/{document_id}/cover", "GET /api/documents/{document_id}/details",
     "PUT /api/documents/{document_id}/details", "PUT /api/documents/{document_id}/progress",
+    "GET /api/documents/{document_id}/media", "GET /api/documents/{document_id}/media/{media_id}/audio",
+    "GET /api/documents/{document_id}/sections/{section_index}/characters",
     "GET /api/documents/{document_id}/search", "GET /api/documents/{document_id}/sections/{section_index}",
     "PATCH /api/documents/{document_id}/sections/{section_index}",
     "GET /api/documents/{document_id}/segments/{index}/audio", "POST /api/documents/{document_id}/segments/{index}/takes",

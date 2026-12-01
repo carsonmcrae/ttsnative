@@ -118,6 +118,20 @@ function copyMedia(out, guides) {
   const wanted = new Set(
     sources.flatMap((html) => [...html.matchAll(/images\/([\w.-]+)/g)].map((m) => String(m[1]))),
   );
+  const tutorials = new Set(
+    sources.flatMap((html) =>
+      [...html.matchAll(/tutorials\/([a-z0-9-]+\.(?:mp4|webp|vtt))/g)].map((match) =>
+        String(match[1]),
+      ),
+    ),
+  );
+  if (tutorials.size) mkdirSync(path.join(out, 'tutorials'), { recursive: true });
+  for (const file of tutorials) {
+    copyFileSync(
+      path.join(repoRoot, 'apps', 'web', 'public', 'tutorials', file),
+      path.join(out, 'tutorials', file),
+    );
+  }
   mkdirSync(path.join(out, 'images'), { recursive: true });
   for (const file of wanted) {
     copyFileSync(path.join(repoRoot, 'docs', 'images', file), path.join(out, 'images', file));

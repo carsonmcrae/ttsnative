@@ -8,56 +8,13 @@
  * Does NOT belong: The theme switch and diagnostics text (src/test/screens.test.tsx).
  */
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SystemInfo } from '@/api/types';
-import type { usePlayer } from '@/features/player/PlayerProvider';
 import { DEFAULT_READING_TEXT, readReadingText } from '@/lib/readingText';
-import { json, kokoro, mockApi, PlayerSpy, preferences, renderWithApp, voice } from '@/test/render';
-import SettingsPage from './SettingsPage';
+import { preferences } from '@/test/render';
+import { api, failure, renderSettings, system } from '@/test/settings';
 import { diagnosticsReport } from './SystemSections';
 
 afterEach(() => vi.unstubAllGlobals());
-
-const system: SystemInfo = {
-  version: '2.0.0', python: '3.12.10', platform: 'Windows 11', machine: 'AMD64', cpuCores: 8,
-  memoryTotalBytes: 16 * 1024 ** 3, memoryAvailableBytes: 8 * 1024 ** 3, gpus: [],
-  onnxProviders: ['CPUExecutionProvider'], networkExposed: true, lanMode: true, telemetry: false, limits: {},
-  storage: { dataDir: 'C:/ltts', freeBytes: 50e9, totalBytes: 100e9, modelsBytes: 3e8, audioCacheBytes: 5e7,
-    audioCacheLimitBytes: 1e8, voicesBytes: 1e6, exportsBytes: 2e6, databaseBytes: 3e5 },
-}; // prettier-ignore
-
-const failure = () => json({ error: { code: 'down', message: 'The server is restarting.' } }, 503);
-
-function api(overrides: Record<string, unknown> = {}) {
-  return mockApi({
-    'GET /api/engines': [kokoro()],
-    'GET /api/preferences': preferences,
-    'GET /api/voices': [
-      voice(),
-      voice({ id: 'custom:me', name: 'Me', language: 'English', available: false }),
-      voice({ id: 'kokoro:bm_george', name: 'George', language: 'English (UK)' }),
-    ],
-    'GET /api/system': system,
-    'GET /api/pronunciations': [],
-    'GET /api/integrations/audiobookshelf': { configured: false, hasKey: false },
-    'PUT /api/preferences': (_url: URL, init: RequestInit) => JSON.parse(String(init.body)),
-    'POST /api/preferences/reset': preferences,
-    ...overrides,
-  });
-}
-
-function renderSettings(route = '/settings') {
-  const latest: { player: ReturnType<typeof usePlayer> | null } = { player: null };
-  const view = renderWithApp(
-    <>
-      <SettingsPage />
-      <PlayerSpy onPlayer={(player) => (latest.player = player)} />
-    </>,
-    { path: '/settings', route },
-  );
-  return { user: userEvent.setup(), player: () => latest.player, ...view };
-}
 
 describe('Reading text', () => {
   it('changes the size, spacing, letter spacing and typeface of the reading text on this device', async () => {
@@ -346,22 +303,6 @@ describe('System sections', () => {
     expect(screen.getByLabelText('Server address')).not.toBeVisible();
     await user.selectOptions(select, 'audiobookshelf');
     expect(screen.getByLabelText('Server address')).toHaveValue('https://shelf.example.test');
-  });
-
-  it('shows storage use and clears the audio cache after confirmation', async () => {
-    const { calls } = api({ 'POST /api/system/cache/clear': { removedEntries: 42 } });
-    const { user } = renderSettings('/settings#storage');
-    const storage = await screen.findByRole('region', { name: 'Storage' });
-    expect(await within(storage).findByText('Data folder: C:/ltts')).toBeInTheDocument();
-    expect(within(storage).getByRole('progressbar', { name: 'Audio cache usage' })).toHaveAttribute(
-      'value',
-      '50',
-    );
-    await user.click(within(storage).getByRole('button', { name: 'Clear audio cache' }));
-    const confirm = await screen.findByRole('dialog', { name: 'Clear the audio cache?' });
-    await user.click(within(confirm).getByRole('button', { name: 'Clear cache' }));
-    expect(await screen.findByText('42 clips removed.')).toBeInTheDocument();
-    expect(calls.filter((call) => call.path === '/api/system')).toHaveLength(2);
   });
 
   it('warns about network access and describes a system without a GPU', async () => {

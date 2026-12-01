@@ -39,6 +39,12 @@ class CharacterOut(ApiModel):
     aliases: list[str] = Field(default_factory=list)
 
 
+class SectionCharacterOut(ApiModel):
+    name: str
+    voice_id: str | None
+    indexes: list[int]
+
+
 class CharacterAssignment(ApiModel):
     name: str = Field(min_length=1, max_length=NAME_LIMIT)
     voice_id: str | None = Field(default=None, max_length=120, pattern=VOICE_ID_PATTERN)  # None removes the voice
@@ -125,6 +131,22 @@ class CastingStore:
                 aliases=aliases.get(name, []),
             )
             for name in (*ranked, *extra)
+        ]
+
+    def section_characters(self, document_id: str, section_index: int) -> list[SectionCharacterOut]:
+        span = self._documents.section_span(document_id, section_index)
+        choices = self._styling.speaker_choices(document_id, span)
+        lines = self._styling.lines(document_id)
+        found: dict[str, list[int]] = {}
+        for index in span:
+            line = lines.get(index)
+            if line is not None:
+                for speaker in _speakers(choices.get(index, {}), line):
+                    found.setdefault(speaker, []).append(index)
+        assigned = self.voices(document_id)
+        return [
+            SectionCharacterOut(name=name, voice_id=assigned.get(name), indexes=found[name])
+            for name in sorted(found, key=lambda name: (-len(found[name]), name.casefold(), name))
         ]
 
     def review(

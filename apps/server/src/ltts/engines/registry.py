@@ -14,13 +14,25 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from ltts.engines.base import Engine, EngineInfo, VoiceBuilder, VoiceInfo, VoiceSpec, VoiceTuner
+from ltts.engines.base import (
+    AcceleratorConfigurable,
+    DeviceConfigurable,
+    DevicePreference,
+    Engine,
+    EngineInfo,
+    EnginePerformance,
+    VoiceBuilder,
+    VoiceInfo,
+    VoiceSpec,
+    VoiceTuner,
+)
 from ltts.errors import ConflictError, EngineUnavailableError, NotFoundError
 from ltts.jobs import JobManager, JobOut, JobStatus
 from ltts.modelstore.store import ModelDamagedError
 
 CustomVoiceResolver = Callable[[str], tuple[str, VoiceSpec, str]]
 CustomVoiceLister = Callable[[], list[VoiceInfo]]
+_KOKORO_ACCELERATOR = "kokoro-cuda"
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,10 +94,47 @@ class EngineRegistry:
         if active is not None:
             info.status = "installing"
             info.install_job_id = active.id
+        if info.performance and info.performance.accelerator:
+            job = self._jobs.find_active("install", _KOKORO_ACCELERATOR)
+            info.performance.accelerator.job_id = job.id if job else None
         return info
 
     def infos(self) -> list[EngineInfo]:
         return [self.info(engine_id) for engine_id in self._engines]
+
+    def set_preference(self, engine_id: str, preference: DevicePreference) -> EnginePerformance:
+        engine = self.get(engine_id)
+        if not isinstance(engine, DeviceConfigurable):
+            raise ConflictError("This engine has a fixed processing device.", code="device_fixed")
+        if self._jobs.find_active("install", engine_id) is not None:
+            raise ConflictError("Change the processing device after the installation job finishes.", code="engine_busy")
+        return engine.set_preference(preference)
+
+    def install_accelerator(self, confirmed_bytes: int) -> JobOut:
+        engine = self._accelerator()
+        info = self.info("kokoro")
+        pack = info.performance.accelerator if info.performance else None
+        if pack is None or pack.download_bytes != confirmed_bytes:
+            raise ConflictError("Review the current NVIDIA download size before installing.", code="download_consent")
+        if pack.blocked_reason:
+            raise EngineUnavailableError(pack.blocked_reason, code="accelerator_unavailable")
+        return self._jobs.submit(
+            "install",
+            {"engineId": "kokoro", "accelerator": "cuda"},
+            engine.install_accelerator,
+            key=_KOKORO_ACCELERATOR,
+        )
+
+    def uninstall_accelerator(self) -> None:
+        if self._jobs.find_active("install", _KOKORO_ACCELERATOR) is not None:
+            raise ConflictError("Wait for the CUDA installation or cancel it first.", code="install_running")
+        self._accelerator().uninstall_accelerator()
+
+    def _accelerator(self) -> AcceleratorConfigurable:
+        engine = self.get("kokoro")
+        if not isinstance(engine, AcceleratorConfigurable):
+            raise ConflictError("Kokoro has no optional runtime in this installation.", code="device_fixed")
+        return engine
 
     def voices(self) -> list[VoiceInfo]:
         voices = [voice for engine in self._engines.values() for voice in engine.voices()]

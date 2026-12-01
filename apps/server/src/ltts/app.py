@@ -113,6 +113,7 @@ def create_app(
     from ltts.agent.router import reader_router as agent_reader_router
     from ltts.agent.router import router as agent_router
     from ltts.documents.details_router import router as details_router
+    from ltts.documents.edit_router import router as document_edits_router
     from ltts.documents.router import router as documents_router
     from ltts.documents.share import router as share_router
     from ltts.documents.shelf_router import router as shelf_router
@@ -123,11 +124,15 @@ def create_app(
     from ltts.lan.router import router as lan_router
     from ltts.library.router import presets_router
     from ltts.library.router import router as catalog_router
+    from ltts.media_router import router as media_router
     from ltts.preferences import router as preferences_router
     from ltts.pronunciation.router import router as pronunciation_router
+    from ltts.recovery_portable_router import router as portable_router
+    from ltts.recovery_router import router as recovery_router
     from ltts.sfx.router import router as sfx_router
     from ltts.speech_api.router import router as speech_api_router
     from ltts.speech_api.settings_router import router as speech_api_settings_router
+    from ltts.storage_router import router as storage_router
     from ltts.synthesis.router import router as audio_router
     from ltts.system import router as system_router
     from ltts.voices.router import router as voices_router
@@ -135,11 +140,13 @@ def create_app(
 
     routers = (system_router, documents_router, share_router, audio_router, engines_router, voices_router,
                    voice_sessions_router, exports_router, preferences_router, pronunciation_router,
-                   styling_router, details_router, shelf_router, catalog_router, presets_router, integrations_router,
+                   styling_router, details_router, document_edits_router, shelf_router, catalog_router, presets_router, integrations_router,
                    speech_api_settings_router, speech_api_router, lan_router, sfx_router,
-                   agent_router, agent_reader_router, discovery_router)  # fmt: skip
+                   agent_router, agent_reader_router, discovery_router, storage_router, media_router)  # fmt: skip
     for router in routers:
         app.include_router(router)
+    app.include_router(portable_router)
+    app.include_router(recovery_router)
     add_operations(app, _native, routers)
     if static_dir is not None:
         _mount_static(app, static_dir)

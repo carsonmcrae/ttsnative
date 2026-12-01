@@ -8,17 +8,17 @@
  *   features/updates) and a copyable diagnostics report.
  * Does NOT belong: User preferences (PreferenceSections).
  */
-import { ClipboardCopy, Lock, Trash2 } from 'lucide-react';
+import { ClipboardCopy, Lock } from 'lucide-react';
 import { useState } from 'react';
 import { describeError } from '@/api/client';
-import { useClearCache, useEngines, useSystem } from '@/api/queries';
+import { useEngines, useSystem } from '@/api/queries';
 import type { SystemInfo } from '@/api/types';
 import { Button } from '@/components/ui/Button';
-import { ConfirmDialog } from '@/components/ui/Dialog';
-import { Banner, ProgressBar, Skeleton } from '@/components/ui/Feedback';
+import { Banner, Skeleton } from '@/components/ui/Feedback';
 import { Section } from '@/components/ui/Layout';
 import { useToast } from '@/components/ui/Toast';
 import { EnginePanel } from '@/features/engines/EngineSetup';
+import { PerformanceSettings } from '@/features/engines/PerformanceSettings';
 import { AboutUpdates } from '@/features/updates/AboutUpdates';
 import { isDesktop } from '@/lib/desktop';
 import { formatBytes } from '@/lib/format';
@@ -26,9 +26,12 @@ import { AUTHOR, COPYRIGHT, HOMEPAGE, LICENSE, PROJECT } from '@/lib/provenance'
 
 import { baseVersion } from '@/lib/releaseHistory';
 import { appVersion } from '@/lib/version';
+import { BackupRecovery } from './BackupRecovery';
+import { StoragePanel } from './StoragePanel';
+import { onThisComputer } from '@/features/lan/LanIndicator';
 
 export function EnginesSection() {
-  const engines = useEngines();
+  const engines = useEngines(true);
   return (
     <Section
       id="engines"
@@ -37,6 +40,9 @@ export function EnginesSection() {
     >
       {engines.isPending ? <Skeleton className="h-32" /> : null}
       {engines.isError ? <Banner tone="error">{describeError(engines.error)}</Banner> : null}
+      {engines.data?.some((engine) => engine.performance) ? (
+        <PerformanceSettings engines={engines.data} />
+      ) : null}
       <div className="flex flex-col divide-y divide-line">
         {(engines.data ?? []).map((engine) => (
           <div key={engine.id} className="py-5 first:pt-0 last:pb-0">
@@ -49,82 +55,18 @@ export function EnginesSection() {
 }
 
 export function StorageSection() {
-  const system = useSystem();
-  const clear = useClearCache();
-  const toast = useToast();
-  const [confirm, setConfirm] = useState(false);
-  const storage = system.data?.storage;
-  const rows: [string, number][] = storage
-    ? [
-        ['Voice models', storage.modelsBytes],
-        ['Audio cache', storage.audioCacheBytes],
-        ['Voice recordings', storage.voicesBytes],
-        ['Exports', storage.exportsBytes],
-        ['Library database', storage.databaseBytes],
-      ]
-    : [];
   return (
-    <Section
-      id="storage"
-      title="Storage"
-      description={storage ? `Data folder: ${storage.dataDir}` : undefined}
-    >
-      {storage ? (
-        <div className="flex flex-col gap-4">
-          <dl className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
-            {rows.map(([label, bytes]) => (
-              <div key={label} className="flex justify-between gap-3 border-b border-line py-1.5">
-                <dt className="text-muted">{label}</dt>
-                <dd className="font-medium tabular-nums">{formatBytes(bytes)}</dd>
-              </div>
-            ))}
-          </dl>
-          <div>
-            <div className="mb-1.5 flex justify-between text-[13px] text-muted">
-              <span>Audio cache</span>
-              <span>
-                {formatBytes(storage.audioCacheBytes)} of{' '}
-                {formatBytes(storage.audioCacheLimitBytes)} limit
-              </span>
-            </div>
-            <ProgressBar
-              value={storage.audioCacheBytes / Math.max(storage.audioCacheLimitBytes, 1)}
-              label="Audio cache usage"
-            />
-            <p className="mt-2 text-[13px] text-muted">
-              Older audio is removed automatically when the cache is full.{' '}
-              {formatBytes(storage.freeBytes)} free on this disk.
-            </p>
-          </div>
-          <div>
-            <Button icon={<Trash2 size={15} />} onClick={() => setConfirm(true)}>
-              Clear audio cache
-            </Button>
-          </div>
+    <Section id="storage" title="Storage">
+      {onThisComputer() ? (
+        <div className="grid min-w-0 gap-6">
+          <StoragePanel />
+          <BackupRecovery />
         </div>
       ) : (
-        <Skeleton className="h-28" />
+        <p className="text-sm text-muted">
+          Inspect files and manage storage on the computer running TTSNative.
+        </p>
       )}
-      <ConfirmDialog
-        open={confirm}
-        onOpenChange={setConfirm}
-        title="Clear the audio cache?"
-        description="Generated audio is deleted. Documents, voices and models are kept; audio is regenerated as you listen."
-        confirmLabel="Clear cache"
-        busy={clear.isPending}
-        onConfirm={() =>
-          clear.mutate(undefined, {
-            onSuccess: (result) => {
-              setConfirm(false);
-              toast.notify(
-                'success',
-                'Audio cache cleared',
-                `${result.removedEntries} clips removed.`,
-              );
-            },
-          })
-        }
-      />
     </Section>
   );
 }

@@ -405,6 +405,7 @@ describe('Reader states', () => {
     });
     const { user, state } = await openReader(included);
     const experience = await screen.findByRole('region', { name: 'Reading experience' });
+    await user.click(within(experience).getByText('Reading settings', { exact: true }));
     await user.click(within(experience).getByRole('button', { name: 'Use this voice' }));
     await waitFor(() => expect(state().voiceId).toBe('kokoro:af_sarah'));
   });

@@ -8,7 +8,7 @@
  * Does NOT belong: Choosing the view (LibraryRail), uploading (UploadArea) or a card (DocumentCard).
  */
 import { CheckSquare, Star, X } from 'lucide-react';
-import { useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { useOrganize } from '@/api/libraryQueries';
 import type { Collection, DocumentSummary, Folder } from '@/api/types';
 import { Button } from '@/components/ui/Button';
@@ -112,7 +112,8 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
     documents: DocumentSummary[];
   } | null>(null);
   const [exporting, setExporting] = useState<readonly DocumentSummary[] | null>(null);
-  const shown = applyFilters(documents, filters);
+  const filterView = useDeferredValue(filters);
+  const shown = useMemo(() => applyFilters(documents, filterView), [documents, filterView]);
   const chosen = documents.filter((doc) => selected.has(doc.id));
   const nothingMatches = documents.length > 0 && shown.length === 0; // searched or filtered away
   const tools = total > 1;
@@ -170,12 +171,12 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
       ) : null}
       {nothingMatches ? (
         <NoMatches
-          filters={filters}
+          filters={filterView}
           onClear={() => setFilters({ ...defaultFilters(), sort: filters.sort })}
         />
       ) : null}
       {shown.length > 0 ? (
-        <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <ul aria-busy={filters !== filterView} className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {shown.map((doc) => (
             <DocumentCard
               key={doc.id}

@@ -208,7 +208,7 @@ export default function ExportsPage() {
         </Field>
       ) : null}
       {empty ? <ExportEmpty matching={Boolean(history.query)} /> : null}
-      <div className="flex flex-col gap-8" aria-busy={loading}>
+      <div className="flex min-h-32 flex-col gap-8" aria-busy={loading}>
         {loading ? <Skeleton className="h-32" /> : null}
         <Group
           id="stopped"

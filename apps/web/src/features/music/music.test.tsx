@@ -105,6 +105,51 @@ async function openReader() {
 }
 
 describe('Background music in the audio mixer', () => {
+  it('shows the assigned track and opens its document in host Storage settings', async () => {
+    mockReaderApi(doc, {
+      [`GET /api/documents/${doc.id}/media`]: [
+        {
+          sectionIndex: null,
+          media: {
+            id: '1'.repeat(32),
+            revision: 'a'.repeat(64),
+            name: 'Window rain',
+            kind: 'music',
+            volume: 50,
+            fadeMs: 100,
+            loop: true,
+            tags: [],
+            available: true,
+            durationSeconds: 2,
+            sizeBytes: 32044,
+          },
+        },
+      ],
+    });
+    const { user, openMusic, router } = await openReader();
+    const panel = await openMusic();
+    expect(await within(panel).findByText('Window rain')).toBeVisible();
+    expect(within(panel).getByText('Assigned imported music')).toBeVisible();
+    const link = within(panel).getByRole('link', { name: 'Manage imported music and effects' });
+    await user.click(link);
+    expect(router.state.location).toMatchObject({
+      pathname: '/settings',
+      search: `?document=${doc.id}`,
+      hash: '#storage',
+    });
+    expect(screen.queryByRole('dialog', { name: 'Audio mixer' })).toBeNull();
+  });
+
+  it('keeps import management on the host when opening the mixer from a remote reader', async () => {
+    vi.stubGlobal('location', { ...globalThis.location, hostname: '192.168.1.10' });
+    music();
+    const panel = await (await openReader()).openMusic();
+    expect(within(panel).getByRole('switch', { name: 'Background music' })).toBeVisible();
+    expect(
+      within(panel).queryByRole('link', { name: 'Manage imported music and effects' }),
+    ).toBeNull();
+  });
+
   it('is off until turned on, and never interrupts the narration', async () => {
     music();
     const { user, player, press, openMusic, waitForPlaying, media } = await openReader();

@@ -166,6 +166,7 @@ class SynthesisService:
     ) -> tuple[Future[CachedAudio], str, str]:
         job = self.job(voice, text, boundary, pace)
         key = job.key()
+        self._cache.reserve_for_consumer(key)
         future = self._scheduler(job.engine_id).submit(key, priority, lambda: self._render(job, key))
         return future, key, job.engine_id
 

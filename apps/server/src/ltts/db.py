@@ -15,6 +15,9 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from ltts.discovery.index import SEGMENT_INDEX
+from ltts.documents.edit_schema import DOCUMENT_EDITS
+from ltts.media_schema import MEDIA_SCHEMA
+from ltts.recovery_sqlite import migrate
 
 MIGRATIONS: tuple[str, ...] = (
     # 1: initial schema
@@ -353,6 +356,8 @@ MIGRATIONS: tuple[str, ...] = (
     """,
     # 20: local full-text search for existing and newly imported document passages.
     SEGMENT_INDEX,
+    DOCUMENT_EDITS,
+    MEDIA_SCHEMA,
 )
 
 
@@ -370,11 +375,7 @@ class Database:
 
     def migrate(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with sqlite3.connect(self.path) as conn:
-            conn.execute("PRAGMA journal_mode = WAL")
-            version = conn.execute("PRAGMA user_version").fetchone()[0]
-            for number, script in enumerate(MIGRATIONS[version:], start=version + 1):
-                conn.executescript(f"BEGIN; {script}; PRAGMA user_version = {number}; COMMIT;")
+        migrate(self.path, MIGRATIONS)
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:

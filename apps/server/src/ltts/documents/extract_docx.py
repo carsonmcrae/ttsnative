@@ -14,12 +14,12 @@ from pathlib import Path
 
 import docx
 from docx.document import Document as DocxDocument
-from docx.table import Table
 from docx.text.paragraph import Paragraph
 
 from ltts.documents.normalize import clean_inline
 from ltts.documents.safezip import SafeZip
-from ltts.documents.structures import Block, ExtractedSection, Extraction, ExtractionLimits
+from ltts.documents.structures import Block, ExtractedSection, Extraction, ExtractionLimits, ParagraphFormat
+from ltts.documents.word_format import formatting
 from ltts.errors import DocumentExtractionError
 
 
@@ -38,25 +38,25 @@ def _starts_section(level: int | None) -> bool:
     return level is not None and level <= 2
 
 
-def _table_rows(table: Table) -> list[tuple[str, int | None]]:
-    """Each row read as its distinct non-empty cells joined with semicolons (merged cells repeat)."""
-    rows: list[tuple[str, int | None]] = []
-    for row in table.rows:
-        cells = [clean_inline(cell.text) for cell in row.cells]
-        unique = list(dict.fromkeys(c for c in cells if c))
-        if unique:
-            rows.append(("; ".join(unique), None))
-    return rows
-
-
-def _iter_blocks(document: DocxDocument) -> list[tuple[str, int | None]]:
+def _iter_blocks(document: DocxDocument) -> tuple[list[tuple[str, int | None]], dict[int, ParagraphFormat]]:
     items: list[tuple[str, int | None]] = []
-    for element in document.iter_inner_content():
+    formats: dict[int, ParagraphFormat] = {}
+    for table_id, element in enumerate(document.iter_inner_content()):
         if isinstance(element, Paragraph):
+            if not clean_inline(element.text):
+                continue
+            if fmt := formatting(element):
+                formats[len(items)] = fmt
             items.append((element.text, _heading_level(element)))
-        else:  # iter_inner_content yields only paragraphs and tables
-            items.extend(_table_rows(element))
-    return items
+        else:
+            for row in element.rows:
+                cells = [clean_inline(cell.text) for cell in row.cells]
+                visible = list(dict.fromkeys(cell for cell in cells if cell))
+                if visible:
+                    text = "; ".join(visible)
+                    formats[len(items)] = ParagraphFormat(text=text, table=table_id, cells=cells)
+                    items.append((text, None))
+    return items, formats
 
 
 def _sections(items: list[tuple[str, int | None]], first_title: str) -> list[ExtractedSection]:
@@ -64,8 +64,6 @@ def _sections(items: list[tuple[str, int | None]], first_title: str) -> list[Ext
     current = ExtractedSection(title=first_title)
     for raw_text, level in items:
         text = clean_inline(raw_text)
-        if not text:
-            continue
         if _starts_section(level):
             if current.blocks:
                 sections.append(current)
@@ -86,5 +84,6 @@ def extract_docx_file(path: Path, title: str | None, limits: ExtractionLimits) -
         raise DocumentExtractionError("The DOCX file could not be read.", code="corrupt_document") from exc
 
     core_title = (document.core_properties.title or "").strip() or None
-    sections = _sections(_iter_blocks(document), core_title or title or "Document")
-    return Extraction(title=core_title or title, sections=sections)
+    items, formats = _iter_blocks(document)
+    sections = _sections(items, core_title or title or "Document")
+    return Extraction(title=core_title or title, sections=sections, formatting=formats)

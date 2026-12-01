@@ -25,6 +25,7 @@ from ltts.jobs import JobContext
 
 EngineStatus = Literal["ready", "not_installed", "installing", "needs_repair", "error"]
 Delivery = Literal["steady", "natural", "expressive"]
+DevicePreference = Literal["auto", "cpu", "gpu", "cuda"]
 
 
 class EngineControl(ApiModel):
@@ -50,6 +51,42 @@ class InstallOption(ApiModel):
     recommended: bool
 
 
+class AcceleratorInfo(ApiModel):
+    """An optional runtime that can be maintained separately from the speech engine's model."""
+
+    status: Literal["available", "installed", "needs_repair", "blocked"]
+    download_bytes: int
+    disk_bytes: int
+    staging_bytes: int
+    blocked_reason: str | None = None
+    job_id: str | None = None
+
+
+class EnginePerformance(ApiModel):
+    """The installed runtime, initialized device and most recent inference are separate facts."""
+
+    preference: DevicePreference | None = None
+    runtime: str | None = None
+    initialized_device: str | None = None
+    last_inference_device: str | None = None
+    recommendation: str
+    notice: str | None = None
+    diagnostic_code: str | None = None
+    accelerator: AcceleratorInfo | None = None
+
+
+@runtime_checkable
+class DeviceConfigurable(Protocol):
+    def set_preference(self, preference: DevicePreference) -> EnginePerformance: ...
+
+
+@runtime_checkable
+class AcceleratorConfigurable(Protocol):
+    def install_accelerator(self, context: JobContext) -> dict[str, Any]: ...
+
+    def uninstall_accelerator(self) -> None: ...
+
+
 class EngineInfo(ApiModel):
     id: str
     name: str
@@ -70,6 +107,7 @@ class EngineInfo(ApiModel):
     update_available: bool = False  # installed from an older runtime lock; POST /engines/{id}/update applies it
     # Why this PC can never install it (Windows in S mode); shown in place of the install button.
     blocked_reason: str | None = None
+    performance: EnginePerformance | None = None
     damaged_files: list[str] = Field(
         default_factory=list
     )  # model files that are missing, incomplete or fail their checksum

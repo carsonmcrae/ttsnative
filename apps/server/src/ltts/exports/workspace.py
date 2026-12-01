@@ -111,11 +111,11 @@ class ExportWorkspace:
         self.clear_temporary()
 
     def tidy(self, *, finished: bool) -> None:
-        """Remove what a kept export no longer needs: a finished one's parts, a stopped one's unfinished files."""
+        """Only discard parts when the final output exists. A restored job row can predate a completed file."""
         if finished:
             self.clear_parts()
         else:
-            self.clear_unfinished()
+            self.clear_temporary()
 
     def remove(self) -> None:
         shutil.rmtree(self.folder, ignore_errors=True)

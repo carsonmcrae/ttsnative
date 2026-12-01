@@ -30,6 +30,28 @@ function steps(items) {
   return '<ol>' + items.map((item) => '<li>' + escapeHtml(item) + '</li>').join('') + '</ol>';
 }
 
+/** @param {import('../../apps/web/src/features/help/articles.ts').HelpMedia} media */
+function tutorial(media) {
+  const source = '%BASE_URL%/tutorials/' + media.id;
+  return (
+    '<figure class="shot"><video controls preload="none" poster="' +
+    escapeHtml(source + '.webp') +
+    '"><source type="video/mp4" src="' +
+    escapeHtml(source + '.mp4') +
+    '"><track kind="captions" srclang="en" label="English" default src="' +
+    escapeHtml(source + '.vtt') +
+    '"></video><figcaption>' +
+    escapeHtml(media.caption) +
+    '</figcaption></figure><details><summary>Transcript and screenshot</summary><img loading="lazy" src="' +
+    escapeHtml(source + '.webp') +
+    '" alt="' +
+    escapeHtml(media.alt) +
+    '">' +
+    steps([...media.transcript]) +
+    '</details>'
+  );
+}
+
 /** @param {string} id */
 function sharedHelp(id) {
   const article = HELP_ARTICLES.find((entry) => entry.id === id);
@@ -39,6 +61,7 @@ function sharedHelp(id) {
     escapeHtml(article.title) +
     '</h2>' +
     steps([...article.steps]) +
+    (article.media ? tutorial(article.media) : '') +
     (article.example ? '<p>' + escapeHtml(article.example) + '</p>' : '')
   );
 }

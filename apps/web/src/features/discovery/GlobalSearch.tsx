@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/Field';
 import { Listbox, ListboxOption } from '@/components/ui/Listbox';
 import { helpArticlePath, searchHelpArticles } from '@/features/help/articles';
 import { cn } from '@/lib/cn';
+import { useDebounced } from '@/lib/useDebounced';
 import { featureMatches, searchDestination } from './searchRoutes';
 import type { SearchHit, SearchResult } from './searchRoutes';
 
@@ -61,21 +62,18 @@ export function useGlobalSearch() {
 }
 
 function useSearchHits(query: string) {
-  const [debounced, setDebounced] = useState('');
-  useEffect(() => {
-    const timer = globalThis.setTimeout(() => setDebounced(query), 150);
-    return () => globalThis.clearTimeout(timer);
-  }, [query]);
+  const debounced = useDebounced(query, 150);
+  const wanted = debounced === query ? debounced : '';
   const response = useQuery({
-    queryKey: ['global-search', debounced],
+    queryKey: ['global-search', wanted],
     queryFn: ({ signal }) =>
       api<{ hits: SearchHit[]; partial?: boolean }>(
-        '/api/discovery/search?' + new URLSearchParams({ q: debounced }),
+        '/api/discovery/search?' + new URLSearchParams({ q: wanted }),
         {
           signal,
         },
       ),
-    enabled: debounced.length >= 2,
+    enabled: wanted.length >= 2,
     staleTime: 0,
     gcTime: 0,
     retry: false,
@@ -98,7 +96,7 @@ function grouped(results: readonly SearchResult[]) {
 
 export function GlobalSearch({ onClose }: Readonly<{ onClose: () => void }>) {
   const [text, setText] = useState('');
-  const [selected, setSelected] = useState(0);
+  const [selectedId, setSelectedId] = useState<string>();
   const navigate = useNavigate();
   const input = useRef<HTMLInputElement>(null);
   const query = text.trim();
@@ -120,8 +118,19 @@ export function GlobalSearch({ onClose }: Readonly<{ onClose: () => void }>) {
     : [];
   const groups = grouped(results);
   const flat = groups.flatMap(({ entries }) => entries.map(({ item }) => item));
-  const active = Math.min(selected, Math.max(0, flat.length - 1));
+  const active = Math.max(
+    0,
+    flat.findIndex(({ id }) => id === selectedId),
+  );
   const loading = local && (!current || response.isFetching);
+  let status = '';
+  if (!local) status = 'Enter at least two characters to search.';
+  else if (loading) status = 'Searching the local library…';
+  else if (response.isError)
+    status = 'The local library is unavailable. Help and settings still work.';
+  else if (response.data?.partial)
+    status = 'Some matches took too long. Try a more specific phrase.';
+  else if (!flat.length) status = 'No matches. Try a shorter name or a related word.';
   const choose = (item: SearchResult) => {
     onClose();
     void navigate(item.to);
@@ -133,6 +142,7 @@ export function GlobalSearch({ onClose }: Readonly<{ onClose: () => void }>) {
       onOpenChange={closeOnly(onClose)}
       title="Search TTSNative"
       size="lg"
+      fixedBody
       onOpenAutoFocus={(event) => {
         event.preventDefault();
         input.current?.focus();
@@ -151,7 +161,7 @@ export function GlobalSearch({ onClose }: Readonly<{ onClose: () => void }>) {
         maxLength={120}
         onChange={(event) => {
           setText(event.target.value);
-          setSelected(0);
+          setSelectedId(undefined);
         }}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && flat[active]) {
@@ -161,37 +171,17 @@ export function GlobalSearch({ onClose }: Readonly<{ onClose: () => void }>) {
             event.preventDefault();
             const next =
               (active + (event.key === 'ArrowDown' ? 1 : -1) + flat.length) % flat.length;
-            setSelected(next);
+            setSelectedId(flat[next]?.id);
             document.getElementById(optionId(next))?.scrollIntoView?.({ block: 'nearest' });
           }
         }}
       />
-      {local ? null : (
-        <StatusRegion className="mt-3 text-sm text-muted">
-          Enter at least two characters to search.
-        </StatusRegion>
-      )}
-      {loading ? (
-        <StatusRegion className="mt-3 text-sm text-muted">
-          Searching the local library…
-        </StatusRegion>
-      ) : null}
-      {current && response.isError && local ? (
-        <StatusRegion className="mt-3 text-sm text-muted">
-          The local library is unavailable. Help and settings still work.
-        </StatusRegion>
-      ) : null}
-      {local && !loading && !response.isError && !flat.length ? (
-        <StatusRegion className="mt-3 text-sm text-muted">
-          No matches. Try a shorter name or a related word.
-        </StatusRegion>
-      ) : null}
-      {current && response.data?.partial ? (
-        <StatusRegion className="mt-3 text-sm text-muted">
-          Some matches took too long. Try a more specific phrase.
-        </StatusRegion>
-      ) : null}
-      <Listbox id={RESULTS} label="Search results" className="mt-3 max-h-[55dvh] overflow-y-auto">
+      <StatusRegion className="mt-3 min-h-10 shrink-0 text-sm text-muted">{status}</StatusRegion>
+      <Listbox
+        id={RESULTS}
+        label="Search results"
+        className="min-h-0 flex-1 scrollbar-thin overflow-y-auto"
+      >
         {groups.map(({ name, entries }) => (
           <fieldset key={name} className="mb-3 min-w-0">
             <legend className="px-2 py-1 text-xs font-semibold text-muted">{name}</legend>

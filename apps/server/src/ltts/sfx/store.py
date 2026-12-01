@@ -10,8 +10,7 @@ identity) and a short hash of the sentence's text (a listing marks an effect sta
 Adding and changing check the sound and sentences exist, an ambience runs forward a bounded number
 of sentences, and the document's count. Analysing a section runs the detector, the gate and the
 intensity's restraint, replaces that section's unreviewed suggestions and records the analysis, and
-never touches accepted, dismissed, manual or preset effects. Removing a suggestion keeps it dismissed.
-An experience places its rows in one go, replacing its own and skipping occupied sentences.
+leaves accepted, dismissed, manual and preset effects intact.
 Does NOT belong: Detection (``detect.py``), the gate (``proposals.py``), sounds (``catalogue.py``), HTTP.
 """
 
@@ -20,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import sqlite3
 from collections.abc import Sequence
+from contextlib import nullcontext
 from typing import Annotated, Any, Literal
 
 from pydantic import ConfigDict, Field
@@ -162,8 +162,7 @@ class AnalysisOut(DocumentEffectsOut):
 def text_hash(text: str) -> str:
     """The first 16 hex digits of SHA-256 over the sentence with its whitespace collapsed.
 
-    The same hash identifies a sentence in the literary library's annotation files, so the two
-    can be compared; whitespace is collapsed so a reflowed line still matches.
+    The literary library uses this hash to match a sentence even when whitespace changes.
     """
     return hashlib.sha256(" ".join(text.split()).encode("utf-8")).hexdigest()[:16]
 
@@ -323,7 +322,13 @@ class SoundEffectStore:
                 conn.execute("DELETE FROM sound_effects WHERE id = ?", (effect_id,))
 
     def apply_preset(
-        self, document_id: str, preset_id: str, version: int, rows: Sequence[PresetEffectIn]
+        self,
+        document_id: str,
+        preset_id: str,
+        version: int,
+        rows: Sequence[PresetEffectIn],
+        *,
+        connection: sqlite3.Connection | None = None,
     ) -> PresetPlacement:
         """Replace the document's preset rows with ``rows`` in one go.
 
@@ -333,7 +338,7 @@ class SoundEffectStore:
         """
         placed: list[str] = []
         skipped = {"occupied": 0, "experimental": 0, "invalid": 0, "limit": 0}
-        with self._db.connect() as conn:
+        with self._db.connect() if connection is None else nullcontext(connection) as conn:
             _ensure_document(conn, document_id)
             conn.execute("DELETE FROM sound_effects WHERE document_id = ? AND origin = 'preset'", (document_id,))
             taken = {  # accepted rows only: an unreviewed suggestion on the sentence does not block the row
@@ -367,9 +372,9 @@ class SoundEffectStore:
                     placed.append(effect_id)
         return PresetPlacement(placed=placed, skipped=skipped)
 
-    def remove_preset(self, document_id: str) -> int:
+    def remove_preset(self, document_id: str, *, connection: sqlite3.Connection | None = None) -> int:
         """Delete the rows a reading experience placed and nothing else; a row the reader edited is manual by then."""
-        with self._db.connect() as conn:
+        with self._db.connect() if connection is None else nullcontext(connection) as conn:
             deleted: int = conn.execute(
                 "DELETE FROM sound_effects WHERE document_id = ? AND origin = 'preset'", (document_id,)
             ).rowcount

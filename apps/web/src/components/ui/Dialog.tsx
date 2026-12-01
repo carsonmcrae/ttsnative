@@ -21,6 +21,8 @@ interface DialogProps {
   children?: ReactNode;
   footer?: ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl';
+  /** Keeps the shell steady while its child manages a scrolling results list. */
+  fixedBody?: boolean;
   onOpenAutoFocus?: (event: Event) => void;
 }
 
@@ -49,6 +51,7 @@ export function Dialog({
   children,
   footer,
   size = 'md',
+  fixedBody = false,
   onOpenAutoFocus,
 }: Readonly<DialogProps>) {
   return (
@@ -61,10 +64,11 @@ export function Dialog({
             'fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] w-full flex-col rounded-t-[var(--radius-xl)] border border-line bg-surface shadow-overlay',
             'sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[85dvh] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[var(--radius-xl)]',
             WIDTHS[size],
+            fixedBody && 'h-[min(36rem,90dvh)] sm:h-[min(36rem,82dvh)]',
           )}
           style={{ animation: 'ltts-fade-in 160ms ease-out' }}
         >
-          <div className="flex items-start justify-between gap-4 border-b border-line px-5 pt-5 pb-4 sm:px-6">
+          <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-5 pt-5 pb-4 sm:px-6">
             <div className="min-w-0">
               <RadixDialog.Title className="text-lg font-semibold tracking-tight">
                 {title}
@@ -81,7 +85,12 @@ export function Dialog({
               <IconButton label="Close" icon={<X size={18} />} size="sm" className="-mt-1 -mr-2" />
             </RadixDialog.Close>
           </div>
-          <div className="min-h-0 flex-1 scrollbar-thin overflow-y-auto px-5 py-5 sm:px-6">
+          <div
+            className={cn(
+              'min-h-0 flex-1 px-5 py-5 sm:px-6',
+              fixedBody ? 'flex flex-col overflow-hidden' : 'scrollbar-thin overflow-y-auto',
+            )}
+          >
             {children}
           </div>
           {footer ? (

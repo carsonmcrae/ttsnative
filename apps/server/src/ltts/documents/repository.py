@@ -17,9 +17,12 @@ import json
 import sqlite3
 from collections.abc import Callable, Sequence
 from dataclasses import asdict
+from typing import cast
 
 from ltts.common import utc_now
 from ltts.db import Database
+from ltts.documents.edit_blocks import move_section_anchors
+from ltts.documents.originals import Source, save_source
 from ltts.documents.schemas import (
     CHARS_PER_SECOND,
     DocumentDetail,
@@ -101,6 +104,7 @@ class DocumentRepository:
         sections: list[SectionInfo],
         segments: list[Segment],
         annotations: Sequence[tuple[int, str, str]] = (),
+        source: Source | None = None,
     ) -> None:
         """Store a document with its sentences and their ``(sentence, kind, value)`` annotations (checked already)."""
         with self._db.connect() as conn:
@@ -111,6 +115,8 @@ class DocumentRepository:
                    :page_count, :segment_count, :sections_json, :warnings_json, :source_sha256, :created_at)""",
                 {**meta, "sections_json": json.dumps([asdict(s) for s in sections]), "created_at": utc_now()},
             )
+            if source is not None:
+                save_source(conn, cast(str, meta["id"]), source, str(meta.get("formatting", "{}")))
             conn.executemany(
                 "INSERT INTO segments VALUES (?, ?, ?, ?, ?, ?, ?)",
                 [
@@ -158,6 +164,19 @@ class DocumentRepository:
             warnings=json.loads(row["warnings_json"]),
         )
 
+    def section_span(self, document_id: str, section_index: int) -> range:
+        """The indexed sentence range for a section, without loading its text or document summary."""
+        with self._db.connect() as conn:
+            row = conn.execute(
+                "SELECT json_extract(sections_json, ?) FROM documents WHERE id = ?",
+                (f"$[{section_index}]", document_id),
+            ).fetchone()
+        if row is None or row[0] is None:
+            raise NotFoundError("That section does not exist.", code="section_not_found")
+        section = json.loads(row[0])
+        start = int(section["start_segment"])
+        return range(start, start + int(section["segment_count"]))
+
     def section(self, document_id: str, section_index: int) -> SectionContent:
         with self._db.connect() as conn:
             rows = conn.execute(
@@ -179,6 +198,7 @@ class DocumentRepository:
     ) -> DocumentDetail:
         """Rename a section and/or move its start to another sentence between its neighbours' starts."""
         with self._db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
             row = conn.execute("SELECT sections_json FROM documents WHERE id = ?", (document_id,)).fetchone()
             if row is None:
                 raise NotFoundError(_DOCUMENT_GONE, code="document_not_found")
@@ -258,6 +278,7 @@ def _move_start(
             code="invalid_section_start",
         )
     old = current["start_segment"]
+    move_section_anchors(conn, document_id, index, old, start)
     previous["segment_count"] = start - previous["start_segment"]
     current["start_segment"], current["segment_count"] = start, end - start
     conn.execute(

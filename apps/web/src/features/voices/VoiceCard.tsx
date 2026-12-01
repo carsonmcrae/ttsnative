@@ -64,9 +64,9 @@ function PreviewButton({
           <Play size={14} fill="currentColor" />
         )
       }
-      onClick={onPreview}
-      disabled={!voice.available || loading}
-      aria-label={`Preview ${voice.name}`}
+      onClick={loading ? onStop : onPreview}
+      disabled={!voice.available}
+      aria-label={loading ? `Cancel preview of ${voice.name}` : `Preview ${voice.name}`}
     >
       {loading ? 'Generating…' : 'Preview'}
     </Button>

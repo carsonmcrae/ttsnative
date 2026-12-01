@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from ltts.engines.worker_client import WorkerClient, WorkerError
+from ltts.engines.worker_client import WorkerAcceleratorError, WorkerClient, WorkerError, WorkerProcessError
 
 FAKE_WORKER = Path(__file__).with_name("fake_worker.py")
 
@@ -106,6 +106,25 @@ def test_a_worker_that_could_not_start_is_reported(client: WorkerClient, monkeyp
     monkeypatch.setattr(client, "_start", lambda: None)
     with pytest.raises(WorkerError, match="could not be started"):
         client.call("ping", 1)
+
+
+def test_out_of_memory_is_a_recoverable_accelerator_failure(client: WorkerClient) -> None:
+    client._proc = FakeProcess(Pipe())  # type: ignore[assignment]
+    client._replies.put({"id": 1, "ok": False, "acceleratorMemory": True})
+    with pytest.raises(WorkerAcceleratorError) as error:
+        client.call("synthesize", 1)
+    assert error.value.code == "accelerator_out_of_memory"
+
+
+def test_loaded_worker_dying_between_preparation_and_call_is_reported(client: WorkerClient) -> None:
+    process = FakeProcess(Pipe())
+    client._proc = process  # type: ignore[assignment]
+    client.loaded = {"device": "cuda"}
+    assert client.loaded_for_call() == {"device": "cuda"}
+    process.kill()
+    with pytest.raises(WorkerProcessError, match="stopped unexpectedly"):
+        client.call("synthesize", 1)
+    assert client.loaded is None and client._proc is None
 
 
 def test_a_broken_pipe_while_sending_stops_the_worker(client: WorkerClient) -> None:

@@ -358,6 +358,37 @@ describe('Selected sentences', () => {
     fireEvent.click(root); // nothing to style: no errors
   });
 
+  it('positions selection tools beside nested highlighted text without extra actions', async () => {
+    mockReaderApi(doc);
+    const root = document.createElement('div');
+    root.innerHTML =
+      '<span class="reader-seg" data-index="4">Start <span><em>highlighted text</em></span></span>';
+    document.body.append(root);
+    try {
+      renderWithApp(
+        <SelectionStyler
+          documentId={doc.id}
+          root={{ current: root }}
+          styles={new Map()}
+          voiceId="kokoro:af_heart"
+          onChanged={vi.fn()}
+        />,
+      );
+      const range = document.createRange();
+      range.selectNodeContents(root.querySelector('em')!);
+      const selection = document.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+      act(() => document.dispatchEvent(new Event('selectionchange')));
+      const action = await screen.findByRole('button', { name: 'Voice & effect' });
+      expect(action.parentElement).toHaveStyle({ left: '160px' });
+      expect(selectedSentences(root)).toEqual([4]);
+    } finally {
+      document.getSelection()?.removeAllRanges();
+      root.remove();
+    }
+  });
+
   it('offers nothing while there is no text to select in', () => {
     mockReaderApi(doc);
     renderWithApp(

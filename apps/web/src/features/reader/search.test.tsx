@@ -58,7 +58,14 @@ describe('Searching a document', () => {
     ).toBeVisible();
     const marks = within(dialog).getAllByText(/sentence 4/i, { selector: 'mark' });
     expect(marks.map((mark) => mark.textContent)).toEqual(['Sentence 4', 'SENTENCE 4']);
-    await user.click(within(dialog).getByRole('button', { name: /Chapter Two/ }));
+    const input = within(dialog).getByRole('combobox', { name: 'Search for' });
+    expect(input).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(within(dialog).getByRole('option', { name: /Chapter Two/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await user.keyboard('{Enter}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(await screen.findByText('Section 2 of 2 · Chapter Two')).toBeVisible();
     await waitFor(() => expect(state()?.segmentIndex).toBe(3));
@@ -86,4 +93,21 @@ describe('Searching a document', () => {
   it('marks nothing for a blank query', () => {
     expect(markMatches('Plain text.', '   ')).toEqual(['Plain text.']);
   });
+});
+
+it('keeps keyboard selection stable and opens a result selected with the pointer', async () => {
+  const { user, dialog, state } = await openSearch();
+  const combobox = within(dialog).getByRole('combobox');
+  await user.keyboard('{ArrowDown}');
+  await user.type(combobox, 'sentence');
+  const option = await within(dialog).findByRole('option', { name: /Chapter Two/ });
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Search this document' }));
+  await user.type(within(await screen.findByRole('dialog')).getByRole('combobox'), 'sentence');
+  const target = await screen.findByRole('option', { name: /Chapter Two/ });
+  expect(option).toHaveTextContent('Sentence 4');
+  await user.keyboard('{Tab}{Shift>}{Tab}{/Shift}');
+  await user.click(target);
+  await waitFor(() => expect(state()?.segmentIndex).toBe(3));
 });

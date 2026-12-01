@@ -164,8 +164,13 @@ export class PlaybackController {
   }
 
   // -- public commands -------------------------------------------------------
-  load(document: PlayerDocument, startIndex: number, autoplay: boolean): Promise<void> {
-    if (this.state.document?.id !== document.id) this.clearCache();
+  load(
+    document: PlayerDocument,
+    startIndex: number,
+    autoplay: boolean,
+    revised = false,
+  ): Promise<void> {
+    if (revised || this.state.document?.id !== document.id) this.clearCache();
     this.set({ document, error: null });
     return this.goTo(startIndex, autoplay);
   }
@@ -184,11 +189,11 @@ export class PlaybackController {
     await this.startMedia(this.generation);
   }
 
-  pause(): void {
+  pause(savePosition = true): void {
     this.deps.media.pause();
     if (this.state.status === 'playing' || this.state.status === 'loading')
       this.set({ status: 'paused' });
-    this.persist();
+    if (savePosition) this.persist();
   }
 
   toggle(): Promise<void> {

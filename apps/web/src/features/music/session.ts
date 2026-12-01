@@ -27,6 +27,7 @@ export interface MusicState {
   /** Music is on for this narration. */
   enabled: boolean;
   trackId: string;
+  assignedTitle?: string | null;
   /** 0–100 %. */
   volume: number;
   previewId: string | null;
@@ -109,6 +110,12 @@ export class MusicSession {
     this.sync(enabled ? FADES.on : FADES.off);
   }
 
+  setAssignedTitle(title: string | null): void {
+    if ((this.state.assignedTitle ?? null) === title) return;
+    this.set({ assignedTitle: title });
+    this.sync(FADES.change);
+  }
+
   /** Choose the track (saved for next time); while music plays it crossfades to it. */
   selectTrack(trackId: string): void {
     if (trackId === this.state.trackId || !this.track(trackId)) return;
@@ -155,7 +162,11 @@ export class MusicSession {
 
   private target(): MusicTarget | null {
     const { previewId, enabled, trackId } = this.state;
-    const id = previewId ?? (enabled && narrating(this.deps.player.getState()) ? trackId : null);
+    const id =
+      previewId ??
+      (enabled && !this.state.assignedTitle && narrating(this.deps.player.getState())
+        ? trackId
+        : null);
     const track = id === null ? undefined : this.track(id);
     return track ? { id: track.id, ...this.deps.source(track), resume: previewId === null } : null;
   }

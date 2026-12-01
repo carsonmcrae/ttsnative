@@ -51,9 +51,14 @@ checks below require the public 2.4.0 release. [PR #125](https://github.com/cars
 
 - [ ] (required) **The real signed update.** The published 2.3.0 direct-download app offers 2.4.0,
       verifies its signature, installs after consent, and reopens with the user's data intact.
-- [ ] (required) **The public direct download.** The live website serves the 2.4.0 installer.
+- [x] (required) **The public direct download.** The live website serves the 2.4.0 installer.
       Verify its SHA-256 against the release manifest and install those bytes on a clean Windows
       environment.
+      — verified: 2026-12-01, disposable clean Windows 11 build 26300. The live download link served
+      423,440,676 bytes. SHA-256 matched the published release manifest and the bytes inside the
+      guest: d44ce7d7628ec1783a4c411645bf4f702aa719cefcb894114bd9ba5b343300e4. The registry reported
+      2.4.0 after installation, the first-run Library opened, and the local health and document
+      requests succeeded. [Clean install result](public-install-check.png).
 - [ ] **Website and release notes.** The live download page, footer, release history, and 2.4.0
       notes agree, and the direct download link resolves to the published installer.
 

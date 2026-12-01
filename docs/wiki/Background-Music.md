@@ -39,6 +39,26 @@ Select **Browse** in the audio mixer to open the library:
   the preview. Previewing never turns music on.
 - **Select a track** to use it. If music is playing, it crossfades to the new track.
 
+## Import a soundtrack
+
+On the computer running TTSNative, open **Settings → Storage → Imported music and sound effects**.
+Choose **Background music** and select **Import WAV file**. Use mono or stereo 16-bit PCM WAV,
+8–48 kHz, up to 24 MiB and 10 minutes per track. The selected file stays where it is.
+TTSNative stores a local copy of the PCM audio and drops embedded file metadata.
+
+1. Select the item under **Managed audio**. Preview it, give it a descriptive name, add comma-separated tags,
+   and choose its default volume, fade-in and loop. Select **Save audio settings**.
+2. Under **Playback assignment**, choose a document and select **Entire document** or a section.
+   Select **Assign here**. A section assignment takes precedence while that section is playing.
+3. Open the document, start narration and turn on **Background music** in the mixer. The mixer shows the
+   assigned track. Its volume slider scales the track's default volume. Pausing narration also pauses the track.
+
+The global search on this computer finds imported items by name and tags. **Replace audio file** keeps
+the item's settings and assignments. **Remove imported item** removes its assignments and the managed
+copy when no other item uses it. If the managed copy goes missing, select the item and replace its file.
+Both portable backup options include imported audio. Paired devices can play audio assigned to a document.
+Use the host computer to manage the library. Audiobook exports contain narration only.
+
 ## Volume
 
 The music's volume goes from 0 to 100 %. It starts at 10 %, which keeps the music well below the

@@ -441,3 +441,13 @@ it('replays the same audio before advancing and respects sleep when it is due', 
   controller.unload();
   expect(controller.getState().sentenceRepetitions).toBe(2);
 });
+
+it('pauses for a text revision without saving a stale sentence position', async () => {
+  const { controller, media, deps } = setup();
+  await controller.load(DOC, 2, true);
+  vi.mocked(deps.saveProgress).mockClear();
+  controller.pause(false);
+  expect(media.pause).toHaveBeenCalled();
+  expect(controller.getState().status).toBe('paused');
+  expect(deps.saveProgress).not.toHaveBeenCalled();
+});

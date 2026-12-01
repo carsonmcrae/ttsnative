@@ -16,6 +16,7 @@ import type { ReleaseNotes } from '@/lib/releaseHistory';
 import { AboutUpdates } from './AboutUpdates';
 import { UpdateNotice } from './UpdateNotice';
 import { UpdatesProvider, useUpdates } from './UpdatesProvider';
+import { ReleaseHistoryDialog } from './ReleaseHistoryDialog';
 import { WhatsNew } from './WhatsNew';
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn() }));
@@ -297,7 +298,7 @@ describe('in a browser', () => {
       'href',
       'https://github.com/carsonmcrae/ttsnative/releases/tag/v2.0.0',
     );
-    expect(within(dialog).getByText('This is the latest')).toBeInTheDocument();
+    expect(within(dialog).getByText('No newer entries')).toBeInTheDocument();
     // Step back to the oldest release and forward again.
     await user.click(within(dialog).getByRole('button', { name: 'Older: 1.0.0' }));
     expect(within(dialog).getByRole('heading', { name: 'Local TTS 1.0.0' })).toBeInTheDocument();
@@ -329,8 +330,29 @@ describe('in a browser', () => {
     await user.click(screen.getByRole('button', { name: 'Release history' }));
     const dialog = await screen.findByRole('dialog', { name: 'Release history' });
     expect(within(dialog).getByRole('heading', { name: 'Local TTS 2.0.0' })).toBeInTheDocument();
-    expect(within(dialog).getAllByText('Latest')).toHaveLength(2);
+    expect(within(dialog).getAllByText('Newest release notes')).toHaveLength(2);
+    expect(within(dialog).getByText(/running a 2\.1\.0 development build/)).toBeVisible();
     expect(within(dialog).queryByText('Installed')).not.toBeInTheDocument();
+  });
+
+  it('distinguishes 2.4 development notes from the 2.3 release and preserves the update notice', async () => {
+    vi.stubGlobal('__RELEASE_HISTORY__', [
+      { ...HISTORY[0], version: '2.4.0', publishedAs: null },
+      { ...HISTORY[0], version: '2.3.0', publishedAs: null },
+    ]);
+    localStorage.setItem('ttsnative.lastSeenVersion', '2.3.0');
+    const { unmount } = render(<WhatsNew version="2.4.0-dev.3+release.a" />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(localStorage.getItem('ttsnative.lastSeenVersion')).toBe('2.3.0');
+    unmount();
+
+    render(<AboutUpdates version="2.4.0-dev.3+release.a" />);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Preview notes for 2.4.0' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Release history' }));
+    expect(dialog.getByRole('button', { name: '2.3.0 Newest release notes' })).toBeVisible();
+    expect(dialog.getByRole('button', { name: '2.4.0 Development notes' })).toBeVisible();
+    expect(dialog.queryByRole('link', { name: /Release page on GitHub/ })).not.toBeInTheDocument();
+    expect(dialog.queryByText('October 19, 2026')).not.toBeInTheDocument();
   });
 
   it('does nothing when asked to update outside the desktop app', async () => {
@@ -374,7 +396,7 @@ describe('release history with an available update', () => {
     expect(chips(versions)).toEqual(['2.1.0 Available update', '2.0.0 Installed', '1.0.0']);
     expect(within(dialog).getByRole('article', { name: 'TTSNative 2.1.0' })).toBeInTheDocument();
     expect(within(dialog).getAllByText('Available update')).toHaveLength(2);
-    expect(within(dialog).getByText('This is the latest')).toBeInTheDocument();
+    expect(within(dialog).getByText('No newer entries')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Older: 2.0.0' }));
     expect(within(dialog).getByRole('article', { name: 'Local TTS 2.0.0' })).toBeInTheDocument();
     expect(within(dialog).getAllByText('Installed')).toHaveLength(2);
@@ -418,11 +440,11 @@ describe("What's new", () => {
     expect(localStorage.getItem('ttsnative.lastSeenVersion')).toBe('2.0.0');
   });
 
-  it('stays quiet after an update to a version without notes', () => {
+  it('keeps the last stable release when a development build has no notes', () => {
     localStorage.setItem('ttsnative.lastSeenVersion', '2.0.0');
     render(<WhatsNew version="2.5.0-dev.1+x.y" />);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(localStorage.getItem('ttsnative.lastSeenVersion')).toBe('2.5.0');
+    expect(localStorage.getItem('ttsnative.lastSeenVersion')).toBe('2.0.0');
   });
 
   it('stays quiet on first start, when dismissed, and when storage is unavailable', async () => {
@@ -444,4 +466,27 @@ describe("What's new", () => {
     render(<WhatsNew version="3.0.0" />);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+});
+
+it('stores an update with no matching notes without opening an empty welcome message', () => {
+  localStorage.setItem('ttsnative.lastSeenVersion', '2.0.0');
+  render(<WhatsNew version="99.0.0" />);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(localStorage.getItem('ttsnative.lastSeenVersion')).toBe('99.0.0');
+});
+
+it('treats published notes as available when they match a development build', async () => {
+  const release = { ...HISTORY[0]!, version: '2.4.0' };
+  render(
+    <ReleaseHistoryDialog
+      open
+      onOpenChange={() => {}}
+      releases={[release]}
+      installed={null}
+      developmentVersion="2.4.0"
+      available={release}
+    />,
+  );
+  expect(await screen.findByRole('button', { name: '2.4.0 Available update' })).toBeVisible();
+  expect(screen.queryByText('Development notes')).toBeNull();
 });

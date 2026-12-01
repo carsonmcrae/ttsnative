@@ -5,7 +5,7 @@
  * Scope: The list of versions (a newer version found by an update check first, then the notes built
  *   into this copy of the app so history works offline, newest first), the selected version's notes
  *   and date, Older / Newer to step through them, and a mark on the available update, the installed
- *   version and the latest one. Opens at a version (What's new) or at the newest.
+ *   version and the newest documented release. Development notes have their own mark.
  * Does NOT belong: Update installation (UpdateDialog) or reading the notes (lib/releaseHistory.ts).
  */
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -24,6 +24,8 @@ interface Marks {
   available: string | null;
   /** The version this copy of TTSNative runs. */
   installed: string | null;
+  development: string | null;
+  latest: string | null;
 }
 
 interface Mark {
@@ -32,10 +34,11 @@ interface Mark {
 }
 
 /** What sets a version apart in the list, if anything. */
-function markFor(release: ReleaseNotes, index: number, marks: Marks): Mark | null {
+function markFor(release: ReleaseNotes, marks: Marks): Mark | null {
   if (release.version === marks.available) return { label: 'Available update', tone: 'accent' };
   if (release.version === marks.installed) return { label: 'Installed', tone: 'success' };
-  if (index === 0) return { label: 'Latest', tone: 'neutral' };
+  if (release.version === marks.development) return { label: 'Development notes', tone: 'neutral' };
+  if (release.version === marks.latest) return { label: 'Newest release notes', tone: 'neutral' };
   return null;
 }
 
@@ -51,8 +54,8 @@ function VersionList({ releases, selected, marks, onSelect }: Readonly<VersionLi
   return (
     <nav aria-label="Versions" className="shrink-0 sm:w-44">
       <ol className="flex flex-wrap gap-1.5 sm:flex-col">
-        {releases.map((release, index) => {
-          const mark = markFor(release, index, marks);
+        {releases.map((release) => {
+          const mark = markFor(release, marks);
           const current = release.version === selected.version;
           return (
             <li key={release.version}>
@@ -107,7 +110,8 @@ function ReleaseBrowser({ releases, initialVersion, marks }: Readonly<ReleaseBro
   if (!selected) return <NoNotes />;
   const older = releases[index + 1];
   const newer = releases[index - 1];
-  const mark = markFor(selected, index, marks);
+  const mark = markFor(selected, marks);
+  const prepared = selected.version === marks.development;
   return (
     <div className="flex flex-col gap-5 sm:flex-row sm:gap-6">
       <VersionList releases={releases} selected={selected} marks={marks} onSelect={setVersion} />
@@ -117,7 +121,7 @@ function ReleaseBrowser({ releases, initialVersion, marks }: Readonly<ReleaseBro
             {mark.label}
           </Badge>
         ) : null}
-        <ReleaseNotesView release={selected} heading />
+        <ReleaseNotesView release={selected} heading prepared={prepared} />
         <nav
           aria-label="Browse versions"
           className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-sm"
@@ -139,7 +143,7 @@ function ReleaseBrowser({ releases, initialVersion, marks }: Readonly<ReleaseBro
               <ChevronRight size={15} />
             </Button>
           ) : (
-            <span className="text-muted">This is the latest</span>
+            <span className="text-muted">No newer entries</span>
           )}
         </nav>
       </div>
@@ -153,8 +157,10 @@ interface ReleaseHistoryDialogProps {
   releases: readonly ReleaseNotes[];
   /** A newer version from the update check, not yet installed. */
   available?: ReleaseNotes | null;
-  /** The version this copy of TTSNative runs (the release a development build is based on). */
+  /** The stable release this copy runs, if any. */
   installed?: string | null;
+  /** The target version of an unreleased development build. */
+  developmentVersion?: string | null;
   /** Open at this version; otherwise at the newest. */
   initialVersion?: string | null;
 }
@@ -165,23 +171,30 @@ export function ReleaseHistoryDialog({
   releases,
   available = null,
   installed = null,
+  developmentVersion = null,
   initialVersion = null,
 }: Readonly<ReleaseHistoryDialogProps>) {
   const known =
     available !== null && releases.some((release) => release.version === available.version);
   const entries = available && !known ? [available, ...releases] : releases;
+  const development = developmentVersion === available?.version ? null : developmentVersion;
+  const latest = entries.find(({ version }) => version !== development)?.version ?? null;
   return (
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
       title="Release history"
-      description="What changed in each version of TTSNative, one version at a time."
+      description={
+        developmentVersion
+          ? `You’re running a ${developmentVersion} development build. This copy includes the notes below.`
+          : 'What changed in each version of TTSNative, one version at a time.'
+      }
       size="xl"
     >
       <ReleaseBrowser
         releases={entries}
         initialVersion={initialVersion}
-        marks={{ available: available ? available.version : null, installed }}
+        marks={{ available: available?.version ?? null, installed, development, latest }}
       />
     </Dialog>
   );

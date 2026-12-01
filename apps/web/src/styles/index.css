@@ -162,7 +162,7 @@
       outline: 3px solid Highlight;
     }
 
-    .reader-seg[data-active='true'] {
+    .reader-seg:is([data-active='true'], [data-destination='true']) {
       forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
@@ -243,6 +243,11 @@
     box-shadow:
       0 0 0 0.14em var(--highlight),
       inset 0 -2px 0 var(--highlight-line);
+  }
+
+  .reader-seg[data-destination='true'] {
+    background: var(--highlight);
+    outline: 2px solid var(--highlight-line);
   }
 
   .scrollbar-thin {

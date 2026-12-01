@@ -49,15 +49,19 @@ class Worker:
 
     def load(self, request: dict[str, Any]) -> dict[str, Any]:
         import torch
-        from chatterbox.tts_turbo import ChatterboxTurboTTS
 
         wanted = request.get("device", "auto")
-        if wanted in ("auto", "cuda") and torch.cuda.is_available():
+        cuda = wanted in ("auto", "cuda") and torch.version.cuda is not None and torch.cuda.is_available()
+        if wanted == "cuda" and not cuda:
+            raise RuntimeError("The requested NVIDIA CUDA device is unavailable.")
+        if cuda:
             self.device = "cuda"
         elif wanted in ("auto", "mps") and getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
             self.device = "mps"
         else:
             self.device = "cpu"
+        from chatterbox.tts_turbo import ChatterboxTurboTTS
+
         self.model = ChatterboxTurboTTS.from_local(request["modelDir"], self.device)
         self.default_conds = self.model.conds
         self.adapters, self.tuning = tuning.Adapters(), None

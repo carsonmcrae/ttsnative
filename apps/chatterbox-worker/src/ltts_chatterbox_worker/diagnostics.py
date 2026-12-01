@@ -34,6 +34,8 @@ def failure_details(exc: Exception) -> dict[str, Any]:
         if isinstance(module, str) and len(module) <= 160 and _MODULE.fullmatch(module):
             frames.append({"module": module, "line": line})
     details: dict[str, Any] = {"error": error, "frames": list(frames)}
+    if type(exc).__name__ == "OutOfMemoryError" and type(exc).__module__ == "torch":
+        details["acceleratorMemory"] = True
     for field in ("errno", "winerror"):
         value = getattr(exc, field, None)
         if type(value) is int and -(2**31) <= value <= 2**32 - 1:

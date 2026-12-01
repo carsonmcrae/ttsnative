@@ -12,7 +12,7 @@
  *   FixPronunciationDialog), the Sounds panel's own placement, or the cast dialog.
  */
 import { AudioLines, Sparkles, Volume2 } from 'lucide-react';
-import { type RefObject, useEffect, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useState } from 'react';
 import type { SentenceStyle, SfxSound } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { FixPronunciationDialog } from '@/features/pronunciation/FixPronunciationDialog';
@@ -30,8 +30,14 @@ export function selectedSentences(root: HTMLElement): number[] {
   const sentence = document.createRange();
   return [...root.querySelectorAll<HTMLElement>('.reader-seg')]
     .filter((element) => {
-      // The text itself, so a selection that only touches the sentence's edge doesn't count.
-      sentence.selectNodeContents(element.firstChild ?? element);
+      // Use the text node boundaries, including highlighted words but excluding the skipped label.
+      const skipped = element.querySelector('[data-skipped-label]');
+      const first = element.firstChild?.firstChild ?? element.firstChild;
+      const last = skipped?.previousSibling?.previousSibling ?? element.lastChild;
+      if (!first || !last) return false;
+      const end = last.lastChild ?? last;
+      sentence.selectNodeContents(end);
+      sentence.setStart(first, 0);
       // The selection ends after the sentence starts, and starts before it ends.
       return (
         range.compareBoundaryPoints(Range.START_TO_END, sentence) > 0 &&
@@ -125,18 +131,21 @@ export function SelectionStyler({
   styles,
   voiceId,
   onChanged,
+  renderSelectionActions,
 }: Readonly<{
   documentId: string;
   root: RefObject<HTMLElement | null>;
   styles: ReadonlyMap<number, SentenceStyle>;
   voiceId: string;
   onChanged: () => void;
+  renderSelectionActions?: (indexes: readonly number[]) => ReactNode;
 }>) {
   const selected = useSelectedSentences(root);
   const [editing, setEditing] = useState<number[] | null>(null);
   const [sounding, setSounding] = useState<{ first: number; last: number } | null>(null);
   const [fixing, setFixing] = useState<string | null>(null);
   const word = selected ? selectedWord(selected.text) : null;
+  const extra = selected ? renderSelectionActions?.(selected.indexes) : null;
   const fix = (picked: string, index: number | undefined) => {
     // The dialog hands focus back to what had it: the sentence the word is in.
     const sentence = root.current?.querySelector<HTMLElement>(`.reader-seg[data-index="${index}"]`);
@@ -147,8 +156,16 @@ export function SelectionStyler({
     <>
       {selected && !editing && !sounding && fixing === null ? (
         <div
-          className="fixed z-40 flex -translate-x-1/2 gap-2"
-          style={{ top: selected.top, left: selected.left }}
+          className="fixed z-40 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap justify-center gap-2"
+          style={{
+            top: selected.top,
+            left: extra
+              ? Math.min(
+                  Math.max(selected.left, 280),
+                  Math.max(window.innerWidth - 280, window.innerWidth / 2),
+                )
+              : selected.left,
+          }}
         >
           <Button
             size="sm"
@@ -179,6 +196,7 @@ export function SelectionStyler({
               Fix pronunciation
             </Button>
           ) : null}
+          {extra}
         </div>
       ) : null}
       {fixing === null ? null : (

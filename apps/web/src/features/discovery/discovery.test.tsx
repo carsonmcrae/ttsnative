@@ -145,3 +145,20 @@ it.each<[SearchKind, string | null, number | null, string]>([
     }).to,
   ).toBe(to);
 });
+
+it('keeps the result count clear when the selected search has successful results', async () => {
+  mockApi({
+    'GET /api/discovery/search': {
+      hits: [{ kind: 'document', id: 'a', title: 'Radial Path', documentId: null }],
+      partial: false,
+    },
+  });
+  renderWithApp(<Shell />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Search TTSNative' }));
+  const input = screen.getByRole('combobox', { name: inputName });
+  await user.type(input, 'Radial Path');
+  expect(await screen.findByRole('option', { name: 'Radial Path' })).toBeVisible();
+  expect(screen.queryByText(/No matches|Some matches took too long/)).toBeNull();
+  expect(input).toHaveFocus();
+});

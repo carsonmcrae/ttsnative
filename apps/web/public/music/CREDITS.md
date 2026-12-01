@@ -249,3 +249,31 @@ wrongly, please open an issue at https://github.com/carsonmcrae/ttsnative/issues
   and indieground; both were checked on their own pages (listed under that track).
 - Public-domain music can still be matched by mistake by automated copyright systems on video
   sites. The source pages above are the evidence that these recordings are free to use.
+
+## Forget Me Not
+
+- **Creator:** Kistol
+- **Category:** Ambient · `forget-me-not/`
+- **Exact recording:** https://opengameart.org/content/forget-me-not
+- **Original audio:** https://opengameart.org/sites/default/files/forget_me_not_in_f_major_looped.ogg
+- **Licence:** CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), checked 2026-12-01 on the source page
+- **Independent copy of the source page:** https://web.archive.org/web/20261004003932/https://opengameart.org/content/forget-me-not
+- **Attribution required:** no
+- **Editing, redistribution, commercial use:** allowed
+- **Files:** 6 Opus chunks at 48 kHz, 124 s loop, 1,048,824 bytes total
+- **About:** Gentle solo piano. The creator supplied a loop edition.
+- **Edits:** 0.08 s at the loop seam, loudness matched to about −28 LUFS, then split into overlapping chunks.
+
+## Garden Breeze and Birds
+
+- **Creator:** ezwa
+- **Category:** Nature · `garden-breeze/`
+- **Exact recording:** https://commons.wikimedia.org/wiki/File:Gentle_breeze_and_birds_singing.ogg
+- **Original audio:** https://upload.wikimedia.org/wikipedia/commons/0/0e/Gentle_breeze_and_birds_singing.ogg
+- **Licence:** Public domain (https://commons.wikimedia.org/wiki/File:Gentle_breeze_and_birds_singing.ogg), checked 2026-12-01 on the source page
+- **Independent copy of the source page:** https://web.archive.org/web/20261011112115/https://commons.wikimedia.org/wiki/File:Gentle_breeze_and_birds_singing.ogg
+- **Attribution required:** no
+- **Editing, redistribution, commercial use:** allowed
+- **Files:** 2 Opus chunks at 48 kHz, 30.55 s loop, 228,307 bytes total
+- **About:** A gentle garden field recording with blackcap and chaffinch. A high-pass filter reduces wind rumble from the original microphone.
+- **Edits:** 1.5 s at the loop seam, loudness matched to about −28 LUFS, then split into overlapping chunks.

@@ -160,6 +160,7 @@ def _compare_voices(args: argparse.Namespace) -> None:
 
     from ltts.common import utc_now
     from ltts.container import build_services
+    from ltts.synthesis.cache import consuming_audio
     from ltts.voices import ab_test
 
     settings = Settings()
@@ -170,8 +171,9 @@ def _compare_voices(args: argparse.Namespace) -> None:
     folder = Path(args.out) if args.out else settings.path("comparisons", stamp)
 
     def synthesise(voice: str, text: str) -> tuple[Any, int]:
-        audio = services.synthesis.render_blocking(voice, text, "sentence", args.pace, 0, lambda: False)
-        samples, rate = sf.read(audio.path, dtype="float32")
+        with consuming_audio():
+            audio = services.synthesis.render_blocking(voice, text, "sentence", args.pace, 0, lambda: False)
+            samples, rate = sf.read(audio.path, dtype="float32")
         return samples, int(rate)
 
     similarity = None
@@ -214,6 +216,29 @@ def _voice_panel(args: argparse.Namespace) -> int:
     return 0
 
 
+def _recover(args: argparse.Namespace) -> int:
+    from ltts.errors import AppError
+    from ltts.recovery_portable import create_archive, restore_archive, verify_archive
+
+    settings = Settings()
+    archive = Path(args.archive).absolute()
+    try:
+        if args.action == "verify":
+            result = verify_archive(archive)
+            print(f"Verified {result.scope} backup with {len(result.files)} files (schema {result.schema_version}).")
+        elif args.action == "create":
+            create_archive(settings.resolved_data_dir, archive, args.scope, settings.min_free_disk_mb)
+            print(f"Verified backup saved to {archive}")
+        else:
+            destination = Path(args.destination).absolute()
+            restored = restore_archive(archive, destination, settings.min_free_disk_mb)
+            print(f"Verified separate library saved to {restored}")
+    except (AppError, OSError) as error:
+        print(f"Recovery could not complete: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def _openapi(_: argparse.Namespace) -> int:
     from ltts.app import create_app
 
@@ -241,6 +266,18 @@ def main(argv: list[str] | None = None) -> int:
     models.set_defaults(func=_models)
     sub.add_parser("doctor", help="print environment diagnostics").set_defaults(func=_doctor)
     sub.add_parser("openapi", help="print the OpenAPI schema").set_defaults(func=_openapi)
+    recovery = sub.add_parser("recovery", help="verify or restore a portable library backup")
+    actions = recovery.add_subparsers(dest="action", required=True)
+    backup = actions.add_parser("create", help="save a verified backup as a new file")
+    backup.add_argument("archive", help="new ZIP file to write")
+    backup.add_argument("--scope", choices=("essential", "complete"), default="essential")
+    verification = actions.add_parser("verify", help="check the archive contents without restoring")
+    verification.add_argument("archive", help="portable backup ZIP")
+    restore = actions.add_parser("restore", help="restore into a separate new library folder")
+    restore.add_argument("archive", help="portable backup ZIP")
+    restore.add_argument("--destination", required=True, help="existing parent folder for the recovered library")
+    for recovery_action in (backup, verification, restore):
+        recovery_action.set_defaults(func=_recover)
     ab = sub.add_parser(
         "voice-ab",
         help="blind A/B comparison of two voices",

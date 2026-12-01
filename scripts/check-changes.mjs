@@ -27,7 +27,7 @@ import {
 import { changedFiles, fileAt, git, releaseTags } from './lib/git.mjs';
 import { color, ok } from './lib/log.mjs';
 import { repoRoot } from './lib/paths.mjs';
-import { RELEASES_DIR, readReleases } from './lib/releases.mjs';
+import { RELEASES_DIR, parseRelease, readReleases } from './lib/releases.mjs';
 import { compareVersions } from './lib/semver.mjs';
 
 /** @type {string[]} */
@@ -50,6 +50,8 @@ function checkFiles() {
     );
   }
   const documented = new Set(releases.map((release) => release.version));
+  const version = packageVersion(readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
+  if (!documented.has(version)) problems.push(`${RELEASES_DIR}/${version}.md is missing`);
   for (const tag of releaseTags().filter((version) => !documented.has(version))) {
     problems.push(`v${tag} is released but ${RELEASES_DIR}/${tag}.md is missing`);
   }
@@ -132,11 +134,14 @@ function checkPrepared(version, headChanges, what) {
   if (headChanges.length)
     problems.push(`${what} must consume every change file (${headChanges.length} left)`);
   const notes = `${RELEASES_DIR}/${version}.md`;
-  if (!existsSync(path.join(repoRoot, notes))) problems.push(`${notes} is missing`);
+  const notesPath = path.join(repoRoot, notes);
+  if (!existsSync(notesPath)) return;
+  const { release } = parseRelease(notes, readFileSync(notesPath, 'utf8'));
   const changelog = readFileSync(path.join(repoRoot, 'CHANGELOG.md'), 'utf8');
-  const escaped = version.replaceAll('.', String.raw`\.`);
-  if (!new RegExp(String.raw`^## \[${escaped}\] - \d{4}-\d{2}-\d{2}$`, 'm').test(changelog)) {
-    problems.push(`CHANGELOG.md needs a dated "## [${version}] - YYYY-MM-DD" entry`);
+  const heading = `## [${version}]`;
+  const entries = changelog.split(/\r?\n/).filter((line) => line.startsWith(heading));
+  if (entries.length !== 1 || entries[0] !== `${heading} - ${release.date}`) {
+    problems.push(`CHANGELOG.md needs one "${heading} - ${release.date}" entry matching ${notes}`);
   }
 }
 

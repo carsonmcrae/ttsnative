@@ -22,6 +22,7 @@ import {
   helpArticlePath,
   searchHelpArticles,
 } from './articles';
+import { GuideMedia } from './GuideMedia';
 import { RestartWalkthrough } from './WalkthroughCard';
 
 interface ArticleLinkProps {
@@ -73,7 +74,7 @@ function HelpIndex() {
           ? 'No guides match this search.'
           : pluralize(articles.length, 'guide')}
       </StatusRegion>
-      <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+      <ul className="mt-3 grid h-[min(28rem,60dvh)] scrollbar-thin content-start gap-3 overflow-y-auto p-1 sm:grid-cols-2">
         {articles.map(({ id, title, summary }) => (
           <li key={id} className="rounded-[var(--radius-lg)] border border-line bg-surface">
             <Link
@@ -111,6 +112,7 @@ function HelpDetail({ articleId }: Readonly<{ articleId: string }>) {
       {article ? (
         <article className="max-w-3xl">
           <PageHeader title={article.title} description={article.summary} />
+          <GuideMedia media={article.media} />
           <ol className="list-decimal space-y-4 pl-6 text-sm leading-relaxed marker:font-semibold marker:text-accent-text">
             {article.steps.map((step) => (
               <li className="pl-2" key={step}>
@@ -127,6 +129,16 @@ function HelpDetail({ articleId }: Readonly<{ articleId: string }>) {
               <p className="mt-1 text-sm leading-relaxed text-muted">{article.example}</p>
             </section>
           )}
+          {article.troubleshooting.length ? (
+            <section aria-label="Troubleshooting" className="mt-6 space-y-2">
+              <h2 className="font-semibold">Troubleshooting</h2>
+              <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
+                {article.troubleshooting.map((tip) => (
+                  <li key={tip}>{tip}</li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           <Link className={buttonClasses('secondary', 'md', 'mt-6')} to={guidePath(article.target)}>
             <Focus size={17} aria-hidden="true" /> Show me in the app
           </Link>

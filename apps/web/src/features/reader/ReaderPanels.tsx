@@ -8,11 +8,12 @@
  *   (SoundPanel).
  */
 import { Tabs } from 'radix-ui';
-import type { ReactNode } from 'react';
-import type { Bookmark, DocumentDetail } from '@/api/types';
+import type { DocumentDetail } from '@/api/types';
 import { cn } from '@/lib/cn';
 import { BookmarkList } from '@/features/bookmarks/BookmarkList';
 import { SoundPanel } from '@/features/sfx/SoundPanel';
+import { SectionNav } from './SectionNav';
+import { DocumentCommentsButton } from './useDocumentTools';
 
 const TAB =
   'flex-1 rounded-[var(--radius-sm)] px-2 py-1.5 text-[13px] font-medium text-muted transition-colors hover:text-text ' +
@@ -20,8 +21,8 @@ const TAB =
 
 interface ReaderPanelsProps {
   doc: DocumentDetail;
-  contents: ReactNode;
-  onBookmark: (bookmark: Bookmark) => void;
+  speaking: number | null;
+  comments?: { count: number; open: () => void } | undefined;
   /** The section shown, and the sentence being read when the player holds this document. */
   viewedSection: number;
   activeIndex: number | null;
@@ -31,8 +32,8 @@ interface ReaderPanelsProps {
 
 export function ReaderPanels({
   doc,
-  contents,
-  onBookmark,
+  speaking,
+  comments,
   viewedSection,
   activeIndex,
   onJump,
@@ -60,13 +61,22 @@ export function ReaderPanels({
           Sounds
         </Tabs.Trigger>
       </Tabs.List>
-      {multiSection ? <Tabs.Content value="contents">{contents}</Tabs.Content> : null}
+      {multiSection ? (
+        <Tabs.Content value="contents">
+          <SectionNav
+            sections={doc.sections}
+            viewed={viewedSection}
+            speaking={speaking}
+            onSelect={(section) => onJump(section.startSegment, section.index)}
+          />
+        </Tabs.Content>
+      ) : null}
       <Tabs.Content value="bookmarks">
         <BookmarkList
           documentId={doc.id}
           title={doc.title}
           sections={doc.sections}
-          onJump={onBookmark}
+          onJump={(bookmark) => onJump(bookmark.segmentIndex, bookmark.sectionIndex)}
         />
       </Tabs.Content>
       <Tabs.Content value="sounds">
@@ -78,6 +88,13 @@ export function ReaderPanels({
           onJump={onJump}
         />
       </Tabs.Content>
+      {comments ? (
+        <DocumentCommentsButton count={comments.count} onOpen={comments.open} />
+      ) : (
+        <p className="px-2 text-xs text-muted">
+          Edit text, comments and document exports are available on the computer running TTSNative.
+        </p>
+      )}
     </Tabs.Root>
   );
 }

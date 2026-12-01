@@ -8,7 +8,7 @@
 
 import content from './article-content.json' with { type: 'json' };
 
-export const HELP_REVISION = 1;
+export const HELP_REVISION = 2;
 export interface GuideTarget {
   route: string;
   selector: string;
@@ -39,10 +39,18 @@ export const GUIDE_TARGETS = {
     label: 'Included books settings',
   },
   phones: { route: '/settings#lan', selector: 'fieldset', label: 'Phones & tablets settings' },
+  storage: { route: '/settings#storage', selector: 'fieldset', label: 'Storage settings' },
   about: { route: '/settings#about', selector: 'fieldset', label: 'About settings' },
 } as const satisfies Record<string, GuideTarget>;
 
 export type GuideId = keyof typeof GUIDE_TARGETS;
+
+export interface HelpMedia {
+  id: string;
+  alt: string;
+  caption: string;
+  transcript: readonly string[];
+}
 
 interface HelpArticle {
   id: string;
@@ -52,6 +60,8 @@ interface HelpArticle {
   steps: readonly string[];
   target: GuideId;
   example?: string;
+  media: HelpMedia;
+  troubleshooting: readonly string[];
   related: readonly string[];
 }
 

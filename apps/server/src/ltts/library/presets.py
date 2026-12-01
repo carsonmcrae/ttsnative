@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from importlib import resources
 from importlib.resources.abc import Traversable
@@ -48,7 +49,7 @@ KNOWN_EVENTS: Mapping[str, str] = CATEGORY_OF
 KNOWN_TRACKS: frozenset[str] = frozenset({
     "contemplation", "calm-ambient", "rising-moon", "warriors-lament", "waiting", "washed-up", "currents",
     "gymnopedie-1", "vaporware", "nocturne-op9-1", "moonlight-sonata-1", "pathetique-2", "soft-rain", "brook",
-    "ocean-waves", "forest-rain", "small-stream",
+    "ocean-waves", "forest-rain", "small-stream", "forget-me-not", "garden-breeze",
 })  # fmt: skip
 
 
@@ -228,22 +229,33 @@ def load_presets(package: Traversable | None = None) -> dict[str, Preset]:
 Sentences = Sequence[tuple[int, str]]  # (segment index, stored text)
 
 
-def resolve(anchor: Anchor, sentences: Sentences, *, quotes: bool = True) -> int | None:
-    """The segment index an anchor names: the n-th sentence with its hash, else the n-th starting with its quote.
+class AnchorIndex:
+    """Hash each sentence once for the anchors resolved in a single preset operation."""
 
-    The quote is only trusted (``quotes``) for the edition the preset was written against; another
-    edition's sentence may begin the same way and mean something else.
-    """
-    by_hash = [index for index, text in sentences if sentence_hash(text) == anchor.hash]
-    if len(by_hash) >= anchor.occurrence:
-        return by_hash[anchor.occurrence - 1]
-    if not quotes:
+    def __init__(self, sentences: Sentences, *, quotes: bool):
+        self._hashes: dict[str, list[int]] = defaultdict(list)
+        self._texts = [(index, " ".join(text.split())) for index, text in sentences] if quotes else []
+        for index, text in self._texts if quotes else sentences:
+            self._hashes[sentence_hash(text)].append(index)
+
+    def resolve(self, anchor: Anchor) -> int | None:
+        """Resolve by hash first. Only a matching edition may fall back to a text prefix."""
+        matches = self._hashes.get(anchor.hash)
+        if matches is not None and len(matches) >= anchor.occurrence:
+            return matches[anchor.occurrence - 1]
+        quote = " ".join(anchor.quote.split())
+        remaining = anchor.occurrence
+        for index, text in self._texts:
+            if text.startswith(quote):
+                remaining -= 1
+                if remaining == 0:
+                    return index
         return None
-    quote = " ".join(anchor.quote.split())
-    by_quote = [index for index, text in sentences if " ".join(text.split()).startswith(quote)]
-    if len(by_quote) >= anchor.occurrence:
-        return by_quote[anchor.occurrence - 1]
-    return None
+
+
+def resolve(anchor: Anchor, sentences: Sentences, *, quotes: bool = True) -> int | None:
+    """Resolve a single anchor. Batch consumers should build one AnchorIndex."""
+    return AnchorIndex(sentences, quotes=quotes).resolve(anchor)
 
 
 def make_anchor(chapter: str, text: str, occurrence: int = 1) -> Anchor:

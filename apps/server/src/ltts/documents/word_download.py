@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Carson McRae
+"""Purpose: Write Word files with formatted text and explicitly requested review comments.
+
+Scope: Native runs, lists, tables, section breaks and review comments with text-range anchors.
+Does NOT belong: Parsing original packages or uploading generated files.
+"""
+
+from __future__ import annotations
+
+import io
+from itertools import pairwise
+from typing import TYPE_CHECKING
+
+import docx
+from docx.document import Document
+from docx.text.paragraph import Paragraph
+from docx.text.run import Run
+
+if TYPE_CHECKING:
+    from ltts.documents.document_export import Chapter, ExportBlock
+
+
+def _runs(paragraph: Paragraph, block: ExportBlock) -> list[tuple[int, int, Run]]:
+    cuts = sorted({p for note in block.notes for p in (note.start, note.stop)})
+    placed: list[tuple[int, int, Run]] = []
+    start = 0
+    for piece in block.runs():
+        end = start + len(piece.text)
+        points = [start, *(p for p in cuts if start < p < end), end]
+        for left, right in pairwise(points):
+            run = paragraph.add_run(piece.text[left - start : right - start])
+            if piece.bold:
+                run.bold = True
+            if piece.italic:
+                run.italic = True
+            placed.append((left, right, run))
+        start = end
+    return placed
+
+
+def _paragraph(document: Document, block: ExportBlock, *, page_break: bool) -> None:
+    listing = {"bullet": "List Bullet", "number": "List Number"}.get(block.fmt.listing) if block.fmt else None
+    paragraph = document.add_heading(level=1) if block.kind == "heading" else document.add_paragraph(style=listing)
+    if page_break:
+        paragraph.paragraph_format.page_break_before = True
+    placed = _runs(paragraph, block)
+    for note in block.notes:
+        selected = [run for left, right, run in placed if left < note.stop and right > note.start]
+        document.add_comment(runs=selected, text=note.body, author="Reader", initials="")
+
+
+def word_document(chapters: list[Chapter]) -> bytes:
+    document = docx.Document()
+    document.core_properties.author = ""
+    document.core_properties.comments = ""
+    for index, chapter in enumerate(chapters):
+        table = None
+        previous = None
+        for block in chapter.rendered():
+            cells = block.cells()
+            if cells and block.fmt:
+                if table is None or previous != block.fmt.table or len(table.columns) != len(cells):
+                    table = document.add_table(rows=0, cols=len(cells))
+                row = table.add_row()
+                for cell, text in zip(row.cells, cells, strict=True):
+                    cell.text = text
+                for note in block.notes:
+                    document.add_comment(
+                        runs=[r for cell in row.cells for p in cell.paragraphs for r in p.runs],
+                        text=note.body,
+                        author="Reader",
+                        initials="",
+                    )
+                previous = block.fmt.table
+            else:
+                table = None
+                _paragraph(document, block, page_break=bool(index and block.text == chapter.title))
+    buf = io.BytesIO()
+    document.save(buf)
+    return buf.getvalue()

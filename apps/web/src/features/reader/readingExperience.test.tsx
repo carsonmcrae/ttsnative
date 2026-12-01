@@ -1,21 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Tests for the reading experience chooser of an included book.
- * Scope: Nothing for an ordinary document or a book without a preset; the preset's title, summary,
- *   suggested voice (given to the player on request), music recommendation (named from the music
- *   library, chosen for this device by "Use this track" or by Immersive, never turned on, and a track
- *   this version lacks is said so) and characters with the voice each gets or "not installed";
- *   Immersive offered only once every component is available; the effects line before and after
- *   placing; choosing Multi-voice applies the voice components, choosing Standard removes them; an
- *   error is shown and the choice can be made again.
- * Does NOT belong: The server's preset logic or the reader page around it (reader.test.tsx).
+ * Purpose: Verify the reader's book-wide preset controls and section-specific reading settings.
+ * Scope: Preset changes, navigation to actual dialogue and effects, late section data, and updates.
+ * Does NOT belong: Server attribution and playback scheduling.
  */
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReadingPreset } from '@/api/types';
-import { mockApi, renderWithApp } from '@/test/render';
+import { documentDetail, mockApi, mockReaderApi, renderWithApp, sectionText } from '@/test/render';
+import ReaderPage from './ReaderPage';
 import { ReadingExperience } from './ReadingExperience';
 
 afterEach(() => {
@@ -75,6 +70,17 @@ const failure = (code: string) =>
     headers: { 'content-type': 'application/json' },
   });
 
+const book = documentDetail({ id: DOC });
+const root = 'GET /api/documents/' + DOC;
+const chooserApi = (routes: Record<string, unknown>) =>
+  mockApi({
+    [root + '/sections/0']: sectionText(book, 0),
+    [root + '/sections/0/characters']: [],
+    [root + '/sound-effects']: { effects: [], analyses: [] },
+    [root + '/media']: [],
+    ...routes,
+  });
+
 function renderChooser(bundledWorkId: string | null = 'alice') {
   const onChanged = vi.fn();
   const onVoice = vi.fn();
@@ -82,6 +88,14 @@ function renderChooser(bundledWorkId: string | null = 'alice') {
     <ReadingExperience
       documentId={DOC}
       bundledWorkId={bundledWorkId}
+      section={book.sections[0]!}
+      originalPage={undefined}
+      playerHasDocument={false}
+      narratorId=""
+      dialogueVoiceId={null}
+      styled={new Map()}
+      skipped={new Set()}
+      onJump={vi.fn()}
       onChanged={onChanged}
       onVoice={onVoice}
     />,
@@ -90,28 +104,22 @@ function renderChooser(bundledWorkId: string | null = 'alice') {
   return { user: userEvent.setup(), onChanged, onVoice, ...view };
 }
 
-const region = () => screen.findByRole('region', { name: 'Reading experience' });
+async function region() {
+  const element = await screen.findByRole('region', { name: 'Reading experience' });
+  await userEvent.setup().click(within(element).getByText('Reading settings', { exact: true }));
+  return element;
+}
 
 describe('Reading experience', () => {
-  it('shows nothing for an ordinary document, or a book without a preset', async () => {
-    const { calls } = mockApi({
-      'GET /api/documents/': new Response(
-        JSON.stringify({ error: { code: 'preset_not_found', message: 'None.' } }),
-        { status: 404, headers: { 'content-type': 'application/json' } },
-      ),
-    });
+  it('opens section settings without requesting an ordinary document preset', async () => {
+    const { calls } = chooserApi({});
     renderChooser(null);
-    expect(screen.queryByRole('region')).not.toBeInTheDocument();
+    const settings = await region();
+    expect(
+      within(settings).getByRole('heading', { name: 'This section · Chapter One' }),
+    ).toBeVisible();
+    expect(within(settings).queryByRole('radio')).not.toBeInTheDocument();
     expect(calls.filter((call) => call.path.endsWith('/preset'))).toHaveLength(0);
-    renderChooser('alice');
-    await waitFor(() => expect(calls.some((call) => call.path.endsWith('/preset'))).toBe(true));
-    expect(screen.queryByRole('region')).not.toBeInTheDocument();
-    const broken = mockApi({ 'GET /api/documents/': new Response('down', { status: 500 }) });
-    renderChooser('alice');
-    await waitFor(() =>
-      expect(broken.calls.some((call) => call.path.endsWith('/preset'))).toBe(true),
-    );
-    expect(screen.queryByRole('region')).not.toBeInTheDocument();
   });
 
   it('shows a bare preset plainly, applies everything for immersive, and takes one choice at a time', async () => {
@@ -124,7 +132,7 @@ describe('Reading experience', () => {
       editionMatches: false,
     };
     let release: (() => void) | undefined;
-    const { calls } = mockApi({
+    const { calls } = chooserApi({
       'GET /api/documents/': bare, // and no voices answer yet
       'POST /api/documents/': () =>
         new Promise((resolve) => {
@@ -138,7 +146,14 @@ describe('Reading experience', () => {
     expect(within(chooser).queryByText(/is recommended/)).not.toBeInTheDocument();
     expect(within(chooser).queryByText(/Sounds panel/)).not.toBeInTheDocument();
     expect(within(chooser).queryByRole('list')).not.toBeInTheDocument();
+    await user.click(within(chooser).getByRole('radio', { name: /Standard/ }));
+    expect(calls.filter((call) => call.method !== 'GET')).toHaveLength(0);
     await user.click(within(chooser).getByRole('radio', { name: /Immersive/ }));
+    expect(within(chooser).getByRole('radio', { name: /Immersive/ })).toBeChecked();
+    expect(within(chooser).getByRole('status', { name: 'Reading mode' })).toHaveTextContent(
+      'Preparing Immersive…',
+    );
+    expect(within(chooser).getByRole('radio', { name: /Multi-voice/ })).toBeDisabled();
     await user.click(within(chooser).getByRole('radio', { name: /Multi-voice/ })); // while the first is pending
     expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
     expect(calls.find((call) => call.method === 'POST')?.body).toBe(
@@ -150,7 +165,7 @@ describe('Reading experience', () => {
   });
 
   it('describes the preset, offers the suggested voice and applies the voices', async () => {
-    const { calls } = mockApi({
+    const { calls } = chooserApi({
       'GET /api/voices': voices,
       'GET /api/documents/': report(),
       'POST /api/documents/': report(['narrator', 'characters', 'speakers']),
@@ -167,17 +182,7 @@ describe('Reading experience', () => {
     expect(
       within(chooser).getByText('Light piano. Music stays off until you turn it on in the player.'),
     ).toBeInTheDocument();
-    expect(
-      within(chooser).getByText(
-        '5 for the Sounds panel. They stay off until you turn them on in the player.',
-      ),
-    ).toBeInTheDocument();
-    const characters = within(chooser).getByRole('list', { name: 'Characters in this experience' });
-    expect(
-      within(characters)
-        .getAllByRole('listitem')
-        .map((item) => item.textContent),
-    ).toEqual(['Alice · 179 lines · Alpha · English (US)', 'White Rabbit · not installed here']);
+    expect(within(chooser).getByText('Entire book')).toBeVisible();
     await user.click(within(chooser).getByRole('button', { name: 'Use this voice' }));
     expect(onVoice).toHaveBeenCalledWith('kokoro:alpha');
     const audio = vi.fn();
@@ -197,7 +202,7 @@ describe('Reading experience', () => {
 
   it('offers immersive once everything is available, and returns to standard after an error', async () => {
     let attempts = 0;
-    const { calls } = mockApi({
+    const { calls } = chooserApi({
       'GET /api/voices': [],
       'GET /api/documents/': {
         ...report(ALL, true),
@@ -209,14 +214,10 @@ describe('Reading experience', () => {
     const { user, onChanged } = renderChooser();
     const chooser = await region();
     expect(within(chooser).getByRole('radio', { name: /Immersive/ })).toBeChecked();
-    expect(within(chooser).getByText(/4 of 5 placed in the Sounds panel/)).toHaveTextContent(
-      /The others were left out, for example where a sentence already has your own effect or the sound is still experimental/,
-    );
-    expect(within(chooser).getAllByText(/not installed here/)).toHaveLength(2); // narrator and Rabbit
+    expect(within(chooser).getByText('not installed here')).toBeVisible();
     expect(
       within(chooser).queryByRole('button', { name: 'Use this voice' }),
     ).not.toBeInTheDocument();
-    expect(within(chooser).getByText(/· kokoro:alpha$/)).toBeInTheDocument(); // no name for it here
     await user.click(within(chooser).getByRole('radio', { name: /Standard/ }));
     expect(await within(chooser).findByText('Try again.')).toBeVisible();
     expect(onChanged).not.toHaveBeenCalled();
@@ -228,7 +229,7 @@ describe('Reading experience', () => {
   it('chooses the recommended track for this device with Immersive, without turning music on', async () => {
     const audio = vi.fn();
     vi.stubGlobal('AudioContext', audio);
-    mockApi({
+    chooserApi({
       'GET /api/voices': [],
       'GET /api/documents/': report([], true),
       'POST /api/documents/': report(ALL, true),
@@ -245,7 +246,7 @@ describe('Reading experience', () => {
 
   it('says when the recommended track is not in this version, and never chooses it', async () => {
     const elevator = { trackId: 'elevator', volume: 10, note: null };
-    mockApi({
+    chooserApi({
       'GET /api/voices': [],
       'GET /api/documents/': { ...report([], true), music: elevator },
       'POST /api/documents/': { ...report(ALL, true), music: elevator },
@@ -262,5 +263,145 @@ describe('Reading experience', () => {
     await user.click(within(chooser).getByRole('radio', { name: /Immersive/ }));
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
     expect(savedTrack()).toBeNull();
+  });
+});
+
+describe('Section reading settings', () => {
+  it('switches casts and configured audio with the viewed section and jumps to text', async () => {
+    const first = '/sections/0/characters';
+    const second = '/sections/1/characters';
+    const firstCast = [{ name: 'Alice', voiceId: 'kokoro:alpha', indexes: [1] }];
+    const localTrack = {
+      id: 'custom',
+      kind: 'music',
+      name: 'Harbour at dusk',
+      volume: 30,
+      available: true,
+    };
+    let releaseCast: ((result: unknown) => void) | undefined;
+    const lateCast = new Promise((resolve) => {
+      releaseCast = resolve;
+    });
+    const { calls } = mockReaderApi(book, {
+      'GET /api/voices': voices,
+      [root + first]: firstCast,
+      [root + second]: () => lateCast,
+      [root + '/media']: [{ sectionIndex: 1, media: localTrack }],
+      [root + '/sound-effects']: {
+        effects: [
+          {
+            id: 'knock',
+            soundId: 'door-knock',
+            segmentIndex: 1,
+            status: 'accepted',
+            enabled: true,
+          },
+          {
+            id: 'rain',
+            soundId: 'rain-light',
+            segmentIndex: 3,
+            status: 'accepted',
+            enabled: false,
+          },
+          {
+            id: 'suggestion',
+            soundId: 'thud',
+            segmentIndex: 3,
+            status: 'suggested',
+            enabled: true,
+          },
+        ],
+        analyses: [],
+      },
+    });
+    const user = userEvent.setup();
+    const { container } = renderWithApp(<ReaderPage />, {
+      path: '/read/:documentId',
+      route: '/read/' + DOC,
+    });
+    const reader = await screen.findByRole('heading', { level: 1, name: book.title });
+    expect(reader).toBeVisible();
+    expect(calls.some(({ path }) => path.endsWith(first))).toBe(false);
+    const settings = within(await region());
+    const alice = await settings.findByRole('button', {
+      name: 'Alice · 1 line · Alpha · English (US)',
+    });
+    await user.click(alice);
+    const dialogue = within(settings.getByRole('list', { name: 'Alice dialogue' }));
+    expect(dialogue.queryByText(/Original page/)).not.toBeInTheDocument();
+    await user.click(dialogue.getByRole('button', { name: /Sentence 2/ }));
+    const destination = container.querySelector('[data-index="1"]');
+    expect(destination).toHaveAttribute('data-destination', 'true');
+    expect(destination).toHaveFocus();
+    expect(settings.getByText(/A knock at the door · Enabled/)).toBeVisible();
+    expect(settings.queryByText(/Light rain/)).not.toBeInTheDocument();
+    expect(settings.getByText(/Device choice/)).toBeVisible();
+
+    const nav = within(screen.getByRole('navigation', { name: 'Section navigation' }));
+    await user.click(nav.getByRole('button', { name: 'Chapter Two' }));
+    expect(settings.getByRole('heading', { name: 'This section · Chapter Two' })).toBeVisible();
+    expect(settings.getByText('Loading section dialogue…')).toBeVisible();
+    expect(settings.queryByRole('button', { name: /Alice/ })).not.toBeInTheDocument();
+    expect(
+      await settings.findByText(/Harbour at dusk · Off.*Section assignment at 30%/),
+    ).toBeVisible();
+    expect(settings.queryByText(/A knock at the door/)).not.toBeInTheDocument();
+    expect(settings.queryByText(/A heavy thud/)).not.toBeInTheDocument();
+    await act(async () => releaseCast?.([{ name: 'Rabbit', voiceId: null, indexes: [3] }]));
+    expect(
+      await settings.findByRole('button', { name: 'Rabbit · 1 line · Reading voice' }),
+    ).toBeVisible();
+    await user.click(settings.getByRole('button', { name: /Light rain · Disabled · Sentence 2/ }));
+    expect(container.querySelector('[data-index="3"]')).toHaveAttribute('data-destination', 'true');
+    await user.click(nav.getByRole('button', { name: 'Chapter One' }));
+    expect(await settings.findByRole('button', { name: /Alice/ })).toBeVisible();
+    expect(calls.filter(({ path }) => path.endsWith(first))).toHaveLength(1);
+  });
+
+  it('refreshes effects and dialogue when their caches are invalidated and uses a known original page', async () => {
+    const singlePage = documentDetail({
+      ...book,
+      fileType: 'pdf',
+      pageCount: 1,
+      sectionCount: 1,
+      segmentCount: 2,
+      sections: [{ ...book.sections[0]!, title: 'Page 5', page: 5 }],
+    });
+    let cast = [{ name: 'Alice', voiceId: null, indexes: [1] }];
+    let effects = [
+      { id: 'rain', soundId: 'rain-light', segmentIndex: 1, status: 'accepted', enabled: true },
+    ];
+    let content = sectionText(singlePage, 0);
+    mockReaderApi(singlePage, {
+      [root + '/sections/0/characters']: () => cast,
+      [root + '/sections/0']: () => content,
+      [root + '/sound-effects']: () => ({ effects, analyses: [] }),
+      [root + '/media']: [],
+    });
+    const { queryClient } = renderWithApp(<ReaderPage />, {
+      path: '/read/:documentId',
+      route: '/read/' + DOC,
+    });
+    const settings = within(await region());
+    await userEvent.setup().click(await settings.findByRole('button', { name: /Alice/ }));
+    expect(
+      within(settings.getByRole('list', { name: 'Alice dialogue' })).getByText(
+        'Sentence 2 · Original page 5',
+      ),
+    ).toBeVisible();
+    expect(await settings.findByText(/Light rain · Enabled/)).toBeVisible();
+    cast = [{ name: 'Rabbit', voiceId: null, indexes: [1] }];
+    effects = [{ ...effects[0]!, enabled: false }];
+    content = {
+      ...content,
+      segments: [content.segments[0]!, { ...content.segments[1]!, text: 'Edited dialogue.' }],
+    };
+    await act(() => queryClient.invalidateQueries({ queryKey: ['documents', DOC] }));
+    await userEvent.setup().click(await settings.findByRole('button', { name: /Rabbit/ }));
+    expect(
+      within(settings.getByRole('list', { name: 'Rabbit dialogue' })).getByText('Edited dialogue.'),
+    ).toBeVisible();
+    expect(settings.queryByRole('button', { name: /Alice/ })).not.toBeInTheDocument();
+    expect(settings.getByText(/Light rain · Disabled/)).toBeVisible();
   });
 });

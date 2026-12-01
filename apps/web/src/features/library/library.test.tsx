@@ -374,6 +374,7 @@ describe('Document list', () => {
     const { calls } = mockApi({
       ...base,
       'GET /api/documents': [doc, other],
+      [`GET /api/documents/${doc.id}/media`]: [],
       'DELETE /api/documents/': new Response(null, { status: 204 }),
       'PUT /api/documents/': {},
     });

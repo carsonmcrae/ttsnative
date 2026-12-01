@@ -168,20 +168,17 @@ export function VoiceCatalogControls({
           onChange={(value) => setFilter(key, value)}
         />
       ))}
-      {canReset ? (
-        <div className="col-span-2 flex items-end justify-end">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              setFilters(DEFAULT_VOICE_FILTERS);
-              setSort('catalog');
-            }}
-          >
-            Reset filters and sort
-          </Button>
-        </div>
-      ) : null}
+      <Button
+        size="sm"
+        className="min-h-10 min-w-0 self-end"
+        disabled={!canReset}
+        onClick={() => {
+          setFilters(DEFAULT_VOICE_FILTERS);
+          setSort('catalog');
+        }}
+      >
+        Reset filters and sort
+      </Button>
     </div>
   );
 }

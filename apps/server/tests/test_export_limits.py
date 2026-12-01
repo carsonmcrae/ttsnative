@@ -276,8 +276,11 @@ def test_startup_tidies_what_a_crash_left_and_keeps_resumable_work(
         stray.mkdir()
         (stray / "cover.png").write_bytes(b"not an export")
     with caplog.at_level(logging.WARNING, logger="ltts.exports"):
-        assert services.exports.clean_orphans() == 2  # the unknown folder and the upload's
-    assert sorted((folder / "parts").glob("*.flac")) == parts and [p.name for p in folder.iterdir()] == ["parts"]
+        assert services.exports.clean_orphans() == 0
+    assert sorted((folder / "parts").glob("*.flac")) == parts
+    assert {p.name for p in folder.iterdir()} == {"parts", "Trains.wav"}
+    for retained in (services.exports.folder("f" * 32), services.exports.folder(upload["id"])):
+        assert (retained / "cover.png").read_bytes() == b"not an export"
     assert not (folder / "parts" / ".half-saved.tmp").exists()
     assert [p.name for p in done.iterdir()] == ["Trains.wav"]  # the finished file stays
     noted = [record for record in caplog.records if record.name == "ltts.exports"]

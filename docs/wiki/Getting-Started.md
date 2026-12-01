@@ -16,6 +16,11 @@ installed; the Windows app comes with it. If you see the banner **Install the vo
 listening** instead, use its **Install Kokoro** button (it shows the download size) and wait for it to
 finish.
 
+The **Getting started** walkthrough opens on your first Library visit. Open **Help & Tutorials**
+to restart it or find guides with screenshots, captioned videos and transcripts. The videos ship
+with the app and play without Internet access while TTSNative is running. A phone or tablet still
+needs to reach the computer running TTSNative over the local network.
+
 ## 2. Add a document
 
 Choose whichever suits you:

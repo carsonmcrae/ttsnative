@@ -10,6 +10,8 @@
  */
 import { SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
+import { onThisComputer } from '@/features/lan/LanIndicator';
 import { Popover } from '@/components/ui/Menu';
 import { TRACKS } from '@/features/music/library';
 import { MusicChannel } from '@/features/music/MusicChannel';
@@ -53,7 +55,10 @@ export function MixerMenu() {
         trigger={
           <button
             type="button"
-            aria-label={mixerLabel(playing?.title, effects.enabled)}
+            aria-label={mixerLabel(
+              music.enabled ? (music.assignedTitle ?? playing?.title) : undefined,
+              effects.enabled,
+            )}
             title="Audio mixer"
             className={cn(
               'flex h-9 items-center rounded-[var(--radius-md)] px-2 hover:bg-surface-2 hover:text-text',
@@ -83,6 +88,15 @@ export function MixerMenu() {
             }}
           />
           <SfxChannel />
+          {onThisComputer() ? (
+            <Link
+              className="text-sm text-accent-text"
+              to={`/settings?document=${player.document!.id}#storage`}
+              onClick={() => setOpen(false)}
+            >
+              Manage imported music and effects
+            </Link>
+          ) : null}
         </div>
       </Popover>
       <MusicLibrary open={libraryOpen} onOpenChange={setLibraryOpen} />

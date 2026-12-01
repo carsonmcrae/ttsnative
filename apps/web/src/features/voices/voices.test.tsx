@@ -333,12 +333,31 @@ describe('Voice previews', () => {
     });
     const { user } = await renderVoices();
     await user.click(screen.getByRole('button', { name: 'Preview Heart' }));
-    expect(await screen.findByRole('button', { name: 'Preview Heart' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Cancel preview of Heart' })).toHaveTextContent('Generating…');
     vi.mocked(HTMLMediaElement.prototype.play).mockRejectedValueOnce(new Error('Unsupported audio.'));
     await user.click(screen.getByRole('button', { name: 'Preview George' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Unsupported audio.');
     expect(screen.getByRole('button', { name: 'Preview Heart' })).toBeEnabled();
   }); // prettier-ignore
+});
+
+it('keeps a cancelled preview idle when an earlier play promise resolves', async () => {
+  api();
+  const { user } = await renderVoices();
+  let started = () => {};
+  vi.mocked(HTMLMediaElement.prototype.play).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        started = resolve;
+      }),
+  );
+  await user.click(screen.getByRole('button', { name: 'Preview Heart' }));
+  const cancel = await screen.findByRole('button', { name: 'Cancel preview of Heart' });
+  await waitFor(() => expect(HTMLMediaElement.prototype.play).toHaveBeenCalled());
+  await user.click(cancel);
+  await act(async () => started());
+  expect(screen.getByRole('button', { name: 'Preview Heart' })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Stop preview of Heart' })).toBeNull();
 });
 
 describe('Choosing the reading voice', () => {
@@ -366,4 +385,25 @@ describe('Voice library states', () => {
     renderWithApp(<VoiceLibraryPage />);
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load voicesServer busy.");
   });
+});
+
+it('stays idle when a superseded preview finishes preparing after cancellation', async () => {
+  let reply = () => {};
+  api({
+    'POST /api/voices/kokoro:af_heart': () =>
+      new Promise<Response>((resolve) => {
+        reply = () =>
+          resolve(
+            new Response(null, {
+              headers: { 'X-Audio-Url': '/test-late-audio', 'X-Audio-Duration': '1' },
+            }),
+          );
+      }),
+  });
+  const { user } = await renderVoices();
+  await user.click(screen.getByRole('button', { name: 'Preview Heart' }));
+  await user.click(await screen.findByRole('button', { name: 'Cancel preview of Heart' }));
+  await act(async () => reply());
+  expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Preview Heart' })).toBeEnabled();
 });

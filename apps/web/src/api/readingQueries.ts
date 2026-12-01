@@ -5,7 +5,7 @@
  * Scope: Query keys, fetching and the mutations that keep these lists in sync with the server.
  * Does NOT belong: Documents, voices, jobs and settings (queries.ts) or presentation.
  */
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import type { components } from './schema.gen';
 import type { Bookmark, Pronunciation, PronunciationInput, SearchResults } from './types';
@@ -64,10 +64,10 @@ export function useDocumentSearch(documentId: string, query: string) {
   const wanted = query.trim();
   return useQuery({
     queryKey: readingKeys.search(documentId, wanted),
-    queryFn: () =>
-      api<SearchResults>(`/api/documents/${documentId}/search`, { query: { q: wanted } }),
+    queryFn: ({ signal }) =>
+      api<SearchResults>(`/api/documents/${documentId}/search`, { query: { q: wanted }, signal }),
     enabled: wanted.length > 0,
-    placeholderData: keepPreviousData,
+    retry: false,
     staleTime: 60_000,
   });
 }

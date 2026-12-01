@@ -88,6 +88,15 @@ test('notes are refused when they are mislabelled, undated, technical or empty',
   );
 });
 
+test('rejects impossible calendar dates without normalizing them to another month', () => {
+  const label = 'docs/releases/2.1.0.md';
+  const withDate = (/** @type {string} */ date) =>
+    parseRelease(label, GOOD.replace('2026-11-02', date));
+  assert.match(withDate('2026-02-29').problems.join('\n'), /calendar date/);
+  assert.match(withDate('2026-13-01').problems.join('\n'), /calendar date/);
+  assert.deepEqual(withDate('2028-02-29').problems, []);
+});
+
 test('a prepared draft is marked until someone rewrites it', () => {
   const text = draftNotes('2.1.0', '2026-11-02', [
     { title: 'New', user: true, items: ['Bookmarks.'] },

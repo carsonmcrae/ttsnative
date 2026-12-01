@@ -14,10 +14,16 @@ interface ReleaseNotesViewProps {
   release: ReleaseNotes;
   /** Show the version and date as a heading (lists of several releases). */
   heading?: boolean;
+  /** Prepared notes for an unreleased development version have no publication date or URL. */
+  prepared?: boolean;
 }
 
-export function ReleaseNotesView({ release, heading = false }: Readonly<ReleaseNotesViewProps>) {
-  const date = formatReleaseDate(release.date);
+export function ReleaseNotesView({
+  release,
+  heading = false,
+  prepared = false,
+}: Readonly<ReleaseNotesViewProps>) {
+  const date = prepared ? '' : formatReleaseDate(release.date);
   return (
     <article aria-label={releaseName(release)} className="flex flex-col gap-3 text-sm">
       {heading ? (
@@ -39,14 +45,16 @@ export function ReleaseNotesView({ release, heading = false }: Readonly<ReleaseN
           </ul>
         </section>
       ))}
-      <a
-        href={releaseUrl(release.version)}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex items-center gap-1 self-start text-[13px] font-medium text-accent-text underline-offset-2 hover:underline"
-      >
-        Release page on GitHub <ExternalLink size={13} aria-hidden="true" />
-      </a>
+      {prepared ? null : (
+        <a
+          href={releaseUrl(release.version)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 self-start text-[13px] font-medium text-accent-text underline-offset-2 hover:underline"
+        >
+          Release page on GitHub <ExternalLink size={13} aria-hidden="true" />
+        </a>
+      )}
     </article>
   );
 }

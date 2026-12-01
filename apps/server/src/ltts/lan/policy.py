@@ -70,6 +70,8 @@ _ROUTES: dict[str, dict[str, tuple[str, ...]]] = {
             "", _ITEM_PATH, "/{id}/bookmarks", "/{id}/characters", "/{id}/cast/review", "/{id}/cleanup",
             _DOCUMENT_COVER, "/{id}/details", "/{id}/search", "/{id}/sections/{index}",
             "/{id}/segments/{index}/audio", "/{id}/styles", "/{id}/preset", "/{id}/sound-effects",
+            "/{id}/sections/{index}/characters",
+            "/{id}/media", "/{id}/media/{id}/audio",
         ),
         "POST": (
             "/text", "/upload", "/{id}/bookmarks", "/{id}/cast-presets", "/{id}/cast-presets/{id}/apply",

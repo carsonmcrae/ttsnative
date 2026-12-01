@@ -42,9 +42,11 @@ export function useApplyReadingPreset(documentId: string) {
         method: 'POST',
         json: { components },
       }),
-    onSuccess: (report) => {
+    onSuccess: async (report) => {
       client.setQueryData(presetKey(documentId), report);
-      for (const queryKey of touched(documentId)) void client.invalidateQueries({ queryKey });
+      await Promise.all(
+        touched(documentId).map((queryKey) => client.invalidateQueries({ queryKey })),
+      );
     },
   });
 }
@@ -53,9 +55,11 @@ export function useRemoveReadingPreset(documentId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: () => api<void>(`/api/documents/${documentId}/preset`, { method: 'DELETE' }),
-    onSuccess: () => {
-      for (const queryKey of [presetKey(documentId), ...touched(documentId)])
-        void client.invalidateQueries({ queryKey });
-    },
+    onSuccess: () =>
+      Promise.all(
+        [presetKey(documentId), ...touched(documentId)].map((queryKey) =>
+          client.invalidateQueries({ queryKey }),
+        ),
+      ),
   });
 }

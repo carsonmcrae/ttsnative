@@ -31,6 +31,7 @@ from ltts.documents.casting import (
     CastReviewPage,
     CharacterAssignment,
     CharacterOut,
+    SectionCharacterOut,
 )
 from ltts.documents.cleanup_store import CleanupOut, CleanupStore
 from ltts.documents.styling import MAX_TAKE, CastUpdate, DocumentStylesOut, SegmentStyleUpdate
@@ -114,6 +115,14 @@ def update_cast(document_id: DocumentId, body: CastUpdate, services: ServicesDep
 def list_characters(document_id: DocumentId, services: ServicesDep) -> list[CharacterOut]:
     services.document_repo.get(document_id)
     return services.casting.list_for(document_id)
+
+
+@router.get("/documents/{document_id}/sections/{section_index}/characters")
+def get_section_characters(
+    document_id: DocumentId, section_index: Annotated[int, Path(ge=0)], services: ServicesDep
+) -> list[SectionCharacterOut]:
+    """The named dialogue and assigned voices in the viewed section."""
+    return services.casting.section_characters(document_id, section_index)
 
 
 @router.put("/documents/{document_id}/characters")

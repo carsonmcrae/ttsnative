@@ -14,6 +14,7 @@ authors = [{ name = "Carson McRae" }]
 requires-python = ">=3.12.4,<3.13"  # ipaddress misclassifies some private ranges before 3.12.4 (CVE-2024-4032)
 dependencies = [
   "fastapi>=0.163.1,<1",
+  "anyio>=4.15.1,<5",  # stream the open media handle and shield its cleanup during disconnects
   "starlette>=1.10.0,<2",  # imported directly: errors.py handles its base HTTPException
   "uvicorn>=0.54,<1",
   "pydantic>=2.14.3,<3",

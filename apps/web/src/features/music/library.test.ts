@@ -40,9 +40,8 @@ const RATE = 48_000;
 
 describe('music library', () => {
   it('offers the approved library, covering every category', () => {
-    // The owner approved these 17 (2026-10-22); a larger library needs their say-so first.
-    expect(TRACKS.length).toBeGreaterThanOrEqual(8);
-    expect(TRACKS.length).toBeLessThanOrEqual(17);
+    expect(TRACKS).toHaveLength(19);
+    expect(TRACKS.reduce((bytes, track) => bytes + track.bytes, 0)).toBeLessThan(35 * 1024 ** 2);
     for (const category of CATEGORIES)
       expect(
         TRACKS.some((track) => track.category === category.id),

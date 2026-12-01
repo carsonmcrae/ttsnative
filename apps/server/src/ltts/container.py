@@ -42,6 +42,7 @@ from ltts.secrets import SecretStore
 from ltts.sfx.store import SoundEffectStore
 from ltts.speech_api.service import SpeechApi
 from ltts.speech_api.store import SpeechApiStore
+from ltts.storage_inventory import StorageInventory
 from ltts.synthesis.cache import AudioCache
 from ltts.synthesis.service import SynthesisService
 from ltts.voices.blends import BLEND_ENGINE, PREFIX, BlendStore
@@ -70,6 +71,7 @@ class Services:
     model_store: ModelStore
     engines: EngineRegistry
     audio_cache: AudioCache
+    storage: StorageInventory
     synthesis: SynthesisService
     voices: VoiceProfileService
     blends: BlendStore
@@ -117,7 +119,7 @@ def build_services(
     store = ModelStore(
         settings.resolved_models_dir, reserve_mb=settings.min_free_disk_mb, bundled_dir=settings.bundled_models_dir
     )
-    factory = engine_factory or (lambda s, m: [KokoroEngine(m), PiperEngine(m), ChatterboxEngine(s, m)])
+    factory = engine_factory or (lambda s, m: [KokoroEngine(m, s), PiperEngine(m), ChatterboxEngine(s, m)])
     registry = EngineRegistry(factory(settings, store), jobs)
     cache = AudioCache(settings.path("cache", "audio"), db, settings.audio_cache_max_mb * MB)
     pronunciations = PronunciationStore(db)
@@ -157,6 +159,7 @@ def build_services(
         model_store=store,
         engines=registry,
         audio_cache=cache,
+        storage=StorageInventory(settings, db),
         synthesis=synthesis,
         voices=voices,
         blends=blends,
@@ -178,9 +181,9 @@ def build_services(
         catalog=Catalog(settings, db, LibraryStores(document_service, documents, details, shelf)),
         presets=PresetService(
             db,
-            PresetStores(styling, casting, sfx),
+            PresetStores(casting, sfx),
             lambda doc: [(s.index, s.text) for s in documents.segments_detail(doc)],
-            lambda voice_id: any(v.id == voice_id and v.available for v in registry.voices()),
+            lambda: {voice.id for voice in registry.voices() if voice.available},
             load_presets(),
         ),
         audiobookshelf=Audiobookshelf(db, SecretStore(settings.path("secrets"))),

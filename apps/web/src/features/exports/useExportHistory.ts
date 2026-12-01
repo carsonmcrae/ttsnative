@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { api } from '@/api/client';
 import { exportKeys } from '@/api/exportQueries';
 import type { components } from '@/api/schema.gen';
+import { useDebounced } from '@/lib/useDebounced';
 
 const PAGE_SIZE = 10;
 type History = components['schemas']['ExportHistoryOut'];
@@ -18,7 +19,9 @@ type History = components['schemas']['ExportHistoryOut'];
 export function useExportHistory(activeIds: string) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
-  const q = search.trim();
+  const query = search.trim();
+  const q = useDebounced(query, 200);
+  const settling = query !== q;
   const history = useQuery({
     queryKey: [...exportKeys.all, 'history', q, page, activeIds],
     queryFn: ({ signal }) =>
@@ -26,25 +29,27 @@ export function useExportHistory(activeIds: string) {
         query: { q, offset: page * PAGE_SIZE, limit: PAGE_SIZE },
         signal,
       }),
+    enabled: !settling,
     placeholderData: (previous, request) => (request?.queryKey[2] === q ? previous : undefined),
   });
 
   const total = history.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const loading = history.isPending || history.isPlaceholderData;
+  const loading = settling || history.isPending || history.isPlaceholderData;
   const current = Math.min(page, pages - 1);
-  if (history.isSuccess && !history.isPlaceholderData && current !== page) setPage(current);
+  if (!settling && history.isSuccess && !history.isPlaceholderData && current !== page)
+    setPage(current);
 
   const updateSearch = (value: string) => {
     setSearch(value);
     setPage(0);
   };
   return {
-    items: history.isPlaceholderData ? [] : (history.data?.items ?? []),
-    error: history.error,
+    items: settling || history.isPlaceholderData ? [] : (history.data?.items ?? []),
+    error: settling ? null : history.error,
     loading,
     search,
-    query: q,
+    query,
     updateSearch,
     total,
     pages,

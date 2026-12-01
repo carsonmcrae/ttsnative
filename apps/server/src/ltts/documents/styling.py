@@ -137,7 +137,9 @@ class StylingStore:
         self._db = db
         self._sentences = sentences or (lambda _document_id: ())
         self._dialogue_words = dialogue_words or (lambda: ())
-        self._analysed: OrderedDict[str, tuple[tuple[tuple[str, ...], dict[str, str]], dict[int, Line]]] = OrderedDict()
+        self._analysed: OrderedDict[str, tuple[tuple[tuple[str, ...], dict[str, str], int], dict[int, Line]]] = (
+            OrderedDict()
+        )
         self._lock = threading.Lock()
 
     # -- reading ---------------------------------------------------------------
@@ -268,8 +270,12 @@ class StylingStore:
     def lines(self, document_id: str) -> dict[int, Line]:
         """The document's delivery analysis, kept for the last few documents read."""
         tags = self._dialogue_words()
-        aliases = self.aliases(document_id)
-        inputs = (tags, aliases)
+        with self._db.connect() as conn:
+            aliases = read_aliases(conn, document_id)
+            revision = conn.execute(
+                "SELECT MAX(version) FROM paragraph_edits WHERE document_id=?", (document_id,)
+            ).fetchone()[0]
+        inputs = (tags, aliases, int(revision or 0))
         with self._lock:
             cached = self._analysed.get(document_id)
             if cached is not None and cached[0] == inputs:
@@ -287,13 +293,20 @@ class StylingStore:
     def speaker_for(kinds: dict[str, str], detected: str | None = None) -> str | None:
         return kinds.get("speaker_override", kinds.get("speaker", detected)) or None
 
-    def speaker_choices(self, document_id: str) -> dict[int, dict[str, str]]:
-        """User corrections and curated character names, for the review and cast list."""
-        return {
-            index: kinds
-            for index, kinds in self._rows(document_id).items()
-            if "speaker_override" in kinds or "speaker" in kinds
-        }
+    def speaker_choices(self, document_id: str, span: range | None = None) -> dict[int, dict[str, str]]:
+        """User corrections and curated character names, optionally limited to a section."""
+        bounds = span if span is not None else range(0, 2**63 - 1)
+        with self._db.connect() as conn:
+            rows = conn.execute(
+                """SELECT segment_idx, kind, value FROM segment_annotations
+                   WHERE document_id = ? AND segment_idx >= ? AND segment_idx < ?
+                     AND kind IN ('speaker_override', 'speaker')""",
+                (document_id, bounds.start, bounds.stop),
+            ).fetchall()
+        found: dict[int, dict[str, str]] = {}
+        for index, kind, value in rows:
+            found.setdefault(index, {})[kind] = value
+        return found
 
     def plan(
         self,

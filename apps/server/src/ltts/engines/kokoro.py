@@ -18,17 +18,21 @@ from typing import Any, override
 
 import numpy as np
 
+from ltts.config import Settings
 from ltts.engines.base import (
     SPEAKING_PACE,
     AudioClip,
+    DevicePreference,
     Engine,
     EngineInfo,
+    EnginePerformance,
     EngineStatus,
     InstallOption,
     VoiceInfo,
     VoiceSpec,
 )
 from ltts.engines.credits import KOKORO
+from ltts.engines.kokoro_cuda import KokoroCuda
 from ltts.engines.kokoro_voices import GRADES, describe
 from ltts.engines.word_timing import word_times
 from ltts.errors import ConflictError, EngineUnavailableError, SynthesisError
@@ -45,12 +49,14 @@ SAMPLE_RATE = 24_000
 class KokoroEngine(Engine):
     id = "kokoro"
 
-    def __init__(self, store: ModelStore):
+    def __init__(self, store: ModelStore, settings: Settings | None = None):
         self._store = store
         self._lock = threading.Lock()
         self._model: Any = None
         self._load_error: str | None = None
         self._voice_ids: list[str] = []
+        self._inference_device: str | None = None
+        self._cuda = KokoroCuda(settings, store, ARTIFACT) if settings else None
 
     # -- lifecycle -------------------------------------------------------
     def is_ready(self) -> bool:
@@ -81,6 +87,7 @@ class KokoroEngine(Engine):
                     self._voice_ids = sorted(model.get_voices())
                     self._model = model
                     self._load_error = None
+                    log.info("kokoro model loaded", extra={"provider": "CPUExecutionProvider", "device": "cpu"})
                 except Exception as exc:
                     self._load_error = type(exc).__name__
                     log.exception("kokoro failed to load")
@@ -91,12 +98,25 @@ class KokoroEngine(Engine):
         return self._model
 
     def warm_up(self) -> None:
-        if self.is_ready():
+        if self.is_ready() and not (self._cuda and self._cuda.prefers_cuda()):
             self._ensure_loaded()
 
     def close(self) -> None:
+        if self._cuda:
+            self._cuda.close()
         with self._lock:
             self._model = None
+
+    def _performance(self, ready: bool) -> EnginePerformance:
+        initialized = "cpu" if ready and self._model is not None else None
+        if self._cuda:
+            return self._cuda.info(initialized, self._inference_device)
+        return EnginePerformance(
+            runtime="ONNX Runtime (CPU build)",
+            initialized_device=initialized,
+            last_inference_device=self._inference_device,
+            recommendation="Use the CPU. This build of Kokoro supports CPU inference.",
+        )
 
     # -- description -----------------------------------------------------
     def revision(self) -> str:
@@ -116,6 +136,7 @@ class KokoroEngine(Engine):
         ready = self.is_ready()
         damage = self._store.damage(ARTIFACT)
         status, message = self._status(ready, damage)
+        performance = self._performance(ready)
         return EngineInfo(
             id=self.id,
             name="Kokoro",
@@ -138,8 +159,8 @@ class KokoroEngine(Engine):
                 "Mandarin Chinese",
             ],
             sample_rate=SAMPLE_RATE,
-            device="cpu" if ready else None,
-            hardware_note="CPU only — no GPU needed. About 1 GB of RAM while speaking.",
+            device=(performance.initialized_device or "cpu") if ready else None,
+            hardware_note="Uses the CPU by default. Compatible Windows PCs can add optional NVIDIA CUDA acceleration.",
             install_options=[
                 InstallOption(
                     id="default",
@@ -152,6 +173,7 @@ class KokoroEngine(Engine):
             ],
             installed_bytes=self._store.installed_bytes(ARTIFACT),
             damaged_files=[item.name for item in damage],
+            performance=performance,
         )
 
     def voices(self) -> list[VoiceInfo]:
@@ -198,39 +220,66 @@ class KokoroEngine(Engine):
     # Nothing runs, so the job context is not used.
     @override
     def update(self, context: JobContext) -> dict[str, Any]:
-        """Kokoro runs in-process from checksum-pinned files; there is no separate runtime to update."""
+        """The packaged CPU engine and model update with the app."""
         raise ConflictError("Kokoro is already up to date.", code="no_update")
 
     def uninstall(self) -> None:
         self.close()
         self._store.remove(ARTIFACT)
 
+    def _accelerator(self) -> KokoroCuda:
+        if self._cuda is None:
+            raise ConflictError("This engine has a fixed processing device.", code="device_fixed")
+        return self._cuda
+
+    def set_preference(self, preference: DevicePreference) -> EnginePerformance:
+        self._accelerator().select(preference)
+        self._inference_device = None
+        return self._performance(self.is_ready())
+
+    def install_accelerator(self, context: JobContext) -> dict[str, Any]:
+        if not self.is_ready():
+            raise EngineUnavailableError("Install the Kokoro model before adding CUDA.", code="engine_not_installed")
+        return self._accelerator().install(context)
+
+    def uninstall_accelerator(self) -> None:
+        self._accelerator().uninstall()
+        if self._inference_device == "cuda":
+            self._inference_device = None
+
     # -- synthesis -------------------------------------------------------
     def synthesize(self, text: str, voice: VoiceSpec, pace: float) -> AudioClip:
+        if self._cuda and self.is_ready() and (clip := self._cuda.synthesize(text, voice, pace)) is not None:
+            self._inference_device = "cuda"
+            return clip
         model = self._ensure_loaded()
-        if voice.key not in self._voice_ids or any(key not in self._voice_ids for key, _ in voice.blend):
-            raise SynthesisError("That Kokoro voice doesn't exist.", code="voice_not_found")
-        pace = min(max(pace, SPEAKING_PACE.minimum), SPEAKING_PACE.maximum)
-        style: Any = voice.key
-        if voice.blend:
-            style = sum(
-                np.asarray(model.get_voice_style(key), dtype=np.float32) * weight for key, weight in voice.blend
-            )
-        try:
-            samples, sample_rate, timings = model.create_timed(text, voice=style, speed=pace, lang=voice.language_code)
-        except Exception as exc:
-            # The type only: kokoro-onnx error messages quote the passage (or its phonemes), and logs get
-            # pasted into bug reports.
-            extra = {"voice": voice.key, "chars": len(text), "error_type": type(exc).__name__}
-            log.error("kokoro synthesis failed", extra=extra)
-            raise SynthesisError("Kokoro couldn't speak this passage.") from exc
-        audio = np.asarray(samples, dtype=np.float32)
-        if audio.size == 0 or not np.isfinite(audio).all():
-            log.error("kokoro produced unusable audio", extra={"voice": voice.key, "samples": int(audio.size)})
-            raise SynthesisError(
-                "Kokoro produced no usable audio for this passage. If it keeps happening, check the model in "
-                "Settings → Engines & models.",
-                code="synthesis_invalid_audio",
-            )
-        words = word_times(text, timings, len(audio) / sample_rate) if voice.language_code.startswith("en") else ()
-        return AudioClip(audio, int(sample_rate), words)
+        clip = render_kokoro(model, self._voice_ids, text, voice, pace)
+        self._inference_device = "cpu"
+        return clip
+
+
+def render_kokoro(model: Any, voices: list[str], text: str, voice: VoiceSpec, pace: float) -> AudioClip:
+    """Use the same voice lookup, pace, audio validation and word timing on both devices."""
+    if voice.key not in voices or any(key not in voices for key, _ in voice.blend):
+        raise SynthesisError("That Kokoro voice doesn't exist.", code="voice_not_found")
+    pace = min(max(pace, SPEAKING_PACE.minimum), SPEAKING_PACE.maximum)
+    style: Any = voice.key
+    if voice.blend:
+        style = sum(np.asarray(model.get_voice_style(key), dtype=np.float32) * weight for key, weight in voice.blend)
+    try:
+        samples, sample_rate, timings = model.create_timed(text, voice=style, speed=pace, lang=voice.language_code)
+    except Exception as exc:
+        # Kokoro-onnx error messages may quote the text or phonemes. Log the type only.
+        extra = {"voice": voice.key, "chars": len(text), "error_type": type(exc).__name__}
+        log.error("kokoro synthesis failed", extra=extra)
+        raise SynthesisError("Kokoro couldn't speak this passage.") from exc
+    audio = np.asarray(samples, dtype=np.float32)
+    if audio.size == 0 or not np.isfinite(audio).all():
+        log.error("kokoro produced unusable audio", extra={"voice": voice.key, "samples": int(audio.size)})
+        raise SynthesisError(
+            "Kokoro produced no usable audio for this passage. If it keeps happening, check the model in "
+            "Settings → Engines & models.",
+            code="synthesis_invalid_audio",
+        )
+    words = word_times(text, timings, len(audio) / sample_rate) if voice.language_code.startswith("en") else ()
+    return AudioClip(audio, int(sample_rate), words)

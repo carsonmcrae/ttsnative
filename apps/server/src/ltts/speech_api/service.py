@@ -36,6 +36,7 @@ from ltts.errors import AppError, BusyError, ForbiddenError, NotFoundError
 from ltts.speech_api.guard import RateLimiter, Usage
 from ltts.speech_api.schemas import SpeechApiStatus, SpeechApiUsage, SpeechRequest
 from ltts.speech_api.store import SpeechApiConfig, SpeechApiStore
+from ltts.synthesis.cache import consuming_audio
 from ltts.synthesis.scheduler import PRIORITY_PREVIEW
 from ltts.synthesis.service import ClientGoneError, SynthesisService
 
@@ -233,10 +234,11 @@ class SpeechApi:
             for text, boundary in parts:
                 if await stop():  # don't hand the engine another sentence nobody will hear
                     raise ClientGoneError
-                audio = await self._synthesis.render(
-                    request.voice, text, boundary, request.speed, PRIORITY_PREVIEW, stop
-                )
-                clips.append(await asyncio.to_thread(self._synthesis.read, audio))
+                with consuming_audio():
+                    audio = await self._synthesis.render(
+                        request.voice, text, boundary, request.speed, PRIORITY_PREVIEW, stop
+                    )
+                    clips.append(await asyncio.to_thread(self._synthesis.read, audio))
         except ClientGoneError:
             if time.monotonic() > deadline:
                 raise SpeechTimeoutError(

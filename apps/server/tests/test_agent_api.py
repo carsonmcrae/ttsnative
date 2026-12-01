@@ -291,7 +291,7 @@ def test_operation_catalog_uses_existing_validation_and_requires_native_access(a
     assert response.status_code == 200
     assert response.json()["catalogVersion"] == 1
     operations = {item["name"]: item for item in response.json()["operations"]}
-    assert len(operations) == 145
+    assert len(operations) == 168
     search = operations["discovery_search"]
     assert search["access"] == "read" and search["route"] == "/actions/discovery_search"
     search_input = search["inputSchema"]["properties"]["query"]
@@ -300,8 +300,17 @@ def test_operation_catalog_uses_existing_validation_and_requires_native_access(a
     local = agent_client.get("/api/discovery/search", params={"q": "alpha"})
     assert native.status_code == 200 and native.json() == local.json()
     assert operations["cast_update_aliases"]["method"] == "PUT"
+    assert operations["cast_section_characters"]["access"] == "read"
+    assert operations["documents_edit_paragraph"]["inputSchema"]["required"] == ["path", "body"]
+    assert operations["documents_export_text"]["transfer"] == "download"
+    for action in ("documents_restore_edit", "documents_export_text", "comments_delete", "engines_set_performance"):
+        assert operations[action]["access"] == "confirm"
     assert "disable_network" not in operations and "run_shell" not in operations
     assert all(len(name) <= 60 for name in operations)
+    assert operations["storage_cleanup_item"]["access"] == "confirm"
+    assert operations["storage_overview"]["access"] == "read"
+    assert operations["media_import"]["transfer"] == "upload"
+    assert operations["media_replace_audio"]["access"] == "confirm"
     paste = operations["documents_paste"]
     assert paste["method"] == "POST" and paste["inputSchema"]["required"] == ["body"]
     model = paste["inputSchema"]["$defs"]["PasteTextRequest"]

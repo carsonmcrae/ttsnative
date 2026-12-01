@@ -1,0 +1,169 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Carson McRae
+"""Purpose: Exercise portable backup, corruption detection, and separate restoration.
+
+Scope: Synthetic libraries, private-data exclusions, exact owned file bytes and host access.
+Does NOT belong: Exercising a real user library or certifying installed updates.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from contextlib import closing
+from io import BytesIO
+from pathlib import Path
+from zipfile import ZipFile
+
+import pytest
+from fastapi.testclient import TestClient
+
+from ltts.container import Services
+from ltts.recovery_portable import DATABASE, MANIFEST
+
+ROUTE = "/api/recovery/archives"
+
+
+def _library(services: Services) -> dict[str, bytes]:
+    media = {
+        "voices/session/take.wav": b"voice reference",
+        "covers/private.webp": b"saved cover",
+        "media/imports/track.wav": b"my sound",
+        "exports/final/book.mp3": b"saved audio",
+        "exports/pause/parts/one.wav": b"pending audio",
+        "secrets/integration.secret": b"not portable",
+        "cache/audio/a.wav": b"regenerable",
+    }
+    root = services.db.path.parent
+    for relative, content in media.items():
+        item = root / relative
+        item.parent.mkdir(parents=True, exist_ok=True)
+        item.write_bytes(content)
+    with services.db.connect() as db:
+        db.execute("INSERT INTO preferences VALUES('custom','1.25')")
+        db.execute(
+            "INSERT INTO integrations (name, config_json) VALUES('speech-api','{\"token_hash\": \"fixture-do-not-copy\"}')"
+        )
+    return media
+
+
+@pytest.mark.parametrize("scope", ["essential", "complete"])
+def test_portable_roundtrip_keeps_source_work_and_excludes_credentials(
+    client: TestClient, services: Services, scope: str
+) -> None:
+    media = _library(services)
+    assert client.get(ROUTE).json() == []
+    create = client.post(ROUTE, json={"scope": scope})
+    assert create.status_code == 201, create.text
+    saved = create.json()
+    assert client.get(ROUTE).json() == [saved]
+    item = f"{ROUTE}/{saved['id']}"
+    assert client.post(item + "/verify").json() == saved
+    archive = client.get(item + "/download")
+    assert archive.status_code == 200
+    assert archive.headers["Cache-Control"] == "no-store"
+    expected = {
+        key: value
+        for key, value in media.items()
+        if not key.startswith(("secrets/", "cache/")) and (scope == "complete" or not key.startswith("exports/"))
+    }
+    with ZipFile(BytesIO(archive.content)) as zipped:
+        assert set(zipped.namelist()) == {DATABASE, MANIFEST, *expected}
+        assert b"fixture-do-not-copy" not in zipped.read(DATABASE)
+        for key, value in expected.items():
+            assert zipped.read(key) == value
+    with services.db.connect() as source:
+        source.execute("UPDATE preferences SET value_json='2' WHERE key='custom'")
+    restored = client.post(item + "/restore-copy")
+    assert restored.status_code == 201, restored.text
+    folder = Path(restored.json()["directory"])
+    with closing(sqlite3.connect(folder / DATABASE)) as db:
+        assert db.execute("SELECT value_json FROM preferences WHERE key='custom'").fetchone() == ("1.25",)
+        assert db.execute("SELECT name FROM integrations").fetchall() == []
+    for key, value in expected.items():
+        assert (folder / key).read_bytes() == value
+    with services.db.connect() as db:
+        assert db.execute("SELECT value_json FROM preferences WHERE key='custom'").fetchone()[0] == "2"
+        assert db.execute("SELECT COUNT(*) FROM integrations").fetchone()[0] == 1
+
+
+@pytest.mark.parametrize("failure", ["traversal", "checksum", "future", "unreadable"])
+def test_bad_archive_never_publishes_a_partial_restore(client: TestClient, services: Services, failure: str) -> None:
+    _library(services)
+    saved = client.post(ROUTE, json={"scope": "essential"}).json()
+    root = services.db.path.parent / "recovery"
+    path = root / "portable" / f"{saved['id']}.zip"
+    with ZipFile(path) as original:
+        entries = {name: original.read(name) for name in original.namelist()}
+    manifest = json.loads(entries.pop(MANIFEST))
+    if failure == "unreadable":
+        path.write_bytes(b"half-written ZIP")
+    else:
+        if failure == "traversal":
+            manifest["files"][1]["path"] = "../outside"
+        elif failure == "future":
+            manifest["schemaVersion"] += 50
+        else:
+            manifest["files"][1]["sha256"] = "f" * 64
+        with ZipFile(path, "w") as changed:
+            for name, data in entries.items():
+                changed.writestr(name, data)
+            changed.writestr(MANIFEST, json.dumps(manifest))
+    result = client.post(f"{ROUTE}/{saved['id']}/restore-copy")
+    assert result.status_code == 409
+    assert not list(root.glob("restored-*"))
+    assert not (root.parent / "outside").exists()
+
+
+def test_bad_archive_id_and_remote_peers(client: TestClient, services: Services) -> None:
+    assert client.get(ROUTE + "/invalid/download").status_code == 422
+    assert client.get(ROUTE + "/" + "a" * 32 + "/download").status_code == 404
+    services.settings.allow_network = True
+    services.settings.access_token = "synthetic-integration-test-token"
+    with TestClient(
+        client.app,
+        client=("192.168.1.21", 3400),
+        headers={"X-LTTS-Client": "web", "Authorization": "Bearer synthetic-integration-test-token"},
+    ) as remote:
+        assert remote.get(ROUTE).status_code == 403
+
+
+def test_offline_commands_respect_a_new_user_selected_destination(
+    services: Services, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from ltts.cli import main
+
+    _library(services)
+    monkeypatch.setenv("LTTS_DATA_DIR", str(services.db.path.parent))
+    monkeypatch.setenv("LTTS_MIN_FREE_DISK_MB", "0")
+    archive = tmp_path / "off-device.zip"
+    assert main(["recovery", "create", str(archive), "--scope", "complete"]) == 0
+    assert main(["recovery", "create", str(archive)]) == 1  # keep the existing verified copy
+    assert main(["recovery", "verify", str(archive)]) == 0
+    assert main(["recovery", "restore", str(archive), "--destination", str(tmp_path)]) == 0
+    [restored] = tmp_path.glob("restored-*")
+    assert (restored / "exports" / "final" / "book.mp3").read_bytes() == b"saved audio"
+    assert "Verified separate library" in capsys.readouterr().out
+
+
+def test_disk_full_and_busy_jobs_leave_no_partial_archives(
+    client: TestClient, services: Services, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _library(services)
+    root = services.db.path.parent / "recovery" / "portable"
+    with services.db.connect() as db:
+        db.execute("INSERT INTO jobs VALUES('pending','export','running',0,'', '{}',NULL,NULL,'','')")
+    refused = client.post(ROUTE, json={"scope": "complete"})
+    assert refused.status_code == 409
+    assert "Pause exports" in refused.json()["error"]["message"]
+    with services.db.connect() as db:
+        db.execute("UPDATE jobs SET status='paused' WHERE id='pending'")
+    from ltts import recovery_portable
+    from ltts.errors import InsufficientStorageError
+
+    def full(_path: Path, _needed: int, _reserve: int) -> None:
+        raise InsufficientStorageError("The backup drive is full.")
+
+    monkeypatch.setattr(recovery_portable, "ensure_free_space", full)
+    assert client.post(ROUTE, json={"scope": "complete"}).status_code == 507
+    assert not list(root.iterdir())

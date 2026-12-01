@@ -28,7 +28,12 @@ const DRAFT_MARKER = '<!-- draft:';
  * }} Release
  */
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** @param {string} date */
+function isCalendarDate(date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const parsed = new Date(`${date}T00:00:00.000Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+}
 
 /**
  * @param {string} file e.g. docs/releases/2.1.0.md (for messages and the expected version)
@@ -43,8 +48,9 @@ export function parseRelease(file, text) {
   if (version !== expected)
     problems.push(`front matter "version: ${version}" should be ${expected}`);
   if (!isStable(expected)) problems.push('file name must be a stable version (X.Y.Z.md)');
-  if (!DATE.test(date)) problems.push('needs "date: YYYY-MM-DD"');
-  if (revised !== null && !DATE.test(revised)) problems.push('"revised" must be YYYY-MM-DD');
+  if (!isCalendarDate(date)) problems.push('needs a real calendar date in "date: YYYY-MM-DD"');
+  if (revised !== null && !isCalendarDate(revised))
+    problems.push('"revised" needs a real date in YYYY-MM-DD');
   if (doc.sections.technical)
     problems.push('has a Technical section; that belongs in CHANGELOG.md');
   const draft = text.includes(DRAFT_MARKER);

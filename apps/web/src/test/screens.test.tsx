@@ -134,6 +134,7 @@ describe('Reader', () => {
   const documentRoutes = () => ({
     [`GET /api/documents/${doc.id}`]: doc,
     [`GET /api/documents/${doc.id}/bookmarks`]: [],
+    [`GET /api/documents/${doc.id}/comments`]: [],
     'GET /api/documents/': doc,
     [`GET /api/documents/${doc.id}/segments`]: () =>
       new Response(new Blob(['wav']), { headers: { 'X-Audio-Duration': '1' } }),
@@ -255,6 +256,7 @@ describe('Player', () => {
       ...base,
       [`GET /api/documents/${doc.id}`]: doc,
       [`GET /api/documents/${doc.id}/bookmarks`]: [],
+      [`GET /api/documents/${doc.id}/comments`]: [],
       [`GET /api/documents/${doc.id}/sections/0`]: { sectionIndex: 0, segments: [] },
       [`GET /api/documents/${doc.id}/segments`]: json(
         { error: { code: 'engine_not_installed', message: 'Install the voice model first.' } },

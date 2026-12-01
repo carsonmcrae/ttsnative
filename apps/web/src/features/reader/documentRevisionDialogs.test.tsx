@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carson McRae
+/**
+ * Purpose: Exercise accessible paragraph editing and revision history in loading and conflict states.
+ * Scope: Source selection, stale drafts, cancellation, restore scope, and the confirmation flow.
+ * Does NOT belong: Server-side persistence or playback remapping.
+ */
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import type { EditorState } from '@/api/types';
+import { documentDetail, sectionText } from '@/test/render';
+import { DocumentEditDialog } from './DocumentEditDialog';
+import { DocumentHistoryDialog } from './DocumentHistoryDialog';
+import { readerPassages } from './readerPassages';
+
+const doc = documentDetail();
+const section = doc.sections[0]!;
+const segments = sectionText(doc, 0).segments;
+const long = 'A long reading passage. '.repeat(8);
+const passages = readerPassages([
+  { ...segments[0]!, text: long, paragraphIndex: 0 },
+  { ...segments[0]!, index: 1, paragraphIndex: 1, text: 'Next.' },
+]);
+const entry = {
+  version: 1,
+  sectionIndex: 0,
+  paragraphIndex: 0,
+  before: 'Cat.',
+  after: 'Cat ran.',
+  active: true,
+  action: 'edit' as const,
+  createdAt: '2026-11-29T12:00:00Z',
+};
+const edited: EditorState = {
+  version: 2,
+  hasSource: true,
+  history: [{ ...entry, version: 2, action: 'undo', active: false }, entry],
+};
+
+describe('editing while the reader changes', () => {
+  it('focuses the selected range and retains a stale draft for copying', async () => {
+    const user = userEvent.setup();
+    const props = {
+      section,
+      passages,
+      selection: { passage: passages[0]!, start: 2, end: 6 },
+      version: 0,
+      error: null,
+      loadingError: null,
+      busy: false,
+      onRetry: vi.fn(),
+      onSave: vi.fn(),
+      onClose: vi.fn(),
+    };
+    const view = render(<DocumentEditDialog {...props} />);
+    const field = screen.getByLabelText<HTMLTextAreaElement>('Reading text');
+    await waitFor(() => expect(field).toHaveFocus());
+    expect([field.selectionStart, field.selectionEnd]).toEqual([2, 6]);
+    expect(screen.getByRole('option', { name: /…$/ })).toBeInTheDocument();
+    fireEvent.change(field, { target: { value: 'My draft' } });
+    view.rerender(<DocumentEditDialog {...props} version={1} />);
+    expect(screen.getByText(/Copy any unsaved text/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Save edit' })).toBeDisabled();
+    expect(field).toHaveValue('My draft');
+    view.rerender(<DocumentEditDialog {...props} busy />);
+    await user.keyboard('{Escape}');
+    expect(props.onClose).not.toHaveBeenCalled();
+    view.rerender(<DocumentEditDialog {...props} error={new Error('Save problem')} />);
+    expect(screen.getByText('Save problem')).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(props.onClose).toHaveBeenCalledOnce();
+    expect(props.onSave).not.toHaveBeenCalled();
+  });
+  it('reports load errors, retries, and tolerates a paragraph disappearing from the picker', async () => {
+    const user = userEvent.setup();
+    const props = {
+      section,
+      passages,
+      selection: null,
+      version: undefined,
+      error: null,
+      loadingError: null,
+      busy: false,
+      onRetry: vi.fn(),
+      onSave: vi.fn(),
+      onClose: vi.fn(),
+    };
+    const view = render(<DocumentEditDialog {...props} />);
+    expect(screen.getByText('Loading paragraph text…')).toBeVisible();
+    view.rerender(
+      <DocumentEditDialog
+        {...props}
+        version={0}
+        passages={[]}
+        loadingError={new Error('Unavailable')}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(props.onRetry).toHaveBeenCalledOnce();
+    view.rerender(<DocumentEditDialog {...props} version={0} />);
+    const select = screen.getByLabelText<HTMLSelectElement>('Paragraph');
+    select.add(new Option('Removed from this section', '999'));
+    fireEvent.change(select, { target: { value: '999' } });
+    expect(screen.getByLabelText('Reading text')).toHaveValue(long);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(props.onClose).toHaveBeenCalled();
+  });
+  it('shows recovery, diffs, and verifies which scope a bulk restore will change', async () => {
+    const user = userEvent.setup();
+    const props = {
+      sections: doc.sections,
+      sectionIndex: 0,
+      editor: undefined,
+      loadingError: null,
+      error: null,
+      busy: false,
+      onRetry: vi.fn(),
+      onRestore: vi.fn(),
+      onClose: vi.fn(),
+    };
+    const view = render(<DocumentHistoryDialog {...props} />);
+    expect(screen.getByText('Loading edit history…')).toBeVisible();
+    view.rerender(<DocumentHistoryDialog {...props} loadingError={new Error('Unavailable')} />);
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(props.onRetry).toHaveBeenCalled();
+    view.rerender(
+      <DocumentHistoryDialog {...props} editor={{ version: 0, history: [], hasSource: false }} />,
+    );
+    expect(screen.getByText('No edits yet.')).toBeVisible();
+    view.rerender(
+      <DocumentHistoryDialog {...props} editor={edited} error={new Error('Edit overlaps')} />,
+    );
+    expect(screen.getByText('Edit overlaps')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Restore this section' }));
+    expect(screen.getByRole('dialog', { name: 'Restore this section?' })).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog', { name: 'Edit history' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Restore this section' }));
+    await user.click(screen.getByRole('button', { name: 'Restore section' }));
+    expect(props.onRestore).toHaveBeenLastCalledWith(
+      { expectedVersion: 2, sectionIndex: 0 },
+      expect.any(Function),
+    );
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Restore original' }));
+    view.rerender(<DocumentHistoryDialog {...props} editor={edited} busy />);
+    await user.keyboard('{Escape}');
+    expect(
+      screen.getByRole('dialog', { name: 'Restore the original reading text?' }),
+    ).toBeVisible();
+    view.rerender(<DocumentHistoryDialog {...props} />);
+    await user.click(screen.getByRole('button', { name: 'Restore document' }));
+    expect(props.onRestore).toHaveBeenCalledTimes(1);
+    view.rerender(
+      <DocumentHistoryDialog
+        {...props}
+        editor={edited}
+        onRestore={(request, done) => {
+          props.onRestore(request);
+          done?.();
+        }}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Restore document' }));
+    expect(props.onRestore).toHaveBeenLastCalledWith({ expectedVersion: 2 });
+    await user.keyboard('{Escape}');
+    expect(props.onClose).toHaveBeenCalled();
+  });
+});

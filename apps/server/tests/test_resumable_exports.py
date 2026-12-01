@@ -214,3 +214,18 @@ def test_a_wait_abandoned_without_a_stop_fails_the_export(
     monkeypatch.setattr(services.synthesis, "render_blocking", abandoned)
     failed = wait_job(client, client.post("/api/exports", json=request(document(client))).json()["id"])
     assert failed["status"] == "failed" and failed["errorCode"] == "internal_error"
+
+
+def test_startup_discards_a_canceled_workspace_and_preserves_an_unknown_one(services: Services) -> None:
+    stopped = services.settings.path("exports", "f" * 32)
+    (stopped / "prior.wav").write_bytes(b"previous canceled job")
+    unrelated = services.settings.path("exports", "e" * 32) / "keep.mp3"
+    unrelated.write_bytes(b"may belong to a restored library")
+    with services.db.connect() as conn:
+        conn.execute(
+            "INSERT INTO jobs VALUES (?,'export','canceled',0,'','{}',NULL,NULL,'now','now')",
+            (stopped.name,),
+        )
+    assert services.exports.clean_orphans() == 1
+    assert not stopped.exists()
+    assert unrelated.read_bytes() == b"may belong to a restored library"

@@ -13,6 +13,8 @@ export type SearchKind =
   | 'character'
   | 'cast'
   | 'bookmark'
+  | 'comment'
+  | 'media'
   | 'tag'
   | 'pronunciation';
 
@@ -41,6 +43,8 @@ const groups: Record<SearchKind, string> = {
   character: 'Characters',
   cast: 'Saved casts',
   bookmark: 'Bookmarks and notes',
+  comment: 'Document comments',
+  media: 'Imported audio',
   tag: 'Library tags',
   pronunciation: 'Pronunciations',
 };
@@ -59,6 +63,8 @@ export function searchDestination(hit: SearchHit): SearchResult {
     character: withQuery(reader, 'character', hit.title),
     cast: withQuery('/library', 'cast', hit.id),
     bookmark: withQuery(reader, 'sentence', String(hit.segmentIdx ?? 0)),
+    comment: withQuery(reader, 'comment', hit.id),
+    media: withQuery('/settings', 'media', hit.id) + '#storage',
     tag: hit.documentId
       ? withQuery('/library', 'tag', hit.title)
       : withQuery('/settings', 'tag', hit.title) + '#dialogue',
