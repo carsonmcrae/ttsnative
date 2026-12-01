@@ -186,13 +186,22 @@ test('the production-mode build keeps new claims gated and advertises the two ve
     '2.3.0',
   ]);
   const home = readFileSync(path.join(output, 'index.html'), 'utf8');
+  const install = readFileSync(path.join(output, 'install', 'index.html'), 'utf8');
+  const features = readFileSync(path.join(output, 'features', 'index.html'), 'utf8');
+  const sitemapXml = readFileSync(path.join(output, 'sitemap.xml'), 'utf8');
   const guide = readFileSync(path.join(output, 'guides', 'character-voices', 'index.html'), 'utf8');
   const destinations = new Set(
-    [...home.matchAll(/<a\b[^>]*\shref="([^"]+)"/gi)].map((match) => match[1]),
+    [...install.matchAll(/<a\b[^>]*\shref="([^"]+)"/gi)].map((match) => match[1]),
   );
   assert.ok(destinations.has(asset));
   assert.ok(destinations.has('https://apps.microsoft.com/detail/9PP3BKBDJP9R'));
   assert.ok(home.includes('"softwareVersion": "2.3.0"'));
+  assert.match(home, /id="speech"/);
+  assert.match(home, /aria-current="page">Home/);
+  assert.match(features, /"@type":"VideoObject"/);
+  for (const route of ['/features/', '/install/', '/about/']) {
+    assert.ok(sitemapXml.includes(base + route));
+  }
   assert.doesNotMatch(home, /released-2\.4\.0|TTSNative-Setup-2\.4\.0/);
   assert.doesNotMatch(guide, /Available in TTSNative 2\.4\.0 and later|released-2\.4\.0/);
   assert.match(guide, /"@type": "TechArticle"/);

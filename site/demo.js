@@ -72,12 +72,13 @@
   function setupSpeech() {
     const form = $('speech');
     if (!form) return;
-    const [text, select, rate, rateValue, play, stop, status, file, readAlongBox] = [
+    const [text, select, rate, rateValue, play, pause, stop, status, file, readAlongBox] = [
       'speech-text',
       'speech-voice',
       'speech-rate',
       'speech-rate-value',
       'speech-play',
+      'speech-pause',
       'speech-stop',
       'speech-status',
       'speech-file',
@@ -92,6 +93,9 @@
       return;
     }
     let voices = [];
+    let reading = null;
+    const starts = [];
+    const maxStartsPerMinute = 6;
     const chosen = () => voices[Number(select.value)];
     const load = () => {
       const previous = chosen()?.voiceURI;
@@ -99,7 +103,8 @@
       select.replaceChildren(
         ...voices.map((voice, index) => new Option(`${voice.name} (${voice.lang})`, String(index))),
       );
-      select.disabled = play.disabled = voices.length === 0;
+      select.disabled = voices.length === 0;
+      play.disabled = select.disabled || Boolean(reading);
       if (select.disabled) {
         select.add(new Option('No on-device voices yet'));
       } else if (previous) {
@@ -121,11 +126,30 @@
       'input',
       () => (rateValue.textContent = `${Number(rate.value).toFixed(1)}×`),
     );
-    stop.addEventListener('click', () => {
-      synth.cancel();
+    const finish = (message) => {
+      reading = null;
       readAlong.highlight(-1);
-      stop.disabled = true;
-      status.textContent = 'Stopped.';
+      pause.textContent = 'Pause';
+      pause.disabled = stop.disabled = true;
+      play.disabled = !voices.length;
+      status.textContent = message;
+    };
+    const stopReading = (message) => {
+      finish(message);
+      synth.cancel();
+      if (synth.paused) synth.resume();
+    };
+    stop.addEventListener('click', () => stopReading('Stopped.'));
+    pause.addEventListener('click', () => {
+      if (!reading) return;
+      reading.paused = !reading.paused;
+      if (reading.paused) synth.pause();
+      else synth.resume();
+      pause.textContent = reading.paused ? 'Resume' : 'Pause';
+      status.textContent = reading.paused ? 'Paused.' : 'Speaking…';
+    });
+    globalThis.addEventListener('pagehide', () => {
+      if (reading) stopReading('Stopped.');
     });
     file.addEventListener('change', async () => {
       const selected = file.files[0];
@@ -154,47 +178,66 @@
       }
     });
 
-    /** The utterance for sentence `index` of `count`, keeping the controls and the highlight in step. */
-    const utter = (part, index, count, voice) => {
-      const utterance = new SpeechSynthesisUtterance(part);
-      if (voice) {
-        utterance.voice = voice;
-        utterance.lang = voice.lang;
-      }
-      utterance.rate = Number(rate.value);
-      utterance.onstart = () => {
-        stop.disabled = false;
-        readAlong.highlight(index);
-        if (index === 0) status.textContent = 'Speaking…';
-      };
-      if (index === count - 1)
-        utterance.onend = () => {
-          stop.disabled = true;
-          readAlong.highlight(-1);
-          status.textContent = 'Done.';
-        };
-      utterance.onerror = (e) => {
-        stop.disabled = true;
-        if (e.error !== 'interrupted' && e.error !== 'canceled')
-          status.textContent = 'The browser couldn’t speak this text.';
-      };
-      return utterance;
-    };
     form.addEventListener('submit', (event) => {
       event.preventDefault();
+      const voice = chosen();
+      if (!voice || reading) return;
       const words = text.value.trim();
       if (!words) {
         status.textContent = 'Type something to read first.';
         text.focus();
         return;
       }
-      synth.cancel();
-      const voice = chosen();
-      if (!voice) return;
-      // One utterance per sentence: the highlight follows along, and long passages aren't cut off.
-      const parts = sentences(words, voice?.lang || document.documentElement.lang || 'en');
+      if (words.length > text.maxLength) {
+        status.textContent = 'Shorten the passage before speaking it.';
+        return;
+      }
+      const now = performance.now();
+      while (starts.length && now - starts[0] >= 60_000) starts.shift();
+      if (starts.length >= maxStartsPerMinute) {
+        const wait = Math.ceil((60_000 - (now - starts[0])) / 1000);
+        status.textContent = `Too many starts. Try again in ${wait} seconds.`;
+        return;
+      }
+      starts.push(now);
+      const parts = sentences(words, voice.lang);
+      // Some speech engines cut off long utterances. Queue one short chunk at a time.
+      const chunks = parts.flatMap((part, index) =>
+        (part.match(/.{1,180}(?:\s|$)|.{1,180}/gsu) ?? []).map((value) => ({
+          value,
+          index,
+        })),
+      );
+      const session = { paused: false, speed: Number(rate.value) };
+      reading = session;
+      play.disabled = true;
+      stop.disabled = false;
+      status.textContent = 'Starting…';
+      const next = (position) => {
+        if (reading !== session) return;
+        const chunk = chunks[position];
+        if (!chunk) {
+          finish('Done.');
+          return;
+        }
+        const utterance = new SpeechSynthesisUtterance(chunk.value);
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
+        utterance.rate = session.speed;
+        utterance.onstart = () => {
+          if (reading !== session) return;
+          pause.disabled = false;
+          readAlong.highlight(chunk.index);
+          if (!session.paused) status.textContent = 'Speaking…';
+        };
+        utterance.onend = () => next(position + 1);
+        utterance.onerror = () => {
+          if (reading === session) finish('The browser couldn’t speak this text.');
+        };
+        synth.speak(utterance);
+      };
       readAlong.show(parts);
-      parts.forEach((part, index) => synth.speak(utter(part, index, parts.length, voice)));
+      next(0);
     });
   }
 

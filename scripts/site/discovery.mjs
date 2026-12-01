@@ -37,7 +37,7 @@ export function fillHomeDiscovery(html, base, installer, listing) {
       '@type': 'Offer',
       price: 0,
       priceCurrency: 'USD',
-      url: `${home}#${installer ? 'download' : 'install'}`,
+      url: `${home}install/`,
     },
     ...(installer ? { softwareVersion: installer.version, downloadUrl: installer.url } : {}),
   };

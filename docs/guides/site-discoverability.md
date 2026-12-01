@@ -31,6 +31,15 @@ local plain text file. GitHub Pages serves static files, so the reader requires 
 model downloads or API credentials. TTSNative's Kokoro voices, document formats and audio export
 remain available in the installed app.
 
+The homepage limits readings to 10,000 characters, queues one speech chunk at a time, and allows
+six starts per minute in an open page. These are browser-side controls. They do not limit requests to
+static assets on GitHub Pages, and the site has no speech endpoint to protect. The reader's content
+security policy blocks network connections and form submission.
+
+The top navigation links to the standalone Features, Guides, Blog, Install and About pages. Keep the
+existing homepage fragments as links to their new destinations, and leave `/download/` available as
+the stable installer handoff.
+
 The blog adds first-party guidance for tasks that need more context than the homepage. Link posts
 to the reader and the relevant guides. After deployment, inspect the blog index and first post in
 both webmaster dashboards and track impressions for `text to speech`, `free text to speech online`
