@@ -340,6 +340,7 @@ def fresh_gpu_cache() -> Iterator[None]:
 
 
 def fake_smi(monkeypatch: pytest.MonkeyPatch, run: Any) -> None:
+    monkeypatch.setattr(hardware, "_linux_adapters", lambda: [])
     monkeypatch.setattr(hardware.shutil, "which", lambda name: f"/usr/bin/{name}")
     monkeypatch.setattr(hardware, "subprocess", SimpleNamespace(run=run, SubprocessError=subprocess.SubprocessError))
     monkeypatch.setattr(hardware, "sys", SimpleNamespace(platform="linux"))
