@@ -77,6 +77,22 @@ def test_worker_idle_unload(tmp_path: Path) -> None:
     client._lock.release()
 
 
+def test_idle_watcher_skips_a_worker_handling_a_request(worker: WorkerClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    worker.close()
+    ticks = iter((False, True))
+    attempts: list[bool] = []
+
+    def active_request(*, blocking: bool) -> bool:
+        attempts.append(blocking)
+        return False
+
+    monkeypatch.setattr(worker, "_closed", SimpleNamespace(wait=lambda _timeout: next(ticks)))
+    monkeypatch.setattr(worker, "_lock", SimpleNamespace(acquire=active_request))
+    worker._idle_watch()
+
+    assert attempts == [False]
+
+
 def test_kokoro_not_installed(tmp_path: Path) -> None:
     engine = KokoroEngine(ModelStore(tmp_path, reserve_mb=0))
     info = engine.info()
