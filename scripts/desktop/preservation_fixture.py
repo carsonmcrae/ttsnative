@@ -23,6 +23,7 @@ from preservation_inventory import digest, read_json, require
 VOICE = "kokoro:af_heart"
 EXPORT_PATH = "/exports/"
 DOCUMENT_PATH = "/documents/"
+CHARACTERS = "/characters"
 PREFERENCES = "/preferences"
 EDIT = "The silver heron returned beside a blue lantern."
 NOTE = "Check the lantern colour in revision two."
@@ -110,7 +111,7 @@ def seed(api, samples, schema):
         {"segmentIndex": 1, "note": "Synthetic flood marker."},
     )
     api(prefix + "/styles", "PUT", {"indexes": [2], "voiceId": VOICE})
-    api(prefix + "/characters", "PUT", {"name": "Mara", "voiceId": VOICE})
+    api(prefix + CHARACTERS, "PUT", {"name": "Mara", "voiceId": VOICE})
     api(prefix + "/cast", "PUT", {"dialogueVoiceId": VOICE, "splitDialogue": True})
     if schema >= 19:
         api(
@@ -192,7 +193,7 @@ def extend(api):
             "quoteOffset": 4,
         },
     )
-    api(prefix + "/characters", "PUT", {"name": "Mara", "voiceId": VOICE})
+    api(prefix + CHARACTERS, "PUT", {"name": "Mara", "voiceId": VOICE})
     api(prefix + "/characters/aliases", "PUT", {"name": "Mara", "aliases": ["Captain"]})
     api(
         prefix + "/sound-effects",
@@ -225,7 +226,7 @@ def exercise(api, fixture, restored=False):
         require(any(s["segments"] for s in payload[doc]), "Unreadable document")
     prefix = DOCUMENT_PATH + fixture["documents"][-1]
     require(
-        api(prefix + "/bookmarks") and api(prefix + "/characters"),
+        api(prefix + "/bookmarks") and api(prefix + CHARACTERS),
         "Missing bookmark or cast",
     )
     require(
