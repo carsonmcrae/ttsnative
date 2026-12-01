@@ -235,6 +235,25 @@ async function main() {
       indexing: 'index',
     });
   }
+  const blog = [
+    {
+      page: 'blog/index.html',
+      title: 'TTSNative Blog',
+      description:
+        'Practical notes on browser text-to-speech, offline reading and audiobook export.',
+      kind: /** @type {const} */ ('collection'),
+    },
+    {
+      page: 'blog/listen-to-documents-offline/index.html',
+      title: 'How to listen to documents with free text-to-speech',
+      description: 'Use free text-to-speech in your browser or listen to PDFs and EPUBs offline.',
+      kind: /** @type {const} */ ('article'),
+    },
+  ];
+  for (const post of blog) {
+    const html = fill(readFileSync(path.join(out, post.page), 'utf8'), post.page);
+    pages.push({ page: post.page, html: fillPageDiscovery(html, base, post), indexing: 'index' });
+  }
   for (const { page, html } of pages) {
     mkdirSync(path.dirname(path.join(out, page)), { recursive: true });
     writeFileSync(path.join(out, page), html);

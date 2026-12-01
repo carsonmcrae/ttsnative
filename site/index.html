@@ -15,7 +15,7 @@
       content="default-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
     />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <title>TTSNative | Free Offline Text-to-Speech and Audiobooks</title>
+    <title>Free Text-to-Speech Online and Offline for Windows | TTSNative</title>
     <meta name="description" content="%APP_SUMMARY%" />
     <link rel="canonical" href="%BASE_URL%/" />
     <meta property="og:type" content="website" />
@@ -60,6 +60,7 @@
         <nav aria-label="Main">
           <a href="#features">Features</a>
           <a href="%BASE_URL%/guides/">Guides</a>
+          <a href="%BASE_URL%/blog/">Blog</a>
           <a href="#try">Try it</a>
           <!-- if:download -->
           <a href="#download">Download</a>
@@ -91,7 +92,7 @@
             <!-- if:no-download -->
             <a class="btn primary" href="#install">Install TTSNative</a>
             <!-- /if:no-download -->
-            <a class="btn" href="#try">Try speech in your browser</a>
+            <a class="btn" href="#try">Read text aloud in your browser</a>
             <a class="btn ghost" href="https://github.com/carsonmcrae/ttsnative">View the source</a>
           </div>
           <!-- if:download -->
@@ -114,6 +115,43 @@
             />
           </picture>
         </figure>
+      </section>
+
+      <section id="try" class="wrap" aria-labelledby="try-title">
+        <h2 id="try-title">Free text-to-speech in your browser</h2>
+        <p class="lead">
+          Paste text or open a plain text file, then listen without an account or an app download.
+          This reader uses on-device voices your browser provides. The Windows app has its own
+          Kokoro voices, document import and audio export.
+        </p>
+        <form id="speech" class="demo" novalidate>
+          <label for="speech-text">Text to read</label>
+          <textarea id="speech-text" rows="6" maxlength="10000">
+Open a document, press Play, and follow along as each sentence is read to you.</textarea>
+          <label for="speech-file">Open a plain text file</label>
+          <input id="speech-file" type="file" accept=".txt,text/plain" />
+          <p class="fine">Up to 10,000 characters. Text and files stay on this device.</p>
+          <div class="demo-row">
+            <div>
+              <label for="speech-voice">Browser voice</label>
+              <select id="speech-voice" disabled>
+                <option>Loading voices…</option>
+              </select>
+            </div>
+            <div>
+              <label for="speech-rate"
+                >Speed <output id="speech-rate-value" for="speech-rate">1.0×</output></label
+              >
+              <input id="speech-rate" type="range" min="0.5" max="2" step="0.1" value="1" />
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn primary" type="submit" id="speech-play" disabled>Speak</button>
+            <button class="btn" type="button" id="speech-stop" disabled>Stop</button>
+          </div>
+          <p id="speech-readalong" class="readalong" aria-hidden="true" hidden></p>
+          <output id="speech-status" class="fine status-line" aria-live="polite"></output>
+        </form>
       </section>
 
       <section id="features" class="band" aria-labelledby="features-title">
@@ -461,44 +499,6 @@
       </section>
       <!-- /requires -->
 
-      <section id="try" class="wrap" aria-labelledby="try-title">
-        <h2 id="try-title">Try speech in your browser</h2>
-        <p class="note-box">
-          <strong>This demo uses your browser's built-in voices, not TTSNative's.</strong> They vary
-          by device and sound different from the Kokoro voices in the app. It reads sentence by
-          sentence and highlights each one, as the app does; the installed app is the real thing.
-        </p>
-        <form id="speech" class="demo" novalidate>
-          <label for="speech-text">Text to read</label>
-          <textarea id="speech-text" rows="4" maxlength="1000">
-Open a document, press Play, and follow along as each sentence is read to you.</textarea>
-          <div class="demo-row">
-            <div>
-              <label for="speech-voice">Browser voice</label>
-              <select id="speech-voice" disabled>
-                <option>Loading voices…</option>
-              </select>
-            </div>
-            <div>
-              <label for="speech-rate"
-                >Speed <output id="speech-rate-value" for="speech-rate">1.0×</output></label
-              >
-              <input id="speech-rate" type="range" min="0.5" max="2" step="0.1" value="1" />
-            </div>
-          </div>
-          <p id="speech-online" class="warn" hidden>
-            This voice is an online voice from your browser's maker, so your text may be sent to
-            their servers. Voices without “online” stay on this device.
-          </p>
-          <div class="actions">
-            <button class="btn primary" type="submit" id="speech-play" disabled>Speak</button>
-            <button class="btn" type="button" id="speech-stop" disabled>Stop</button>
-          </div>
-          <p id="speech-readalong" class="readalong" aria-hidden="true" hidden></p>
-          <output id="speech-status" class="fine status-line" aria-live="polite"></output>
-        </form>
-      </section>
-
       <section id="privacy" class="band" aria-labelledby="privacy-title">
         <div class="wrap two">
           <div>
@@ -520,9 +520,8 @@ Open a document, press Play, and follow along as each sentence is read to you.</
             <h2>This website</h2>
             <p>
               This page has no cookies, analytics or third-party requests: everything is served from
-              this site. The browser demo runs in your browser and nothing you type is sent to us;
-              if you pick an online browser voice, your browser's maker may receive the text, as the
-              demo explains. The site is hosted on GitHub Pages, which, like any web host, logs
+              this site. The browser reader uses on-device voices and keeps your text and files on
+              this device. The site is hosted on GitHub Pages, which, like any web host, logs
               visitors' IP addresses for security and operations (see
               <a
                 href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement"

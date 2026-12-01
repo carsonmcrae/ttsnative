@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Carson McRae
 /*
  * Purpose: The website's browser speech demo and its copy buttons.
- * Scope: Lists the browser's voices (on-device voices first; online ones are labelled and warned
- *   about), speaks the text sentence by sentence at the chosen speed with the Web Speech API while
+ * Scope: Lists on-device browser voices, opens local plain text files, and speaks the text
+ *   sentence by sentence at the chosen speed with the Web Speech API while
  *   highlighting the sentence being read (as the app does), stops, announces progress to screen
  *   readers, and explains when the browser can't speak. Copy buttons copy a code block.
  * Does NOT belong: TTSNative's own speech (the installed app), page layout (styles.css).
@@ -32,11 +32,13 @@
     }
   }
 
-  /** On-device voices first, then those in the page's language, then by name. */
+  /** On-device voices only, with the page's language first. */
   function rank(voices) {
     const lang = (document.documentElement.lang || 'en').toLowerCase();
-    const score = (v) => (v.localService ? 0 : 2) + (v.lang.toLowerCase().startsWith(lang) ? 0 : 1);
-    return [...voices].sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name));
+    const score = (v) => (v.lang.toLowerCase().startsWith(lang) ? 0 : 1);
+    return voices
+      .filter((voice) => voice.localService)
+      .sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name));
   }
 
   /** The text split into sentences; one piece where the browser can't segment text. */
@@ -70,7 +72,7 @@
   function setupSpeech() {
     const form = $('speech');
     if (!form) return;
-    const [text, select, rate, rateValue, play, stop, status, online, readAlongBox] = [
+    const [text, select, rate, rateValue, play, stop, status, file, readAlongBox] = [
       'speech-text',
       'speech-voice',
       'speech-rate',
@@ -78,7 +80,7 @@
       'speech-play',
       'speech-stop',
       'speech-status',
-      'speech-online',
+      'speech-file',
       'speech-readalong',
     ].map($);
     const readAlong = readAlongView(readAlongBox);
@@ -90,19 +92,20 @@
       return;
     }
     let voices = [];
-    const describe = (v) => `${v.name} (${v.lang})${v.localService ? '' : ' · online'}`;
     const chosen = () => voices[Number(select.value)];
-    const showOnlineWarning = () => {
-      online.hidden = !chosen() || chosen().localService;
-    };
     const load = () => {
+      const previous = chosen()?.voiceURI;
       voices = rank(synth.getVoices());
-      if (voices.length === 0) return;
-      select.innerHTML = '';
-      voices.forEach((voice, index) => select.add(new Option(describe(voice), String(index))));
-      select.disabled = false;
-      play.disabled = false;
-      showOnlineWarning();
+      select.replaceChildren(
+        ...voices.map((voice, index) => new Option(`${voice.name} (${voice.lang})`, String(index))),
+      );
+      select.disabled = play.disabled = voices.length === 0;
+      if (select.disabled) {
+        select.add(new Option('No on-device voices yet'));
+      } else if (previous) {
+        const index = voices.findIndex((voice) => voice.voiceURI === previous);
+        if (index >= 0) select.value = String(index);
+      }
     };
     load();
     synth.addEventListener?.('voiceschanged', load);
@@ -110,11 +113,10 @@
       if (voices.length === 0) {
         select.innerHTML = '<option>No voices found</option>';
         status.textContent =
-          'Your browser didn’t offer any voices. Some systems need a speech voice installed.';
+          'No on-device voice is available. Install a system speech voice or use the TTSNative app.';
       }
     }, 3000);
 
-    select.addEventListener('change', showOnlineWarning);
     rate.addEventListener(
       'input',
       () => (rateValue.textContent = `${Number(rate.value).toFixed(1)}×`),
@@ -124,6 +126,32 @@
       readAlong.highlight(-1);
       stop.disabled = true;
       status.textContent = 'Stopped.';
+    });
+    file.addEventListener('change', async () => {
+      const selected = file.files[0];
+      if (!selected) return;
+      try {
+        // Four bytes per UTF-8 character is a safe upper bound before decoding.
+        const limit = text.maxLength;
+        if (selected.size > limit * 4) throw new RangeError();
+        const content = await selected.text();
+        if (content.length > limit) throw new RangeError();
+        if (!content.trim()) {
+          status.textContent = 'This text file is empty.';
+          return;
+        }
+        if (!stop.disabled) stop.click();
+        text.value = content;
+        readAlongBox.hidden = true;
+        status.textContent = 'Text file opened.';
+      } catch (error) {
+        status.textContent =
+          error instanceof RangeError
+            ? `Choose a text file with ${text.maxLength.toLocaleString()} characters or fewer.`
+            : 'The browser couldn’t open this text file.';
+      } finally {
+        file.value = '';
+      }
     });
 
     /** The utterance for sentence `index` of `count`, keeping the controls and the highlight in step. */
@@ -162,6 +190,7 @@
       }
       synth.cancel();
       const voice = chosen();
+      if (!voice) return;
       // One utterance per sentence: the highlight follows along, and long passages aren't cut off.
       const parts = sentences(words, voice?.lang || document.documentElement.lang || 'en');
       readAlong.show(parts);

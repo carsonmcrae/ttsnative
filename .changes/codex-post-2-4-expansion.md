@@ -34,6 +34,8 @@ docs: changed
 
 ## Technical
 
+- Make the homepage browser reader easier to find, support local plain-text files, and add a searchable maintainer blog.
+
 - Preserve new source bytes, edit history, comments and managed media through SQLite migrations.
 - Keep local agent and paired-device capabilities aligned with ownership and privacy boundaries.
 - Require exact-candidate evidence of installed Windows upgrade and recovery trials for publication.

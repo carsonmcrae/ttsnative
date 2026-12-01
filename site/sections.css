@@ -412,3 +412,29 @@ summary {
     padding: 22px 20px;
   }
 }
+.blog-page {
+  max-width: 52rem;
+}
+
+.blog-page article {
+  line-height: 1.7;
+}
+
+.post-author,
+.post-listing {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-block: 1.5rem;
+}
+
+.post-author img,
+.post-listing img {
+  inline-size: clamp(3.5rem, 11vw, 6rem);
+  block-size: auto;
+  border-radius: 0.75rem;
+}
+
+.post-listing h2 {
+  margin-top: 0;
+}

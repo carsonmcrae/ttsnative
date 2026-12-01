@@ -25,6 +25,18 @@ on separate schedules. [Google Search Console URL Inspection](https://support.go
 
 ## Pages and search intent
 
+The homepage reader answers the broad text-to-speech query with a task visitors can complete
+immediately. It uses only voices the browser identifies as on-device and accepts pasted text or a
+local plain text file. GitHub Pages serves static files, so the reader requires no hosted inference,
+model downloads or API credentials. TTSNative's Kokoro voices, document formats and audio export
+remain available in the installed app.
+
+The blog adds first-party guidance for tasks that need more context than the homepage. Link posts
+to the reader and the relevant guides. After deployment, inspect the blog index and first post in
+both webmaster dashboards and track impressions for `text to speech`, `free text to speech online`
+and `offline text to speech Windows`. Treat sponsored placements and organic results separately.
+[Google Search Essentials](https://developers.google.com/search/docs/essentials) · [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
+
 The preview adds seven task guides and a guide directory. These are the canonical paths after
 deployment. Each guide explains the workflow, relevant limitations, where to get help, and how
 to install TTSNative. Use the strongest matching guide when linking from Help, a release note,
@@ -56,7 +68,7 @@ requirements, available output formats, and when each workflow is useful.
 
 ## Crawling and structured data
 
-The candidate sitemap contains 16 indexable canonical pages. It excludes the download handoff,
+The candidate sitemap includes the blog and its first post as indexable canonical pages. It excludes the download handoff,
 the duplicate release-index alias, and the 404 page. Guide and release content is readable in the
 HTML before JavaScript runs. The site build checks internal links and fragments, sitemap parity,
 unique titles and descriptions, self-canonicals, accidental noindex, types and key fields of the

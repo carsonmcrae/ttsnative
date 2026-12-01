@@ -9,7 +9,7 @@
 import { escapeHtml } from './releases.mjs';
 
 const SUMMARY =
-  'Free, open-source offline text-to-speech for Windows 11. Read PDFs, EPUB, Word and Markdown aloud with highlighting, or export an audiobook.';
+  'Free text-to-speech in your browser or offline on Windows. Read PDFs, EPUBs and Word documents aloud, follow the highlights, or export an audiobook.';
 const REPO_URL = 'https://github.com/carsonmcrae/ttsnative';
 
 /**
