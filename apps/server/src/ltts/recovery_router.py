@@ -120,6 +120,7 @@ def create(services: ServicesDep) -> CheckpointInfo:
         db.execute("BEGIN IMMEDIATE")
         version = int(db.execute("PRAGMA user_version").fetchone()[0])
         folder = checkpoint(path, version, len(MIGRATIONS))
+    services.storage.invalidate()
     return _info(folder)
 
 
@@ -162,4 +163,5 @@ def restore_copy(checkpoint_id: CheckpointId, services: ServicesDep) -> Recovere
             raise ConflictError("The restored copy failed verification.", code="checkpoint_checksum")
         check_copy(destination, manifest.source_schema)
         restored = folder.rename(root / f"restored-{uuid4().hex}")
+    services.storage.invalidate()
     return RecoveredCopy(directory=str(restored))

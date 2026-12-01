@@ -16,7 +16,7 @@ import sqlite3
 import stat
 import unicodedata
 from collections.abc import Iterator
-from contextlib import closing, nullcontext
+from contextlib import closing, contextmanager, nullcontext
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
@@ -154,6 +154,14 @@ def _archive_file(zipped: ZipFile, source: Path, name: str) -> BackupFile:
     return BackupFile(path=name, bytes=size, sha256=checksum.hexdigest())
 
 
+@contextmanager
+def _stable_library_files() -> Iterator[None]:
+    try:
+        yield
+    except FileNotFoundError as error:
+        raise _invalid("A library file changed during backup. Try again when the library is idle.") from error
+
+
 def create_archive(root: Path, destination: Path, scope: Scope, reserve_mb: int) -> PortableManifest:
     """Save a new archive. Busy or changing libraries fail closed and leave the original available."""
     if destination.exists() or destination.is_symlink():
@@ -161,11 +169,12 @@ def create_archive(root: Path, destination: Path, scope: Scope, reserve_mb: int)
     _regular(root)
     database = root / DATABASE
     _regular(database)
-    inventory = _inventory(root, scope)
     with (
+        _stable_library_files(),
         TemporaryDirectory(dir=destination.parent, prefix=".backup-") as staging,
         closing(sqlite3.connect(f"{database.resolve().as_uri()}?mode=ro", uri=True)) as source,
     ):
+        inventory = _inventory(root, scope)
         start = int(source.execute("PRAGMA data_version").fetchone()[0])
         if source.execute("SELECT 1 FROM jobs WHERE status IN ('queued','running') LIMIT 1").fetchone():
             raise _invalid("Pause exports and wait for voice or engine jobs to finish before backing up.")

@@ -199,3 +199,169 @@ it('keeps private inventory and backup requests off paired devices', async () =>
   expect(calls.map((call) => call.path)).not.toEqual(expect.arrayContaining([url]));
   expect(calls.filter((call) => call.path.startsWith('/api/recovery'))).toEqual([]);
 });
+
+it('keeps upload history in Storage and removes individual managed copies', async () => {
+  const media = [
+    { id: 'a'.repeat(32), name: 'Forest bed', kind: 'music', sizeBytes: 900 },
+    { id: 'b'.repeat(32), name: 'Bell', kind: 'effect', sizeBytes: 100 },
+  ];
+  const { user, calls } = setup({
+    ['GET ' + url]: {
+      ...overview,
+      categories: [{ category: 'media', count: 2, bytes: 1000 }],
+    },
+    'GET /api/media': () => [...media],
+    ['GET ' + url + '/audio-imports']: [
+      { kind: 'music', action: 'replaced', sizeBytes: 900, occurredAt: '2026-01-01T00:00:00Z' },
+      { kind: 'effect', action: 'imported', sizeBytes: 100, occurredAt: '2026-01-01T00:00:00Z' },
+    ],
+    'DELETE /api/media/': (request: URL) => {
+      media.splice(
+        media.findIndex((item) => request.pathname.endsWith(item.id)),
+        1,
+      );
+      return new Response(null, { status: 204 });
+    },
+  });
+  await user.click(await screen.findByRole('button', { name: /Imported music and sound effects/ }));
+  expect(screen.getByRole('link', { name: 'Open Music & sound effects' })).toHaveAttribute(
+    'href',
+    '/settings#music-effects',
+  );
+  const log = within(screen.getByRole('region', { name: 'Audio import log' }));
+  expect(await log.findByText('Music replaced')).toBeVisible();
+  expect(log.getByText('Sound effect imported')).toBeVisible();
+  for (const name of ['Forest bed', 'Bell']) {
+    await user.click(await screen.findByRole('button', { name: `Remove ${name}` }));
+    const confirmation = within(screen.getByRole('dialog', { name: 'Remove this audio import?' }));
+    expect(confirmation.getByText(/document assignments will be removed/)).toHaveTextContent(name);
+    await user.click(confirmation.getByRole('button', { name: 'Remove audio' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: `Remove ${name}` })).toBeNull(),
+    );
+  }
+  expect(await screen.findByText('No imported audio in this library.')).toBeVisible();
+  expect(log.getByText('Sound effect imported')).toBeVisible();
+  expect(calls.filter((call) => call.method === 'DELETE')).toHaveLength(2);
+});
+
+it('opens Backup & recovery from Storage and deletes only a confirmed local ZIP', async () => {
+  let backups = [
+    { id: 'd'.repeat(32), scope: 'complete', size: 2034, createdAt: '2026-01-01T00:00:00Z' },
+    { id: 'e'.repeat(32), scope: null, size: 10, createdAt: null },
+  ];
+  const { user, calls } = setup({
+    ['GET ' + url]: () => ({
+      ...overview,
+      categories: [
+        {
+          category: 'backups',
+          count: backups.length,
+          bytes: backups.reduce((total, row) => total + row.size, 0),
+        },
+      ],
+    }),
+    'GET /api/recovery/archives': () => backups,
+    'DELETE /api/recovery/archives/': (request: URL) => {
+      backups = backups.filter((row) => !request.pathname.endsWith(row.id));
+      return new Response(null, { status: 204 });
+    },
+  });
+  await user.click(await screen.findByRole('button', { name: /Portable backup copies/ }));
+  expect(screen.getByRole('link', { name: 'Open Backup & recovery' })).toHaveAttribute(
+    'href',
+    '/settings#backup-recovery',
+  );
+  await user.click(
+    await screen.findByRole('button', { name: 'Delete Complete library · dddddddd' }),
+  );
+  const confirm = within(screen.getByRole('dialog', { name: 'Delete this portable backup?' }));
+  await user.click(confirm.getByRole('button', { name: 'Delete backup' }));
+  expect(await screen.findByText('Portable backup deleted.')).toBeVisible();
+  expect(screen.getByText('Portable backup · eeeeeeee')).toBeVisible();
+  expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.path)).toEqual([
+    '/api/recovery/archives/' + 'd'.repeat(32),
+  ]);
+  backups = []; // A different tab removed the remaining copy.
+  await user.click(screen.getByRole('button', { name: 'Refresh usage' }));
+  expect(await screen.findByText('No portable backup copies on this computer.')).toBeVisible();
+});
+
+it('shows loading, retry and empty states for managed copies and upload history', async () => {
+  let finish!: (value: unknown) => void;
+  const first = new Promise((resolve) => {
+    finish = resolve;
+  });
+  const { user } = setup({
+    ['GET ' + url]: {
+      ...overview,
+      categories: ['media', 'books', 'backups'].map((category) => ({
+        category,
+        count: 0,
+        bytes: 0,
+      })),
+    },
+    'GET /api/media': [],
+    ['GET ' + url + '/books/items']: { items: [], total: 0 },
+    ['GET ' + url + '/audio-imports']: vi.fn().mockReturnValueOnce(first).mockReturnValue([]),
+    'GET /api/recovery/archives': [],
+  });
+  await user.click(await screen.findByRole('button', { name: /Imported music and sound effects/ }));
+  expect(await screen.findByText('Loading the import log…')).toBeVisible();
+  await act(async () => finish(json({ error: { code: 'busy', message: 'Try again.' } }, 503)));
+  await user.click(await screen.findByRole('button', { name: 'Retry' }));
+  expect(await screen.findByText('No audio imports have been logged yet.')).toBeVisible();
+  const backups = screen.getByRole('button', { name: /Portable backup copies/ });
+  await user.click(backups);
+  expect(await screen.findByText('No portable backup copies on this computer.')).toBeVisible();
+  await user.click(backups);
+  expect(screen.queryByText('No portable backup copies on this computer.')).toBeNull();
+  await user.click(screen.getByRole('button', { name: /On-demand book downloads/ }));
+  expect(screen.getByText(/Some installations come with these book files/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Remove book downloads' })).toBeNull();
+});
+
+it('confirms whole-document and download deletion separately from original-file retention', async () => {
+  const id = 'd'.repeat(32);
+  const { user, calls } = setup({
+    ['GET ' + url]: {
+      ...overview,
+      categories: [
+        { category: 'originals', count: 1, bytes: 12 },
+        { category: 'books', count: 1, bytes: 120 },
+        { category: 'edits', count: 1, bytes: 20 },
+      ],
+    },
+    ['GET ' + url + '/originals/items']: {
+      items: [{ id, name: 'Paper', bytes: 12, touched: null, removable: false }],
+      total: 1,
+    },
+    ['GET ' + url + '/edits/items']: {
+      items: [{ id, name: 'Paper', bytes: 20, touched: null, removable: false }],
+      total: 1,
+    },
+    ['GET ' + url + '/books/items']: { items: [], total: 0 },
+    ['DELETE /api/documents/' + id]: new Response(null, { status: 204 }),
+    'DELETE /api/library/works/downloads': {},
+  });
+  await user.click(await screen.findByRole('button', { name: /Edit history/ }));
+  expect(await screen.findByRole('link', { name: 'Paper' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Delete Paper' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: /Original imported files/ }));
+  await user.click(await screen.findByRole('button', { name: 'Delete Paper' }));
+  const document = within(screen.getByRole('dialog', { name: 'Delete this document?' }));
+  expect(document.getByText(/source, edits, comments and reading progress/)).toHaveTextContent(
+    'Paper',
+  );
+  await user.click(document.getByRole('button', { name: 'Delete document' }));
+  expect(await screen.findByText('Document deleted.')).toBeVisible();
+  await user.click(screen.getByRole('button', { name: /On-demand book downloads/ }));
+  await user.click(screen.getByRole('button', { name: 'Remove book downloads' }));
+  const books = within(screen.getByRole('dialog', { name: 'Remove included book downloads?' }));
+  await user.click(books.getByRole('button', { name: 'Remove downloads' }));
+  expect(await screen.findByText('Included book downloads removed.')).toBeVisible();
+  expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.path)).toEqual([
+    '/api/documents/' + id,
+    '/api/library/works/downloads',
+  ]);
+});

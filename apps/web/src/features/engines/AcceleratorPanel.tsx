@@ -95,12 +95,22 @@ export function AcceleratorPanel({
   const installLabel = present ? 'Reinstall NVIDIA CUDA' : 'Add NVIDIA CUDA';
   const download = accelerator.downloadBytes.toLocaleString();
   return (
-    <div className="grid gap-2 rounded-[var(--radius-md)] border border-line p-3">
+    <div className="grid gap-3 rounded-[var(--radius-md)] border border-line bg-surface p-3">
       <p className="text-sm font-medium">Optional NVIDIA CUDA runtime</p>
-      <p className="text-sm text-muted">
-        {download} bytes to download · {formatBytes(accelerator.diskBytes)} installed ·{' '}
-        {formatBytes(accelerator.stagingBytes)} free space during installation
-      </p>
+      <dl className="grid gap-2 text-sm sm:grid-cols-3">
+        <div>
+          <dt className="text-muted">Download</dt>
+          <dd className="font-medium">{formatBytes(accelerator.downloadBytes)}</dd>
+        </div>
+        <div>
+          <dt className="text-muted">Installed size</dt>
+          <dd className="font-medium">{formatBytes(accelerator.diskBytes)}</dd>
+        </div>
+        <div>
+          <dt className="text-muted">Free space needed</dt>
+          <dd className="font-medium">{formatBytes(accelerator.stagingBytes)}</dd>
+        </div>
+      </dl>
       {engineReady ? null : (
         <p className="text-sm text-muted">Install the Kokoro voice model first.</p>
       )}

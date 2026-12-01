@@ -23,6 +23,7 @@ from ltts.common import ApiModel, new_id, plain_text
 from ltts.config import Settings
 from ltts.db import Database
 from ltts.errors import AppError, ConflictError, NotFoundError
+from ltts.media_import_log import record_audio_import
 from ltts.media_wav import MediaKind, WavInfo
 from ltts.storage_files import linked, regular
 
@@ -162,6 +163,7 @@ class MediaStore:
                     (item, kind, name, kind == "music", info.digest, info.size, info.seconds),
                 )
             result = self._out(self._row(conn, item))
+            record_audio_import(conn, result.kind, info.size, replaced=existing is not None)
         if old and old != info.digest:
             self.collect(old)
         return result
@@ -250,5 +252,5 @@ class MediaStore:
                 raise NotFoundError("This audio is not assigned to this document.")
             row = self._row(conn, item)
             if not self._out(row).available:
-                raise NotFoundError("The managed copy is missing or damaged. Replace it in Storage settings.")
+                raise NotFoundError("The managed copy is missing or damaged. Replace it in Music & sound effects.")
             return self.path(row["digest"]).open("rb"), row["size_bytes"], row["digest"]

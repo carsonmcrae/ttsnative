@@ -9,8 +9,10 @@ Does NOT belong: Secret export or switching the running library.
 
 from __future__ import annotations
 
+import os
 import re
 from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -18,11 +20,13 @@ from threading import Lock
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi import Path as RoutePath
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import ConfigDict
+from starlette.types import Receive, Send
+from starlette.types import Scope as AsgiScope
 
 from ltts.common import MAX_PORTABLE_ARCHIVE_BYTES, ApiModel, ensure_free_space, save_request_body
 from ltts.container import ServicesDep
@@ -36,10 +40,14 @@ from ltts.recovery_portable import (
     verify_archive,
 )
 from ltts.recovery_router import RecoveredCopy, _inside, _local
+from ltts.storage_router import require_host
 
 _ID = r"^[0-9a-f]{32}$"
 ArchiveId = Annotated[str, RoutePath(pattern=_ID)]
 _ARCHIVING = Lock()
+_USE_LOCK = Lock()
+_USERS: dict[Path, int] = {}
+_REMOVING = -1
 router = APIRouter(prefix="/api/recovery/archives", tags=["portable backup"], dependencies=[Depends(_local)])
 
 
@@ -74,11 +82,52 @@ def _item(services: ServicesDep, archive_id: str) -> Path:
     # An external ID selects a known entry. It never becomes part of a path.
     selected = next((_inside(root, entry.name) for entry in _archives(root) if entry.stem == archive_id), None)
     if selected is None or not selected.is_file():
-        raise NotFoundError("That portable backup is unavailable.", code="backup_missing")
+        raise _missing_archive()
     return selected
 
 
-def _info(path: Path, manifest: PortableManifest | None) -> ArchiveInfo:
+def _missing_archive() -> NotFoundError:
+    return NotFoundError("That portable backup is unavailable.", code="backup_missing")
+
+
+def _archive_stat(path: Path) -> os.stat_result:
+    try:
+        return path.stat()
+    except FileNotFoundError as exc:
+        raise _missing_archive() from exc
+
+
+@contextmanager
+def _archive_use(path: Path, *, remove: bool = False) -> Iterator[None]:
+    """Allow concurrent readers and exclude deletion without a lock around disk I/O."""
+    with _USE_LOCK:
+        users = _USERS.get(path, 0)
+        if users == _REMOVING or (remove and users):
+            raise ConflictError("That backup is in use. Try again when it finishes.", code="backup_in_use")
+        _USERS[path] = _REMOVING if remove else users + 1
+    try:
+        yield
+    finally:
+        with _USE_LOCK:
+            if _USERS[path] > 1:
+                _USERS[path] -= 1
+            else:
+                del _USERS[path]
+
+
+class ArchiveResponse(FileResponse):
+    """Keep the ZIP reserved through the actual ASGI transfer, including ranges."""
+
+    async def __call__(self, scope: AsgiScope, receive: Receive, send: Send) -> None:
+        path = Path(self.path)
+        with _archive_use(path):
+            self.stat_result = await run_in_threadpool(_archive_stat, path)
+            self.set_stat_headers(self.stat_result)
+            # Keep streaming inside this scope even on servers offering a path handoff.
+            await super().__call__({**scope, "extensions": {}}, receive, send)
+
+
+def _info(path: Path, manifest: PortableManifest | None, size: int) -> ArchiveInfo:
     contents: dict[str, int] = {}
     if manifest:
         for member in manifest.files:
@@ -86,7 +135,7 @@ def _info(path: Path, manifest: PortableManifest | None) -> ArchiveInfo:
             contents[category] = contents.get(category, 0) + member.bytes
     return ArchiveInfo(
         id=path.stem,
-        size=path.stat().st_size,
+        size=size,
         scope=manifest.scope if manifest else None,
         schema_version=manifest.schema_version if manifest else None,
         created_at=manifest.created_at if manifest else None,
@@ -107,7 +156,10 @@ def list_archives(services: ServicesDep) -> list[ArchiveInfo]:
             manifest = archive_manifest(path)
         except ConflictError:
             manifest = None
-        records.append(_info(path, manifest))
+        try:
+            records.append(_info(path, manifest, _archive_stat(path).st_size))
+        except NotFoundError:
+            continue
     return sorted(records, key=lambda item: item.created_at.isoformat() if item.created_at else "", reverse=True)
 
 
@@ -119,8 +171,11 @@ def make_archive(body: PortableRequest, services: ServicesDep) -> ArchiveInfo:
         root = _root(services)
         root.mkdir(parents=True, exist_ok=True, mode=0o700)
         path = _inside(root, f"{uuid4().hex}.zip")
-        manifest = create_archive(services.db.path.parent, path, body.scope, services.settings.min_free_disk_mb)
-        return _info(path, manifest)
+        with _archive_use(path):
+            manifest = create_archive(services.db.path.parent, path, body.scope, services.settings.min_free_disk_mb)
+            info = _info(path, manifest, _archive_stat(path).st_size)
+        services.storage.invalidate()
+        return info
     finally:
         _ARCHIVING.release()
 
@@ -128,23 +183,39 @@ def make_archive(body: PortableRequest, services: ServicesDep) -> ArchiveInfo:
 @router.get("/{archive_id}/download", response_class=FileResponse)
 def download_archive(archive_id: ArchiveId, services: ServicesDep) -> FileResponse:
     path = _item(services, archive_id)
-    return FileResponse(
+    return ArchiveResponse(
         path,
         filename=f"TTSNative-backup-{path.stem[:8]}.zip",
         media_type="application/zip",
     )
 
 
+@router.delete("/{archive_id}", status_code=204, dependencies=[Depends(require_host)])
+def remove_archive(archive_id: ArchiveId, services: ServicesDep) -> Response:
+    path = _item(services, archive_id)
+    with _archive_use(path, remove=True):
+        try:
+            path.unlink(missing_ok=True)
+        except OSError as exc:
+            raise ConflictError("Close any open backup files and try again.", code="backup_remove_failed") from exc
+    services.storage.invalidate()
+    return Response(status_code=204)
+
+
 @router.post("/{archive_id}/verify")
 def verify_portable(archive_id: ArchiveId, services: ServicesDep) -> ArchiveInfo:
     path = _item(services, archive_id)
-    return _info(path, verify_archive(path))
+    with _archive_use(path):
+        size = _archive_stat(path).st_size
+        return _info(path, verify_archive(path), size)
 
 
 @router.post("/{archive_id}/restore-copy", status_code=201)
 def restore_portable(archive_id: ArchiveId, services: ServicesDep) -> RecoveredCopy:
     path = _item(services, archive_id)
-    restored = restore_archive(path, _root(services).parent, services.settings.min_free_disk_mb)
+    with _archive_use(path):
+        restored = restore_archive(path, _root(services).parent, services.settings.min_free_disk_mb)
+    services.storage.invalidate()
     return RecoveredCopy(directory=str(restored))
 
 
@@ -170,6 +241,7 @@ async def restore_uploaded(request: Request, services: ServicesDep) -> Recovered
             if written != size:
                 raise ConflictError("The selected backup file was not copied completely.", code="backup_upload_partial")
             restored = await run_in_threadpool(restore_archive, archive, root, reserve)
+            await run_in_threadpool(services.storage.invalidate)
             return RecoveredCopy(directory=str(restored))
     finally:
         _ARCHIVING.release()

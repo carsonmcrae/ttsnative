@@ -91,7 +91,7 @@ export function MixerMenu() {
           {onThisComputer() ? (
             <Link
               className="text-sm text-accent-text"
-              to={`/settings?document=${player.document!.id}#storage`}
+              to={`/settings?document=${player.document!.id}#music-effects`}
               onClick={() => setOpen(false)}
             >
               Manage imported music and effects

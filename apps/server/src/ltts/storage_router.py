@@ -16,6 +16,7 @@ from pydantic import ConfigDict, Field
 from ltts.common import MB, ApiModel
 from ltts.container import ServicesDep
 from ltts.errors import ForbiddenError
+from ltts.media_import_log import AudioImportEvent, list_audio_imports
 from ltts.security import TEST_CLIENT
 from ltts.speech_api.guard import is_local
 from ltts.storage_inventory import Category, StorageOverview, StoragePage
@@ -61,6 +62,12 @@ def storage_items(
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
 ) -> StoragePage:
     return services.storage.page(category, sort, offset, limit)
+
+
+@router.get("/audio-imports")
+def audio_imports(services: ServicesDep) -> list[AudioImportEvent]:
+    with services.db.connect() as conn:
+        return list_audio_imports(conn)
 
 
 @router.put("/cache-limit")

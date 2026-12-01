@@ -26,11 +26,18 @@ ROOT = "/api/recovery"
 
 
 def test_settings_restores_a_separate_library(client: TestClient, services: Services) -> None:
+    def other_bytes() -> int:
+        overview = client.get("/api/system/storage").json()
+        return next(row["bytes"] for row in overview["categories"] if row["category"] == "other")
+
     assert client.get(ROOT).json() == []
     with services.db.connect() as db:
         db.execute("INSERT INTO preferences VALUES('custom', '1.25')")
+    before_checkpoint = other_bytes()
     saved = client.post(ROOT)
     assert saved.status_code == 201
+    after_checkpoint = other_bytes()
+    assert after_checkpoint > before_checkpoint
     record = saved.json()
     assert client.get(ROOT).json() == [record]
     item = ROOT + "/" + record["id"]
@@ -39,6 +46,7 @@ def test_settings_restores_a_separate_library(client: TestClient, services: Serv
         db.execute("UPDATE preferences SET value_json='1.5' WHERE key='custom'")
     recovered = client.post(item + "/restore-copy")
     assert recovered.status_code == 201
+    assert other_bytes() > after_checkpoint
     restored = Path(recovered.json()["directory"]) / DATABASE
     with closing(sqlite3.connect(restored)) as db:
         assert db.execute("SELECT value_json FROM preferences WHERE key='custom'").fetchone() == ("1.25",)

@@ -285,8 +285,14 @@ describe('Exports page', () => {
   it('explains how to make an export when there are none', async () => {
     mockExports({ 'GET /api/exports': [] });
     renderWithApp(<ExportsPage />);
-    expect(await screen.findByRole('heading', { name: 'No exports yet' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to your library' })).toHaveAttribute('href', '/library'); // prettier-ignore
+    const firstExport = within(await screen.findByRole('region', { name: 'No exports yet' }));
+    expect(firstExport.getByText(/choose Export audio in the player/)).toBeVisible();
+    expect(firstExport.getByText('Read-along EPUB')).toBeVisible();
+    expect(firstExport.getByRole('link', { name: 'Go to your library' })).toHaveAttribute('href', '/library'); // prettier-ignore
+    expect(firstExport.getByRole('link', { name: 'Export guide' })).toHaveAttribute(
+      'href',
+      '/help/audiobook-exports',
+    );
   });
 
   it('explains when the list cannot be loaded', async () => {

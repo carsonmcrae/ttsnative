@@ -15,7 +15,6 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Path, Query, Request, Response
-from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import PlainTextResponse
 
 from ltts.container import ServicesDep
@@ -54,17 +53,23 @@ def remove_book_downloads(
     work_id: Annotated[str | None, Query(alias="workId", pattern=WORK_ID_PATTERN)] = None,
 ) -> IncludedBooksStatus:
     require_local_client(request, _BOOKS_LOCAL_ONLY)
-    return services.catalog.remove_downloads(work_id)
+    status = services.catalog.remove_downloads(work_id)
+    services.storage.invalidate()
+    return status
 
 
 @router.post("/{work_id}/open", status_code=201)
-async def open_work(
+def open_work(
     work_id: WorkId,
     services: ServicesDep,
     refresh_download: Annotated[bool, Query(alias="refreshDownload")] = False,
 ) -> DocumentDetail:
     """Add the book to the library (read through the ordinary document pipeline), or return it if it is there."""
-    return await run_in_threadpool(services.catalog.open, work_id, refresh_download=refresh_download)
+    try:
+        return services.catalog.open(work_id, refresh_download=refresh_download)
+    finally:
+        # Opening may save a source file or remove an invalid download even if it fails.
+        services.storage.invalidate()
 
 
 @router.get("/{work_id}/cover")

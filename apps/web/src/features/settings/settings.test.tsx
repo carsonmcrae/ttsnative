@@ -9,6 +9,7 @@
  */
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as lan from '@/features/lan/LanIndicator';
 import { DEFAULT_READING_TEXT, readReadingText } from '@/lib/readingText';
 import { preferences } from '@/test/render';
 import { api, failure, renderSettings, system } from '@/test/settings';
@@ -258,6 +259,43 @@ describe('Restore defaults', () => {
 });
 
 describe('System sections', () => {
+  it('keeps audio import and recovery on their own settings pages', async () => {
+    const { calls } = api({
+      'GET /api/media': [],
+      'GET /api/recovery': [],
+    });
+    const { user, router } = renderSettings('/settings#storage');
+    const nav = within(screen.getByRole('navigation', { name: 'Settings sections' }));
+    const storage = screen.getByRole('group', { name: 'Storage settings' });
+    expect(storage).toBeVisible();
+    expect(
+      calls.some((call) => call.path === '/api/media' || call.path.startsWith('/api/recovery')),
+    ).toBe(false);
+    await user.click(nav.getByRole('link', { name: 'Music & sound effects' }));
+    expect(router.state.location.hash).toBe('#music-effects');
+    expect(screen.getByRole('group', { name: 'Music & sound effects settings' })).toHaveFocus();
+    expect(storage).not.toBeVisible();
+    expect(calls.some((call) => call.path === '/api/media')).toBe(true);
+    await user.click(nav.getByRole('link', { name: 'Backup & recovery' }));
+    expect(router.state.location.hash).toBe('#backup-recovery');
+    expect(screen.getByRole('group', { name: 'Backup & recovery settings' })).toHaveFocus();
+    expect(await screen.findByText(/Create database checkpoint/)).toBeVisible();
+  });
+
+  it('explains that paired devices manage audio on the host', async () => {
+    const local = vi.spyOn(lan, 'onThisComputer').mockReturnValue(false);
+    try {
+      const { calls } = api();
+      renderSettings('/settings#music-effects');
+      expect(
+        await screen.findByText('Import and manage audio on the computer running TTSNative.'),
+      ).toBeVisible();
+      expect(calls.some((call) => call.path === '/api/media')).toBe(false);
+    } finally {
+      local.mockRestore();
+    }
+  });
+
   it('opens a deep-linked category, then tracks back and forward with focus', async () => {
     api();
     const { user, router } = renderSettings('/settings#storage');

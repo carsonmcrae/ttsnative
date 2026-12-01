@@ -1,7 +1,7 @@
 WEBVTT
 
 00:00:00.000 --> 00:00:03.100
-Open Backup & Recovery under Settings → Storage on the host computer.
+Open Settings → Backup & recovery on the host computer.
 
 00:00:03.100 --> 00:00:05.700
 Create a local database checkpoint. TTSNative tests a restored copy.

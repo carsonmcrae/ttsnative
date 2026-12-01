@@ -81,7 +81,7 @@ function Stream({ item, volume, playing, documentId }: Readonly<ChannelProps>) {
     <>
       {failed || !item.available ? (
         <StatusRegion className="text-sm text-danger">
-          Couldn’t play “{item.name}”. Check the managed copy in Storage settings.
+          Couldn’t play “{item.name}”. Check the managed copy in Music & sound effects on the host.
         </StatusRegion>
       ) : null}
     </>

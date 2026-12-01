@@ -5,6 +5,7 @@
  * Scope: Section and paragraph locations, dates, changed spans, and confirmation of bulk restores.
  * Does NOT belong: Replaying journal entries or rewriting imported files.
  */
+import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { describeError } from '@/api/client';
 import type { EditorState, EditOut, RestoreRequest, SectionOut } from '@/api/types';
@@ -101,17 +102,20 @@ function HistoryEntries({
   const active = editor.history.filter((edit) => edit.action === 'edit' && edit.active);
   return (
     <>
-      {editor.history.length === 0 ? <p className="text-sm text-muted">No edits yet.</p> : null}
+      {editor.history.length === 0 ? (
+        <p className="rounded-[var(--radius-md)] bg-surface-2 p-4 text-sm text-muted">
+          No edits yet.
+        </p>
+      ) : null}
       {active.length ? (
         <div className="flex flex-wrap gap-2">
           <Button
-            size="sm"
             disabled={busy || !active.some((edit) => edit.sectionIndex === sectionIndex)}
             onClick={() => setRestore('section')}
           >
             Restore this section
           </Button>
-          <Button size="sm" disabled={busy} onClick={() => setRestore('document')}>
+          <Button disabled={busy} onClick={() => setRestore('document')}>
             Restore original
           </Button>
         </div>
@@ -120,26 +124,39 @@ function HistoryEntries({
         const location = sections[edit.sectionIndex]?.title;
         const status = edit.active ? ' · Active' : ' · Reverted';
         return (
-          <details key={edit.version} className="rounded-[var(--radius-md)] border border-line p-3">
-            <summary className="cursor-pointer text-sm font-medium">
-              {ACTIONS[edit.action]} · Version {edit.version} · {location} · Paragraph{' '}
-              {edit.paragraphIndex + 1}
+          <details
+            key={edit.version}
+            className="group rounded-[var(--radius-md)] border border-line bg-surface"
+          >
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-[var(--radius-md)] p-3 text-sm font-medium hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
+              <span className="wrap-anywhere">
+                {ACTIONS[edit.action]} · Version {edit.version} · {location} · Paragraph{' '}
+                {edit.paragraphIndex + 1}
+              </span>
+              <ChevronDown
+                size={16}
+                className="shrink-0 text-muted group-open:rotate-180"
+                aria-hidden="true"
+              />
             </summary>
-            <p className="mt-1 mb-3 text-xs text-muted">
-              <time dateTime={edit.createdAt}>{new Date(edit.createdAt).toLocaleString()}</time>
-              {edit.action === 'edit' && status}
-            </p>
-            <ChangeText edit={edit} />
-            {edit.action === 'edit' ? (
-              <Button
-                size="sm"
-                className="mt-3"
-                disabled={busy}
-                onClick={() => onRestore({ expectedVersion: editor.version, editId: edit.version })}
-              >
-                {edit.active ? 'Undo edit' : 'Redo edit'}
-              </Button>
-            ) : null}
+            <div className="grid gap-3 border-t border-line p-3">
+              <p className="text-xs text-muted">
+                <time dateTime={edit.createdAt}>{new Date(edit.createdAt).toLocaleString()}</time>
+                {edit.action === 'edit' && status}
+              </p>
+              <ChangeText edit={edit} />
+              {edit.action === 'edit' ? (
+                <Button
+                  className="justify-self-start"
+                  disabled={busy}
+                  onClick={() =>
+                    onRestore({ expectedVersion: editor.version, editId: edit.version })
+                  }
+                >
+                  {edit.active ? 'Undo edit' : 'Redo edit'}
+                </Button>
+              ) : null}
+            </div>
           </details>
         );
       })}

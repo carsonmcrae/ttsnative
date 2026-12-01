@@ -9,11 +9,13 @@ import {
   AudioLines,
   BookOpen,
   Database,
+  FileArchive,
   Fingerprint,
   Info,
   LibraryBig,
   Mic,
   MonitorSmartphone,
+  Music2,
   Palette,
   PlayCircle,
   SlidersHorizontal,
@@ -33,7 +35,14 @@ import { LanSection } from './LanSection';
 import { AppearanceSection, PlaybackSection, useAppearancePreferences } from './PreferenceSections';
 import { RestoreDefaults } from './RestoreDefaults';
 import { SpeechApiSection } from './SpeechApiSection';
-import { AboutSection, EnginesSection, PrivacySection, StorageSection } from './SystemSections';
+import {
+  AboutSection,
+  BackupSection,
+  EnginesSection,
+  MusicEffectsSection,
+  PrivacySection,
+  StorageSection,
+} from './SystemSections';
 
 const groups = [
   {
@@ -61,7 +70,19 @@ const groups = [
         icon: LibraryBig,
         component: IncludedBooksSection,
       },
+      {
+        id: 'music-effects',
+        label: 'Music & sound effects',
+        icon: Music2,
+        component: MusicEffectsSection,
+      },
       { id: 'storage', label: 'Storage', icon: Database, component: StorageSection },
+      {
+        id: 'backup-recovery',
+        label: 'Backup & recovery',
+        icon: FileArchive,
+        component: BackupSection,
+      },
     ],
   },
   {

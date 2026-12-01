@@ -28,10 +28,11 @@ export function PassagePicker({
   disabled?: boolean;
 }>) {
   return (
-    <Field label={allowSection ? 'Comment location' : 'Paragraph'}>
+    <Field label={allowSection ? 'Comment location' : 'Paragraph'} className="max-w-md min-w-0">
       {({ id }) => (
         <Select
           id={id}
+          className="truncate"
           value={index}
           onChange={(event) => onChange(Number(event.target.value))}
           disabled={disabled}
@@ -136,7 +137,7 @@ function EditForm({
         />
         <Field
           label="Reading text"
-          hint="Use a blank line to split a paragraph. Clear the text to remove it. Your imported file is preserved."
+          hint="Use a blank line to split this paragraph, or clear the text to remove it. Your imported file is preserved."
         >
           {({ id, describedBy }) => (
             <Textarea
@@ -144,7 +145,7 @@ function EditForm({
               ref={field}
               value={text}
               aria-describedby={describedBy}
-              className="min-h-40"
+              className="min-h-40 resize-y font-serif text-base leading-relaxed"
               rows={8}
               maxLength={2_000_000}
               disabled={busy}

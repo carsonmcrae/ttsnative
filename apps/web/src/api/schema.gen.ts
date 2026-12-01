@@ -2161,6 +2161,23 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/recovery/archives/{archive_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Remove Archive */
+    delete: operations['remove_archive_api_recovery_archives__archive_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/recovery/archives/{archive_id}/download': {
     parameters: {
       query?: never;
@@ -2365,6 +2382,23 @@ export type paths = {
     };
     /** Storage Items */
     get: operations['storage_items_api_system_storage__category__items_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/system/storage/audio-imports': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Audio Imports */
+    get: operations['audio_imports_api_system_storage_audio_imports_get'];
     put?: never;
     post?: never;
     delete?: never;
@@ -3167,6 +3201,22 @@ export type components = {
       /** Sectionindex */
       sectionIndex: number | null;
     };
+    /** AudioImportEvent */
+    AudioImportEvent: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      action: 'imported' | 'replaced';
+      kind: components['schemas']['MediaKind'];
+      /**
+       * Occurredat
+       * Format: date-time
+       */
+      occurredAt: string;
+      /** Sizebytes */
+      sizeBytes: number;
+    };
     /** BlendIn */
     BlendIn: {
       /** Name */
@@ -3326,6 +3376,7 @@ export type components = {
       | 'voices'
       | 'books'
       | 'media'
+      | 'backups'
       | 'other';
     /** CategoryOut */
     CategoryOut: {
@@ -10635,6 +10686,35 @@ export interface operations {
       };
     };
   };
+  remove_archive_api_recovery_archives__archive_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        archive_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   download_archive_api_recovery_archives__archive_id__download_get: {
     parameters: {
       query?: never;
@@ -10958,6 +11038,7 @@ export interface operations {
           | 'voices'
           | 'books'
           | 'media'
+          | 'backups'
           | 'other';
       };
       cookie?: never;
@@ -10980,6 +11061,26 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  audio_imports_api_system_storage_audio_imports_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AudioImportEvent'][];
         };
       };
     };

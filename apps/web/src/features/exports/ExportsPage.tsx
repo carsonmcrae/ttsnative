@@ -6,7 +6,7 @@
  *   of what each job has saved and which actions are available.
  * Does NOT belong: Starting an export or changing a job's state (the dialog and ExportStatus).
  */
-import { BookHeadphones, ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { BookHeadphones, ChevronLeft, ChevronRight, CircleHelp, Search } from 'lucide-react';
 import { Link } from 'react-router';
 import { describeError } from '@/api/client';
 import { useExportQueue, useExports } from '@/api/exportQueries';
@@ -153,18 +153,42 @@ function ExportEmpty({ matching }: Readonly<{ matching: boolean }>) {
     );
   }
   return (
-    <EmptyState
-      icon={<BookHeadphones size={26} />}
-      title="No exports yet"
-      actions={
-        <Link to="/library" className={buttonClasses('primary')}>
+    <section
+      aria-labelledby="empty-exports-heading"
+      className="grid gap-5 rounded-[var(--radius-lg)] border border-line bg-surface p-4 shadow-soft sm:p-6"
+    >
+      <div className="flex items-start gap-3">
+        <span className="grid size-11 shrink-0 place-items-center rounded-[var(--radius-md)] bg-accent-soft text-accent-text">
+          <BookHeadphones size={22} aria-hidden="true" />
+        </span>
+        <div>
+          <h2 id="empty-exports-heading" className="text-lg font-semibold tracking-tight">
+            No exports yet
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            Open a document from your library and choose Export audio in the player. Your exports
+            will appear here.
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Link to="/library" className={buttonClasses('primary', 'md', TOUCH)}>
           Go to your library
         </Link>
-      }
-    >
-      Open a document and choose Export audio in the player to make an MP3, an M4B audiobook or a
-      read-along EPUB.
-    </EmptyState>
+        <Link to="/help/audiobook-exports" className={buttonClasses('secondary', 'md', TOUCH)}>
+          <CircleHelp size={16} aria-hidden="true" />
+          Export guide
+        </Link>
+      </div>
+      <dl className="grid gap-2 rounded-[var(--radius-md)] bg-surface-2 p-3 sm:grid-cols-2 sm:gap-x-5 sm:gap-y-3">
+        {Object.values(FORMATS).map(({ name, hint }) => (
+          <div key={name}>
+            <dt className="text-sm font-medium">{name}</dt>
+            <dd className="text-[13px] leading-snug text-muted">{hint}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -208,7 +232,7 @@ export default function ExportsPage() {
         </Field>
       ) : null}
       {empty ? <ExportEmpty matching={Boolean(history.query)} /> : null}
-      <div className="flex min-h-32 flex-col gap-8" aria-busy={loading}>
+      <div className="flex min-h-32 flex-col gap-8 empty:hidden" aria-busy={loading}>
         {loading ? <Skeleton className="h-32" /> : null}
         <Group
           id="stopped"

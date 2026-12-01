@@ -41,6 +41,7 @@ type Category = Literal[
     "voices",
     "books",
     "media",
+    "backups",
     "other",
 ]
 CATEGORIES: tuple[Category, ...] = (
@@ -55,6 +56,7 @@ CATEGORIES: tuple[Category, ...] = (
     "voices",
     "books",
     "media",
+    "backups",
     "other",
 )
 
@@ -121,6 +123,8 @@ def _category(parts: tuple[str, ...]) -> Category:
         return "recordings" if recording else "voices"
     if parts[0] == "included-books" and parts[-1].endswith(".epub"):
         return "books"
+    if parts[:2] == ("recovery", "portable") and len(parts) == 3 and re.fullmatch(r"[a-f0-9]{32}\.zip", parts[2]):
+        return "backups"
     return "media" if parts[:2] == ("media", "imports") else "other"
 
 

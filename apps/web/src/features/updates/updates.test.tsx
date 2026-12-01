@@ -301,11 +301,11 @@ describe('in a browser', () => {
     expect(within(dialog).getByText('No newer entries')).toBeInTheDocument();
     // Step back to the oldest release and forward again.
     await user.click(within(dialog).getByRole('button', { name: 'Older: 1.0.0' }));
-    expect(within(dialog).getByRole('heading', { name: 'Local TTS 1.0.0' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: 'Local TTS 1.0.0' })).toHaveFocus();
     expect(within(dialog).getByText('No older releases')).toBeInTheDocument();
     expect(within(dialog).getAllByText('Installed')).toHaveLength(1);
     await user.click(within(dialog).getByRole('button', { name: 'Newer: 2.0.0' }));
-    expect(within(dialog).getByRole('heading', { name: 'Local TTS 2.0.0' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: 'Local TTS 2.0.0' })).toHaveFocus();
     expect(within(dialog).getAllByText('Installed')).toHaveLength(2);
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -408,8 +408,9 @@ describe('release history with an available update', () => {
       'true',
     );
     await user.click(within(dialog).getByRole('button', { name: 'Newer: 2.0.0' }));
-    await user.click(within(versions).getByRole('button', { name: '2.1.0 Available update' }));
-    expect(within(dialog).getByRole('article', { name: 'TTSNative 2.1.0' })).toBeInTheDocument();
+    within(versions).getByRole('button', { name: '2.1.0 Available update' }).focus();
+    await user.keyboard('{Enter}');
+    expect(within(dialog).getByRole('heading', { name: 'TTSNative 2.1.0' })).toHaveFocus();
   });
 
   it('does not list an update twice when its notes are already built in', async () => {

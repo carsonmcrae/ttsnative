@@ -5,12 +5,12 @@
  * Scope: On-computer Settings actions and disclosure of the files a checkpoint protects.
  * Does NOT belong: Changing the active library or copying external voice and export files.
  */
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { DatabaseBackup } from 'lucide-react';
 import { api, describeError } from '@/api/client';
 import type { components } from '@/api/schema.gen';
 import { Button } from '@/components/ui/Button';
-import { Banner } from '@/components/ui/Feedback';
+import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { formatBytes } from '@/lib/format';
 import { PortableBackups } from './PortableBackups';
@@ -34,74 +34,84 @@ async function perform(action: Action) {
 }
 
 function Checkpoints() {
+  const cache = useQueryClient();
   const list = useQuery({ queryKey: ['recovery'], queryFn: () => api<Checkpoint[]>(base) });
-  const action = useMutation({ mutationFn: perform, onSuccess: () => list.refetch() });
+  const action = useMutation({
+    mutationFn: perform,
+    onSuccess: () =>
+      Promise.all([list.refetch(), cache.invalidateQueries({ queryKey: ['storage'] })]),
+  });
   const error = action.error ?? list.error;
   return (
-    <div className="mt-3 grid gap-3">
-      <p>
-        Database checkpoints include reading text, notes, casts, library organization and server
-        settings. They are kept in the recovery folder on this computer. They contain private
-        information.
-      </p>
-      <p>
-        Keep separate copies of your recordings, covers, finished audiobooks and unfinished exports.
-        Checkpoints also exclude downloaded models, cached audio and each device’s settings.
-      </p>
-      <Button disabled={action.isPending} onClick={() => action.mutate({ kind: 'create' })}>
+    <section
+      aria-labelledby="checkpoint-heading"
+      className="grid min-w-0 gap-3 border-t border-line pt-5"
+    >
+      <div>
+        <h3 id="checkpoint-heading" className="font-semibold">
+          Database checkpoints
+        </h3>
+        <p className="mt-1 max-w-prose text-muted">
+          Save a local copy of your reading text, notes, casts, library organization and server
+          settings. To back up recordings, covers and other media, use a portable backup.
+        </p>
+      </div>
+      <Button
+        className="justify-self-start"
+        icon={<DatabaseBackup size={16} aria-hidden="true" />}
+        disabled={action.isPending}
+        onClick={() => action.mutate({ kind: 'create' })}
+      >
         Create database checkpoint
       </Button>
-      {error && <Banner tone="error">{describeError(error)}</Banner>}
-      <output>{action.isPending ? 'Working…' : action.data}</output>
-      {list.data?.length === 0 && <p>No database checkpoints yet.</p>}
-      {list.data?.map(({ id, manifest, compatible }) => (
-        <div key={id} className="flex flex-wrap items-center gap-2 border-t border-line py-2">
-          <p className="grow">
-            {manifest
-              ? `${new Date(manifest.createdAt).toLocaleString()} · ${formatBytes(manifest.size)} · Schema ${manifest.sourceSchema}`
-              : 'Damaged checkpoint manifest'}
-            {manifest && !compatible && ' · Requires a newer app'}
-          </p>
-          <Button
-            disabled={!compatible || action.isPending}
-            onClick={() => action.mutate({ kind: 'verify', id })}
-          >
-            Verify
-          </Button>
-          <Button
-            disabled={!compatible || action.isPending}
-            onClick={() => action.mutate({ kind: 'restore-copy', id })}
-          >
-            Restore to a new folder
-          </Button>
-        </div>
-      ))}
-      <p>
+      {error ? <Banner tone="error">{describeError(error)}</Banner> : null}
+      <StatusRegion className="wrap-anywhere text-muted empty:sr-only">
+        {action.isPending ? 'Working…' : action.data}
+      </StatusRegion>
+      {list.data?.length === 0 ? <p className="text-muted">No database checkpoints yet.</p> : null}
+      <ul className="divide-y divide-line rounded-[var(--radius-md)] border border-line empty:hidden">
+        {list.data?.map(({ id, manifest, compatible }) => (
+          <li key={id} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3">
+            <p className="min-w-32 grow text-muted">
+              {manifest
+                ? `${new Date(manifest.createdAt).toLocaleString()} · ${formatBytes(manifest.size)} · Schema ${manifest.sourceSchema}`
+                : 'Damaged checkpoint manifest'}
+              {manifest && !compatible && ' · Requires a newer app'}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                disabled={!compatible || action.isPending}
+                onClick={() => action.mutate({ kind: 'verify', id })}
+              >
+                Verify
+              </Button>
+              <Button
+                size="sm"
+                disabled={!compatible || action.isPending}
+                onClick={() => action.mutate({ kind: 'restore-copy', id })}
+              >
+                Restore to a new folder
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="max-w-prose text-muted">
         Restoring creates a separate database copy. Keep the current library and its media together
         when recovering.
       </p>
-    </div>
+    </section>
   );
 }
 
 export function BackupRecovery() {
-  const [open, setOpen] = useState(false);
+  if (!onThisComputer())
+    return <p className="text-sm text-muted">Manage backups on the computer running TTSNative.</p>;
   return (
-    <div className="border-t border-line pt-3 text-sm">
-      <h3>
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-          Backup &amp; Recovery
-        </button>
-      </h3>
-      {open &&
-        (onThisComputer() ? (
-          <>
-            <Checkpoints />
-            <PortableBackups />
-          </>
-        ) : (
-          <p>Manage backups on the computer running TTSNative.</p>
-        ))}
+    <div className="grid min-w-0 gap-5 text-sm">
+      <PortableBackups />
+      <Checkpoints />
     </div>
   );
 }

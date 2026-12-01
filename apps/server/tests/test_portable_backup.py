@@ -10,15 +10,20 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from io import BytesIO
 from pathlib import Path
+from threading import Event
 from zipfile import ZipFile
 
+import anyio
 import pytest
 from fastapi.testclient import TestClient
 
+from ltts import recovery_portable_router
 from ltts.container import Services
+from ltts.lan.policy import refused_remotely
 from ltts.recovery_portable import DATABASE, MANIFEST
 
 ROUTE = "/api/recovery/archives"
@@ -126,6 +131,107 @@ def test_bad_archive_id_and_remote_peers(client: TestClient, services: Services)
         headers={"X-LTTS-Client": "web", "Authorization": "Bearer synthetic-integration-test-token"},
     ) as remote:
         assert remote.get(ROUTE).status_code == 403
+
+
+def test_removes_only_the_selected_local_archive(
+    client: TestClient, services: Services, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    created = client.post(ROUTE, json={"scope": "essential"}).json()
+    kept = client.post(ROUTE, json={"scope": "complete"}).json()
+    copies = services.db.path.parent / "recovery" / "portable"
+    unrelated = copies / "notes.txt"
+    unrelated.write_text("Keep this note.", encoding="utf-8")
+    nested = copies / "nested"
+    nested.mkdir()
+    (nested / ("a" * 32 + ".zip")).write_bytes(b"not a managed backup")
+    storage = "/api/system/storage/backups/items"
+    assert client.get(storage).json()["total"] == 2
+    item = ROUTE + "/" + created["id"]
+    assert refused_remotely("DELETE", item)
+
+    def locked(_path: Path, *, missing_ok: bool) -> None:
+        assert missing_ok
+        raise PermissionError
+
+    with monkeypatch.context() as blocked:
+        blocked.setattr(Path, "unlink", locked)
+        response = client.delete(item)
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "backup_remove_failed"
+    assert client.delete(item).status_code == 204
+    assert client.delete(item).status_code == 404
+    assert client.get(ROUTE).json() == [kept]
+    remaining = client.get(storage).json()
+    assert remaining["total"] == 1 and remaining["items"][0]["bytes"] == kept["size"]
+    assert unrelated.read_text(encoding="utf-8") == "Keep this note."
+    assert services.db.path.is_file()
+
+
+def test_archive_deletion_waits_for_its_range_transfer_only(
+    client: TestClient, services: Services, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    created = client.post(ROUTE, json={"scope": "essential"}).json()
+    unrelated = client.post(ROUTE, json={"scope": "essential"}).json()
+    item = ROUTE + "/" + created["id"]
+    path = services.db.path.parent / "recovery" / "portable" / (created["id"] + ".zip")
+    expected = path.read_bytes()[7:16]
+    started = Event()
+    resume = Event()
+    stream_range = recovery_portable_router.ArchiveResponse._handle_single_range
+
+    async def pause_transfer(response, *args):
+        started.set()
+        assert await anyio.to_thread.run_sync(resume.wait, 5)
+        await stream_range(response, *args)
+
+    monkeypatch.setattr(recovery_portable_router.ArchiveResponse, "_handle_single_range", pause_transfer)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(client.get, item + "/download", headers={"Range": "bytes=7-15"})
+        try:
+            assert started.wait(5)
+            blocked = client.delete(item)
+            assert blocked.status_code == 409 and blocked.json()["error"]["code"] == "backup_in_use"
+            assert client.post(item + "/verify").json() == created
+            assert client.delete(ROUTE + "/" + unrelated["id"]).status_code == 204
+        finally:
+            resume.set()
+        download = pending.result(timeout=5)
+    assert download.status_code == 206 and download.content == expected
+    assert download.headers["content-range"] == f"bytes 7-15/{created['size']}"
+    with recovery_portable_router._archive_use(path, remove=True):
+        busy = client.get(item + "/download")
+        assert busy.status_code == 409 and busy.json()["error"]["code"] == "backup_in_use"
+    assert client.delete(item).status_code == 204
+
+
+def test_archive_removed_during_listing_is_skipped(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert client.post(ROUTE, json={"scope": "essential"}).status_code == 201
+    read = recovery_portable_router.archive_manifest
+
+    def remove_after_read(path: Path):
+        manifest = read(path)
+        path.unlink()
+        return manifest
+
+    monkeypatch.setattr(recovery_portable_router, "archive_manifest", remove_after_read)
+    assert client.get(ROUTE).json() == []
+
+
+@pytest.mark.parametrize(("method", "resource"), [("GET", "/download"), ("POST", "/verify")])
+def test_archive_removed_after_lookup_reports_missing(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, method: str, resource: str
+) -> None:
+    created = client.post(ROUTE, json={"scope": "essential"}).json()
+    lookup = recovery_portable_router._item
+
+    def remove_after_lookup(services: Services, archive_id: str) -> Path:
+        path = lookup(services, archive_id)
+        path.unlink()
+        return path
+
+    monkeypatch.setattr(recovery_portable_router, "_item", remove_after_lookup)
+    response = client.request(method, ROUTE + "/" + created["id"] + resource)
+    assert response.status_code == 404 and response.json()["error"]["code"] == "backup_missing"
 
 
 def test_offline_commands_respect_a_new_user_selected_destination(

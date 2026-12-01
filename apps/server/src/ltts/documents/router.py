@@ -182,4 +182,5 @@ def save_progress(document_id: DocumentId, body: ProgressUpdate, services: Servi
 def delete_document(document_id: DocumentId, services: ServicesDep) -> Response:
     services.document_repo.delete(document_id)
     services.details.remove_cover(document_id)
+    services.storage.invalidate()
     return Response(status_code=204)

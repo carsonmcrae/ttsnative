@@ -34,14 +34,13 @@ function downloadFile(blob: Blob, title: string, extension: string) {
 function ExportDetails({ format, hasSource }: Readonly<{ format: Format; hasSource: boolean }>) {
   const source = format === 'source';
   return (
-    <div className="flex flex-col gap-2 text-sm text-muted">
+    <div className="flex flex-col gap-2 rounded-[var(--radius-md)] bg-surface-2 p-3 text-sm text-muted">
       {source ? (
         <p>This downloads the preserved file in its imported format.</p>
       ) : (
         <p>
-          Exports use the document’s reading text and available formatting. Page layout, images,
-          links, or scanned elements may differ from the imported file. Print preview shows how that
-          text reflows.
+          Exports use the reading text and available formatting. Layout, images, links and scanned
+          content may differ from the imported file.
         </p>
       )}
       {format === 'docx' ? (
@@ -175,55 +174,59 @@ function ExportForm({
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          <Field label="Format">
-            {({ id }) => (
-              <Select
-                id={id}
-                disabled={request.isPending}
-                value={format}
-                onChange={(event) => {
-                  setFormat(event.target.value as Format);
-                  setIncludeComments(false);
-                  setDownloaded(false);
-                  request.reset();
-                }}
-              >
-                <option value="docx">Word (.docx)</option>
-                <option value="pdf">PDF through print</option>
-                <option value="txt">Plain text (.txt)</option>
-                <option value="md">Markdown (.md)</option>
-                <option value="html">Printable HTML (.html)</option>
-                <option value="source" disabled={!editor.hasSource}>
-                  Original imported file
-                </option>
-              </Select>
-            )}
-          </Field>
-          {!source && (
-            <Field label="Version">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Format" className="min-w-0">
               {({ id }) => (
                 <Select
                   id={id}
+                  className="truncate"
                   disabled={request.isPending}
-                  value={version}
+                  value={format}
                   onChange={(event) => {
-                    setVersion(event.target.value);
+                    setFormat(event.target.value as Format);
                     setIncludeComments(false);
                     setDownloaded(false);
                     request.reset();
                   }}
                 >
-                  <option value="">Current reading text</option>
-                  <option value="0">Original reading text</option>
-                  {editor.history.map((item) => (
-                    <option key={item.version} value={item.version}>
-                      Version {item.version} · {new Date(item.createdAt).toLocaleString()}
-                    </option>
-                  ))}
+                  <option value="docx">Word (.docx)</option>
+                  <option value="pdf">PDF through print</option>
+                  <option value="txt">Plain text (.txt)</option>
+                  <option value="md">Markdown (.md)</option>
+                  <option value="html">Printable HTML (.html)</option>
+                  <option value="source" disabled={!editor.hasSource}>
+                    Original imported file
+                  </option>
                 </Select>
               )}
             </Field>
-          )}
+            {!source && (
+              <Field label="Version" className="min-w-0">
+                {({ id }) => (
+                  <Select
+                    id={id}
+                    className="truncate"
+                    disabled={request.isPending}
+                    value={version}
+                    onChange={(event) => {
+                      setVersion(event.target.value);
+                      setIncludeComments(false);
+                      setDownloaded(false);
+                      request.reset();
+                    }}
+                  >
+                    <option value="">Current reading text</option>
+                    <option value="0">Original reading text</option>
+                    {editor.history.map((item) => (
+                      <option key={item.version} value={item.version}>
+                        Version {item.version} · {new Date(item.createdAt).toLocaleString()}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            )}
+          </div>
           {wordComments && (
             <Checkbox
               checked={includeComments}

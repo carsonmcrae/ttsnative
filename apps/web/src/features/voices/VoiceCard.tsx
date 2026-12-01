@@ -8,10 +8,12 @@
  *   and "use for reading" (sets the default voice).
  * Does NOT belong: Filtering or the preview audio itself (useVoicePreview).
  */
-import { Check, Loader2, Play, Square, Star } from 'lucide-react';
+import { ArrowRight, Check, Loader2, Play, Square, Star } from 'lucide-react';
+import { Link } from 'react-router';
 import type { VoiceInfo } from '@/api/types';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Feedback';
+import { onThisComputer } from '@/features/lan/LanIndicator';
 import { cn } from '@/lib/cn';
 import { voiceEngineLabel, voiceGrade, voiceSource } from './voiceCatalog';
 import { CREDITS_ID, showCredits } from './VoiceCredits';
@@ -101,6 +103,22 @@ function VoiceCredit({ voice }: Readonly<{ voice: VoiceInfo }>) {
   );
 }
 
+function EngineSetupBadge({ engineId }: Readonly<{ engineId: string }>) {
+  if (!onThisComputer()) return <Badge tone="warning">Install on host computer</Badge>;
+  return (
+    <Link
+      to={'/settings?engine=' + encodeURIComponent(engineId) + '#engines'}
+      aria-label={'Engine not installed. Open ' + voiceEngineLabel(engineId) + ' setup'}
+      className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2"
+    >
+      <Badge tone="warning" className="border-warning/30 hover:border-warning">
+        Engine not installed
+        <ArrowRight size={12} aria-hidden="true" />
+      </Badge>
+    </Link>
+  );
+}
+
 export function VoiceCard({
   voice,
   isDefault,
@@ -158,7 +176,7 @@ export function VoiceCard({
           {SOURCE_LABELS[source]}
         </Badge>
         {grade ? null : <Badge>Ungraded</Badge>}
-        {voice.available ? null : <Badge tone="warning">Engine not installed</Badge>}
+        {voice.available ? null : <EngineSetupBadge engineId={voice.engineId} />}
       </div>
       {voice.description ? (
         <p className="text-[13px] leading-snug text-muted">{voice.description}</p>

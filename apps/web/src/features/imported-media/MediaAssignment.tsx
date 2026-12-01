@@ -10,7 +10,8 @@ import { useState } from 'react';
 import { api, describeError } from '@/api/client';
 import { useDocument, useDocuments } from '@/api/queries';
 import { Button } from '@/components/ui/Button';
-import { Select } from '@/components/ui/Field';
+import { Banner } from '@/components/ui/Feedback';
+import { Field, Select } from '@/components/ui/Field';
 import {
   arrangementKey,
   arrangementUrl,
@@ -47,46 +48,56 @@ export function MediaAssignment({
   });
   const error = [docs.error, doc.error, assignmentError, save.error].find(Boolean);
   return (
-    <fieldset className="grid gap-2 border-t border-line pt-3" disabled={save.isPending}>
-      <legend className="font-medium">Playback assignment</legend>
-      <label>
-        Document
-        <Select
-          value={id}
-          onChange={(event) => {
-            setId(event.target.value);
-            setSection('');
-            save.reset();
-          }}
-        >
-          <option value="">Choose a document</option>
-          {docs.data?.map((row) => (
-            <option key={row.id} value={row.id}>
-              {row.title}
-            </option>
-          ))}
-        </Select>
-      </label>
-      {id ? (
-        <>
-          <label>
-            Apply to
+    <fieldset className="min-w-0 border-t border-line" disabled={save.isPending}>
+      <legend className="pr-2 font-semibold">Playback assignment</legend>
+      <div className="grid max-w-2xl gap-3 pt-2 sm:grid-cols-2">
+        <Field label="Document" className="min-w-0">
+          {({ id: inputId }) => (
             <Select
-              value={section}
+              id={inputId}
+              className="truncate"
+              value={id}
               onChange={(event) => {
-                setSection(event.target.value);
+                setId(event.target.value);
+                setSection('');
                 save.reset();
               }}
             >
-              <option value="">Entire document</option>
-              {doc.data?.sections.map((row) => (
-                <option key={row.index} value={row.index}>
+              <option value="">Choose a document</option>
+              {docs.data?.map((row) => (
+                <option key={row.id} value={row.id}>
                   {row.title}
                 </option>
               ))}
             </Select>
-          </label>
-          <p className="text-muted">
+          )}
+        </Field>
+        {id ? (
+          <Field label="Apply to" className="min-w-0">
+            {({ id: inputId }) => (
+              <Select
+                id={inputId}
+                className="truncate"
+                value={section}
+                onChange={(event) => {
+                  setSection(event.target.value);
+                  save.reset();
+                }}
+              >
+                <option value="">Entire document</option>
+                {doc.data?.sections.map((row) => (
+                  <option key={row.index} value={row.index}>
+                    {row.title}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        ) : null}
+      </div>
+      {id ? (
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="min-w-0 wrap-anywhere text-muted">
             {current ? `Assigned here: ${current.media.name}` : 'No assignment at this scope.'}
           </p>
           <div className="flex flex-wrap gap-2">
@@ -102,12 +113,18 @@ export function MediaAssignment({
               {current && current.media.id !== item.id ? 'Replace assignment' : 'Assign here'}
             </Button>
             {current?.media.id === item.id ? (
-              <Button onClick={() => save.mutate(null)}>Clear assignment</Button>
+              <Button variant="ghost" onClick={() => save.mutate(null)}>
+                Clear assignment
+              </Button>
             ) : null}
           </div>
-        </>
+        </div>
       ) : null}
-      {error ? <p role="alert">{describeError(error)}</p> : null}
+      {error ? (
+        <Banner className="mt-3" tone="error">
+          {describeError(error)}
+        </Banner>
+      ) : null}
     </fieldset>
   );
 }

@@ -6,6 +6,7 @@
  * Does NOT belong: Narration synthesis quality or real-device listening.
  */
 import { expect, test } from '@playwright/test';
+import { open } from 'node:fs/promises';
 import { pasteText, play } from './helpers';
 
 function tone(seconds: number, hz: number): Buffer {
@@ -45,8 +46,14 @@ test('an imported WAV previews, follows the mixer and can be removed without a d
   await pasteText(page, 'A synthetic fixture for the imported soundtrack.', 'Media playback check');
   const reader = page.url();
   const doc = reader.split('/').at(-1)!;
-  await page.goto(`/settings?document=${doc}#storage`);
-  await page.getByLabel('Import WAV file').setInputFiles({
+  await page.goto(`/settings?document=${doc}#music-effects`);
+  const picker = page.getByLabel('Import WAV file');
+  await picker.focus();
+  const chooser = page.waitForEvent('filechooser');
+  await picker.press('Space');
+  await (
+    await chooser
+  ).setFiles({
     name: 'Offline test melody.wav',
     mimeType: 'audio/wav',
     buffer: tone(2, 220),
@@ -98,11 +105,50 @@ test('an imported WAV previews, follows the mixer and can be removed without a d
   await page.keyboard.press('Escape');
   await player.getByRole('button', { name: 'Pause', exact: true }).click();
   await expect.poll(async () => (await measurement()).paused).toBe(true);
-  await page.goto(`/settings?media=${id}#storage`);
-  await page.getByRole('button', { name: 'Remove imported item' }).click();
-  await page.getByRole('button', { name: 'Remove item', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Remove imported item' })).toHaveCount(0);
+  await page.goto('/settings#storage');
+  await page.getByRole('button', { name: /^Imported music and sound effects/ }).click();
+  const activity = page.getByRole('region', { name: 'Audio import log' });
+  await expect(activity.getByText('Music imported', { exact: true }).first()).toBeVisible();
+  const remove = page.getByRole('button', { name: 'Remove Offline test melody' });
+  await remove.click();
+  const confirm = page.getByRole('dialog', { name: 'Remove this audio import?' });
+  await confirm.getByRole('button', { name: 'Remove audio', exact: true }).click();
+  await expect(remove).toHaveCount(0);
+  await expect(activity.getByText('Music imported', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open Music & sound effects' })).toHaveAttribute(
+    'href',
+    '/settings#music-effects',
+  );
   await expect
     .poll(async () => (await page.request.get(`/api/documents/${doc}/media`)).json())
     .toEqual([]);
+});
+
+test('imports and previews a WAV above the old size and duration limits', async ({
+  page,
+}, testInfo) => {
+  const size = 26 * 1024 * 1024 + 44;
+  const path = testInfo.outputPath('Long ambient recording.wav');
+  const fixture = await open(path, 'wx');
+  try {
+    const firstSeconds = tone(2, 220);
+    firstSeconds.writeUInt32LE(size - 8, 4);
+    firstSeconds.writeUInt32LE(size - 44, 40);
+    await fixture.writeFile(firstSeconds);
+    await fixture.truncate(size);
+  } finally {
+    await fixture.close();
+  }
+  await page.goto('/settings#music-effects');
+  await page.getByLabel('Import WAV file').setInputFiles(path);
+  const preview = page.getByLabel('Preview Long ambient recording');
+  await expect(preview).toBeVisible();
+  const duration = await preview.evaluate(async (node) => {
+    const audio = node as HTMLAudioElement;
+    await audio.play();
+    const seconds = audio.duration;
+    audio.pause();
+    return seconds;
+  });
+  expect(duration).toBeCloseTo((size - 44) / 16_000);
 });

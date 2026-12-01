@@ -135,7 +135,7 @@ describe('Background music in the audio mixer', () => {
     expect(router.state.location).toMatchObject({
       pathname: '/settings',
       search: `?document=${doc.id}`,
-      hash: '#storage',
+      hash: '#music-effects',
     });
     expect(screen.queryByRole('dialog', { name: 'Audio mixer' })).toBeNull();
   });

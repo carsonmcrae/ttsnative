@@ -40,6 +40,11 @@ export const GUIDE_TARGETS = {
   },
   phones: { route: '/settings#lan', selector: 'fieldset', label: 'Phones & tablets settings' },
   storage: { route: '/settings#storage', selector: 'fieldset', label: 'Storage settings' },
+  backup: {
+    route: '/settings#backup-recovery',
+    selector: 'fieldset',
+    label: 'Backup & recovery settings',
+  },
   about: { route: '/settings#about', selector: 'fieldset', label: 'About settings' },
 } as const satisfies Record<string, GuideTarget>;
 

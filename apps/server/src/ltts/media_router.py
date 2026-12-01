@@ -7,6 +7,7 @@ Does NOT belong: Document assignment rules and WAV validation.
 """
 
 import os
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated, BinaryIO
@@ -17,9 +18,9 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from starlette.types import Receive, Scope, Send
 
-from ltts.common import ensure_free_space, new_id, save_request_body
+from ltts.common import MAX_RIFF_WAVE_BYTES, ensure_free_space, new_id, save_request_body
 from ltts.container import ServicesDep
-from ltts.errors import AppError
+from ltts.errors import AppError, PayloadTooLargeError
 from ltts.media_store import (
     AssignmentIn,
     AssignmentOut,
@@ -30,7 +31,7 @@ from ltts.media_store import (
     checked_text,
     managed_dir,
 )
-from ltts.media_wav import MAX_MEDIA_BYTES, MediaKind, canonicalize
+from ltts.media_wav import MediaKind, canonicalize
 from ltts.storage_router import require_host
 
 router = APIRouter(prefix="/api", tags=["imported-media"])
@@ -85,15 +86,26 @@ def list_media(store: Store) -> list[MediaOut]:
 async def _upload(
     request: Request, services: ServicesDep, store: Store, kind: MediaKind, name: str, existing: str | None = None
 ) -> MediaOut:
-    limit = min(MAX_MEDIA_BYTES, services.settings.max_upload_bytes)
+    declared = request.headers.get("content-length", "")
+    if not re.fullmatch(r"[0-9]{1,19}", declared):
+        raise AppError("Choose a WAV file with a known size.", code="audio_length_required")
+    size = int(declared)
+    if size > MAX_RIFF_WAVE_BYTES:
+        raise PayloadTooLargeError(
+            "This file exceeds the size limit for a standard WAV (4 GiB).", details={"limitBytes": MAX_RIFF_WAVE_BYTES}
+        )
     scratch = managed_dir(services.settings, "tmp")
     source = scratch / (new_id() + ".upload")
     output = scratch / (new_id() + ".tmp")
-    await run_in_threadpool(ensure_free_space, store.root, 2 * limit, services.settings.min_free_disk_mb)
-    await save_request_body(request, source, limit)
+    reserve = services.settings.min_free_disk_mb
+    await run_in_threadpool(ensure_free_space, scratch, 2 * size, reserve)
+    received, _ = await save_request_body(request, source, size)
     try:
-        info = await run_in_threadpool(canonicalize, source, output, kind)
-        return await run_in_threadpool(store.put_audio, output, info, kind, name, existing)
+        await run_in_threadpool(ensure_free_space, scratch, received, reserve)
+        info = await run_in_threadpool(canonicalize, source, output)
+        item = await run_in_threadpool(store.put_audio, output, info, kind, name, existing)
+        await run_in_threadpool(services.storage.invalidate)
+        return item
     finally:
         source.unlink(missing_ok=True)
         output.unlink(missing_ok=True)
@@ -126,8 +138,9 @@ def edit_media(media_id: MediaId, body: MediaOptions, store: Store) -> MediaOut:
 
 
 @router.delete("/media/{media_id}", dependencies=HOST, status_code=204)
-def remove_media(media_id: MediaId, store: Store) -> Response:
+def remove_media(media_id: MediaId, store: Store, services: ServicesDep) -> Response:
     store.remove(media_id)
+    services.storage.invalidate()
     return Response(status_code=204)
 
 

@@ -11,8 +11,9 @@ import { useSearchParams } from 'react-router';
 import { api, describeError } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Dialog';
-import { StatusRegion } from '@/components/ui/Feedback';
-import { Input, Select } from '@/components/ui/Field';
+import { Banner, StatusRegion } from '@/components/ui/Feedback';
+import { Checkbox, Field, Input, Select } from '@/components/ui/Field';
+import { FilePicker } from '@/components/ui/FilePicker';
 import { formatBytes, formatClock } from '@/lib/format';
 import { MediaAssignment } from './MediaAssignment';
 import {
@@ -57,29 +58,32 @@ function MediaEditor({ item, documentId }: Readonly<{ item: ImportedMedia; docum
     onSuccess: refresh,
   });
   return (
-    <div className="grid gap-4 rounded-lg border border-line p-4">
-      <p className="text-muted">
-        {formatClock(item.durationSeconds)} · {formatBytes(item.sizeBytes)} ·{' '}
-        {item.kind === 'music' ? 'Background music' : 'Sound effect'}
-      </p>
+    <div className="grid min-w-0 gap-4 rounded-[var(--radius-lg)] border border-line bg-surface p-3 sm:p-4">
+      <div>
+        <h4 className="font-semibold wrap-anywhere">{item.name}</h4>
+        <p className="mt-0.5 text-xs text-muted">
+          {formatClock(item.durationSeconds)} · {formatBytes(item.sizeBytes)} ·{' '}
+          {item.kind === 'music' ? 'Background music' : 'Sound effect'}
+        </p>
+      </div>
       {item.available ? (
         // A user-supplied ambient soundtrack or cue has no caption track.
         // eslint-disable-next-line jsx-a11y/media-has-caption
         <audio
           key={item.revision}
           aria-label={`Preview ${item.name}`}
-          className="w-full"
+          className="w-full max-w-md dark:[color-scheme:dark]"
           controls
           preload="none"
           src={audioUrl(item)}
         />
       ) : (
-        <StatusRegion>
+        <Banner tone="warning">
           The managed copy is missing. Replace it to restore playback and assignments.
-        </StatusRegion>
+        </Banner>
       )}
       <form
-        className="grid gap-3 sm:grid-cols-2"
+        className="grid min-w-0 grid-cols-2 gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           change.mutate({
@@ -94,77 +98,76 @@ function MediaEditor({ item, documentId }: Readonly<{ item: ImportedMedia; docum
           });
         }}
       >
-        <label htmlFor="imported-media-name">
-          Name
-          <Input
-            id="imported-media-name"
-            required
-            maxLength={100}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-        <label htmlFor="imported-media-tags">
-          Tags (comma-separated)
-          <Input id="imported-media-tags" value={tags} onChange={(e) => setTags(e.target.value)} />
-        </label>
-        <label htmlFor="imported-media-volume">
-          Default volume (%)
-          <Input
-            id="imported-media-volume"
-            type="number"
-            required
-            min={0}
-            max={100}
-            value={volume}
-            onChange={(e) => setVolume(Number(e.target.value))}
-          />
-        </label>
-        <label htmlFor="imported-media-fade">
-          Fade-in (milliseconds)
-          <Input
-            id="imported-media-fade"
-            type="number"
-            required
-            min={0}
-            max={5000}
-            value={fadeMs}
-            onChange={(e) => setFadeMs(Number(e.target.value))}
-          />
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} />
-          <span>Loop during narration</span>
-        </label>
-        <Button type="submit" disabled={change.isPending}>
-          Save audio settings
-        </Button>
+        <Field label="Name" className="col-span-2 min-w-0 sm:col-span-1">
+          {({ id }) => (
+            <Input
+              id={id}
+              required
+              maxLength={100}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          )}
+        </Field>
+        <Field label="Tags (comma-separated)" className="col-span-2 min-w-0 sm:col-span-1">
+          {({ id }) => (
+            <Input id={id} value={tags} onChange={(event) => setTags(event.target.value)} />
+          )}
+        </Field>
+        <Field label="Default volume (%)" className="max-w-36 min-w-0">
+          {({ id }) => (
+            <Input
+              id={id}
+              type="number"
+              required
+              min={0}
+              max={100}
+              value={volume}
+              onChange={(event) => setVolume(Number(event.target.value))}
+            />
+          )}
+        </Field>
+        <Field label="Fade-in (milliseconds)" className="max-w-36 min-w-0">
+          {({ id }) => (
+            <Input
+              id={id}
+              type="number"
+              required
+              min={0}
+              max={5000}
+              value={fadeMs}
+              onChange={(event) => setFadeMs(Number(event.target.value))}
+            />
+          )}
+        </Field>
+        <div className="col-span-2 flex flex-wrap items-center gap-x-4 gap-y-3">
+          <Checkbox checked={loop} onCheckedChange={setLoop} label="Loop during narration" />
+          <Button type="submit" disabled={change.isPending}>
+            Save audio settings
+          </Button>
+        </div>
       </form>
       <MediaAssignment item={item} initialDocument={documentId} />
-      <div className="grid gap-2 border-t border-line pt-3">
-        <label htmlFor="imported-media-replace">
-          Replace audio file
-          <Input
-            id="imported-media-replace"
-            type="file"
-            accept=".wav,audio/wav"
-            disabled={change.isPending}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) setPending({ kind: 'replace', file });
-              e.target.value = '';
-            }}
-          />
-        </label>
+      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+        <FilePicker
+          label="Replace audio file"
+          accept=".wav,audio/wav"
+          disabled={change.isPending}
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            if (file) setPending({ kind: 'replace', file });
+            event.currentTarget.value = '';
+          }}
+        />
         <Button
-          className="justify-self-start"
+          variant="ghost"
           disabled={change.isPending}
           onClick={() => setPending({ kind: 'remove' })}
         >
           Remove imported item
         </Button>
       </div>
-      {change.isError ? <p role="alert">{describeError(change.error)}</p> : null}
+      {change.isError ? <Banner tone="error">{describeError(change.error)}</Banner> : null}
       {change.isSuccess ? <StatusRegion>Audio library updated.</StatusRegion> : null}
       {pending ? (
         <ConfirmDialog
@@ -213,64 +216,86 @@ export function ImportedMediaPanel() {
     },
   });
   return (
-    <section aria-labelledby="imported-audio-heading" className="grid gap-3 text-sm">
-      <h3 id="imported-audio-heading" className="font-semibold">
-        Imported music and sound effects
-      </h3>
-      <p className="text-muted">
-        Import a mono or stereo 16-bit PCM WAV at 8–48 kHz, up to 24 MB. Music can run for 10
-        minutes and effects for 1 minute. Imports play beside narration on this computer and paired
-        devices. Audiobook exports contain narration only.
-      </p>
-      <label htmlFor="imported-media-kind">
-        Import as
-        <Select
-          id="imported-media-kind"
-          value={kind}
-          onChange={(e) => setKind(e.target.value as MediaKind)}
-        >
-          <option value="music">Background music</option>
-          <option value="effect">Sound effect</option>
-        </Select>
-      </label>
-      <label htmlFor="imported-media-file">
-        Import WAV file
-        <Input
-          id="imported-media-file"
-          type="file"
-          accept=".wav,audio/wav"
-          disabled={upload.isPending}
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) upload.mutate(file);
-            e.target.value = '';
-          }}
-        />
-      </label>
-      {upload.isPending ? <StatusRegion>Importing audio…</StatusRegion> : null}
-      {upload.isError || library.isError ? (
-        <p role="alert">{describeError(upload.error ?? library.error)}</p>
-      ) : null}
-      {items.length ? (
-        <label htmlFor="imported-media-item">
-          Managed audio
-          <Select
-            id="imported-media-item"
-            value={item?.id ?? ''}
-            onChange={(e) => setChoice({ requested, id: e.target.value })}
-          >
-            <option value="">Choose an item</option>
-            {items.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.name} · {row.kind}
-              </option>
-            ))}
-          </Select>
-        </label>
-      ) : null}
-      {item ? (
-        <MediaEditor key={item.id} item={item} documentId={params.get('document') ?? ''} />
-      ) : null}
-    </section>
+    <div className="grid min-w-0 gap-5 text-sm">
+      <section className="grid gap-3" aria-labelledby="audio-import-heading">
+        <div>
+          <h3 id="audio-import-heading" className="font-semibold">
+            Import audio
+          </h3>
+          <p id="audio-import-limits" className="mt-1 max-w-prose text-muted">
+            Use a standard 16-bit PCM WAV at 8–48 kHz, mono or stereo, up to 4 GiB. TTSNative needs
+            room for two copies during import.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label="Import as" className="min-w-44">
+            {({ id }) => (
+              <Select
+                id={id}
+                value={kind}
+                disabled={upload.isPending}
+                onChange={(event) => setKind(event.target.value as MediaKind)}
+              >
+                <option value="music">Background music</option>
+                <option value="effect">Sound effect</option>
+              </Select>
+            )}
+          </Field>
+          <FilePicker
+            label="Import WAV file"
+            variant="primary"
+            accept=".wav,audio/wav"
+            aria-describedby="audio-import-limits"
+            disabled={upload.isPending}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              if (file) upload.mutate(file);
+              event.currentTarget.value = '';
+            }}
+          />
+        </div>
+        {upload.isPending ? <StatusRegion>Importing audio…</StatusRegion> : null}
+        {upload.isError ? <Banner tone="error">{describeError(upload.error)}</Banner> : null}
+      </section>
+      <section
+        className="grid min-w-0 gap-3 border-t border-line pt-4"
+        aria-labelledby="audio-library-heading"
+      >
+        <div>
+          <h3 id="audio-library-heading" className="font-semibold">
+            Manage audio
+          </h3>
+          <p className="mt-1 max-w-prose text-muted">
+            Assign audio to play alongside narration on this computer and paired devices. Audiobook
+            exports contain narration only.
+          </p>
+        </div>
+        {library.isError ? <Banner tone="error">{describeError(library.error)}</Banner> : null}
+        {items.length ? (
+          <Field label="Managed audio" className="max-w-md min-w-0">
+            {({ id }) => (
+              <Select
+                id={id}
+                className="truncate"
+                value={item?.id ?? ''}
+                onChange={(event) => setChoice({ requested, id: event.target.value })}
+              >
+                <option value="">Choose an item</option>
+                {items.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.name} · {row.kind === 'music' ? 'Music' : 'Sound effect'}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        ) : (
+          library.isSuccess && <p className="text-muted">No imported audio yet.</p>
+        )}
+        {item ? (
+          <MediaEditor key={item.id} item={item} documentId={params.get('document') ?? ''} />
+        ) : null}
+      </section>
+    </div>
   );
 }

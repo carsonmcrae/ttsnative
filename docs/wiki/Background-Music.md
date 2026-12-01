@@ -41,9 +41,10 @@ Select **Browse** in the audio mixer to open the library:
 
 ## Import a soundtrack
 
-On the computer running TTSNative, open **Settings → Storage → Imported music and sound effects**.
+On the computer running TTSNative, open **Settings → Music & sound effects**.
 Choose **Background music** and select **Import WAV file**. Use mono or stereo 16-bit PCM WAV,
-8–48 kHz, up to 24 MiB and 10 minutes per track. The selected file stays where it is.
+8–48 kHz, up to the standard WAV limit of 4 GiB. Imports have no separate duration limit.
+Leave enough free storage for two copies during import. The selected file stays where it is.
 TTSNative stores a local copy of the PCM audio and drops embedded file metadata.
 
 1. Select the item under **Managed audio**. Preview it, give it a descriptive name, add comma-separated tags,
@@ -59,12 +60,15 @@ copy when no other item uses it. If the managed copy goes missing, select the it
 Both portable backup options include imported audio. Paired devices can play audio assigned to a document.
 Use the host computer to manage the library. Audiobook exports contain narration only.
 
+Open **Settings → Storage → Imported music and sound effects** to review recent imports and
+replacements or remove managed copies.
+
 ## Two optional offline tracks
 
 The [optional music ZIP](https://github.com/carsonmcrae/ttsnative/raw/refs/heads/main/docs/media/optional-music.zip)
 contains Joth’s soft piano loop **JRPG Piano** (25 seconds) and Kilua Boy’s ambient **Sunset Walk**
 (77 seconds). Download the 3.64 MiB ZIP once and extract it. On the host computer, open
-**Settings → Storage → Imported music and sound effects**, select **Background music** and use
+**Settings → Music & sound effects**, select **Background music** and use
 **Import WAV file** for each track. Follow the assignment steps above to play either one offline.
 
 Both creators released these recordings under CC0. The included credits list the original sources,

@@ -55,6 +55,12 @@ async function renderVoices() {
   return { user, names, unmount };
 } // prettier-ignore
 
+async function openCatalogFilters(user: ReturnType<typeof userEvent.setup>) {
+  const toggle = screen.getByRole('button', { name: /^Filters & sort/ });
+  await user.click(toggle);
+  return toggle;
+}
+
 describe('Voice library filters', () => {
   it('opens the exact voice from global search and returns to the catalog', async () => {
     api();
@@ -75,6 +81,10 @@ describe('Voice library filters', () => {
     expect(names()).toEqual(['Heart', 'George', 'Xavier', 'Me']);
     await user.type(screen.getByRole('textbox', { name: 'Search voices' }), 'english');
     expect(names()).toEqual(['Heart', 'George', 'Me']);
+    expect(screen.queryByRole('combobox', { name: 'Language' })).not.toBeInTheDocument();
+    const toggle = await openCatalogFilters(user);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveAccessibleName('Filters & sort');
     await user.selectOptions(screen.getByLabelText('Language'), 'English (UK)');
     expect(names()).toEqual(['George']);
     await user.selectOptions(screen.getByLabelText('Gender'), 'female');
@@ -84,6 +94,12 @@ describe('Voice library filters', () => {
     await user.selectOptions(screen.getByLabelText('Source'), 'custom');
     expect(names()).toEqual(['Me']);
     expect(screen.getByText('Showing 1 of 4 voices.', { exact: false })).toBeInTheDocument();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAccessibleName('Filters & sort, 1 active');
+    expect(names()).toEqual(['Me']);
+    await user.click(toggle);
+    expect(screen.getByRole('combobox', { name: 'Source' })).toHaveValue('custom');
   });
 
   it('keeps favorite voices on this device and filters by Favorites independently of reading voice', async () => {
@@ -105,6 +121,7 @@ describe('Voice library filters', () => {
     first.unmount();
 
     const second = await renderVoices();
+    await openCatalogFilters(second.user);
     const filter = screen.getByLabelText('Favorites');
     await second.user.selectOptions(filter, 'saved');
     expect(second.names()).toEqual(['Heart', 'George']);
@@ -124,7 +141,8 @@ describe('Voice library filters', () => {
 
   it('shows card details and lists languages alphabetically', async () => {
     api();
-    await renderVoices();
+    const { user } = await renderVoices();
+    await openCatalogFilters(user);
     const languages = within(screen.getByLabelText('Language')).getAllByRole('option');
     expect(languages.map((option) => option.textContent)).toEqual([
       'All languages',
@@ -147,6 +165,28 @@ describe('Voice library filters', () => {
     expect(george?.className).not.toMatch(/opacity-/); // dimming took its text below 4.5:1 contrast
   });
 
+  it.each([
+    ['piper', 'Piper'],
+    ['chatterbox', 'Chatterbox'],
+  ])('opens %s setup from an unavailable voice chip by keyboard', async (engineId, label) => {
+    const { calls } = api({
+      'GET /api/voices': [voice({ id: engineId + ':example', engineId, available: false })],
+    });
+    const { router } = renderWithApp(<VoiceLibraryPage />, { path: '/voices', route: '/voices' });
+    const link = await screen.findByRole('link', {
+      name: 'Engine not installed. Open ' + label + ' setup',
+    });
+    expect(link).toHaveAttribute('href', '/settings?engine=' + engineId + '#engines');
+    link.focus();
+    await userEvent.setup().keyboard('{Enter}');
+    expect(router.state.location).toMatchObject({
+      pathname: '/settings',
+      search: '?engine=' + engineId,
+      hash: '#engines',
+    });
+    expect(calls.every(({ method }) => method === 'GET')).toBe(true);
+  });
+
   it('sorts and filters published grades including modifiers and ungraded voices', async () => {
     api({
       'GET /api/voices': [
@@ -165,6 +205,7 @@ describe('Voice library filters', () => {
       ],
     });
     const { user, names } = await renderVoices();
+    await openCatalogFilters(user);
     const sort = screen.getByLabelText('Sort by');
     const grade = screen.getByLabelText('Upstream grade');
     expect(
@@ -207,6 +248,7 @@ describe('Voice library filters', () => {
       'href',
       '/settings#engines',
     );
+    await openCatalogFilters(user);
     await user.selectOptions(screen.getByLabelText('Source'), 'optional');
     expect(names()).toEqual(['Xavier', 'Kristin']);
     await user.selectOptions(screen.getByLabelText('Availability'), 'available');
@@ -230,6 +272,8 @@ describe('Voice library filters', () => {
       expect(
         screen.getByText(/Install the optional Piper voice pack on the computer/),
       ).toBeVisible();
+      expect(screen.getByText('Install on host computer')).toBeVisible();
+      expect(screen.queryByRole('link', { name: /Open Piper setup/ })).toBeNull();
       expect(screen.queryByRole('link', { name: 'Open Engines & models' })).toBeNull();
     } finally {
       local.mockRestore();

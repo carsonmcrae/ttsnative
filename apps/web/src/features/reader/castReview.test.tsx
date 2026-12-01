@@ -95,8 +95,15 @@ it('opens review in the reader and corrects a line using a nearby clue', async (
   expect(await review.findByText('Manual', { exact: true })).toBeInTheDocument();
   await user.selectOptions(choice, 'automatic');
   expect(await review.findByText(/Nearby clue: Marcus/)).toBeInTheDocument();
+  const toggle = review.getByRole('button', { name: 'Filters' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(review.queryByRole('combobox', { name: 'Show lines' })).not.toBeInTheDocument();
+  await user.click(toggle);
   await user.selectOptions(review.getByLabelText('Show lines'), 'unassigned');
   await waitFor(() => expect(review.queryByText('Detected · Nicole')).not.toBeInTheDocument());
+  await user.click(toggle);
+  expect(toggle).toHaveAccessibleName('Filters, 1 active');
+  expect(review.queryByText('Detected · Nicole')).not.toBeInTheDocument();
   expect(correctionBodies(calls)).toEqual([
     { speaker: 'Marcus', expectedSpeaker: null },
     { speaker: '', expectedSpeaker: 'Marcus' },
@@ -119,6 +126,7 @@ it('reports a failed correction and a failed review fetch', async () => {
   const user = userEvent.setup();
   await user.selectOptions(await screen.findByLabelText('Speaker for sentence 3'), 'name:Marcus');
   expect(await screen.findByRole('alert')).toHaveTextContent('Cannot update the speaker.');
+  await user.click(screen.getByRole('button', { name: 'Filters' }));
   await user.selectOptions(screen.getByLabelText('Show lines'), 'unassigned');
   expect(await screen.findByText('No matching dialogue on this page.')).toBeInTheDocument();
   view.unmount();
@@ -169,6 +177,7 @@ it('finds dialogue across sections and keeps the quote context with its location
   await user.type(screen.getByRole('searchbox', { name: 'Dialogue text or speaker' }), ' Marcus ');
   await user.keyboard('{Enter}');
   expect(await screen.findByText('Showing 1–1 of 40 dialogue lines.')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Filters' }));
   await user.selectOptions(screen.getByLabelText('Chapter or section'), '0');
   expect(await screen.findByText('No matching dialogue on this page.')).toBeInTheDocument();
   await user.selectOptions(screen.getByLabelText('Chapter or section'), 'all');

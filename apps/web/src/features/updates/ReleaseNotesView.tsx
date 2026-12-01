@@ -7,6 +7,7 @@
  * Does NOT belong: Choosing which notes to show (ReleaseHistoryDialog, UpdateDialog, WhatsNew).
  */
 import { ExternalLink } from 'lucide-react';
+import type { Ref } from 'react';
 import type { ReleaseNotes } from '@/lib/releaseHistory';
 import { formatReleaseDate, releaseName, releaseUrl } from '@/lib/releaseHistory';
 
@@ -14,6 +15,7 @@ interface ReleaseNotesViewProps {
   release: ReleaseNotes;
   /** Show the version and date as a heading (lists of several releases). */
   heading?: boolean;
+  headingRef?: Ref<HTMLHeadingElement>;
   /** Prepared notes for an unreleased development version have no publication date or URL. */
   prepared?: boolean;
 }
@@ -21,6 +23,7 @@ interface ReleaseNotesViewProps {
 export function ReleaseNotesView({
   release,
   heading = false,
+  headingRef,
   prepared = false,
 }: Readonly<ReleaseNotesViewProps>) {
   const date = prepared ? '' : formatReleaseDate(release.date);
@@ -28,7 +31,13 @@ export function ReleaseNotesView({
     <article aria-label={releaseName(release)} className="flex flex-col gap-3 text-sm">
       {heading ? (
         <header>
-          <h3 className="text-base font-semibold tracking-tight">{releaseName(release)}</h3>
+          <h3
+            ref={headingRef}
+            tabIndex={-1}
+            className="scroll-mt-2 text-base font-semibold tracking-tight"
+          >
+            {releaseName(release)}
+          </h3>
           {date ? <p className="text-[13px] text-muted">{date}</p> : null}
         </header>
       ) : null}

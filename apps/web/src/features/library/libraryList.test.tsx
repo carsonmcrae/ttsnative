@@ -64,8 +64,12 @@ describe('Library list', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'All documents' })).toBeInTheDocument();
     expect(screen.getByText('3 total · drag files anywhere to add')).toBeInTheDocument();
     const search = screen.getByRole('searchbox', { name: 'Search your library' });
+    const refinements = screen.getByRole('button', { name: 'Filters & sort' });
+    expect(refinements).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('combobox', { name: 'Genre' })).not.toBeInTheDocument();
     await user.type(search, 'maps');
     expect(titles()).toEqual(['Atlas 9']);
+    expect(refinements).toHaveAccessibleName('Filters & sort');
     await user.clear(search);
     await user.type(search, 'dragons');
     expect(titles()).toEqual(['Wardens of Time']); // a tag
@@ -74,6 +78,9 @@ describe('Library list', () => {
     expect(screen.getByText('No documents match “nothing”.')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(titles()).toHaveLength(3);
+    refinements.focus();
+    await user.keyboard('{Enter}');
+    expect(refinements).toHaveAttribute('aria-expanded', 'true');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Genre' }), 'science');
     expect(titles()).toEqual(['Atlas 10']);
     await user.selectOptions(screen.getByRole('combobox', { name: 'Type' }), 'novel');
@@ -83,6 +90,14 @@ describe('Library list', () => {
     expect(titles()).toEqual(['Atlas 9']);
     await user.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'title');
     expect(localStorage.getItem('ltts.librarySort')).toBe('title');
+    await user.click(refinements);
+    expect(refinements).toHaveAccessibleName('Filters & sort, 2 active');
+    expect(refinements).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('combobox', { name: 'Sort by' })).not.toBeInTheDocument();
+    expect(titles()).toEqual(['Atlas 9']);
+    await user.click(refinements);
+    expect(screen.getByRole('combobox', { name: 'Progress' })).toHaveValue('finished');
+    expect(screen.getByRole('combobox', { name: 'Sort by' })).toHaveValue('title');
   });
 
   it('shows a view count against the total and an empty view', () => {

@@ -10,6 +10,7 @@
  */
 import { ClipboardCopy, Lock } from 'lucide-react';
 import { useState } from 'react';
+import { useLocation } from 'react-router';
 import { describeError } from '@/api/client';
 import { useEngines, useSystem } from '@/api/queries';
 import type { SystemInfo } from '@/api/types';
@@ -19,6 +20,7 @@ import { Section } from '@/components/ui/Layout';
 import { useToast } from '@/components/ui/Toast';
 import { EnginePanel } from '@/features/engines/EngineSetup';
 import { PerformanceSettings } from '@/features/engines/PerformanceSettings';
+import { ImportedMediaPanel } from '@/features/imported-media/ImportedMediaPanel';
 import { AboutUpdates } from '@/features/updates/AboutUpdates';
 import { isDesktop } from '@/lib/desktop';
 import { formatBytes } from '@/lib/format';
@@ -32,6 +34,8 @@ import { onThisComputer } from '@/features/lan/LanIndicator';
 
 export function EnginesSection() {
   const engines = useEngines(true);
+  const { hash, search } = useLocation();
+  const targeted = hash === '#engines' ? new URLSearchParams(search).get('engine') : null;
   return (
     <Section
       id="engines"
@@ -46,7 +50,7 @@ export function EnginesSection() {
       <div className="flex flex-col divide-y divide-line">
         {(engines.data ?? []).map((engine) => (
           <div key={engine.id} className="py-5 first:pt-0 last:pb-0">
-            <EnginePanel engine={engine} />
+            <EnginePanel engine={engine} targeted={engine.id === targeted} />
           </div>
         ))}
       </div>
@@ -58,15 +62,42 @@ export function StorageSection() {
   return (
     <Section id="storage" title="Storage">
       {onThisComputer() ? (
-        <div className="grid min-w-0 gap-6">
-          <StoragePanel />
-          <BackupRecovery />
-        </div>
+        <StoragePanel />
       ) : (
         <p className="text-sm text-muted">
           Inspect files and manage storage on the computer running TTSNative.
         </p>
       )}
+    </Section>
+  );
+}
+
+export function MusicEffectsSection() {
+  return (
+    <Section
+      id="music-effects"
+      title="Music & sound effects"
+      description="Import audio and choose where it plays alongside your reading."
+    >
+      {onThisComputer() ? (
+        <ImportedMediaPanel />
+      ) : (
+        <p className="text-sm text-muted">
+          Import and manage audio on the computer running TTSNative.
+        </p>
+      )}
+    </Section>
+  );
+}
+
+export function BackupSection() {
+  return (
+    <Section
+      id="backup-recovery"
+      title="Backup & recovery"
+      description="Back up your library and verify or restore a saved copy."
+    >
+      <BackupRecovery />
     </Section>
   );
 }

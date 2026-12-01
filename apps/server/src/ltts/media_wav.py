@@ -13,12 +13,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO, Literal
 
-from ltts.common import MB
 from ltts.errors import AppError
 
 type MediaKind = Literal["music", "effect"]
-MAX_MEDIA_BYTES = 24 * MB
-MAX_SECONDS = {"music": 600, "effect": 60}
 BLOCK = 64 * 1024
 
 
@@ -37,7 +34,7 @@ def _chunks(audio: BinaryIO, size: int) -> Iterator[tuple[bytes, int]]:
     header = audio.read(12)
     if len(header) != 12 or header[:4] != b"RIFF" or header[8:] != b"WAVE":
         raise AppError("Choose an uncompressed 16-bit PCM WAV file.", code="unsupported_audio")
-    if size != int.from_bytes(header[4:8], "little") + 8 or size > MAX_MEDIA_BYTES:
+    if size != int.from_bytes(header[4:8], "little") + 8:
         raise _invalid()
     chunks = 0
     while audio.tell() < size:
@@ -70,23 +67,20 @@ def _layout(audio: BinaryIO, size: int) -> tuple[bytes, int, int]:
     return fmt, offset, length
 
 
-def _seconds(fmt: bytes, length: int, kind: MediaKind) -> float:
+def _seconds(fmt: bytes, length: int) -> float:
     encoding, channels, rate, byte_rate, alignment, bits = struct.unpack("<HHIIHH", fmt)
     if encoding != 1 or bits != 16 or channels not in (1, 2) or not 8_000 <= rate <= 48_000:
         raise AppError("Use mono or stereo 16-bit PCM WAV at 8–48 kHz.", code="unsupported_audio")
     if alignment != channels * 2 or byte_rate != rate * alignment or length % alignment:
         raise _invalid()
-    seconds = length / float(byte_rate)
-    if seconds > MAX_SECONDS[kind]:
-        raise AppError(f"{kind.title()} can be up to {MAX_SECONDS[kind]} seconds long.", code="audio_too_long")
-    return seconds
+    return length / float(byte_rate)
 
 
-def canonicalize(source: Path, output: Path, kind: MediaKind) -> WavInfo:
+def canonicalize(source: Path, output: Path) -> WavInfo:
     """Bound all seeks by the real byte count. Skip ancillary chunks without interpreting their contents."""
     with source.open("rb") as audio:
         fmt, offset, length = _layout(audio, source.stat().st_size)
-        seconds = _seconds(fmt, length, kind)
+        seconds = _seconds(fmt, length)
         audio.seek(offset)
         header = (
             struct.pack("<4sI8sI", b"RIFF", length + 36, b"WAVEfmt ", 16) + fmt + struct.pack("<4sI", b"data", length)

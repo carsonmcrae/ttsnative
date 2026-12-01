@@ -9,7 +9,7 @@
  * Does NOT belong: Update installation (UpdateDialog) or reading the notes (lib/releaseHistory.ts).
  */
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Badge } from '@/components/ui/Feedback';
@@ -101,10 +101,20 @@ interface ReleaseBrowserProps {
 }
 
 function ReleaseBrowser({ releases, initialVersion, marks }: Readonly<ReleaseBrowserProps>) {
-  const [version, setVersion] = useState(initialVersion);
+  const [selection, setSelection] = useState({ version: initialVersion, picked: false });
+  const selectVersion = (version: string) => setSelection({ version, picked: true });
+  const headingRef = useCallback(
+    (heading: HTMLHeadingElement | null) => {
+      if (heading && selection.picked) {
+        heading.focus({ preventScroll: true });
+        heading.scrollIntoView({ block: 'start' });
+      }
+    },
+    [selection],
+  );
   const index = Math.max(
     0,
-    releases.findIndex((release) => release.version === version),
+    releases.findIndex((release) => release.version === selection.version),
   );
   const selected = releases[index];
   if (!selected) return <NoNotes />;
@@ -114,14 +124,14 @@ function ReleaseBrowser({ releases, initialVersion, marks }: Readonly<ReleaseBro
   const prepared = selected.version === marks.development;
   return (
     <div className="flex flex-col gap-5 sm:flex-row sm:gap-6">
-      <VersionList releases={releases} selected={selected} marks={marks} onSelect={setVersion} />
+      <VersionList releases={releases} selected={selected} marks={marks} onSelect={selectVersion} />
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         {mark ? (
           <Badge tone={mark.tone} className="self-start">
             {mark.label}
           </Badge>
         ) : null}
-        <ReleaseNotesView release={selected} heading prepared={prepared} />
+        <ReleaseNotesView release={selected} heading headingRef={headingRef} prepared={prepared} />
         <nav
           aria-label="Browse versions"
           className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-sm"
@@ -130,7 +140,7 @@ function ReleaseBrowser({ releases, initialVersion, marks }: Readonly<ReleaseBro
             <Button
               size="sm"
               icon={<ChevronLeft size={15} />}
-              onClick={() => setVersion(older.version)}
+              onClick={() => selectVersion(older.version)}
             >
               Older: {older.version}
             </Button>
@@ -138,7 +148,7 @@ function ReleaseBrowser({ releases, initialVersion, marks }: Readonly<ReleaseBro
             <span className="text-muted">No older releases</span>
           )}
           {newer ? (
-            <Button size="sm" onClick={() => setVersion(newer.version)}>
+            <Button size="sm" onClick={() => selectVersion(newer.version)}>
               Newer: {newer.version}
               <ChevronRight size={15} />
             </Button>

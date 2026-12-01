@@ -52,7 +52,7 @@ it('reports storage query and assignment errors, preserves file picker cancellat
   });
   renderWithApp(<ImportedMediaPanel />, {
     path: '/settings',
-    route: `/settings?document=${doc.id}#storage`,
+    route: `/settings?document=${doc.id}#music-effects`,
   });
   await screen.findByText('Library is busy.');
   const picker = screen.getByLabelText('Import WAV file');
@@ -173,7 +173,7 @@ it('opens a missing item from global search and explains repair, invalid replace
   });
   renderWithApp(<ImportedMediaPanel />, {
     path: '/settings',
-    route: `/settings?media=${item.id}#storage`,
+    route: `/settings?media=${item.id}#music-effects`,
   });
   expect(await screen.findByText(/managed copy is missing/)).toBeVisible();
   await user.selectOptions(screen.getByLabelText('Managed audio'), '');

@@ -41,7 +41,7 @@ def test_refuses_invalid_chunks(tmp_path: Path, chunks: bytes) -> None:
     source = tmp_path / "bad.wav"
     source.write_bytes(riff(chunks))
     with pytest.raises(AppError):
-        media_wav.canonicalize(source, tmp_path / "output", "music")
+        media_wav.canonicalize(source, tmp_path / "output")
 
 
 def test_refuses_early_eof_after_validating_layout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -55,7 +55,7 @@ def test_refuses_early_eof_after_validating_layout(tmp_path: Path, monkeypatch: 
 
     monkeypatch.setattr(media_wav, "_layout", truncate)
     with pytest.raises(AppError, match="incomplete"):
-        media_wav.canonicalize(source, tmp_path / "output", "effect")
+        media_wav.canonicalize(source, tmp_path / "output")
 
 
 def test_store_rejects_links_unavailable_paths_and_non_media_ids(

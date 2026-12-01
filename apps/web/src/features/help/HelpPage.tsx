@@ -6,6 +6,7 @@
  * Does NOT belong: Search indexing and guide overlays.
  */
 import { ArrowLeft, ArrowRight, BookOpen, Focus } from 'lucide-react';
+import { useLayoutEffect, useRef } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { buttonClasses } from '@/components/ui/Button';
 import { StatusRegion } from '@/components/ui/Feedback';
@@ -74,11 +75,11 @@ function HelpIndex() {
           ? 'No guides match this search.'
           : pluralize(articles.length, 'guide')}
       </StatusRegion>
-      <ul className="mt-3 grid h-[min(28rem,60dvh)] scrollbar-thin content-start gap-3 overflow-y-auto p-1 sm:grid-cols-2">
+      <ul className="mt-3 grid gap-3 sm:grid-cols-2">
         {articles.map(({ id, title, summary }) => (
           <li key={id} className="rounded-[var(--radius-lg)] border border-line bg-surface">
             <Link
-              className="group flex h-full gap-3 p-4 hover:bg-surface-2"
+              className="group flex h-full gap-3 rounded-[var(--radius-lg)] p-4 hover:bg-surface-2"
               to={{ pathname: helpArticlePath(id), search: params.toString() }}
             >
               <BookOpen className="mt-0.5 shrink-0 text-accent-text" size={18} aria-hidden="true" />
@@ -168,8 +169,12 @@ function HelpDetail({ articleId }: Readonly<{ articleId: string }>) {
 
 export default function HelpPage() {
   const { articleId } = useParams();
+  const content = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    content.current?.scrollIntoView({ block: 'start' });
+  }, [articleId]);
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-8 sm:py-10">
+    <div ref={content} className="mx-auto max-w-5xl px-4 py-6 sm:px-8 sm:py-10">
       {articleId ? <HelpDetail articleId={articleId} /> : <HelpIndex />}
       <p className="mt-8 border-t border-line pt-4 text-xs text-muted">
         Help for TTSNative {baseVersion(appVersion())} · Revision {HELP_REVISION}

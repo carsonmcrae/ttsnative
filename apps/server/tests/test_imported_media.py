@@ -14,13 +14,19 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from ltts import media_router
+from ltts.common import MAX_RIFF_WAVE_BYTES, MB
 from ltts.container import Services
 from ltts.db import Database
+from ltts.errors import InsufficientStorageError
 from ltts.lan.policy import refused_remotely
+from ltts.media_import_log import record_audio_import
 from ltts.media_store import MediaStore
 from ltts.recovery_portable import create_archive, restore_archive
+from ltts.security import SecurityMiddleware
 
 URL = "/api/media"
+IMPORT_LOG = "/api/system/storage/audio-imports"
 
 
 def wav(frames: int = 160, sample: int = 0) -> bytes:
@@ -85,6 +91,22 @@ def test_import_replace_restore_and_remove(client: TestClient, services: Service
     assert client.delete(f"{URL}/{second}").status_code == 204
     assert client.get(arr).json() == [] and not list(root.iterdir())
     assert original.read_bytes().endswith(metadata)
+    history = client.get(IMPORT_LOG).json()
+    assert [(row["kind"], row["action"], row["sizeBytes"]) for row in history] == [
+        ("music", "replaced", len(changed)),
+        ("effect", "imported", len(pcm)),
+        ("music", "imported", len(pcm)),
+    ]
+    assert all(set(row) == {"kind", "action", "sizeBytes", "occurredAt"} for row in history)
+
+
+def test_audio_import_log_retains_only_the_latest_entries(client: TestClient, services: Services) -> None:
+    assert client.get(IMPORT_LOG).json() == []
+    assert refused_remotely("GET", IMPORT_LOG)
+    with services.db.connect() as conn:
+        for size in range(55):
+            record_audio_import(conn, "music", size + 1, replaced=False)
+    assert [row["sizeBytes"] for row in client.get(IMPORT_LOG).json()] == list(range(55, 5, -1))
 
 
 def test_missing_file_repair_validation_and_host_policy(client: TestClient, services: Services) -> None:
@@ -122,7 +144,6 @@ def test_missing_file_repair_validation_and_host_policy(client: TestClient, serv
         (wav()[:-2], "invalid_audio"),
         (wav()[:20] + struct.pack("<H", 3) + wav()[22:], "unsupported_audio"),
         (wav()[:28] + struct.pack("<I", 1) + wav()[32:], "invalid_audio"),
-        (wav(frames=8000 * 61), "audio_too_long"),
     ],
 )
 def test_bad_input_never_leaves_files(client: TestClient, services: Services, data: bytes, code: str) -> None:
@@ -132,7 +153,49 @@ def test_bad_input_never_leaves_files(client: TestClient, services: Services, da
     assert not list(services.settings.path("media", "imports").iterdir())
 
 
-def test_enforces_stream_limit(client: TestClient, services: Services) -> None:
-    services.settings.max_upload_mb = 1
-    response = client.post(URL, params={"name": "Too large", "kind": "music"}, content=b"X" * 1_048_577)
-    assert response.status_code == 413 and client.get(URL).json() == []
+@pytest.mark.parametrize(("kind", "frames"), [("music", 13 * MB), ("effect", 8_000 * 61)])
+def test_imports_audio_above_document_size_and_previous_duration_limits(
+    client: TestClient, kind: str, frames: int
+) -> None:
+    content = wav(frames=frames)
+    item = add(client, content, kind)
+    record = client.get(URL).json()[0]
+    assert (record["id"], record["sizeBytes"], record["durationSeconds"]) == (item, len(content), frames / 8000)
+    assert client.get(f"{URL}/{item}/audio", headers={"Range": "bytes=0-43"}).content == content[:44]
+
+
+def test_rejects_missing_or_oversized_claim_and_bounds_stream_to_declared_bytes(client: TestClient) -> None:
+    params = {"name": "Sound", "kind": "music"}
+    chunked = client.post(URL, params=params, content=iter((wav(),)))
+    assert chunked.status_code == 400 and chunked.json()["error"]["code"] == "audio_length_required"
+    oversized = client.post(URL, params=params, headers={"Content-Length": str(MAX_RIFF_WAVE_BYTES + 1)})
+    assert oversized.status_code == 413
+    assert oversized.json()["error"]["details"]["limitBytes"] == MAX_RIFF_WAVE_BYTES
+    underreported = client.post(URL, params=params, headers={"Content-Length": "44"}, content=wav())
+    assert underreported.status_code == 413
+    assert client.get(URL).json() == []
+
+
+def test_only_audio_uploads_get_the_wav_body_allowance(client: TestClient, services: Services) -> None:
+    middleware = SecurityMiddleware(client.app, services.settings)
+    media = f"{URL}/{'a' * 32}"
+    assert middleware._body_cap(media) < MAX_RIFF_WAVE_BYTES
+    for path in (URL, f"{media}/audio", "/api/agent/v1/actions/media_replace_audio"):
+        assert middleware._body_cap(path) >= MAX_RIFF_WAVE_BYTES
+
+
+def test_import_rechecks_free_space_after_spooling(
+    client: TestClient, services: Services, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    content = wav()
+    checks = []
+
+    def disk_check(_directory: Path, needed: int, _reserve: int) -> None:
+        checks.append(needed)
+        if len(checks) == 2:
+            raise InsufficientStorageError("The disk filled during upload.")
+
+    monkeypatch.setattr(media_router, "ensure_free_space", disk_check)
+    response = client.post(URL, params={"name": "Sound", "kind": "music"}, content=content)
+    assert response.status_code == 507 and checks == [2 * len(content), len(content)]
+    assert client.get(URL).json() == [] and not list(services.settings.path("tmp").iterdir())

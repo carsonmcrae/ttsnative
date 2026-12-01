@@ -89,6 +89,10 @@ for (const mode of ['narrow window', 'phone @mobile']) {
     await page.setViewportSize({ width: 320, height: 700 });
     await page.goto('/voices');
     const grade = page.getByLabel('Upstream grade');
+    const filters = page.getByRole('button', { name: /^Filters & sort/ });
+    await expect(filters).toHaveAttribute('aria-expanded', 'false');
+    await expect(grade).toBeHidden();
+    await filters.click();
     await expect(grade.locator('option[value="A"]')).toHaveCount(1);
     await page.getByLabel('Sort by').selectOption('grade');
     await grade.selectOption('A');
@@ -102,6 +106,12 @@ for (const mode of ['narrow window', 'phone @mobile']) {
         Math.max(...elements.map((element) => element.getBoundingClientRect().right)),
       );
     expect(maxRight).toBeLessThanOrEqual(321);
+    await filters.click();
+    await expect(filters).toHaveAccessibleName('Filters & sort, 2 active');
+    await expect(grade).toBeHidden();
+    await expect(page.getByRole('heading', { level: 3, name: /^Heart/ })).toBeVisible();
+    await filters.click();
+    await expect(grade).toHaveValue('A');
   });
 }
 

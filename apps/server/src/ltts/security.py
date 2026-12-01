@@ -9,7 +9,7 @@ cross-site requests and changes without the app's header (CSRF; no CORS ever); r
 token from other addresses in network mode (``/v1`` checks its own token and network permission);
 in LAN mode, applies the LAN listener's Host, Origin and pairing rules, ``lan/policy.py`` and the
 per-device limits; caps request bodies (a few kilobytes before pairing; a route's own larger cap only
-where it takes recordings, voice files or portable backups); and adds security headers
+where it takes recordings, voice files, WAV audio or portable backups); and adds security headers
 with a strict Content-Security-Policy. Proxies are unsupported (docs/guides/lan-access.md).
 Does NOT belong: Upload content validation (documents/voices) or authentication of local users —
 on loopback the machine's user is trusted.
@@ -27,7 +27,12 @@ from urllib.parse import parse_qs
 from starlette.responses import RedirectResponse
 
 from ltts.agent.operation_map import UPLOAD_SOURCES
-from ltts.common import MAX_PORTABLE_ARCHIVE_BYTES, MAX_RECORDING_IMPORT_BYTES, MAX_VOICE_PACKAGE_BYTES
+from ltts.common import (
+    MAX_PORTABLE_ARCHIVE_BYTES,
+    MAX_RECORDING_IMPORT_BYTES,
+    MAX_RIFF_WAVE_BYTES,
+    MAX_VOICE_PACKAGE_BYTES,
+)
 from ltts.config import LOOPBACK_HOSTS, Settings
 from ltts.errors import BODY_TOO_LARGE
 from ltts.lan.devices import Recognised
@@ -218,6 +223,8 @@ class SecurityMiddleware:
             action = path.removeprefix(agent_prefix).split("/", 1)[0]
             path = UPLOAD_SOURCES.get(action, path)
         caps = [cap for prefix, cap in ROUTE_BODY_CAPS if path.startswith(prefix)]
+        if re.fullmatch(r"/api/media(?:/[^/]+/audio)?", path):
+            caps.append(MAX_RIFF_WAVE_BYTES)
         return max([self.settings.max_upload_bytes, *caps]) + 64 * 1024
 
     def _login_cookie(self, scope: Scope) -> bytes | None:

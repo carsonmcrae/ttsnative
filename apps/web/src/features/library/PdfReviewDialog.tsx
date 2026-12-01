@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Input, Select, Textarea } from '@/components/ui/Field';
+import { FilePicker } from '@/components/ui/FilePicker';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { pluralize } from '@/lib/format';
 import { precheck } from './UploadArea';
@@ -116,7 +117,7 @@ function ReviewedPages({
         You can save reviewed ranges together.
       </StatusRegion>
       {ranges.length > 1 ? (
-        <Field label="Reviewed range">
+        <Field label="Reviewed range" className="max-w-xs">
           {({ id }) => (
             <Select
               id={id}
@@ -176,21 +177,26 @@ function RangeInputs({
   setFirst: (page: string) => void;
   setLast: (page: string) => void;
 }>) {
+  const fileNameId = useId();
+  const rangeHintId = useId();
   return (
-    <fieldset hidden={!selecting} disabled={pending} className="min-w-0 space-y-4">
-      <Field label="PDF file" hint={file?.name}>
-        {({ id, describedBy }) => (
-          <Input
-            id={id}
-            type="file"
-            accept=".pdf,application/pdf"
-            disabled={keepFile}
-            aria-describedby={describedBy}
-            onChange={(event) => setSource(event.target.files?.[0] ?? null)}
-          />
-        )}
-      </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
+    <fieldset hidden={!selecting} disabled={pending} className="min-w-0 space-y-5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[var(--radius-md)] border border-line bg-surface-2 p-3">
+        <FilePicker
+          label="Choose PDF file"
+          accept=".pdf,application/pdf"
+          disabled={keepFile || pending}
+          aria-describedby={fileNameId}
+          onChange={(event) => setSource(event.currentTarget.files?.[0] ?? null)}
+        />
+        <p
+          id={fileNameId}
+          className="min-w-0 flex-[1_1_10rem] text-sm wrap-anywhere text-muted empty:sr-only"
+        >
+          {file?.name}
+        </p>
+      </div>
+      <div className="grid max-w-sm grid-cols-2 gap-3">
         <Field label="First page">
           {({ id }) => (
             <Input
@@ -203,22 +209,22 @@ function RangeInputs({
             />
           )}
         </Field>
-        <Field
-          label="Last page (optional)"
-          hint={`Leave blank to review up to ${MAX_PREVIEW_PAGES} pages from the first page.`}
-        >
-          {({ id, describedBy }) => (
+        <Field label="Last page (optional)">
+          {({ id }) => (
             <Input
               id={id}
               type="number"
               inputMode="numeric"
               min={1}
-              aria-describedby={describedBy}
+              aria-describedby={rangeHintId}
               value={last}
               onChange={(event) => setLast(event.target.value)}
             />
           )}
         </Field>
+        <p id={rangeHintId} className="col-span-2 text-[13px] text-muted">
+          Leave the last page blank to review up to {MAX_PREVIEW_PAGES} pages from the first page.
+        </p>
       </div>
     </fieldset>
   );

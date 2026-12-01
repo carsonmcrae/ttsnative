@@ -19,7 +19,7 @@ const archive = () => {
   return new File([endOfDirectory], 'Library backup.ZIP', { type: 'application/x-zip-compressed' });
 };
 
-async function open(upload: () => unknown) {
+function open(upload: () => unknown) {
   const user = userEvent.setup();
   const { calls } = mockApi({
     'GET /api/recovery': [],
@@ -27,20 +27,19 @@ async function open(upload: () => unknown) {
     ['POST ' + target]: upload,
   });
   renderWithApp(<BackupRecovery />);
-  await user.click(screen.getByRole('button', { name: 'Backup & Recovery' }));
   const settings = within(screen.getByRole('region', { name: 'Portable backups' }));
   return {
     user,
     calls,
     settings,
-    input: settings.getByLabelText<HTMLInputElement>('Restore a portable ZIP'),
+    input: settings.getByLabelText<HTMLInputElement>('Choose backup ZIP'),
     restore: settings.getByRole('button', { name: 'Restore ZIP as separate library' }),
   };
 }
 
 it('shows the selected size and sends a raw ZIP only after the host requests a separate restore', async () => {
   let finish!: (value: unknown) => void;
-  const { user, calls, settings, input, restore } = await open(
+  const { user, calls, settings, input, restore } = open(
     () =>
       new Promise((resolve) => {
         finish = resolve;
@@ -75,7 +74,7 @@ it('shows the selected size and sends a raw ZIP only after the host requests a s
 
 it('rejects a non-ZIP selection and retains the chosen backup for retry after server validation fails', async () => {
   let tries = 0;
-  const { user, calls, settings, input, restore } = await open(() =>
+  const { user, calls, settings, input, restore } = open(() =>
     ++tries === 1
       ? json({ error: { code: 'bad_backup', message: 'Invalid backup manifest.' } }, 422)
       : json({ directory: 'test/retried' }, 201),

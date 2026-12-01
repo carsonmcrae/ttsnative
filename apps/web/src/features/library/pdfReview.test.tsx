@@ -76,7 +76,11 @@ describe('reviewing scanned PDF pages', () => {
     });
     const submit = dialog.getByRole('button', { name: 'Preview pages' });
     expect(submit).toBeDisabled();
-    await user.upload(dialog.getByLabelText('PDF file'), pdf());
+    const picker = dialog.getByLabelText('Choose PDF file');
+    const file = pdf();
+    await user.upload(picker, file);
+    expect(picker).toHaveAccessibleDescription(file.name);
+    expect(dialog.getByText(file.name, { exact: true })).toBeVisible();
     const first = dialog.getByLabelText('First page');
     await user.clear(first);
     await user.type(first, '2');
@@ -105,7 +109,7 @@ describe('reviewing scanned PDF pages', () => {
   it('validates file and page limits before submitting a preview', async () => {
     const { user, dialog, calls } = await review();
     const submit = dialog.getByRole('button', { name: 'Preview pages' });
-    const input = dialog.getByLabelText('PDF file');
+    const input = dialog.getByLabelText('Choose PDF file');
     await user.upload(input, pdf());
     await user.upload(input, []);
     expect(submit).toBeDisabled();
@@ -143,7 +147,7 @@ describe('reviewing scanned PDF pages', () => {
         pages: [...DRAFT.pages, { page: 3, text: 'Keep this page.' }],
       },
     });
-    await user.upload(dialog.getByLabelText('PDF file'), pdf());
+    await user.upload(dialog.getByLabelText('Choose PDF file'), pdf());
     await user.click(dialog.getByRole('button', { name: 'Preview pages' }));
     const chosen = await dialog.findByRole('textbox', { name: 'Page 2 text' });
     await user.clear(chosen);
@@ -159,7 +163,7 @@ describe('reviewing scanned PDF pages', () => {
 
   it('can change the range or cancel without writing library data', async () => {
     const { user, dialog, calls } = await review();
-    await user.upload(dialog.getByLabelText('PDF file'), pdf());
+    await user.upload(dialog.getByLabelText('Choose PDF file'), pdf());
     await user.click(dialog.getByRole('button', { name: 'Preview pages' }));
     await dialog.findByRole('textbox', { name: 'Page 2 text' });
     await user.click(dialog.getByRole('button', { name: 'Change page range' }));
@@ -177,7 +181,7 @@ describe('reviewing scanned PDF pages', () => {
         422,
       ),
     });
-    await user.upload(dialog.getByLabelText('PDF file'), pdf());
+    await user.upload(dialog.getByLabelText('Choose PDF file'), pdf());
     await user.click(dialog.getByRole('button', { name: 'Preview pages' }));
     expect(await dialog.findByRole('alert')).toHaveTextContent('Install Tesseract OCR first.');
     expect(dialog.getByRole('button', { name: 'Preview pages' })).toBeEnabled();
@@ -191,7 +195,7 @@ describe('reviewing scanned PDF pages', () => {
         'Previewing and correcting scanned pages is available on the computer running TTSNative.',
       ),
     ).toBeVisible();
-    expect(dialog.queryByLabelText('PDF file')).not.toBeInTheDocument();
+    expect(dialog.queryByLabelText('Choose PDF file')).not.toBeInTheDocument();
     await user.click(dialog.getAllByRole('button', { name: 'Close' })[1] as HTMLButtonElement);
     expect(calls.some(({ method }) => method === 'POST')).toBe(false);
   });
@@ -212,14 +216,14 @@ describe('reviewing more than one page range', () => {
     const { user, dialog, calls } = await review({
       'POST /api/documents/ocr-preview': () => (previews++ === 0 ? middle : first),
     });
-    await user.upload(dialog.getByLabelText('PDF file'), pdf());
+    await user.upload(dialog.getByLabelText('Choose PDF file'), pdf());
     await user.click(dialog.getByRole('button', { name: 'Preview pages' }));
     const pageTwo = await dialog.findByRole('textbox', { name: 'Page 2 text' });
     await user.clear(pageTwo);
     await user.type(pageTwo, 'My corrected page two.');
 
     await user.click(dialog.getByRole('button', { name: 'Add another range' }));
-    expect(dialog.getByLabelText('PDF file')).toBeDisabled();
+    expect(dialog.getByLabelText('Choose PDF file')).toBeDisabled();
     expect(dialog.getByLabelText('First page')).toHaveValue(1);
     const last = dialog.getByLabelText('Last page (optional)');
     expect(last).toHaveValue(1);
@@ -272,7 +276,7 @@ describe('reviewing more than one page range', () => {
     const { user, dialog } = await review({
       'POST /api/documents/ocr-preview': () => (previews++ === 0 ? initial : replacement),
     });
-    await user.upload(dialog.getByLabelText('PDF file'), pdf());
+    await user.upload(dialog.getByLabelText('Choose PDF file'), pdf());
     await user.click(dialog.getByRole('button', { name: 'Preview pages' }));
     const edit = await dialog.findByRole('textbox', { name: 'Page 1 text' });
     await user.clear(edit);

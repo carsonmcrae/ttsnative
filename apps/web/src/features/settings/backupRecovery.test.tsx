@@ -38,7 +38,6 @@ it('creates, verifies and restores a separate copy', async () => {
     [`POST ${root}/${example.id}/restore-copy`]: { directory: 'test/recovery/restored-copy' },
   });
   renderWithApp(<BackupRecovery />);
-  await user.click(screen.getByRole('button', { name: 'Backup & Recovery' }));
   await screen.findByText('No database checkpoints yet.');
   await user.click(screen.getByRole('button', { name: 'Create database checkpoint' }));
   await screen.findByText('Checkpoint created and its restored copy verified.');
@@ -62,7 +61,6 @@ it('shows incompatible and damaged items and reports a failed creation', async (
       json({ error: { code: 'insufficient_disk_space', message: 'Drive full.' } }, 507),
   });
   renderWithApp(<BackupRecovery />);
-  await user.click(screen.getByRole('button', { name: 'Backup & Recovery' }));
   await screen.findByText(/Requires a newer app/);
   expect(screen.getByText('Damaged checkpoint manifest')).toBeInTheDocument();
   expect(
@@ -72,11 +70,10 @@ it('shows incompatible and damaged items and reports a failed creation', async (
   await screen.findByText('Drive full.');
 });
 
-it('explains where a remote user can manage recovery', async () => {
+it('explains where a remote user can manage recovery', () => {
   vi.spyOn(lan, 'onThisComputer').mockReturnValue(false);
   const calls = mockApi({}).calls;
   renderWithApp(<BackupRecovery />);
-  await userEvent.click(screen.getByRole('button', { name: 'Backup & Recovery' }));
   expect(screen.getByText('Manage backups on the computer running TTSNative.')).toBeInTheDocument();
   expect(calls.some((call) => call.path.startsWith(root))).toBe(false);
 });
@@ -107,7 +104,6 @@ it('offers backup scopes, verification, download and a separate restore', async 
     },
   });
   renderWithApp(<BackupRecovery />);
-  await user.click(screen.getByRole('button', { name: 'Backup & Recovery' }));
   const portable = within(screen.getByRole('region', { name: 'Portable backups' }));
   await user.selectOptions(portable.getByLabelText('Backup scope'), 'complete');
   await user.click(portable.getByRole('button', { name: 'Create portable backup' }));
@@ -162,7 +158,6 @@ it('reports an unavailable portable listing and keeps a damaged archive download
       }),
   });
   renderWithApp(<BackupRecovery />);
-  await user.click(screen.getByRole('button', { name: 'Backup & Recovery' }));
   expect(await screen.findByText('Checkpoints unavailable.')).toBeVisible();
   expect(await screen.findByText('Listing unavailable.')).toBeVisible();
   const portable = within(screen.getByRole('region', { name: 'Portable backups' }));
@@ -193,7 +188,6 @@ it('reports progress while creating a database checkpoint and prevents a second 
   });
   const user = userEvent.setup();
   renderWithApp(<BackupRecovery />);
-  await user.click(screen.getByRole('button', { name: 'Backup & Recovery' }));
   const create = screen.getByRole('button', { name: 'Create database checkpoint' });
   await user.click(create);
   expect(await screen.findByText('Working…')).toBeVisible();

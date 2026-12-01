@@ -148,6 +148,26 @@ def test_consistent_snapshot_pass_does_not_publish_changed_files(
     assert not (tmp_path / "racing.zip").exists()
 
 
+def test_backup_retries_when_imported_audio_disappears(
+    client: TestClient, services: Services, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    media = services.db.path.parent / "media" / "imports" / "fixture.wav"
+    media.parent.mkdir(parents=True)
+    media.write_bytes(b"an imported audio fixture")
+    original = backup._archive_file
+
+    def racing(zipped: ZipFile, source: Path, name: str) -> backup.BackupFile:
+        if source == media:
+            source.unlink()
+        return original(zipped, source, name)
+
+    monkeypatch.setattr(backup, "_archive_file", racing)
+    response = client.post(ROUTE, json={"scope": "essential"})
+    assert response.status_code == 409 and "file changed during backup" in response.json()["error"]["message"]
+    assert not list((services.db.path.parent / "recovery" / "portable").iterdir())
+    assert client.post(ROUTE, json={"scope": "essential"}).status_code == 201
+
+
 def test_database_write_during_copy_prevents_publication(
     services: Services, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

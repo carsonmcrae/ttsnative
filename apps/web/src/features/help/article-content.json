@@ -419,7 +419,7 @@
         "On the host computer, open Settings → Storage to see free space, audio cache usage and the categories using disk space.",
         "Under Audio cache allocation, choose MB or GB, enter a maximum and choose Apply limit. Restore recommended returns to the app’s default allocation.",
         "When the new limit is below current usage, review the confirmation. TTSNative removes the least recently used eligible clips first and keeps clips in active use.",
-        "Open a storage category to see items and sort them. Use the shown management links or eligible removal actions to handle sources, recordings and finished exports individually.",
+        "Open a storage category to see its items. Use the action beside an item to remove it or open its management page.",
         "Choose Clear audio cache and review the confirmation to reclaim space used by regenerable clips. The result reports how much space was recovered."
       ],
       "example": "Use a smaller cache on a laptop with limited disk space. Keep a larger cache if you repeatedly listen to long books.",
@@ -444,9 +444,9 @@
       "title": "Back up and recover your library",
       "summary": "Create and verify a database checkpoint or a portable archive of the library and its files.",
       "terms": "database backups restore recovery preserve updates move verify storage copies corrupt migrate",
-      "target": "storage",
+      "target": "backup",
       "steps": [
-        "Open Settings → Storage → Backup & Recovery.",
+        "Open Settings → Backup & recovery. Storage also links to this page.",
         "Choose Create database checkpoint for reading text, notes, casts, library organization and server settings. Choose Verify to check it, or Restore to a new folder to inspect a separate copy.",
         "For an archive you can move to another drive, choose a Backup scope and select Create portable backup. Essential includes the library and its recordings, voices, covers and imported media. Complete also includes finished and unfinished audiobook exports.",
         "Choose Verify backup and review the contents summary before downloading. Restore separate library creates a separate folder for inspection. Keep backups private and store a copy separately from the host."
@@ -466,7 +466,7 @@
         "alt": "Portable backups shows a verified archive and its download and restore controls.",
         "caption": "Verify a database checkpoint and a portable archive, then download the archive.",
         "transcript": [
-          "In Storage → Backup & Recovery, create a database checkpoint and choose Verify.",
+          "In Settings → Backup & recovery, create a database checkpoint and choose Verify. The video shows the earlier location under Storage.",
           "In Portable backups, select Complete with exports as the backup scope.",
           "Create a portable backup and choose Verify backup to check the archive.",
           "Review the contents and choose Download."

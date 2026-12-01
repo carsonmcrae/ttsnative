@@ -13,21 +13,24 @@ docs: changed
 - Attach private comments to a passage or chapter and jump to their text from the reader.
 - Save a text, Markdown or Word copy of a document, or open a print preview to save a PDF.
 - Create and verify portable library backups and recover them into a separate folder.
-- Import your own background music or sound effects as WAV files and assign them to books or sections.
+- Import WAV files in Music & sound effects up to the standard WAV size limit, assign them to books or sections, and review audio imports in Storage.
 - Install optional Kokoro acceleration on compatible Windows PCs with NVIDIA graphics.
 
 ## Improved
 
 - Expand Reading settings when you need it and jump to a character's dialogue or sound-effect placement in the current chapter.
-- Review local storage by category, set the generated audio cache limit, and see the space recovered when you clean it up.
+- Review grouped storage usage, remove eligible files where you find them, and set the generated audio cache limit. Manage backups in their own Settings page or reach them from Storage.
+- See which EPUBs count as on-demand downloads and where to find the source files saved with your library copies.
 - Follow captioned app walkthroughs in Help, including an example of adding a custom dialogue tag and hearing the assigned voice.
 - Choose from two more offline background tracks, Forget Me Not and Garden Breeze and Birds.
-- Keep search inputs steady as results change and cancel a voice preview while it prepares.
+- Scan grouped search results without the space below the search box changing. Cancel a voice preview while it prepares or jump from an unavailable voice to its installation options.
+- Keep searches visible and expand filters and sorting when needed. Find the document and format choices for your first export.
 
 ## Fixed
 
 - A development build shows its own notes as preview notes so you can tell which release is installed.
 - Changing a bundled book's reading mode keeps the voices and effects you assigned by hand.
+- Help guides scroll with the page and open at the top. Scanned PDF review uses the same file picker as other imports.
 
 ## Technical
 

@@ -105,8 +105,11 @@ function CommentCard({
   const { detached, segmentIndex } = comment;
   const locationType = comment.paragraphIndex == null ? 'Section or page' : 'Paragraph';
   return (
-    <li className="flex flex-col gap-2 rounded-[var(--radius-md)] border border-line p-3">
-      <h3 ref={heading} tabIndex={-1} className="text-sm font-medium">
+    <li
+      data-selected={selected}
+      className="flex flex-col gap-2 rounded-[var(--radius-md)] border border-line p-3 data-[selected=true]:border-accent"
+    >
+      <h3 ref={heading} tabIndex={-1} className="text-sm font-semibold wrap-anywhere">
         {location} · {comment.quote ? 'Selected text' : locationType}
       </h3>
       {detached ? (
@@ -115,7 +118,7 @@ function CommentCard({
         </p>
       ) : null}
       {comment.quote ? (
-        <blockquote className="max-h-24 overflow-y-auto border-l-2 border-accent pl-2 text-xs wrap-anywhere whitespace-pre-wrap text-muted">
+        <blockquote className="max-h-24 overflow-y-auto rounded-r-[var(--radius-sm)] border-l-2 border-accent bg-surface-2 px-3 py-2 text-[13px] wrap-anywhere whitespace-pre-wrap text-muted">
           {comment.quote}
         </blockquote>
       ) : null}
@@ -184,18 +187,20 @@ function CommentsList({
   );
   return (
     <>
-      <Checkbox
-        checked={showIndicators}
-        onCheckedChange={onShowIndicators}
-        label="Show comment indicators in the reader"
-      />
+      <div className="border-b border-line pb-3">
+        <Checkbox
+          checked={showIndicators}
+          onCheckedChange={onShowIndicators}
+          label="Show comment indicators in the reader"
+        />
+      </div>
       {comments ? (
         <>
           {requested && !comments.some((comment) => comment.id === requested) ? (
             <Banner tone="warning">This comment is no longer available.</Banner>
           ) : null}
           {comments.length === 0 ? (
-            <p className="text-sm text-muted">
+            <p className="rounded-[var(--radius-md)] bg-surface-2 p-4 text-sm text-muted">
               No comments yet. Add one here or select a passage in the reader.
             </p>
           ) : (
@@ -249,7 +254,7 @@ function CommentEditor({
     <>
       {mode.type === 'add' &&
         (mode.selection ? (
-          <blockquote className="max-h-32 overflow-y-auto border-l-2 border-accent pl-2 text-sm wrap-anywhere whitespace-pre-wrap text-muted">
+          <blockquote className="max-h-32 overflow-y-auto rounded-r-[var(--radius-sm)] border-l-2 border-accent bg-surface-2 px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap text-muted">
             {quote}
           </blockquote>
         ) : (

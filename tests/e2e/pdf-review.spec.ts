@@ -12,9 +12,10 @@ test('reviews a PDF page and imports only the corrected text', async ({ page }) 
   await page.goto('/library');
   await page.getByRole('button', { name: 'Review a scanned PDF' }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Review a scanned PDF' });
-  await dialog
-    .getByLabel('PDF file')
-    .setInputFiles(path.join('tests', 'fixtures', 'documents', 'sample.pdf'));
+  const picker = dialog.getByLabel('Choose PDF file');
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), picker.press('Space')]);
+  await chooser.setFiles(path.join('tests', 'fixtures', 'documents', 'sample.pdf'));
+  await expect(dialog.getByText('sample.pdf', { exact: true })).toBeVisible();
   await dialog.getByLabel('First page').fill('2');
   await dialog.getByLabel('Last page (optional)').fill('2');
   await dialog.getByRole('button', { name: 'Preview pages' }).click();

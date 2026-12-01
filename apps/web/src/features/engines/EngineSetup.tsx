@@ -258,16 +258,36 @@ function RemoveEngine({ engine }: Readonly<{ engine: EngineInfo }>) {
   );
 }
 
-export function EnginePanel({ engine }: Readonly<{ engine: EngineInfo }>) {
+export function EnginePanel({
+  engine,
+  targeted = false,
+}: Readonly<{ engine: EngineInfo; targeted?: boolean }>) {
   const { install, update, repair, job } = useEngineInstall(engine);
   const recommended =
     engine.installOptions.find((option) => option.recommended) ?? engine.installOptions[0];
   const [option, setOption] = useState(recommended?.id);
   const { active, present, blocked, installable } = installState(engine, job);
   const chosen = engine.installOptions.find((item) => item.id === option);
+  const panel = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!targeted) return;
+    const element = panel.current!;
+    // Run after the Settings section's focus and scroll effect.
+    const frame = requestAnimationFrame(() => {
+      element.focus({ preventScroll: true });
+      element.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [targeted]);
 
   return (
-    <article className="flex flex-col gap-4" aria-labelledby={`engine-${engine.id}`}>
+    <article
+      ref={panel}
+      tabIndex={targeted ? -1 : undefined}
+      className="flex scroll-mt-3 flex-col gap-4 rounded-[var(--radius-md)] focus:outline-2 focus:outline-offset-4 focus:outline-accent"
+      aria-labelledby={`engine-${engine.id}`}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">

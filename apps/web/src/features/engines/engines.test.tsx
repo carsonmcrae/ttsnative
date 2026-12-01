@@ -13,6 +13,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EngineInfo, JobOut } from '@/api/types';
 import { json, kokoro, mockApi, preferences, renderWithApp } from '@/test/render';
+import { renderSettings } from '@/test/settings';
 import { DefaultVoicesBanner, EnginePanel } from './EngineSetup';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -28,6 +29,33 @@ const engine = (overrides: Partial<EngineInfo>) =>
 const base = { 'GET /api/preferences': preferences, 'GET /api/engines': [kokoro()] };
 
 describe('EnginePanel', () => {
+  it.each([
+    ['piper', 'Piper voice pack'],
+    ['chatterbox', 'Chatterbox Turbo'],
+  ])(
+    'focuses the installation panel for %s when opened from the voice library',
+    async (id, name) => {
+      const { calls } = mockApi({
+        ...base,
+        'GET /api/engines': [
+          kokoro(),
+          engine({ id: 'piper', name: 'Piper voice pack', status: 'not_installed' }),
+          engine({ status: 'not_installed' }),
+        ],
+      });
+      const { user } = renderSettings('/settings?engine=' + id + '#engines');
+      const panel = await screen.findByRole('article', { name });
+      await waitFor(() => expect(panel).toHaveFocus());
+      expect(
+        within(panel).getByRole('button', { name: new RegExp('Install ' + name) }),
+      ).toBeVisible();
+      expect(calls.every(({ method }) => method === 'GET')).toBe(true);
+      await user.click(screen.getByRole('link', { name: 'Appearance' }));
+      expect(panel).not.toBeVisible();
+      expect(panel).not.toHaveFocus();
+    },
+  );
+
   it('labels every engine state', async () => {
     mockApi({
       ...base,

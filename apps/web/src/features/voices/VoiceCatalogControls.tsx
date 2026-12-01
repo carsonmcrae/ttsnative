@@ -9,8 +9,8 @@ import { Search } from 'lucide-react';
 import { useMemo } from 'react';
 import type { VoiceInfo } from '@/api/types';
 import { Button } from '@/components/ui/Button';
-import { Field, Input, Select } from '@/components/ui/Field';
-import { cn } from '@/lib/cn';
+import { Field, Input } from '@/components/ui/Field';
+import { FilterSelect, SearchFilters } from '@/components/ui/SearchFilters';
 import { DEFAULT_VOICE_FILTERS, voiceEngineLabel, voiceGrades } from './voiceCatalog';
 import type { VoiceFilters, VoiceSort } from './voiceCatalog';
 
@@ -77,39 +77,6 @@ function options(voices: readonly VoiceInfo[]) {
   ] as const;
 }
 
-function CatalogSelect<Value extends string>({
-  label,
-  className,
-  value,
-  choices,
-  onChange,
-}: Readonly<{
-  label: string;
-  className?: string;
-  value: Value;
-  choices: readonly Choice<Value>[];
-  onChange: (value: Value) => void;
-}>) {
-  return (
-    <Field label={label} className={cn('min-w-0', className)}>
-      {({ id }) => (
-        <Select
-          id={id}
-          value={value}
-          onChange={(event) => onChange(event.target.value as Value)}
-          className="min-w-0 max-sm:h-11"
-        >
-          {choices.map(({ value: option, label: name }) => (
-            <option key={option} value={option}>
-              {name}
-            </option>
-          ))}
-        </Select>
-      )}
-    </Field>
-  );
-}
-
 export function VoiceCatalogControls({
   all,
   filters,
@@ -126,52 +93,56 @@ export function VoiceCatalogControls({
   const filterOptions = useMemo(() => options(all), [all]);
   const setFilter = (key: keyof VoiceFilters, value: string) =>
     setFilters({ ...filters, [key]: value });
-  const canReset =
-    sort !== 'catalog' ||
-    (Object.keys(filters) as (keyof VoiceFilters)[]).some(
-      (key) => filters[key] !== DEFAULT_VOICE_FILTERS[key],
-    );
+  const activeCount =
+    filterOptions.filter(({ key }) => filters[key] !== DEFAULT_VOICE_FILTERS[key]).length +
+    Number(sort !== 'catalog');
 
   return (
-    <div className="grid min-w-0 grid-cols-2 content-start gap-3 lg:grid-cols-4">
-      <Field label="Search voices" className="col-span-2 lg:col-span-3">
-        {({ id }) => (
-          <div className="relative">
-            <Search
-              size={16}
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-subtle"
-            />
-            <Input
-              id={id}
-              placeholder="Search by name, language or engine"
-              className="pl-9 max-sm:h-11"
-              value={filters.query}
-              onChange={(event) => setFilter('query', event.target.value)}
-            />
-          </div>
-        )}
-      </Field>
-      <CatalogSelect
-        label="Sort by"
-        className="col-span-2 lg:col-span-1"
-        value={sort}
-        choices={SORTS}
-        onChange={setSort}
-      />
-      {filterOptions.map(({ key, label, choices }) => (
-        <CatalogSelect
-          key={key}
-          label={label}
-          value={filters[key]}
-          choices={choices}
-          onChange={(value) => setFilter(key, value)}
+    <SearchFilters
+      activeCount={activeCount}
+      search={
+        <Field label="Search voices">
+          {({ id }) => (
+            <div className="relative">
+              <Search
+                size={16}
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-subtle"
+              />
+              <Input
+                id={id}
+                placeholder="Search by name, language or engine"
+                className="pl-9 max-sm:h-11"
+                value={filters.query}
+                onChange={(event) => setFilter('query', event.target.value)}
+              />
+            </div>
+          )}
+        </Field>
+      }
+    >
+      <div className="grid grid-cols-2 content-start gap-3 lg:grid-cols-4">
+        <FilterSelect
+          label="Sort by"
+          className="col-span-2 lg:col-span-1"
+          value={sort}
+          choices={SORTS}
+          onChange={setSort}
         />
-      ))}
+        {filterOptions.map(({ key, label, choices }) => (
+          <FilterSelect
+            key={key}
+            label={label}
+            value={filters[key]}
+            choices={choices}
+            onChange={(value) => setFilter(key, value)}
+          />
+        ))}
+      </div>
       <Button
         size="sm"
-        className="min-h-10 min-w-0 self-end"
-        disabled={!canReset}
+        className="mt-3"
+        disabled={!activeCount && !filters.query}
         onClick={() => {
           setFilters(DEFAULT_VOICE_FILTERS);
           setSort('catalog');
@@ -179,6 +150,6 @@ export function VoiceCatalogControls({
       >
         Reset filters and sort
       </Button>
-    </div>
+    </SearchFilters>
   );
 }
