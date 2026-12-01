@@ -38,20 +38,26 @@ const edited: EditorState = {
   history: [{ ...entry, version: 2, action: 'undo', active: false }, entry],
 };
 
+function editDialogProps() {
+  return {
+    section,
+    passages,
+    error: null,
+    loadingError: null,
+    busy: false,
+    onRetry: vi.fn(),
+    onSave: vi.fn(),
+    onClose: vi.fn(),
+  };
+}
+
 describe('editing while the reader changes', () => {
   it('focuses the selected range and retains a stale draft for copying', async () => {
     const user = userEvent.setup();
     const props = {
-      section,
-      passages,
+      ...editDialogProps(),
       selection: { passage: passages[0]!, start: 2, end: 6 },
       version: 0,
-      error: null,
-      loadingError: null,
-      busy: false,
-      onRetry: vi.fn(),
-      onSave: vi.fn(),
-      onClose: vi.fn(),
     };
     const view = render(<DocumentEditDialog {...props} />);
     const field = screen.getByLabelText<HTMLTextAreaElement>('Reading text');
@@ -75,16 +81,9 @@ describe('editing while the reader changes', () => {
   it('reports load errors, retries, and tolerates a paragraph disappearing from the picker', async () => {
     const user = userEvent.setup();
     const props = {
-      section,
-      passages,
+      ...editDialogProps(),
       selection: null,
       version: undefined,
-      error: null,
-      loadingError: null,
-      busy: false,
-      onRetry: vi.fn(),
-      onSave: vi.fn(),
-      onClose: vi.fn(),
     };
     const view = render(<DocumentEditDialog {...props} />);
     expect(screen.getByText('Loading paragraph text…')).toBeVisible();

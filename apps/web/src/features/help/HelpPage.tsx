@@ -129,16 +129,14 @@ function HelpDetail({ articleId }: Readonly<{ articleId: string }>) {
               <p className="mt-1 text-sm leading-relaxed text-muted">{article.example}</p>
             </section>
           )}
-          {article.troubleshooting.length ? (
-            <section aria-label="Troubleshooting" className="mt-6 space-y-2">
-              <h2 className="font-semibold">Troubleshooting</h2>
-              <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
-                {article.troubleshooting.map((tip) => (
-                  <li key={tip}>{tip}</li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
+          <section aria-label="Troubleshooting" className="mt-6 space-y-2">
+            <h2 className="font-semibold">Troubleshooting</h2>
+            <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
+              {article.troubleshooting.map((tip) => (
+                <li key={tip}>{tip}</li>
+              ))}
+            </ul>
+          </section>
           <Link className={buttonClasses('secondary', 'md', 'mt-6')} to={guidePath(article.target)}>
             <Focus size={17} aria-hidden="true" /> Show me in the app
           </Link>

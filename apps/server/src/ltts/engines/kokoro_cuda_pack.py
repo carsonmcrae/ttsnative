@@ -35,7 +35,8 @@ _WORKING_BYTES = CUDA_WHEELS.total_bytes + DISK_BYTES
 
 
 def _blocker() -> str | None:
-    if sys.platform != "win32" or platform.machine().lower() not in ("amd64", "x86_64"):
+    platform_id = sys.platform
+    if platform_id != "win32" or platform.machine().lower() not in ("amd64", "x86_64"):
         return "This optional CUDA pack currently supports Windows x64."
     if sys.version_info[:2] != (3, 12):
         return "This optional CUDA pack requires the app’s Python 3.12 runtime."

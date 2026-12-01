@@ -14,6 +14,7 @@ import platform
 import shutil
 import subprocess
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 from ltts.common import NO_CONSOLE_WINDOW, ApiModel
@@ -43,43 +44,45 @@ def _vendor(hardware_id: str) -> str:
     return _PCI_VENDORS.get(hardware_id.removeprefix("0x").upper(), "Other")
 
 
-def _windows_adapters() -> list[GpuInfo]:
-    import winreg
-
-    result: list[GpuInfo] = []
-    seen: set[str] = set()
-    try:
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _WINDOWS_VIDEO_KEY) as key:
-            paths = [winreg.EnumValue(key, i)[1] for i in range(winreg.QueryInfoKey(key)[1])]
-    except OSError:
-        return result
-    for path in paths:
-        if not isinstance(path, str) or not path.casefold().startswith(_MACHINE_PREFIX):
-            continue
-        relative = path[len(_MACHINE_PREFIX) :]
-        adapter_id = relative.rpartition("\\")[0].casefold()
-        if adapter_id in seen:
-            continue
-        adapter = _windows_adapter(relative)
-        if adapter is not None:
-            seen.add(adapter_id)
-            result.append(adapter)
-    return result
-
-
-def _windows_adapter(relative: str) -> GpuInfo | None:
-    import winreg
-
-    try:
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, relative) as key:
-            name = winreg.QueryValueEx(key, "DriverDesc")[0]
-            device_id = winreg.QueryValueEx(key, "MatchingDeviceId")[0]
-    except OSError:
-        return None
+def _display_adapter(name: object, device_id: object) -> GpuInfo | None:
     vendor = str(device_id).casefold().partition("ven_")[2][:4]
     if not vendor or not isinstance(name, str) or not name.strip():
         return None  # skip software-only display entries
     return GpuInfo(vendor=_vendor(vendor), name=name.strip(), memory_mb=None)
+
+
+def _display_paths(values: list[object]) -> Iterator[str]:
+    for value in values:
+        if isinstance(value, str) and value.casefold().startswith(_MACHINE_PREFIX):
+            yield value[len(_MACHINE_PREFIX) :]
+
+
+def _windows_adapters() -> list[GpuInfo]:
+    adapters: list[GpuInfo] = []
+    if sys.platform == "win32":
+        import winreg
+
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _WINDOWS_VIDEO_KEY) as key:
+                paths = [winreg.EnumValue(key, i)[1] for i in range(winreg.QueryInfoKey(key)[1])]
+        except OSError:
+            return adapters
+        seen: set[str] = set()
+        for relative in _display_paths(paths):
+            adapter_id = relative.rpartition("\\")[0].casefold()
+            if adapter_id in seen:
+                continue
+            try:
+                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, relative) as key:
+                    adapter = _display_adapter(
+                        winreg.QueryValueEx(key, "DriverDesc")[0], winreg.QueryValueEx(key, "MatchingDeviceId")[0]
+                    )
+            except OSError:
+                continue
+            if adapter is not None:
+                seen.add(adapter_id)
+                adapters.append(adapter)
+    return adapters
 
 
 def _linux_adapters(root: Path = Path("/sys/class/drm")) -> list[GpuInfo]:
@@ -101,13 +104,11 @@ def _linux_adapters(root: Path = Path("/sys/class/drm")) -> list[GpuInfo]:
 
 def _platform_adapters() -> list[GpuInfo]:
     platform_id = sys.platform
-    if platform_id == "win32":
-        return _windows_adapters()
     if platform_id == "linux":
         return _linux_adapters()
     if platform_id == "darwin" and platform.machine() == "arm64":
         return [GpuInfo(vendor="Apple", name="Apple Silicon GPU (Metal)", memory_mb=None)]
-    return []
+    return _windows_adapters()
 
 
 @functools.cache

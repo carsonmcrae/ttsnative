@@ -180,3 +180,26 @@ it('reports an unavailable portable listing and keeps a damaged archive download
   expect(failed.getByRole('button', { name: 'Verify backup' })).toBeDisabled();
   expect(failed.getByRole('button', { name: 'Restore separate library' })).toBeDisabled();
 });
+
+it('reports progress while creating a database checkpoint and prevents a second click', async () => {
+  let finish = () => {};
+  mockApi({
+    ['GET ' + root]: [],
+    ['GET ' + root + '/archives']: [],
+    ['POST ' + root]: () =>
+      new Promise((resolve) => {
+        finish = () => resolve(example);
+      }),
+  });
+  const user = userEvent.setup();
+  renderWithApp(<BackupRecovery />);
+  await user.click(screen.getByRole('button', { name: 'Backup & Recovery' }));
+  const create = screen.getByRole('button', { name: 'Create database checkpoint' });
+  await user.click(create);
+  expect(await screen.findByText('Working…')).toBeVisible();
+  expect(create).toBeDisabled();
+  finish();
+  expect(
+    await screen.findByText('Checkpoint created and its restored copy verified.'),
+  ).toBeVisible();
+});

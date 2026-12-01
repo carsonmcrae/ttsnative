@@ -48,6 +48,15 @@ def _read_entries(path: Path) -> tuple[dict[str, bytes], dict]:
     return items, json.loads(items.pop(backup.MANIFEST))
 
 
+def _replace_database(path: Path, members: dict[str, bytes], manifest: dict, replacement: bytes) -> None:
+    members[backup.DATABASE] = replacement
+    manifest["files"][0].update(bytes=len(replacement), sha256=hashlib.sha256(replacement).hexdigest())
+    with ZipFile(path, "w") as changed:
+        for name, data in members.items():
+            changed.writestr(name, data)
+        changed.writestr(backup.MANIFEST, json.dumps(manifest))
+
+
 @pytest.mark.parametrize(
     "failure",
     [
@@ -165,13 +174,7 @@ def test_a_checked_database_with_integration_secrets_is_not_transportable(servic
     db.write_bytes(members[backup.DATABASE])
     with closing(sqlite3.connect(db)) as conn, conn:
         conn.execute("INSERT INTO integrations (name, config_json) VALUES('other','{}')")
-    members[backup.DATABASE] = db.read_bytes()
-    db_entry = manifest["files"][0]
-    db_entry.update(bytes=len(members[backup.DATABASE]), sha256=hashlib.sha256(members[backup.DATABASE]).hexdigest())
-    with ZipFile(path, "w") as changed:
-        for name, data in members.items():
-            changed.writestr(name, data)
-        changed.writestr(backup.MANIFEST, json.dumps(manifest))
+    _replace_database(path, members, manifest, db.read_bytes())
     with pytest.raises(ConflictError, match="contains device credentials or integration"):
         backup.verify_archive(path)
 
@@ -267,14 +270,7 @@ def test_bad_sqlite_bytes_and_archive_size_keeps_restore_unavailable(
         with pytest.raises(ConflictError):
             backup.archive_manifest(path)
     members, manifest = _read_entries(path)
-    members[backup.DATABASE] = b"plaintext is not a library"
-    manifest["files"][0].update(
-        bytes=len(members[backup.DATABASE]), sha256=hashlib.sha256(members[backup.DATABASE]).hexdigest()
-    )
-    with ZipFile(path, "w") as changed:
-        for name, data in members.items():
-            changed.writestr(name, data)
-        changed.writestr(backup.MANIFEST, json.dumps(manifest))
+    _replace_database(path, members, manifest, b"plaintext is not a library")
     with pytest.raises(ConflictError):
         backup.verify_archive(path)
     assert path.exists()

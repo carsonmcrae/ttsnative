@@ -47,6 +47,7 @@ describe('Help & Tutorials', () => {
     for (const article of HELP_ARTICLES) {
       expect(helpArticlePath(article.id)).toBe('/help/' + article.id);
       expect(Object.hasOwn(GUIDE_TARGETS, article.target)).toBe(true);
+      expect(article.troubleshooting.length).toBeGreaterThan(0);
       for (const related of article.related) expect(ids.has(related)).toBe(true);
     }
     for (const { article } of LESSONS) {

@@ -101,6 +101,8 @@ it('keeps keyboard selection stable and opens a result selected with the pointer
   await user.keyboard('{ArrowDown}');
   await user.type(combobox, 'sentence');
   const option = await within(dialog).findByRole('option', { name: /Chapter Two/ });
+  await user.keyboard('{ArrowUp}');
+  expect(option).toHaveAttribute('aria-selected', 'true');
   await user.keyboard('{Escape}');
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Search this document' }));
