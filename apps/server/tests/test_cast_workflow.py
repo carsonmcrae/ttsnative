@@ -22,6 +22,20 @@ def manuscript(client: TestClient, text: str) -> str:
     return str(response.json()["id"])
 
 
+def render_cast(client: TestClient, document_id: str, voice: str, mode: str) -> None:
+    if mode == "playback":
+        audio = client.get(f"/api/documents/{document_id}/segments/0/audio", params={"voice": voice})
+        assert audio.status_code == 200 and audio.content.startswith(b"RIFF")
+        return
+
+    queued = client.post("/api/exports", json={"documentId": document_id, "voiceId": voice, "format": mode})
+    assert queued.status_code == 202
+    job = wait_job(client, queued.json()["id"])
+    assert job["status"] == "succeeded", job
+    audio = client.get(f"/api/exports/{job['id']}/download")
+    assert audio.status_code == 200 and audio.headers["content-type"] == "audio/mpeg"
+
+
 def test_aliases_are_book_scoped_and_reused_in_a_saved_cast(client: TestClient, services: Services) -> None:
     text = "Beyond the door, the prince counts the keys.\n\nThe prince says, “The old oath still binds us.”"
     first, second = manuscript(client, text), manuscript(client, text)
@@ -209,16 +223,7 @@ def test_multiple_speakers_inside_one_sentence_reach_the_right_voice(
     review = client.get(f"{root}/cast/review").json()["lines"]
     assert len(review) == 1 and review[0]["detectedSpeakers"] == ["Ada", "Mara"]
 
-    if mode == "playback":
-        rendered = client.get(f"{root}/segments/0/audio", params={"voice": narrator.id})
-        assert rendered.status_code == 200 and rendered.content.startswith(b"RIFF")
-    else:
-        queued = client.post("/api/exports", json={"documentId": doc, "voiceId": narrator.id, "format": mode})
-        assert queued.status_code == 202
-        job = wait_job(client, queued.json()["id"])
-        assert job["status"] == "succeeded", job
-        rendered = client.get(f"/api/exports/{job['id']}/download")
-        assert rendered.status_code == 200 and rendered.headers["content-type"] == "audio/mpeg"
+    render_cast(client, doc, narrator.id, mode)
 
     assert [call[:2] for call in engines["chatterbox"].calls] == [("No,", "alpha")]
     assert [call[:2] for call in kokoro.calls] == [("Ada says, and Mara replies,", "alpha"), ("Wait.", "beta")]

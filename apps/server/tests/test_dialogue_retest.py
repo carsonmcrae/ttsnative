@@ -3,7 +3,8 @@
 """Purpose: Reproduce all five December issue #116 dialogue retests with original fixture prose.
 
 Scope: Quote-level speaker attribution, source offsets, and separation of narrator text. The adjacent
-examples test other manuscripts and intentionally unresolved dialogue. The supplied prose stays outside Git.
+examples test other manuscripts and intentionally unresolved dialogue.
+Does NOT belong: Private manuscript text or tests for choosing and saving manual corrections.
 """
 
 from __future__ import annotations

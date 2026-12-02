@@ -1,17 +1,21 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Purpose: Verify that a Cast Review correction changes only its selected quote."""
+"""Purpose: Verify that a Cast Review correction changes only its selected quote.
+
+Scope: Individual quote edits, stale text and requests, speaker persistence, playback and export.
+Does NOT belong: Automatic dialogue attribution patterns or quality of the individual voices.
+"""
 
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
-from conftest import FakeEngine, wait_job
+from conftest import FakeEngine
 from ltts.container import Services
 from ltts.documents.quote_overrides import QUOTE_SPEAKERS, CastLineUpdate, QuoteTarget
 from ltts.errors import ConflictError
-from test_cast_workflow import manuscript
+from test_cast_workflow import manuscript, render_cast
 
 
 def _target(quote: dict[str, Any]) -> dict[str, Any]:
@@ -47,15 +51,7 @@ def test_one_corrected_quote_changes_playback_and_exports(
     assert client.get(f"{root}/styles").json()["revision"] != revision
     assert {result["name"] for result in client.get(f"{root}/sections/0/characters").json()} == {"Edda", "Mara"}
 
-    if mode == "playback":
-        audio = client.get(f"{root}/segments/0/audio", params={"voice": narrator.id})
-        assert audio.status_code == 200 and audio.content.startswith(b"RIFF")
-    else:
-        queued = client.post("/api/exports", json={"documentId": doc, "voiceId": narrator.id, "format": mode})
-        assert queued.status_code == 202
-        job = wait_job(client, queued.json()["id"])
-        assert job["status"] == "succeeded", job
-        assert client.get(f"/api/exports/{job['id']}/download").headers["content-type"] == "audio/mpeg"
+    render_cast(client, doc, narrator.id, mode)
 
     assert [call[:2] for call in engines["chatterbox"].calls] == [("Wait.", "alpha")]
     assert [call[:2] for call in kokoro.calls] == [("No,", "beta"), ("Ada says, and Mara replies,", "alpha")]
