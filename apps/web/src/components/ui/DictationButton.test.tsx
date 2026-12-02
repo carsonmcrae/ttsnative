@@ -35,7 +35,7 @@ it('explains recovery and gives a matching report ID when the browser lacks reco
   expect(screen.getByRole('alert')).toHaveTextContent('On-device dictation is unavailable');
   const report = log.mock.lastCall?.[1] as { id: string };
   const link = screen.getByRole<HTMLAnchorElement>('link', { name: 'Report on GitHub' });
-  expect(new URL(link.href).searchParams.get('body')).toContain(report.id);
+  expect(new URL(link.href).searchParams.get('what')).toContain(report.id);
   await userEvent
     .setup()
     .click(screen.getByRole('button', { name: 'Use offline Windows dictation' }));

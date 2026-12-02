@@ -117,6 +117,11 @@ it('appends a transcript and keeps the existing chapter when more text would exc
     expect(field).toHaveValue('A draft.\n\nNew sentence.');
     expect(field.selectionStart).toBe(field.value.length);
     expect(field.selectionEnd).toBe(field.value.length);
+    field.focus();
+    field.setSelectionRange(2, 2);
+    await user.keyboard('fresh ');
+    expect(field).toHaveValue('A fresh draft.\n\nNew sentence.');
+    expect(field.selectionStart).toBe(8);
     await user.click(screen.getByRole('button', { name: 'Stop dictation' }));
     const full = 'a'.repeat(CHAPTER_TEXT_LIMIT);
     fireEvent.change(field, { target: { value: full } });

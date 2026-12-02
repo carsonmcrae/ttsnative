@@ -18,9 +18,11 @@ it('correlates a supplied server ID, deduplicates the failure and omits private 
     expect(report.id).toBe('TTS-1234567890abcdef');
     const draft = new URL(issueDraft(report));
     expect(draft.pathname).toBe('/carsonmcrae/ttsnative/issues/new');
-    const body = draft.searchParams.get('body');
-    expect(body).toContain(report.id);
-    expect(body).not.toContain(failure.message);
+    expect(draft.searchParams.get('template')).toBe('bug_report.yml');
+    expect(draft.searchParams.get('what')).toContain(report.id);
+    expect(draft.searchParams.get('diagnostics')).toContain('Code: http_400');
+    expect(draft.searchParams.get('version')).toBe('test');
+    expect(draft.href).not.toContain(encodeURIComponent(failure.message));
 
     const invalid = reportError(undefined, 'runtime', 'unexpected', 'Private paragraph');
     expect(invalid.id).toMatch(/^TTS-[0-9a-f]{16}$/);

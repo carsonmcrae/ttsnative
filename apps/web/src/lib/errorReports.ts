@@ -36,8 +36,11 @@ export function reportError(
 
 export function issueDraft(report: ErrorReport): string {
   const query = new URLSearchParams({
+    template: 'bug_report.yml',
     title: `Application error ${report.id}`,
-    body: `Error ID: ${report.id}\nArea: ${report.source}\nCode: ${report.code}\nApp version: ${appVersion()}\n\n## Steps to reproduce\n\n## Expected behavior\n\n## What happened\n`,
+    what: `Error ID: ${report.id}\n\nSteps to reproduce:\n\nExpected behavior:\n\nWhat happened:\n`,
+    version: appVersion(),
+    diagnostics: `Error ID: ${report.id}\nArea: ${report.source}\nCode: ${report.code}`,
   });
   return `${HOMEPAGE}/issues/new?${query}`;
 }
