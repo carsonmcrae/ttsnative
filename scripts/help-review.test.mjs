@@ -148,6 +148,23 @@ test('maps shared search and the current imported music, storage and backup sett
   assert.ok(reports[3]?.guides.includes('docs/guides/data-safety.md'));
 });
 
+test('maps Writing desk and optional setup to their guide without using the global fallback', () => {
+  const patch = '-aria-label="Old"\n+aria-label="New"';
+  const reports = reviewHelp(
+    [
+      edit(ui + 'features/manuscripts/ManuscriptEditor.tsx', patch),
+      edit(ui + 'features/assistant/AssistantLauncher.tsx', patch),
+      edit(ui + 'features/settings/OptionalComponentsSection.tsx', patch),
+      edit('docs/guides/writing-desk.md'),
+    ],
+    () => null,
+  );
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0]?.id, importing);
+  assert.equal(reports[0]?.shared, false);
+  assert.deepEqual(reports[0]?.guideEdits, ['docs/guides/writing-desk.md']);
+});
+
 test('finds relevant article, lesson, target, captions and guide edits while ignoring removals and unrelated guides', () => {
   const reports = reviewHelp(
     [
