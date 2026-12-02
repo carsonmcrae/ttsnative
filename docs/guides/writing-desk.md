@@ -14,11 +14,11 @@ Use **Download** to choose Word, Markdown, EPUB, HTML, or plain text. Word inclu
 
 ## Dictate offline
 
-In the Windows x64 app, use **Dictate** in a chapter or in **Simple TTS**. On first use, choose **Download offline dictation** to add the English Whisper.cpp component (about 146 MiB, MIT license). Place the cursor or select the words to replace, speak, then choose **Stop and transcribe**. Review the text before saving. Each recording lasts up to 58 seconds. **Cancel dictation** discards the current recording and keeps the text already in the editor.
+In the Windows x64 app, use **Dictate** in a chapter or in **Simple TTS**. On first use, choose **Download offline dictation** to add the English Whisper.cpp component (about 146 MiB, MIT license). Place the cursor or select the words to replace, speak, then choose **Stop and transcribe**. With the cursor in the editor, **Alt+Shift+D** starts or stops Windows offline dictation. Review the text before saving. Each recording lasts up to 58 seconds. **Cancel dictation** discards the current recording and keeps the text already in the editor.
 
 The local browser can use on-device speech recognition where supported. In a browser on the Windows host, **Use offline Windows dictation** also offers the Whisper component. Audio and transcripts stay on this computer. If Windows blocks the microphone, allow desktop apps to use it in **Settings → Privacy & security → Microphone**, then retry. For recurring failures, **Report on GitHub** opens a draft with the error ID for you to review.
 
-In Windows dictation, open **Microphone settings** beside **Dictate** to choose an input and select **Test microphone**. Speak and watch the level meter. If it stays still, try another input or check **Windows Settings → System → Sound → Input**. Your device preference backup includes your input choice. Choose **System default** or another input if you restore to a device that does not have the same microphone.
+In Windows dictation, open **Microphone settings** beside **Dictate** to choose an input and select **Test microphone**. The test shows microphone access, which input opened when the browser provides its name, and the audio signal. You can run it before downloading the speech model. If the meter stays still, try another input or check **Windows Settings → System → Sound → Input**. Your device preference backup includes your input choice. Choose **System default** or another input if you restore to a device that does not have the same microphone.
 
 ## Review Markdown before importing
 

@@ -6,7 +6,7 @@
  * Does NOT belong: Persistent recordings or remote recognition.
  */
 import { Mic, Square } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { api } from '@/api/client';
 import { listInputs, PcmRecorder, type AudioInput } from '@/lib/audio/pcmRecorder';
 import { DICTATION_INPUT_KEY, readDeviceSetting, saveDeviceSetting } from '@/lib/deviceSettings';
@@ -14,11 +14,15 @@ import { explainMicrophoneError, MicrophoneError } from '@/lib/audio/recorder';
 import { encodeWav, resampleLinear } from '@/lib/audio/wav';
 import { reportError, type ErrorReport } from '@/lib/errorReports';
 import { Button } from './Button';
+import { Field, Select } from './Field';
 import { RecoverableError } from './RecoverableError';
 
 type Status = { supported: boolean; installed: boolean };
 type Phase =
   'idle' | 'starting' | 'setup' | 'installing' | 'recording' | 'testing' | 'transcribing';
+type MicrophonePermission = 'Not checked' | 'Allowed' | 'Blocked' | 'Could not check';
+type ActiveInput = ReturnType<PcmRecorder['activeInput']>;
+type DictationError = { report: ErrorReport; message: string };
 type Capture = {
   recorder: PcmRecorder;
   stop: AbortController;
@@ -29,7 +33,7 @@ export type DictationProps = Readonly<{ controls: string; onText: (text: string)
 const PATH = '/api/dictation';
 const statusText: Partial<Record<Phase, string>> = {
   recording: 'Listening on this device…',
-  testing: 'Speak to check the input level. The test does not transcribe.',
+  testing: 'Speak to check the input level.',
   installing: 'Downloading offline dictation…',
   transcribing: 'Transcribing on this device…',
 };
@@ -45,11 +49,199 @@ function release(capture: Capture) {
   capture.recorder.release();
 }
 
+function useDictationShortcut(controls: string) {
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const editor = document.getElementById(controls);
+    const handleShortcut = (event: KeyboardEvent) => {
+      if (event.code !== 'KeyD' || !event.altKey || !event.shiftKey || event.repeat) return;
+      event.preventDefault();
+      button.current?.click();
+    };
+    editor?.addEventListener('keydown', handleShortcut);
+    return () => editor?.removeEventListener('keydown', handleShortcut);
+  }, [controls]);
+  return button;
+}
+
+function DictationSetup({
+  onInstall,
+  onCancel,
+}: Readonly<{
+  onInstall: () => void;
+  onCancel: () => void;
+}>) {
+  return (
+    <div className="space-y-2 text-sm">
+      <p>
+        Download offline English dictation (about 146 MiB). Requires 64-bit Windows and runs on the
+        CPU. The model uses about 388 MB of memory. Whisper.cpp and the model use the MIT license.
+      </p>
+      <Button size="sm" onClick={onInstall}>
+        Download offline dictation
+      </Button>
+      <Button size="sm" onClick={onCancel}>
+        Cancel
+      </Button>
+    </div>
+  );
+}
+
+interface MicrophonePanelProps {
+  phase: Phase;
+  input: string;
+  inputs: readonly AudioInput[];
+  activeInput: ActiveInput;
+  permission: MicrophonePermission;
+  peak: number;
+  onInputChange: (deviceId: string) => void;
+  onTest: () => void;
+}
+
+function MicrophonePanel({
+  phase,
+  input,
+  inputs,
+  activeInput,
+  permission,
+  peak,
+  onInputChange,
+  onTest,
+}: Readonly<MicrophonePanelProps>) {
+  return (
+    <div className="flex w-full flex-wrap items-end gap-3 rounded-lg border border-line p-3">
+      <Field label="Dictation microphone" className="max-w-full min-w-0">
+        {({ id }) => (
+          <Select
+            id={id}
+            value={input}
+            disabled={phase !== 'idle'}
+            onChange={(event) => onInputChange(event.currentTarget.value)}
+          >
+            <option value="">System default</option>
+            {input && !inputs.some((device) => device.deviceId === input) ? (
+              <option value={input}>Previously selected microphone</option>
+            ) : null}
+            {inputs.map((device) => (
+              <option key={device.deviceId} value={device.deviceId}>
+                {device.label}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      <Button size="sm" disabled={phase !== 'idle' && phase !== 'testing'} onClick={onTest}>
+        {phase === 'testing' ? 'Stop microphone test' : 'Test microphone'}
+      </Button>
+      <div className="w-full space-y-1 text-sm text-muted">
+        <p>Microphone access: {permission}</p>
+        {activeInput?.label ? <p>Input opened: {activeInput.label}</p> : null}
+        {permission === 'Allowed' ? (
+          <p>
+            {activeInput?.muted
+              ? 'The browser reports that the microphone track is muted.'
+              : peak >= 0.05
+                ? 'Audio activity detected. This test does not recognize speech.'
+                : peak > 0
+                  ? 'Very quiet input. Move closer or raise the Windows input volume.'
+                  : 'No audio activity yet. Speak and check the physical mute switch.'}
+          </p>
+        ) : null}
+      </div>
+      <p className="w-full text-sm text-muted">
+        Speak and watch the microphone level. If it stays still, try another input or check Windows
+        Settings under System → Sound → Input.
+      </p>
+    </div>
+  );
+}
+
+interface DictationControlsProps {
+  fieldId: string;
+  button: RefObject<HTMLButtonElement | null>;
+  phase: Phase;
+  level: number;
+  error: DictationError | undefined;
+  settingsOpen: boolean;
+  onDictate: () => void;
+  onCancel: () => void;
+  onInstall: () => void;
+  onToggleSettings: () => void;
+  children: ReactNode;
+}
+
+function DictationControls({
+  fieldId,
+  button,
+  phase,
+  level,
+  error,
+  settingsOpen,
+  onDictate,
+  onCancel,
+  onInstall,
+  onToggleSettings,
+  children,
+}: Readonly<DictationControlsProps>) {
+  const settingsButton = (
+    <Button
+      size="sm"
+      aria-expanded={settingsOpen}
+      disabled={phase !== 'idle'}
+      onClick={onToggleSettings}
+    >
+      Microphone settings
+    </Button>
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {phase === 'setup' ? (
+        <DictationSetup onInstall={onInstall} onCancel={onCancel} />
+      ) : (
+        <Button
+          ref={button}
+          size="sm"
+          aria-controls={fieldId}
+          aria-keyshortcuts="Alt+Shift+D"
+          title="Alt+Shift+D in the editor"
+          icon={phase === 'recording' ? <Square size={15} /> : <Mic size={15} />}
+          loading={['starting', 'installing', 'transcribing'].includes(phase)}
+          disabled={phase === 'testing'}
+          onClick={onDictate}
+        >
+          {phase === 'recording' ? 'Stop and transcribe' : 'Dictate'}
+        </Button>
+      )}
+      {phase === 'recording' || phase === 'starting' || phase === 'transcribing' ? (
+        <Button size="sm" onClick={onCancel}>
+          Cancel dictation
+        </Button>
+      ) : null}
+      <span role="status" className="text-sm text-muted">
+        {statusText[phase]}
+      </span>
+      {phase === 'recording' || phase === 'testing' ? (
+        <meter aria-label="Microphone level" min={0} max={1} value={level} />
+      ) : null}
+      {error ? (
+        <RecoverableError report={error.report}>
+          <p className="mb-2">{error.message}</p>
+          {settingsButton}
+        </RecoverableError>
+      ) : (
+        settingsButton
+      )}
+      {children}
+    </div>
+  );
+}
+
 export function NativeDictation({ controls, onText }: DictationProps) {
   const recording = useRef<Capture | null>(null);
   const receive = useRef(onText);
+  const dictateButton = useDictationShortcut(controls);
   const [phase, setPhase] = useState<Phase>('idle');
-  const [error, setError] = useState<{ report: ErrorReport; message: string }>();
+  const [error, setError] = useState<DictationError>();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [input, setInput] = useState(() => {
     const saved = readDeviceSetting(DICTATION_INPUT_KEY);
@@ -57,7 +249,9 @@ export function NativeDictation({ controls, onText }: DictationProps) {
   });
   const [inputs, setInputs] = useState<AudioInput[]>([]);
   const [level, setLevel] = useState(0);
-  const listening = phase === 'recording' || phase === 'testing';
+  const [peak, setPeak] = useState(0);
+  const [activeInput, setActiveInput] = useState<ActiveInput>();
+  const [permission, setPermission] = useState<MicrophonePermission>('Not checked');
   useEffect(() => {
     receive.current = onText;
   }, [onText]);
@@ -131,6 +325,8 @@ export function NativeDictation({ controls, onText }: DictationProps) {
     recording.current = capture;
     setError(undefined);
     setLevel(0);
+    setPeak(0);
+    setActiveInput(undefined);
     setPhase('starting');
     try {
       if (!testOnly) {
@@ -157,7 +353,14 @@ export function NativeDictation({ controls, onText }: DictationProps) {
         release(capture);
         return;
       }
-      capture.meter = setInterval(() => setLevel(capture.recorder.level()), 100);
+      setPermission('Allowed');
+      setActiveInput(capture.recorder.activeInput());
+      capture.meter = setInterval(() => {
+        const currentLevel = capture.recorder.level();
+        setLevel(currentLevel);
+        setPeak((previous) => Math.max(previous, currentLevel));
+        setActiveInput(capture.recorder.activeInput());
+      }, 100);
       if (testOnly) {
         void refreshInputs();
         capture.timer = setTimeout(cancel, 15_000);
@@ -171,12 +374,15 @@ export function NativeDictation({ controls, onText }: DictationProps) {
       cancel();
       if (failure instanceof MicrophoneError || failure instanceof DOMException) {
         const problem = explainMicrophoneError(failure);
+        setPermission(problem.code === 'denied' ? 'Blocked' : 'Could not check');
         fail(
           failure,
           `microphone_${problem.code}`,
           problem.code === 'denied'
             ? 'Microphone access was blocked. Allow microphone access in Windows or browser site settings, then retry.'
-            : `${problem.message} ${problem.hint ?? ''}`.trim(),
+            : problem.code === 'no-device' && input
+              ? 'The selected microphone is unavailable. Reconnect it or choose another input in Microphone settings.'
+              : `${problem.message} ${problem.hint ?? ''}`.trim(),
         );
         return;
       }
@@ -195,97 +401,45 @@ export function NativeDictation({ controls, onText }: DictationProps) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {phase === 'setup' ? (
-        <div className="space-y-2 text-sm">
-          <p>
-            Download offline English dictation (about 146 MiB). Requires 64-bit Windows and runs on
-            the CPU. The model uses about 388 MB of memory. Whisper.cpp and the model use the MIT
-            license.
-          </p>
-          <Button size="sm" onClick={() => void install()}>
-            Download offline dictation
-          </Button>
-          <Button size="sm" onClick={cancel}>
-            Cancel
-          </Button>
-        </div>
-      ) : (
-        <Button
-          size="sm"
-          aria-controls={controls}
-          icon={phase === 'recording' ? <Square size={15} /> : <Mic size={15} />}
-          loading={['starting', 'installing', 'transcribing'].includes(phase)}
-          disabled={phase === 'testing'}
-          onClick={() => {
-            if (phase === 'recording') void finish(recording.current!);
-            else void start();
-          }}
-        >
-          {phase === 'recording' ? 'Stop and transcribe' : 'Dictate'}
-        </Button>
-      )}
-      {phase === 'recording' || phase === 'starting' || phase === 'transcribing' ? (
-        <Button size="sm" onClick={cancel}>
-          Cancel dictation
-        </Button>
-      ) : null}
-      <span role="status" className="text-sm text-muted">
-        {statusText[phase]}
-      </span>
-      {listening ? <meter aria-label="Microphone level" min={0} max={1} value={level} /> : null}
-      {error ? <RecoverableError report={error.report}>{error.message}</RecoverableError> : null}
-      <Button
-        size="sm"
-        aria-expanded={settingsOpen}
-        disabled={phase !== 'idle'}
-        onClick={() => {
-          setSettingsOpen(!settingsOpen);
-          if (!settingsOpen) void refreshInputs();
-        }}
-      >
-        Microphone settings
-      </Button>
+    <DictationControls
+      fieldId={controls}
+      button={dictateButton}
+      phase={phase}
+      level={level}
+      error={error}
+      settingsOpen={settingsOpen}
+      onDictate={() => {
+        if (phase === 'recording') void finish(recording.current!);
+        else void start();
+      }}
+      onCancel={cancel}
+      onInstall={() => void install()}
+      onToggleSettings={() => {
+        setSettingsOpen(!settingsOpen);
+        if (!settingsOpen) void refreshInputs();
+      }}
+    >
       {settingsOpen ? (
-        <div className="flex w-full flex-wrap items-end gap-3 rounded-lg border border-line p-3">
-          <label className="grid gap-1 text-sm">
-            Dictation microphone
-            <select
-              className="rounded-md border border-line bg-surface px-2 py-1"
-              value={input}
-              disabled={phase !== 'idle'}
-              onChange={(event) => {
-                setInput(event.target.value);
-                saveDeviceSetting(DICTATION_INPUT_KEY, event.target.value);
-              }}
-            >
-              <option value="">System default</option>
-              {input && !inputs.some((device) => device.deviceId === input) ? (
-                <option value={input}>Previously selected microphone</option>
-              ) : null}
-              {inputs.map((device) => (
-                <option key={device.deviceId} value={device.deviceId}>
-                  {device.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Button
-            size="sm"
-            disabled={phase !== 'idle' && phase !== 'testing'}
-            onClick={() => {
-              if (phase === 'testing') cancel();
-              else void start(true);
-            }}
-          >
-            {phase === 'testing' ? 'Stop microphone test' : 'Test microphone'}
-          </Button>
-          <p className="w-full text-sm text-muted">
-            Speak and watch the microphone level. If it stays still, try another input or check
-            Windows Settings under System → Sound → Input.
-          </p>
-        </div>
+        <MicrophonePanel
+          phase={phase}
+          input={input}
+          inputs={inputs}
+          activeInput={activeInput}
+          permission={permission}
+          peak={peak}
+          onInputChange={(deviceId) => {
+            setInput(deviceId);
+            saveDeviceSetting(DICTATION_INPUT_KEY, deviceId);
+            setActiveInput(undefined);
+            setPermission('Not checked');
+            setPeak(0);
+          }}
+          onTest={() => {
+            if (phase === 'testing') cancel();
+            else void start(true);
+          }}
+        />
       ) : null}
-    </div>
+    </DictationControls>
   );
 }

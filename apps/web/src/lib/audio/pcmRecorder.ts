@@ -124,6 +124,12 @@ export class PcmRecorder {
     return inputLevel(this.analyser, this.levelBuffer);
   }
 
+  /** The track actually opened by the browser, including when using the system default. */
+  activeInput(): { label: string; muted: boolean } | undefined {
+    const track = this.stream?.getAudioTracks()[0];
+    if (track) return { label: track.label, muted: track.muted };
+  }
+
   /** Stop and return everything recorded, at the input's own sample rate. */
   stop(): Promise<RawClip> {
     const { node, context } = this;

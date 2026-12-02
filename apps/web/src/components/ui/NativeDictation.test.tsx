@@ -5,7 +5,7 @@
  * Scope: Simulated device and local server, with real WAV encoding.
  * Does NOT belong: Installed WebView2 or physical microphone certification.
  */
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { PcmRecorder } from '@/lib/audio/pcmRecorder';
@@ -52,7 +52,13 @@ it('lets the writer test and reuse a specific input without transcribing the tes
     },
   });
   const start = vi.spyOn(PcmRecorder.prototype, 'start').mockResolvedValue();
-  vi.spyOn(PcmRecorder.prototype, 'level').mockReturnValue(0.6);
+  let level = 0;
+  let muted = true;
+  vi.spyOn(PcmRecorder.prototype, 'level').mockImplementation(() => level);
+  vi.spyOn(PcmRecorder.prototype, 'activeInput').mockImplementation(() => ({
+    label: 'USB headset',
+    muted,
+  }));
   const { user, dictate } = openNative();
   await user.click(screen.getByRole('button', { name: 'Microphone settings' }));
   await user.selectOptions(
@@ -60,12 +66,51 @@ it('lets the writer test and reuse a specific input without transcribing the tes
     await screen.findByText('USB headset'),
   );
   await user.click(screen.getByRole('button', { name: 'Test microphone' }));
+  expect(await screen.findByText('Input opened: USB headset')).toBeVisible();
+  expect(screen.getByText('Microphone access: Allowed')).toBeVisible();
+  expect(screen.getByText(/reports that the microphone track is muted/)).toBeVisible();
+  muted = false;
+  expect(await screen.findByText(/No audio activity yet/)).toBeVisible();
+  level = 0.02;
+  expect(await screen.findByText(/Very quiet input/)).toBeVisible();
+  level = 0.6;
   await waitFor(() => expect(screen.getByRole('meter')).toHaveAttribute('value', '0.6'));
+  expect(screen.getByText(/Audio activity detected/)).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Stop microphone test' }));
   expect(calls).toHaveLength(0);
   await dictate();
   expect(start).toHaveBeenNthCalledWith(1, 'headset', expect.any(Function));
   expect(start).toHaveBeenNthCalledWith(2, 'headset', expect.any(Function));
+});
+
+it('toggles dictation from the editor shortcut and diagnoses an unavailable selected input', async () => {
+  mockApi({ 'GET /api/dictation': ready, 'POST /api/dictation/transcribe': { text: 'Hello.' } });
+  localStorage.setItem('ltts.dictationInput', JSON.stringify('removed'));
+  vi.spyOn(PcmRecorder.prototype, 'start')
+    .mockRejectedValueOnce(new MicrophoneError('no-device', 'No microphone.'))
+    .mockResolvedValue();
+  vi.spyOn(PcmRecorder.prototype, 'stop').mockResolvedValue(clip);
+  const onText = vi.fn();
+  render(
+    <>
+      <textarea id="draft" aria-label="Draft" />
+      <NativeDictation controls="draft" onText={onText} />
+    </>,
+  );
+  const editor = screen.getByRole('textbox', { name: 'Draft' });
+  const shortcut = { code: 'KeyD', altKey: true, shiftKey: true };
+  fireEvent.keyDown(editor, { code: 'KeyA' });
+  fireEvent.keyDown(editor, { code: 'KeyD' });
+  fireEvent.keyDown(editor, { ...shortcut, shiftKey: false });
+  fireEvent.keyDown(editor, { ...shortcut, repeat: true });
+  fireEvent.keyDown(editor, shortcut);
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'The selected microphone is unavailable.',
+  );
+  fireEvent.keyDown(editor, shortcut);
+  await screen.findByRole('button', { name: 'Stop and transcribe' });
+  fireEvent.keyDown(editor, shortcut);
+  await waitFor(() => expect(onText).toHaveBeenCalledWith('Hello.'));
 });
 
 it('shows a saved input even if device enumeration fails', async () => {
