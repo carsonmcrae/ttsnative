@@ -140,7 +140,7 @@ it('requires an explicit download and sends only the captured WAV to localhost',
   const { user, onText } = openNative();
 
   await user.click(screen.getByRole('button', { name: 'Dictate' }));
-  expect(await screen.findByText(/about 146 MiB/)).toBeVisible();
+  expect(await screen.findByText(/up to 146 MiB/)).toBeVisible();
   expect(calls.every(({ method }) => method === 'GET')).toBe(true);
   await user.click(screen.getByRole('button', { name: 'Download offline dictation' }));
   await user.click(await screen.findByRole('button', { name: 'Dictate' }));
