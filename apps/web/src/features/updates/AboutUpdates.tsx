@@ -25,6 +25,7 @@ import {
 } from '@/lib/releaseHistory';
 import { DeleteMyData } from './DeleteMyData';
 import { ReleaseHistoryDialog } from './ReleaseHistoryDialog';
+import { UpdateBackup } from './UpdateBackup';
 import { UpdateDialog } from './UpdateDialog';
 import type { Updates } from './UpdatesProvider';
 import { useUpdates } from './UpdatesProvider';
@@ -57,6 +58,7 @@ function DesktopControls() {
   return (
     <div className="flex flex-col gap-3">
       <StatusRegion className="text-sm">{status(updates)}</StatusRegion>
+      {store ? <UpdateBackup store /> : null}
       <div className="flex flex-wrap gap-2">
         {store ? null : (
           <Button
@@ -67,7 +69,7 @@ function DesktopControls() {
             Check for updates
           </Button>
         )}
-        {updates.available ? (
+        {!store && updates.available ? (
           <Button variant="primary" onClick={() => setOpen(true)}>
             Update to {updates.available.version}
           </Button>
@@ -106,8 +108,13 @@ function DesktopControls() {
           <span>Check for updates automatically (asks GitHub at most twice a day)</span>
         </label>
       )}
-      {updates.available ? (
-        <UpdateDialog update={updates.available} open={open} onOpenChange={setOpen} />
+      {!store && updates.available ? (
+        <UpdateDialog
+          key={updates.available.version}
+          update={updates.available}
+          open={open}
+          onOpenChange={setOpen}
+        />
       ) : null}
     </div>
   );

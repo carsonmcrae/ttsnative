@@ -15,6 +15,7 @@ import '@/features/exports/ExportsPage';
 import '@/features/explore/ExplorePage';
 import '@/features/library/LibraryPage';
 import '@/features/manuscripts/ManuscriptsPage';
+import '@/features/reader/ReaderPage';
 import '@/features/settings/SettingsPage';
 import '@/features/simple-tts/SimpleTtsPage';
 import '@/features/studio/VoiceStudioPage';

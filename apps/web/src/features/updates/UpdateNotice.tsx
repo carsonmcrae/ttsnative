@@ -17,9 +17,9 @@ import { useUpdates } from './UpdatesProvider';
 const PREVIEW_LINES = 3;
 
 export function UpdateNotice() {
-  const { available, dismissed, remindLater } = useUpdates();
+  const { available, dismissed, info, remindLater } = useUpdates();
   const [open, setOpen] = useState(false);
-  if (!available) return null;
+  if (!available || info?.updates === 'store') return null;
   const highlights = parseReleaseMarkdown(available.version, available.date, available.notes ?? '')
     .sections.flatMap((section) => section.items)
     .slice(0, PREVIEW_LINES);
@@ -58,7 +58,7 @@ export function UpdateNotice() {
           </div>
         </section>
       )}
-      <UpdateDialog update={available} open={open} onOpenChange={setOpen} />
+      <UpdateDialog key={available.version} update={available} open={open} onOpenChange={setOpen} />
     </>
   );
 }

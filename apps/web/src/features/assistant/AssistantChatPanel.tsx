@@ -15,8 +15,9 @@ import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { Switch } from '@/components/ui/Field';
 import { useChapterInsertion } from '@/features/manuscripts/ChapterInsertion';
 import { usePlayer } from '@/features/player/PlayerProvider';
-import { AssistantChatComposer, COMMAND_LIMIT } from './AssistantChatComposer';
+import { AssistantChatComposer } from './AssistantChatComposer';
 import { AssistantChatMode, CommandWelcome, type LocalChatModel } from './AssistantChatMode';
+import { commandTextLimit } from './AssistantSlashCommands';
 import { AssistantToolResults } from './AssistantToolResults';
 import {
   type AssistantConfig,
@@ -24,6 +25,7 @@ import {
   type AssistantMode,
   type AssistantReply,
   type AssistantSaved,
+  MODEL_MESSAGE_LIMIT,
   sendAssistantCommand,
   streamAssistant,
   useAssistantConversation,
@@ -89,6 +91,7 @@ function historyFor(turns: AssistantMessage[], question: AssistantMessage, excer
   const messages = [question];
   let remaining = 24_000 - question.content.length - excerpt.length;
   for (const turn of turns.slice(-10).reverse()) {
+    if (turn.content.length > MODEL_MESSAGE_LIMIT) continue;
     if (turn.content.length > remaining) break;
     messages.unshift(turn);
     remaining -= turn.content.length;
@@ -163,7 +166,8 @@ export function AssistantChatPanel({
 
   async function send() {
     if (!draft.trim() || pending || deciding || settingsPending) return;
-    if (!model && draft.length > COMMAND_LIMIT) return;
+    const limit = model ? MODEL_MESSAGE_LIMIT : commandTextLimit(draft);
+    if (draft.length > limit) return;
     const question: AssistantMessage = { role: 'user', content: draft.trim() };
     const reference = excerpt.trim();
     const id = conversation ?? crypto.randomUUID().replaceAll('-', '');
@@ -264,6 +268,7 @@ export function AssistantChatPanel({
         />
       ) : (
         <AssistantChatComposer
+          visible={visible}
           mode={mode}
           draft={draft}
           setDraft={setDraft}

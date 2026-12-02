@@ -79,3 +79,60 @@ test('offers two separate optional writing runtimes and returns to app commands'
   await expect(chat.getByLabel('Ask the assistant')).toBeVisible();
   expect(downloads).toEqual([]);
 });
+
+test('understands everyday writing, navigation, and partial book titles', async ({
+  page,
+  request,
+}) => {
+  const seeded = await request.post('/api/documents/text', {
+    headers: { 'X-LTTS-Client': 'web' },
+    data: {
+      title: 'The Adventures of Sherlock Holmes',
+      text: 'At dawn the detective walked down to the pier and read the letter.',
+    },
+  });
+  expect(seeded.status()).toBe(201);
+  const chat = await openChat(page);
+  const ask = async (message: string) => {
+    await chat.getByLabel('Ask the assistant').fill(message);
+    await chat.getByRole('button', { name: 'Send', exact: true }).click();
+    await chat.getByRole('button', { name: 'Review action' }).last().click();
+  };
+
+  await ask('Resume reading Sherlock holmes');
+  const resume = page.getByRole('dialog', { name: 'Resume The Adventures of Sherlock Holmes' });
+  await expect(resume).toBeVisible();
+  await resume.getByRole('button', { name: 'Decline action' }).click();
+  await ask('Open the writing desk');
+  const writing = page.getByRole('dialog', { name: 'Open Writing Desk' });
+  await expect(writing).toBeVisible();
+  await writing.getByRole('button', { name: 'Decline action' }).click();
+  await ask('Create a new manuscript about my life');
+  const create = page.getByRole('dialog', { name: /^Create My Life$/i });
+  await expect(create).toBeVisible();
+  await create.getByRole('button', { name: 'Approve action' }).click();
+  await expect(page).toHaveURL(/\/write\/[0-9a-f]+$/);
+});
+
+test('slash commands find actions and prefill a command for explicit submission', async ({
+  page,
+}, testInfo) => {
+  const chat = await openChat(page);
+  const input = chat.getByLabel('Ask the assistant');
+  const menu = chat.getByRole('listbox', { name: 'Slash commands' });
+  await input.fill('/');
+  await expect(menu.getByRole('option').first()).toBeVisible();
+  await input.fill('/create');
+  await expect(menu.getByRole('option', { name: /create-manuscript/i })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('slash-command-menu.png') });
+  await input.press('Enter');
+  await expect(input).toHaveValue('/create-manuscript [title]');
+  await expect(chat.getByRole('button', { name: 'Review action' })).toHaveCount(0);
+  await input.fill('/create-manuscript A Tide Before Dawn');
+  await chat.getByRole('button', { name: 'Send', exact: true }).click();
+  await chat.getByRole('button', { name: 'Review action' }).click();
+  const create = page.getByRole('dialog', { name: 'Create A Tide Before Dawn' });
+  await expect(create).toBeVisible();
+  await create.getByRole('button', { name: 'Approve action' }).click();
+  await expect(page).toHaveURL(/\/write\/[0-9a-f]+$/);
+});

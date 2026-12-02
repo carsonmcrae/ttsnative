@@ -6,11 +6,11 @@
  * Does NOT belong: Server command parsing, provider detection, or real model inference.
  */
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import type userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { assistantStream, model, runtimeSetup } from '@/test/assistant';
-import { json, mockApi, renderWithApp } from '@/test/render';
-import { AssistantLauncher } from './AssistantLauncher';
+import { openAssistantPanel } from '@/test/assistantPanel';
+import { json } from '@/test/render';
 
 const BASE = '/api/local-assistant';
 const COMMAND = BASE + '/commands';
@@ -24,17 +24,14 @@ const create = {
 };
 
 async function commandUi(routes: Record<string, unknown>) {
-  const api = mockApi(routes);
-  const app = renderWithApp(<AssistantLauncher />, { path: '/*', route: '/library' });
-  const user = userEvent.setup();
-  await user.click(screen.getByRole('button', { name: 'TTSNative Assistant' }));
-  const panel = within(await screen.findByRole('dialog', { name: 'TTSNative Assistant' }));
+  const mounted = await openAssistantPanel(routes, '/library');
+  const { panel, user } = mounted;
   const message = () => panel.getByRole('textbox', { name: 'Ask the assistant' });
   const send = async (prompt: string) => {
     fireEvent.change(message(), { target: { value: prompt } });
     await user.click(panel.getByRole('button', { name: 'Send' }));
   };
-  return { ...api, ...app, panel, user, message, send };
+  return { ...mounted, message, send };
 }
 
 async function approve(user: ReturnType<typeof userEvent.setup>, title: string) {

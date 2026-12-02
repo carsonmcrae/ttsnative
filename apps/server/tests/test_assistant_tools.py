@@ -88,6 +88,8 @@ def test_read_only_tool_loop_returns_small_book_metadata_without_source(client: 
     response = run_assistant_tools(services, MESSAGE, reply, CHAT, AssistantContext(screen="library"))
     assert response.content == "I found Harbor story."
     assert response.results[0].status == "completed"
+    exact = _read(services, "find_books", query="Harbor story", exact=True)
+    assert exact.data == {"books": [{"title": "Harbor story", "documentId": doc_id}]}
     assert "Current screen context" in calls[0][0]["content"]
     assert not response.actions and not response.proposals
 

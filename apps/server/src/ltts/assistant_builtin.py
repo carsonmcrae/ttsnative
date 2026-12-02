@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import re
 from typing import Any, cast
+from unicodedata import normalize
 
 from pydantic import Field
 
 from ltts.assistant_action_types import ActionContext, AssistantContext, ToolInput
+from ltts.assistant_title_matching import BOOK_RESULT_TITLE_LIMIT, title_key
 from ltts.assistant_tools import (
     AssistantDecision,
     AssistantProposal,
@@ -28,7 +30,7 @@ from ltts.container import Services
 
 class AssistantBuiltinCommand(ToolInput):
     conversation_id: ConversationId
-    command: str = Field(min_length=1, max_length=600)
+    command: str = Field(min_length=1, max_length=8_128)
     context: AssistantContext | None = None
     selected_text: str = Field(default="", max_length=1_500)
 
@@ -38,24 +40,30 @@ _GUIDANCE = (
     "The Last Kingdom,” “Find Sherlock Holmes,” or “Resume The Adventures of Sherlock Holmes.” "
     "Writing and rewriting prose use the optional local model."
 )
-_POLITE = re.compile(r"^(?:please |(?:could|can|would|will) you (?:please )?)", re.I)
+_NATURAL_LIMIT = 600
+_POLITE = re.compile(
+    r"^(?:please[ ,]+|(?:could|can|would|will) you |i(?:['’]d like| would like| want) (?:you )?to ){1,3}", re.I
+)
+_ENDING = re.compile(r"[, ]+please$", re.I)
 _CREATE = re.compile(
-    r"(?:create|start|make)(?: me)?(?: a| an| my)?(?: new)? (?:book|manuscript|novel|draft)"
-    r"(?: (?:called|named|titled) (.+?))?(?: in (?:the )?writing desk)?",
+    r"(?:create|start|make|begin)(?: me)?(?: a| an| my)?(?: new)? (?:book|manuscript|novel|draft)"
+    r"(?: (called|named|titled|about|on) (.+?))?(?: in (?:the )?writing desk)?",
     re.I,
 )
-_NAVIGATE = re.compile(r"(?:open|go to|take me to|show(?: me)?|switch to) (?:the )?(.+)", re.I)
+_NAVIGATE = re.compile(r"(?:open(?: up)?|go to|take me to|bring me to|show(?: me)?|switch to) (?:the )?(.+)", re.I)
 _SEARCH = re.compile(
     r"(?:search (?:the |my )?library for|search for|look up|"
     r"find(?: me)?(?: (?:a |the )?books? (?:called|named|titled|about))?) (.+)",
     re.I,
 )
-_OPEN = re.compile(r"open (?:(?:a |the )?book(?: (?:called|named|titled))? )?(.+)", re.I)
+_OPEN = re.compile(r"open(?: up)? (?:(?:a |the )?book(?: (?:called|named|titled))? )?(.+)", re.I)
 _RESUME = re.compile(
-    r"(?:resume(?: listening to)?|play|continue listening(?: to)?)(?: (.+?))?(?: where i left off)?", re.I
+    r"(?:resume|continue|carry on|pick up|play)(?: (?:reading|listening)(?: to)?)?"
+    r"(?: (.+?))?(?: (?:from )?where i left off)?",
+    re.I,
 )
 _BOOKMARK = re.compile(r"bookmark (?:this|the current) sentence(?: with (?:a )?note (.+))?", re.I)
-_CURRENT = {"", "here", "reading", "this", "this book", "the current book", "where i left off"}
+_CURRENT = {"", "here", "reading", "this", "this book", "the current book", "where i left off", "from where i left off"}
 _SCREENS = {
     "library": "library",
     "home": "library",
@@ -77,12 +85,27 @@ _VOICE_LANGUAGE = {"british voices": "English (UK)", "uk voices": "English (UK)"
 _QUOTES = {'"': '"', "'": "'", "“": "”", "‘": "’"}
 
 
-def _unquote(value: str | None) -> str:
+def command_text(value: str | None) -> str:
     if not value:
         return ""
-    if value[0] in _QUOTES and value.endswith(_QUOTES[value[0]]):
+    if quoted_command_text(value):
         return value[1:-1].strip()
     return value
+
+
+def quoted_command_text(value: str | None) -> bool:
+    return bool(value and value[0] in _QUOTES and value.endswith(_QUOTES[value[0]]))
+
+
+def _new_title(qualifier: str | None, value: str | None) -> str:
+    title = command_text(value)
+    if not title:
+        return "Untitled manuscript"
+    if qualifier and qualifier.casefold() in {"about", "on"}:
+        if title.islower():
+            return " ".join(word[0].upper() + word[1:] for word in title.split())
+        return title[0].upper() + title[1:]
+    return title
 
 
 def _reply(outcome: AssistantToolResult | AssistantProposal) -> AssistantToolReply:
@@ -91,21 +114,21 @@ def _reply(outcome: AssistantToolResult | AssistantProposal) -> AssistantToolRep
     return AssistantToolReply(content=outcome.summary, results=[outcome])
 
 
-class _CommandTurn:
+class BuiltinCommandTurn:
     def __init__(self, body: AssistantBuiltinCommand, services: Services):
         self.context = ActionContext(services, body.context, body.selected_text)
         self.conversation_id = body.conversation_id
 
-    def dispatch(self, name: str, **arguments: Any) -> AssistantToolResult | AssistantProposal:
+    def dispatch(self, name: str, /, **arguments: Any) -> AssistantToolResult | AssistantProposal:
         return run_builtin_action(self.context, self.conversation_id, name, arguments)
 
-    def run(self, name: str, **arguments: Any) -> AssistantToolReply:
+    def run(self, name: str, /, **arguments: Any) -> AssistantToolReply:
         return _reply(self.dispatch(name, **arguments))
 
     def books(self, title: str, *, resume: bool | None = None) -> AssistantToolReply:
         if not title:
             return AssistantToolReply(content="Enter a title or part of a title to search the Library.")
-        lookup = cast(AssistantToolResult, self.dispatch("find_books", query=title, exact=resume is not None))
+        lookup = cast(AssistantToolResult, self.dispatch("find_books", query=title, resolve=resume is not None))
         if lookup.status == "failed":
             return _reply(lookup)
         options: list[dict[str, Any]] = (lookup.data or {}).get("books", [])
@@ -117,23 +140,33 @@ class _CommandTurn:
         return self._open_match(options, resume=resume)
 
     def _open_match(self, options: list[dict[str, Any]], *, resume: bool) -> AssistantToolReply:
+        if resume and len(options) == 2:
+            first, second = options
+            title = first["title"]
+            if len(title) < BOOK_RESULT_TITLE_LIMIT and title_key(title) == title_key(second["title"]):
+                local = [item for item in options if "documentId" in item]
+                if len(local) == 1:
+                    [stored] = local
+                    return self.run("resume_book", documentId=stored["documentId"])
         if len(options) > 1:
+            matches = "\n".join(f"• {option['title']}" for option in options)
             return AssistantToolReply(
-                content="More than one book has that title. Choose the intended copy in your Library."
+                content=f"More than one book matches. Use the full title or choose a copy in Library.\n{matches}"
             )
         [book] = options
         if "documentId" in book:
             return self.run("resume_book" if resume else "open_book", documentId=book["documentId"])
-        if resume:
-            return AssistantToolReply(content="Open this included book in the Library before resuming it.")
-        return self.run("open_included_book", workId=book["workId"])
+        outcome = self.run("open_included_book", workId=book["workId"])
+        if resume and outcome.proposals:
+            outcome.content = "This included book has no saved position. Review the proposal to open it first."
+        return outcome
 
-    def read(self, title: str, *, resume: bool) -> AssistantToolReply:
-        if title.casefold() not in _CURRENT:
+    def read(self, title: str, *, resume: bool, literal: bool = False) -> AssistantToolReply:
+        if literal or title.casefold() not in _CURRENT:
             return self.books(title, resume=resume)
         screen = self.context.screen
         if screen is None or screen.document_id is None:
-            return AssistantToolReply(content="Open a book first, or include its exact title in your command.")
+            return AssistantToolReply(content="Open a book first, or include its title in your command.")
         return self.run("resume_book" if resume else "open_book", documentId=screen.document_id)
 
     def bookmark(self, note: str | None) -> AssistantToolReply:
@@ -143,8 +176,8 @@ class _CommandTurn:
         return self.run("save_bookmark", documentId=screen.document_id, segmentIndex=screen.segment_index, note=note)
 
 
-def _navigate(turn: _CommandTurn, label: str) -> AssistantToolReply | None:
-    section = _SCREENS.get(label)
+def _navigate(turn: BuiltinCommandTurn, label: str) -> AssistantToolReply | None:
+    section = _SCREENS.get(label.removesuffix(" page").removesuffix(" screen"))
     if section is not None:
         return turn.run("navigate", section=section)
     if language := _VOICE_LANGUAGE.get(label):
@@ -152,21 +185,24 @@ def _navigate(turn: _CommandTurn, label: str) -> AssistantToolReply | None:
     return None
 
 
-def _read_command(turn: _CommandTurn, command: str) -> AssistantToolReply:
+def _read_command(turn: BuiltinCommandTurn, command: str) -> AssistantToolReply:
     if matched := _OPEN.fullmatch(command):
-        return turn.read(_unquote(matched[1]), resume=False)
+        return turn.read(command_text(matched[1]), resume=False, literal=quoted_command_text(matched[1]))
     if matched := _RESUME.fullmatch(command):
-        return turn.read(_unquote(matched[1]), resume=True)
+        return turn.read(command_text(matched[1]), resume=True, literal=quoted_command_text(matched[1]))
     return AssistantToolReply(content=_GUIDANCE)
 
 
 def builtin_assistant_turn(body: AssistantBuiltinCommand, services: Services) -> AssistantToolReply:
-    command = _POLITE.sub("", " ".join(body.command.split()), count=1).rstrip(".?!")
-    turn = _CommandTurn(body, services)
+    if len(body.command) > _NATURAL_LIMIT:
+        return AssistantToolReply(content="Keep one built-in command under 600 characters, or use a slash command.")
+    text = normalize("NFC", " ".join(body.command.split())).rstrip(".?!")
+    command = _ENDING.sub("", _POLITE.sub("", text, count=1))
+    turn = BuiltinCommandTurn(body, services)
     if matched := _CREATE.fullmatch(command):
-        return turn.run("create_manuscript", title=_unquote(matched[1]) or "Untitled manuscript")
+        return turn.run("create_manuscript", title=_new_title(matched[1], matched[2]))
     if matched := _SEARCH.fullmatch(command):
-        return turn.books(_unquote(matched[1]))
+        return turn.books(command_text(matched[1]))
     if matched := _BOOKMARK.fullmatch(command):
         return turn.bookmark(matched[1])
 

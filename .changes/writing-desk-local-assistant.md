@@ -17,6 +17,8 @@ docs: changed
 
 - Review and edit Markdown before import, then reopen its saved source to make a revised Library copy.
 - Correct a speaker at the highlighted sentence and change the pause after a passage from the reader.
+- Use everyday phrasing and partial titles in App commands, or type a slash to search and fill in supported commands.
+- Back up before a Windows update with a verified library ZIP that keeps comments, drafts, recordings and export work on a separate drive. Save device preferences, including voice favorites and reader layout, alongside the ZIP.
 
 ## Fixed
 

@@ -10,7 +10,7 @@ The database contains private reading material. Keep the recovery folder under y
 
 ## Portable backups
 
-Choose **Essential library** to keep documents, edits, notes, covers, voices, recordings and imported sounds. **Complete with exports** also keeps finished audiobooks and saved sentences for unfinished exports. Both scopes exclude generated playback clips, downloaded engines and models, per-device settings, and credentials. Reconnect integrations and pair devices again on a new installation.
+Choose **Essential library** to keep documents and their saved original files, writing drafts and revisions, comments and their anchors, bookmarks, casts, reading positions, covers, voices, recordings, downloaded included books and imported sounds. **Complete with exports** also keeps finished audiobooks and saved sentences for unfinished exports. Both scopes exclude generated playback clips, downloaded engines and models, per-device settings, and credentials. Reconnect integrations and pair devices again on a new installation.
 
 Pause active jobs before you create a backup. The archive includes your saved Writing desk manuscripts and a consistent SQLite snapshot and checksums of the application-owned files. TTSNative refuses to finish if it detects that those files or the database changed during the copy. When the backup appears in Settings, use **Verify**, then **Download** to store it on another drive. The ZIP is readable by anyone with access to that file. Use an encrypted drive or volume for private material.
 
@@ -21,7 +21,7 @@ ltts recovery verify 'D:\My backups\TTSNative-library.zip'
 ltts recovery restore 'D:\My backups\TTSNative-library.zip' --destination 'D:\Recovered libraries'
 ```
 
-The destination is an existing parent folder. The command makes a new, uniquely named child inside it. For a source installation, set `LTTS_DATA_DIR` to the reported child folder for an isolated launch. Tests of the recovery commands cover a synthetic Windows source library. Installed NSIS and Microsoft Store activation trials are recorded separately.
+The destination is an existing parent folder. The command makes a new, uniquely named child inside it. The commands read the chosen archive and work without opening the active library. For a source installation, set `LTTS_DATA_DIR` to the reported child folder for an isolated launch. With a working direct Windows installation you can use `runtime\python\ttsnative-backend.exe -I -B -m ltts.cli recovery` instead of `ltts`. Use a compatible source checkout or a working installation on another computer if the update damaged the packaged runtime. Keep the original and the ZIP until you have checked the recovered library.
 
 ## What to keep
 
@@ -47,10 +47,11 @@ Open Settings → Storage to see the active data folder. For a normal Windows de
 
 ## Before an update or a move
 
-1. Create and verify a database checkpoint. Pause active exports and wait for writes to finish. Close the desktop app, any separate source server using the library and voice workers.
-2. Copy the **closed** app data folder to a new folder on a private encrypted drive. Keep its SQLite file and any accompanying `-wal` and `-shm` files together. Copy the entire voices, covers and exports directories, custom media and outputs kept elsewhere. Copy the separate desktop preferences if needed. Never copy only a live SQLite file.
-3. Compare file counts, sizes and hashes on the source and destination and open a disposable restored copy. Open a book, follow saved positions, inspect casts and notes, play a recording, open a completed export and check an unfinished job. Keep multiple dated backups on independent storage.
-4. To move to another computer, retain the original backup privately. Set up a separate user profile with a compatible app, restore into a fresh folder and reconfigure credentials there. Keep the original installation available until reading, audio, media and exports have been verified. The portable archive omits credentials and device settings. Keep the original library until its recovered copy is usable.
+1. Save open drafts and pause active exports. In the direct installer’s update dialog, choose **Back up first**. Microsoft Store users can take a backup from **Settings → About** before the Store updates in the background. If your current version has no update reminder, open **Settings → Backup & recovery** before installing the new version.
+2. Use **Complete with exports**, select **Create portable backup**, then **Verify backup** and **Download**. Save or move this ZIP to a separate drive, preferably encrypted. The updater does not manage files on that drive.
+3. Under **Device preferences**, save the settings file beside the ZIP if you want to recover this app window or browser’s voice favorites, reading layout and audio choices. Create one from each browser profile you use. The file can be restored if the local app opens at a different address. Save drafts to the app before backup and preserve files saved outside the library separately.
+4. For a same-account Windows profile copy, close TTSNative, any source server using its library, and its workers. Copy `%LOCALAPPDATA%\com.ttsnative.desktop` to private storage. Keep its database and any `-wal` and `-shm` files together. `%APPDATA%\com.ttsnative.desktop` holds the remembered window size and position. Device credentials may require the original account or re-pairing.
+5. Keep the dated ZIP until the new version opens your books and saved writing, comments and bookmarks. Play a recording, open a completed export and check an unfinished export. For a move or recovery, restore to a fresh folder and reconfigure integrations as needed.
 
 ## After a failed update
 

@@ -80,7 +80,7 @@ class AssistantVerifications(ApiModel):
 
 class SavedAssistantTurn(ApiModel):
     role: Literal["user", "assistant"]
-    content: str = Field(min_length=1, max_length=8_000)
+    content: str = Field(min_length=1, max_length=8_128)
 
 
 class SavedAssistantChat(ApiModel):

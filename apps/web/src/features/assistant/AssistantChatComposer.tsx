@@ -7,11 +7,65 @@
  */
 import { Button } from '@/components/ui/Button';
 import { Field, Switch, Textarea } from '@/components/ui/Field';
-import type { AssistantMode } from './queries';
+import {
+  AssistantSlashMenu,
+  commandTextLimit,
+  SLASH_TEXT_LIMIT,
+  useAssistantSlashCommands,
+} from './AssistantSlashCommands';
+import { type AssistantMode, MODEL_MESSAGE_LIMIT } from './queries';
 
-export const COMMAND_LIMIT = 600;
+function AssistantPromptField({
+  commands,
+  draft,
+  limit,
+  menu,
+}: Readonly<{
+  commands: boolean;
+  draft: string;
+  limit: number;
+  menu: ReturnType<typeof useAssistantSlashCommands>;
+}>) {
+  return (
+    <Field
+      label="Ask the assistant"
+      error={
+        draft.length > limit ? `Use ${limit.toLocaleString()} characters or fewer.` : undefined
+      }
+      hint={
+        menu.placeholder
+          ? `Replace ${menu.placeholder} with your own details. ${menu.usage ?? ''}`
+          : menu.usage
+      }
+    >
+      {({ id, describedBy, invalid }) => (
+        <Textarea
+          id={id}
+          ref={menu.input}
+          rows={2}
+          maxLength={commands ? SLASH_TEXT_LIMIT : limit}
+          aria-describedby={describedBy}
+          aria-invalid={invalid}
+          aria-autocomplete={commands ? 'list' : undefined}
+          aria-haspopup={commands ? 'listbox' : undefined}
+          aria-controls={menu.open && menu.active ? menu.listId : undefined}
+          aria-activedescendant={menu.open && menu.active ? menu.optionId(menu.active) : undefined}
+          value={draft}
+          onChange={(event) => menu.change(event.target.value)}
+          className="min-h-16"
+          placeholder={
+            commands
+              ? 'Find a book, open a page, start a manuscript…'
+              : 'Find a book, help with a chapter…'
+          }
+        />
+      )}
+    </Field>
+  );
+}
 
 export function AssistantChatComposer({
+  visible,
   mode,
   draft,
   setDraft,
@@ -28,6 +82,7 @@ export function AssistantChatComposer({
   stop,
   clear,
 }: Readonly<{
+  visible: boolean;
   mode: AssistantMode;
   draft: string;
   setDraft: (value: string) => void;
@@ -45,38 +100,38 @@ export function AssistantChatComposer({
   clear: () => void;
 }>) {
   const commands = mode === 'commands';
-  const limit = commands ? COMMAND_LIMIT : 8000;
+  const limit = commands ? commandTextLimit(draft) : MODEL_MESSAGE_LIMIT;
   const invalid = draft.length > limit;
+  const menu = useAssistantSlashCommands(
+    visible && commands && !pending && !actionPending,
+    draft,
+    setDraft,
+  );
+  const selecting = menu.open || Boolean(menu.placeholder);
   return (
     <form
       className="grid gap-2"
+      onKeyDownCapture={menu.keyDown}
       onSubmit={(event) => {
         event.preventDefault();
-        send();
+        if (!selecting) send();
       }}
     >
-      <Field
-        label="Ask the assistant"
-        error={invalid ? `Use ${limit.toLocaleString()} characters or fewer.` : undefined}
-      >
-        {({ id, describedBy, invalid: invalidField }) => (
-          <Textarea
-            id={id}
-            rows={2}
-            maxLength={limit}
-            aria-describedby={describedBy}
-            aria-invalid={invalidField}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            className="min-h-16"
-            placeholder={
-              commands
-                ? 'Find a book, open a page, start a manuscript…'
-                : 'Find a book, help with a chapter…'
-            }
-          />
-        )}
-      </Field>
+      <AssistantPromptField commands={commands} draft={draft} limit={limit} menu={menu} />
+      {menu.open ? <AssistantSlashMenu menu={menu} /> : null}
+      {commands && !draft.trim() && !pending ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="justify-self-start text-xs text-muted"
+          aria-label="Browse slash commands"
+          disabled={actionPending}
+          onClick={menu.browse}
+        >
+          Type <kbd className="rounded border border-line px-1.5 font-mono text-xs">/</kbd> to
+          browse commands
+        </Button>
+      ) : null}
       <details>
         <summary className="cursor-pointer text-sm text-accent-text">Share context</summary>
         <div className="grid gap-2 py-2">
@@ -91,7 +146,7 @@ export function AssistantChatComposer({
                 <Textarea
                   id={id}
                   rows={2}
-                  maxLength={8000}
+                  maxLength={MODEL_MESSAGE_LIMIT}
                   value={excerpt}
                   onChange={(event) => setExcerpt(event.target.value)}
                   className="min-h-16"
@@ -111,7 +166,7 @@ export function AssistantChatComposer({
             size="sm"
             type="submit"
             variant="primary"
-            disabled={!draft.trim() || actionPending || invalid}
+            disabled={!draft.trim() || actionPending || invalid || selecting}
           >
             {retry ? 'Retry' : 'Send'}
           </Button>

@@ -8,11 +8,15 @@ Does NOT belong: Model setup or permission grants.
 
 ## Built-in commands
 
-The Assistant can run built-in commands as soon as you open it. Type “Create a new book in the Writing Desk,” “Open
-Library,” “Go to Voices,” or “Find books about lighthouses.” Search matches titles. To open or resume a book by name,
-use its exact title. If two copies have the same title, choose one in the Library. In the reader, you can also say
-“Resume this book” or “Bookmark this sentence.” Review and approve a command before it opens a screen, starts
-playback, or saves a change.
+The Assistant can run built-in commands as soon as you open it. Try “Open the Writing Desk,” “Create a new manuscript
+about my life,” or “Resume reading Sherlock Holmes.” You can use part of a title. If several books match, the assistant
+shows the choices so you can specify which one you mean. In the reader, you can also say “Resume this book” or
+“Bookmark this sentence.”
+
+Type `/` in App commands to browse the available actions. Keep typing to search the menu, then choose a command to
+fill it in. Replace any placeholder before sending. The menu also links to screens for actions you complete there,
+such as restoring a backup or installing a voice engine. Review the exact action before it opens a screen, starts
+playback, or saves a change. App commands work offline without a model.
 
 ## Optional local model
 

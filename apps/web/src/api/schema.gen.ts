@@ -2015,6 +2015,23 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/local-assistant/commands/catalog': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Command Catalog */
+    get: operations['get_command_catalog_api_local_assistant_commands_catalog_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/local-assistant/commands/decision': {
     parameters: {
       query?: never;
@@ -3768,6 +3785,30 @@ export type components = {
        * @default
        */
       selectedText: string;
+    };
+    /** AssistantCommandCatalog */
+    AssistantCommandCatalog: {
+      /** Commands */
+      commands: components['schemas']['AssistantCommandEntry'][];
+    };
+    /** AssistantCommandEntry */
+    AssistantCommandEntry: {
+      /** Aliases */
+      aliases?: string[];
+      /** Description */
+      description: string;
+      /** Group */
+      group: string;
+      /** Id */
+      id: string;
+      /** Inserttext */
+      insertText: string;
+      /** Label */
+      label: string;
+      /** Requiresapproval */
+      requiresApproval: boolean;
+      /** Usage */
+      usage?: string | null;
     };
     /** AssistantContext */
     AssistantContext: {
@@ -11294,6 +11335,26 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_command_catalog_api_local_assistant_commands_catalog_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AssistantCommandCatalog'];
         };
       };
     };

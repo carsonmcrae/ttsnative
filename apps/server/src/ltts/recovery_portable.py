@@ -34,7 +34,7 @@ from ltts.recovery_sqlite import DATABASE, check_copy
 
 Scope = Literal["essential", "complete"]
 MANIFEST = "manifest.json"
-ROOTS = ("covers", "voices", "media/imports")
+ROOTS = ("covers", "voices", "media/imports", "included-books")
 MAX_ENTRIES = 100_000
 MAX_MANIFEST = 32 * 1024 * 1024
 BLOCK = 1024 * 1024

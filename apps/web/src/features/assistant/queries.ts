@@ -23,6 +23,8 @@ export type AssistantTurn = components['schemas']['LocalAssistantTurn'];
 export type AssistantSaved = components['schemas']['SavedAssistantChat'];
 export type AssistantDecision = components['schemas']['AssistantDecision'];
 type AssistantCommand = Omit<components['schemas']['AssistantBuiltinCommand'], 'selectedText'>;
+export type AssistantSlashCommand = components['schemas']['AssistantCommandEntry'];
+export const MODEL_MESSAGE_LIMIT = 8000;
 
 const BASE = '/api/local-assistant';
 const LOCAL = ['local-assistant'] as const;
@@ -46,6 +48,17 @@ export function useAssistantSettings() {
     enabled: onThisComputer(),
     staleTime: 60_000,
     retry: false,
+  });
+}
+
+export function useAssistantCommandCatalog(active: boolean) {
+  return useQuery({
+    queryKey: [...LOCAL, 'command-catalog'],
+    queryFn: ({ signal }) =>
+      api<components['schemas']['AssistantCommandCatalog']>(BASE + '/commands/catalog', { signal }),
+    enabled: active && onThisComputer(),
+    retry: false,
+    staleTime: Infinity,
   });
 }
 

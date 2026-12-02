@@ -8,6 +8,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, Download } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { api, describeError } from '@/api/client';
 import type { components } from '@/api/schema.gen';
 import { Button, buttonClasses } from '@/components/ui/Button';
@@ -23,6 +24,7 @@ const CONTENT_NAMES: Record<string, string> = {
   voices: 'Voices and recordings',
   covers: 'Covers',
   media: 'Imported music and sounds',
+  'included-books': 'Downloaded included books',
   exports: 'Audiobooks and work in progress',
 };
 type Backup = components['schemas']['ArchiveInfo'];
@@ -34,7 +36,7 @@ type Action =
 async function perform(action: Action) {
   if (action.kind === 'create') {
     await api(ROOT, { method: 'POST', json: { scope: action.scope } });
-    return 'Backup created. Use Download to save a copy to another drive.';
+    return 'Backup created. Download the ZIP and keep it on another drive.';
   }
   if (action.kind === 'verify') {
     await api(ROOT + '/' + action.id + '/verify', { method: 'POST' });
@@ -114,9 +116,9 @@ function SavedBackups({
   );
 }
 
-export function PortableBackups() {
+export function PortableBackups({ beforeUpdate }: Readonly<{ beforeUpdate: boolean }>) {
   const cache = useQueryClient();
-  const [scope, setScope] = useState<Scope>('essential');
+  const [scope, setScope] = useState<Scope>(beforeUpdate ? 'complete' : 'essential');
   const [file, setFile] = useState<File>();
   const fileInput = useRef<HTMLInputElement>(null);
   const archive = file?.name.toLowerCase().endsWith('.zip') ? file : undefined;
@@ -150,6 +152,17 @@ export function PortableBackups() {
           Save your library as a ZIP you can keep on a separate drive.
         </p>
       </div>
+      {beforeUpdate ? (
+        <Banner title="Before updating">
+          Save open drafts and pause exports. Create a complete backup, select Verify backup, then
+          use Download. Save the ZIP to a separate drive, or move it there from Downloads. Keep your
+          Device preferences file beside the ZIP until you’ve checked your library in the updated
+          app.{' '}
+          <Link className="text-accent-text underline" to="/settings#about">
+            Return to About &amp; updates
+          </Link>
+        </Banner>
+      ) : null}
       <div className="grid gap-3">
         <div className="flex flex-wrap items-end gap-3">
           <Field label="Backup scope" className="min-w-44">
@@ -179,17 +192,20 @@ export function PortableBackups() {
           </Button>
         </div>
         <p id="portable-backup-scope-description" className="max-w-prose text-[13px] text-muted">
-          Essential includes documents, settings, recordings, voices, covers and imported audio.
-          Complete adds finished and unfinished audiobook exports.
+          Essential includes documents, manuscripts, revisions, comments, bookmarks, recordings,
+          voices, covers, downloaded included books, and imported audio. Complete adds finished
+          exports and saved progress on unfinished exports.
         </p>
         <details className="text-[13px] text-muted">
           <summary className="w-fit cursor-pointer font-medium text-text">
             Backup privacy and exclusions
           </summary>
           <p className="mt-1 max-w-prose">
-            Backups contain private material. Store them on an encrypted drive if possible.
-            Downloaded models, generated clips, device settings and sign-in credentials are
-            excluded.
+            Backups contain private material. Store them on an encrypted drive if possible. The ZIP
+            keeps library settings. Save a separate Device preferences file for this app window or
+            browser. Downloaded models and generated playback clips can be recreated. Keep pairing
+            and integration credentials with their original device or set them up again after a
+            restore.
           </p>
         </details>
       </div>

@@ -33,6 +33,7 @@ from ltts.assistant_setup import (
     setup_status,
     start_download,
 )
+from ltts.assistant_slash import AssistantCommandCatalog, assistant_command_catalog, run_assistant_slash
 from ltts.assistant_tools import (
     AssistantDecision,
     AssistantToolReply,
@@ -360,8 +361,15 @@ def handle_tool_decision(body: AssistantDecision, services: ServicesDep) -> Assi
     return decide_assistant_tool(services, body)
 
 
+@router.get("/commands/catalog")
+def get_command_catalog() -> AssistantCommandCatalog:
+    return assistant_command_catalog()
+
+
 @router.post("/commands")
 def assistant_command(body: AssistantBuiltinCommand, services: ServicesDep) -> AssistantToolReply:
+    if body.command.lstrip().startswith("/"):
+        return run_assistant_slash(body, services)
     return builtin_assistant_turn(body, services)
 
 
@@ -377,6 +385,6 @@ def get_conversation(services: ServicesDep) -> SavedAssistantChat:
 
 @router.put("/conversation")
 def put_conversation(body: SavedAssistantChat, services: ServicesDep) -> SavedAssistantChat:
-    if sum(len(turn.content) for turn in body.turns) > 64_000:
+    if sum(len(turn.content) for turn in body.turns) > 65_024:
         raise AppError("Keep a shorter saved conversation.", code="assistant_history_limit")
     return services.preferences.save_assistant_chat(body)

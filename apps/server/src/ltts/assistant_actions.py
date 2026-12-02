@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from typing import Annotated, Any, Literal
-from unicodedata import normalize
 from urllib.parse import urlencode
 
 from pydantic import Field, StringConstraints
@@ -20,6 +19,7 @@ from ltts.agent.schemas import Identifier, NavigationRequest
 from ltts.assistant_action_types import ActionContext, ActionPlan, AssistantBrowserAction, ToolInput, ToolOutput, tool
 from ltts.assistant_cast_tool import CORRECT_SPEAKER
 from ltts.assistant_chapter_tools import CHAPTER_TOOLS, available_app_voice
+from ltts.assistant_title_matching import BOOK_RESULT_TITLE_LIMIT, title_candidates, title_key
 from ltts.discovery.ranking import MAX_QUERY_LENGTH, MAX_WORDS, rank, words
 from ltts.documents.bookmarks import BookmarkIn
 from ltts.documents.casting import CharacterAssignment
@@ -44,6 +44,7 @@ class Find(ToolInput):
 class FindBooks(ToolInput):
     query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_TITLE_CHARS)]
     exact: bool = False
+    resolve: bool = False
 
 
 class BookTarget(ToolInput):
@@ -121,20 +122,16 @@ def _capabilities(_: ActionContext, __: ToolInput) -> ActionPlan:
     )
 
 
-def _title_key(text: str) -> str:
-    return " ".join(normalize("NFKC", text).replace("’", "'").split()).casefold()
-
-
 def _books(ctx: ActionContext, query: FindBooks) -> ActionPlan:
     documents = ctx.services.document_repo.list_all()
     included = ctx.services.catalog.list_all()
     entries: list[tuple[str, dict[str, Any]]] = [
-        *((doc.title, {"title": doc.title[:_LABEL_LIMIT], "documentId": doc.id}) for doc in documents),
+        *((doc.title, {"title": doc.title[:BOOK_RESULT_TITLE_LIMIT], "documentId": doc.id}) for doc in documents),
         *(
             (
                 work.title,
                 {
-                    "title": work.title[:_LABEL_LIMIT],
+                    "title": work.title[:BOOK_RESULT_TITLE_LIMIT],
                     "workId": work.work_id,
                     "downloadRequired": work.download_required,
                 },
@@ -144,16 +141,17 @@ def _books(ctx: ActionContext, query: FindBooks) -> ActionPlan:
         ),
     ]
     if query.exact:
-        key = _title_key(query.query)
+        key = title_key(query.query)
         return _read(
             "Searched for this exact title.",
             "books",
-            [value for title, value in entries if _title_key(title) == key][:_RESULT_LIMIT],
+            [value for title, value in entries if title_key(title) == key][:_RESULT_LIMIT],
         )
+    matches = title_candidates(query.query, entries) if query.resolve else _matches(query.query, entries)
     return _read(
         "Searched books by title.",
         "books",
-        _matches(query.query, entries),
+        matches[:_RESULT_LIMIT],
     )
 
 
@@ -205,7 +203,20 @@ def _resume(ctx: ActionContext, args: BookTarget) -> ActionPlan:
             ),
         )
 
-    return ActionPlan(f"Resume {doc.title}", "Open the reader and start playback at the saved place.", apply)
+    place = "the saved place" if doc.progress else "the beginning"
+    return ActionPlan(f"Resume {doc.title}", f"Open the reader and start playback at {place}.", apply)
+
+
+_NAVIGATION_NAMES = {
+    "write": "Writing Desk",
+    "simple-tts": "Simple TTS",
+    "studio": "Voice Studio",
+    "help": "Help & Tutorials",
+    "settings-lan": "Phones & tablets settings",
+    "settings-speech-api": "Speech API settings",
+    "settings-music-effects": "Music & sound effects settings",
+    "settings-backup-recovery": "Backup & recovery settings",
+}
 
 
 def _navigate(ctx: ActionContext, args: Navigate) -> ActionPlan:
@@ -214,7 +225,9 @@ def _navigate(ctx: ActionContext, args: Navigate) -> ActionPlan:
         if path != "/voices" or not any(voice.language == args.language for voice in list_voices(ctx.services)):
             raise AppError("Choose a supported language from the voice catalogue.")
         path += "?" + urlencode({"language": args.language})
-    name = args.section.replace("-", " ").capitalize()
+    noun = args.section.removeprefix("settings-").replace("-", " ").capitalize()
+    fallback = f"{noun} settings" if args.section.startswith("settings-") else noun
+    name = _NAVIGATION_NAMES.get(args.section, fallback)
     return ActionPlan(f"Open {name}", f"Navigate to {name} in this window.", lambda: _route(path, f"Open {name}."))
 
 

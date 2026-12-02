@@ -34,6 +34,7 @@ def _library(services: Services) -> dict[str, bytes]:
         "voices/session/take.wav": b"voice reference",
         "covers/private.webp": b"saved cover",
         "media/imports/track.wav": b"my sound",
+        "included-books/example.epub": b"downloaded included book",
         "exports/final/book.mp3": b"saved audio",
         "exports/pause/parts/one.wav": b"pending audio",
         "secrets/integration.secret": b"not portable",
@@ -266,6 +267,114 @@ def test_offline_commands_respect_a_new_user_selected_destination(
     [restored] = tmp_path.glob("restored-*")
     assert (restored / "exports" / "final" / "book.mp3").read_bytes() == b"saved audio"
     assert "Verified separate library" in capsys.readouterr().out
+
+
+def _annotated_document(client: TestClient, original: bytes) -> tuple[str, dict]:
+    uploaded = client.post(
+        "/api/documents/upload?filename=the-inlet.md",
+        content=original,
+        headers={"Content-Type": "text/markdown"},
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    document_id = uploaded.json()["id"]
+    address = f"/api/documents/{document_id}"
+    sections = client.get(address + "/sections/0").json()
+    passage = next(segment for segment in sections["segments"] if "fog" in segment["text"])
+    comment = client.post(
+        address + "/comments",
+        json={
+            "sectionIndex": 0,
+            "paragraphIndex": passage["paragraphIndex"],
+            "quote": "The fog",
+            "body": "Check the chronology here.",
+            "searchable": True,
+        },
+    )
+    assert comment.status_code == 201, comment.text
+    change = client.post(
+        address + "/edits",
+        json={
+            "sectionIndex": 0,
+            "paragraphIndex": passage["paragraphIndex"],
+            "expectedVersion": 0,
+            "text": "At sunrise, The fog lifted from the harbor.",
+        },
+    )
+    assert change.status_code == 200, change.text
+    [moved_comment] = client.get(address + "/comments").json()
+    assert moved_comment["quoteOffset"] == len("At sunrise, ")
+    return document_id, moved_comment
+
+
+def _revised_manuscript(client: TestClient) -> str:
+    draft = client.post("/api/manuscripts", json={"title": "Before the update"}).json()
+    manuscript = f"/api/manuscripts/{draft['id']}"
+    draft["chapters"][0]["text"] = "First saved chapter."
+    saved = client.put(manuscript, json={key: draft[key] for key in ("title", "author", "chapters", "revision")})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["revision"] == 2
+    edited = saved.json()
+    edited["chapters"][0]["text"] = "Second saved chapter version."
+    latest = client.put(manuscript, json={key: edited[key] for key in ("title", "author", "chapters", "revision")})
+    assert latest.status_code == 200 and latest.json()["revision"] == 3
+    return str(draft["id"])
+
+
+def test_downloaded_complete_backup_recovers_saved_work_when_live_library_is_unreadable(
+    client: TestClient, services: Services, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from ltts.cli import main
+
+    media = _library(services)
+    original = b"# The inlet\n\nThe fog lifted from the harbor.\n"
+    document_id, comment = _annotated_document(client, original)
+    draft_id = _revised_manuscript(client)
+
+    record = client.post(ROUTE, json={"scope": "complete"})
+    assert record.status_code == 201, record.text
+    item = f"{ROUTE}/{record.json()['id']}"
+    assert client.post(item + "/verify").status_code == 200
+    downloaded = client.get(item + "/download")
+    assert downloaded.status_code == 200
+    separate_drive = tmp_path / "separate-storage"
+    separate_drive.mkdir()
+    archive = separate_drive / "Before update.zip"
+    archive.write_bytes(downloaded.content)
+
+    # Model a failed update using a different, unreadable active profile. Recovery must not read it.
+    failed_profile = tmp_path / "failed-profile"
+    failed_profile.mkdir()
+    damage = b"Unreadable database after interrupted update."
+    (failed_profile / DATABASE).write_bytes(damage)
+    monkeypatch.setenv("LTTS_DATA_DIR", str(failed_profile))
+    monkeypatch.setenv("LTTS_MIN_FREE_DISK_MB", "0")
+    assert main(["recovery", "verify", str(archive)]) == 0
+    assert main(["recovery", "restore", str(archive), "--destination", str(separate_drive)]) == 0
+    [restored] = separate_drive.glob("restored-*")
+    assert (failed_profile / DATABASE).read_bytes() == damage
+    assert archive.read_bytes() == downloaded.content
+    with closing(sqlite3.connect(restored / DATABASE)) as db:
+        assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+        assert db.execute("SELECT content FROM document_sources WHERE document_id=?", (document_id,)).fetchone() == (
+            original,
+        )
+        assert db.execute(
+            "SELECT id, body, searchable, quote, quote_offset FROM document_comments WHERE document_id=?",
+            (document_id,),
+        ).fetchone() == (comment["id"], "Check the chronology here.", 1, "The fog", comment["quoteOffset"])
+        assert db.execute("SELECT after_text FROM paragraph_edits WHERE document_id=?", (document_id,)).fetchone() == (
+            "At sunrise, The fog lifted from the harbor.",
+        )
+        revision, chapters = db.execute("SELECT revision, chapters FROM manuscripts WHERE id=?", (draft_id,)).fetchone()
+        assert revision == 3
+        assert json.loads(chapters)[0]["text"] == "Second saved chapter version."
+        history = db.execute(
+            "SELECT revision FROM manuscript_revisions WHERE manuscript_id=? ORDER BY revision", (draft_id,)
+        ).fetchall()
+        assert history == [(1,), (2,)]
+    assert {name: (restored / name).read_bytes() for name in media if not name.startswith(("secrets/", "cache/"))} == {
+        name: content for name, content in media.items() if not name.startswith(("secrets/", "cache/"))
+    }
 
 
 def test_disk_full_and_busy_jobs_leave_no_partial_archives(

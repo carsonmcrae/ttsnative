@@ -10,6 +10,7 @@
  */
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AboutUpdates } from './AboutUpdates';
 import { UpdateNotice } from './UpdateNotice';
@@ -49,6 +50,7 @@ function app(copy: typeof STORE | typeof DIRECT, erase: () => Promise<void> = as
       <UpdateNotice />
       <AboutUpdates version="2.2.0" />
     </UpdatesProvider>,
+    { wrapper: MemoryRouter },
   );
   return user;
 }
@@ -83,6 +85,11 @@ describe('a Microsoft Store copy', () => {
     expect(screen.queryByRole('button', { name: 'Check for updates' })).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: /automatically/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Update available' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Microsoft Store controls when updates install/)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Back up first' })).toHaveAttribute(
+      'href',
+      '/settings?backup=update#backup-recovery',
+    );
   });
 });
 
