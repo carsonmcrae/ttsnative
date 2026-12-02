@@ -379,7 +379,8 @@ def _transcribe(root: Path, data: bytes, desktop_runtime: Path | None) -> Transc
                 "-t",
                 "4",
             ]
-            completed = subprocess.run(  # noqa: S603 - fixed program and arguments, no shell
+            # The verified executable receives fixed arguments without a shell.
+            completed = subprocess.run(  # noqa: S603
                 command,
                 capture_output=True,
                 timeout=120,

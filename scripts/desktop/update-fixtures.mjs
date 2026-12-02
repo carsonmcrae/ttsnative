@@ -18,13 +18,14 @@ const BLENDS = '/api/voice-profiles/blends';
 const HEADERS = { 'content-type': 'application/json', 'x-ltts-client': 'update-test' };
 
 /** @param {string} origin @param {string} resource @param {string} [method] @param {unknown} [body] */
-async function json(origin, resource, method = 'GET', body) {
+async function json(origin, resource, method, body) {
+  const verb = method ?? 'GET';
   const response = await fetch(new URL(resource, origin), {
-    method,
+    method: verb,
     headers: HEADERS,
     body: JSON.stringify(body),
   });
-  assert.ok(response.ok, `${method} ${resource} answered HTTP ${response.status}`);
+  assert.ok(response.ok, `${verb} ${resource} answered HTTP ${response.status}`);
   return response.json();
 }
 

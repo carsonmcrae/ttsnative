@@ -42,7 +42,7 @@ _GUIDANCE = (
 )
 _NATURAL_LIMIT = 600
 _POLITE = re.compile(
-    r"^(?:please[ ,]+|(?:could|can|would|will) you |i(?:['’]d like| would like| want) (?:you )?to ){1,3}", re.I
+    r"^(?:please[ ,]+|(?:could|can|would|will) you |i(?:['’]d like| would like| want) (?:you )?to )", re.I
 )
 _CREATE = re.compile(
     r"(?:create|start|make|begin)(?: me)?(?: an?| my)?(?: new)? (?:book|manuscript|novel|draft)"
@@ -198,8 +198,9 @@ def _read_command(turn: BuiltinCommandTurn, command: str) -> AssistantToolReply:
 
 
 def _command_phrase(value: str) -> str:
-    text = normalize("NFC", " ".join(value.split())).rstrip(".?!")
-    command = _POLITE.sub("", text, count=1)
+    command = normalize("NFC", " ".join(value.split())).rstrip(".?!")
+    for _ in range(3):
+        command = _POLITE.sub("", command, count=1)
     please = "please"
     head, suffix = command[: -len(please)], command[-len(please) :]
     if suffix.casefold() == please and head.endswith((",", " ")):
