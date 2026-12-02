@@ -6,9 +6,20 @@
  * Does NOT belong: Draft persistence or deciding when a revision is dirty.
  */
 import { useBeforeUnload, useBlocker } from 'react-router';
-import { closeOnly, ConfirmDialog } from '@/components/ui/Dialog';
+import { Button } from '@/components/ui/Button';
+import { closeOnly, Dialog } from '@/components/ui/Dialog';
 
-export function UnsavedDraftDialog({ dirty }: Readonly<{ dirty: boolean }>) {
+export function UnsavedDraftDialog({
+  dirty,
+  saving,
+  saveAndLeave,
+  error,
+}: Readonly<{
+  dirty: boolean;
+  saving: boolean;
+  saveAndLeave: (proceed: () => void) => void;
+  error: string | undefined;
+}>) {
   const blocker = useBlocker(dirty);
   useBeforeUnload((event) => {
     if (!dirty) return;
@@ -17,14 +28,28 @@ export function UnsavedDraftDialog({ dirty }: Readonly<{ dirty: boolean }>) {
   });
   if (blocker.state !== 'blocked') return null;
   return (
-    <ConfirmDialog
+    <Dialog
       open
-      onOpenChange={closeOnly(blocker.reset)}
+      onOpenChange={closeOnly(() => {
+        if (!saving) blocker.reset();
+      })}
       title="Leave with unsaved changes?"
-      description="Keep editing to save your changes, or leave and return to the last saved draft."
-      cancelLabel="Keep editing"
-      confirmLabel="Leave without saving"
-      onConfirm={blocker.proceed}
-    />
+      description="Save this draft before leaving, keep editing, or return later to the last saved draft."
+      footer={
+        <>
+          <Button disabled={saving} onClick={blocker.reset}>
+            Keep editing
+          </Button>
+          <Button disabled={saving} onClick={blocker.proceed}>
+            Leave without saving
+          </Button>
+          <Button variant="primary" loading={saving} onClick={() => saveAndLeave(blocker.proceed)}>
+            Save and leave
+          </Button>
+        </>
+      }
+    >
+      {error ? <p role="alert">{error}</p> : null}
+    </Dialog>
   );
 }

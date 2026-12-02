@@ -10,11 +10,11 @@
  * Does NOT belong: Recording or saving takes (SessionRecorder) or the passage itself (PassageParts).
  */
 import { Play, RotateCcw, Square } from 'lucide-react';
-import { describeError } from '@/api/client';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useRestoreTake } from '@/api/queries';
 import type { SessionTake, VoiceSession } from '@/api/types';
 import { Button } from '@/components/ui/Button';
-import { Badge, Banner } from '@/components/ui/Feedback';
+import { Badge } from '@/components/ui/Feedback';
 import { IssueList } from '../IssueList';
 import { useClipPlayer } from '../useClipPlayer';
 
@@ -81,7 +81,7 @@ export function TakeReview({
               Keep the previous take
             </Button>
           </div>
-          {restore.isError ? <Banner tone="error">{describeError(restore.error)}</Banner> : null}
+          {restore.isError ? <FailureBanner error={restore.error} /> : null}
         </div>
       ) : null}
     </div>

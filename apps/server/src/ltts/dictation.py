@@ -1,0 +1,189 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Carson McRae
+"""Purpose: Run offline speech recognition with an optional verified Whisper.cpp download.
+
+Scope: Host-only setup, bounded audio input, transient WAV files and CPU transcription.
+Does NOT belong: Browser microphone capture, transcript persistence or remote recognition.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import platform
+import shutil
+import subprocess
+import tempfile
+import wave
+import zipfile
+from pathlib import Path
+from threading import Lock
+
+import httpx
+from fastapi import APIRouter, Depends, Request
+from starlette.concurrency import run_in_threadpool
+
+from ltts.common import NO_CONSOLE_WINDOW, ApiModel
+from ltts.container import ServicesDep
+from ltts.errors import AppError, BusyError, EngineUnavailableError, PayloadTooLargeError
+from ltts.storage_router import require_host
+
+_RUNTIME = (
+    "https://github.com/ggml-org/whisper.cpp/releases/download/v1.8.3/whisper-bin-x64.zip",
+    "d824b1e37599f882b396e73f1ee0bfd5d0529f700314c48311dcbd00b803321d",
+    4_000_000,
+)
+_MODEL = (
+    "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin",
+    "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002",
+    150_000_000,
+)
+_FILES = ("whisper-cli.exe", "whisper.dll", "ggml.dll", "ggml-base.dll", "ggml-cpu.dll")
+_MODEL_NAME = "ggml-base.en.bin"
+_SAMPLE_RATE = 16_000
+_MAX_SECONDS = 60
+_MAX_BYTES = _MAX_SECONDS * _SAMPLE_RATE * 2 + 64
+_WORK = Lock()
+router = APIRouter(prefix="/api/dictation", tags=["offline dictation"], dependencies=[Depends(require_host)])
+
+
+class DictationStatus(ApiModel):
+    supported: bool
+    installed: bool
+
+
+class Transcript(ApiModel):
+    text: str
+
+
+def _root(services: ServicesDep) -> Path:
+    return services.settings.resolved_models_dir / "dictation-whisper-v1.8.3"
+
+
+def _supported() -> bool:
+    return platform.system() == "Windows" and platform.machine().upper() in {"AMD64", "X86_64"}
+
+
+def _installed(root: Path) -> bool:
+    return all((root / file).is_file() for file in (*_FILES, _MODEL_NAME))
+
+
+@router.get("")
+def dictation_status(services: ServicesDep) -> DictationStatus:
+    return DictationStatus(supported=_supported(), installed=_installed(_root(services)))
+
+
+def _download(client: httpx.Client, source: tuple[str, str, int], path: Path) -> None:
+    url, digest, limit = source
+    hasher = hashlib.sha256()
+    size = 0
+    with client.stream("GET", url) as response, path.open("wb") as output:
+        response.raise_for_status()
+        for chunk in response.iter_bytes():
+            size += len(chunk)
+            if size > limit:
+                raise ValueError("Unexpected download size")
+            hasher.update(chunk)
+            output.write(chunk)
+    if hasher.hexdigest() != digest:
+        raise ValueError("Download did not match upstream digest")
+
+
+@router.post("/install")
+def install_dictation(services: ServicesDep) -> DictationStatus:
+    if not _supported():
+        raise EngineUnavailableError("The optional local dictation download requires Windows x64.")
+    root = _root(services)
+    if not _WORK.acquire(blocking=False):
+        raise BusyError("Dictation is already setting up or transcribing on this computer.")
+    try:
+        if _installed(root):
+            return DictationStatus(supported=True, installed=True)
+        root.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=root.parent) as scratch:
+            stage = Path(scratch) / "verified"
+            stage.mkdir()
+            archive = Path(scratch) / "whisper.zip"
+            with httpx.Client(follow_redirects=True, timeout=45) as client:
+                _download(client, _RUNTIME, archive)
+                _download(client, _MODEL, stage / _MODEL_NAME)
+            with zipfile.ZipFile(archive) as packaged:
+                for name in _FILES:
+                    with packaged.open(f"Release/{name}") as source, (stage / name).open("wb") as target:
+                        shutil.copyfileobj(source, target)
+            stage.rename(root)
+    except (httpx.HTTPError, OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
+        raise EngineUnavailableError(
+            "Couldn’t install offline dictation. Check your internet connection and free disk space, then retry.",
+            code="dictation_install_failed",
+        ) from error
+    finally:
+        _WORK.release()
+    return DictationStatus(supported=True, installed=True)
+
+
+def _validate_audio(data: bytes) -> None:
+    try:
+        with wave.open(io.BytesIO(data), "rb") as audio:
+            if (
+                (audio.getnchannels(), audio.getsampwidth(), audio.getframerate()) != (1, 2, _SAMPLE_RATE)
+                or not 0 < audio.getnframes() <= _MAX_SECONDS * _SAMPLE_RATE
+                or len(audio.readframes(audio.getnframes())) != 2 * audio.getnframes()
+            ):
+                raise ValueError("Invalid audio format")
+    except (EOFError, ValueError, wave.Error) as error:
+        raise AppError(
+            "Couldn’t read that recording. Try the microphone again.", code="dictation_invalid_audio"
+        ) from error
+
+
+def _transcribe(root: Path, data: bytes) -> Transcript:
+    _validate_audio(data)
+    if not _WORK.acquire(blocking=False):
+        raise BusyError("Wait for the current dictation request to finish, then retry.")
+    try:
+        with tempfile.TemporaryDirectory(prefix="ttsnative-dictation-") as scratch:
+            audio = Path(scratch) / "speech.wav"
+            audio.write_bytes(data)
+            command = [
+                str(root / "whisper-cli.exe"),
+                "-m",
+                str(root / _MODEL_NAME),
+                "-f",
+                str(audio),
+                "-l",
+                "en",
+                "-ng",
+                "-nt",
+                "-np",
+                "-t",
+                "4",
+            ]
+            completed = subprocess.run(  # noqa: S603 - fixed program and arguments, no shell
+                command,
+                capture_output=True,
+                timeout=120,
+                check=True,
+                creationflags=NO_CONSOLE_WINDOW,
+            )
+            return Transcript(text=completed.stdout.decode("utf-8").strip())
+    except (OSError, subprocess.SubprocessError, UnicodeError) as error:
+        raise EngineUnavailableError(
+            "Local transcription failed. Retry with a shorter recording.",
+            code="dictation_transcription_failed",
+        ) from error
+    finally:
+        _WORK.release()
+
+
+@router.post("/transcribe")
+async def transcribe(request: Request, services: ServicesDep) -> Transcript:
+    root = _root(services)
+    if not _supported() or not _installed(root):
+        raise EngineUnavailableError("Install the optional offline dictation component first.")
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data) + len(chunk) > _MAX_BYTES:
+            raise PayloadTooLargeError("Dictation accepts up to 60 seconds at a time.")
+        data.extend(chunk)
+    return await run_in_threadpool(_transcribe, root, bytes(data))

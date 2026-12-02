@@ -6,7 +6,7 @@
  * Does NOT belong: File schema validation, rule scope changes and pronunciation matching.
  */
 import { useRef, useState } from 'react';
-import { describeError } from '@/api/client';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import {
   PRONUNCIATION_DICTIONARY_URL,
   useClearPronunciationDictionary,
@@ -15,7 +15,7 @@ import {
 import type { Pronunciation } from '@/api/types';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { closeOnly, ConfirmDialog } from '@/components/ui/Dialog';
-import { Banner, StatusRegion } from '@/components/ui/Feedback';
+import { StatusRegion } from '@/components/ui/Feedback';
 import { usePlayer } from '@/features/player/PlayerProvider';
 
 export function DictionaryControls({ rules }: Readonly<{ rules: readonly Pronunciation[] }>) {
@@ -85,7 +85,7 @@ export function DictionaryControls({ rules }: Readonly<{ rules: readonly Pronunc
           Clear library dictionary…
         </Button>
       </div>
-      {error ? <Banner tone="error">{describeError(error)}</Banner> : null}
+      {error ? <FailureBanner error={error} /> : null}
       {importing.data ? (
         <StatusRegion className="text-sm">
           Added {importing.data.added} · Skipped {importing.data.skipped}

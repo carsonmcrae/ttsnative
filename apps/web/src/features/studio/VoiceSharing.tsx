@@ -10,8 +10,8 @@
  * Does NOT belong: Packaging or checking voices (the server) or the rest of the profile card.
  */
 import { Download, Share2, Upload } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useRef, useState } from 'react';
-import { describeError } from '@/api/client';
 import {
   exportVoiceUrl,
   useConsentStatement,
@@ -170,7 +170,7 @@ export function ImportVoiceButton() {
           {preview.isPending ? (
             <StatusRegion className="text-sm text-muted">Checking the voice file…</StatusRegion>
           ) : null}
-          {preview.isError ? <Banner tone="error">{describeError(preview.error)}</Banner> : null}
+          {preview.isError ? <FailureBanner error={preview.error} /> : null}
           {preview.data ? <VoiceFilePreview preview={preview.data} /> : null}
           <Field label="Name (optional)" hint="Leave empty to keep the name it was shared with.">
             {({ id, describedBy }) => (
@@ -191,7 +191,7 @@ export function ImportVoiceButton() {
             />
           ) : null}
           {problem ? <Banner tone="error">{problem}</Banner> : null}
-          {importer.isError ? <Banner tone="error">{describeError(importer.error)}</Banner> : null}
+          {importer.isError ? <FailureBanner error={importer.error} /> : null}
         </div>
       </Dialog>
     </>

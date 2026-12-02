@@ -227,6 +227,41 @@ describe('A sound effect for the selection', () => {
 });
 
 describe('More ways to shape a sentence', () => {
+  it('reopens the saved custom pause and lets the reader restore the usual pause', async () => {
+    const { calls } = openStyledReader(styles({ segments: [{ index: 1, pauseMs: 1275 }] }));
+    const { user, dialog } = await moreOptionsForSentence2();
+    expect(within(dialog).getByLabelText('Pause duration in seconds')).toHaveValue(1.275);
+    await user.selectOptions(within(dialog).getByLabelText('Pause after it'), 'The usual pause');
+    expect(within(dialog).queryByLabelText('Pause duration in seconds')).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Apply' }));
+    await waitFor(() =>
+      expect(
+        calls.find((call) => call.path.endsWith('/styles') && call.method === 'PUT')?.body,
+      ).toBe(JSON.stringify({ indexes: [1], pauseMs: null })),
+    );
+  });
+
+  it('saves a custom pause with millisecond precision', async () => {
+    const { calls } = openStyledReader();
+    const { user, dialog } = await moreOptionsForSentence2();
+    await user.selectOptions(within(dialog).getByLabelText('Pause after it'), 'Custom duration…');
+    const duration = within(dialog).getByLabelText('Pause duration in seconds');
+    const apply = within(dialog).getByRole('button', { name: 'Apply' });
+    expect(apply).toBeDisabled();
+    await user.type(duration, '12');
+    expect(apply).toBeDisabled();
+    await user.clear(duration);
+    await user.type(duration, '1.275');
+    await user.click(apply);
+    await waitFor(() =>
+      expect(
+        calls.filter((call) => call.path.endsWith('/styles') && call.method === 'PUT'),
+      ).toHaveLength(1),
+    );
+    const sent = calls.find((call) => call.path.endsWith('/styles') && call.method === 'PUT');
+    expect(JSON.parse(String(sent?.body))).toEqual({ indexes: [1], pauseMs: 1275 });
+  });
+
   it('sets a speaking style and a pause independently', async () => {
     const { calls } = openStyledReader();
     const { user, dialog } = await moreOptionsForSentence2();

@@ -9,11 +9,12 @@
  * Does NOT belong: The export choices (ExportOptions) or the server's checks of the details.
  */
 import { ChevronDown } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useId, useRef, useState } from 'react';
 import { describeError } from '@/api/client';
 import { useAudiobookDetails, useSaveDetails } from '@/api/exportQueries';
 import type { AudiobookDetails as Details } from '@/api/types';
-import { Banner, Skeleton } from '@/components/ui/Feedback';
+import { Skeleton } from '@/components/ui/Feedback';
 import { Field, Input, Textarea } from '@/components/ui/Field';
 import { cn } from '@/lib/cn';
 import { CoverPicker } from './CoverPicker';
@@ -154,7 +155,7 @@ export function AudiobookDetails({
             Audiobookshelf.
           </p>
           {details.isPending ? <Skeleton className="h-40" /> : <DetailFields state={state} />}
-          {details.isError ? <Banner tone="error">{describeError(details.error)}</Banner> : null}
+          {details.isError ? <FailureBanner error={details.error} /> : null}
           <CoverPicker
             documentId={documentId}
             hasCover={Boolean(details.data?.hasCover)}

@@ -6,9 +6,10 @@
  * Does NOT belong: Binary validation and audio scheduling.
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { api, describeError } from '@/api/client';
+import { api } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
@@ -167,7 +168,7 @@ function MediaEditor({ item, documentId }: Readonly<{ item: ImportedMedia; docum
           Remove imported item
         </Button>
       </div>
-      {change.isError ? <Banner tone="error">{describeError(change.error)}</Banner> : null}
+      {change.isError ? <FailureBanner error={change.error} /> : null}
       {change.isSuccess ? <StatusRegion>Audio library updated.</StatusRegion> : null}
       {pending ? (
         <ConfirmDialog
@@ -255,7 +256,7 @@ export function ImportedMediaPanel() {
           />
         </div>
         {upload.isPending ? <StatusRegion>Importing audio…</StatusRegion> : null}
-        {upload.isError ? <Banner tone="error">{describeError(upload.error)}</Banner> : null}
+        {upload.isError ? <FailureBanner error={upload.error} /> : null}
       </section>
       <section
         className="grid min-w-0 gap-3 border-t border-line pt-4"
@@ -270,7 +271,7 @@ export function ImportedMediaPanel() {
             exports contain narration only.
           </p>
         </div>
-        {library.isError ? <Banner tone="error">{describeError(library.error)}</Banner> : null}
+        {library.isError ? <FailureBanner error={library.error} /> : null}
         {items.length ? (
           <Field label="Managed audio" className="max-w-md min-w-0">
             {({ id }) => (

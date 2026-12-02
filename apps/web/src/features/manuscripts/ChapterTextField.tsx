@@ -8,6 +8,7 @@
 import { Bold, CodeXml, Heading2, Italic, List, NotebookPen } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { DictationButton, insertDictation } from '@/components/ui/DictationButton';
 import { Banner } from '@/components/ui/Feedback';
 import { Field, Textarea } from '@/components/ui/Field';
 import { prepareVisualChapter } from './chapterMarkdown';
@@ -145,6 +146,17 @@ export function ChapterMarkdownField({ value, disabled, onChange }: ChapterTextP
       field.current?.setSelectionRange(edit.start, edit.end, edit.direction);
   }, [value]);
 
+  function applyEdit(edit: Edit, direction: HTMLTextAreaElement['selectionDirection']) {
+    if (edit.text.length > CHAPTER_TEXT_LIMIT) {
+      setLimitedValue(value);
+      return;
+    }
+    if (edit.text === value) return;
+    setLimitedValue(null);
+    pendingEdit.current = { ...edit, direction };
+    onChange(edit.text);
+  }
+
   function formatSelection(format: Format) {
     const textarea = field.current!;
     const { value: source, selectionStart, selectionEnd, selectionDirection } = textarea;
@@ -152,21 +164,14 @@ export function ChapterMarkdownField({ value, disabled, onChange }: ChapterTextP
       ? inlineEdit(source, selectionStart, selectionEnd, format.marker)
       : lineEdit(source, selectionStart, selectionEnd, format);
     textarea.focus({ preventScroll: true });
-    if (edit.text.length > CHAPTER_TEXT_LIMIT) {
-      setLimitedValue(value);
-      return;
-    }
-    if (edit.text === source) return;
-    setLimitedValue(null);
-    pendingEdit.current = { ...edit, direction: selectionDirection };
-    onChange(edit.text);
+    applyEdit(edit, selectionDirection);
   }
 
   return (
     <Field
       label="Chapter text"
       hint={
-        <span role="status">
+        <span role="status" aria-label="Chapter length status">
           {limitedValue === value
             ? 'Remove some text before adding formatting to this chapter.'
             : 'Plain text and Markdown are supported.'}
@@ -191,6 +196,15 @@ export function ChapterMarkdownField({ value, disabled, onChange }: ChapterTextP
               </Button>
             ))}
           </div>
+          {!disabled ? (
+            <DictationButton
+              controls={id}
+              onText={(passage) => {
+                const { text, caret } = insertDictation(field.current!, passage);
+                applyEdit({ text, start: caret, end: caret }, 'none');
+              }}
+            />
+          ) : null}
           <Textarea
             ref={field}
             id={id}

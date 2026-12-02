@@ -27,7 +27,6 @@ import { isDesktop } from '@/lib/desktop';
 import { formatBytes } from '@/lib/format';
 import { AUTHOR, COPYRIGHT, HOMEPAGE, LICENSE, PROJECT } from '@/lib/provenance';
 
-import { baseVersion } from '@/lib/releaseHistory';
 import { appVersion } from '@/lib/version';
 import { BackupRecovery } from './BackupRecovery';
 import { StoragePanel } from './StoragePanel';
@@ -163,7 +162,7 @@ export function AboutSection() {
       <dl className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
         {(
           [
-            ['App version', baseVersion(version)],
+            ['App version', version],
             ['Server version', info?.version ?? '…'],
             ['Runtime', info ? `Python ${info.python}` : '…'],
             [
@@ -187,7 +186,7 @@ export function AboutSection() {
         ).map(([label, value]) => (
           <div key={label} className="flex flex-col border-b border-line py-1.5">
             <dt className="text-[13px] text-muted">{label}</dt>
-            <dd className="font-medium">{value}</dd>
+            <dd className="font-medium [overflow-wrap:anywhere]">{value}</dd>
           </div>
         ))}
       </dl>

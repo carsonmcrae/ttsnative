@@ -81,6 +81,7 @@ function EditForm({
   const [expectedVersion] = useState(version);
   const [passage, setPassage] = useState(selection?.passage ?? passages[0]!);
   const [text, setText] = useState(passage.text);
+  const [copyStatus, setCopyStatus] = useState('');
   const field = useRef<HTMLTextAreaElement>(null);
   const stale = version !== expectedVersion;
 
@@ -124,6 +125,32 @@ function EditForm({
       }
     >
       <div className="flex flex-col gap-4">
+        {stale || error ? (
+          <Banner tone="error">
+            {stale
+              ? 'The document changed. Copy any unsaved text and reopen this paragraph.'
+              : describeError(error)}
+            {text !== passage.text ? (
+              <div className="mt-2">
+                <Button
+                  size="sm"
+                  onClick={() =>
+                    void navigator.clipboard.writeText(text).then(
+                      () => setCopyStatus('Edit copied.'),
+                      () => {
+                        field.current?.select();
+                        setCopyStatus('Copy the selected text with your copy shortcut.');
+                      },
+                    )
+                  }
+                >
+                  Copy unsaved edit
+                </Button>
+                <span role="status">{copyStatus}</span>
+              </div>
+            ) : null}
+          </Banner>
+        ) : null}
         <PassagePicker
           passages={passages}
           index={passage.index}
@@ -153,13 +180,6 @@ function EditForm({
             />
           )}
         </Field>
-        {stale || error ? (
-          <Banner tone="error">
-            {stale
-              ? 'The document changed. Copy any unsaved text and reopen this paragraph.'
-              : describeError(error)}
-          </Banner>
-        ) : null}
       </div>
     </Dialog>
   );

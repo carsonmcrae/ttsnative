@@ -9,13 +9,14 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { expect, it, vi } from 'vitest';
-import { ChapterMarkdownField as ChapterTextField } from './ChapterTextField';
+import { stubDictation } from '@/test/dictation';
+import { ChapterMarkdownField } from './ChapterTextField';
 import { CHAPTER_TEXT_LIMIT } from './manuscriptData';
 
 function openChapter(initial: string) {
   function Draft() {
     const [text, setText] = useState(initial);
-    return <ChapterTextField value={text} onChange={setText} />;
+    return <ChapterMarkdownField value={text} onChange={setText} />;
   }
   render(<Draft />);
   return {
@@ -89,16 +90,42 @@ it('keeps the chapter intact and returns focus when the markers exceed the limit
   expect(field).toHaveValue(original);
   expect(field).toHaveFocus();
   expect(field.selectionEnd).toBe(1);
-  expect(screen.getByRole('status')).toHaveTextContent('Remove some text');
+  expect(screen.getByRole('status', { name: 'Chapter length status' })).toHaveTextContent(
+    'Remove some text',
+  );
   fireEvent.change(field, { target: { value: 'Room to format.' } });
-  expect(screen.getByRole('status')).toHaveTextContent('Plain text and Markdown');
+  expect(screen.getByRole('status', { name: 'Chapter length status' })).toHaveTextContent(
+    'Plain text and Markdown',
+  );
 });
 
 it('disables the field and formatting actions while edits are unavailable', () => {
   const update = vi.fn();
-  render(<ChapterTextField value="A draft" disabled onChange={update} />);
+  render(<ChapterMarkdownField value="A draft" disabled onChange={update} />);
 
   expect(screen.getByLabelText('Chapter text')).toBeDisabled();
   for (const name of ['Bold', 'Italic', 'Heading', 'List']) expect(action(name)).toBeDisabled();
   expect(update).not.toHaveBeenCalled();
+});
+
+it('appends a transcript and keeps the existing chapter when more text would exceed the limit', async () => {
+  stubDictation('New sentence.');
+  try {
+    const { user, field } = openChapter('A draft.\n\n');
+    field.setSelectionRange(field.value.length, field.value.length);
+    await user.click(screen.getByRole('button', { name: 'Dictate' }));
+    expect(field).toHaveValue('A draft.\n\nNew sentence.');
+    expect(field.selectionStart).toBe(field.value.length);
+    expect(field.selectionEnd).toBe(field.value.length);
+    await user.click(screen.getByRole('button', { name: 'Stop dictation' }));
+    const full = 'a'.repeat(CHAPTER_TEXT_LIMIT);
+    fireEvent.change(field, { target: { value: full } });
+    await user.click(screen.getByRole('button', { name: 'Dictate' }));
+    expect(field).toHaveValue(full);
+    expect(screen.getByRole('status', { name: 'Chapter length status' })).toHaveTextContent(
+      'Remove some text',
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

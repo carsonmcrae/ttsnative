@@ -10,8 +10,8 @@
  * Does NOT belong: Engine logic (server) or voice selection.
  */
 import { Cpu, Download, HardDrive, RefreshCw, Trash2, Wrench } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useEffect, useId, useRef, useState } from 'react';
-import { describeError } from '@/api/client';
 import {
   isJobActive,
   useEngines,
@@ -208,7 +208,7 @@ function JobFeedback({
           {job.message}
         </Banner>
       ) : null}
-      {requestError ? <Banner tone="error">{describeError(requestError)}</Banner> : null}
+      {requestError ? <FailureBanner error={requestError} /> : null}
     </>
   );
 }

@@ -28,12 +28,14 @@ import type {
 import { Button } from '@/components/ui/Button';
 import { closeOnly, Dialog } from '@/components/ui/Dialog';
 import { Banner } from '@/components/ui/Feedback';
-import { Field, Select } from '@/components/ui/Field';
+import { Field, Input, Select } from '@/components/ui/Field';
 import { EFFECT_LABELS, PAUSE_LABELS, SOUND_LABELS, STYLE_LABELS } from './stylingLabels';
 import { TakePicker } from './TakePicker';
 
 const KEEP = '__keep__';
 const NONE = '__none__';
+const CUSTOM = '__custom__';
+const PAUSE_CHOICES = { ...PAUSE_LABELS, [CUSTOM]: 'Custom duration…' };
 type Shared = 'voiceId' | 'effect' | 'sound' | 'style' | 'pauseMs';
 type Choices = Readonly<Record<Shared, string>>;
 
@@ -109,6 +111,34 @@ function ChoiceField({
   );
 }
 
+function CustomPauseInput({
+  value,
+  invalid,
+  onChange,
+}: Readonly<{
+  value: string;
+  invalid: boolean;
+  onChange: (value: string) => void;
+}>) {
+  return (
+    <Field label="Pause duration in seconds" hint="Enter a value from 0 to 10 seconds.">
+      {({ id, describedBy }) => (
+        <Input
+          id={id}
+          aria-describedby={describedBy}
+          aria-invalid={invalid}
+          type="number"
+          min={0}
+          max={10}
+          step="0.001"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
+    </Field>
+  );
+}
+
 export function StyleSentencesDialog({
   documentId,
   indexes,
@@ -136,6 +166,15 @@ export function StyleSentencesDialog({
     pauseMs: shared(current, 'pauseMs'),
   }));
   const [values, setValues] = useState(initial);
+  const [customPause, setCustomPause] = useState<string | null>(() =>
+    initial.pauseMs !== NONE && initial.pauseMs !== KEEP && !(initial.pauseMs in PAUSE_LABELS)
+      ? String(Number(initial.pauseMs) / 1000)
+      : null,
+  );
+  const pauseMs = Math.round(Number(customPause) * 1000);
+  const invalidPause =
+    customPause !== null &&
+    (!customPause.trim() || !Number.isFinite(pauseMs) || pauseMs < 0 || pauseMs > 10_000);
   const set = (field: Shared) => (value: string) => setValues({ ...values, [field]: value });
   const available = (voices.data ?? []).filter((item) => item.available);
   const single = indexes.length === 1 ? indexes[0] : undefined;
@@ -197,7 +236,15 @@ export function StyleSentencesDialog({
             <Button
               variant="primary"
               loading={save.isPending}
-              onClick={() => apply(changes(values, initial))}
+              disabled={invalidPause}
+              onClick={() =>
+                apply(
+                  changes(
+                    customPause === null ? values : { ...values, pauseMs: String(pauseMs) },
+                    initial,
+                  ),
+                )
+              }
             >
               Apply
             </Button>
@@ -248,12 +295,18 @@ export function StyleSentencesDialog({
         <ChoiceField
           label="Pause after it"
           hint="Instead of the usual pause after this sentence."
-          value={values.pauseMs}
+          value={customPause === null ? values.pauseMs : CUSTOM}
           mixed={initial.pauseMs === KEEP}
-          onChange={set('pauseMs')}
+          onChange={(value) => {
+            setCustomPause(value === CUSTOM ? (customPause ?? '') : null);
+            if (value !== CUSTOM) set('pauseMs')(value);
+          }}
           none="The usual pause"
-          options={PAUSE_LABELS}
+          options={PAUSE_CHOICES}
         />
+        {customPause !== null ? (
+          <CustomPauseInput value={customPause} invalid={invalidPause} onChange={setCustomPause} />
+        ) : null}
         <details className="group rounded-[var(--radius-md)] border border-line p-3">
           <summary className="cursor-pointer text-sm font-medium select-none">More options</summary>
           <div className="mt-4 flex flex-col gap-4">

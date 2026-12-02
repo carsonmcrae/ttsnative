@@ -60,7 +60,8 @@ export function CharacterCast({
       {list.length === 0 ? (
         <p className="text-sm text-muted">
           No characters found yet. Names appear here when the text tags its dialogue, as in “Are you
-          coming?” asked Nicole. You can also add a name.
+          coming?” asked Nicole. If the reader misses a name or a role such as “the guide,” add the
+          character here and assign the line in Review dialogue.
         </p>
       ) : (
         <ul className="flex flex-col gap-3">

@@ -9,8 +9,8 @@
  * Does NOT belong: Building styles (the server) or the rest of the profile card.
  */
 import { useQueryClient } from '@tanstack/react-query';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { Undo2, Wand2 } from 'lucide-react';
-import { describeError } from '@/api/client';
 import { isJobActive, keys, useJob } from '@/api/queries';
 import { useBuildStyles, useRestoreStyles } from '@/api/studioQueries';
 import type { VoiceProfile } from '@/api/types';
@@ -104,8 +104,8 @@ export function VoiceStyles({ profile }: Readonly<{ profile: VoiceProfile }>) {
         />
       ) : null}
       {job.data?.status === 'failed' ? <Banner tone="error">{job.data.message}</Banner> : null}
-      {build.isError ? <Banner tone="error">{describeError(build.error)}</Banner> : null}
-      {restore.isError ? <Banner tone="error">{describeError(restore.error)}</Banner> : null}
+      {build.isError ? <FailureBanner error={build.error} /> : null}
+      {restore.isError ? <FailureBanner error={restore.error} /> : null}
     </div>
   );
 }

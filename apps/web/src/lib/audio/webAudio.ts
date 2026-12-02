@@ -8,6 +8,7 @@
  *   gain wired to the speakers, and one fetch-and-decode per id while it is in flight.
  * Does NOT belong: What plays and when (each engine), or the narration (an audio element).
  */
+import { reportError } from '@/lib/errorReports';
 
 export interface ParamLike {
   value: number;
@@ -116,6 +117,10 @@ export function loadOnce(
       .then((buffer) => {
         keep(buffer);
         return buffer;
+      })
+      .catch((error: unknown) => {
+        reportError(error, 'runtime', 'audio_asset_load');
+        throw error;
       })
       .finally(() => loading.delete(id));
     loading.set(id, promise);

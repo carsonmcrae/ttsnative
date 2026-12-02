@@ -289,6 +289,7 @@ function ChapterFields({
         )}
       </Field>
       <ChapterTextField
+        key={chapter.id}
         value={chapter.text}
         disabled={editsPaused}
         onChange={(text) => onEdit({ text })}
@@ -425,7 +426,12 @@ export default function ManuscriptEditor({ initial }: Readonly<{ initial: Manusc
           onRemove={removeChapter}
         />
       </div>
-      <UnsavedDraftDialog dirty={dirty} />
+      <UnsavedDraftDialog
+        dirty={dirty}
+        saving={save.isPending}
+        saveAndLeave={(proceed) => save.mutate(draft, { onSuccess: proceed })}
+        error={save.error ? describeError(save.error) : undefined}
+      />
     </>
   );
 }

@@ -9,6 +9,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { PlaybackController } from '@/features/player/controller';
+import { stubDictation } from '@/test/dictation';
 import { json, mockApi, PlayerSpy, preferences, renderWithApp, voice } from '@/test/render';
 import SimpleTtsPage from './SimpleTtsPage';
 import { speechChunks } from './simplePlayback';
@@ -38,6 +39,16 @@ afterEach(() => {
 function setText(text: string) {
   fireEvent.change(screen.getByLabelText('Text to read'), { target: { value: text } });
 }
+
+it('keeps existing text and appends final local dictation', async () => {
+  stubDictation('A spoken line.');
+  mockApi(base);
+  renderWithApp(<SimpleTtsPage />);
+  setText('A typed line.\n\n');
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Dictate' }));
+  expect(screen.getByLabelText('Text to read')).toHaveValue('A typed line.\n\nA spoken line.');
+});
 
 function mediaElement() {
   const media = vi.mocked(HTMLMediaElement.prototype.play).mock.contexts.at(-1);

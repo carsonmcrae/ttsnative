@@ -72,6 +72,8 @@ export interface MediaLike {
   volume?: number;
   play(): Promise<void>;
   pause(): void;
+  removeAttribute(name: string): void;
+  load(): void;
   addEventListener(
     type: 'ended' | 'timeupdate' | 'error' | 'pause' | 'play',
     listener: () => void,
@@ -148,7 +150,6 @@ export class PlaybackController {
     });
   }
 
-  // -- subscription ----------------------------------------------------------
   subscribe(listener: Listener): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -283,7 +284,12 @@ export class PlaybackController {
 
   unload(): void {
     this.generation += 1;
-    this.deps.media.pause();
+    const { media } = this.deps;
+    media.pause();
+    if (media.src) {
+      media.removeAttribute('src');
+      media.load();
+    }
     this.loadedKey = null;
     this.clearCache();
     this.set({

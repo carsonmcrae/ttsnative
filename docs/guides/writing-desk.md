@@ -6,9 +6,17 @@ Use **Visual** for bold, italic, headings, lists, and other everyday formatting.
 
 Open **Version history** to compare earlier saved text and restore it as a new revision. If the browser closes before a save completes, reopen that chapter on the same device to review the recovered draft. When a chapter was edited elsewhere, reload the saved revision or review the local draft before trying again.
 
-**Open reading copy** creates a Library document from the saved draft. It has chapter navigation and can be read aloud or given a cast. Editing the manuscript leaves any existing reading copy and its reading position, bookmarks, and cast with that copy.
+**Open reading copy** creates a Library document from the saved draft and labels it with the revision. It has chapter navigation and can be read aloud or given a cast. Editing the manuscript leaves any existing reading copy and its reading position, bookmarks, comments, and cast with that copy.
+
+To set a custom pause, select a sentence in the reading copy, open **Voice and effect**, then choose **Custom duration** under **Pause after it**. Enter 0 to 10 seconds and choose **Apply**. The pause applies to playback and new audio exports of that copy.
 
 Use **Download** to choose Word, Markdown, EPUB, HTML, or plain text. Word includes a title page, chapter headings, and page breaks. Markdown keeps original chapter markup, including two-space hard breaks. HTML can be printed to PDF from your browser. Saved manuscripts and their revision history are included in local checkpoints and portable backups. [Manuscript format fidelity](manuscript-format-fidelity.md)
+
+## Dictate offline
+
+In the Windows x64 app, use **Dictate** in a chapter or in **Simple TTS**. On first use, choose **Download offline dictation** to add the English Whisper.cpp component (about 146 MiB, MIT license). Place the cursor or select the words to replace, speak, then choose **Stop and transcribe**. Review the text before saving. Each recording lasts up to 58 seconds. **Cancel dictation** discards the current recording and keeps the text already in the editor.
+
+The local browser can use on-device speech recognition where supported. In a browser on the Windows host, **Use offline Windows dictation** also offers the Whisper component. Audio and transcripts stay on this computer. If Windows blocks the microphone, allow desktop apps to use it in **Settings → Privacy & security → Microphone**, then retry. For recurring failures, **Report on GitHub** opens a draft with the error ID for you to review.
 
 ## Review Markdown before importing
 

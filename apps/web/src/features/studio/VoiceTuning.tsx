@@ -9,8 +9,8 @@
  * Does NOT belong: Training (the server and the cloning engine) or the rest of the profile card.
  */
 import { useQueryClient } from '@tanstack/react-query';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { Check, Play, Sparkles, Square, Undo2, X } from 'lucide-react';
-import { describeError } from '@/api/client';
 import { isJobActive, keys, useJob } from '@/api/queries';
 import {
   tuningSampleUrl,
@@ -58,7 +58,7 @@ export function VoiceTuning({ profile }: Readonly<{ profile: VoiceProfile }>) {
       ) : null}
       {!active && !candidate ? <Actions profile={profile} start={start} decide={decide} /> : null}
       {job.data?.status === 'failed' ? <Banner tone="error">{job.data.message}</Banner> : null}
-      {failure ? <Banner tone="error">{describeError(failure)}</Banner> : null}
+      {failure ? <FailureBanner error={failure} /> : null}
     </div>
   );
 }

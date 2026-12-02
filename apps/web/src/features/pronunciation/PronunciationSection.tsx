@@ -11,10 +11,10 @@
  *   (FixPronunciationDialog).
  */
 import { Pencil, Plus, Trash2, Volume2 } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import type { SubmitEvent } from 'react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { describeError } from '@/api/client';
 import {
   useDeletePronunciation,
   usePronunciations,
@@ -22,7 +22,7 @@ import {
 } from '@/api/readingQueries';
 import type { Pronunciation } from '@/api/types';
 import { Button, IconButton } from '@/components/ui/Button';
-import { Banner, Badge, Skeleton } from '@/components/ui/Feedback';
+import { Badge, Skeleton } from '@/components/ui/Feedback';
 import { Checkbox, Field, Select } from '@/components/ui/Field';
 import { Section } from '@/components/ui/Layout';
 import { SearchableRuleList } from '@/components/ui/SearchableRuleList';
@@ -104,7 +104,7 @@ function RuleForm({
         label="Only when the letter case matches (for example “US” but not “us”)"
       />
       <ScopeField draft={draft} onDraft={onDraft} />
-      {save.isError ? <Banner tone="error">{describeError(save.error)}</Banner> : null}
+      {save.isError ? <FailureBanner error={save.error} /> : null}
       <div className="flex flex-wrap gap-2">
         <Button
           type="submit"
@@ -210,7 +210,7 @@ export function PronunciationSection() {
           </Link>
         ) : null}
         {rules.isPending ? <Skeleton className="h-16" /> : null}
-        {rules.isError ? <Banner tone="error">{describeError(rules.error)}</Banner> : null}
+        {rules.isError ? <FailureBanner error={rules.error} /> : null}
         {rules.data ? (
           <SearchableRuleList
             title="Saved pronunciations"

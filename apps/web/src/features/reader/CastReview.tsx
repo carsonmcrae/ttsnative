@@ -7,8 +7,9 @@
  * Does NOT belong: Speaker inference, voice assignment, or cast presets.
  */
 import { useMutation } from '@tanstack/react-query';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useEffect, useRef, useState } from 'react';
-import { describeError, prepareAudio } from '@/api/client';
+import { prepareAudio } from '@/api/client';
 import {
   isStaleCastCorrection,
   useCastReview,
@@ -18,7 +19,7 @@ import {
 import type { CastReviewLine, SectionOut } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { closeOnly, Dialog } from '@/components/ui/Dialog';
-import { Banner, StatusRegion } from '@/components/ui/Feedback';
+import { StatusRegion } from '@/components/ui/Feedback';
 import { Field, Select } from '@/components/ui/Field';
 import { useClipPlayer } from '@/features/studio/useClipPlayer';
 import { type CastFilters, CastReviewFilters, ReviewPagination } from './CastReviewFilters';
@@ -370,9 +371,9 @@ function ReviewResults({
     <>
       <ReviewActions correction={correction} preview={preview} />
       {review.isPending ? <StatusRegion>Loading dialogue…</StatusRegion> : null}
-      {review.isError ? <Banner tone="error">{describeError(review.error)}</Banner> : null}
-      {correction.error ? <Banner tone="error">{describeError(correction.error)}</Banner> : null}
-      {preview.error ? <Banner tone="error">{describeError(preview.error)}</Banner> : null}
+      {review.isError ? <FailureBanner error={review.error} /> : null}
+      {correction.error ? <FailureBanner error={correction.error} /> : null}
+      {preview.error ? <FailureBanner error={preview.error} /> : null}
       {result?.lines.length === 0 ? (
         <StatusRegion>
           {paging

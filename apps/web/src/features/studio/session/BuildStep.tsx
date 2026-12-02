@@ -9,8 +9,8 @@
  * Does NOT belong: Choosing a result (CandidatePicker) or recording.
  */
 import { useQueryClient } from '@tanstack/react-query';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { Sparkles } from 'lucide-react';
-import { describeError } from '@/api/client';
 import { isJobActive, keys, useBuildVoice, useEngines, useJob } from '@/api/queries';
 import type { VoiceSession } from '@/api/types';
 import { Button } from '@/components/ui/Button';
@@ -83,7 +83,7 @@ export function BuildStep({
       {job.data?.status === 'canceled' ? (
         <Banner tone="info">Build canceled. Your recordings are kept.</Banner>
       ) : null}
-      {build.isError ? <Banner tone="error">{describeError(build.error)}</Banner> : null}
+      {build.isError ? <FailureBanner error={build.error} /> : null}
       {session.candidates.length > 0 && !running ? (
         <Banner tone="success" title="Your voice is built">
           Continue to listen to the results and choose one.

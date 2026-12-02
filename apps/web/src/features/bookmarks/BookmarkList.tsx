@@ -15,6 +15,7 @@ import {
   NotebookPen,
 } from 'lucide-react';
 import { useState } from 'react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { describeError } from '@/api/client';
 import { useBookmarks, useDeleteBookmark, useUpdateBookmark } from '@/api/readingQueries';
 import type { Bookmark, SectionOut } from '@/api/types';
@@ -91,7 +92,7 @@ export function BookmarkList({ documentId, title, sections, onJump }: Readonly<B
       </StatusRegion>
     );
   }
-  if (bookmarks.isError) return <Banner tone="error">{describeError(bookmarks.error)}</Banner>;
+  if (bookmarks.isError) return <FailureBanner error={bookmarks.error} />;
   const list = bookmarks.data;
   if (list.length === 0) {
     return (
@@ -172,7 +173,7 @@ export function BookmarkList({ documentId, title, sections, onJump }: Readonly<B
           </li>
         ))}
       </ol>
-      {remove.isError ? <Banner tone="error">{describeError(remove.error)}</Banner> : null}
+      {remove.isError ? <FailureBanner error={remove.error} /> : null}
       {editing ? (
         <NoteDialog
           key={editing.id}

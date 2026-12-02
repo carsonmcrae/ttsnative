@@ -9,17 +9,21 @@
  * Does NOT belong: Errors from API requests (shown where they happen) or the reconnect banner.
  */
 import { AlertTriangle, WifiOff } from 'lucide-react';
+import { useState } from 'react';
 import { useLocation, useRouteError } from 'react-router';
 import { describeError } from '@/api/client';
 import { buttonClasses } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/Feedback';
 import { usePageTitle } from '@/components/ui/Layout';
+import { ErrorReference } from '@/components/ui/RecoverableError';
+import { reportError } from '@/lib/errorReports';
 
 /** Chromium, Firefox and Safari word a failed lazy import differently. */
 const UNFETCHED = /dynamically imported module|importing a module script failed|module script/i;
 
 export function PageError() {
   const error = useRouteError();
+  const [report] = useState(() => reportError(error, 'page'));
   const { pathname, search } = useLocation();
   const unfetched = error instanceof Error && UNFETCHED.test(error.message);
   const title = unfetched ? "This page couldn't load" : 'Something went wrong';
@@ -38,6 +42,7 @@ export function PageError() {
       {unfetched
         ? "TTSNative isn't reachable — is the computer on and the app running? If it was just updated, Retry loads the new version."
         : describeError(error)}
+      <ErrorReference report={report} />
     </EmptyState>
   );
 }

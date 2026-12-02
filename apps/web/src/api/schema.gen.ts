@@ -299,6 +299,57 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/dictation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Dictation Status */
+    get: operations['dictation_status_api_dictation_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/dictation/install': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Install Dictation */
+    post: operations['install_dictation_api_dictation_install_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/dictation/transcribe': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Transcribe */
+    post: operations['transcribe_api_dictation_transcribe_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/discovery/search': {
     parameters: {
       query?: never;
@@ -4465,6 +4516,13 @@ export type components = {
       /** Tags */
       tags?: string[];
     };
+    /** DictationStatus */
+    DictationStatus: {
+      /** Installed */
+      installed: boolean;
+      /** Supported */
+      supported: boolean;
+    };
     /**
      * DictionaryClear
      * @description Refuse a destructive request based on an old snapshot of the library rules.
@@ -6805,6 +6863,11 @@ export type components = {
       /** Reason */
       reason?: ('expired' | 'address_changed') | null;
     };
+    /** Transcript */
+    Transcript: {
+      /** Text */
+      text: string;
+    };
     /**
      * TuningCandidate
      * @description A finished fine-tune waiting for the owner to compare it with the voice as it is, and keep it or not.
@@ -7650,6 +7713,66 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  dictation_status_api_dictation_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DictationStatus'];
+        };
+      };
+    };
+  };
+  install_dictation_api_dictation_install_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DictationStatus'];
+        };
+      };
+    };
+  };
+  transcribe_api_dictation_transcribe_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Transcript'];
         };
       };
     };

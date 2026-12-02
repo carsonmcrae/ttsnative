@@ -7,20 +7,23 @@
  */
 import { useMutation } from '@tanstack/react-query';
 import { AudioLines, Pause, Play, Square } from 'lucide-react';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router';
-import { api, describeError } from '@/api/client';
+import { api } from '@/api/client';
 import { useVoices } from '@/api/queries';
 import type { components } from '@/api/schema.gen';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Textarea } from '@/components/ui/Field';
+import { DictationButton, insertDictation } from '@/components/ui/DictationButton';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { FilePicker } from '@/components/ui/FilePicker';
 import { usePageTitle } from '@/components/ui/Layout';
+import { FailureBanner, RecoverableError } from '@/components/ui/RecoverableError';
 import type { PlaybackController, PlayerState } from '@/features/player/controller';
 import { usePlayer } from '@/features/player/PlayerProvider';
 import { VoicePicker } from '@/features/player/VoicePicker';
 import { useVoicePreview, type PreviewState } from '@/features/voices/useVoicePreview';
+import { reportError } from '@/lib/errorReports';
 import { createSimplePlayback, SIMPLE_TTS_CHAR_LIMIT } from './simplePlayback';
 
 const ACCEPT = '.txt,.md,.markdown,.pdf,.docx,.epub';
@@ -129,6 +132,7 @@ const PREVIEW_LABEL: Record<PreviewState['status'], string> = {
 export default function SimpleTtsPage() {
   usePageTitle('Simple TTS');
   const [text, setText] = useState('');
+  const field = useRef<HTMLTextAreaElement>(null);
   const [fileName, setFileName] = useState('');
   const [selected, setSelected] = useState('');
   const { controller: reader, state: readerState } = usePlayer();
@@ -207,9 +211,7 @@ export default function SimpleTtsPage() {
           </p>
         </div>
         {openFile.error ? (
-          <Banner tone="error" title="Couldn’t open this file">
-            {describeError(openFile.error)}
-          </Banner>
+          <FailureBanner error={openFile.error} title="Couldn’t open this file" />
         ) : null}
         <Field
           label="Text to read"
@@ -225,20 +227,38 @@ export default function SimpleTtsPage() {
           }
         >
           {({ id, describedBy, invalid }) => (
-            <Textarea
-              id={id}
-              aria-describedby={describedBy}
-              aria-invalid={invalid}
-              className="min-h-28 resize-y text-base sm:min-h-60 sm:text-sm"
-              placeholder="Paste or type text here"
-              value={text}
-              disabled={openFile.isPending}
-              onChange={(event) => {
-                controller.unload();
-                openFile.reset();
-                setText(event.target.value);
-              }}
-            />
+            <>
+              {!openFile.isPending ? (
+                <DictationButton
+                  controls={id}
+                  onText={(passage) => {
+                    controller.unload();
+                    openFile.reset();
+                    const { text: next, caret } = insertDictation(field.current!, passage);
+                    setText(next);
+                    requestAnimationFrame(() => {
+                      if (field.current?.value === next)
+                        field.current.setSelectionRange(caret, caret);
+                    });
+                  }}
+                />
+              ) : null}
+              <Textarea
+                ref={field}
+                id={id}
+                aria-describedby={describedBy}
+                aria-invalid={invalid}
+                className="min-h-28 resize-y text-base sm:min-h-60 sm:text-sm"
+                placeholder="Paste or type text here"
+                value={text}
+                disabled={openFile.isPending}
+                onChange={(event) => {
+                  controller.unload();
+                  openFile.reset();
+                  setText(event.target.value);
+                }}
+              />
+            </>
           )}
         </Field>
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
@@ -281,11 +301,14 @@ export default function SimpleTtsPage() {
           />
         </div>
         {catalog.isError ? (
-          <Banner tone="error" title="Couldn’t load voices">
+          <RecoverableError
+            title="Couldn’t load voices"
+            report={reportError(catalog.error, 'query')}
+          >
             <Button size="sm" onClick={() => void catalog.refetch()}>
               Retry
             </Button>
-          </Banner>
+          </RecoverableError>
         ) : null}
         {catalog.isSuccess && !voice ? (
           <Banner title="No voices are ready to read">
@@ -295,9 +318,12 @@ export default function SimpleTtsPage() {
           </Banner>
         ) : null}
         {audioError ? (
-          <Banner tone="error" title="Couldn’t play audio">
+          <RecoverableError
+            title="Couldn’t play audio"
+            report={reportError(audioError, 'runtime', 'playback_failed')}
+          >
             {audioError.message}
-          </Banner>
+          </RecoverableError>
         ) : null}
       </div>
     </div>

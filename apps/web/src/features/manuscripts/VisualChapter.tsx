@@ -6,10 +6,12 @@
  * Does NOT belong: Persisting drafts, decoding arbitrary HTML, or enabling network resources.
  */
 import { Editor, Extension, type JSONContent } from '@tiptap/core';
+import { closeHistory } from '@tiptap/pm/history';
 import { Plugin } from '@tiptap/pm/state';
 import { Bold, Heading2, Italic, List, ListOrdered, Redo2, Undo2 } from 'lucide-react';
-import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { appendDictation, DictationButton } from '@/components/ui/DictationButton';
 import { chapterExtensions, visualMarkdown } from './chapterMarkdown';
 import { CHAPTER_TEXT_LIMIT } from './manuscriptData';
 
@@ -55,6 +57,18 @@ const editorClass =
   '[&_p+p]:mt-3 [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_h4]:text-base [&_h1,&_h2,&_h3,&_h4,&_h5,&_h6]:my-3 [&_h1,&_h2,&_h3,&_h4,&_h5,&_h6]:font-semibold ' +
   '[&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:my-2 [&_blockquote]:border-l-2 [&_blockquote]:border-line-strong [&_blockquote]:pl-3 [&_code]:font-mono [&_pre]:my-2 [&_pre]:overflow-x-auto [&_pre]:whitespace-pre';
 
+function dictateIntoChapter(editor: Editor | null, passage: string) {
+  if (!editor?.isEditable) return;
+  // The ProseMirror selection stays available when the microphone button takes browser focus.
+  const { $from, $to } = editor.state.selection;
+  const before = $from.nodeBefore?.text?.slice(-1) ?? '';
+  const after = $to.nodeAfter?.text ?? '';
+  const words = appendDictation(before, passage.replace(/\s*[\r\n]\s*/g, ' ')).slice(before.length);
+  const space = /^[\p{L}\p{N}]/u.test(after) ? ' ' : '';
+  const change = closeHistory(editor.state.tr).insertText(words + space);
+  editor.view.dispatch(change);
+}
+
 export function VisualChapter({
   source,
   prepared,
@@ -68,6 +82,7 @@ export function VisualChapter({
 }>) {
   const mount = useRef<HTMLDivElement>(null);
   const view = useRef<Editor | null>(null);
+  const fieldId = useId();
   const initial = useRef(prepared);
   const lastChange = useRef(source);
   const [pressed, setPressed] = useState<string[]>([]);
@@ -104,6 +119,7 @@ export function VisualChapter({
       editorProps: {
         attributes: {
           class: editorClass,
+          id: fieldId,
           role: 'textbox',
           'aria-label': 'Chapter text',
           'aria-multiline': 'true',
@@ -133,7 +149,7 @@ export function VisualChapter({
       view.current = null;
       editor.destroy();
     };
-  }, []);
+  }, [fieldId]);
 
   useLayoutEffect(() => {
     view.current?.setEditable(!disabled, false);
@@ -168,9 +184,15 @@ export function VisualChapter({
           </Button>
         ))}
       </div>
+      {!disabled ? (
+        <DictationButton
+          controls={fieldId}
+          onText={(passage) => dictateIntoChapter(view.current, passage)}
+        />
+      ) : null}
       <div ref={mount} />
       {limited ? (
-        <p role="status" className="text-sm text-muted">
+        <p role="status" aria-label="Chapter length status" className="text-sm text-muted">
           This change would exceed the chapter length limit.
         </p>
       ) : null}

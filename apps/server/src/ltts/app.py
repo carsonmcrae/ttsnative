@@ -122,6 +122,7 @@ def _register_routes(app: FastAPI) -> None:
     from ltts.agent.router import _native
     from ltts.agent.router import reader_router as agent_reader_router
     from ltts.agent.router import router as agent_router
+    from ltts.dictation import router as dictation_router
     from ltts.documents.details_router import router as details_router
     from ltts.documents.edit_router import router as document_edits_router
     from ltts.documents.router import router as documents_router
@@ -190,4 +191,5 @@ def _register_routes(app: FastAPI) -> None:
         app.include_router(router)
     app.include_router(assistant_router)
     app.include_router(setup_router)
+    app.include_router(dictation_router)
     add_operations(app, _native, routers)

@@ -11,7 +11,7 @@
  * Does NOT belong: Skipping one sentence (StyleSentencesDialog) or fetching (cleanupQueries).
  */
 import { ChevronDown, ChevronRight, EyeOff } from 'lucide-react';
-import { describeError } from '@/api/client';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import type { CleanupItem, CleanupReason } from '@/api/cleanupQueries';
 import { useCleanup, useCleanupAction } from '@/api/cleanupQueries';
 import { Button } from '@/components/ui/Button';
@@ -185,7 +185,7 @@ function CleanupNote({ documentId, onJump, onChanged }: Readonly<NoteProps>) {
             again.
           </p>
         ) : null}
-        {action.isError ? <Banner tone="error">{describeError(action.error)}</Banner> : null}
+        {action.isError ? <FailureBanner error={action.error} /> : null}
       </div>
     </details>
   );

@@ -127,12 +127,21 @@ describe('Voices and effects', () => {
         .queryAllByRole('alert')
         .map((alert) => alert.textContent);
     await user.selectOptions(within(dialog).getByLabelText('Dialogue voice'), 'custom:sam');
-    await waitFor(() => expect(alerts()).toEqual(['The cast is locked.']));
+    await waitFor(() => expect(alerts()).toEqual([expect.stringContaining('The cast is locked.')]));
     await user.click(within(dialog).getByRole('button', { name: 'Clear all' }));
-    await waitFor(() => expect(alerts()).toEqual(['The cast is locked.', 'Styling is locked.']));
+    await waitFor(() =>
+      expect(alerts()).toEqual([
+        expect.stringContaining('The cast is locked.'),
+        expect.stringContaining('Styling is locked.'),
+      ]),
+    );
     await user.click(within(dialog).getByText('Saved casts'));
     await user.click(await within(dialog).findByRole('button', { name: 'Use here' }));
-    await waitFor(() => expect(alerts()).toContain('Saved casts are locked.'));
+    await waitFor(() =>
+      expect(alerts()).toEqual(
+        expect.arrayContaining([expect.stringContaining('Saved casts are locked.')]),
+      ),
+    );
   });
 
   it('offers no voices until they have loaded, and adds no character without one', async () => {

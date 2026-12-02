@@ -98,11 +98,15 @@ def _references(conn: sqlite3.Connection, document: str, table: str, column: str
     )
     unsafe = f" AND {column} NOT IN ({matching})"
     params = document, start, end
-    if table != "progress" and conn.execute(f"SELECT 1 FROM {table}" + where + unsafe + " LIMIT 1", params).fetchone():  # noqa: S608
-        raise ConflictError(
-            "This revision would detach a bookmark, sentence style or sound. Move or remove it first.",
-            code="edit_anchor_conflict",
-        )
+    if table != "progress":
+        blocked = conn.execute(f"SELECT {column} FROM {table}" + where + unsafe + " LIMIT 1", params).fetchone()  # noqa: S608
+        if blocked:
+            kind = {"bookmarks": "bookmark", "segment_annotations": "sentence style", "sound_effects": "sound"}[table]
+            raise ConflictError(
+                f"This revision would detach a {kind} at document sentence {blocked[0] + 1}. "
+                "Copy your edit before closing this dialog, then move or remove the item in the reader.",
+                code="edit_anchor_conflict",
+            )
     # Hold affected references at negative indexes while the suffix moves, then restore their
     # verified targets by row ID so a move cannot collide with a held unique bookmark.
     conn.execute("CREATE TEMP TABLE IF NOT EXISTS held (row_id INTEGER PRIMARY KEY, value INTEGER)")

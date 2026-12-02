@@ -7,9 +7,9 @@
  * Does NOT belong: Catalog generation (scripts/library/build_catalog.py) or opening a book.
  */
 import { useCatalogCredits } from '@/api/catalogQueries';
-import { describeError } from '@/api/client';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { Dialog } from '@/components/ui/Dialog';
-import { Banner, Skeleton } from '@/components/ui/Feedback';
+import { Skeleton } from '@/components/ui/Feedback';
 import { WebLink } from '@/components/ui/WebLink';
 
 /** The generated catalog puts a single source URL on a credit line. Keep it clickable. */
@@ -71,7 +71,7 @@ export function BookCreditsDialog({
       size="xl"
     >
       {credits.isPending ? <Skeleton className="h-40" /> : null}
-      {credits.isError ? <Banner tone="error">{describeError(credits.error)}</Banner> : null}
+      {credits.isError ? <FailureBanner error={credits.error} /> : null}
       {credits.data ? (
         <div className="flex flex-col gap-4">
           <p className="text-sm leading-relaxed text-muted">

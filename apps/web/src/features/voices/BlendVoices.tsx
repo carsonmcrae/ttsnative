@@ -9,8 +9,8 @@
  * Does NOT belong: Mixing the voices (the server and Kokoro) or previews (VoiceCard).
  */
 import { Blend, Plus, Trash2, X } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useState } from 'react';
-import { describeError } from '@/api/client';
 import { useBlends, useCreateBlend, useDeleteBlend, type VoiceBlend } from '@/api/blendQueries';
 import type { VoiceInfo } from '@/api/types';
 import { Button, IconButton } from '@/components/ui/Button';
@@ -202,7 +202,7 @@ function BlendDialog({
           well. Cloned voices copy one person’s recording, so they can’t be mixed. A blend reads
           with the first voice’s accent and pronunciation.
         </p>
-        {create.isError ? <Banner tone="error">{describeError(create.error)}</Banner> : null}
+        {create.isError ? <FailureBanner error={create.error} /> : null}
       </div>
     </Dialog>
   );

@@ -9,6 +9,7 @@
  * Does NOT belong: Caching or React state (queries.ts) — keep this framework-free and testable.
  */
 import { readWordTimes, type WordTime } from '@/lib/wordTiming';
+import { reportError } from '@/lib/errorReports';
 import { reportPairing, reportServerReachable } from './connection';
 
 export const CLIENT_HEADER = { 'X-LTTS-Client': 'web' } as const;
@@ -87,7 +88,9 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
     reportServerReachable(false);
-    throw new ApiError(0, NETWORK_ERROR);
+    const failure = new ApiError(0, NETWORK_ERROR);
+    reportError(failure, 'http', 'network_error');
+    throw failure;
   }
   reportServerReachable(true);
   if (response.ok) {
@@ -96,13 +99,19 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
   }
   const error = await toError(response);
   reportPairing(error.status === 401 && error.code === 'device_not_paired');
+  reportError(error, 'http', `http_${error.status}`, response.headers.get('X-Error-ID'));
   throw error;
 }
 
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const response = await send(path, options);
   if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  try {
+    return (await response.json()) as T;
+  } catch (error) {
+    reportError(error, 'http', 'invalid_response');
+    throw error;
+  }
 }
 
 export function apiResponse(path: string, options: RequestOptions = {}): Promise<Response> {
@@ -142,6 +151,7 @@ export async function prepareAudio(
 }
 
 export function describeError(error: unknown): string {
+  reportError(error, 'runtime');
   if (error instanceof ApiError) return error.message;
   if (error instanceof Error) return error.message;
   return 'Something went wrong.';

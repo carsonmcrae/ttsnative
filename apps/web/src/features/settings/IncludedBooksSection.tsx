@@ -6,6 +6,7 @@
  * Does NOT belong: Opening, crediting or deleting books from the user's library.
  */
 import { useState } from 'react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import {
   useIncludedBooks,
   useRemoveBookDownloads,
@@ -68,7 +69,7 @@ function BookControls({ books }: Readonly<{ books: IncludedBooksStatus }>) {
           ) : null}
         </>
       )}
-      {error ? <Banner tone="error">{describeError(error)}</Banner> : null}
+      {error ? <FailureBanner error={error} /> : null}
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}

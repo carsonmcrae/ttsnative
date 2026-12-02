@@ -237,7 +237,7 @@ def read_manuscript(manuscript_id: ManuscriptId, services: ServicesDep) -> Docum
             item.title.replace("/", "–").replace("\\", "–") + ".md",
             len(source),
             hashlib.sha256(source).hexdigest(),
-            title=item.title,
+            title=f"{item.title} — reading copy (rev. {item.revision})",
             author=item.author,
         )
     finally:

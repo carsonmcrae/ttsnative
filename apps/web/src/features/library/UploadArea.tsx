@@ -7,6 +7,7 @@
  * Does NOT belong: Extraction rules (server) or library listing.
  */
 import { ChevronDown, ClipboardPaste, FileUp, Globe, ScanText, UploadCloud } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -198,7 +199,7 @@ export function PasteTextDialog({
           )}
         </Field>
         <SpeechMarksOption checked={marks} onCheckedChange={setMarks} />
-        {paste.isError ? <Banner tone="error">{describeError(paste.error)}</Banner> : null}
+        {paste.isError ? <FailureBanner error={paste.error} /> : null}
       </div>
     </Dialog>
   );

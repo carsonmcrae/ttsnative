@@ -10,6 +10,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from '@/app/App';
 import { registerServiceWorker } from '@/app/serviceWorker';
+import { reportError } from '@/lib/errorReports';
 import '@/styles/index.css';
 
 const root = document.getElementById('root');
@@ -22,3 +23,9 @@ if (root) {
 }
 
 window.addEventListener('load', () => void registerServiceWorker());
+window.addEventListener('error', (event) => {
+  reportError(event.error, 'runtime', 'uncaught_error');
+});
+window.addEventListener('unhandledrejection', (event) => {
+  reportError(event.reason, 'runtime', 'unhandled_rejection');
+});

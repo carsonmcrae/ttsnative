@@ -10,13 +10,12 @@
  *   wizards).
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { Play, Square, Wand2 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { describeError } from '@/api/client';
 import { previewCleanup } from '@/api/queries';
 import type { Cleanup } from '@/api/types';
 import { Button } from '@/components/ui/Button';
-import { Banner } from '@/components/ui/Feedback';
 import { Switch } from '@/components/ui/Field';
 import { Slider } from '@/components/ui/Slider';
 import { describeCleanup, isActive, NO_CLEANUP, sameCleanup } from './cleanup';
@@ -156,7 +155,7 @@ export function CleanupPanel({
           onChange={(bassDb) => set({ bassDb })}
         />
       </Setting>
-      {cleaned.isError ? <Banner tone="error">{describeError(cleaned.error)}</Banner> : null}
+      {cleaned.isError ? <FailureBanner error={cleaned.error} /> : null}
       <div className="flex flex-wrap gap-2">
         <Button
           size="sm"

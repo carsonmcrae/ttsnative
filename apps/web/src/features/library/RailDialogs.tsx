@@ -8,8 +8,8 @@
  * Does NOT belong: The rail that opens them (LibraryRail.tsx) or document-level organising.
  */
 import type { KeyboardEvent, ReactNode } from 'react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useState } from 'react';
-import { describeError } from '@/api/client';
 import {
   useCreateCollection,
   useCreateFolder,
@@ -21,7 +21,6 @@ import {
 import type { Collection, Folder } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog, Dialog } from '@/components/ui/Dialog';
-import { Banner } from '@/components/ui/Feedback';
 import { Field, Input, Select } from '@/components/ui/Field';
 import { pluralize } from '@/lib/format';
 
@@ -133,7 +132,7 @@ function NameDialog({
       <div className="flex flex-col gap-4">
         <NameField label="Name" value={name} maxLength={80} onChange={setName} submit={submit} />
         {children}
-        {error ? <Banner tone="error">{describeError(error)}</Banner> : null}
+        {error ? <FailureBanner error={error} /> : null}
       </div>
     </Dialog>
   );

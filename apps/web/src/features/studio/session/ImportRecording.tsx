@@ -7,8 +7,8 @@
  * Does NOT belong: Recording takes in the app (SessionRecorder) or splitting audio (the server).
  */
 import { FileAudio } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useRef, useState } from 'react';
-import { describeError } from '@/api/client';
 import { useImportRecording } from '@/api/queries';
 import type { VoiceSession } from '@/api/types';
 import { Button } from '@/components/ui/Button';
@@ -69,7 +69,7 @@ export function ImportRecording({ session }: Readonly<{ session: VoiceSession }>
         <Banner tone="success">Added {added} takes from your recording.</Banner>
       ) : null}
       {problem ? <Banner tone="error">{problem}</Banner> : null}
-      {importer.isError ? <Banner tone="error">{describeError(importer.error)}</Banner> : null}
+      {importer.isError ? <FailureBanner error={importer.error} /> : null}
     </div>
   );
 }

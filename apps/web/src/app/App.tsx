@@ -8,7 +8,8 @@
  *   remembering where it was. A page that fails shows PageError inside the shell.
  * Does NOT belong: Page implementations.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { reportError } from '@/lib/errorReports';
 import { Compass } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { lazy, Suspense, useEffect, useState } from 'react';
@@ -220,6 +221,16 @@ function useSendUnpairedToPairing(router: AppRouter) {
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({
+    queryCache: new QueryCache({
+      onError: (error) => {
+        reportError(error, 'query');
+      },
+    }),
+    mutationCache: new MutationCache({
+      onError: (error) => {
+        reportError(error, 'mutation');
+      },
+    }),
     defaultOptions: {
       queries: {
         // The API is local: losing internet access must not pause requests to this computer.

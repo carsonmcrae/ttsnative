@@ -6,6 +6,7 @@
  * Does NOT belong: Audio exports, filesystem access or external upload.
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useRef, useState } from 'react';
 import { apiBlob, describeError } from '@/api/client';
 import { exportKeys } from '@/api/exportQueries';
@@ -239,7 +240,7 @@ function ExportForm({
             />
           )}
           <ExportDetails format={format} hasSource={editor.hasSource} />
-          {request.isError && <Banner tone="error">{describeError(request.error)}</Banner>}
+          {request.isError && <FailureBanner error={request.error} />}
           {downloaded && (
             <StatusRegion label="Download requested">Download requested.</StatusRegion>
           )}

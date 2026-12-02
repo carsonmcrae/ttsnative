@@ -10,9 +10,9 @@
  * Does NOT belong: Recording session takes (SessionRecorder) or applying the cleanup (the server).
  */
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { Mic, Square } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { describeError } from '@/api/client';
 import { checkMicrophone } from '@/api/queries';
 import type { Cleanup, RecordingCheck } from '@/api/types';
 import { Button } from '@/components/ui/Button';
@@ -146,7 +146,7 @@ export function MicCheckStep({
           {take.error.hint}
         </Banner>
       ) : null}
-      {check.isError ? <Banner tone="error">{describeError(check.error)}</Banner> : null}
+      {check.isError ? <FailureBanner error={check.error} /> : null}
       {check.data && recording && !take.recording ? (
         <CheckResult
           result={check.data}

@@ -34,6 +34,7 @@ URL.revokeObjectURL = vi.fn();
 Element.prototype.scrollIntoView = vi.fn();
 window.HTMLMediaElement.prototype.play = vi.fn(() => Promise.resolve());
 window.HTMLMediaElement.prototype.pause = vi.fn();
+window.HTMLMediaElement.prototype.load = vi.fn();
 
 (globalThis as unknown as { __APP_VERSION__: string }).__APP_VERSION__ = 'test';
 

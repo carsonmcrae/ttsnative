@@ -239,7 +239,7 @@ describe('Voice expression', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Refused: restore.');
     await user.click(screen.getByRole('button', { name: 'Improve expression' }));
     await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
-    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toContain('Refused: styles.'); // prettier-ignore
+    expect(screen.getAllByRole('alert').at(-1)).toHaveTextContent('Refused: styles.');
   });
 
   it('lists the styles a voice has, and marks a shared voice', async () => {

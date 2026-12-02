@@ -72,7 +72,8 @@ def test_manuscript_round_trips_chapters_and_creates_an_independent_reader_copy(
     reading = client.post(address + "/read")
     assert reading.status_code == 201, reading.text
     snapshot = reading.json()
-    assert snapshot["title"] == "The Lantern" and snapshot["author"] == "Mira Vale"
+    assert snapshot["title"] == f"The Lantern — reading copy (rev. {saved['revision']})"
+    assert snapshot["author"] == "Mira Vale"
     assert [chapter["title"] for chapter in snapshot["sections"]] == ["Arrival", "Leaving"]
     chapters[0]["text"] = "A different paragraph."
     assert client.put(address, json=_update(saved, chapters=chapters)).status_code == 200

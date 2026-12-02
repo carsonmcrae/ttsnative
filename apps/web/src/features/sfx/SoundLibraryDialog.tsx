@@ -9,12 +9,12 @@
  * Does NOT belong: Placing the effect (SoundPanel) or playing audio (session.ts).
  */
 import { Play, Square } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useId, useState } from 'react';
-import { describeError } from '@/api/client';
 import type { SfxSound } from '@/api/types';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
-import { Badge, Banner, Skeleton } from '@/components/ui/Feedback';
+import { Badge, Skeleton } from '@/components/ui/Feedback';
 import { Input } from '@/components/ui/Field';
 import { SearchFilters } from '@/components/ui/SearchFilters';
 import { cn } from '@/lib/cn';
@@ -128,8 +128,8 @@ export function SoundLibraryDialog({
       }
     >
       {library.isPending ? <Skeleton className="h-32" /> : null}
-      {library.isError ? <Banner tone="error">{describeError(library.error)}</Banner> : null}
-      {error ? <Banner tone="error">{describeError(error)}</Banner> : null}
+      {library.isError ? <FailureBanner error={library.error} /> : null}
+      {error ? <FailureBanner error={error} /> : null}
       {library.data ? (
         <>
           <div className="mb-3">

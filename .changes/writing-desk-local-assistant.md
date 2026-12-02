@@ -12,6 +12,7 @@ docs: changed
 - Write and format a manuscript chapter by chapter, recover earlier drafts, and download the saved work in a choice of formats.
 - Open the assistant to create manuscripts, find books, and use app commands immediately. Add an optional Ollama or llama.cpp model for writing help.
 - Choose which optional voice and writing tools to set up when you install the Windows app.
+- Dictate into Simple TTS or a manuscript chapter with the optional offline English transcription component on Windows x64.
 
 ## Improved
 
@@ -19,10 +20,15 @@ docs: changed
 - Correct a speaker at the highlighted sentence and change the pause after a passage from the reader.
 - Use everyday phrasing and partial titles in App commands, or type a slash to search and fill in supported commands.
 - Back up before a Windows update with a verified library ZIP that keeps comments, drafts, recordings and export work on a separate drive. Save device preferences, including voice favorites and reader layout, alongside the ZIP.
+- Enter a custom post-sentence pause up to 10 seconds, and save a draft directly from the unsaved-changes prompt before leaving.
+- Keep document edit errors visible at the top of the edit dialog.
+- Label new manuscript reading copies with the saved draft revision.
 
 ## Fixed
 
+- Show recovery instructions and a GitHub issue draft with a matching error ID when dictation fails.
 - Markdown line breaks now stay within their paragraphs and are respected in both reading and playback.
+- Keep wrapped Markdown titles as a single heading when importing and exporting. Deliberate line breaks still work in headings and poetry.
 
 ## Technical
 
