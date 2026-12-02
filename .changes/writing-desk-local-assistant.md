@@ -9,8 +9,8 @@ docs: changed
 
 ## New
 
-- Write a manuscript chapter by chapter, listen to a saved draft, and export it as Word or Markdown.
-- Use an optional local writing assistant to draft or revise text with Ollama on the computer running TTSNative.
+- Write and format a manuscript chapter by chapter, recover earlier drafts, and download the saved work in a choice of formats.
+- Set up a local assistant for writing, finding books, and making changes you approve in TTSNative.
 - Choose which optional voice and writing tools to set up when you install the Windows app.
 
 ## Improved
@@ -24,6 +24,6 @@ docs: changed
 
 ## Technical
 
-- Keep authored chapters in SQLite with revision checks and include them in database and portable backups.
-- Use a loopback-only Ollama connection with verified cloud-disabled status and explicit text sharing.
+- Store bounded manuscript history separately from shared chapter text and preserve it in database and portable backups.
+- Separate local model adapters from the permission-aware application tools and verify local-only behavior before inference.
 - Include the publication time and timezone in the website videos’ structured upload dates.

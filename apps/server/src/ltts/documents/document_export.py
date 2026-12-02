@@ -46,6 +46,7 @@ class ExportBlock:
     text: str
     fmt: ParagraphFormat | None = None
     notes: list[Note] = field(default_factory=list)
+    heading_level: int = 1
 
     def runs(self) -> list[Run]:
         return runs_for(self.text, self.fmt) if self.fmt else [Run(self.text)]
@@ -71,7 +72,7 @@ class Chapter:
             yield from self.blocks
         else:
             head, *tail = self.blocks
-            yield ExportBlock(head.kind, head.text, head.fmt, [*head.notes, *self.notes])
+            yield ExportBlock(head.kind, head.text, head.fmt, [*head.notes, *self.notes], head.heading_level)
             yield from tail
 
 

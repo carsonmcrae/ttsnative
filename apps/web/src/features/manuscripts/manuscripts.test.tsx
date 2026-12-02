@@ -5,13 +5,18 @@
  * Scope: Create, edit, organize, restore, read or download, navigation, and request failures.
  * Does NOT belong: Actual document rendering, persistence or LAN authorization in the server.
  */
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as lan from '@/features/lan/LanIndicator';
 import { documentDetail, json, mockApi, renderWithApp } from '@/test/render';
 import ManuscriptsPage from './ManuscriptsPage';
-import { downloadManuscript, type Manuscript, type ManuscriptWrite } from './manuscriptData';
+import {
+  downloadManuscript,
+  manuscriptKey,
+  type Manuscript,
+  type ManuscriptWrite,
+} from './manuscriptData';
 
 const BASE = '/api/manuscripts';
 const INITIAL: Manuscript = {
@@ -20,12 +25,19 @@ const INITIAL: Manuscript = {
   author: 'Mina West',
   chapters: [{ id: 'b'.repeat(32), title: 'Morning', text: 'Rain taps the tin roof.' }],
   updatedAt: '2026-12-02T00:00:00Z',
+  createdAt: '2026-12-01T00:00:00Z',
+  createdAtInferred: false,
+  wordCount: 5,
+  chapterCount: 1,
   revision: 1,
 };
 const PATH = BASE + '/' + INITIAL.id;
 const ROUTE = '/write/' + INITIAL.id;
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
 
 function open(routes: Record<string, unknown>, route = ROUTE) {
   const api = mockApi(routes);
@@ -36,6 +48,11 @@ function open(routes: Record<string, unknown>, route = ROUTE) {
 const chapterText = () => screen.getByLabelText('Chapter text');
 const chapterTitle = () => screen.getByLabelText('Chapter title');
 const save = () => screen.getByRole('button', { name: 'Save draft' });
+const editSource = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(screen.getByRole('button', { name: 'Markdown source' }));
+  return chapterText();
+};
+const downloadButton = () => screen.getByRole('button', { name: 'Download' });
 const refused = (message: string, status = 503, code = 'refused') =>
   json({ error: { code, message } }, status);
 
@@ -45,6 +62,19 @@ function holdResponse() {
     send = resolve;
   });
   return { pending, send };
+}
+
+function savedDraft() {
+  const state = { item: INITIAL };
+  const routes = {
+    [`GET ${PATH}`]: () => state.item,
+    [`PUT ${PATH}`]: (_: URL, request: RequestInit) => {
+      const change = JSON.parse(String(request.body)) as ManuscriptWrite;
+      state.item = { ...state.item, ...change, revision: change.revision + 1 };
+      return state.item;
+    },
+  };
+  return { state, routes };
 }
 
 it('creates a manuscript from the empty shelf and validates its title', async () => {
@@ -98,7 +128,15 @@ it('retries a failed shelf and draft load, then opens the chosen draft', async (
         shelfAvailable
           ? [
               { ...INITIAL, chapterCount: 1 },
-              { ...INITIAL, id: 'd'.repeat(32), title: 'Second', author: '', chapterCount: 2 },
+              {
+                ...INITIAL,
+                id: 'd'.repeat(32),
+                title: 'Second',
+                author: '',
+                chapterCount: 2,
+                wordCount: 1,
+                updatedAt: '',
+              },
             ]
           : refused('Shelf temporarily unavailable.'),
       [`GET ${PATH}`]: () => (draftAvailable ? INITIAL : refused('Draft temporarily unavailable.')),
@@ -108,24 +146,21 @@ it('retries a failed shelf and draft load, then opens the chosen draft', async (
   expect(await screen.findByRole('alert')).toHaveTextContent('Shelf temporarily unavailable.');
   shelfAvailable = true;
   await user.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('link', { name: /Second.*2 chapters.*1 word/ })).toHaveTextContent(
+    'Date unavailable',
+  );
   await user.click(await screen.findByRole('link', { name: /The Tin Roof.*Mina West.*1 chapter/ }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Draft temporarily unavailable.');
   draftAvailable = true;
   await user.click(screen.getByRole('button', { name: 'Retry' }));
-  expect(await screen.findByLabelText('Chapter text')).toHaveValue(INITIAL.chapters[0]?.text);
+  expect(await screen.findByLabelText('Chapter text')).toHaveTextContent(INITIAL.chapters[0]!.text);
 });
 
 it('validates the editor and saves edited chapter text, metadata and chapter order', async () => {
-  let stored = INITIAL;
-  const { user, calls } = open({
-    [`GET ${PATH}`]: () => stored,
-    [`PUT ${PATH}`]: (_: URL, request: RequestInit) => {
-      const change = JSON.parse(String(request.body)) as ManuscriptWrite;
-      stored = { ...stored, ...change, revision: change.revision + 1 };
-      return stored;
-    },
-  });
+  const { state, routes } = savedDraft();
+  const { user, calls } = open(routes);
   const title = await screen.findByLabelText('Manuscript title');
+  await user.click(screen.getByRole('checkbox', { name: 'Autosave' }));
   const nav = within(screen.getByRole('navigation', { name: 'Chapters' }));
   expect(save()).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Remove chapter' })).toBeDisabled();
@@ -140,7 +175,7 @@ it('validates the editor and saves edited chapter text, metadata and chapter ord
   expect(screen.getByText('Enter a chapter title.')).toBeInTheDocument();
   expect(save()).toBeDisabled();
   await user.type(chapterTitle(), 'Dusk');
-  await user.type(chapterText(), 'Evening rain.');
+  await user.type(await editSource(user), 'Evening rain.');
   await user.click(screen.getByRole('button', { name: 'Move chapter up' }));
   expect(
     nav
@@ -150,17 +185,17 @@ it('validates the editor and saves edited chapter text, metadata and chapter ord
   ).toEqual(['1Dusk', '2Morning']);
   await user.click(screen.getByRole('button', { name: 'Move chapter down' }));
   await user.click(screen.getByRole('button', { name: 'Move chapter up' }));
-  expect(screen.getByRole('button', { name: 'Download Word' })).toBeDisabled();
+  expect(downloadButton()).toBeDisabled();
   await user.click(save());
   expect(await screen.findByText('Draft saved.')).toBeInTheDocument();
-  expect(stored.chapters.map(({ title, text }) => [title, text])).toEqual([
+  expect(state.item.chapters.map(({ title, text }) => [title, text])).toEqual([
     ['Dusk', 'Evening rain.'],
     ['Morning', 'Rain taps the tin roof.'],
   ]);
-  expect(stored).toMatchObject({ title: 'At the Waterline', author: 'An Author', revision: 2 });
+  expect(state.item).toMatchObject({ title: 'At the Waterline', author: 'An Author', revision: 2 });
 
   await user.click(nav.getByRole('button', { name: /Morning/ }));
-  expect(chapterText()).toHaveValue('Rain taps the tin roof.');
+  expect(await editSource(user)).toHaveValue('Rain taps the tin roof.');
   await user.click(screen.getByRole('button', { name: 'Remove chapter' }));
   let discard = within(screen.getByRole('dialog', { name: 'Remove this chapter?' }));
   await user.click(discard.getByRole('button', { name: 'Cancel' }));
@@ -170,15 +205,16 @@ it('validates the editor and saves edited chapter text, metadata and chapter ord
   await user.click(discard.getByRole('button', { name: 'Remove chapter' }));
   expect(chapterTitle()).toHaveValue('Dusk');
   await user.click(save());
-  await waitFor(() => expect(stored.revision).toBe(3));
+  await waitFor(() => expect(state.item.revision).toBe(3));
   const attempts = calls.filter(({ method, path }) => method === 'PUT' && path === PATH);
   expect(attempts.map(({ body }) => JSON.parse(String(body)).revision)).toEqual([1, 2]);
-  expect(stored.chapters.map(({ title }) => title)).toEqual(['Dusk']);
+  expect(state.item.chapters.map(({ title }) => title)).toEqual(['Dusk']);
 });
 
 it('warns before reload or in-app navigation when a draft has local edits', async () => {
   const { user, router } = open({ [`GET ${PATH}`]: INITIAL, [`GET ${BASE}`]: [] });
   await screen.findByLabelText('Chapter text');
+  await editSource(user);
   expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
   await user.type(chapterText(), ' Keep my changes.');
   expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
@@ -228,6 +264,8 @@ it('keeps local edits on save failure and conflict, and only reloads when confir
     },
   });
   await screen.findByLabelText('Chapter text');
+  await user.click(screen.getByRole('checkbox', { name: 'Autosave' }));
+  await editSource(user);
   await user.type(chapterText(), ' This is unsaved work.');
   await user.click(save());
   expect(await screen.findByRole('alert')).toHaveTextContent('Check the connection and try again.');
@@ -259,11 +297,11 @@ it('keeps local edits on save failure and conflict, and only reloads when confir
   reloadError = false;
   await user.click(latest);
   await user.click(dialog().getByRole('button', { name: 'Reload and discard edits' }));
-  await waitFor(() => expect(chapterText()).toHaveValue('A newer revision.'));
+  await waitFor(() => expect(chapterText()).toHaveTextContent('A newer revision.'));
   expect(chapterTitle()).toHaveValue('Dawn');
   expect(screen.queryByText('This manuscript changed in another window')).not.toBeInTheDocument();
   accepted = true;
-  await user.type(chapterText(), ' Continue from here.');
+  await user.type(await editSource(user), ' Continue from here.');
   await user.click(save());
   expect(await screen.findByText('Draft saved.')).toBeInTheDocument();
 });
@@ -294,15 +332,17 @@ it('downloads both formats and opens a saved reading copy after retry', async ()
     [`POST ${PATH}/read`]: () => (opening ? readResult : refused('Cannot build a reading copy.')),
   });
   await screen.findByLabelText('Chapter text');
-  const wordButton = screen.getByRole('button', { name: 'Download Word' });
-  const markdownButton = screen.getByRole('button', { name: 'Download Markdown' });
-  await user.click(wordButton);
-  await waitFor(() => expect(wordButton).toHaveAttribute('aria-busy', 'true'));
-  expect(markdownButton).toBeDisabled();
+  async function chooseFormat(name: string) {
+    await user.click(downloadButton());
+    await user.click(screen.getByRole('button', { name }));
+    await user.click(screen.getByRole('button', { name: 'Download file' }));
+  }
+  await chooseFormat('Word (.docx)');
+  await waitFor(() => expect(downloadButton()).toHaveAttribute('aria-busy', 'true'));
   word.send(new Response('export'));
   await waitFor(() => expect(download).toHaveBeenCalledWith('The Tin Roof.docx'));
-  await user.click(markdownButton);
-  await waitFor(() => expect(markdownButton).toHaveAttribute('aria-busy', 'true'));
+  await chooseFormat('Markdown (.md)');
+  await waitFor(() => expect(downloadButton()).toHaveAttribute('aria-busy', 'true'));
   markdown.send(new Response('export'));
   await waitFor(() => expect(download).toHaveBeenCalledWith('The Tin Roof.md'));
   const formats = calls.filter(({ path }) => path.endsWith('/export'));
@@ -324,4 +364,112 @@ it('keeps the reading action unavailable for an empty manuscript', async () => {
   open({ [`GET ${PATH}`]: empty });
   await screen.findByLabelText('Chapter text');
   expect(screen.getByRole('button', { name: 'Open reading copy' })).toBeDisabled();
+});
+
+it('restores an explicitly chosen historical version while retaining saved metadata', async () => {
+  const earlier = { ...INITIAL, title: 'First draft', createdAtInferred: true };
+  const current = {
+    ...earlier,
+    revision: 2,
+    title: 'Current title',
+    chapters: [{ ...earlier.chapters[0]!, text: 'The tide has turned.' }],
+  };
+  const revision = (item: Manuscript) => ({
+    revision: item.revision,
+    savedAt: item.updatedAt,
+    title: item.title,
+    author: item.author,
+    chapterCount: item.chapters.length,
+    wordCount: item.wordCount,
+    reason: 'saved',
+  });
+  const { user, calls } = open({
+    [`GET ${PATH}`]: current,
+    [`GET ${PATH}/revisions`]: [revision(current), revision(earlier)],
+    [`GET ${PATH}/revisions/1`]: earlier,
+    [`POST ${PATH}/revisions/1/restore`]: { ...earlier, revision: 3 },
+  });
+  expect(await screen.findByText('First known save')).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Version history' }));
+  const history = within(screen.getByRole('dialog', { name: 'Version history' }));
+  expect(await history.findByText('Version 1 · Morning')).toBeVisible();
+  expect(history.getByText('Version 1 · Morning').parentElement).toHaveTextContent(
+    'Rain taps the tin roof.',
+  );
+  expect(history.getByText('Version 2 · Morning').parentElement).toHaveTextContent(
+    'The tide has turned.',
+  );
+  expect(history.getByLabelText('Compare with')).toHaveValue('2');
+  await user.click(history.getByRole('button', { name: 'Restore version 1' }));
+  const confirm = within(screen.getByRole('dialog', { name: 'Restore version 1?' }));
+  expect(calls.some(({ method }) => method === 'POST')).toBe(false);
+  await user.click(confirm.getByRole('button', { name: 'Restore version' }));
+  expect(await screen.findByRole('heading', { name: 'First draft' })).toBeVisible();
+  expect(calls.find(({ method }) => method === 'POST')?.body).toBe('{"expectedRevision":2}');
+});
+
+it('recovers an unsaved browser draft and makes it durable through autosave', async () => {
+  const { state, routes } = savedDraft();
+  const previous = open(routes);
+  await screen.findByLabelText('Chapter text');
+  await previous.user.click(screen.getByRole('checkbox', { name: 'Autosave' }));
+  fireEvent.change(await editSource(previous.user), { target: { value: 'The window rattled.' } });
+  expect(previous.calls.some(({ method }) => method === 'PUT')).toBe(false);
+  previous.unmount();
+
+  const restarted = open(routes);
+  expect(await screen.findByText('Unsaved draft available')).toBeVisible();
+  expect(chapterText()).toHaveTextContent(INITIAL.chapters[0]!.text);
+  await restarted.user.click(screen.getByRole('button', { name: 'Recover edits' }));
+  expect(chapterText()).toHaveTextContent('The window rattled.');
+  expect(screen.getByText(/autosave pending/)).toBeVisible();
+  await waitFor(() => expect(state.item.revision).toBe(2), { timeout: 5000 });
+  expect(state.item.chapters[0]?.text).toBe('The window rattled.');
+  expect(localStorage.length).toBe(0);
+});
+
+it('keeps typing during a save and sends the next write against the accepted revision', async () => {
+  const first = holdResponse();
+  const captured: ManuscriptWrite[] = [];
+  const { user } = open({
+    [`GET ${PATH}`]: INITIAL,
+    [`PUT ${PATH}`]: (_: URL, init: RequestInit) => {
+      const sent = JSON.parse(String(init.body)) as ManuscriptWrite;
+      captured.push(sent);
+      return captured.length === 1 ? first.pending : { ...INITIAL, ...sent, revision: 3 };
+    },
+  });
+  await screen.findByLabelText('Chapter text');
+  await user.click(screen.getByRole('checkbox', { name: 'Autosave' }));
+  const field = await editSource(user);
+  fireEvent.change(field, { target: { value: 'The waves grew higher.' } });
+  await user.click(save());
+  expect(await screen.findByText('Saving draft…')).toBeVisible();
+  expect(field).toBeEnabled();
+  fireEvent.change(field, { target: { value: 'The waves grew higher. We turned back.' } });
+  first.send(json({ ...INITIAL, ...captured[0], revision: 2 }));
+  await waitFor(() => expect(save()).toBeEnabled());
+  expect(field).toHaveValue('The waves grew higher. We turned back.');
+  await user.click(save());
+  expect(await screen.findByText('Draft saved.')).toBeVisible();
+  expect(captured.map(({ revision }) => revision)).toEqual([1, 2]);
+  expect(captured[1]?.chapters[0]?.text).toBe('The waves grew higher. We turned back.');
+});
+
+it('shows an externally saved revision when clean and keeps local edits when dirty', async () => {
+  const { user, queryClient } = open({ [`GET ${PATH}`]: INITIAL });
+  await screen.findByLabelText('Chapter text');
+  const remote = { ...INITIAL, title: 'A revised name', revision: 2 };
+  await act(() => {
+    queryClient.setQueryData(manuscriptKey(INITIAL.id), remote);
+  });
+  expect(await screen.findByRole('heading', { name: remote.title })).toBeVisible();
+  const field = await editSource(user);
+  fireEvent.change(field, { target: { value: 'Unsaved work in this window.' } });
+  await act(() => {
+    queryClient.setQueryData(manuscriptKey(INITIAL.id), { ...remote, revision: 3 });
+  });
+  expect(await screen.findByText('This manuscript changed in another window')).toBeVisible();
+  expect(field).toHaveValue('Unsaved work in this window.');
+  expect(save()).toBeDisabled();
 });

@@ -291,7 +291,8 @@ def test_operation_catalog_uses_existing_validation_and_requires_native_access(a
     assert response.status_code == 200
     assert response.json()["catalogVersion"] == 1
     operations = {item["name"]: item for item in response.json()["operations"]}
-    assert len(operations) == 173
+    assert len(operations) == 190
+    assert operations["manuscripts_restore"]["access"] == "confirm"
     assert operations["exports_document_history"]["access"] == "read"
     export_query = operations["documents_export_text"]["inputSchema"]["properties"]["query"]
     assert export_query["properties"]["preview"]["type"] == "boolean"
@@ -409,9 +410,11 @@ def test_named_navigation_is_restricted_to_local_app_sections(agent_client: Test
     navigation = f"{PREFIX}/actions/navigation_open"
     targets = (
         ("library", "/library"),
+        ("simple-tts", "/simple-tts"),
         ("studio", "/studio"),
         ("help", "/help"),
         ("settings-dialogue", "/settings#dialogue"),
+        ("settings-backup-recovery", "/settings#backup-recovery"),
     )
     for section, path in targets:
         result = agent_client.post(navigation, json={"section": section})

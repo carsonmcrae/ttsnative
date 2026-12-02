@@ -5,16 +5,7 @@
  * Scope: Editable metadata and text, chapter navigation, local change review and confirmation.
  * Does NOT belong: Repository persistence, rendering a reading copy, or local model inference.
  */
-import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowUp,
-  BookOpen,
-  Download,
-  Plus,
-  Save,
-  Trash2,
-} from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, History, Plus, Save, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { describeError } from '@/api/client';
@@ -27,20 +18,32 @@ import { useEditableChapter } from './ChapterInsertion';
 import { ChapterTextField } from './ChapterTextField';
 import {
   CHAPTER_LIMIT,
+  manuscriptDate,
   TITLE_LIMIT,
+  validManuscript,
   type Manuscript,
   type ManuscriptChapter,
 } from './manuscriptData';
+import { ManuscriptDownload } from './ManuscriptDownload';
+import { ManuscriptHistory } from './ManuscriptHistory';
 import { UnsavedDraftDialog } from './UnsavedDraftDialog';
 import { useManuscriptDraft } from './useManuscriptDraft';
 
 type Editor = ReturnType<typeof useManuscriptDraft>;
 
 function DraftCommands({ editor }: Readonly<{ editor: Editor }>) {
-  const { busy, conflict, dirty, draft, exporting, read, save } = editor;
-  const valid = Boolean(draft.title.trim()) && draft.chapters.every(({ title }) => title.trim());
+  const [history, setHistory] = useState(false);
+  const { autosave, busy, conflict, dirty, draft, exporting, read, save, saved, restore } = editor;
+  const valid = validManuscript(draft);
   const hasText = draft.chapters.some(({ text }) => text.trim());
   const needsSave = busy || dirty;
+  const status = save.isPending
+    ? 'Saving draft…'
+    : dirty
+      ? autosave && valid && !save.isError && !conflict
+        ? 'Unsaved changes · autosave pending'
+        : 'Unsaved changes'
+      : 'Draft saved.';
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -61,28 +64,78 @@ function DraftCommands({ editor }: Readonly<{ editor: Editor }>) {
         >
           Open reading copy
         </Button>
-        <Button
-          icon={<Download size={16} />}
-          loading={exporting.isPending && exporting.variables === 'docx'}
+        <ManuscriptDownload
           disabled={needsSave}
-          onClick={() => exporting.mutate('docx')}
-        >
-          Download Word
-        </Button>
-        <Button
-          icon={<Download size={16} />}
-          loading={exporting.isPending && exporting.variables === 'md'}
-          disabled={needsSave}
-          onClick={() => exporting.mutate('md')}
-        >
-          Download Markdown
+          loading={exporting.isPending}
+          onDownload={exporting.mutate}
+        />
+        <Button icon={<History size={16} />} disabled={busy} onClick={() => setHistory(true)}>
+          Version history
         </Button>
       </div>
-      <StatusRegion className="text-sm text-muted">
-        {dirty ? 'Unsaved changes. Save to open or download this revision.' : 'Draft saved.'}
-      </StatusRegion>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+        <StatusRegion>{status}</StatusRegion>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={autosave}
+            onChange={(event) => editor.setAutosave(event.currentTarget.checked)}
+            className="accent-accent"
+          />
+          Autosave
+        </label>
+      </div>
+      {history ? (
+        <ManuscriptHistory
+          current={saved}
+          canRestore={!dirty && !conflict}
+          onClose={() => setHistory(false)}
+          onRestore={restore.mutateAsync}
+        />
+      ) : null}
     </div>
   );
+}
+
+function CrashRecovery({ editor }: Readonly<{ editor: Editor }>) {
+  const [confirm, setConfirm] = useState(false);
+  const { recovery } = editor;
+  if (recovery) {
+    return (
+      <>
+        <Banner tone="warning" title="Unsaved draft available">
+          <p>This browser kept edits from {manuscriptDate(recovery.updated)}.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button onClick={() => editor.recover(recovery)} disabled={editor.dirty || editor.busy}>
+              Recover edits
+            </Button>
+            <Button onClick={() => setConfirm(true)}>Discard recovery copy</Button>
+          </div>
+        </Banner>
+        <ConfirmDialog
+          open={confirm}
+          onOpenChange={closeOnly(() => setConfirm(false))}
+          title="Discard this recovery copy?"
+          description="The saved manuscript will stay available."
+          confirmLabel="Discard recovery copy"
+          onConfirm={() => {
+            setConfirm(false);
+            editor.discardRecovery(recovery.key);
+          }}
+        />
+      </>
+    );
+  }
+  if (editor.bufferFailed) {
+    return (
+      <Banner tone="warning">
+        Browser storage is unavailable for recovery. Save your draft to keep these edits.
+      </Banner>
+    );
+  }
+  return editor.recoveryActive ? (
+    <Banner tone="info">Recovered unsaved edits. Review the draft before saving.</Banner>
+  ) : null;
 }
 
 function DraftRecovery({ editor }: Readonly<{ editor: Editor }>) {
@@ -178,6 +231,7 @@ function ChapterFields({
   index,
   chapterCount,
   busy,
+  editsPaused,
   onEdit,
   onMove,
   onRemove,
@@ -186,6 +240,7 @@ function ChapterFields({
   index: number;
   chapterCount: number;
   busy: boolean;
+  editsPaused: boolean;
   onEdit: (change: Partial<Pick<ManuscriptChapter, 'title' | 'text'>>) => void;
   onMove: (direction: -1 | 1) => void;
   onRemove: () => void;
@@ -228,14 +283,14 @@ function ChapterFields({
             aria-invalid={invalid}
             maxLength={TITLE_LIMIT}
             value={chapter.title}
-            disabled={busy}
+            disabled={editsPaused}
             onChange={(event) => onEdit({ title: event.target.value })}
           />
         )}
       </Field>
       <ChapterTextField
         value={chapter.text}
-        disabled={busy}
+        disabled={editsPaused}
         onChange={(text) => onEdit({ text })}
       />
       <ConfirmDialog
@@ -250,7 +305,7 @@ function ChapterFields({
   );
 }
 
-export function ManuscriptEditor({ initial }: Readonly<{ initial: Manuscript }>) {
+export default function ManuscriptEditor({ initial }: Readonly<{ initial: Manuscript }>) {
   const editor = useManuscriptDraft(initial);
   const { busy, dirty, draft, setDraft, conflict, save, read, exporting } = editor;
   const [activeId, setActiveId] = useState(initial.chapters[0]!.id);
@@ -297,8 +352,31 @@ export function ManuscriptEditor({ initial }: Readonly<{ initial: Manuscript }>)
         <h1 className="max-w-full text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl">
           {draft.title.trim() || 'Untitled manuscript'}
         </h1>
+        <dl className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted">
+          <div>
+            <dt>{editor.saved.createdAtInferred ? 'First known save' : 'Created'}</dt>
+            <dd>{manuscriptDate(editor.saved.createdAt)}</dd>
+          </div>
+          <div>
+            <dt>Last edited</dt>
+            <dd>{manuscriptDate(editor.saved.updatedAt)}</dd>
+          </div>
+          <div>
+            <dt>Saved version</dt>
+            <dd>{editor.saved.revision.toLocaleString()}</dd>
+          </div>
+          <div>
+            <dt>Chapters</dt>
+            <dd>{draft.chapters.length.toLocaleString()}</dd>
+          </div>
+          <div>
+            <dt>Saved words</dt>
+            <dd>{editor.saved.wordCount.toLocaleString()}</dd>
+          </div>
+        </dl>
         <DraftCommands editor={editor} />
       </header>
+      <CrashRecovery editor={editor} />
       {conflict ? <DraftRecovery editor={editor} /> : null}
       {error && !conflict ? <Banner tone="error">{describeError(error)}</Banner> : null}
       <div className="grid gap-4 rounded-[var(--radius-lg)] border border-line bg-surface p-4 sm:grid-cols-2 sm:p-5">
@@ -309,7 +387,7 @@ export function ManuscriptEditor({ initial }: Readonly<{ initial: Manuscript }>)
               aria-invalid={invalid}
               aria-describedby={describedBy}
               maxLength={TITLE_LIMIT}
-              disabled={busy}
+              disabled={editor.editsPaused}
               value={draft.title}
               onChange={(event) => setDraft({ ...draft, title: event.target.value })}
             />
@@ -320,7 +398,7 @@ export function ManuscriptEditor({ initial }: Readonly<{ initial: Manuscript }>)
             <Input
               id={id}
               maxLength={TITLE_LIMIT}
-              disabled={busy}
+              disabled={editor.editsPaused}
               value={draft.author}
               onChange={(event) => setDraft({ ...draft, author: event.target.value })}
             />
@@ -341,6 +419,7 @@ export function ManuscriptEditor({ initial }: Readonly<{ initial: Manuscript }>)
           index={index}
           chapterCount={draft.chapters.length}
           busy={busy}
+          editsPaused={editor.editsPaused}
           onEdit={editChapter}
           onMove={moveChapter}
           onRemove={removeChapter}

@@ -120,6 +120,22 @@ def test_bad_archive_never_publishes_a_partial_restore(client: TestClient, servi
     assert not (root.parent / "outside").exists()
 
 
+def test_portable_backup_restores_only_the_opted_in_assistant_conversation(client: TestClient) -> None:
+    assistant = "/api/local-assistant"
+    saved_chat = {"id": "a" * 32, "turns": [{"role": "user", "content": "A sentence saved with approval."}]}
+    assert client.put(assistant + "/settings", json={"rememberChat": True}).status_code == 200
+    assert client.put(assistant + "/conversation", json=saved_chat).json() == saved_chat
+    created = client.post(ROUTE, json={"scope": "essential"})
+    assert created.status_code == 201
+    assert client.put(assistant + "/settings", json={"rememberChat": False}).status_code == 200
+    restored = client.post(f"{ROUTE}/{created.json()['id']}/restore-copy")
+    assert restored.status_code == 201
+    with closing(sqlite3.connect(Path(restored.json()["directory"]) / DATABASE)) as db:
+        chat = db.execute("SELECT value_json FROM preferences WHERE key='local-assistant-chat'").fetchone()
+        assert json.loads(chat[0]) == saved_chat
+    assert client.get(assistant + "/conversation").json()["turns"] == []
+
+
 def test_bad_archive_id_and_remote_peers(client: TestClient, services: Services) -> None:
     assert client.get(ROUTE + "/invalid/download").status_code == 422
     assert client.get(ROUTE + "/" + "a" * 32 + "/download").status_code == 404

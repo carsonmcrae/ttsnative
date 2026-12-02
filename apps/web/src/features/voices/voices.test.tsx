@@ -62,6 +62,21 @@ async function openCatalogFilters(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('Voice library filters', () => {
+  it('loads a language filter from an approved in-app navigation link and can reset it', async () => {
+    api();
+    const user = userEvent.setup();
+    renderWithApp(<VoiceLibraryPage />, {
+      path: '/voices',
+      route: '/voices?language=English+%28UK%29',
+    });
+    expect(await screen.findByRole('button', { name: 'Preview George' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Preview Heart' })).toBeNull();
+    await openCatalogFilters(user);
+    expect(screen.getByLabelText('Language')).toHaveValue('English (UK)');
+    await user.click(screen.getByRole('button', { name: 'Reset filters and sort' }));
+    expect(await screen.findByRole('button', { name: 'Preview Heart' })).toBeVisible();
+  });
+
   it('opens the exact voice from global search and returns to the catalog', async () => {
     api();
     const user = userEvent.setup();

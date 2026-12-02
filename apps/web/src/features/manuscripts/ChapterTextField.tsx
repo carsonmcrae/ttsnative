@@ -1,15 +1,90 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Add basic formatting without leaving the chapter editor.
- * Scope: Markdown edits, selection restoration and the existing chapter length limit.
- * Does NOT belong: Saving chapters, rendering Markdown or changing manuscript structure.
+ * Purpose: Choose visual or source editing without rewriting the current chapter.
+ * Scope: The editor switch and formatting actions for the Markdown source field.
+ * Does NOT belong: Saving chapters or changing manuscript structure.
  */
-import { Bold, Heading2, Italic, List } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { Bold, CodeXml, Heading2, Italic, List, NotebookPen } from 'lucide-react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { Banner } from '@/components/ui/Feedback';
 import { Field, Textarea } from '@/components/ui/Field';
+import { prepareVisualChapter } from './chapterMarkdown';
 import { CHAPTER_TEXT_LIMIT } from './manuscriptData';
+import { VisualChapter } from './VisualChapter';
+
+type ChapterTextProps = Readonly<{
+  value: string;
+  disabled?: boolean | undefined;
+  onChange: (text: string) => void;
+}>;
+
+export function ChapterTextField({ value, disabled, onChange }: ChapterTextProps) {
+  const [requestedMode, setMode] = useState<'visual' | 'source'>('visual');
+  const [edited, setEdited] = useState<string | null>(null);
+  const prepared = useMemo(
+    () => (edited === value ? undefined : prepareVisualChapter(value)),
+    [edited, value],
+  );
+  const visual = requestedMode === 'visual' && prepared !== null;
+
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <div role="group" aria-label="Chapter editor mode" className="flex flex-wrap gap-1">
+        <Button
+          size="sm"
+          variant={visual ? 'secondary' : 'ghost'}
+          aria-pressed={visual}
+          icon={<NotebookPen size={15} />}
+          disabled={disabled || prepared === null}
+          onClick={() => setMode('visual')}
+        >
+          Visual editor
+        </Button>
+        <Button
+          size="sm"
+          variant={!visual ? 'secondary' : 'ghost'}
+          aria-pressed={!visual}
+          icon={<CodeXml size={15} />}
+          disabled={disabled}
+          onClick={() => {
+            setEdited(null);
+            setMode('source');
+          }}
+        >
+          Markdown source
+        </Button>
+      </div>
+      {prepared === null ? (
+        <Banner tone="info">
+          This chapter uses Markdown the visual editor can’t safely convert. Edit the source to keep
+          its formatting.
+        </Banner>
+      ) : null}
+      {visual ? (
+        <VisualChapter
+          source={value}
+          prepared={prepared}
+          disabled={disabled}
+          onChange={(text) => {
+            setEdited(text);
+            onChange(text);
+          }}
+        />
+      ) : (
+        <ChapterMarkdownField
+          value={value}
+          disabled={disabled}
+          onChange={(text) => {
+            setMode('source');
+            onChange(text);
+          }}
+        />
+      )}
+    </div>
+  );
+}
 
 const FORMATS = [
   { label: 'Bold', Icon: Bold, marker: '**', inline: true },
@@ -56,11 +131,7 @@ function lineEdit(text: string, start: number, end: number, format: Format): Edi
   };
 }
 
-export function ChapterTextField({
-  value,
-  disabled,
-  onChange,
-}: Readonly<{ value: string; disabled?: boolean; onChange: (text: string) => void }>) {
+export function ChapterMarkdownField({ value, disabled, onChange }: ChapterTextProps) {
   const field = useRef<HTMLTextAreaElement>(null);
   const pendingEdit = useRef<
     (Edit & { direction: HTMLTextAreaElement['selectionDirection'] }) | null

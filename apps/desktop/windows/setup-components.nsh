@@ -66,7 +66,7 @@ Function TTSNativeSetupChoices
   !insertmacro TTSNATIVE_SETUP_CHECKBOX 52u "Voice &cloning (Chatterbox)" $TtsSetupClone $TtsSetupCloneState
   !insertmacro TTSNATIVE_SETUP_CHECKBOX 71u "Voice &Designer (Qwen)" $TtsSetupDesigner $TtsSetupDesignerState
   !insertmacro TTSNATIVE_SETUP_CHECKBOX 90u "&NVIDIA acceleration for Kokoro" $TtsSetupCuda $TtsSetupCudaState
-  !insertmacro TTSNATIVE_SETUP_CHECKBOX 109u "Local writing &assistant" $TtsSetupAssistant $TtsSetupAssistantState
+  !insertmacro TTSNATIVE_SETUP_CHECKBOX 109u "Local AI &Assistant (requires extra disk space)" $TtsSetupAssistant $TtsSetupAssistantState
   nsDialogs::Show
 FunctionEnd
 

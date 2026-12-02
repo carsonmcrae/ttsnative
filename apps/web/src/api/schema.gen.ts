@@ -1981,6 +1981,41 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/local-assistant/chat/stream': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Stream Chat */
+    post: operations['stream_chat_api_local_assistant_chat_stream_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/local-assistant/conversation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Conversation */
+    get: operations['get_conversation_api_local_assistant_conversation_get'];
+    /** Put Conversation */
+    put: operations['put_conversation_api_local_assistant_conversation_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/local-assistant/models': {
     parameters: {
       query?: never;
@@ -2010,6 +2045,109 @@ export type paths = {
     /** Save Assistant Settings */
     put: operations['save_assistant_settings_api_local_assistant_settings_put'];
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/local-assistant/setup': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Check Setup */
+    get: operations['check_setup_api_local_assistant_setup_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/local-assistant/setup/download': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Download Model */
+    post: operations['download_model_api_local_assistant_setup_download_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/local-assistant/setup/model': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Model Details */
+    get: operations['model_details_api_local_assistant_setup_model_get'];
+    put?: never;
+    post?: never;
+    /** Remove Model */
+    delete: operations['remove_model_api_local_assistant_setup_model_delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/local-assistant/setup/privacy': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Set Local Only */
+    post: operations['set_local_only_api_local_assistant_setup_privacy_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/local-assistant/setup/verify': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Verify Model */
+    post: operations['verify_model_api_local_assistant_setup_verify_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/local-assistant/tools/decision': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Handle Tool Decision */
+    post: operations['handle_tool_decision_api_local_assistant_tools_decision_post'];
     delete?: never;
     options?: never;
     head?: never;
@@ -2080,6 +2218,57 @@ export type paths = {
     put?: never;
     /** Read Manuscript */
     post: operations['read_manuscript_api_manuscripts__manuscript_id__read_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/manuscripts/{manuscript_id}/revisions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Manuscript Revisions */
+    get: operations['list_manuscript_revisions_api_manuscripts__manuscript_id__revisions_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/manuscripts/{manuscript_id}/revisions/{revision}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Manuscript Revision */
+    get: operations['get_manuscript_revision_api_manuscripts__manuscript_id__revisions__revision__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/manuscripts/{manuscript_id}/revisions/{revision}/restore': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Restore Manuscript Revision */
+    post: operations['restore_manuscript_revision_api_manuscripts__manuscript_id__revisions__revision__restore_post'];
     delete?: never;
     options?: never;
     head?: never;
@@ -3517,6 +3706,134 @@ export type components = {
       /** Sectionindex */
       sectionIndex: number | null;
     };
+    /** AssistantBrowserAction */
+    AssistantBrowserAction: {
+      /** Documentid */
+      documentId?: string | null;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: 'navigate' | 'resume';
+      /** Path */
+      path: string;
+      /** Segmentindex */
+      segmentIndex?: number | null;
+      /** Voiceid */
+      voiceId?: string | null;
+    };
+    /** AssistantContext */
+    AssistantContext: {
+      /** Chapterid */
+      chapterId?: string | null;
+      /** Documentid */
+      documentId?: string | null;
+      /** Manuscriptid */
+      manuscriptId?: string | null;
+      /**
+       * Screen
+       * @default other
+       * @enum {string}
+       */
+      screen: 'library' | 'reader' | 'write' | 'voices' | 'settings' | 'other';
+      /** Sectionindex */
+      sectionIndex?: number | null;
+      /** Segmentindex */
+      segmentIndex?: number | null;
+    };
+    /** AssistantDecision */
+    AssistantDecision: {
+      /** Approve */
+      approve: boolean;
+      /** Conversationid */
+      conversationId: string;
+      /** Ticket */
+      ticket: string;
+    };
+    /** AssistantModelOffer */
+    AssistantModelOffer: {
+      /** Diskbytes */
+      diskBytes: number;
+      /** Downloadbytes */
+      downloadBytes: number;
+      /** Label */
+      label: string;
+      /** Name */
+      name: string;
+      /** Rambytes */
+      ramBytes: number;
+      /**
+       * Recommended
+       * @default false
+       */
+      recommended: boolean;
+      /** Speed */
+      speed: string;
+      /** Use */
+      use: string;
+      /** Vrambytes */
+      vramBytes: number;
+    };
+    /** AssistantProposal */
+    AssistantProposal: {
+      /** Preview */
+      preview: string;
+      /** Ticket */
+      ticket: string;
+      /** Title */
+      title: string;
+      /** Tool */
+      tool: string;
+    };
+    /** AssistantSetupStatus */
+    AssistantSetupStatus: {
+      activeDownload?: components['schemas']['JobOut'] | null;
+      /** Installerurl */
+      installerUrl: string;
+      /** Recommendations */
+      recommendations: components['schemas']['AssistantModelOffer'][];
+      runtime: components['schemas']['LocalRuntime'];
+      /** Verified */
+      verified: components['schemas']['AssistantVerification'][];
+    };
+    /** AssistantToolReply */
+    AssistantToolReply: {
+      /** Actions */
+      actions?: components['schemas']['AssistantBrowserAction'][];
+      /** Content */
+      content: string;
+      /** Proposals */
+      proposals?: components['schemas']['AssistantProposal'][];
+      /** Results */
+      results?: components['schemas']['AssistantToolResult'][];
+    };
+    /** AssistantToolResult */
+    AssistantToolResult: {
+      /** Data */
+      data?: {
+        [key: string]: unknown;
+      } | null;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'completed' | 'failed' | 'declined';
+      /** Summary */
+      summary: string;
+      /** Tool */
+      tool: string;
+    };
+    /** AssistantVerification */
+    AssistantVerification: {
+      /** Digest */
+      digest?: string | null;
+      /** Model */
+      model: string;
+      /** Provider */
+      provider: string;
+      /** Toolsverified */
+      toolsVerified: boolean;
+    };
     /** AudioImportEvent */
     AudioImportEvent: {
       /**
@@ -3736,6 +4053,16 @@ export type components = {
       /** Label */
       label: string;
     };
+    /** ChangeAssistantModel */
+    ChangeAssistantModel: {
+      /**
+       * Confirm
+       * @constant
+       */
+      confirm: true;
+      /** Model */
+      model: string;
+    };
     /** CharacterAliasesUpdate */
     CharacterAliasesUpdate: {
       /** Aliases */
@@ -3954,6 +4281,14 @@ export type components = {
        * @default false
        */
       searchable: boolean;
+    };
+    /** ConfirmAssistantSetup */
+    ConfirmAssistantSetup: {
+      /**
+       * Confirm
+       * @constant
+       */
+      confirm: true;
     };
     /** ConsentInfo */
     ConsentInfo: {
@@ -4756,13 +5091,40 @@ export type components = {
        */
       selectedText: string;
     };
+    /** LocalAssistantCheck */
+    LocalAssistantCheck: {
+      /** Message */
+      message: string;
+      model: components['schemas']['LocalModel'];
+      /** Responsems */
+      responseMs: number;
+      /** Toolsverified */
+      toolsVerified: boolean;
+    };
     /** LocalAssistantConfig */
     LocalAssistantConfig: {
+      /**
+       * Allowappactions
+       * @default false
+       */
+      allowAppActions: boolean;
       /**
        * Enabled
        * @default false
        */
       enabled: boolean;
+      /**
+       * Rememberchat
+       * @default false
+       */
+      rememberChat: boolean;
+      /** Selectedmodel */
+      selectedModel?: string | null;
+      /**
+       * Showlauncher
+       * @default true
+       */
+      showLauncher: boolean;
     };
     /** LocalAssistantMessage */
     LocalAssistantMessage: {
@@ -4783,6 +5145,82 @@ export type components = {
     LocalAssistantReply: {
       /** Content */
       content: string;
+    };
+    /** LocalAssistantTurn */
+    LocalAssistantTurn: {
+      context?: components['schemas']['AssistantContext'] | null;
+      /** Conversationid */
+      conversationId: string;
+      /** Messages */
+      messages: components['schemas']['LocalAssistantMessage'][];
+      /** Model */
+      model: string;
+      /**
+       * Provider
+       * @default ollama
+       */
+      provider: string;
+      /**
+       * Selectedtext
+       * @default
+       */
+      selectedText: string;
+      /**
+       * Useapptools
+       * @default false
+       */
+      useAppTools: boolean;
+    };
+    /** LocalModel */
+    LocalModel: {
+      /**
+       * Chat
+       * @default true
+       */
+      chat: boolean;
+      /** Contexttokens */
+      contextTokens?: number | null;
+      /** Digest */
+      digest?: string | null;
+      /** Name */
+      name: string;
+      /** Sizebytes */
+      sizeBytes?: number | null;
+      /**
+       * Streaming
+       * @default false
+       */
+      streaming: boolean;
+      /**
+       * Structuredoutput
+       * @default false
+       */
+      structuredOutput: boolean;
+      /**
+       * Thinking
+       * @default false
+       */
+      thinking: boolean;
+      /**
+       * Toolcalling
+       * @default false
+       */
+      toolCalling: boolean;
+    };
+    /** LocalRuntime */
+    LocalRuntime: {
+      /** Models */
+      models?: components['schemas']['LocalModel'][];
+      /** Provider */
+      provider: string;
+      /**
+       * State
+       * @enum {string}
+       */
+      state:
+        'missing' | 'not_running' | 'needs_update' | 'cloud_enabled' | 'network_exposed' | 'ready';
+      /** Version */
+      version?: string | null;
     };
     /** SearchHit */
     ltts__discovery__search__SearchHit: {
@@ -4852,8 +5290,14 @@ export type components = {
     Manuscript: {
       /** Author */
       author: string;
+      /** Chaptercount */
+      chapterCount: number;
       /** Chapters */
       chapters: components['schemas']['ManuscriptChapter'][];
+      /** Createdat */
+      createdAt: string;
+      /** Createdatinferred */
+      createdAtInferred: boolean;
       /** Id */
       id: string;
       /** Revision */
@@ -4862,6 +5306,8 @@ export type components = {
       title: string;
       /** Updatedat */
       updatedAt: string;
+      /** Wordcount */
+      wordCount: number;
     };
     /** ManuscriptChapter */
     ManuscriptChapter: {
@@ -4871,6 +5317,26 @@ export type components = {
       text: string;
       /** Title */
       title: string;
+    };
+    /** ManuscriptRevision */
+    ManuscriptRevision: {
+      /** Author */
+      author: string;
+      /** Chaptercount */
+      chapterCount: number;
+      /**
+       * Reason
+       * @enum {string}
+       */
+      reason: 'created' | 'saved' | 'restored';
+      /** Revision */
+      revision: number;
+      /** Savedat */
+      savedAt: string;
+      /** Title */
+      title: string;
+      /** Wordcount */
+      wordCount: number;
     };
     /** ManuscriptStart */
     ManuscriptStart: {
@@ -4883,12 +5349,20 @@ export type components = {
       author: string;
       /** Chaptercount */
       chapterCount: number;
+      /** Createdat */
+      createdAt: string;
+      /** Createdatinferred */
+      createdAtInferred: boolean;
       /** Id */
       id: string;
+      /** Revision */
+      revision: number;
       /** Title */
       title: string;
       /** Updatedat */
       updatedAt: string;
+      /** Wordcount */
+      wordCount: number;
     };
     /** ManuscriptWrite */
     ManuscriptWrite: {
@@ -4999,9 +5473,11 @@ export type components = {
       section:
         | 'library'
         | 'explore'
+        | 'simple-tts'
         | 'voices'
         | 'studio'
         | 'exports'
+        | 'write'
         | 'help'
         | 'settings'
         | 'settings-appearance'
@@ -5011,11 +5487,15 @@ export type components = {
         | 'settings-engines'
         | 'settings-storage'
         | 'settings-included-books'
+        | 'settings-music-effects'
+        | 'settings-backup-recovery'
         | 'settings-lan'
         | 'settings-audiobookshelf'
         | 'settings-speech-api'
         | 'settings-privacy'
-        | 'settings-about';
+        | 'settings-about'
+        | 'settings-local-assistant'
+        | 'settings-optional-components';
     };
     /** NavigationTarget */
     NavigationTarget: {
@@ -5591,6 +6071,11 @@ export type components = {
        */
       scope: 'playback' | 'reading' | 'voice';
     };
+    /** RestoreManuscriptRevision */
+    RestoreManuscriptRevision: {
+      /** Expectedrevision */
+      expectedRevision: number;
+    };
     /** RestoreRequest */
     RestoreRequest: {
       /** Editid */
@@ -5613,6 +6098,23 @@ export type components = {
       candidateId: string;
       /** Name */
       name: string;
+    };
+    /** SavedAssistantChat */
+    SavedAssistantChat: {
+      /** Id */
+      id?: string | null;
+      /** Turns */
+      turns?: components['schemas']['SavedAssistantTurn'][];
+    };
+    /** SavedAssistantTurn */
+    SavedAssistantTurn: {
+      /** Content */
+      content: string;
+      /**
+       * Role
+       * @enum {string}
+       */
+      role: 'user' | 'assistant';
     };
     /** SearchResults */
     SearchResults: {
@@ -10663,6 +11165,90 @@ export interface operations {
       };
     };
   };
+  stream_chat_api_local_assistant_chat_stream_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['LocalAssistantTurn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_conversation_api_local_assistant_conversation_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SavedAssistantChat'];
+        };
+      };
+    };
+  };
+  put_conversation_api_local_assistant_conversation_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SavedAssistantChat'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SavedAssistantChat'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   list_assistant_models_api_local_assistant_models_get: {
     parameters: {
       query?: never;
@@ -10723,6 +11309,218 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['LocalAssistantConfig'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  check_setup_api_local_assistant_setup_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AssistantSetupStatus'];
+        };
+      };
+    };
+  };
+  download_model_api_local_assistant_setup_download_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ChangeAssistantModel'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  model_details_api_local_assistant_setup_model_get: {
+    parameters: {
+      query: {
+        model: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['LocalModel'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  remove_model_api_local_assistant_setup_model_delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ChangeAssistantModel'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  set_local_only_api_local_assistant_setup_privacy_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ConfirmAssistantSetup'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  verify_model_api_local_assistant_setup_verify_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ChangeAssistantModel'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['LocalAssistantCheck'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  handle_tool_decision_api_local_assistant_tools_decision_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AssistantDecision'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AssistantToolReply'];
         };
       };
       /** @description Validation Error */
@@ -10858,7 +11656,11 @@ export interface operations {
   export_manuscript_api_manuscripts__manuscript_id__export_get: {
     parameters: {
       query?: {
-        format?: 'md' | 'docx';
+        chapter_breaks?: boolean;
+        contents?: boolean;
+        format?: 'docx' | 'md' | 'html' | 'txt' | 'epub';
+        include_author?: boolean;
+        title_page?: boolean;
       };
       header?: never;
       path: {
@@ -10904,6 +11706,105 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['DocumentDetail'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_manuscript_revisions_api_manuscripts__manuscript_id__revisions_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        manuscript_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ManuscriptRevision'][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_manuscript_revision_api_manuscripts__manuscript_id__revisions__revision__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        manuscript_id: string;
+        revision: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Manuscript'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  restore_manuscript_revision_api_manuscripts__manuscript_id__revisions__revision__restore_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        manuscript_id: string;
+        revision: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RestoreManuscriptRevision'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Manuscript'];
         };
       };
       /** @description Validation Error */

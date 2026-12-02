@@ -105,6 +105,10 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   return (await response.json()) as T;
 }
 
+export function apiResponse(path: string, options: RequestOptions = {}): Promise<Response> {
+  return send(path, options);
+}
+
 /** A binary response, such as generated audio, as a Blob. */
 export async function apiBlob(path: string, options: RequestOptions = {}): Promise<Blob> {
   return (await send(path, options)).blob();

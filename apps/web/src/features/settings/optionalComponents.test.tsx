@@ -128,7 +128,7 @@ it('reviews installer selections and waits for the explicit Voice Designer downl
   expect(screen.getByRole('button', { name: 'Add NVIDIA CUDA' })).toBeEnabled();
   expect(screen.getByRole('link', { name: 'Set up the local writing assistant' })).toHaveAttribute(
     'href',
-    '/settings#local-assistant',
+    '/settings?assistant=setup#local-assistant',
   );
   const install = screen.getByRole('button', { name: 'Install Qwen Voice Designer (4.0 GB)' });
   await user.click(install);

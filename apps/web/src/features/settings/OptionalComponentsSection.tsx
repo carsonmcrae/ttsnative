@@ -45,7 +45,7 @@ const OPTIONS: ReadonlyArray<{ id: Component; title: string; detail: string }> =
   {
     id: 'local-assistant',
     title: 'Local writing assistant',
-    detail: 'Connect to Ollama to draft and edit. Set up Ollama separately.',
+    detail: 'Use an independently installed Ollama runtime to draft and edit on this computer.',
   },
 ];
 
@@ -99,7 +99,7 @@ function ComponentControls({ id, engines }: Readonly<{ id: Component; engines: E
   if (id === 'local-assistant') {
     return (
       <Link
-        to="/settings#local-assistant"
+        to="/settings?assistant=setup#local-assistant"
         className={buttonClasses('secondary') + ' justify-self-start'}
       >
         Set up the local writing assistant

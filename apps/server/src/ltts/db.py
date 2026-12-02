@@ -16,6 +16,7 @@ from pathlib import Path
 
 from ltts.discovery.index import SEGMENT_INDEX
 from ltts.documents.edit_schema import DOCUMENT_EDITS
+from ltts.manuscript_history_schema import MANUSCRIPT_HISTORY_SCHEMA
 from ltts.media_schema import MEDIA_SCHEMA
 from ltts.recovery_sqlite import migrate
 
@@ -371,6 +372,8 @@ MIGRATIONS: tuple[str, ...] = (
     """,
     # 24: keep the edited Markdown separately from the immutable uploaded source.
     "ALTER TABLE document_sources ADD COLUMN edited_markdown TEXT;",
+    # 25: private Writing Desk revision metadata and deduplicated chapter history.
+    MANUSCRIPT_HISTORY_SCHEMA,
 )
 
 

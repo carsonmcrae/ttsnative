@@ -7,7 +7,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, FilePenLine, Plus } from 'lucide-react';
-import { type SubmitEvent, useState } from 'react';
+import { lazy, type SubmitEvent, Suspense, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api, describeError } from '@/api/client';
 import { Button, buttonClasses } from '@/components/ui/Button';
@@ -16,14 +16,16 @@ import { Banner, EmptyState, Skeleton } from '@/components/ui/Feedback';
 import { Field, Input } from '@/components/ui/Field';
 import { usePageTitle } from '@/components/ui/Layout';
 import { onThisComputer } from '@/features/lan/LanIndicator';
-import { ManuscriptEditor } from './ManuscriptEditor';
 import {
   manuscriptKey,
   manuscriptKeys,
+  manuscriptDate,
   TITLE_LIMIT,
   type Manuscript,
   type ManuscriptSummary,
 } from './manuscriptData';
+
+const ManuscriptEditor = lazy(() => import('./ManuscriptEditor'));
 
 function NewManuscript({ onClose }: Readonly<{ onClose: () => void }>) {
   const [title, setTitle] = useState('');
@@ -127,6 +129,13 @@ function ManuscriptShelf() {
                   ) : null}
                   <p className="mt-1 text-xs text-muted">
                     {item.chapterCount} {item.chapterCount === 1 ? 'chapter' : 'chapters'}
+                    {' · '}
+                    {item.wordCount.toLocaleString()} {item.wordCount === 1 ? 'word' : 'words'}
+                    {' · '}Version {item.revision}
+                  </p>
+                  <p className="mt-1 text-xs text-muted">
+                    Last edited{' '}
+                    <time dateTime={item.updatedAt}>{manuscriptDate(item.updatedAt)}</time>
                   </p>
                 </div>
               </Link>
@@ -144,7 +153,13 @@ function ManuscriptRoute({ id }: Readonly<{ id: string }>) {
     queryKey: manuscriptKey(id),
     queryFn: ({ signal }) => api<Manuscript>('/api/manuscripts/' + id, { signal }),
   });
-  if (item.data) return <ManuscriptEditor key={id} initial={item.data} />;
+  if (item.data) {
+    return (
+      <Suspense fallback={<Skeleton className="h-72" />}>
+        <ManuscriptEditor key={id} initial={item.data} />
+      </Suspense>
+    );
+  }
   if (item.isPending) return <Skeleton className="h-72" />;
   return (
     <Banner tone="error" title="Couldn’t open the manuscript">

@@ -1,12 +1,14 @@
 # Write a manuscript in TTSNative
 
-Open **Writing desk** from the Library or the Documents sidebar. Give the manuscript a title, then write in its first chapter. Add chapters as your draft grows and use the chapter list to change their order. Save before you open a reading copy or download the manuscript.
+Open **Writing desk** from the Library or the Documents sidebar. Give the manuscript a title, then write in its first chapter. Add chapters as your draft grows and use the chapter list to change their order. Add an author, subtitle, language, or description in **Manuscript details**.
 
-Use the chapter controls for bold, italic, headings, and lists. You can also type Markdown directly in the chapter.
+Use **Visual** for bold, italic, headings, lists, and other everyday formatting. Switch to **Markdown** to edit the source. If the visual editor cannot preserve the chapter's markup, TTSNative keeps it in Markdown and explains why. The chapter saves after a pause. Wait for the saved status before opening a reading copy or downloading the manuscript.
+
+Open **Version history** to compare earlier saved text and restore it as a new revision. If the browser closes before a save completes, reopen that chapter on the same device to review the recovered draft. When a chapter was edited elsewhere, reload the saved revision or review the local draft before trying again.
 
 **Open reading copy** creates a Library document from the saved draft. It has chapter navigation and can be read aloud or given a cast. Editing the manuscript leaves any existing reading copy and its reading position, bookmarks, and cast with that copy.
 
-Use **Export Word** for a title page, chapter headings, page breaks, and formatted prose. **Export Markdown** keeps the original chapter text and markup, including indicators such as a deliberate two-space line break. Saved manuscripts are included in your local checkpoints and portable backups.
+Use **Download** to choose Word, Markdown, EPUB, HTML, or plain text. Word includes a title page, chapter headings, and page breaks. Markdown keeps original chapter markup, including two-space hard breaks. HTML can be printed to PDF from your browser. Saved manuscripts and their revision history are included in local checkpoints and portable backups. [Manuscript format fidelity](manuscript-format-fidelity.md)
 
 ## Review Markdown before importing
 
@@ -16,13 +18,13 @@ To revise the Markdown after import, open the Library document’s menu and choo
 
 Quick imports, including batches and uploads from a paired device, use the same line-break rules. For Markdown already imported by an older version, reimport the original file when you want to use the new layout.
 
-## Enable the optional local writing assistant
+## Set up TTSNative Assistant
 
-1. Set up Ollama on the computer running TTSNative and choose a local model. [Ollama local setup](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
-2. Disable its cloud features and restart Ollama. TTSNative checks this status before sending a message.
-3. Open **Settings → Writing assistant**, enable the assistant, and open it in the bottom corner of the app.
-4. Choose a model. Type your request and add an excerpt if you want the assistant to use it. The app sends the chat text and the excerpt you add.
-5. Review the reply. Save it as a new Library document or insert it as a new paragraph in the open chapter. Review and save any chapter edits yourself. Clearing the chat removes the temporary conversation from the panel.
+1. Open the assistant bubble in the bottom right on the computer running TTSNative. If Ollama is missing, choose **Install Ollama** to get the official Windows installer from Ollama. Open it from your browser's downloads, start Ollama after installation, and return to the wizard. The wizard checks for Ollama again automatically.
+2. If Ollama's cloud features are on, choose **Use Ollama locally only**, confirm the settings change, then quit and reopen Ollama from its tray icon. TTSNative checks that cloud features are off before each connection.
+3. Select an installed model or review the recommended downloads and their storage and memory estimates. A download starts only after you confirm it. The wizard checks that the model answers locally and, for models that support app tools, verifies an actual TTSNative command.
+4. Open the chat and try a drafting request. Add the excerpt you want the model to see. To search the app or propose an edit, turn on app actions for that message. Review the exact proposal before approving an edit or another action that changes the app.
+5. In **Settings → Writing assistant**, switch models, manage downloads, save or clear chat history on this computer, or hide the launcher. Models that pass the writing check can draft and revise even if they do not pass the tool check. [Assistant operations and permissions](local-assistant-tools.md)
 
 Writing desk, Markdown review, and the assistant are available in the installed app and in a browser on the computer running TTSNative.
 

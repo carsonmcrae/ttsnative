@@ -1,51 +1,69 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Opt in to the writing assistant on the computer hosting TTSNative.
- * Scope: Connection instructions and a local-only preference.
- * Does NOT belong: Installing a model or sending manuscript text.
+ * Purpose: Manage the local assistant's opt-in and visibility.
+ * Scope: Launcher preference, inference and optional owner-local conversation storage.
+ * Does NOT belong: Installation, runtime transport or application tool execution.
  */
+import { Link } from 'react-router';
 import { describeError } from '@/api/client';
-import { Button } from '@/components/ui/Button';
+import { Button, buttonClasses } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Feedback';
 import { Switch } from '@/components/ui/Field';
 import { Section } from '@/components/ui/Layout';
 import { onThisComputer } from '@/features/lan/LanIndicator';
-import { useAssistantSettings, useUpdateAssistantSettings } from './queries';
+import { DEFAULT_ASSISTANT, useAssistantSettings, useUpdateAssistantSettings } from './queries';
 
 export function AssistantSection() {
   const settings = useAssistantSettings();
   const update = useUpdateAssistantSettings();
   const error = update.error ?? settings.error;
+  const preferences = { ...DEFAULT_ASSISTANT, ...settings.data };
 
   return (
     <Section
-      title="Local writing assistant"
-      description="Draft, revise or proofread with Ollama on this computer."
+      title="TTSNative Assistant"
+      description="Use a local model for writing and approved TTSNative actions."
     >
       <div className="space-y-4">
         {onThisComputer() ? (
-          <>
-            <fieldset disabled={update.isPending || !settings.data}>
-              <Switch
-                label="Enable writing assistant"
-                checked={settings.data?.enabled ?? false}
-                onCheckedChange={(enabled) => update.mutate(enabled)}
-              />
-            </fieldset>
-            <p className="text-sm text-muted">
-              Start Ollama with cloud features disabled and at least one local model installed. The
-              assistant uses only text you type or add as an excerpt.
-            </p>
-            <a
-              href="https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm text-accent-text underline"
+          <fieldset disabled={update.isPending || !settings.data} className="space-y-4">
+            <Switch
+              label="Show assistant button"
+              checked={preferences.showLauncher}
+              onCheckedChange={(showLauncher) => update.mutate({ showLauncher })}
+            />
+            {preferences.enabled ? (
+              <>
+                <Switch
+                  label="Allow local inference"
+                  checked={preferences.enabled}
+                  onCheckedChange={(enabled) => update.mutate({ enabled })}
+                />
+                <Switch
+                  label="Allow verified app actions"
+                  checked={preferences.allowAppActions}
+                  onCheckedChange={(allowAppActions) => update.mutate({ allowAppActions })}
+                />
+              </>
+            ) : (
+              <p className="text-sm text-muted">
+                Open the assistant in the bottom corner to finish setup and enable inference.
+              </p>
+            )}
+            <Switch
+              label="Save the current chat on this computer"
+              checked={preferences.rememberChat}
+              description="Saved chat is included in library backups. Turning this off clears the saved copy."
+              onCheckedChange={(rememberChat) => update.mutate({ rememberChat })}
+            />
+            <Link
+              to="/settings?assistant=setup#local-assistant"
+              className={buttonClasses('secondary')}
             >
-              Ollama local-only setup
-            </a>
-          </>
+              Set up or manage local models
+            </Link>
+          </fieldset>
         ) : (
           <p className="text-sm text-muted">
             Manage the assistant on the computer running TTSNative.

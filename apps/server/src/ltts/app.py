@@ -182,12 +182,12 @@ def _register_routes(app: FastAPI) -> None:
         discovery_router,
         storage_router,
         media_router,
+        manuscripts_router,
+        portable_router,
+        recovery_router,
     )
     for router in routers:
         app.include_router(router)
-    app.include_router(portable_router)
-    app.include_router(recovery_router)
     app.include_router(assistant_router)
-    app.include_router(manuscripts_router)
     app.include_router(setup_router)
     add_operations(app, _native, routers)

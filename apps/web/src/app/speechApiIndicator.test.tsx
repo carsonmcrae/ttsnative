@@ -9,6 +9,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+// Load the destination independently of the indicator's navigation under test.
+import '@/features/settings/SettingsPage';
 import { kokoro, mockApi, preferences, voice } from '@/test/render';
 import { App } from './App';
 

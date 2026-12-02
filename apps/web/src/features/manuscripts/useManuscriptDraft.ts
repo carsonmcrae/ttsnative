@@ -6,11 +6,25 @@
  * Does NOT belong: Form layout, chapter ordering controls, or network transport.
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import {
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react';
 import { useNavigate } from 'react-router';
 import { api, apiBlob, ApiError } from '@/api/client';
 import { keys } from '@/api/queries';
 import type { DocumentDetail } from '@/api/types';
+import {
+  clearRecovery,
+  keepRecovery,
+  newestRecovery,
+  type RecoveredDraft,
+  recoveryKey,
+} from './draftRecovery';
 import {
   downloadManuscript,
   draftAsText,
@@ -18,24 +32,67 @@ import {
   hasChanges,
   manuscriptKey,
   manuscriptKeys,
+  manuscriptRevisions,
+  validManuscript,
   type Manuscript,
-  type ManuscriptFormat,
+  type ManuscriptExport,
   type ManuscriptWrite,
 } from './manuscriptData';
 
+const AUTOSAVE_DELAY_MS = 3000;
+
 export function useManuscriptDraft(initial: Manuscript) {
-  const [saved, setSaved] = useState(() => draftOf(initial));
-  const [draft, setDraft] = useState(saved);
+  const [saved, setSaved] = useState(initial);
+  const [draft, updateDraft] = useState(() => draftOf(initial));
+  const latestDraft = useRef(draft);
+  const [buffer] = useState(() => recoveryKey(initial.id));
+  const [recovery, setRecovery] = useState(() => newestRecovery(initial.id));
+  const [recoveryActive, setRecoveryActive] = useState(false);
+  const [bufferFailed, setBufferFailed] = useState(false);
+  const [autosave, setAutosave] = useState(true);
+  const consumedBuffer = useRef<string | undefined>(undefined);
   const client = useQueryClient();
   const navigate = useNavigate();
   const path = '/api/manuscripts/' + initial.id;
+  const dirty = hasChanges(draftOf(saved), draft);
 
-  const accept = (item: Manuscript) => {
-    const updated = draftOf(item);
-    setDraft(updated);
-    setSaved(updated);
-    client.setQueryData(manuscriptKey(initial.id), item);
+  const applyDraft = useCallback(
+    (updated: ManuscriptWrite, baseline: ManuscriptWrite) => {
+      latestDraft.current = updated;
+      updateDraft(updated);
+      if (hasChanges(baseline, updated)) {
+        setBufferFailed(!keepRecovery(buffer, updated));
+      } else {
+        clearRecovery(buffer);
+        setBufferFailed(false);
+      }
+    },
+    [buffer],
+  );
+
+  const setDraft = useCallback(
+    (change: SetStateAction<ManuscriptWrite>) => {
+      const updated = typeof change === 'function' ? change(latestDraft.current) : change;
+      applyDraft(updated, draftOf(saved));
+    },
+    [applyDraft, saved],
+  );
+
+  const accept = (item: Manuscript, sent?: ManuscriptWrite) => {
+    const baseline = draftOf(item);
+    const latest = latestDraft.current;
+    const updated =
+      sent && hasChanges(sent, latest) ? { ...latest, revision: item.revision } : baseline;
+    applyDraft(updated, baseline);
+    setSaved(item);
+    if (consumedBuffer.current) clearRecovery(consumedBuffer.current);
+    consumedBuffer.current = undefined;
+    setRecoveryActive(false);
+    client.setQueryData<Manuscript>(manuscriptKey(initial.id), (previous) =>
+      previous && previous.revision > item.revision ? previous : item,
+    );
     void client.invalidateQueries({ queryKey: manuscriptKeys, exact: true });
+    void client.invalidateQueries({ queryKey: manuscriptRevisions(initial.id) });
   };
   const save = useMutation({
     mutationFn: (version: ManuscriptWrite) =>
@@ -47,14 +104,26 @@ export function useManuscriptDraft(initial: Manuscript) {
     onSuccess: (item) => {
       accept(item);
       save.reset();
+      restore.reset();
+    },
+  });
+  const restore = useMutation({
+    mutationFn: (revision: number) =>
+      api<Manuscript>(path + `/revisions/${revision}/restore`, {
+        method: 'POST',
+        json: { expectedRevision: saved.revision },
+      }),
+    onSuccess: (item) => {
+      accept(item);
+      save.reset();
     },
   });
   const copy = useMutation({
     mutationFn: (version: ManuscriptWrite) => navigator.clipboard.writeText(draftAsText(version)),
   });
   const exporting = useMutation({
-    mutationFn: (format: ManuscriptFormat) => apiBlob(path + '/export', { query: { format } }),
-    onSuccess: (blob, format) => downloadManuscript(blob, saved.title, format),
+    mutationFn: (options: ManuscriptExport) => apiBlob(path + '/export', { query: options }),
+    onSuccess: (blob, { format }) => downloadManuscript(blob, saved.title, format),
   });
   const read = useMutation({
     mutationFn: () => api<DocumentDetail>(path + '/read', { method: 'POST' }),
@@ -63,17 +132,65 @@ export function useManuscriptDraft(initial: Manuscript) {
       void navigate('/read/' + document.id);
     },
   });
+  const refreshed = initial.revision > saved.revision;
+  const conflict =
+    (refreshed && dirty) ||
+    draft.revision !== saved.revision ||
+    (save.error instanceof ApiError && save.error.code === 'manuscript_changed') ||
+    (restore.error instanceof ApiError && restore.error.code === 'manuscript_changed');
+  const editsPaused =
+    restore.isPending || reload.isPending || exporting.isPending || read.isPending;
+  const busy = save.isPending || editsPaused;
+  const send = save.mutate;
+  const saveError = save.error;
+  const adoptFresh = useEffectEvent(() => {
+    accept(initial);
+    save.reset();
+    restore.reset();
+  });
+
+  useEffect(() => {
+    if (refreshed && !dirty && !busy) adoptFresh();
+  }, [refreshed, initial, dirty, busy]);
+
+  useEffect(() => {
+    if (!autosave || !dirty || conflict || busy || saveError || !validManuscript(draft)) return;
+    const timeout = globalThis.setTimeout(() => send(draft), AUTOSAVE_DELAY_MS);
+    return () => globalThis.clearTimeout(timeout);
+  }, [autosave, draft, busy, conflict, dirty, saveError, send]);
+
+  function recover(copy: RecoveredDraft) {
+    consumedBuffer.current = copy.key;
+    setRecoveryActive(true);
+    setDraft(copy.draft);
+    setRecovery(null);
+  }
+
+  function discardRecovery(key: string) {
+    clearRecovery(key);
+    setRecovery(null);
+  }
 
   return {
     draft,
+    saved,
     setDraft,
-    dirty: hasChanges(saved, draft),
-    conflict: save.error instanceof ApiError && save.error.code === 'manuscript_changed',
-    busy: save.isPending || reload.isPending || exporting.isPending || read.isPending,
+    dirty,
+    conflict,
+    busy,
+    editsPaused,
     save,
     reload,
     copy,
     exporting,
     read,
+    restore,
+    autosave,
+    setAutosave,
+    recovery,
+    recoveryActive,
+    bufferFailed,
+    recover,
+    discardRecovery,
   };
 }

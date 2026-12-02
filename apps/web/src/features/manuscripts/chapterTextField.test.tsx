@@ -9,7 +9,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { expect, it, vi } from 'vitest';
-import { ChapterTextField } from './ChapterTextField';
+import { ChapterMarkdownField as ChapterTextField } from './ChapterTextField';
 import { CHAPTER_TEXT_LIMIT } from './manuscriptData';
 
 function openChapter(initial: string) {

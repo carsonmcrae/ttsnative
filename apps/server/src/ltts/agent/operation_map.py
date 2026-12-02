@@ -38,6 +38,10 @@ OPERATIONS = (
     Operation("documents_paste", "POST", "/api/documents/text"),
     Operation("documents_ocr_preview", "POST", "/api/documents/ocr-preview", "change", "upload"),
     Operation("documents_ocr_commit", "POST", "/api/documents/ocr-preview/commit"),
+    Operation("documents_markdown_preview", "POST", "/api/documents/markdown-preview", "change", "upload"),
+    Operation("documents_markdown_refresh", "POST", "/api/documents/markdown-preview/refresh", "read"),
+    Operation("documents_markdown_commit", "POST", "/api/documents/markdown-preview/commit", "confirm"),
+    Operation("documents_markdown_open_source", "POST", "/api/documents/{document_id}/markdown-preview", "change"),
     Operation("documents_edit_section", "PATCH", "/api/documents/{document_id}/sections/{section_index}"),
     Operation("documents_editor", "GET", "/api/documents/{document_id}/editor", "read"),
     Operation("documents_edit_paragraph", "POST", "/api/documents/{document_id}/edits"),
@@ -49,6 +53,17 @@ OPERATIONS = (
     Operation("comments_delete", "DELETE", "/api/documents/{document_id}/comments/{comment_id}", "confirm"),
     Operation("documents_delete", "DELETE", "/api/documents/{document_id}", "confirm"),
     Operation("documents_progress", "PUT", "/api/documents/{document_id}/progress"),
+    Operation("manuscripts_list", "GET", "/api/manuscripts", "read"),
+    Operation("manuscripts_get", "GET", "/api/manuscripts/{manuscript_id}", "read"),
+    Operation("manuscripts_create", "POST", "/api/manuscripts"),
+    Operation("manuscripts_update", "PUT", "/api/manuscripts/{manuscript_id}", "confirm"),
+    Operation("manuscripts_open_reading_copy", "POST", "/api/manuscripts/{manuscript_id}/read", "confirm"),
+    Operation("manuscripts_export", "GET", "/api/manuscripts/{manuscript_id}/export", "confirm", "download"),
+    Operation("manuscripts_revisions", "GET", "/api/manuscripts/{manuscript_id}/revisions", "read"),
+    Operation("manuscripts_revision", "GET", "/api/manuscripts/{manuscript_id}/revisions/{revision}", "read"),
+    Operation(
+        "manuscripts_restore", "POST", "/api/manuscripts/{manuscript_id}/revisions/{revision}/restore", "confirm"
+    ),
     Operation("documents_details", "GET", "/api/documents/{document_id}/details", "read"),
     Operation("documents_update_details", "PUT", "/api/documents/{document_id}/details"),
     Operation("documents_cover", "GET", DOCUMENT_COVER_PATH, "read", "download"),
@@ -229,6 +244,10 @@ OPERATIONS = (
     Operation("storage_set_cache_limit", "PUT", "/api/system/storage/cache-limit", "confirm"),
     Operation("storage_cleanup_item", "POST", "/api/system/storage/cleanup", "confirm"),
     Operation("system_clear_cache", "POST", "/api/system/cache/clear", "confirm"),
+    Operation("recovery_checkpoints", "GET", "/api/recovery", "read"),
+    Operation("recovery_verify_checkpoint", "POST", "/api/recovery/{checkpoint_id}/verify", "read"),
+    Operation("recovery_archives", "GET", "/api/recovery/archives", "read"),
+    Operation("recovery_verify_archive", "POST", "/api/recovery/archives/{archive_id}/verify", "read"),
 )
 
 

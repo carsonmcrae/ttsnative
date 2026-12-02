@@ -96,13 +96,20 @@ function OptionalVoicesNotice() {
 
 export default function VoiceLibraryPage() {
   const [params] = useSearchParams();
-  const focused = params.get('voice');
+  const language = params.get('language') ?? DEFAULT_VOICE_FILTERS.language;
+  return <VoiceLibraryContent key={language} language={language} focused={params.get('voice')} />;
+}
+
+function VoiceLibraryContent({
+  language,
+  focused,
+}: Readonly<{ language: string; focused: string | null }>) {
   const voices = useVoices();
   const preferences = usePreferences();
   const reading = useReadingVoice();
   const preview = useVoicePreview();
   const toast = useToast();
-  const [filters, setFilters] = useState(DEFAULT_VOICE_FILTERS);
+  const [filters, setFilters] = useState({ ...DEFAULT_VOICE_FILTERS, language });
   const [favorites, setFavorites] = useState(readVoiceFavorites);
   const [sort, setSort] = useState<VoiceSort>('catalog');
   const [passage, setPassage] = useState('');

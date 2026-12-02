@@ -41,8 +41,12 @@ def _runs(paragraph: Paragraph, block: ExportBlock) -> list[tuple[int, int, Run]
 
 
 def _paragraph(document: Document, block: ExportBlock, *, page_break: bool) -> None:
-    listing = {"bullet": "List Bullet", "number": "List Number"}.get(block.fmt.listing) if block.fmt else None
-    paragraph = document.add_heading(level=1) if block.kind == "heading" else document.add_paragraph(style=listing)
+    listing = _STYLES.get(block.fmt.listing) if block.fmt else None
+    paragraph = (
+        document.add_heading(level=block.heading_level)
+        if block.kind == "heading"
+        else document.add_paragraph(style=listing)
+    )
     if page_break:
         paragraph.paragraph_format.page_break_before = True
     placed = _runs(paragraph, block)
@@ -63,14 +67,27 @@ def _fill_table_row(document: Document, row: _Row, cells: list[str], block: Expo
         )
 
 
-def word_document(chapters: list[Chapter]) -> bytes:
+_STYLES = {
+    "bullet": "List Bullet",
+    "bullet-2": "List Bullet 2",
+    "bullet-3": "List Bullet 3",
+    "number": "List Number",
+    "number-2": "List Number 2",
+    "number-3": "List Number 3",
+}
+
+
+def word_document(
+    chapters: list[Chapter], *, title: str = "", author: str = "", chapter_breaks: bool = True, cover_page: bool = False
+) -> bytes:
     document = docx.Document()
-    document.core_properties.author = ""
+    document.core_properties.title = title
+    document.core_properties.author = author
     document.core_properties.comments = ""
     for index, chapter in enumerate(chapters):
         table = None
         previous = None
-        for block in chapter.rendered():
+        for position, block in enumerate(chapter.rendered()):
             cells = block.cells()
             if cells and block.fmt:
                 if table is None or previous != block.fmt.table or len(table.columns) != len(cells):
@@ -79,7 +96,11 @@ def word_document(chapters: list[Chapter]) -> bytes:
                 previous = block.fmt.table
             else:
                 table = None
-                _paragraph(document, block, page_break=bool(index and block.text == chapter.title))
+                _paragraph(
+                    document,
+                    block,
+                    page_break=position == 0 and ((chapter_breaks and index > 0) or (cover_page and index == 1)),
+                )
     buf = io.BytesIO()
     document.save(buf)
     return buf.getvalue()

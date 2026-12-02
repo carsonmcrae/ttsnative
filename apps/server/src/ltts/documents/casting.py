@@ -159,7 +159,7 @@ class CastingStore:
         section: int | None = None,
         target_index: int | None = None,
     ) -> CastReviewPage:
-        document = self._documents.get(document_id)
+        document = self._documents.get(document_id, opened=False)
         chapters = {chapter.index: chapter.title for chapter in document.sections}
         segments = {segment.index: segment for segment in self._documents.segments_detail(document_id)}
         choices = self._styling.speaker_choices(document_id)

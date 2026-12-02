@@ -1,23 +1,39 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: The host-only local writing assistant's API queries.
- * Scope: Opt-in settings, installed local models and chat turns.
- * Does NOT belong: Direct access to Ollama from a browser.
+ * Purpose: Browser access to the host's optional assistant.
+ * Scope: Setup queries, user preferences, typed chat results and local NDJSON transport.
+ * Does NOT belong: Direct transport to any inference runtime.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '@/api/client';
+import { api, ApiError, apiResponse } from '@/api/client';
 import type { components } from '@/api/schema.gen';
+import type { JobOut } from '@/api/types';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 
-type AssistantConfig = components['schemas']['LocalAssistantConfig'];
+export type AssistantConfig = components['schemas']['LocalAssistantConfig'];
 export type AssistantMessage = components['schemas']['LocalAssistantMessage'];
-type AssistantChat = components['schemas']['LocalAssistantChat'];
-type AssistantModels = components['schemas']['LocalAssistantModels'];
-type AssistantReply = components['schemas']['LocalAssistantReply'];
+export type AssistantSetupStatus = components['schemas']['AssistantSetupStatus'];
+export type AssistantModelCheck = components['schemas']['LocalAssistantCheck'];
+type ReplySchema = components['schemas']['AssistantToolReply'];
+export type AssistantReply = Required<ReplySchema>;
+export type AssistantTurn = components['schemas']['LocalAssistantTurn'];
+export type AssistantSaved = components['schemas']['SavedAssistantChat'];
+export type AssistantDecision = components['schemas']['AssistantDecision'];
 
 const BASE = '/api/local-assistant';
-const settingsKey = ['local-assistant', 'settings'] as const;
+const LOCAL = ['local-assistant'] as const;
+const settingsKey = [...LOCAL, 'settings'] as const;
+const setupKey = [...LOCAL, 'setup'] as const;
+const conversationKey = [...LOCAL, 'conversation'] as const;
+
+export const DEFAULT_ASSISTANT: AssistantConfig = {
+  enabled: false,
+  showLauncher: true,
+  rememberChat: false,
+  allowAppActions: false,
+  selectedModel: null,
+};
 
 export function useAssistantSettings() {
   return useQuery({
@@ -32,24 +48,122 @@ export function useAssistantSettings() {
 export function useUpdateAssistantSettings() {
   const query = useQueryClient();
   return useMutation({
-    mutationFn: (enabled: boolean) =>
-      api<AssistantConfig>(BASE + '/settings', { method: 'PUT', json: { enabled } }),
+    mutationFn: (patch: Partial<AssistantConfig>) =>
+      api<AssistantConfig>(BASE + '/settings', {
+        method: 'PUT',
+        json: {
+          ...DEFAULT_ASSISTANT,
+          ...query.getQueryData<AssistantConfig>(settingsKey),
+          ...patch,
+        },
+      }),
     onSuccess: (config) => query.setQueryData(settingsKey, config),
   });
 }
 
-export function useAssistantModels(active: boolean) {
+export function useAssistantSetup(active: boolean, polling: boolean) {
   return useQuery({
-    queryKey: ['local-assistant', 'models'],
-    queryFn: () => api<AssistantModels>(BASE + '/models'),
+    queryKey: setupKey,
+    queryFn: () => api<AssistantSetupStatus>(BASE + '/setup'),
+    enabled: active && onThisComputer(),
+    retry: false,
+    refetchInterval: polling ? 3500 : false,
+  });
+}
+
+export function useModelSetup() {
+  const query = useQueryClient();
+  const refresh = () => void query.invalidateQueries({ queryKey: setupKey });
+  return {
+    privacy: useMutation({
+      mutationFn: () =>
+        api<void>(BASE + '/setup/privacy', { method: 'POST', json: { confirm: true } }),
+      onSuccess: refresh,
+    }),
+    download: useMutation({
+      mutationFn: (model: string) =>
+        api<JobOut>(BASE + '/setup/download', { method: 'POST', json: { model, confirm: true } }),
+      onSuccess: refresh,
+    }),
+    verify: useMutation({
+      mutationFn: (model: string) =>
+        api<AssistantModelCheck>(BASE + '/setup/verify', {
+          method: 'POST',
+          json: { model, confirm: true },
+        }),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: (model: string) =>
+        api<void>(BASE + '/setup/model', { method: 'DELETE', json: { model, confirm: true } }),
+      onSuccess: refresh,
+    }),
+  };
+}
+
+export function useAssistantConversation(active: boolean) {
+  return useQuery({
+    queryKey: conversationKey,
+    queryFn: () => api<AssistantSaved>(BASE + '/conversation'),
     enabled: active,
     retry: false,
   });
 }
 
-export function useAskAssistant() {
+export function useSaveAssistantConversation() {
+  const query = useQueryClient();
   return useMutation({
-    mutationFn: (request: AssistantChat) =>
-      api<AssistantReply>(BASE + '/chat', { method: 'POST', json: request }),
+    scope: { id: 'assistant-conversation-save' },
+    mutationFn: (draft: AssistantSaved) =>
+      api<AssistantSaved>(BASE + '/conversation', { method: 'PUT', json: draft }),
+    onSuccess: (value) => query.setQueryData(conversationKey, value),
   });
+}
+
+function normalizeReply(reply: ReplySchema): AssistantReply {
+  return { actions: [], proposals: [], results: [], ...reply };
+}
+
+export async function decideAssistantTool(decision: AssistantDecision): Promise<AssistantReply> {
+  return normalizeReply(await api(BASE + '/tools/decision', { method: 'POST', json: decision }));
+}
+
+type ChatEvent =
+  | { type: 'token'; text: string }
+  | { type: 'working' }
+  | { type: 'result'; reply: ReplySchema }
+  | { type: 'error'; code: string; message: string };
+
+export async function streamAssistant(
+  body: AssistantTurn,
+  signal: AbortSignal,
+  update: (event: Extract<ChatEvent, { type: 'token' | 'working' }>) => void,
+): Promise<AssistantReply> {
+  const response = await apiResponse(BASE + '/chat/stream', { method: 'POST', json: body, signal });
+  if (!response.body) throw new Error('The local assistant did not return a response.');
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let pending = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      pending += value;
+      if (pending.length > 512_000)
+        throw new Error('The local assistant sent too much information.');
+      const boundary = pending.lastIndexOf('\n');
+      if (boundary === -1) continue;
+      const lines = pending.slice(0, boundary).split('\n');
+      pending = pending.slice(boundary + 1);
+      for (const line of lines) {
+        const event = JSON.parse(line) as ChatEvent;
+        if (event.type === 'result') return normalizeReply(event.reply);
+        if (event.type === 'error') throw new ApiError(400, event);
+        update(event);
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+  throw new Error('The local assistant stopped before it could reply.');
 }

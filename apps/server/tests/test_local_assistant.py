@@ -16,21 +16,25 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ltts import local_assistant as assistant
+from ltts import ollama_provider as ollama
 from ltts.container import Services
+
+
+@pytest.fixture(autouse=True)
+def local_listener(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ollama.psutil, "net_connections", lambda **_: [])
 
 
 def _mock(monkeypatch: pytest.MonkeyPatch, response: Callable[[httpx.Request], httpx.Response]) -> None:
     monkeypatch.setattr(
         assistant,
         "_connect",
-        lambda: httpx.Client(
-            base_url=assistant.OLLAMA_ORIGIN, trust_env=False, transport=httpx.MockTransport(response)
-        ),
+        lambda: httpx.Client(base_url=ollama.OLLAMA_ORIGIN, trust_env=False, transport=httpx.MockTransport(response)),
     )
 
 
 def _enable(client: TestClient) -> None:
-    assert client.put("/api/local-assistant/settings", json={"enabled": True}).json() == {"enabled": True}
+    assert client.put("/api/local-assistant/settings", json={"enabled": True}).json()["enabled"] is True
 
 
 def _status() -> httpx.Response:
@@ -56,12 +60,12 @@ def _chat(client: TestClient, **changes: object) -> httpx.Response:
 def test_settings_opt_in_and_block_remote(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     _mock(monkeypatch, lambda _: pytest.fail("Ollama was contacted while disabled"))
     settings = "/api/local-assistant/settings"
-    assert client.get(settings).json() == {"enabled": False}
+    assert client.get(settings).json()["enabled"] is False
     assert client.get("/api/local-assistant/models").status_code == 403
     assert _chat(client).status_code == 403
     _enable(client)
-    assert client.get(settings).json() == {"enabled": True}
-    assert client.put(settings, json={"enabled": False}).json() == {"enabled": False}
+    assert client.get(settings).json()["enabled"] is True
+    assert client.put(settings, json={"enabled": False}).json()["enabled"] is False
     assert client.put(settings, json={"enabled": True, "origin": "elsewhere"}).status_code == 422
     monkeypatch.setattr(assistant, "local_peer", lambda *_: False)
     assert client.get(settings).json()["error"]["code"] == "not_allowed_remotely"
@@ -222,7 +226,7 @@ def test_rejects_invalid_provider_results(
 
 
 def test_bounds_provider_bytes_and_reply_text(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(assistant, "_MAX_RESPONSE", 32_768)
+    monkeypatch.setattr(ollama, "_MAX_RESPONSE", 32_768)
     content = "Moonrise. " * 901
     replies = iter(("x" * 32_769, content))
 

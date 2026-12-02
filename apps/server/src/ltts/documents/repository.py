@@ -170,8 +170,8 @@ class DocumentRepository:
         """One document's library summary, without counting as opening it."""
         return self._one(document_id, opened=False)[1]
 
-    def get(self, document_id: str) -> DocumentDetail:
-        row, summary = self._one(document_id, opened=True)
+    def get(self, document_id: str, *, opened: bool = True) -> DocumentDetail:
+        row, summary = self._one(document_id, opened=opened)
         return DocumentDetail(
             **summary.model_dump(),
             sections=[SectionOut(**s) for s in json.loads(row["sections_json"])],
