@@ -182,6 +182,9 @@ def extend(api):
         "POST",
         {"expectedVersion": 0, "sectionIndex": 0, "paragraphIndex": 0, "text": EDIT},
     )
+    # Download once before capturing the baseline because the app records every download in Exports.
+    original = api(prefix + "/document-export?format=source", binary=True)
+    require(original == b"A heron waited by the path.", "Changed source after editing")
     api(
         prefix + "/comments",
         "POST",
@@ -265,10 +268,6 @@ def exercise(api, fixture, restored=False):
         require(
             comment["body"] == NOTE and not comment["detached"],
             "Comment no longer anchored",
-        )
-        require(
-            api(prefix + "/document-export?format=source", binary=True) == b"A heron waited by the path.",
-            "Changed source",
         )
         assigned = api(prefix + "/media")
         require(

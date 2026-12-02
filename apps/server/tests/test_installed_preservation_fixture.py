@@ -49,6 +49,8 @@ def test_captured_library_is_usable_after_complete_restore(
     archive = api("/recovery/archives", "POST", {"scope": "complete"})["id"]
     api("/recovery/archives/" + archive + "/verify", "POST")
     restored = Path(api("/recovery/archives/" + archive + "/restore-copy", "POST")["directory"])
+    assert fixture.exercise(api, ids) == functional
+    assert api("/exports/document-history") == history
     after = inventory.inventory(settings.data_dir, before, modern=True)
     copy = inventory.inventory(restored, before, modern=True)
     inventory.compare(before, after, copy)
@@ -68,4 +70,4 @@ def test_captured_library_is_usable_after_complete_restore(
         restored_api = _api(reopened)
         assert restored_api("/exports/document-history") == history
         assert fixture.exercise(restored_api, ids, restored=True) == functional
-        assert restored_api("/exports/document-history")[1:] == history
+        assert restored_api("/exports/document-history") == history
