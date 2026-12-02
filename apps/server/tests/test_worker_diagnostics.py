@@ -78,6 +78,11 @@ def test_worker_drops_non_numeric_or_unbounded_os_errors(serializer: Any, value:
     assert serializer(problem) == {"error": "RuntimeError", "frames": []}
 
 
+def test_worker_reports_accelerator_memory_without_private_input(serializer: Any) -> None:
+    exhausted = type("OutOfMemoryError", (RuntimeError,), {"__module__": "torch"})(PRIVATE)
+    assert serializer(exhausted, cuda=True) == {"error": "RuntimeError", "frames": [], "acceleratorMemory": True}
+
+
 @pytest.mark.parametrize(
     ("cuda", "module", "name", "code", "expected"),
     [

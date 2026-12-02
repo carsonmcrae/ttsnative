@@ -94,7 +94,7 @@ export function fillPageDiscovery(html, base, { page, title, description, kind }
   const pageTypes = { article: 'TechArticle', collection: 'CollectionPage', blog: 'BlogPosting' };
   const type = kind ? pageTypes[kind] : 'WebPage';
   const authored = type === 'TechArticle' || type === 'BlogPosting';
-  const published = html.match(/<meta property="article:published_time" content="([^"]+)"/)?.[1];
+  const published = /<meta property="article:published_time" content="([^"]+)"/.exec(html)?.[1];
   const data = jsonLd([
     {
       '@type': type,

@@ -69,6 +69,37 @@
     };
   }
 
+  function speechChunks(parts) {
+    // Some speech engines cut off long utterances. Queue one short chunk at a time.
+    return parts.flatMap((part, index) =>
+      (part.match(/.{1,180}(?:\s|$)|.{1,180}/gsu) ?? []).map((value) => ({ value, index })),
+    );
+  }
+
+  function speakChunks(synth, chunks, session, voice, { isCurrent, start, finish }) {
+    function next(position) {
+      if (!isCurrent()) return;
+      const chunk = chunks[position];
+      if (!chunk) {
+        finish('Done.');
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(chunk.value);
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+      utterance.rate = session.speed;
+      utterance.onstart = () => {
+        if (isCurrent()) start(chunk.index);
+      };
+      utterance.onend = () => next(position + 1);
+      utterance.onerror = () => {
+        if (isCurrent()) finish('The browser couldn’t speak this text.');
+      };
+      synth.speak(utterance);
+    }
+    next(0);
+  }
+
   function setupSpeech() {
     const form = $('speech');
     if (!form) return;
@@ -160,9 +191,9 @@
       try {
         // Four bytes per UTF-8 character is a safe upper bound before decoding.
         const limit = text.maxLength;
-        if (selected.size > limit * 4) throw new RangeError();
+        if (selected.size > limit * 4) throw new RangeError('Text file exceeds the byte limit.');
         const content = await selected.text();
-        if (content.length > limit) throw new RangeError();
+        if (content.length > limit) throw new RangeError('Text file exceeds the character limit.');
         if (!content.trim()) {
           status.textContent = 'This text file is empty.';
           return;
@@ -204,43 +235,21 @@
       }
       starts.push(now);
       const parts = sentences(words, voice.lang);
-      // Some speech engines cut off long utterances. Queue one short chunk at a time.
-      const chunks = parts.flatMap((part, index) =>
-        (part.match(/.{1,180}(?:\s|$)|.{1,180}/gsu) ?? []).map((value) => ({
-          value,
-          index,
-        })),
-      );
       const session = { paused: false, speed: Number(rate.value) };
       reading = session;
       play.disabled = true;
       stop.disabled = false;
       status.textContent = 'Starting…';
-      const next = (position) => {
-        if (reading !== session) return;
-        const chunk = chunks[position];
-        if (!chunk) {
-          finish('Done.');
-          return;
-        }
-        const utterance = new SpeechSynthesisUtterance(chunk.value);
-        utterance.voice = voice;
-        utterance.lang = voice.lang;
-        utterance.rate = session.speed;
-        utterance.onstart = () => {
-          if (reading !== session) return;
-          pause.disabled = false;
-          readAlong.highlight(chunk.index);
-          if (!session.paused) status.textContent = 'Speaking…';
-        };
-        utterance.onend = () => next(position + 1);
-        utterance.onerror = () => {
-          if (reading === session) finish('The browser couldn’t speak this text.');
-        };
-        synth.speak(utterance);
-      };
       readAlong.show(parts);
-      next(0);
+      speakChunks(synth, speechChunks(parts), session, voice, {
+        isCurrent: () => reading === session,
+        start(index) {
+          pause.disabled = false;
+          readAlong.highlight(index);
+          if (!session.paused) status.textContent = 'Speaking…';
+        },
+        finish,
+      });
     });
   }
 

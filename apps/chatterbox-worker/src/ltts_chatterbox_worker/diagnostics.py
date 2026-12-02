@@ -13,6 +13,7 @@ import builtins
 import re
 import traceback
 from collections import deque
+from types import TracebackType
 from typing import Any
 
 _MODULE = re.compile(
@@ -25,17 +26,21 @@ _MAX_FRAMES = 8
 _CUDA_INCOMPATIBLE = frozenset({35, 36, 98, 209, 222, 803, 804})
 
 
-def failure_details(exc: Exception, *, cuda: bool = False) -> dict[str, Any]:
-    """Return only diagnostic fields safe to persist, even when a library echoes private input."""
-    error = next(base.__name__ for base in type(exc).__mro__ if getattr(builtins, base.__name__, None) is base)
-    frames: deque[dict[str, Any]] = deque(maxlen=_MAX_FRAMES)
-    for frame, line in traceback.walk_tb(exc.__traceback__):
+def _frame_locations(trace: TracebackType | None) -> list[dict[str, str | int]]:
+    frames: deque[dict[str, str | int]] = deque(maxlen=_MAX_FRAMES)
+    for frame, line in traceback.walk_tb(trace):
         module = frame.f_globals.get("__name__")
         if module == "__main__":
             module = getattr(frame.f_globals.get("__spec__"), "name", None)
         if isinstance(module, str) and len(module) <= 160 and _MODULE.fullmatch(module):
             frames.append({"module": module, "line": line})
-    details: dict[str, Any] = {"error": error, "frames": list(frames)}
+    return list(frames)
+
+
+def failure_details(exc: Exception, *, cuda: bool = False) -> dict[str, Any]:
+    """Return only diagnostic fields safe to persist, even when a library echoes private input."""
+    error = next(base.__name__ for base in type(exc).__mro__ if getattr(builtins, base.__name__, None) is base)
+    details: dict[str, Any] = {"error": error, "frames": _frame_locations(exc.__traceback__)}
     if type(exc).__name__ == "OutOfMemoryError" and type(exc).__module__ == "torch":
         details["acceleratorMemory"] = True
     if cuda and type(exc).__name__ == "AcceleratorError" and type(exc).__module__ == "torch":

@@ -18,6 +18,9 @@ import { appPublicKey, checkSignature } from './verify-update-signature.mjs';
 
 const sha256 = /^[a-f0-9]{64}$/;
 const safeVersion = /^\d+\.\d+\.\d+$/;
+// Ubuntu runners install the official .deb; the Windows CLI uses its standard protected install.
+export const RELEASE_GITHUB_CLI =
+  process.platform === 'win32' ? 'C:\\Program Files\\GitHub CLI\\gh.exe' : '/usr/bin/gh';
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
 function record(value) {
@@ -240,7 +243,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     const repo = process.env.GITHUB_REPOSITORY ?? 'carsonmcrae/ttsnative';
     const run = JSON.parse(
       execFileSync(
-        'gh',
+        RELEASE_GITHUB_CLI,
         [
           'api',
           `repos/${repo}/actions/runs/${certification.runId}/attempts/${certification.runAttempt}`,

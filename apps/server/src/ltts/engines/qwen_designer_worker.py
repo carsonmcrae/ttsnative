@@ -134,7 +134,8 @@ def serve(models: Path, requests: TextIO, replies: TextIO) -> None:
             return
         try:
             reply = {"id": request["id"], "ok": True, **operations[operation](request)}
-        except Exception as exc:  # noqa: BLE001 — never forward messages, request values, paths or traces
+        except Exception as exc:  # noqa: BLE001
+            # Keep third-party exception messages, private request values and paths out of the protocol.
             error = next(base.__name__ for base in type(exc).__mro__ if getattr(builtins, base.__name__, None) is base)
             reply = {"id": request["id"], "ok": False, "error": error}
             if type(exc).__module__ == "torch" and type(exc).__name__ == "OutOfMemoryError":

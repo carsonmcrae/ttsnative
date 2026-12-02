@@ -371,7 +371,7 @@ def test_nvidia_gpus_are_listed_from_nvidia_smi(fresh_gpu_cache: None, monkeypat
         assert argv[0] == "/usr/bin/nvidia-smi" and kwargs["timeout"] == 5 and kwargs["check"]
         assert "--query-gpu=name,memory.total,memory.free,driver_version,compute_cap" in argv
         return SimpleNamespace(
-            stdout="NVIDIA GeForce RTX 4090, 24564, 22000, 621.40, 8.9\nOdd Board, [N/A], [N/A], [N/A], [N/A]\n"
+            stdout="NVIDIA GeForce RTX 4090, 24564, 22000, 621.40, 8.9\nOdd Board, [N/A], [N/A], ٦٢١.٤٠, ٨.٩\n"
         )
 
     fake_smi(monkeypatch, run)

@@ -136,7 +136,8 @@ function uiPath(file) {
 }
 
 const CONTROL =
-  /\b(?:aria-label|title|label|description|placeholder|href|to|path|disabled|hidden|onClick|onSubmit|onOpenChange)\s*[=:]|\b(?:navigate|setSearchParams)\s*\(/;
+  /\b(?:aria-label|title|label|description|placeholder|href|to|path|disabled|hidden|onClick|onSubmit|onOpenChange)\s*[=:]/;
+const NAVIGATION = /\b(?:navigate|setSearchParams)\s*\(/;
 const ELEMENT = /<(?:Button|IconButton|Dialog|Link|NavLink|Tab|a|button|input|select|summary)\b/;
 const VISIBLE_TEXT = />\s*[\p{L}\p{N}][^<>{}]*<|^[\p{Lu}\d][\p{L}\p{M}\d .,’'!?…–—()&:/-]*$/u;
 const STYLE = /(?:^|\s)(?:className|style)\s*=\s*(?:"[^"]*"|'[^']*'|\{[^{}]*\})/g;
@@ -150,7 +151,13 @@ function compact(text) {
 function controls(lines) {
   return lines
     .map((line) => compact(line.replace(STYLE, '')))
-    .filter((line) => CONTROL.test(line) || ELEMENT.test(line) || VISIBLE_TEXT.test(line))
+    .filter(
+      (line) =>
+        CONTROL.test(line) ||
+        NAVIGATION.test(line) ||
+        ELEMENT.test(line) ||
+        VISIBLE_TEXT.test(line),
+    )
     .join('\n');
 }
 
@@ -164,7 +171,7 @@ function assessUI({ file, status, patch = '' }) {
   for (const raw of patch.split('\n')) {
     if (!/^[+-](?![+-]{2})/.test(raw)) continue;
     const line = raw.slice(1).trim();
-    if (line && !/^(?:\/\/|\/\*|\*)/.test(line)) {
+    if (line && !line.startsWith('//') && !line.startsWith('/*') && !line.startsWith('*')) {
       (raw[0] === '+' ? after : before).push(line);
     }
   }
@@ -317,8 +324,8 @@ function reportReview(report) {
 
 /** @param {string[]} args */
 function main(args) {
-  const base = args.length ? (args[0] === '--base' ? args[1] : undefined) : 'origin/main';
-  if (!base || args.length > 2) {
+  const base = args.length === 0 ? 'origin/main' : args[1];
+  if (!base || args.length > 2 || (args.length > 0 && args[0] !== '--base')) {
     console.error('Usage: npm run help:review -- --base <branch-or-commit>');
     process.exitCode = 2;
     return;

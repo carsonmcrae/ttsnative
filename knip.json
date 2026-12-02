@@ -12,8 +12,7 @@
         "scripts/desktop/*.mjs",
         "scripts/**/*.test.mjs"
       ],
-      "ignoreDependencies": ["vite", "@tauri-apps/cli"],
-      "ignoreBinaries": ["pwsh"]
+      "ignoreDependencies": ["vite", "@tauri-apps/cli"]
     },
     "apps/web": {
       "ignore": ["src/api/schema.gen.ts"],

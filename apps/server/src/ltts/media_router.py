@@ -87,7 +87,7 @@ async def _upload(
     request: Request, services: ServicesDep, store: Store, kind: MediaKind, name: str, existing: str | None = None
 ) -> MediaOut:
     declared = request.headers.get("content-length", "")
-    if not re.fullmatch(r"[0-9]{1,19}", declared):
+    if not re.fullmatch(r"\d{1,19}", declared, re.ASCII):
         raise AppError("Choose a WAV file with a known size.", code="audio_length_required")
     size = int(declared)
     if size > MAX_RIFF_WAVE_BYTES:

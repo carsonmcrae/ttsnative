@@ -52,6 +52,7 @@ function RecordingButton({
   const reference = useClipPlayer();
   const url = `/api/voice-profiles/${profileId}/reference`;
   const playing = reference.playing === url;
+  const playLabel = designed ? 'Play audition sample' : 'Play recording';
   return (
     <Button
       size="sm"
@@ -60,7 +61,7 @@ function RecordingButton({
       }
       onClick={() => reference.toggle(url)}
     >
-      {playing ? 'Stop' : designed ? 'Play audition sample' : 'Play recording'}
+      {playing ? 'Stop' : playLabel}
     </Button>
   );
 }

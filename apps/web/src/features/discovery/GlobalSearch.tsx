@@ -142,18 +142,14 @@ function SearchResultGroups({
       label="Search results"
       className="mt-3 min-h-0 flex-1 scrollbar-thin overflow-y-auto pr-1"
     >
-      {groups.map(({ name, entries }, groupIndex) => {
+      {groups.map(({ name, entries }) => {
         const Icon = GROUP_ICONS[name];
-        const labelId = RESULTS + '-group-' + groupIndex;
         return (
-          <div key={name} role="group" aria-labelledby={labelId} className="mb-3 last:mb-0">
-            <div
-              id={labelId}
-              className="mb-1 flex items-center gap-2 px-1 text-xs font-semibold text-muted"
-            >
+          <fieldset key={name} className="mb-3 min-w-0 last:mb-0">
+            <legend className="mb-1 flex items-center gap-2 px-1 text-xs font-semibold text-muted">
               <Icon size={14} aria-hidden="true" />
               {name}
-            </div>
+            </legend>
             <div className="divide-y divide-line overflow-hidden rounded-[var(--radius-md)] border border-line bg-surface-2">
               {entries.map(({ item, index }) => (
                 <ListboxOption
@@ -180,7 +176,7 @@ function SearchResultGroups({
                 </ListboxOption>
               ))}
             </div>
-          </div>
+          </fieldset>
         );
       })}
     </Listbox>

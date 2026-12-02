@@ -18,6 +18,7 @@ const msixContentFields = [
   'manifestSha256',
   'contentTypesSha256',
 ];
+const WINDOWS_POWERSHELL = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
 
 /** @param {Record<string,unknown>} original @param {Record<string,unknown>} other */
 export function matchingMsixContents(original, other) {
@@ -32,9 +33,22 @@ export function matchingMsixContents(original, other) {
 const inspectPackage = String.raw`
 $ErrorActionPreference = 'Stop'
 $WarningPreference = 'SilentlyContinue'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-function Hex($bytes) { [Convert]::ToHexString($bytes).ToLowerInvariant() }
-function Digest($stream) { Hex ([Security.Cryptography.SHA256]::HashData($stream)) }
+function Hex($bytes) { [BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant() }
+function Digest($value) { Hex ($blockHasher.ComputeHash($value)) }
+function DigestFile([string]$file) {
+  $stream = [IO.File]::OpenRead($file)
+  try { return Digest $stream } finally { $stream.Dispose() }
+}
+function ReadBlock([IO.Stream]$part, [byte[]]$buffer, [int]$size) {
+  $offset = 0
+  while ($offset -lt $size) {
+    $read = $part.Read($buffer, $offset, $size - $offset)
+    if ($read -eq 0) { throw 'Package part ended before its reported size.' }
+    $offset += $read
+  }
+}
 $package = $env:TTSNATIVE_INSPECT_MSIX
 $expectedName = $env:TTSNATIVE_INSPECT_STORE_NAME
 $archive = [IO.Compression.ZipFile]::OpenRead($package)
@@ -76,7 +90,7 @@ try {
       foreach ($block in $file.SelectNodes('*[local-name()="Block"]')) {
         if ($left -eq 0 -and ($blocks.Count -gt 0 -or $file.Size -ne '0')) { throw "Extra block in $name" }
         $size = [int][Math]::Min($left, $buffer.Length)
-        $part.ReadExactly($buffer, 0, $size)
+        ReadBlock $part $buffer $size
         if ([Convert]::ToBase64String($blockHasher.ComputeHash($buffer, 0, $size)) -cne $block.Hash) { throw "Block digest mismatch in $name" }
         $hasher.AppendData($buffer, 0, $size)
         $left -= $size
@@ -109,14 +123,13 @@ try {
   }
   function InventoryHash($entries) {
     $rows = @($entries.GetEnumerator() | ForEach-Object { $_.Key + '|' + $_.Value })
-    return Hex ([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes(($rows -join "\n"))))
+    return Digest ([Text.Encoding]::UTF8.GetBytes(($rows -join "\n")))
   }
   function InstalledPartHash([string]$root, [string]$name) {
     $file = [IO.Path]::GetFullPath([IO.Path]::Combine($root, $name))
     if (!$file.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { throw "Installed part is outside the package: $name" }
-    try { $stream = [IO.File]::OpenRead($file) }
+    try { return DigestFile $file }
     catch { throw "Cannot read installed package part: $name" }
-    try { return Digest $stream } finally { $stream.Dispose() }
   }
   function MatchInstalledParts([string]$root, $expected) {
     $observed = [Collections.Generic.SortedDictionary[string,string]]::new([StringComparer]::Ordinal)
@@ -138,7 +151,8 @@ try {
   $installed = $null
   $installedRoot = $env:TTSNATIVE_INSPECT_MSIX_DIRECTORY
   if ($env:TTSNATIVE_INSPECT_STORE_INSTALLED -eq '1') {
-    $installed = Get-AppxPackage -Name $expectedName -PackageTypeFilter Main | Where-Object { $_.Version.ToString() -ceq $identity.Version -and $_.SignatureKind.ToString() -ceq 'Store' }
+    Import-Module (Join-Path $PSHOME 'Modules\Appx\Appx.psd1')
+    $installed = Appx\Get-AppxPackage -Name $expectedName -PackageTypeFilter Main | Where-Object { $_.Version.ToString() -ceq $identity.Version -and $_.SignatureKind.ToString() -ceq 'Store' }
     if (@($installed).Count -ne 1 -or !$installed.InstallLocation) { throw 'Install the matching Microsoft Store-signed candidate before verifying the trial.' }
     $installedRoot = $installed.InstallLocation
   }
@@ -158,12 +172,12 @@ try {
     }
   }
   [pscustomobject]@{
-    sha256 = (Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash.ToLowerInvariant()
+    sha256 = (DigestFile $package)
     blockMapSha256 = $blockMapHash
     blockCoverageSha256 = (InventoryHash $coverage)
     payloadSha256 = (InventoryHash $payload)
     manifestSha256 = $payload['AppxManifest.xml']
-    contentTypesSha256 = (Hex ([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes(($types -join "\n")))))
+    contentTypesSha256 = (Digest ([Text.Encoding]::UTF8.GetBytes(($types -join "\n"))))
     packageName = $expectedName
     version = $identity.Version
     signatureFootprintSha256 = if ($signingParts.ContainsKey('AppxSignature.p7x')) { InventoryHash $signingParts } else { $null }
@@ -181,19 +195,23 @@ function inspectPackageFile(file, installed, directory = '') {
   );
   if (process.platform !== 'win32') throw new Error('MSIX verification requires Windows.');
   return JSON.parse(
-    execFileSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', inspectPackage], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: {
-        ...process.env,
-        TTSNATIVE_INSPECT_MSIX: path.resolve(file),
-        TTSNATIVE_INSPECT_STORE_NAME: identity.name,
-        TTSNATIVE_INSPECT_STORE_PUBLISHER: identity.publisher,
-        TTSNATIVE_INSPECT_STORE_INSTALLED: installed ? '1' : '0',
-        TTSNATIVE_INSPECT_MSIX_DIRECTORY: directory,
+    execFileSync(
+      WINDOWS_POWERSHELL,
+      ['-NoProfile', '-NonInteractive', '-Command', inspectPackage],
+      {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: {
+          ...process.env,
+          TTSNATIVE_INSPECT_MSIX: path.resolve(file),
+          TTSNATIVE_INSPECT_STORE_NAME: identity.name,
+          TTSNATIVE_INSPECT_STORE_PUBLISHER: identity.publisher,
+          TTSNATIVE_INSPECT_STORE_INSTALLED: installed ? '1' : '0',
+          TTSNATIVE_INSPECT_MSIX_DIRECTORY: directory,
+        },
+        windowsHide: true,
       },
-      windowsHide: true,
-    }),
+    ),
   );
 }
 

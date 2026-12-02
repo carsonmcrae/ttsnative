@@ -14,9 +14,9 @@ a longer guided session. The reader and default voices are available without Voi
    with a measured cadence. Enter a short passage that sounds like what you want the voice to read.
 3. Generate candidates and listen to each using the same passage. Give the one you want to keep a
    name and save it.
-4. Use the saved voice in **Voices**, select it in the reader, or assign it to a character in the
-   cast. An audiobook export uses the narrator and cast you selected. **Harbor Narrator** is a
-   ready-made voice in the catalog and uses the same optional engine.
+4. Use the saved voice in **Voices**, select it in the reader or **Simple TTS**, or assign it to a
+   character in the cast. An audiobook export uses the narrator and cast you selected. **Harbor
+   Narrator** is a ready-made voice in the catalog and uses the same optional engine.
 
 Essential and complete library backups include saved designed voices and their references. When
 you open a restored library, install the optional pack on a compatible host before generating new

@@ -27,10 +27,9 @@ const CONTENT_NAMES: Record<string, string> = {
 };
 type Backup = components['schemas']['ArchiveInfo'];
 type Scope = NonNullable<Backup['scope']>;
+type SavedBackupAction = { kind: 'verify' | 'restore-copy'; id: string };
 type Action =
-  | { kind: 'create'; scope: Scope }
-  | { kind: 'restore-upload'; file: File }
-  | { kind: 'verify' | 'restore-copy'; id: string };
+  { kind: 'create'; scope: Scope } | { kind: 'restore-upload'; file: File } | SavedBackupAction;
 
 async function perform(action: Action) {
   if (action.kind === 'create') {
@@ -51,6 +50,68 @@ async function perform(action: Action) {
           method: 'POST',
         });
   return 'Recovered library saved to ' + result.directory + '.';
+}
+
+function SavedBackups({
+  backups,
+  loaded,
+  busy,
+  onAction,
+}: Readonly<{
+  backups: readonly Backup[] | undefined;
+  loaded: boolean;
+  busy: boolean;
+  onAction: (action: SavedBackupAction) => void;
+}>) {
+  if (!backups?.length)
+    return loaded ? <p className="text-muted">No portable backups yet.</p> : null;
+
+  return (
+    <ul className="divide-y divide-line rounded-[var(--radius-md)] border border-line">
+      {backups.map((backup) => (
+        <li key={backup.id} className="grid gap-2 p-3">
+          <div className="font-medium">
+            {backup.createdAt && backup.compatible
+              ? `${new Date(backup.createdAt).toLocaleString()} · ${formatBytes(backup.size)} · Schema ${backup.schemaVersion}`
+              : 'Backup needs a newer app or verification'}
+          </div>
+          {backup.compatible ? (
+            <dl className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
+              {Object.entries(backup.contents).map(([key, bytes]) => (
+                <div key={key} className="flex flex-wrap gap-x-1.5">
+                  <dt className="wrap-anywhere">{CONTENT_NAMES[key] ?? key}</dt>
+                  <dd>{formatBytes(bytes)}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={ROOT + '/' + backup.id + '/download'}
+              download
+              className={buttonClasses('secondary', 'sm')}
+            >
+              <Download size={15} aria-hidden="true" /> Download
+            </a>
+            <Button
+              size="sm"
+              disabled={busy || !backup.compatible}
+              onClick={() => onAction({ kind: 'verify', id: backup.id })}
+            >
+              Verify backup
+            </Button>
+            <Button
+              size="sm"
+              disabled={busy || !backup.compatible}
+              onClick={() => onAction({ kind: 'restore-copy', id: backup.id })}
+            >
+              Restore separate library
+            </Button>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export function PortableBackups() {
@@ -188,54 +249,12 @@ export function PortableBackups() {
       <StatusRegion className="wrap-anywhere text-muted empty:sr-only">{status}</StatusRegion>
       <div className="grid gap-2">
         <h4 className="font-medium">Saved backups</h4>
-        {backups.data?.length ? (
-          <ul className="divide-y divide-line rounded-[var(--radius-md)] border border-line">
-            {backups.data.map((backup) => (
-              <li key={backup.id} className="grid gap-2 p-3">
-                <div className="font-medium">
-                  {backup.createdAt && backup.compatible
-                    ? `${new Date(backup.createdAt).toLocaleString()} · ${formatBytes(backup.size)} · Schema ${backup.schemaVersion}`
-                    : 'Backup needs a newer app or verification'}
-                </div>
-                {backup.compatible ? (
-                  <dl className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
-                    {Object.entries(backup.contents).map(([key, bytes]) => (
-                      <div key={key} className="flex flex-wrap gap-x-1.5">
-                        <dt className="wrap-anywhere">{CONTENT_NAMES[key] ?? key}</dt>
-                        <dd>{formatBytes(bytes)}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                ) : null}
-                <div className="flex flex-wrap items-center gap-2">
-                  <a
-                    href={ROOT + '/' + backup.id + '/download'}
-                    download
-                    className={buttonClasses('secondary', 'sm')}
-                  >
-                    <Download size={15} aria-hidden="true" /> Download
-                  </a>
-                  <Button
-                    size="sm"
-                    disabled={action.isPending || !backup.compatible}
-                    onClick={() => action.mutate({ kind: 'verify', id: backup.id })}
-                  >
-                    Verify backup
-                  </Button>
-                  <Button
-                    size="sm"
-                    disabled={action.isPending || !backup.compatible}
-                    onClick={() => action.mutate({ kind: 'restore-copy', id: backup.id })}
-                  >
-                    Restore separate library
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : backups.isSuccess ? (
-          <p className="text-muted">No portable backups yet.</p>
-        ) : null}
+        <SavedBackups
+          backups={backups.data}
+          loaded={backups.isSuccess}
+          busy={action.isPending}
+          onAction={action.mutate}
+        />
       </div>
     </section>
   );

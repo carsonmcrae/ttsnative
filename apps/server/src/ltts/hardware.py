@@ -159,9 +159,9 @@ def _nvidia_adapter(line: str) -> GpuInfo:
         memory_mb=int(total) if total.isdecimal() else None,
         available_memory_mb=int(available) if available.isdecimal() else None,
     )
-    if reported := re.fullmatch(r"([0-9]{1,4})(?:\.[0-9]{1,4}){0,2}", driver):
+    if reported := re.fullmatch(r"(\d{1,4})(?:\.\d{1,4}){0,2}", driver, re.ASCII):
         gpu._nvidia_driver_major = int(reported[1])
-    if reported := re.fullmatch(r"([0-9]{1,2})\.([0-9]{1,2})", capability):
+    if reported := re.fullmatch(r"(\d{1,2})\.(\d{1,2})", capability, re.ASCII):
         gpu._cuda_compute_capability = (int(reported[1]), int(reported[2]))
     return gpu
 

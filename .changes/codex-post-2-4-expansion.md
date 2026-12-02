@@ -42,11 +42,10 @@ docs: changed
 
 ## Technical
 
-- Make the homepage browser reader easier to find, support local plain-text files, and add a searchable maintainer blog.
+- Give the homepage a reader that opens local text files and speaks with on-device system voices.
 
 - Preserve new source bytes, edit history, comments and managed media through SQLite migrations.
 - Keep local agent and paired-device capabilities aligned with ownership and privacy boundaries.
 - Require installed Windows upgrade and recovery evidence, and publish only the Windows artifacts that passed certification.
 - Scan the Rust desktop shell with CodeQL, run advisory OpenSSF Scorecard checks, and restrict release retries to unpublished versions.
-- Organize the public site into standalone pages and bound browser speech to one local reading at a time.
-- Add a website theme toggle, refresh walkthrough screenshots, and improve the homepage reader and blog.
+- Organize the public site into standalone pages, add a maintainer blog and a theme toggle, and refresh the walkthrough screenshots.

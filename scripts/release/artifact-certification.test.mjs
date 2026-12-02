@@ -7,12 +7,15 @@
  * Does NOT belong: Real installer, Store or publish operations.
  */
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import {
+  RELEASE_GITHUB_CLI,
   approvedCandidateRun,
   certifiedArtifacts,
   verifyArtifacts,
@@ -20,6 +23,7 @@ import {
 } from './artifact-certification.mjs';
 
 const version = '2.5.0';
+const previousVersion = '2.4.0';
 const files = windowsFiles(version);
 /** @param {string|Buffer} value */
 const sha = (value) => createHash('sha256').update(value).digest('hex');
@@ -33,7 +37,7 @@ const stamp = {
   contentTypesSha256: sha('content types'),
   payloadSha256: sha('executable and all payload'),
   packageName: 'CarsonMcRae.TTSNative',
-  version: '2.5.0.0',
+  version: `${version}.0`,
 };
 const installedContents = {
   blockMapSha256: stamp.blockMapSha256,
@@ -107,7 +111,7 @@ test('requires a separately signed installed Store package with identical applic
   for (const changed of [
     { signatureKind: 'Developer' },
     { installedFullName: 'Alternative_2.5.0.0_x64__ecs8pz4eqe1py' },
-    { version: '2.4.0.0' },
+    { version: `${previousVersion}.0` },
     { manifestSha256: sha('different manifest') },
     { blockCoverageSha256: sha('different blocks') },
     { contentTypesSha256: sha('different types') },
@@ -123,6 +127,23 @@ test('requires a separately signed installed Store package with identical applic
     assert.equal(certifiedArtifacts(details, version, evidence), null);
   }
 });
+
+test(
+  'runs the system-installed GitHub CLI without a PATH lookup',
+  {
+    skip:
+      !existsSync(RELEASE_GITHUB_CLI) &&
+      !(process.env.GITHUB_ACTIONS === 'true' && process.platform === 'linux'),
+  },
+  () => {
+    assert.ok(path.isAbsolute(RELEASE_GITHUB_CLI));
+    const clientVersion = execFileSync(RELEASE_GITHUB_CLI, ['--version'], {
+      encoding: 'utf8',
+      env: { ...process.env, PATH: '' },
+    });
+    assert.match(clientVersion, /^gh version /);
+  },
+);
 
 test('requires the same completed run, attempt, workflow, repository, branch and immutable source', () => {
   const { report, read } = fixture();

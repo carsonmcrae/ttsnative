@@ -66,6 +66,24 @@ function draggedDocument(event: DragEvent): string | null {
   return event.dataTransfer.getData(DOCUMENT_DRAG_TYPE) || '';
 }
 
+function useRailDropTarget(moveDocument?: (documentId: string) => void) {
+  const [over, setOver] = useState(false);
+  if (!moveDocument) return { over, handlers: {} };
+
+  return {
+    over,
+    handlers: {
+      onDragOver: (event: DragEvent) => setOver(draggedDocument(event) !== null),
+      onDragLeave: () => setOver(false),
+      onDrop: (event: DragEvent) => {
+        const documentId = draggedDocument(event);
+        setOver(false);
+        if (documentId) moveDocument(documentId);
+      },
+    },
+  };
+}
+
 /** One rail entry: a link to its view, optionally a drop target for dragged documents and a menu. */
 function RailItem({
   item,
@@ -88,7 +106,7 @@ function RailItem({
   menu?: ReactNode;
   toggle?: ReactNode;
 }>) {
-  const [over, setOver] = useState(false);
+  const { over, handlers } = useRailDropTarget(onDrop);
   return (
     <div
       className={cn(
@@ -103,17 +121,7 @@ function RailItem({
         to={{ pathname: '/library', search: viewSearch(item) }}
         aria-current={active ? 'page' : undefined}
         // Dropped on the link, and the row lights up; Move to folder… is the keyboard path.
-        onDragOver={onDrop ? (event) => setOver(draggedDocument(event) !== null) : undefined}
-        onDragLeave={onDrop ? () => setOver(false) : undefined}
-        onDrop={
-          onDrop
-            ? (event) => {
-                const documentId = draggedDocument(event);
-                setOver(false);
-                if (documentId) onDrop(documentId);
-              }
-            : undefined
-        }
+        {...handlers}
         className="col-span-full row-start-1 grid min-h-9 min-w-0 grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-1.5 rounded-[var(--radius-md)] py-1.5 pr-14 text-[13px] leading-snug focus-visible:outline-offset-[-2px]"
         style={{ paddingInlineStart: `min(${8 + depth * 8}px, 25%)` }}
       >

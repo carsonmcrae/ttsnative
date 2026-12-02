@@ -119,12 +119,12 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
   const nothingMatches = documents.length > 0 && shown.length === 0; // searched or filtered away
   const tools = total > 1;
   const title = viewTitle(view, folders, collections);
-  const count =
-    shown.length < documents.length
-      ? `${shown.length} of ${documents.length}`
-      : documents.length === total
-        ? pluralize(total, 'document')
-        : `${documents.length} of ${total}`;
+  let count = pluralize(total, 'document');
+  if (shown.length < documents.length) {
+    count = `${shown.length} of ${documents.length}`;
+  } else if (documents.length !== total) {
+    count = `${documents.length} of ${total}`;
+  }
   const stopSelecting = () => {
     setSelecting(false);
     setSelected(new Set());

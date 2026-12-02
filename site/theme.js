@@ -12,12 +12,12 @@
   } catch {
     // The choice still works on the current page if storage is unavailable.
   }
+  const isDark = () => (choice ? choice === 'dark' : system.matches);
   const apply = () => {
-    const dark = (choice ?? (system.matches ? 'dark' : 'light')) === 'dark';
     if (choice) root.dataset.theme = choice;
     const button = document.getElementById('theme-toggle');
     if (button) {
-      button.textContent = dark ? '☀ Light mode' : '☾ Dark mode';
+      button.textContent = isDark() ? '☀ Light mode' : '☾ Dark mode';
       button.hidden = false;
     }
   };
@@ -28,7 +28,7 @@
     apply();
     system.addEventListener('change', apply);
     button.addEventListener('click', () => {
-      choice = (choice ?? (system.matches ? 'dark' : 'light')) === 'dark' ? 'light' : 'dark';
+      choice = isDark() ? 'light' : 'dark';
       try {
         localStorage.setItem(key, choice);
       } catch {

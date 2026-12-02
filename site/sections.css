@@ -179,6 +179,12 @@ pre {
   font-size: 0.95rem;
 }
 
+.install-commands {
+  padding-inline-end: 6.5rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 code {
   font-family: ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace;
 }
