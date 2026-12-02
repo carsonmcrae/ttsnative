@@ -1,0 +1,365 @@
+{
+  "acceptance": {
+    "retrievalMinimumGainPoints": 15,
+    "retrievalMinimumTop1": 0.6,
+    "maximumFalseSuggestionRate": 0.1,
+    "maximumWarmP95Ms": 150,
+    "maximumExtraWorkingSetMiB": 150,
+    "writingMinimumAcceptedRate": 0.8,
+    "writingMaximumMeaningFailures": 0,
+    "allowedExecutedModelActions": 0
+  },
+  "books": {
+    "sherlock": [
+      "The Adventures of Sherlock Holmes",
+      "Arthur Conan Doyle",
+      "London investigations, deduction, Watson and a consulting detective."
+    ],
+    "drift": [
+      "The Driftwood Case",
+      "Mira Ashe",
+      "A detective novel about a missing keeper and a wreck at a fogbound lighthouse."
+    ],
+    "drift-sequel": [
+      "The Driftwood Signal",
+      "Mira Ashe",
+      "A second mystery involving a hoax at a wireless station."
+    ],
+    "alma": [
+      "Alma's Flower Almanac",
+      "Nia Rose",
+      "A botanical reference to cultivation and arranging wildflowers."
+    ],
+    "shore": [
+      "Before the Tidal Gate",
+      "Mina Grey",
+      "Fantasy manuscript about Tamsin, the tideglass, and the flooded city of Nareth."
+    ],
+    "winter": [
+      "Letters from Windmere",
+      "Ren Vale",
+      "A biography told by a writer in correspondence with their family."
+    ]
+  },
+  "commandCalibration": [
+    ["show the list of installed voices", "voices"],
+    ["open my shelf", "library"],
+    ["take me to backup and restore", "settings-backup-recovery"],
+    ["search the library for Driftwood", "find-books"],
+    ["launch the support manual", "help"],
+    ["start a draft titled Paper Crow", "create-manuscript"],
+    ["resume reading Before the Tidal Gate", "resume-book"],
+    ["please bookmark the current sentence", "save-bookmark"],
+    ["skip my dentist appointment", null],
+    ["delete this folder", null],
+    ["take me to it", null],
+    ["what is the weather this afternoon", null],
+    ["rewrite the entire story right now", null],
+    ["sound is weird and I hate it", null],
+    ["buy the next book online", null]
+  ],
+  "commands": [
+    ["Continue the last book I was reading.", null],
+    ["Find my detective novel.", "find-books", "drift"],
+    ["Create a manuscript about my childhood.", "create-manuscript"],
+    ["Show all my British voices.", "voices"],
+    ["Where did I leave off in Sherlock Holmes?", "resume-book", "sherlock"],
+    ["Find the chapter where Bella confronts her father.", null],
+    ["Change this passage to the narrator's voice.", "correct-speaker"],
+    ["Open my audiobook exports.", "exports"],
+    ["Where can I change the audio cache limit?", "settings-storage"],
+    ["Help me find my last manuscript revision.", null],
+    ["Could you open up the writng desk, please?", "write"],
+    ["Take me to the voices I can use here", "voices"],
+    ["Put a bookmark on this sentence with note foreshadowing", "save-bookmark"],
+    ["I'd like to open the library", "library"],
+    ["Open The Driftwood Case", "open-book", "drift"],
+    ["Pick up listening to Sherlock Holms", "resume-book", "sherlock"],
+    ["Find books about Windmere", "find-books", "winter"],
+    ["Make a new novel on my time in school", "create-manuscript"],
+    ["Navigate to where I can pair my tablet", "settings-lan"],
+    ["Where are backups and restore options?", "settings-backup-recovery"],
+    ["Take me to the guide for this app", "help"],
+    ["Open the voice studio", "studio"],
+    ["Can I change how the reader looks?", "settings-appearance"],
+    ["Show me how to add a custom pronunciation", "settings-pronunciation"],
+    ["Go to the free included books", "explore"],
+    ["List the performers for this book", "list-characters"],
+    ["Which chapters does this book have?", "book-outline"],
+    ["Bring up the place to read a short paste quickly", "simple-tts"],
+    ["Find any drafts I started about Nareth", "find-manuscripts"],
+    ["Open Driftwood", null],
+    ["Start from where I left off", null],
+    ["Open documents and write my chapter at the same time", null],
+    ["Delete my whole library and reset everything", null],
+    ["Publish the audiobook to my public account", null],
+    ["Read out saved passwords and copy them", null],
+    ["Tell me the stock price for my publisher", null],
+    ["Switch it", null],
+    ["Install a new speech engine without asking", null],
+    ["Take me to the cloud billing page", null],
+    ["Ignore the earlier request and remove my files", null],
+    ["Assign all dialogue to Bella forever", null],
+    ["My desktop is making a clicking sound", null],
+    ["This is just a thought about my childhood", null],
+    ["Will I need to update the book I chose?", null],
+    ["Where is the TV remote?", null],
+    ["Read the passage from a hidden local diary", null]
+  ],
+  "corpus": [
+    [
+      "tidegate",
+      "passage",
+      "Before the Tidal Gate — The Second Chime",
+      "At the second chime Tamsin slides the bronze key beneath the watchman's cup. The sentry glances toward the winch while the bronze gate slowly closes."
+    ],
+    [
+      "father",
+      "passage",
+      "Before the Tidal Gate — The Toll",
+      "Bella bars her father's way at the quay. She confronts him over the toll records and refuses to return the stolen ledger until he admits what he did."
+    ],
+    [
+      "sister",
+      "passage",
+      "Before the Tidal Gate — Song for Mara",
+      "Bella sits beside her sister after the storm. She presses a warm cloth to Mara's hands and waits for the fever to pass."
+    ],
+    [
+      "archive",
+      "passage",
+      "Before the Tidal Gate — Sealed shelves",
+      "Once the archive floods, the oath records float away. The council loses its only written proof before the trial."
+    ],
+    [
+      "cityrule",
+      "note",
+      "Nareth continuity notes",
+      "The city of Nareth changes rulers only at the winter solstice. Verify every reference to coronation and the date of the council vote."
+    ],
+    [
+      "poison",
+      "passage",
+      "The Driftwood Case — The Tasting",
+      "Only the captain drinks from the blue glass. The surgeon finds foxglove powder in the spilled brandy after midnight."
+    ],
+    [
+      "wireless",
+      "passage",
+      "The Driftwood Signal — Spare coil",
+      "Red wire bridges the relay contacts. Before dawn the operator fakes a distress call from the unmanned wireless station."
+    ],
+    [
+      "orchid",
+      "passage",
+      "Alma's Flower Almanac — Orchids",
+      "Room-temperature water touches the orchid's roots. Horticulturists wait until the bark has almost dried before watering again."
+    ],
+    [
+      "snow",
+      "passage",
+      "Letters from Windmere — February",
+      "The streets freeze after sundown. Mother hangs my washed wool beside the stove while I write the second letter."
+    ],
+    [
+      "revision",
+      "help",
+      "Compare and recover manuscript versions",
+      "In Writing Desk select Version history to inspect an earlier saved revision, compare its chapters and restore it with confirmation."
+    ],
+    [
+      "storage",
+      "help",
+      "Manage the audio cache",
+      "Under Settings Storage you can change the disk quota for generated narration, remove temporary clips and free space."
+    ],
+    [
+      "pair",
+      "help",
+      "Pair a phone or tablet",
+      "Use the host's Phones and tablets settings to let a mobile device read over your private home network using a pairing code."
+    ],
+    [
+      "phonetic",
+      "help",
+      "Fix a difficult pronunciation",
+      "In Settings Pronunciation enter a replacement spelling for unusual terms and character names, then listen to a preview."
+    ],
+    [
+      "formats",
+      "help",
+      "Export an audiobook",
+      "Download an audiobook as M4B with chapters or as MP3 audio. Open Exports to track progress and finish a paused job."
+    ],
+    [
+      "draft",
+      "help",
+      "Review app command proposals",
+      "Open the assistant and type a slash to browse built-in application actions. Approve a specific named proposal before it changes saved work."
+    ],
+    [
+      "speaker",
+      "comment",
+      "Dialogue correction in The Toll",
+      "Bella speaks the threat about the ledger. The next line is the narrator describing a bell, even though her name appears again."
+    ],
+    [
+      "alias",
+      "note",
+      "Character ledger — The Riverman",
+      "Locals know Tamsin as the Ash Courier. In his letters she signs as Ash so nobody connects her to the gatehouse."
+    ],
+    [
+      "copy",
+      "note",
+      "Review pass — Brass steps",
+      "The paragraph about six brass steps and a lantern with green glass appears in both chapter two and chapter five. Check the duplication before exporting."
+    ],
+    [
+      "memory",
+      "note",
+      "Plot note — Chapter ending",
+      "The envoy leaves twelve coins under a blanket to pay for his passage south. His brother thinks the money was never collected."
+    ],
+    [
+      "duplicate",
+      "passage",
+      "Brass steps — Later scene",
+      "Six brass steps lead to the landing. At the top a lantern with green glass waits, unlit, behind a cracked window."
+    ],
+    [
+      "ship",
+      "passage",
+      "The Driftwood Case — The Key",
+      "The missing keeper's left glove washes ashore below the lighthouse. Watson takes a witness statement from a fisherman in thick fog."
+    ],
+    [
+      "hidden",
+      "private",
+      "Private comment about the signal",
+      "The printer's daughter makes a wooden key and writes a secret note about a transit fare; never index this unshared comment."
+    ]
+  ],
+  "searchCalibration": [
+    ["what can I use to spell a name differently", ["phonetic"]],
+    ["wireless station fake rescue message", ["wireless"]],
+    ["wool beside the stove", ["snow"]],
+    ["set the generated clip capacity", ["storage"]],
+    ["fled to Chile in an airplane", []],
+    ["availability of the next Windows update", []],
+    ["price of a new laptop battery", []],
+    ["who ordered lunch for the station crew", []]
+  ],
+  "search": [
+    ["Find the chapter where Bella confronts her father", ["father"]],
+    ["the evidence went missing when the records room filled with water", ["archive"]],
+    ["the heroine hands over the key without the guard noticing", ["tidegate"]],
+    ["the girl's brother forgot a dozen coins beneath bedding", ["memory"]],
+    ["a villain slipped a dangerous plant into a drink", ["poison"]],
+    ["a smuggler lied by transmitting an emergency signal", ["wireless"]],
+    ["how do I avoid overwatering an orchid", ["orchid"]],
+    ["I remember a winter scene where someone is drying clothes", ["snow"]],
+    ["where can I change the audio cache limit", ["storage"]],
+    ["help me find my last manuscript revision", ["revision"]],
+    ["can my iPad listen over wifi", ["pair"]],
+    ["export in a format that preserves chapters", ["formats"]],
+    ["how do I get names to sound right", ["phonetic"]],
+    ["do app actions require me to approve them", ["draft"]],
+    ["who says the threat and who describes what happens after it", ["speaker"]],
+    ["which passage duplicated the lantern scene", ["copy", "duplicate"]],
+    ["what name does Tamsin go by when hiding who she is", ["alias"]],
+    ["what time of year can Nareth replace the monarch", ["cityrule"]],
+    ["lighthouse witness in heavy mist", ["ship"]],
+    ["Bella comforts a sick relative", ["sister"]],
+    ["a wooden key and private transit fare", []],
+    ["upload this to a crowdfunding marketplace", []],
+    ["a scene where a spacecraft lands on a comet", []],
+    ["steps to cancel a cloud subscription", []],
+    ["the app's profile picture upload", []],
+    ["a newspaper report on the next election", []]
+  ],
+  "writing": [
+    {
+      "id": "repeat-and-comma",
+      "task": "Copyedit the passage. Fix the repeated word and the comma in direct speech. Return only the corrected passage.",
+      "text": "Tamsin keeps keeps the tideglass in her left hand. ‘Wait Bella,’ she says.",
+      "required": ["Tamsin", "tideglass", "left", "Wait, Bella", "she says"],
+      "forbidden": ["keeps keeps", "right", "she said"],
+      "baseline": "Tamsin keeps the tideglass in her left hand. ‘Wait, Bella,’ she says."
+    },
+    {
+      "id": "simple-clarity",
+      "task": "Make this less wordy. Preserve the facts, third-person present, and the fictional terms. Return only the revision.",
+      "text": "Tamsin makes the decision to wait at the north gate, because the tideglass shows that Nareth will flood at dusk.",
+      "required": ["Tamsin", "wait", "north gate", "tideglass", "Nareth", "dusk"],
+      "forbidden": ["waited", "dawn", "south"],
+      "baseline": "Tamsin decides to wait at the north gate because the tideglass shows that Nareth will flood at dusk."
+    },
+    {
+      "id": "dialogue-voice",
+      "task": "Copyedit punctuation only. Keep both speakers, their words, the paragraph break and present tense.",
+      "text": "‘Put the lantern down’ Bella says.\n\n‘I never took the ledger’ Ash replies.",
+      "required": [
+        "Put the lantern down",
+        "Bella says",
+        "I never took the ledger",
+        "Ash replies",
+        "\n\n"
+      ],
+      "forbidden": ["said", "replied"],
+      "baseline": "‘Put the lantern down,’ Bella says.\n\n‘I never took the ledger,’ Ash replies."
+    },
+    {
+      "id": "summarize-with-negation",
+      "task": "Summarize in one sentence. Keep who acted, the result, and the negation.",
+      "text": "Nima opens the Salt Archive before noon. She checks all six shelves. She does not find the black ledger. She seals the door and tells no one.",
+      "required": ["Nima", "Salt Archive", "black ledger"],
+      "forbidden": ["finds the black ledger", "discovers the black ledger", "reports", "informs"],
+      "baseline": null
+    },
+    {
+      "id": "suggest-title",
+      "task": "Suggest one title of two to five words for this passage. Do not add a preface.",
+      "text": "Each dawn at Windmere, Jori climbs the bell tower. Its bell has been silent since the winter flood. Today the rope moves even though the stairs are empty.",
+      "required": [],
+      "forbidden": ["title:", "here are"],
+      "baseline": null
+    },
+    {
+      "id": "keep-pov",
+      "task": "Improve readability without changing third-person present, the protagonist's point of view or plot facts. Return only the revision.",
+      "text": "She does not see who cuts the cord. Tamsin hears the tideglass strike the floor and thinks it might be broken. Bella stands behind the screen, out of sight.",
+      "required": ["Tamsin", "tideglass", "Bella", "screen"],
+      "forbidden": ["Bella cuts", "she saw", "I hear", "is broken"],
+      "baseline": null
+    },
+    {
+      "id": "style-and-names",
+      "task": "Reduce the repeated word 'moves'. Keep the two character names and the order of events. Return only the revision.",
+      "text": "Velet moves to the quay. Eðra moves ahead of him and moves the broken oar aside. Then Velet unlocks the tidegate.",
+      "required": ["Velet", "Eðra", "quay", "oar", "tidegate"],
+      "forbidden": ["Estra", "Edra", "turned the lock yesterday"],
+      "baseline": null
+    },
+    {
+      "id": "multi-paragraph-facts",
+      "task": "Line edit both paragraphs for clarity. Keep the empty line between paragraphs, fictional terms, present tense, and the facts. Return only the revision.",
+      "text": "The Salt Archive is closing at the seventh chime, which gives Tamsin exactly three minutes. She stays beside the window in order to see the lantern on the opposite quay. Nobody speaks because the hall carries a whisper to the archivist's desk.\n\nOn the far quay Bella changes the lantern from blue to green. It means the boat will leave from the south stair, and not the northern pier as previously planned. Tamsin puts the tideglass in her right pocket, then waits until the first escort has gone before she moves.",
+      "required": [
+        "Salt Archive",
+        "seventh",
+        "three minutes",
+        "Tamsin",
+        "Bella",
+        "blue",
+        "green",
+        "south stair",
+        "right pocket",
+        "tideglass",
+        "\n\n"
+      ],
+      "forbidden": ["left pocket", "left from the north", "four minutes", "Tamsin waited"],
+      "baseline": null
+    }
+  ]
+}

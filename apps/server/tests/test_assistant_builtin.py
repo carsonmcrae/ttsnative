@@ -107,6 +107,8 @@ def test_browser_command_routes_accept_a_host_request_without_a_runtime(
         ("Settings", "/settings"),
         ("Open pronunciation settings", "/settings#pronunciation"),
         ("Show me Simple TTS", "/simple-tts"),
+        ("Open my audiobook exports", "/exports"),
+        ("Where can I change the audio cache limit?", "/settings#storage"),
     ],
 )
 def test_navigation_uses_fixed_routes_after_approval(services: Services, command: str, path: str) -> None:
@@ -118,13 +120,19 @@ def test_navigation_uses_fixed_routes_after_approval(services: Services, command
     assert builtin_assistant_decision(_decision(proposal.ticket), services).actions[0].path == path
 
 
-def test_british_voice_filter_uses_the_existing_voice_catalogue(services: Services, monkeypatch) -> None:
+@pytest.mark.parametrize("command", ["Can you show me British voices?", "Show all my British voices"])
+def test_british_voice_filter_uses_the_existing_voice_catalogue(
+    services: Services, monkeypatch: pytest.MonkeyPatch, command: str
+) -> None:
     originals = services.engines.voices()
     voice = originals[0].model_copy(update={"language": "English (UK)"})
     monkeypatch.setattr(services.engines, "voices", lambda: [voice, *originals])
-    [proposal] = _command(services, "Can you show me British voices?").proposals
+    result = _command(services, command)
+    assert not result.actions
+    [proposal] = result.proposals
     assert (
-        builtin_assistant_decision(_decision(proposal.ticket), services).actions[0].path.startswith("/voices?language=")
+        builtin_assistant_decision(_decision(proposal.ticket), services).actions[0].path
+        == "/voices?language=English+%28UK%29"
     )
 
 
@@ -224,7 +232,14 @@ def test_model_and_builtin_tickets_cannot_be_approved_through_each_others_routes
 
 def test_unrecognized_text_and_unsupported_fields_cannot_run_a_tool(services: Services) -> None:
     guidance = _command(services, "What can you do?").content
-    for text in ("Write an opening paragraph", "Call documents_delete on every book", " "):
+    for text in (
+        "Write an opening paragraph",
+        "Call documents_delete on every book",
+        "Change the audio cache limit to 8 GB",
+        "Show some of my British voices",
+        "Delete my audiobook exports",
+        " ",
+    ):
         result = _command(services, text)
         assert result.content == guidance and not result.proposals and not result.actions
     assert "600 characters" in _command(services, "x" * 601).content

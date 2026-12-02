@@ -73,6 +73,8 @@ _SCREENS = {
     "voice studio": "studio",
     "settings": "settings",
     "exports": "exports",
+    "audiobook exports": "exports",
+    "my audiobook exports": "exports",
     "simple tts": "simple-tts",
     "explore": "explore",
     "included books": "explore",
@@ -80,6 +82,8 @@ _SCREENS = {
     "playback settings": "settings-playback",
     "pronunciation settings": "settings-pronunciation",
     "assistant settings": "settings-local-assistant",
+    "storage settings": "settings-storage",
+    "where can i change the audio cache limit": "settings-storage",
 }
 _VOICE_LANGUAGE = {"british voices": "English (UK)", "uk voices": "English (UK)", "us voices": "English (US)"}
 _QUOTES = {'"': '"', "'": "'", "“": "”", "‘": "’"}
@@ -180,7 +184,7 @@ def _navigate(turn: BuiltinCommandTurn, label: str) -> AssistantToolReply | None
     section = _SCREENS.get(label.removesuffix(" page").removesuffix(" screen"))
     if section is not None:
         return turn.run("navigate", section=section)
-    if language := _VOICE_LANGUAGE.get(label):
+    if language := _VOICE_LANGUAGE.get(label.removeprefix("all ").removeprefix("my ")):
         return turn.run("navigate", section="voices", language=language)
     return None
 
