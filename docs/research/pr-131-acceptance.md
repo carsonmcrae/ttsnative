@@ -42,3 +42,23 @@ The last completed Windows development build before the two platform handoffs wa
 | Windows installer and update      | Active Development and Quality Audit | Hosted diagnostic package, physical acceptance, and signed release-channel certification have distinct evidence requirements. Direct installer and Store/MSIX results are separate.                                                     |
 
 The lightweight model research supports keeping [model-free app commands](local-assistant-evaluation.md). The existing optional writing providers stay independent of the Whisper runtime.
+
+## Browser and paired transport findings
+
+The Windows runner probe rendered nonzero offline audio samples in Chromium 159 and Firefox 159. Playwright WebKit 27.2 on the same machine exposed neither `AudioContext` nor `OfflineAudioContext`. The seam test now checks the runner’s actual capability before excluding it. Native Safari and physical iOS remain separate acceptance targets. [Playwright browser differences](https://playwright.dev/docs/browsers#webkit)
+
+The owner kept managed paired dictation as a release gate. Dependable host dictation on a paired phone requires a browser-trusted hostname, local resolution to the host, a scoped certificate issuance and renewal mechanism, and revocable per-device audio permission. The current paired policy denies all host dictation endpoints. No certificate warning bypass is part of the design.
+
+The proposed managed path uses a dedicated DNS hostname with scoped DNS-01 renewal and a supported local resolver. The host retains its key and serves the full certificate chain. The app must require HTTPS, pairing and host origin validation, and a separate audio grant that the owner can revoke per device. That grant must cover only capability status and bounded transcription. Shared inference limits, temporary audio deletion and remote-install denial remain required. Test expiry, revocation, interruption, rejected HTTP, and Android and iOS with WAN disconnected before counting this gate as passed.
+
+## Evidence from the reconciled draft
+
+Development commit `9ab6a9407e92cd5b36e6228284a83009f723ea57` passed 25 dictation and LAN tests with 100% measured dictation statement and branch coverage, 60 web tests plus type checking, and 41 dialogue, cast, pronunciation and poetry regressions. The dialogue suite includes all five patterns from the #116 retest and separate ambiguous fixtures. The automated assertions verify assignments and narrator text, without grading perceived voice quality.
+
+The independent browser rehearsal used three original chapters and 713 words. It verified chapter order and deletion, Visual and Markdown, timestamps, autosave, compare and restore, recovery, Save and leave, all five downloads, and independent reading copies. The pre-update ZIP was verified, then restored into a disposable profile with an unreadable active database. The restored app reopened the current manuscript and revisions and preserved a reading copy's exact source, bookmark, and position. Device settings imported on the new origin. This author's ZIP was database-only, so file-backed archive coverage is assessed separately.
+
+A second damaged-profile restore checked actual files. The verified ZIP contained the Tideglass source, an anchored comment, imported music and effects, a playable Kokoro WAV, and paused synthesis work. The fresh app returned identical source, media and export hashes, and the restored job resumed generating audio. The original archive stayed intact.
+
+Native HTTP, MCP and CLI returned the same manuscript and used the same operation policies. A live loopback-only Ollama 0.40.19 and cached Qwen3 1.7B produced draft text, passed a registered app tool probe, and proposed a named manuscript. Storage stayed unchanged until explicit confirmation, after which one manuscript persisted and approval replay was rejected. The model-free rehearsal covered ambiguity, approved resume, voice search, navigation, destructive refusal and a speaker correction.
+
+The [exact-branch Windows diagnostic workflow](https://github.com/carsonmcrae/ttsnative/actions/runs/46943322970) started at `9ab6a94`. Its test installer uses development hooks and is separate from both release signing and the Store candidate.

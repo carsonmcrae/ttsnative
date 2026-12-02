@@ -57,7 +57,9 @@ def test_live_local_model_writes_and_proposes_an_actual_manuscript(client: TestC
     )
     assert len(proposed["proposals"]) == 1
     proposal = proposed["proposals"][0]
-    assert proposal["tool"] == "create_manuscript" and _TITLE in proposal["preview"]
+    assert proposal["tool"] == "create_manuscript"
+    assert proposal["title"] == f"Create {_TITLE}"
+    assert "one empty chapter" in proposal["preview"]
     assert client.get("/api/manuscripts").json() == []
     choice = {"conversationId": _CONVERSATION, "ticket": proposal["ticket"], "approve": True}
     approved = client.post(_API + "/tools/decision", json=choice)

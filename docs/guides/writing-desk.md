@@ -16,7 +16,7 @@ Use **Download** to choose Word, Markdown, EPUB, HTML, or plain text. Word inclu
 
 In the Windows x64 app, use **Dictate** in a chapter or in **Simple TTS**. On first use, choose **Download offline dictation** to add the English Whisper.cpp component (about 146 MiB, MIT license). Place the cursor or select the words to replace, speak, then choose **Stop and transcribe**. With the cursor in the editor, **Alt+Shift+D** starts or stops Windows offline dictation. Review the text before saving. Each recording lasts up to 58 seconds. **Cancel dictation** discards the current recording and keeps the text already in the editor.
 
-The local browser can use on-device speech recognition where supported. **Use offline host dictation** uses the verified Whisper component on the same computer. On macOS and Linux, the host can use an administrator-provisioned Whisper.cpp CLI pinned by SHA-256. [Dictation setup and platform acceptance](dictation-acceptance.md)
+The local browser can use on-device speech recognition where supported. **Use offline host dictation** uses the verified Whisper component on the same computer. On supported macOS and Linux hosts with compatible development tools already installed, setup can build the pinned Whisper.cpp source. An administrator can also supply a local CLI pinned by SHA-256. [Dictation setup and platform acceptance](dictation-acceptance.md)
 
 Audio and transcripts stay on the computer. If Windows blocks the microphone, allow desktop apps to use it in **Settings → Privacy & security → Microphone**, then retry. For recurring failures, **Report on GitHub** opens a draft with the error ID for you to review.
 

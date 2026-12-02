@@ -2,7 +2,7 @@
 bump: minor
 desktop: changed
 browser: changed
-phone: limited: quick Markdown import and reader corrections are available while manuscript editing, Markdown review, and assistant setup stay on the host computer
+phone: limited: quick Markdown import and reader corrections are available, and dictation depends on the phone browser's on-device recognition. Manuscript editing, host dictation, Markdown review, and assistant setup stay on the host computer
 website: changed
 docs: changed
 ---
@@ -12,7 +12,7 @@ docs: changed
 - Write and format a manuscript chapter by chapter, recover earlier drafts, and download the saved work in a choice of formats.
 - Open the assistant to create manuscripts, find books, and use app commands immediately. Add an optional Ollama or llama.cpp model for writing help.
 - Choose which optional voice and writing tools to set up when you install the Windows app.
-- Dictate into Simple TTS or a manuscript chapter with the optional offline English transcription component on Windows x64.
+- Dictate into Simple TTS or a manuscript chapter with the optional offline English transcription component. Windows x64 uses a verified prebuilt runtime. The macOS and Linux host browsers can build the pinned source with compatible development tools already installed.
 
 ## Improved
 
