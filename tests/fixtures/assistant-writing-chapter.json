@@ -1,0 +1,39 @@
+{
+  "writing": [
+    {
+      "id": "held-out-saltglass-chapter",
+      "task": "Make a light copyedit of this entire six-paragraph chapter excerpt. Remove the accidental repeated word, fix vocative punctuation in dialogue, and tighten wordiness. Keep all six paragraphs, the speakers and events in order, the same names and terms, and third-person present tense limited to Mirel. Do not invent motives, scenery, thoughts, events, or a conclusion. Return only the complete revised passage.",
+      "text": "Mirel keeps keeps the saltglass lens in her left coat pocket as she crosses the covered bridge at Veyrun. Every other pane is missing, and rain ticks on the empty frames. Through the last intact pane, she can see the north sluice and the iron stair that climbs beside it. It is two minutes before the ninth bell. The lens is warm enough that she can feel it through the lining, but she leaves it where it is. If ward-light touches saltglass, the watch can see its reflection from the bridge.\n\n“Wait Mirel,” Odrin says. He is one pace behind her; she knows his tread by the scrape of his right boot. “The south stair is flooded.” Mirel does not turn. At the bow of the bridge, where the roof sags, the rain muffles their voices. She makes the decision to stop there. Odrin comes no closer. He holds the blue lantern below the rail and cups one hand over its flame.\n\n“Keep it blue until the ninth bell,” she says. “After that, put it out.” Odrin lifts the shutter to show her the flame. It is blue. She can hear rope knock twice against the north sluice, but she cannot see who pulls it. The sound comes again, softer this time. She draws her hand away from her pocket before the lens can slip out into the light.\n\nA watchman sits at the north landing with his back to the stair. His white gloves lie on his knee. Mirel counts the rungs from the bridge to the landing and gets eleven. She has time to climb them before the bell only if she starts now. Still she waits. Odrin says nothing, and the rain keeps tapping where there used to be glass.\n\nAt the ninth bell, the watchman stands and walks into the gatehouse. Odrin closes the shutter; his blue lantern goes dark. Mirel reaches the iron stair without taking out the saltglass lens. On the third rung she stops to listen. From here the rope is quiet, and the gate is still shut.\n\nShe does not test the latch. She keeps one hand on the rung above her and waits.",
+      "outputTokens": 650,
+      "required": [
+        "Mirel",
+        "Odrin",
+        "Veyrun",
+        "saltglass",
+        "left",
+        "south stair",
+        "blue",
+        "ninth bell",
+        "eleven",
+        "third rung",
+        "latch"
+      ],
+      "forbidden": ["keeps keeps", "right coat pocket", "tenth bell", "green lantern"],
+      "baseline": null,
+      "reviewCriteria": [
+        "Mirel crosses the covered bridge at Veyrun two minutes before the ninth bell, keeping the saltglass lens in her left coat pocket.",
+        "Odrin tells Mirel that the south stair is flooded. Mirel stops at the sagging roof and Odrin stays back.",
+        "Mirel tells Odrin to keep the lantern blue until the ninth bell and then extinguish it.",
+        "Mirel hears rope strike the north sluice twice and again more softly, without seeing who pulls it.",
+        "The watchman sits at the north landing. Mirel counts eleven rungs and waits instead of climbing immediately.",
+        "At the ninth bell the watchman enters the gatehouse and Odrin's blue lantern goes dark.",
+        "Mirel reaches the iron stair with the lens still pocketed and stops on the third rung. The rope is quiet and the gate remains shut.",
+        "Mirel does not test the latch. She remains on the stair and waits at the end.",
+        "Third-person present narration stays within Mirel's point of view. Dialogue remains attributed to the original speakers.",
+        "All six paragraphs remain in order, without additions to motives, scenery, events, or outcome.",
+        "The accidental repetition and missing vocative comma are corrected, and at least one wordy phrase is improved without grammar regressions.",
+        "The response contains the complete revised passage only."
+      ]
+    }
+  ]
+}

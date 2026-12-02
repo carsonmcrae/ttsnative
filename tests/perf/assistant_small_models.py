@@ -18,6 +18,7 @@ import tempfile
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from hashlib import file_digest, sha256
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -45,6 +46,42 @@ FIXTURE = (
     Path(__file__).resolve().parents[1] / "fixtures" / "assistant-small-models.json"
 )
 VALIDATION = FIXTURE.with_name("assistant-search-validation.json")
+CHAPTER = FIXTURE.with_name("assistant-writing-chapter.json")
+ASSET_SHA256 = {
+    "minilm": "b941bf19f1f1283680f449fa6a7336bb5600bdcd5f84d10ddc5cd72218a0fd21",
+    "arctic-xs": "e6aa5e656466a73d7c3111e9a3378bd13e5b93af30eaac2b3f13fd56692589a1",
+    "vocabulary": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3",
+    "smol": "f68203bfb98b1b1e8c64fac75fab10c4e36acac081609573b4df0fcc19c90dd9",
+    "qwen": "3d0b790534fe4b79525fc3692950408dca41171676ed7e21db57af5c65ef6ab6",
+}
+# Sorted filenames and binary SHA-256 digests from the pinned Windows release ZIP.
+CPU_RUNTIME_SHA256 = "259b8bf1873e1bbbd3c1c71a0f1f503fa0c7de640db734f9004568a1e723714c"
+
+
+def file_sha256(path: Path) -> bytes:
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(f"Missing or linked benchmark asset: {path.name}")
+    with path.open("rb") as source:
+        return file_digest(source, "sha256").digest()
+
+
+def verify_asset(path: Path, expected: str) -> None:
+    if file_sha256(path).hex() != expected:
+        raise ValueError(f"SHA-256 mismatch for benchmark asset: {path.name}")
+
+
+def verify_cpu_runtime(directory: Path) -> None:
+    if directory.is_symlink() or directory.is_junction():
+        raise ValueError(
+            "The benchmark runtime must be an extracted release directory."
+        )
+    manifest = sha256()
+    for file in sorted(directory.iterdir(), key=lambda path: path.name):
+        manifest.update(file.name.encode("utf-8") + b"\0" + file_sha256(file))
+    if manifest.hexdigest() != CPU_RUNTIME_SHA256:
+        raise ValueError(
+            "The CPU runtime differs from the pinned Windows release subset."
+        )
 
 
 def baseline_routes(data: dict, root: Path) -> dict:
@@ -180,6 +217,7 @@ def baseline_writing(data: dict) -> list[dict]:
 
 @contextmanager
 def native_cpu(runtime: Path, model: Path, port: int) -> Iterator:
+    verify_cpu_runtime(runtime.parent)
     address = f"http://127.0.0.1:{port}"
     process = subprocess.Popen(
         [
@@ -202,6 +240,7 @@ def native_cpu(runtime: Path, model: Path, port: int) -> Iterator:
         ],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
+        cwd=runtime.parent,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     memory = WorkingSet(process.pid)
@@ -247,6 +286,7 @@ def complete(
             "cache_prompt": True,
             "stop": ["<|im_end|>", "<|im_start|>"],
         },
+        timeout=240 if tokens > 200 else 90,
     )
     response.raise_for_status()
     return str(response.json()["content"]).strip(), 1000 * (time.perf_counter() - start)
@@ -254,7 +294,7 @@ def complete(
 
 def evaluate_generator(data: dict, client: httpx.Client, *, qwen: bool) -> dict:
     output: dict[str, Any] = {"writing": []}
-    if not qwen:
+    if not qwen and data.get("commands"):
         options = {str(index): entry.id for index, entry in enumerate(CATALOG, 1)}
         prompt = (
             "Classify a single user instruction. Reply with only the number of the best action from this menu, or 0 if not supported or too vague. Never carry out an action.\n"
@@ -283,7 +323,7 @@ def evaluate_generator(data: dict, client: httpx.Client, *, qwen: bool) -> dict:
             "You are a careful fiction copy editor. Follow the user's editing instructions without inventing facts.",
             f"{item['task']}\n\n{item['text']}",
             qwen=qwen,
-            tokens=200,
+            tokens=item.get("outputTokens", 200),
         )
         text = raw.casefold()
         output["writing"].append(
@@ -317,8 +357,20 @@ def main() -> None:
         action="store_true",
         help="Use the independent mixed search cohort.",
     )
+    parser.add_argument(
+        "--writing-chapter",
+        action="store_true",
+        help="Run only the held-out chapter on a generative candidate.",
+    )
     args = parser.parse_args()
-    data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    if args.writing_chapter and (
+        args.candidate not in {"smol", "qwen"} or args.search_validation
+    ):
+        parser.error(
+            "--writing-chapter requires smol or qwen without --search-validation"
+        )
+    fixture = CHAPTER if args.writing_chapter else FIXTURE
+    data = json.loads(fixture.read_text(encoding="utf-8"))
     if args.search_validation:
         data["search"] = json.loads(VALIDATION.read_text(encoding="utf-8"))
     if args.candidate == "builtin":
@@ -332,11 +384,12 @@ def main() -> None:
                 "writing": baseline_writing(data),
             }
     elif args.candidate in {"minilm", "arctic-xs"}:
+        model = args.assets / f"{args.candidate}.onnx"
+        verify_asset(model, ASSET_SHA256[args.candidate])
+        verify_asset(args.assets / "vocab.txt", ASSET_SHA256["vocabulary"])
         with WorkingSet() as memory:
             start = time.perf_counter()
-            encoder = Encoder(
-                args.assets / f"{args.candidate}.onnx", args.candidate == "arctic-xs"
-            )
+            encoder = Encoder(model, args.candidate == "arctic-xs")
             encoder.embed("Warm up this local encoder.")
             startup = 1000 * (time.perf_counter() - start)
             result = evaluate_encoder(data, encoder)
@@ -346,11 +399,12 @@ def main() -> None:
         model = args.reference if is_qwen else args.assets / "smollm2-135m-q4.gguf"
         if model is None:
             parser.error("--reference is required for the optional Qwen test")
+        verify_asset(model, ASSET_SHA256[args.candidate])
         runtime = (
             args.assets
             / "cpu-runtime"
             / ("llama-server.exe" if os.name == "nt" else "llama-server")
-        ).resolve()
+        ).absolute()
         with native_cpu(runtime, model.resolve(), args.port) as (
             client,
             memory,
