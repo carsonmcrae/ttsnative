@@ -11,6 +11,12 @@
 | Android paired browser    | On-device browser recognition only where the secure browser exposes it                        | Physical Android test of the on-device path, including network isolation and a clear unavailable state |
 | iOS paired browser        | On-device browser recognition only where the secure browser exposes it                        | Physical iOS test of the on-device path, including network isolation and a clear unavailable state     |
 
+The Windows desktop app ships the Microsoft runtime libraries needed for its optional Whisper
+component. The app copies them alongside the verified Whisper executable for each transcription.
+This lets it run from either Windows installation channel without changing system files. When running
+TTSNative from source on Windows, install the [Microsoft Visual C++ x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)
+if Windows reports that it cannot load a dictation library.
+
 macOS and Linux are host-browser targets for this work. Use **Dictate**, select **Use offline host
 dictation** where offered, then choose **Build and download offline dictation**. The host needs
 CMake and C/C++ build tools, including make, visible to TTSNative. On macOS, select an existing

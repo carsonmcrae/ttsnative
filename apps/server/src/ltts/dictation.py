@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import hashlib
 import io
+import logging
 import os
 import platform
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import wave
@@ -30,6 +32,7 @@ from ltts import dictation_build
 from ltts.common import NO_CONSOLE_WINDOW, ApiModel
 from ltts.container import ServicesDep
 from ltts.dictation_build import digest as _digest
+from ltts.engines.worker_launch import VC_RUNTIME_DLLS
 from ltts.errors import AppError, BusyError, EngineUnavailableError, PayloadTooLargeError
 from ltts.storage_router import require_host
 
@@ -55,6 +58,9 @@ _SAMPLE_RATE = 16_000
 _MAX_SECONDS = 60
 _MAX_BYTES = _MAX_SECONDS * _SAMPLE_RATE * 2 + 64
 _WORK = Lock()
+_WINDOWS_RUNTIME_DLLS = (*VC_RUNTIME_DLLS, "vcomp140.dll")
+_WINDOWS_LOADER_FAILURES = {0xC000007B, 0xC0000135, 0xC0000139}
+log = logging.getLogger("ltts.dictation")
 router = APIRouter(prefix="/api/dictation", tags=["offline dictation"], dependencies=[Depends(require_host)])
 Setup = Literal["windows-package", "source-build", "configured-runtime", "unsupported"]
 
@@ -246,11 +252,54 @@ def _validate_audio(data: bytes) -> None:
         ) from error
 
 
-def _transcribe(root: Path, data: bytes) -> Transcript:
+def _stage_windows_cli(root: Path, scratch: Path, desktop_runtime: Path) -> Path:
+    """Keep the DLLs beside Whisper, including for packaged apps where PATH is ignored."""
+    runtime = scratch / "runtime"
+    runtime.mkdir()
+    try:
+        for name in _WINDOWS_RUNTIME_DLLS:
+            shutil.copyfile(desktop_runtime / name, runtime / name)
+        for name, digest in _FILES.items():
+            target = runtime / name
+            shutil.copyfile(root / name, target)
+            if _digest(target) != digest:
+                raise OSError("Staged Whisper executable or library changed")
+    except OSError as error:
+        raise EngineUnavailableError(
+            "Windows dictation files are incomplete. Update or reinstall TTSNative, then try again.",
+            code="dictation_runtime_incomplete",
+        ) from error
+    return runtime / "whisper-cli.exe"
+
+
+def _transcription_failure(
+    error: OSError | subprocess.SubprocessError | UnicodeError, setup: Setup, *, desktop: bool,
+) -> EngineUnavailableError:
+    if isinstance(error, subprocess.CalledProcessError):
+        status = error.returncode & 0xFFFFFFFF
+        log.warning("Whisper exited while transcribing", extra={"exit_status": f"0x{status:08X}"})
+        if setup == "windows-package" and status in _WINDOWS_LOADER_FAILURES:
+            recovery = (
+                "Update or reinstall TTSNative, then try again."
+                if desktop
+                else "Install or repair the Microsoft Visual C++ x64 Redistributable, then try again."
+            )
+            return EngineUnavailableError(
+                f"Windows couldn’t load an offline dictation library. {recovery}",
+                code="dictation_runtime_load_failed",
+            )
+    else:
+        log.warning("Whisper could not finish transcription", extra={"failure_type": type(error).__name__})
+    return EngineUnavailableError(
+        "Local transcription failed. Retry with a shorter recording.", code="dictation_transcription_failed"
+    )
+
+
+def _transcribe(root: Path, data: bytes, desktop_runtime: Path | None) -> Transcript:
+    setup = _setup()
     if not _WORK.acquire(blocking=False):
         raise BusyError("Wait for the current dictation request to finish, then retry.")
     try:
-        setup = _setup()
         executable: Path | None
         if setup == "windows-package":
             executable = root / "whisper-cli.exe"
@@ -271,7 +320,12 @@ def _transcribe(root: Path, data: bytes) -> Transcript:
             )
         _validate_audio(data)
         with tempfile.TemporaryDirectory(prefix="ttsnative-dictation-") as scratch:
-            audio = Path(scratch) / "speech.wav"
+            scratch_root = Path(scratch)
+            workdir = root
+            if setup == "windows-package" and desktop_runtime is not None:
+                executable = _stage_windows_cli(root, scratch_root, desktop_runtime)
+                workdir = executable.parent
+            audio = scratch_root / "speech.wav"
             audio.write_bytes(data)
             command = [
                 str(executable),
@@ -293,14 +347,11 @@ def _transcribe(root: Path, data: bytes) -> Transcript:
                 timeout=120,
                 check=True,
                 creationflags=NO_CONSOLE_WINDOW if _managed_runtime() else 0,
-                cwd=root,
+                cwd=workdir,
             )
             return Transcript(text=completed.stdout.decode("utf-8").strip())
     except (OSError, subprocess.SubprocessError, UnicodeError) as error:
-        raise EngineUnavailableError(
-            "Local transcription failed. Retry with a shorter recording.",
-            code="dictation_transcription_failed",
-        ) from error
+        raise _transcription_failure(error, setup, desktop=desktop_runtime is not None) from error
     finally:
         _WORK.release()
 
@@ -315,4 +366,5 @@ async def transcribe(request: Request, services: ServicesDep) -> Transcript:
         if len(data) + len(chunk) > _MAX_BYTES:
             raise PayloadTooLargeError("Dictation accepts up to 60 seconds at a time.")
         data.extend(chunk)
-    return await run_in_threadpool(_transcribe, root, bytes(data))
+    desktop_runtime = Path(sys.executable).parent if services.settings.agent_kind == "desktop" else None
+    return await run_in_threadpool(_transcribe, root, bytes(data), desktop_runtime)

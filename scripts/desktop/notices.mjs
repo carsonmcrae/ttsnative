@@ -220,6 +220,10 @@ ${python.lines.join('\n')}
 
 4. WINDOWS PACKAGE
 ${packaging}
+The installer includes unmodified Microsoft Visual C++ and OpenMP x64 redistributable DLLs
+next to python.exe. The names, versions and hashes are in runtime-manifest.json.
+Microsoft redistribution terms: https://learn.microsoft.com/visualstudio/releases/2026/redistribution
+and https://learn.microsoft.com/visualstudio/releases/2022/redistribution.
 
 5. VOICE MODEL AND SYNTHETIC REFERENCE
 Kokoro 82M v1.0 (Apache-2.0): licenses\kokoro\README.txt and licenses\Apache-2.0.txt.

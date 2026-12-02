@@ -24,6 +24,15 @@ release, and the latest results. Design: [desktop-and-releases.md](../architectu
 | UI: update notice, install progress and failures, remind later, automatic checks, release history one version at a time (Older / Newer, marks), What's new (mocked app)                                                                                          | `apps/web/src/features/updates`        |
 | Version, change-file and release-notes rules; concurrent branches never collide                                                                                                                                                                                  | `npm run test:scripts`                 |
 
+The direct installer and Store package use the same app-local x64 Visual C++ runtime. The Windows
+build finds the `Microsoft.VC*.CRT` and matching `Microsoft.VC*.OpenMP` folders from one Visual Studio
+redistributable release. Builders can set `TTSNATIVE_VC_REDIST_DIR` to the version directory, its
+`x64` directory, the CRT directory with its matching OpenMP sibling, or a flat directory containing
+`msvcp140.dll`, `msvcp140_1.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`, and `vcomp140.dll` from
+the same version. The build verifies the Microsoft Authenticode signature and architecture and
+records the staged files in `runtime-manifest.json`. Whisper uses the OpenMP DLL for offline
+dictation on a clean Windows installation. [Microsoft redistribution terms](https://learn.microsoft.com/visualstudio/releases/2026/redistribution)
+
 ## What the automated checks prove, and what still needs a person
 
 | Area                                                        | Proved by CI on a clean `windows-2025` runner                                                                                                                                  | Still needs a person on Windows 11                                                                       |

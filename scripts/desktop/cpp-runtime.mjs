@@ -4,10 +4,10 @@
 /**
  * Purpose: Ship the Microsoft Visual C++ runtime with the bundled Python, and prove that nothing in the
  *   runtime needs a DLL a clean Windows PC lacks.
- * Scope: Copies msvcp140, msvcp140_1, vcruntime140 and vcruntime140_1 next to python.exe from one
- *   Microsoft-signed set (Visual Studio's redistributable folder, found with vswhere, or the folder in
- *   TTSNATIVE_VC_REDIST_DIR), keeping a newer copy already there, and returns their versions and
- *   SHA-256 for the runtime's records. Then reads every .dll, .pyd and .exe in the runtime and fails on
+ * Scope: Copies the Microsoft-signed x64 CRT and OpenMP libraries next to python.exe from one
+ *   Visual Studio redistributable release (found with vswhere or TTSNATIVE_VC_REDIST_DIR), keeping newer
+ *   verified libraries already there. Records the shipped versions and SHA-256. Then reads every
+ *   .dll, .pyd and .exe in the runtime and fails on
  *   any import that is neither shipped nor part of Windows. Build machines have the C++ runtime
  *   installed system-wide, so a missing copy only shows on a clean PC: ONNX Runtime fails to load and
  *   the default voice can't speak. Usage: `node scripts/desktop/cpp-runtime.mjs <runtime folder>`
@@ -16,13 +16,17 @@
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { BootstrapError, ok, printFailure, step } from '../lib/log.mjs';
 import { missingImports, peImports } from '../lib/pe-imports.mjs';
 
-const FILES = ['msvcp140.dll', 'msvcp140_1.dll', 'vcruntime140.dll', 'vcruntime140_1.dll'];
+const CRT_FILES = ['msvcp140.dll', 'msvcp140_1.dll', 'vcruntime140.dll', 'vcruntime140_1.dll'];
+const OPENMP = 'vcomp140.dll';
+const FILES = [...CRT_FILES, OPENMP];
+const CRT_DIRECTORY = /^(Microsoft\.VC\d+)\.CRT$/i;
+const MICROSOFT = /(?:^|,\s*)O="?Microsoft Corporation"?(?:\s*,|$)/;
 /** Libraries built with MSVC 14.40 or later need a C++ runtime at least that new. */
 const MINIMUM = '14.40';
 const WINDOWS = process.env.SystemRoot ?? String.raw`C:\Windows`;
@@ -39,10 +43,45 @@ function compareDotted(a, b) {
   return 0;
 }
 
-/** The redistributable folder of the newest Visual Studio, or the one named in the environment. */
-function redistFolder() {
+/** Locate a flat redistributable or a matched Visual Studio CRT and OpenMP pair. @param {string} directory */
+export function redistributableFiles(directory) {
+  if (!statSync(directory, { throwIfNoEntry: false })?.isDirectory()) return null;
+  const flat = FILES.map((name) => path.join(directory, name));
+  if (complete(flat)) return flat;
+  const ownFamily = CRT_DIRECTORY.exec(path.basename(directory));
+  const crtDirectories = ownFamily
+    ? [directory]
+    : readdirSync(directory, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && CRT_DIRECTORY.test(entry.name))
+        .map((entry) => path.join(directory, entry.name))
+        .sort();
+  for (const crt of crtDirectories) {
+    const openmp = path.basename(crt).replace(/\.CRT$/i, '.OpenMP');
+    const files = [
+      ...CRT_FILES.map((name) => path.join(crt, name)),
+      path.join(path.dirname(crt), openmp, OPENMP),
+    ];
+    if (complete(files)) return files;
+  }
+  return null;
+}
+
+/** @param {string[]} files */
+function complete(files) {
+  return files.every((file) => statSync(file, { throwIfNoEntry: false })?.isFile());
+}
+
+/** The redistributable files of the newest Visual Studio, or the path named in the environment. */
+function redistSource() {
   const named = process.env.TTSNATIVE_VC_REDIST_DIR;
-  if (named) return { folder: named, source: 'TTSNATIVE_VC_REDIST_DIR' };
+  if (named) {
+    const folder = path.resolve(named);
+    const files = redistributableFiles(folder) ?? redistributableFiles(path.join(folder, 'x64'));
+    if (files) return { files, source: 'TTSNATIVE_VC_REDIST_DIR' };
+    throw new BootstrapError('TTSNATIVE_VC_REDIST_DIR is missing the x64 CRT or OpenMP files.', [
+      `Use a flat folder with ${FILES.join(', ')}, or a Visual Studio redistributable with matched CRT and OpenMP folders.`,
+    ]);
+  }
   const programs = process.env['ProgramFiles(x86)'] ?? String.raw`C:\Program Files (x86)`;
   const vswhere = path.join(programs, 'Microsoft Visual Studio', 'Installer', 'vswhere.exe');
   const studio = existsSync(vswhere)
@@ -55,21 +94,21 @@ function redistFolder() {
   const versions =
     root && existsSync(root) ? readdirSync(root).filter((n) => /^\d+(\.\d+)+$/.test(n)) : [];
   for (const version of versions.toSorted((a, b) => compareDotted(b, a))) {
-    const x64 = path.join(root, version, 'x64');
-    const crt = existsSync(x64) && readdirSync(x64).find((n) => /^Microsoft\.VC\d+\.CRT$/.test(n));
-    if (crt)
-      return { folder: path.join(x64, crt), source: `Visual Studio redistributable ${version}` };
+    const files = redistributableFiles(path.join(root, version, 'x64'));
+    if (files) return { files, source: `Visual Studio redistributable ${version}` };
   }
   throw new BootstrapError('The Microsoft Visual C++ redistributable files were not found.', [
     'Install Visual Studio or its Build Tools with the C++ workload, or set TTSNATIVE_VC_REDIST_DIR',
-    'to a folder holding Microsoft-signed msvcp140.dll, msvcp140_1.dll, vcruntime140.dll and vcruntime140_1.dll.',
+    'to a trusted x64 redistributable containing the matching CRT and OpenMP libraries.',
   ]);
 }
+
+/** @typedef {{ file: string, valid: boolean, signer: string, version: string }} RuntimeFile */
 
 /**
  * Each file's Authenticode signature and file version, read by Windows itself.
  * @param {string[]} files
- * @returns {{ file: string, valid: boolean, signer: string, version: string }[]}
+ * @returns {RuntimeFile[]}
  */
 function describe(files) {
   const script = [
@@ -87,45 +126,77 @@ function describe(files) {
     env: { ...process.env, TTSNATIVE_FILES: files.join('|') },
   });
   if (result.status !== 0)
-    throw new BootstrapError(`Couldn't read the signatures: ${result.stderr.trim()}`);
+    throw new BootstrapError(
+      `Couldn't read the signatures: ${result.stderr?.trim() || result.error?.message || 'PowerShell exited unexpectedly.'}`,
+    );
   const parsed = JSON.parse(result.stdout);
   return Array.isArray(parsed) ? parsed : [parsed];
 }
 
-/**
- * Copies the C++ runtime next to python.exe and returns what was shipped.
- * @param {string} pythonDir
- */
-export function bundleCppRuntime(pythonDir) {
-  const { folder, source } = redistFolder();
-  step(`Microsoft Visual C++ runtime (${source})…`);
-  const offered = describe(FILES.map((name) => path.join(folder, name)));
+/** @param {Buffer} image */
+function isX64(image) {
+  if (image.length < 64 || image.readUInt16LE(0) !== 0x5a4d) return false;
+  const pe = image.readUInt32LE(0x3c);
+  return (
+    pe + 6 <= image.length &&
+    image.readUInt32LE(pe) === 0x4550 &&
+    image.readUInt16LE(pe + 4) === 0x8664
+  );
+}
+
+/** Read the final bytes and fail closed on unexpected versions, signatures, or architecture. @param {RuntimeFile} file */
+function verifiedRuntime(file) {
+  if (!file.valid || !MICROSOFT.test(file.signer)) {
+    throw new BootstrapError(`${file.file} is not signed by Microsoft.`);
+  }
+  if (!/^\d+\.\d+\.\d+\.\d+$/.test(file.version) || compareDotted(file.version, MINIMUM) < 0) {
+    throw new BootstrapError(
+      `${file.file} is version ${file.version}; ${MINIMUM} or later is needed.`,
+    );
+  }
+  const bytes = readFileSync(file.file);
+  if (!isX64(bytes)) throw new BootstrapError(`${file.file} is not an x64 library.`);
+  return bytes;
+}
+
+/** Stage the verified release and record the files that will actually ship. @param {string} pythonDir @param {string[]} files @param {typeof describe} [inspect] */
+export function copyCppRuntime(pythonDir, files, inspect = describe) {
+  const offered = inspect(files);
+  for (const file of offered) verifiedRuntime(file);
+  if (new Set(offered.map((file) => file.version)).size !== 1) {
+    throw new BootstrapError(
+      'Use the CRT and OpenMP libraries from the same redistributable version.',
+    );
+  }
+  const targets = FILES.map((name) => path.join(pythonDir, name));
+  const present = targets.filter((file) => existsSync(file));
+  const current = new Map(
+    (present.length ? inspect(present) : []).map((file) => [
+      path.basename(file.file).toLowerCase(),
+      file,
+    ]),
+  );
   for (const file of offered) {
-    if (!file.valid || !/\bO="?Microsoft Corporation/.test(file.signer)) {
-      throw new BootstrapError(`${file.file} is not signed by Microsoft.`);
-    }
-    if (compareDotted(file.version, MINIMUM) < 0) {
-      throw new BootstrapError(
-        `${file.file} is version ${file.version}; ${MINIMUM} or later is needed.`,
-      );
+    const name = path.basename(file.file).toLowerCase();
+    const installed = current.get(name);
+    if (installed && compareDotted(installed.version, file.version) > 0) {
+      verifiedRuntime(installed);
+    } else {
+      copyFileSync(file.file, path.join(pythonDir, name));
     }
   }
-  const present = FILES.filter((name) => existsSync(path.join(pythonDir, name)));
-  const current = new Map(
-    (present.length ? describe(present.map((name) => path.join(pythonDir, name))) : []).map(
-      (file) => [path.basename(file.file).toLowerCase(), file.version],
-    ),
-  );
-  const files = offered.map((file) => {
-    const name = path.basename(file.file).toLowerCase();
-    const kept = current.has(name) && compareDotted(current.get(name) ?? '', file.version) > 0;
-    if (!kept) copyFileSync(file.file, path.join(pythonDir, name));
-    const sha256 = createHash('sha256')
-      .update(readFileSync(path.join(pythonDir, name)))
-      .digest('hex');
-    return { name, version: kept ? current.get(name) : file.version, sha256 };
-  });
-  return { source, files };
+  return inspect(targets).map((file) => ({
+    name: path.basename(file.file).toLowerCase(),
+    version: file.version,
+    sha256: createHash('sha256').update(verifiedRuntime(file)).digest('hex'),
+  }));
+}
+
+/** @param {string} pythonDir */
+export function bundleCppRuntime(pythonDir) {
+  const { files, source } = redistSource();
+  step(`Microsoft Visual C++ runtime (${source})…`);
+  return { source, files: copyCppRuntime(pythonDir, files) };
 }
 
 /**

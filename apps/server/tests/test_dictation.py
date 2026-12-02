@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import shutil
 import subprocess
 import wave
 import zipfile
@@ -309,6 +310,89 @@ def test_transcribe_uses_local_arguments_and_removes_temporary_audio(
     assert client.post("/api/dictation/transcribe", content=wav()).json()["error"]["code"] == (
         "dictation_transcription_failed"
     )
+
+
+@pytest.mark.parametrize("condition", ["ready", "missing DLL", "changed Whisper copy"])
+def test_windows_desktop_stages_verified_whisper_with_app_local_libraries(
+    condition: str,
+    client: TestClient,
+    services: Services,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    expected_files: dict[str, bytes],
+) -> None:
+    runtime = tmp_path / "installed" / "python"
+    runtime.mkdir(parents=True)
+    monkeypatch.setattr(dictation.sys, "executable", str(runtime / "ttsnative-backend.exe"))
+    monkeypatch.setattr(services.settings, "agent_kind", "desktop")
+    libraries = {name: f"bundled {name}".encode() for name in dictation._WINDOWS_RUNTIME_DLLS}
+    for name, data in libraries.items():
+        (runtime / name).write_bytes(data)
+    root = dictation._root(services)
+    root.mkdir(parents=True)
+    for name, data in expected_files.items():
+        (root / name).write_bytes(data)
+
+    original_copy = shutil.copyfile
+    staged: list[Path] = []
+
+    def copy(source: Path, destination: Path) -> Path:
+        staged.append(destination.parent)
+        result = original_copy(source, destination)
+        if condition == "changed Whisper copy" and source.name == "ggml-cpu.dll":
+            destination.write_bytes(b"modified")
+        return result
+
+    monkeypatch.setattr(dictation.shutil, "copyfile", copy)
+    if condition == "missing DLL":
+        (runtime / "vcomp140.dll").unlink()
+    launched: list[Path] = []
+
+    def run(command: list[str], **options: object) -> subprocess.CompletedProcess[bytes]:
+        program = Path(command[0])
+        launched.append(program)
+        assert program.parent == options["cwd"] == staged[0]
+        assert program != root / program.name
+        assert {p.name: p.read_bytes() for p in program.parent.iterdir()} == {
+            **libraries,
+            **{name: expected_files[name] for name in dictation._FILES},
+        }
+        assert Path(command[command.index("-m") + 1]) == root / dictation._MODEL_NAME
+        assert Path(command[command.index("-f") + 1]).read_bytes() == wav()
+        return subprocess.CompletedProcess(command, 0, stdout=b"App-local libraries worked.")
+
+    monkeypatch.setattr(dictation.subprocess, "run", run)
+    result = client.post("/api/dictation/transcribe", content=wav())
+    if condition == "ready":
+        assert result.json() == {"text": "App-local libraries worked."}
+        assert len(launched) == 1
+    else:
+        assert result.json()["error"]["code"] == "dictation_runtime_incomplete"
+        assert not launched
+    assert staged and not staged[0].parent.exists()
+    assert {p.name: p.read_bytes() for p in root.iterdir()} == expected_files
+
+
+@pytest.mark.parametrize(
+    ("setup", "status", "desktop", "code", "message"),
+    [
+        ("windows-package", -1073741515, True, "dictation_runtime_load_failed", "reinstall TTSNative"),
+        ("windows-package", 3221225781, False, "dictation_runtime_load_failed", "Visual C++"),
+        ("windows-package", 1, True, "dictation_transcription_failed", "shorter recording"),
+        ("source-build", 3221225781, False, "dictation_transcription_failed", "shorter recording"),
+    ],
+)
+def test_recognizer_exit_reports_only_the_process_status(
+    setup: dictation.Setup, status: int, desktop: bool, code: str, message: str,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    failure = subprocess.CalledProcessError(status, "private path", stderr=b"private recording")
+    result = dictation._transcription_failure(failure, setup, desktop=desktop)
+    assert result.code == code
+    assert message in result.message
+    assert caplog.records[-1].__dict__["exit_status"] == f"0x{status & 0xFFFFFFFF:08X}"
+    assert "private" not in caplog.text
+    assert "private" not in result.message
 
 
 @pytest.mark.parametrize("previous", [True, False])
