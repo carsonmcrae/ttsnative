@@ -7,6 +7,7 @@
  */
 import { DESKTOP_ZOOM_LEVELS } from '@/app/DesktopZoom';
 import { isIntensity } from '@/features/sfx/preferences';
+import { DICTATION_INPUT_KEY } from '@/lib/deviceSettings';
 
 const FORMAT = 'ttsnative-device-preferences';
 const VERSION = 1;
@@ -103,6 +104,11 @@ const rules = new Map<string, Rule>(
         trebleDb: range(-9, 0),
         bassDb: range(0, 6),
       }),
+    },
+    dictationInput: {
+      key: DICTATION_INPUT_KEY,
+      label: 'Dictation microphone',
+      check: (value) => typeof value === 'string' && value.length <= 160,
     },
     desktopZoom: {
       key: 'ttsnative.desktop.zoom',

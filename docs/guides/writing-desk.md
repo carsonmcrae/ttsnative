@@ -18,6 +18,8 @@ In the Windows x64 app, use **Dictate** in a chapter or in **Simple TTS**. On fi
 
 The local browser can use on-device speech recognition where supported. In a browser on the Windows host, **Use offline Windows dictation** also offers the Whisper component. Audio and transcripts stay on this computer. If Windows blocks the microphone, allow desktop apps to use it in **Settings → Privacy & security → Microphone**, then retry. For recurring failures, **Report on GitHub** opens a draft with the error ID for you to review.
 
+In Windows dictation, open **Microphone settings** beside **Dictate** to choose an input and select **Test microphone**. Speak and watch the level meter. If it stays still, try another input or check **Windows Settings → System → Sound → Input**. Your device preference backup includes your input choice. Choose **System default** or another input if you restore to a device that does not have the same microphone.
+
 ## Review Markdown before importing
 
 When you add one Markdown file on the computer running TTSNative, review its reading preview before saving it to the Library. You can edit the Markdown, refresh the preview, and then import it. In body text, an ordinary newline, two trailing spaces, or a trailing backslash starts a new line within the same paragraph. A blank line starts a new paragraph and gives playback a longer pause. A wrap inside a heading joins the title on one line unless you use two trailing spaces or a backslash to keep the break.

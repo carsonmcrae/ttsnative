@@ -5,15 +5,17 @@
  * Scope: Simulated device and local server, with real WAV encoding.
  * Does NOT belong: Installed WebView2 or physical microphone certification.
  */
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { PcmRecorder } from '@/lib/audio/pcmRecorder';
+import { DICTATION_INPUT_KEY } from '@/lib/deviceSettings';
 import { MicrophoneError } from '@/lib/audio/recorder';
 import { json, mockApi } from '@/test/render';
 import { NativeDictation } from './NativeDictation';
 
 afterEach(() => {
+  localStorage.removeItem(DICTATION_INPUT_KEY);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -40,6 +42,44 @@ function hold<T>() {
 
 const ready = { supported: true, installed: true };
 const clip = { samples: new Float32Array([0.1, 0.2, 0.1]), sampleRate: 16_000 };
+it('lets the writer test and reuse a specific input without transcribing the test', async () => {
+  const { calls } = mockApi({ 'GET /api/dictation': ready });
+  vi.stubGlobal('navigator', {
+    mediaDevices: {
+      enumerateDevices: async () => [
+        { kind: 'audioinput', deviceId: 'headset', label: 'USB headset' },
+      ],
+    },
+  });
+  const start = vi.spyOn(PcmRecorder.prototype, 'start').mockResolvedValue();
+  vi.spyOn(PcmRecorder.prototype, 'level').mockReturnValue(0.6);
+  const { user, dictate } = openNative();
+  await user.click(screen.getByRole('button', { name: 'Microphone settings' }));
+  await user.selectOptions(
+    screen.getByLabelText('Dictation microphone'),
+    await screen.findByText('USB headset'),
+  );
+  await user.click(screen.getByRole('button', { name: 'Test microphone' }));
+  await waitFor(() => expect(screen.getByRole('meter')).toHaveAttribute('value', '0.6'));
+  await user.click(screen.getByRole('button', { name: 'Stop microphone test' }));
+  expect(calls).toHaveLength(0);
+  await dictate();
+  expect(start).toHaveBeenNthCalledWith(1, 'headset', expect.any(Function));
+  expect(start).toHaveBeenNthCalledWith(2, 'headset', expect.any(Function));
+});
+
+it('shows a saved input even if device enumeration fails', async () => {
+  localStorage.setItem(DICTATION_INPUT_KEY, JSON.stringify('headset'));
+  vi.stubGlobal('navigator', {
+    mediaDevices: { enumerateDevices: vi.fn().mockRejectedValue(new Error('denied')) },
+  });
+  const { user } = openNative();
+  await user.click(screen.getByRole('button', { name: 'Microphone settings' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t list microphones');
+  expect(screen.getByLabelText('Dictation microphone')).toHaveValue('headset');
+  await user.click(screen.getByRole('button', { name: 'Microphone settings' }));
+  expect(screen.queryByLabelText('Dictation microphone')).not.toBeInTheDocument();
+});
 it('requires an explicit download and sends only the captured WAV to localhost', async () => {
   let installed = false;
   const { calls } = mockApi({

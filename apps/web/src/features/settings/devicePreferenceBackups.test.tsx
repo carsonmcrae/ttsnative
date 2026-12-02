@@ -8,6 +8,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
+import { DICTATION_INPUT_KEY } from '@/lib/deviceSettings';
 import { DevicePreferenceBackups } from './DevicePreferenceBackups';
 import {
   collectDevicePreferences,
@@ -53,6 +54,7 @@ it('collects only supported preference values and retains the storage encoding o
       'ltts.cleanup',
       { noiseReduction: 0.4, lowCut: true, trebleDb: -5, bassDb: 2 },
     ],
+    dictationInput: [DICTATION_INPUT_KEY, 'device+hash/1='],
     desktopZoom: ['ttsnative.desktop.zoom', 125],
     playerSize: ['ttsnative.player.size', 120],
     sidebar: ['ttsnative.sidebar.collapsed', false],
@@ -65,13 +67,14 @@ it('collects only supported preference values and retains the storage encoding o
   ];
   injected.forEach((key) => localStorage.setItem(key, 'private'));
   const expected = Object.entries(settings).map(([name, [key, value]]) => {
-    const encoded = typeof value === 'string' ? value : JSON.stringify(value);
+    const encoded =
+      name !== 'dictationInput' && typeof value === 'string' ? value : JSON.stringify(value);
     localStorage.setItem(key, encoded);
     return { name, key, value, encoded };
   });
   const reads = vi.spyOn(Storage.prototype, 'getItem');
   const backup = collectDevicePreferences();
-  expect(backup).toMatchObject({ count: 14, skipped: 0 });
+  expect(backup).toMatchObject({ count: 15, skipped: 0 });
   expect(reads.mock.calls.map(([key]) => key)).toEqual(expected.map(({ key }) => key));
   expect(JSON.parse(backup.text)).toEqual({
     format: FORMAT,
@@ -121,6 +124,8 @@ it.each([
   ['invalid object type', contents({ music: null }), 'unsupported'],
   ['invalid track', contents({ music: { trackId: '../recording.wav' } }), 'unsupported'],
   ['invalid voice ID', contents({ voiceFavorites: ['custom:voice with spaces'] }), 'unsupported'],
+  ['non-string microphone', contents({ dictationInput: 2 }), 'unsupported'],
+  ['oversize microphone identifier', contents({ dictationInput: 'x'.repeat(161) }), 'unsupported'],
   [
     'too many favorites',
     contents({ voiceFavorites: Array.from({ length: 1025 }, () => 'kokoro:test') }),

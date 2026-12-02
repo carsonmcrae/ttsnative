@@ -27,6 +27,7 @@ docs: changed
 ## Fixed
 
 - Show recovery instructions and a GitHub issue draft with a matching error ID when dictation fails.
+- Choose and test your dictation microphone in the editor. Device preference backups include the selected input.
 - Markdown line breaks now stay within their paragraphs and are respected in both reading and playback.
 - Keep wrapped Markdown titles as a single heading when importing and exporting. Deliberate line breaks still work in headings and poetry.
 
