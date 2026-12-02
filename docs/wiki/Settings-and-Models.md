@@ -159,6 +159,12 @@ warning (see [Other Devices](Other-Devices)).
 CPU count and RAM), the GPU (or "None detected (CPU mode)"), who made the app and its licence, with a
 link to the source code and how to credit the project.
 
+On the computer running TTSNative, **View activity log** shows recent model downloads, voice jobs
+and exports, with their current status, time and any error code. Voice Designer setup has the same
+button. The activity view omits document titles and voice descriptions. In the Windows app,
+**Open log folder** includes the server log. When running from source, look for `[api]` in the
+terminal and `[TTSNative]` engine setup messages in the browser's developer console.
+
 **Version** shows whether this is a stable release or a development build. In the
 [Windows app](Windows-App) you can **Check for updates**, turn automatic checks on or off, and open
 the data folder, the log folder and the third-party notices. From source, it says that the app updates

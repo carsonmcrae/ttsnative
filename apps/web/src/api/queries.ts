@@ -8,7 +8,7 @@
  * Does NOT belong: Presentation or playback state.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, apiBlob } from './client';
+import { api, ApiError, apiBlob } from './client';
 import type {
   Cleanup,
   Delivery,
@@ -123,6 +123,15 @@ export function useJob(id: string | null | undefined) {
   });
 }
 
+export function useRecentJobs(open: boolean) {
+  return useQuery({
+    queryKey: ['jobs'],
+    queryFn: ({ signal }) => api<JobOut[]>('/api/jobs', { signal }),
+    enabled: open,
+    refetchInterval: (query) => (open && query.state.data?.some(isJobActive) ? POLL_MS : false),
+  });
+}
+
 export function isJobActive(job: JobOut | undefined): boolean {
   return Boolean(job && ACTIVE_JOB.has(job.status));
 }
@@ -225,8 +234,17 @@ export function useInstallEngine() {
         method: 'POST',
         json: { option: input.option ?? null },
       }),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.engines }),
+    onSuccess: (job, { engineId }) => {
+      console.log('[TTSNative] Engine install accepted', { engineId, jobId: job.id });
+      return client.invalidateQueries({ queryKey: keys.engines });
+    },
+    onError: (error, { engineId }) => reportEngineRequestFailure(engineId, 'install', error),
   });
+}
+
+function reportEngineRequestFailure(engineId: string, operation: string, error: Error) {
+  const code = error instanceof ApiError ? error.code : 'unexpected';
+  console.warn('[TTSNative] Engine request failed', { engineId, operation, code });
 }
 
 /**
@@ -238,7 +256,15 @@ export function useEngineJob(action: 'update' | 'repair') {
   return useMutation({
     mutationFn: (engineId: string) =>
       api<JobOut>(`/api/engines/${engineId}/${action}`, { method: 'POST' }),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.engines }),
+    onSuccess: (job, engineId) => {
+      console.log('[TTSNative] Engine request accepted', {
+        engineId,
+        operation: action,
+        jobId: job.id,
+      });
+      return client.invalidateQueries({ queryKey: keys.engines });
+    },
+    onError: (error, engineId) => reportEngineRequestFailure(engineId, action, error),
   });
 }
 

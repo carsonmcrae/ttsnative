@@ -18,7 +18,16 @@ from ltts.modelstore.store import Artifact, ArtifactFile
 ASSETS = Path(__file__).with_name("voice_designer_assets")
 ENGINE_ID = "qwen-designer"
 PYTHON_VERSION = "3.11.16"
-MODEL_HOSTS = frozenset({"huggingface.co", "cas-bridge.xethub.hf.co", "cdn-lfs.huggingface.co"})
+# Pinned Hub URLs can redirect through Hugging Face's documented AWS or GCP download CDN.
+MODEL_HOSTS = frozenset(
+    {
+        "huggingface.co",
+        "cas-bridge.xethub.hf.co",
+        "cdn-lfs.huggingface.co",
+        "us.aws.cdn.hf.co",
+        "us.gcp.cdn.hf.co",
+    }
+)
 WHEEL_HOSTS = frozenset({"files.pythonhosted.org", "download-r2.pytorch.org", "download.pytorch.org"})
 TOKENIZER_WEIGHTS = "speech_tokenizer/model.safetensors"
 

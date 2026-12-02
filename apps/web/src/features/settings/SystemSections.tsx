@@ -21,6 +21,7 @@ import { useToast } from '@/components/ui/Toast';
 import { EnginePanel } from '@/features/engines/EngineSetup';
 import { PerformanceSettings } from '@/features/engines/PerformanceSettings';
 import { ImportedMediaPanel } from '@/features/imported-media/ImportedMediaPanel';
+import { JobActivityButton } from '@/features/jobs/JobActivity';
 import { AboutUpdates } from '@/features/updates/AboutUpdates';
 import { isDesktop } from '@/lib/desktop';
 import { formatBytes } from '@/lib/format';
@@ -190,33 +191,35 @@ export function AboutSection() {
           </div>
         ))}
       </dl>
-      {info ? (
-        <Button
-          className="mt-4"
-          icon={<ClipboardCopy size={15} />}
-          onClick={() => {
-            const report = diagnosticsReport(info, version);
-            // A phone on the home network uses plain HTTP, where browsers offer no clipboard: the
-            // report is then shown below to copy by hand instead of the button doing nothing.
-            void Promise.resolve()
-              .then(() => navigator.clipboard.writeText(report))
-              .then(() => {
-                setUncopied(null);
-                toast.notify(
-                  'success',
-                  'Diagnostics copied',
-                  'Contains no documents or personal data.',
-                );
-              })
-              .catch(() => {
-                setUncopied(report);
-                toast.notify('error', 'Copy failed', 'Select the details below and copy them.');
-              });
-          }}
-        >
-          Copy diagnostics
-        </Button>
-      ) : null}
+      <div className="mt-4 flex flex-wrap gap-2">
+        {info ? (
+          <Button
+            icon={<ClipboardCopy size={15} />}
+            onClick={() => {
+              const report = diagnosticsReport(info, version);
+              // A phone on the home network uses plain HTTP, where browsers offer no clipboard: the
+              // report is then shown below to copy by hand instead of the button doing nothing.
+              void Promise.resolve()
+                .then(() => navigator.clipboard.writeText(report))
+                .then(() => {
+                  setUncopied(null);
+                  toast.notify(
+                    'success',
+                    'Diagnostics copied',
+                    'Contains no documents or personal data.',
+                  );
+                })
+                .catch(() => {
+                  setUncopied(report);
+                  toast.notify('error', 'Copy failed', 'Select the details below and copy them.');
+                });
+            }}
+          >
+            Copy diagnostics
+          </Button>
+        ) : null}
+        {onThisComputer() ? <JobActivityButton /> : null}
+      </div>
       {uncopied === null ? null : (
         <textarea
           readOnly

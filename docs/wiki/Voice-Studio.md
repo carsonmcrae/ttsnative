@@ -18,6 +18,9 @@ a longer guided session. The reader and default voices are available without Voi
    character in the cast. An audiobook export uses the narrator and cast you selected. **Harbor
    Narrator** is a ready-made voice in the catalog and uses the same optional engine.
 
+Choose **View activity log** in the Voice Designer setup panel if a download stops. You can also
+open it later in **Settings → About** to see the job's outcome and error details.
+
 Essential and complete library backups include saved designed voices and their references. When
 you open a restored library, install the optional pack on a compatible host before generating new
 speech. The backup archive contains private library data and is unencrypted.

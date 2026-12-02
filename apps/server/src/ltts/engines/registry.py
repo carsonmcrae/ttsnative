@@ -11,11 +11,14 @@ Does NOT belong: Engine internals, caching or HTTP.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
+from functools import partial
 from threading import Lock
 
+from ltts.engines import install_errors
 from ltts.engines.base import (
     DESIGNER_ENGINE,
     AcceleratorConfigurable,
@@ -37,6 +40,29 @@ from ltts.modelstore.store import ModelDamagedError
 CustomVoiceResolver = Callable[[str], tuple[str, VoiceSpec, str]]
 CustomVoiceLister = Callable[[], list[VoiceInfo]]
 _KOKORO_ACCELERATOR = "kokoro-cuda"
+log = logging.getLogger(__name__)
+
+# Only application-defined codes belong in the log. Worker and download details can include
+# signed URLs and local paths even when a message is safe to show to the current user.
+_ENGINE_JOB_CODES = frozenset({
+    "accelerator_out_of_memory", "accelerator_unavailable", "artifact_not_found", "checksum_mismatch",
+    "designer_install_failed", "download_failed", "engine_load_failed", "engine_not_installed",
+    "engine_runtime_damaged", "engine_timeout", "engine_unavailable", "engine_updating", "engine_worker_failed",
+    "insufficient_disk_space", "internal_error", "invalid_install_option", "invalid_option", "model_bundled",
+    "model_damaged", "needs_gpu", "no_update", "uv_missing", "uv_not_found",
+    install_errors.BLOCKED, install_errors.CERTIFICATE, install_errors.DISK_FULL, install_errors.FAILED,
+    install_errors.NETWORK, install_errors.UPDATE_FAILED,
+})  # fmt: skip
+
+
+def _log_engine_job(engine_id: str, operation: str, job_id: str, status: JobStatus, code: str | None) -> None:
+    fields = {"engine": engine_id, "operation": operation, "job_id": job_id, "status": status.value}
+    if status is JobStatus.FAILED:
+        reason = code or ""
+        fields["error_code"] = reason if reason in _ENGINE_JOB_CODES else "engine_job_failed"
+        log.warning("optional engine job", extra=fields)
+    else:
+        log.info("optional engine job", extra=fields)
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,6 +154,7 @@ class EngineRegistry:
             {"engineId": "kokoro", "accelerator": "cuda"},
             engine.install_accelerator,
             key=_KOKORO_ACCELERATOR,
+            observe=partial(_log_engine_job, _KOKORO_ACCELERATOR, "install"),
         )
 
     def uninstall_accelerator(self) -> None:
@@ -204,6 +231,7 @@ class EngineRegistry:
                 {"engineId": engine_id, "option": option},
                 lambda ctx: engine.install(ctx, option),
                 key=engine_id,
+                observe=partial(_log_engine_job, engine.id, "install"),
             )
 
     def update(self, engine_id: str) -> JobOut:
@@ -214,7 +242,13 @@ class EngineRegistry:
                 return active
             if not (info := engine.info()).update_available:
                 raise ConflictError(f"{info.name} is already up to date.", code="no_update")
-            return self._jobs.submit("install", {"engineId": engine_id, "update": True}, engine.update, key=engine_id)
+            return self._jobs.submit(
+                "install",
+                {"engineId": engine_id, "update": True},
+                engine.update,
+                key=engine_id,
+                observe=partial(_log_engine_job, engine.id, "update"),
+            )
 
     def repair(self, engine_id: str) -> JobOut:
         """Re-download damaged model files as an ``install`` job (shared progress, cancel and guards)."""
@@ -224,7 +258,13 @@ class EngineRegistry:
                 return active
             if (info := engine.info()).status != "needs_repair":
                 raise ConflictError(f"{info.name}'s model files are intact.", code="no_repair_needed")
-            return self._jobs.submit("install", {"engineId": engine_id, "repair": True}, engine.repair, key=engine_id)
+            return self._jobs.submit(
+                "install",
+                {"engineId": engine_id, "repair": True},
+                engine.repair,
+                key=engine_id,
+                observe=partial(_log_engine_job, engine.id, "repair"),
+            )
 
     def uninstall(self, engine_id: str) -> None:
         with self._engine_change(engine_id):

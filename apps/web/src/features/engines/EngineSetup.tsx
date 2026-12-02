@@ -58,6 +58,14 @@ function useEngineInstall(engine: EngineInfo) {
     notified.current = finished.id;
     void refetch();
     const verb = VERB[jobKind(finished)];
+    const outcome = {
+      jobId: finished.id,
+      operation: jobKind(finished),
+      status: finished.status,
+      code: finished.errorCode,
+    };
+    if (finished.status === 'failed') console.error('[TTSNative] Engine job failed', outcome);
+    else console.log('[TTSNative] Engine job finished', outcome);
     if (finished.status === 'succeeded') toast.notify('success', `${engine.name} ${verb.done}`);
     if (finished.status === 'failed')
       toast.notify('error', `${engine.name} ${jobKind(finished)} failed`, finished.message);

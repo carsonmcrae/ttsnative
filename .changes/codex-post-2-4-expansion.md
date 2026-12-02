@@ -2,7 +2,7 @@
 bump: minor
 desktop: changed
 browser: changed
-phone: limited: editing, private comments, media management, backup controls and voice design stay on the host computer
+phone: limited: editing, private comments, media management, backup controls, voice design and job diagnostics stay on the host computer
 website: changed
 docs: changed
 ---
@@ -32,6 +32,7 @@ docs: changed
 - Keep searches visible and expand filters and sorting when needed. Find audiobook jobs and recent manuscript downloads on the Exports page.
 - Browse the redesigned Library with a compact Resume section, clearer document cards, and one menu for web and scanned PDF imports.
 - Open the TTSNative website from a globe beside the app version, or from the top bar on a narrow screen.
+- View recent model downloads, voice jobs and audiobook exports in the activity log under Settings → About. Voice Designer setup links to the same log.
 
 ## Fixed
 
@@ -42,6 +43,7 @@ docs: changed
 - Recognize snarled dialogue and follow speakers through clear action beats, pronouns, and alternating turns when the manuscript provides enough context.
 - The page title and transport share a centerline. Player resize and close controls appear on hover or keyboard focus and stay available on touch screens.
 - Kokoro's CPU runtime reduces stalls on machines with fewer available cores, and Chatterbox can recover from recognized CUDA driver and kernel incompatibilities when CPU fallback is allowed.
+- Voice Designer downloads can follow Hugging Face's documented CDN redirects while still verifying every file against its pinned checksum.
 
 ## Technical
 

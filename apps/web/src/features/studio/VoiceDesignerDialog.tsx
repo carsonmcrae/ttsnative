@@ -16,6 +16,7 @@ import { ConfirmDialog, Dialog } from '@/components/ui/Dialog';
 import { Banner, ProgressBar, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Input } from '@/components/ui/Field';
 import { EnginePanel } from '@/features/engines/EngineSetup';
+import { JobActivityButton } from '@/features/jobs/JobActivity';
 import { useVoiceDesign } from './useVoiceDesign';
 import { VOICE_NAME_LIMIT, VoiceDesignInputs } from './VoiceDesignInputs';
 import { VoiceDesignResults } from './VoiceDesignResults';
@@ -71,6 +72,9 @@ function DesignerSetup({ engine }: Readonly<{ engine: EngineInfo | undefined }>)
         samples can take a few minutes.
       </p>
       <EnginePanel engine={engine} />
+      <div>
+        <JobActivityButton />
+      </div>
     </div>
   );
 }

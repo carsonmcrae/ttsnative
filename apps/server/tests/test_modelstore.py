@@ -21,6 +21,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
+from ltts.engines.qwen_designer_artifacts import MODEL_HOSTS, MODELS
 from ltts.errors import NotFoundError
 from ltts.jobs import JobCanceledError
 from ltts.modelstore import store as store_module
@@ -111,6 +112,46 @@ def test_redirect_to_approved_cdn_is_followed(tmp_path: Path) -> None:
     store = store_with(tmp_path, handler)
     store.install("test", lambda *_: None, lambda: False)
     assert store.verify("test")
+
+
+@pytest.mark.parametrize("edge", ["us.aws.cdn.hf.co", "us.gcp.cdn.hf.co"])
+def test_qwen_download_follows_official_hub_and_cdn_redirects(tmp_path: Path, edge: str) -> None:
+    pin = next(file for file in MODELS["VoiceDesign"].files if file.name == "model.safetensors")
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.host)
+        if request.url.host == "huggingface.co":
+            return httpx.Response(302, headers={"location": "https://cas-bridge.xethub.hf.co/model"})
+        if request.url.host == "cas-bridge.xethub.hf.co":
+            return httpx.Response(302, headers={"location": f"https://{edge}/model?signature=example"})
+        return ok_handler(request)
+
+    store = store_with(tmp_path, handler, url=pin.url)
+    store.allowed_hosts = MODEL_HOSTS
+    store.install("test", lambda *_: None, lambda: False)
+    assert seen == ["huggingface.co", "cas-bridge.xethub.hf.co", edge]
+    assert store.verify("test")
+
+
+@pytest.mark.parametrize(
+    "location",
+    ["http://us.aws.cdn.hf.co/model", "https://us.aws.cdn.hf.co.example.com/model"],
+)
+def test_qwen_cdn_redirects_receive_the_same_https_and_host_checks(tmp_path: Path, location: str) -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.host)
+        if request.url.host == "huggingface.co":
+            return httpx.Response(302, headers={"location": "https://us.aws.cdn.hf.co/model"})
+        return httpx.Response(302, headers={"location": location})
+
+    store = store_with(tmp_path, handler, url="https://huggingface.co/Qwen/model.safetensors")
+    store.allowed_hosts = MODEL_HOSTS
+    with pytest.raises(DownloadError, match="unapproved"):
+        store._download(store.artifact("test").files[0], tmp_path, lambda _: None, lambda: False)
+    assert seen == ["huggingface.co", "us.aws.cdn.hf.co"]
 
 
 def test_partial_download_resumes_with_range(tmp_path: Path) -> None:

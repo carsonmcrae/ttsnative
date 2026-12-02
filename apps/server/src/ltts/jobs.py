@@ -115,6 +115,7 @@ class JobContext:
 
 
 JobFn = Callable[[JobContext], dict[str, Any] | None]
+JobObserver = Callable[[str, JobStatus, str | None], None]
 
 
 def job_from_row(row: Any) -> JobOut:
@@ -277,7 +278,16 @@ class JobManager:
         return place if place >= 1 else None
 
     # -- running ----------------------------------------------------------------
-    def submit(self, kind: str, payload: dict[str, Any], work: JobFn, *, key: str | None = None) -> JobOut:
+    def submit(
+        self,
+        kind: str,
+        payload: dict[str, Any],
+        work: JobFn,
+        *,
+        key: str | None = None,
+        observe: JobObserver | None = None,
+    ) -> JobOut:
+        """Start work with an optional status observer that receives no payload or result."""
         with self._lock:
             if key is not None and (existing := self.find_active(kind, key)):
                 return existing
@@ -293,7 +303,7 @@ class JobManager:
                 raise
             cancel = threading.Event()
             self._cancel[job_id] = cancel
-        self._start(job_id, kind, work, cancel)
+        self._start(job_id, kind, work, cancel, observe)
         return self.get(job_id)
 
     def restart(self, job_id: str, work: JobFn) -> JobOut:
@@ -306,18 +316,22 @@ class JobManager:
             self._write(job_id, status=JobStatus.QUEUED, message="Waiting to start…")
             cancel = threading.Event()
             self._cancel[job_id] = cancel
-        self._start(job_id, job.kind, work, cancel)
+        self._start(job_id, job.kind, work, cancel, None)
         return self.get(job_id)
 
-    def _start(self, job_id: str, kind: str, work: JobFn, cancel: threading.Event) -> None:
-        thread = threading.Thread(target=self._run, args=(job_id, kind, work, cancel), name=f"job-{kind}", daemon=True)
+    def _start(self, job_id: str, kind: str, work: JobFn, cancel: threading.Event, observe: JobObserver | None) -> None:
+        thread = threading.Thread(
+            target=self._run, args=(job_id, kind, work, cancel, observe), name=f"job-{kind}", daemon=True
+        )
         thread.start()
 
-    def _run(self, job_id: str, kind: str, work: JobFn, cancel: threading.Event) -> None:
+    def _run(self, job_id: str, kind: str, work: JobFn, cancel: threading.Event, observe: JobObserver | None) -> None:
         outcome: dict[str, Any] = {"status": JobStatus.FAILED, "message": "The job stopped unexpectedly."}
         try:
             self._wait_turn(kind, job_id, cancel)
             self._write(job_id, status=JobStatus.RUNNING, message="Starting…")
+            if observe is not None:
+                observe(job_id, JobStatus.RUNNING, None)
             result = work(JobContext(self, job_id, cancel))
             outcome = {"status": JobStatus.SUCCEEDED, "progress": 1.0, "message": "Done", "result": result or {}}
         # Every failure becomes the job's status (``_outcome`` logs unexpected ones). SystemExit and
@@ -333,6 +347,8 @@ class JobManager:
                     del self._cancel[job_id]
                 self._pausing.discard(job_id)
                 self._leave(kind, job_id)
+            if observe is not None:
+                observe(job_id, outcome["status"], outcome.get("error_code"))
 
     def _outcome(self, job_id: str, exc: Exception, *, stopping: bool) -> dict[str, Any]:
         """How a job that raised ends. One that was asked to stop is paused or canceled whatever it
@@ -343,7 +359,7 @@ class JobManager:
             return {"status": JobStatus.CANCELED, "message": "Canceled"}
         if isinstance(exc, AppError):
             return {"status": JobStatus.FAILED, "message": exc.message, "error_code": exc.code}
-        log.exception("job failed", extra={"job_id": job_id})
+        log.error("job failed unexpectedly", extra={"job_id": job_id, "error_type": type(exc).__name__})
         return {"status": JobStatus.FAILED, "message": "The job failed unexpectedly.", "error_code": "internal_error"}
 
     def _cleanup(self, kind: str, job_id: str) -> None:
