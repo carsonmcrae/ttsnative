@@ -36,9 +36,7 @@ it('explains recovery and gives a matching report ID when the browser lacks reco
   const report = log.mock.lastCall?.[1] as { id: string };
   const link = screen.getByRole<HTMLAnchorElement>('link', { name: 'Report on GitHub' });
   expect(new URL(link.href).searchParams.get('what')).toContain(report.id);
-  await userEvent
-    .setup()
-    .click(screen.getByRole('button', { name: 'Use offline Windows dictation' }));
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Use offline host dictation' }));
   expect(screen.getByRole('button', { name: 'Dictate' })).toBeEnabled();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   log.mockRestore();

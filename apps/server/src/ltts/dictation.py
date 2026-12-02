@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import os
 import platform
 import shutil
 import subprocess
@@ -67,11 +68,34 @@ def _root(services: ServicesDep) -> Path:
 
 
 def _supported() -> bool:
+    return _managed_runtime() or _configured_runtime() is not None
+
+
+def _managed_runtime() -> bool:
     return platform.system() == "Windows" and platform.machine().upper() in {"AMD64", "X86_64"}
 
 
+def _configured_runtime() -> Path | None:
+    """macOS/Linux hosts can opt into an administrator-provisioned, digest-pinned CLI."""
+    if platform.system() not in {"Darwin", "Linux"}:
+        return None
+    raw = os.environ.get("TTSNATIVE_WHISPER_CLI", "")
+    digest = os.environ.get("TTSNATIVE_WHISPER_CLI_SHA256", "").lower()
+    path = Path(raw)
+    if not path.is_absolute() or len(digest) != 64:
+        return None
+    try:
+        if path.is_symlink() or not path.is_file() or not os.access(path, os.X_OK):
+            return None
+        return path if _digest(path) == digest else None
+    except OSError:
+        return None
+
+
 def _installed(root: Path) -> bool:
-    expected = {**_FILES, _MODEL_NAME: _MODEL[1]}
+    expected = {_MODEL_NAME: _MODEL[1]}
+    if _managed_runtime():
+        expected.update(_FILES)
     try:
         if root.is_symlink() or root.is_junction() or {entry.name for entry in root.iterdir()} != expected.keys():
             return False
@@ -79,17 +103,22 @@ def _installed(root: Path) -> bool:
             path = root / name
             if path.is_symlink() or not path.is_file():
                 return False
-            with path.open("rb") as source:
-                if hashlib.file_digest(source, "sha256").hexdigest() != digest:
-                    return False
+            if _digest(path) != digest:
+                return False
     except OSError:
         return False
     return True
 
 
+def _digest(path: Path) -> str:
+    with path.open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
+
+
 @router.get("")
 def dictation_status(services: ServicesDep) -> DictationStatus:
-    return DictationStatus(supported=_supported(), installed=_installed(_root(services)))
+    supported = _supported()
+    return DictationStatus(supported=supported, installed=supported and _installed(_root(services)))
 
 
 def _download(client: httpx.Client, source: tuple[str, str, int], path: Path) -> None:
@@ -111,7 +140,10 @@ def _download(client: httpx.Client, source: tuple[str, str, int], path: Path) ->
 @router.post("/install")
 def install_dictation(services: ServicesDep) -> DictationStatus:
     if not _supported():
-        raise EngineUnavailableError("The optional local dictation download requires Windows x64.")
+        raise EngineUnavailableError(
+            "Set up a verified Whisper.cpp runtime on this computer before downloading the dictation model.",
+            code="dictation_runtime_unavailable",
+        )
     root = _root(services)
     if not _WORK.acquire(blocking=False):
         raise BusyError("Dictation is already setting up or transcribing on this computer.")
@@ -124,12 +156,14 @@ def install_dictation(services: ServicesDep) -> DictationStatus:
             stage.mkdir()
             archive = Path(scratch) / "whisper.zip"
             with httpx.Client(follow_redirects=True, timeout=45) as client:
-                _download(client, _RUNTIME, archive)
+                if _managed_runtime():
+                    _download(client, _RUNTIME, archive)
                 _download(client, _MODEL, stage / _MODEL_NAME)
-            with zipfile.ZipFile(archive) as packaged:
-                for name in _FILES:
-                    with packaged.open(f"Release/{name}") as source, (stage / name).open("wb") as target:
-                        shutil.copyfileobj(source, target)
+            if _managed_runtime():
+                with zipfile.ZipFile(archive) as packaged:
+                    for name in _FILES:
+                        with packaged.open(f"Release/{name}") as source, (stage / name).open("wb") as target:
+                            shutil.copyfileobj(source, target)
             if not _installed(stage):
                 raise ValueError("Installed assets did not verify")
             _activate(stage, root)
@@ -175,6 +209,12 @@ def _transcribe(root: Path, data: bytes) -> Transcript:
     if not _WORK.acquire(blocking=False):
         raise BusyError("Wait for the current dictation request to finish, then retry.")
     try:
+        executable = root / "whisper-cli.exe" if _managed_runtime() else _configured_runtime()
+        if executable is None:
+            raise EngineUnavailableError(
+                "The configured offline dictation runtime is unavailable or failed verification.",
+                code="dictation_runtime_unavailable",
+            )
         if not _installed(root):
             raise EngineUnavailableError(
                 "Offline dictation files are missing or damaged. "
@@ -186,7 +226,7 @@ def _transcribe(root: Path, data: bytes) -> Transcript:
             audio = Path(scratch) / "speech.wav"
             audio.write_bytes(data)
             command = [
-                str(root / "whisper-cli.exe"),
+                str(executable),
                 "-m",
                 str(root / _MODEL_NAME),
                 "-f",
@@ -204,7 +244,7 @@ def _transcribe(root: Path, data: bytes) -> Transcript:
                 capture_output=True,
                 timeout=120,
                 check=True,
-                creationflags=NO_CONSOLE_WINDOW,
+                creationflags=NO_CONSOLE_WINDOW if _managed_runtime() else 0,
                 cwd=root,
             )
             return Transcript(text=completed.stdout.decode("utf-8").strip())

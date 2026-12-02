@@ -206,7 +206,9 @@ it('explains that the current OS cannot run the optional Windows recognizer', as
   mockApi({ 'GET /api/dictation': { supported: false, installed: false } });
   const { dictate } = openNative();
   await dictate();
-  expect(await screen.findByRole('alert')).toHaveTextContent('requires Windows x64');
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Set up a verified Whisper.cpp runtime',
+  );
 });
 
 it.each([

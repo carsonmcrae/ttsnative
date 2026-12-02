@@ -25,6 +25,8 @@ from ltts.container import Services
 
 @pytest.fixture
 def expected_files(monkeypatch: pytest.MonkeyPatch) -> dict[str, bytes]:
+    monkeypatch.setattr(dictation.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(dictation.platform, "machine", lambda: "AMD64")
     files = {name: name.encode() for name in dictation._FILES}
     hashes = {name: hashlib.sha256(content).hexdigest() for name, content in files.items()}
     monkeypatch.setattr(dictation, "_FILES", hashes)
@@ -32,6 +34,57 @@ def expected_files(monkeypatch: pytest.MonkeyPatch) -> dict[str, bytes]:
     url, _, size = dictation._MODEL
     monkeypatch.setattr(dictation, "_MODEL", (url, hashlib.sha256(model).hexdigest(), size))
     return {**files, dictation._MODEL_NAME: model}
+
+
+@pytest.mark.parametrize("system", ["Darwin", "Linux"])
+def test_configured_runtime_uses_verified_model_and_local_cli(
+    system: str,
+    client: TestClient,
+    services: Services,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    expected_files: dict[str, bytes],
+) -> None:
+    monkeypatch.setattr(dictation.platform, "system", lambda: system)
+    assert client.get("/api/dictation").json() == {"supported": False, "installed": False}
+    cli = tmp_path / "whisper-cli"
+    cli.write_bytes(b"verified CLI")
+    cli.chmod(0o755)
+    monkeypatch.setenv("TTSNATIVE_WHISPER_CLI", str(cli))
+    monkeypatch.setenv("TTSNATIVE_WHISPER_CLI_SHA256", "0" * 64)
+    assert dictation._configured_runtime() is None
+    monkeypatch.setenv("TTSNATIVE_WHISPER_CLI_SHA256", hashlib.sha256(cli.read_bytes()).hexdigest())
+    monkeypatch.setattr(dictation.os, "access", lambda *_: False)
+    assert dictation._configured_runtime() is None
+    monkeypatch.setattr(dictation.os, "access", lambda *_: True)
+    assert dictation._configured_runtime() == cli
+
+    def denied(_: Path) -> str:
+        raise PermissionError
+
+    with monkeypatch.context() as inaccessible:
+        inaccessible.setattr(dictation, "_digest", denied)
+        assert dictation._configured_runtime() is None
+
+    def download(_: httpx.Client, source: tuple[str, str, int], path: Path) -> None:
+        assert source == dictation._MODEL
+        path.write_bytes(expected_files[dictation._MODEL_NAME])
+
+    def run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[bytes]:
+        assert command[0] == str(cli)
+        assert kwargs["creationflags"] == 0
+        return subprocess.CompletedProcess(command, 0, stdout=b"Local text.")
+
+    monkeypatch.setattr(dictation, "_download", download)
+    monkeypatch.setattr(dictation.subprocess, "run", run)
+    assert client.post("/api/dictation/install").json() == {"supported": True, "installed": True}
+    assert client.post("/api/dictation/transcribe", content=wav()).json() == {"text": "Local text."}
+    cli.write_bytes(b"changed")
+    assert client.post("/api/dictation/transcribe", content=wav()).status_code == 503
+    monkeypatch.setattr(dictation, "_supported", lambda: True)
+    assert client.post("/api/dictation/transcribe", content=wav()).json()["error"]["code"] == (
+        "dictation_runtime_unavailable"
+    )
 
 
 def test_download_rejects_oversized_or_unverified_assets(tmp_path: Path) -> None:
@@ -59,6 +112,8 @@ def test_install_guards_host_cpu_and_retries_failed_setup(
     assert client.post("/api/dictation/install").status_code == 503
     assert client.post("/api/dictation/transcribe", content=wav()).status_code == 503
     monkeypatch.setattr(dictation.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(dictation.platform, "machine", lambda: "ARM64")
+    assert not dictation._supported()
     monkeypatch.setattr(dictation.platform, "machine", lambda: "AMD64")
     assert dictation._supported()
     with dictation._WORK:

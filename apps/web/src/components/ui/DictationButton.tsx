@@ -188,11 +188,11 @@ function BrowserDictation({
           <RecoverableError report={failure.report}>
             <p>{failure.message}</p>
             <p>
-              Allow microphone access in your browser and Windows privacy settings, then click
+              Allow microphone access in your browser and system privacy settings, then click
               Dictate to retry.
             </p>
             <Button size="sm" onClick={useInstalled}>
-              Use offline Windows dictation
+              Use offline host dictation
             </Button>
             {failure.report.code === 'local_language_unavailable' && language !== 'en-US' ? (
               <Button

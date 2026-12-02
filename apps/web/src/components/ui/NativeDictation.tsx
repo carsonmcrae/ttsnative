@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Record a bounded utterance for local Windows transcription.
+ * Purpose: Record a bounded utterance for transcription on the local host.
  * Scope: Optional installation, mic lifecycle and transcript delivery.
  * Does NOT belong: Persistent recordings or remote recognition.
  */
@@ -74,8 +74,8 @@ function DictationSetup({
   return (
     <div className="space-y-2 text-sm">
       <p>
-        Download offline English dictation (about 146 MiB). Requires 64-bit Windows and runs on the
-        CPU. The model uses about 388 MB of memory. Whisper.cpp and the model use the MIT license.
+        Download offline English dictation (up to 146 MiB). Transcription runs on the CPU, and the
+        model uses about 388 MB of memory. Whisper.cpp and the model use the MIT license.
       </p>
       <Button size="sm" onClick={onInstall}>
         Download offline dictation
@@ -143,14 +143,14 @@ function MicrophonePanel({
               : peak >= 0.05
                 ? 'Audio activity detected. This test does not recognize speech.'
                 : peak > 0
-                  ? 'Very quiet input. Move closer or raise the Windows input volume.'
+                  ? 'Very quiet input. Move closer or raise the system input volume.'
                   : 'No audio activity yet. Speak and check the physical mute switch.'}
           </p>
         ) : null}
       </div>
       <p className="w-full text-sm text-muted">
-        Speak and watch the microphone level. If it stays still, try another input or check Windows
-        Settings under System → Sound → Input.
+        Speak and watch the microphone level. If it stays still, try another input or check the
+        input volume in your system sound settings.
       </p>
     </div>
   );
@@ -333,7 +333,9 @@ export function NativeDictation({ controls, onText }: DictationProps) {
         const status = await api<Status>(PATH, { signal: capture.stop.signal });
         if (recording.current !== capture) return;
         if (!status.supported)
-          throw new Error('This offline transcription component requires Windows x64.');
+          throw new Error(
+            'Set up a verified Whisper.cpp runtime on this computer before using offline dictation.',
+          );
         if (!status.installed) {
           cancel();
           setPhase('setup');
@@ -379,7 +381,7 @@ export function NativeDictation({ controls, onText }: DictationProps) {
           failure,
           `microphone_${problem.code}`,
           problem.code === 'denied'
-            ? 'Microphone access was blocked. Allow microphone access in Windows or browser site settings, then retry.'
+            ? 'Microphone access was blocked. Allow microphone access in your system or browser site settings, then retry.'
             : problem.code === 'no-device' && input
               ? 'The selected microphone is unavailable. Reconnect it or choose another input in Microphone settings.'
               : `${problem.message} ${problem.hint ?? ''}`.trim(),
