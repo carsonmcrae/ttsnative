@@ -58,6 +58,24 @@ def downloads(monkeypatch: pytest.MonkeyPatch) -> list[httpx.URL]:
     return calls
 
 
+def _storage_totals(client: TestClient, category: str) -> tuple[int, int]:
+    response = client.get("/api/system/storage")
+    assert response.status_code == 200
+    row = next(row for row in response.json()["categories"] if row["category"] == category)
+    return row["count"], row["bytes"]
+
+
+def test_explore_books_supplied_with_the_app_are_not_on_demand_downloads(client: TestClient) -> None:
+    assert len(client.get(BASE).json()) == 25
+    assert client.get(f"{BASE}/settings").json()["bundled"]
+    assert _storage_totals(client, "books") == (0, 0)
+    assert _storage_totals(client, "originals") == (0, 0)
+    assert client.post(f"{BASE}/{BOOK}/open").status_code == 201
+    assert _storage_totals(client, "books") == (0, 0)
+    originals, source_bytes = _storage_totals(client, "originals")
+    assert originals == 1 and source_bytes > 0
+
+
 def test_windows_opts_in_and_can_remove_or_get_epubs_again(packaged: TestClient, downloads: list[httpx.URL]) -> None:
     initial = packaged.get(f"{BASE}/settings").json()
     assert initial == {"enabled": False, "bundled": False, "downloadedCount": 0, "downloadedBytes": 0}
@@ -66,11 +84,14 @@ def test_windows_opts_in_and_can_remove_or_get_epubs_again(packaged: TestClient,
     open_book = f"{BASE}/{BOOK}/open"
     assert packaged.post(open_book).json()["error"]["code"] == "books_disabled"
     assert packaged.put(f"{BASE}/settings", json={"enabled": True}).json()["enabled"] and not downloads
+    assert _storage_totals(packaged, "books") == (0, 0)
     response = packaged.post(open_book)
     assert response.status_code == 201 and len(downloads) == 1
     document_path = "/api/documents/" + response.json()["id"]
     cached = packaged.get(f"{BASE}/settings").json()
     assert cached["downloadedCount"] == 1 and cached["downloadedBytes"] > 0
+    assert _storage_totals(packaged, "books") == (1, cached["downloadedBytes"])
+    assert _storage_totals(packaged, "originals") == (1, cached["downloadedBytes"])
     assert not next(item for item in packaged.get(BASE).json() if item["workId"] == BOOK)["downloadRequired"]
 
     assert packaged.delete(document_path).status_code == 204
@@ -79,6 +100,8 @@ def test_windows_opts_in_and_can_remove_or_get_epubs_again(packaged: TestClient,
     document_path = "/api/documents/" + cached_copy["id"]
     cleared = packaged.delete(f"{BASE}/downloads").json()
     assert cleared["downloadedCount"] == 0 and cleared["downloadedBytes"] == 0
+    assert _storage_totals(packaged, "books") == (0, 0)
+    assert _storage_totals(packaged, "originals") == (1, cached["downloadedBytes"])
     assert packaged.get(document_path).status_code == 200
     assert packaged.post(open_book).json()["id"] == cached_copy["id"] and len(downloads) == 1
     assert packaged.delete(document_path).status_code == 204
@@ -93,9 +116,11 @@ def test_tampered_local_book_can_be_downloaded_again(
     folder.mkdir()
     path = folder / f"{BOOK}.epub"
     path.write_bytes(b"Something else")
+    assert _storage_totals(packaged, "books") == (1, path.stat().st_size)
     response = packaged.post(f"{BASE}/{BOOK}/open")
     assert response.status_code == 409 and response.json()["error"]["code"] == "book_checksum"
     assert not path.exists() and not downloads
+    assert _storage_totals(packaged, "books") == (0, 0)
     assert packaged.post(f"{BASE}/{BOOK}/open").status_code == 201 and len(downloads) == 1
 
 

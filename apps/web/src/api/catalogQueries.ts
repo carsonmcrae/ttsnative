@@ -51,6 +51,7 @@ export function useRemoveBookDownloads(workId?: string) {
     onSuccess: (books) => {
       client.setQueryData(includedKey, books);
       void client.invalidateQueries({ queryKey: worksKey });
+      void client.invalidateQueries({ queryKey: ['storage'] });
     },
   });
 }
@@ -84,6 +85,7 @@ export function useOpenWork() {
     onSettled: () => {
       void client.invalidateQueries({ queryKey: worksKey });
       void client.invalidateQueries({ queryKey: includedKey });
+      void client.invalidateQueries({ queryKey: ['storage'] });
     },
   });
 }

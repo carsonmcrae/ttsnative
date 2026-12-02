@@ -149,7 +149,8 @@ describe('PlayerBar', () => {
       await user.keyboard('{Escape}');
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     }
-    await user.click(within(player).getByRole('button', { name: 'Keyboard shortcuts' }));
+    const [shortcuts] = within(player).getAllByRole('button', { name: 'Keyboard shortcuts' });
+    await user.click(shortcuts!);
     expect(await screen.findByRole('dialog', { name: 'Keyboard shortcuts' })).toHaveTextContent(
       'Previous or next section',
     );

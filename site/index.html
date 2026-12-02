@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   Purpose: The TTSNative website: what the app does, a browser speech demo, and how to install it.
-  Scope: One static, accessible page (styles.css, sections.css, demo.js) with no third-party requests.
+  Scope: The homepage browser reader runs without third-party requests.
     The build (scripts/site/build-site.mjs) adds the videos, screenshots and logos, fills in
     %BASE_URL%, and drops sections whose files are missing (marked with "requires" comments).
   Does NOT belong: The app itself (apps/web) or the user guide (the wiki).
@@ -12,10 +12,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
+      content="default-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <title>TTSNative | Free Offline Text-to-Speech and Audiobooks</title>
+    <title>Free Text-to-Speech Online and Offline for Windows | TTSNative</title>
     <meta name="description" content="%APP_SUMMARY%" />
     <link rel="canonical" href="%BASE_URL%/" />
     <meta property="og:type" content="website" />
@@ -25,825 +25,135 @@
     <meta property="og:url" content="%BASE_URL%/" />
     <!-- head:shared -->
     <!-- discovery:home -->
-    <!-- discovery:videos -->
     <script src="demo.js" defer></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
-    <header class="top">
-      <div class="wrap top-row">
-        <a class="brand" href="./" aria-label="TTSNative home">
-          <svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true">
-            <defs>
-              <linearGradient
-                id="mark"
-                gradientUnits="userSpaceOnUse"
-                x1="0"
-                y1="0"
-                x2="64"
-                y2="64"
-              >
-                <stop offset="0" class="stop-a" />
-                <stop offset="1" class="stop-b" />
-              </linearGradient>
-            </defs>
-            <g fill="url(#mark)">
-              <rect x="8.5" y="10" width="7" height="44" rx="3.5" />
-              <rect x="18.5" y="12" width="7" height="20" rx="3.5" />
-              <rect x="28.5" y="22" width="7" height="20" rx="3.5" />
-              <rect x="38.5" y="32" width="7" height="20" rx="3.5" />
-              <rect x="48.5" y="10" width="7" height="44" rx="3.5" />
-            </g>
-          </svg>
-          <span class="wordmark">TTS<span>Native</span></span>
-        </a>
-        <nav aria-label="Main">
-          <a href="#features">Features</a>
-          <a href="%BASE_URL%/guides/">Guides</a>
-          <a href="#try">Try it</a>
-          <!-- if:download -->
-          <a href="#download">Download</a>
-          <!-- /if:download -->
-          <!-- if:no-download -->
-          <a href="#install">Install</a>
-          <!-- /if:no-download -->
-          <a href="#engineering">Engineering</a>
-          <a href="https://github.com/carsonmcrae/ttsnative">GitHub</a>
-        </nav>
-      </div>
-    </header>
-
     <main id="main">
-      <section class="hero wrap" aria-labelledby="hero-title">
-        <div>
-          <p class="eyebrow">Free and open source · Runs on your computer</p>
-          <h1 id="hero-title">Free, offline text-to-speech for Windows</h1>
+      <div class="wrap home-reader">
+        <header class="home-intro">
+          <h1 id="hero-title">Free text-to-speech</h1>
           <p class="lead">
-            TTSNative is a free, open-source text-to-speech reader. Listen to PDFs, EPUBs, Word
-            documents, Markdown and plain text with natural voices and sentence highlighting. The
-            app generates speech on your computer and works offline after setup. Save narration as
-            audio, or follow along in the original document.
+            Paste text or open a plain text file and listen right here. No signup or app download
+            needed.
           </p>
-          <div class="actions">
-            <!-- if:download -->
-            <a class="btn primary" href="#download">Download TTSNative for Windows</a>
-            <!-- /if:download -->
-            <!-- if:no-download -->
-            <a class="btn primary" href="#install">Install TTSNative</a>
-            <!-- /if:no-download -->
-            <a class="btn" href="#try">Try speech in your browser</a>
-            <a class="btn ghost" href="https://github.com/carsonmcrae/ttsnative">View the source</a>
-          </div>
-          <!-- if:download -->
-          <p class="fine">
-            Free · Open source (MIT) · Installed locally · Works offline · Windows 11 (64-bit)
-          </p>
-          <!-- /if:download -->
-          <!-- if:no-download -->
-          <p class="fine">Windows, macOS and Linux · Node.js 22.22 or newer · MIT licence</p>
-          <!-- /if:no-download -->
-        </div>
-        <figure class="shot">
-          <picture>
-            <source srcset="images/reader-dark.png" media="(prefers-color-scheme: dark)" />
-            <img
-              src="images/reader-light.png"
-              width="1440"
-              height="900"
-              alt="TTSNative reading a document aloud, with the sentence being spoken highlighted and the player at the bottom"
-            />
-          </picture>
-        </figure>
-      </section>
-
-      <section id="features" class="band" aria-labelledby="features-title">
-        <div class="wrap">
-          <h2 id="features-title">What you can do with TTSNative</h2>
-          <ul class="cards">
-            <li>
-              <h3>Read PDFs, EPUBs, Word and text files</h3>
-              <p>
-                PDF, Word (DOCX), EPUB, Markdown, plain text or pasted text. Chapters come from the
-                document's own structure<!-- if:released-2.1.0 -->, and you can fix one that starts
-                in the wrong place<!-- /if:released-2.1.0 -->.<!-- if:released-2.4.0 -->
-                Add several files at once and see which ones need attention.<!-- /if:released-2.4.0 -->
-              </p>
-            </li>
-            <li>
-              <h3>Natural voices</h3>
-              <p>
-                54 Kokoro voices in English (US and UK), Spanish, French, Hindi, Italian,
-                Portuguese, Japanese and Mandarin. Compare them side by side on your own passage.<!-- if:released-2.4.0 -->
-                Add Kristin and Norman with the optional US English Piper voice pack.<!-- /if:released-2.4.0 -->
-              </p>
-            </li>
-            <li>
-              <h3>Read along</h3>
-              <p>
-                The sentence being spoken is highlighted and kept in view. Click any sentence to
-                start there. TTSNative saves your place.<!-- if:released-2.4.0 -->
-                With sentence and word highlighting selected, the reader underlines the current word
-                when English Kokoro timings are available.<!-- /if:released-2.4.0 -->
-              </p>
-            </li>
-            <li>
-              <h3>Start listening as it reads</h3>
-              <p>
-                Sentences are generated just ahead of you and cached, so even a whole book never has
-                to be rendered up front.
-              </p>
-            </li>
-            <!-- if:released-2.1.0 -->
-            <li>
-              <h3>Explore books and organize your library</h3>
-              <p>
-                Explore 25 public-domain classics, six with a curated multi-voice cast. Sort your
-                own documents into folders and collections, with favorites, genres and tags.
-                <!-- if:released-2.4.0 -->
-                On Windows you can enable the book catalog in Settings and download the books you
-                want.
-                <!-- /if:released-2.4.0 -->
-              </p>
-            </li>
-            <li>
-              <h3>Study aids</h3>
-              <p>
-                Search inside a document, bookmarks with notes, a pronunciation dictionary for
-                names, a sleep timer, and adjustable text size and spacing.<!-- if:released-2.4.0 -->
-                Repeat each sentence up to five times for practice.<!-- /if:released-2.4.0 -->
-              </p>
-            </li>
-            <!-- /if:released-2.1.0 -->
-            <!-- if:released-2.1.0 -->
-            <li>
-              <h3>Background music</h3>
-              <p>
-                Free tracks, from ambient to rain, play quietly under the narration when you turn
-                them on, with their own volume in the audio mixer.<!-- if:released-2.2.0 -->
-                New piano pieces and nature recordings run about five to eight minutes before they
-                repeat.<!-- /if:released-2.2.0 -->
-              </p>
-            </li>
-            <!-- /if:released-2.1.0 -->
-            <!-- if:released-2.2.0 -->
-            <li>
-              <h3>Sound effects and Immersive reading</h3>
-              <p>
-                Place sound effects in a document, or review suggestions from its text. Six curated
-                books offer an Immersive reading experience with a voice cast, effects and
-                recommended music. Effects and music stay off until you turn them on.
-              </p>
-            </li>
-            <!-- /if:released-2.2.0 -->
-            <li>
-              <h3>Export audio and audiobooks</h3>
-              <p>
-                Save a whole document or selected chapters as MP3 or WAV. Export a single file or
-                one file per chapter with a playlist<!-- if:released-2.1.0 -->, and optionally add
-                sentence-timed subtitles. When FFmpeg is installed, you can also export an M4B
-                audiobook with chapters<!-- /if:released-2.1.0 -->.<!-- if:released-2.4.0 -->
-                Queue up to ten MP3 or M4B audiobook exports with per-book settings, then search
-                your export history.<!-- /if:released-2.4.0 -->
-              </p>
-            </li>
-            <!-- if:released-2.4.0 -->
-            <li>
-              <h3>Read scanned PDFs</h3>
-              <p>
-                Install optional Tesseract OCR on your computer to recognize text in scanned PDFs.
-                Review and correct multiple page ranges, then save them together as one document.
-              </p>
-            </li>
-            <li>
-              <h3>Review character voices</h3>
-              <p>
-                Review suggested speakers with chapter context, correct individual quotes and teach
-                the reader new dialogue tags. Save aliases and voice assignments to reuse a cast.
-              </p>
-            </li>
-            <li>
-              <h3>Find books, settings, and help</h3>
-              <p>
-                Use the in-app walkthrough and searchable Help &amp; Tutorials. Global search finds
-                documents, passages, voices, and settings on your computer.
-              </p>
-            </li>
-            <!-- /if:released-2.4.0 -->
-            <li>
-              <h3>Voice Studio (optional)</h3>
-              <p>
-                Create a narration voice from your own recording, with explicit consent, quality
-                checks as you record<!-- if:released-2.1.0 -->
-                and noise cleanup<!-- /if:released-2.1.0 -->, and a test before you keep it.
-                Chatterbox provides optional voice cloning.<!-- if:released-2.3.0 -->
-                Voice Studio can also make a matched reading voice without downloading Chatterbox.<!-- /if:released-2.3.0 -->
-              </p>
-            </li>
-            <li>
-              <h3>Works offline</h3>
-              <p>
-                Read your documents and export audio offline once your voices are installed. The
-                Windows app includes the default Kokoro voices.
-              </p>
-            </li>
-            <!-- if:released-2.3.0 -->
-            <li>
-              <h3>A free skill for local assistants</h3>
-              <p>
-                Ask an assistant on your computer to open a document, request narration or export an
-                audiobook through TTSNative. It uses agent protocol 1. You need an assistant that
-                runs commands locally, plus Node.js 22.22 or newer. A browser may ask you to press
-                Play.
-                <a
-                  href="https://github.com/carsonmcrae/ttsnative/tree/main/integrations/agent-skills/ttsnative-reader"
-                  >Get the open-source skill</a
-                >.
-              </p>
-            </li>
-            <!-- /if:released-2.3.0 -->
-          </ul>
-        </div>
-      </section>
-
-      <section id="watch" class="wrap" aria-labelledby="watch-title">
-        <h2 id="watch-title">See it working</h2>
-        <div class="videos">
-          <figure id="overview">
-            <video
-              controls
-              preload="none"
-              playsinline
-              aria-label="45-second overview of TTSNative"
-              poster="media/ttsnative-promo-poster.webp"
-              width="1920"
-              height="1080"
-            >
-              <source src="media/ttsnative-promo.mp4" type="video/mp4" />
-              <track
-                kind="captions"
-                src="media/ttsnative-promo-captions.vtt"
-                srclang="en"
-                label="English"
-                default
-              />
-            </video>
-            <figcaption>
-              The 45-second overview. Its voice-over was generated by the app itself.
-            </figcaption>
-            <!-- transcript:promo -->
-          </figure>
-          <figure id="demo">
-            <video
-              controls
-              preload="none"
-              playsinline
-              aria-label="Recorded demo of the running app"
-              poster="media/ttsnative-demo-poster.webp"
-              width="1920"
-              height="1080"
-            >
-              <source src="media/ttsnative-demo.mp4" type="video/mp4" />
-              <track
-                kind="captions"
-                src="media/ttsnative-demo-captions.vtt"
-                srclang="en"
-                label="English"
-                default
-              />
-            </video>
-            <figcaption>
-              A 2½-minute recording of the running app with its real narration: upload, read along,
-              compare voices, Voice Studio and export.
-              <a href="https://github.com/carsonmcrae/ttsnative/blob/main/docs/media/README.md"
-                >How the videos were made</a
-              >.
-            </figcaption>
-            <!-- transcript:demo -->
-          </figure>
-        </div>
-        <div class="gallery">
-          <!-- if:released-2.1.0 -->
-          <figure>
-            <img
-              src="images/library.png"
-              width="1440"
-              height="900"
-              loading="lazy"
-              alt="The library with its rail of folders, collections and favorites, book covers and reading progress"
-            />
-            <figcaption>Library</figcaption>
-          </figure>
-          <figure>
-            <img
-              src="images/explore.png"
-              width="1440"
-              height="900"
-              loading="lazy"
-              alt="Explore: the included public-domain books grouped by kind, with covers, descriptions and where each is public domain"
-            />
-            <figcaption>Included books</figcaption>
-          </figure>
-          <!-- /if:released-2.1.0 -->
-          <figure>
-            <img
-              src="images/voices.png"
-              width="1440"
-              height="900"
-              loading="lazy"
-              alt="The voice library with filters, quality grades and side-by-side comparison"
-            />
-            <figcaption>Voices</figcaption>
-          </figure>
-          <!-- if:released-2.1.0 -->
-          <figure>
-            <img
-              src="images/studio.png"
-              width="1440"
-              height="900"
-              loading="lazy"
-              alt="Voice Studio with the quick and studio voice options"
-            />
-            <figcaption>Voice Studio</figcaption>
-          </figure>
-          <!-- /if:released-2.1.0 -->
-        </div>
-      </section>
-
-      <!-- requires: audio/af_heart.mp3 audio/af_bella.mp3 audio/am_michael.mp3 audio/bf_emma.mp3 audio/bm_george.mp3 audio/ff_siwis.mp3 audio/ef_dora.mp3 -->
-      <section id="voices" class="band" aria-labelledby="voices-title">
-        <div class="wrap">
-          <h2 id="voices-title">Hear the voices</h2>
           <p>
-            Generated by the TTSNative app itself, on a CPU, exactly as it speaks. English voices
-            read: “TTSNative reads your documents aloud with natural voices, right on your own
-            computer. Nothing you open ever leaves it.”
-          </p>
-          <p class="fine">
-            Voices from Kokoro-82M by hexgrad (Apache-2.0). Siwis was trained on the SIWIS corpus
-            (CC BY 4.0).
-          </p>
-          <ul class="samples">
-            <li>
-              <span>Heart <small>US English · grade A</small></span
-              ><audio
-                controls
-                preload="none"
-                src="audio/af_heart.mp3"
-                aria-label="Heart voice sample"
-              ></audio>
-            </li>
-            <li>
-              <span>Bella <small>US English · grade A−</small></span
-              ><audio
-                controls
-                preload="none"
-                src="audio/af_bella.mp3"
-                aria-label="Bella voice sample"
-              ></audio>
-            </li>
-            <li>
-              <span>Michael <small>US English · grade C+</small></span
-              ><audio
-                controls
-                preload="none"
-                src="audio/am_michael.mp3"
-                aria-label="Michael voice sample"
-              ></audio>
-            </li>
-            <li>
-              <span>Emma <small>UK English · grade B−</small></span
-              ><audio
-                controls
-                preload="none"
-                src="audio/bf_emma.mp3"
-                aria-label="Emma voice sample"
-              ></audio>
-            </li>
-            <li>
-              <span>George <small>UK English · grade C</small></span
-              ><audio
-                controls
-                preload="none"
-                src="audio/bm_george.mp3"
-                aria-label="George voice sample"
-              ></audio>
-            </li>
-            <li>
-              <span
-                >Siwis
-                <small
-                  >French ·
-                  <span lang="fr">“TTSNative lit vos documents à voix haute…”</span></small
-                ></span
-              ><audio
-                controls
-                preload="none"
-                src="audio/ff_siwis.mp3"
-                aria-label="Siwis voice sample, French"
-              ></audio>
-            </li>
-            <li>
-              <span
-                >Dora
-                <small
-                  >Spanish ·
-                  <span lang="es">“TTSNative lee tus documentos en voz alta…”</span></small
-                ></span
-              ><audio
-                controls
-                preload="none"
-                src="audio/ef_dora.mp3"
-                aria-label="Dora voice sample, Spanish"
-              ></audio>
-            </li>
-          </ul>
-        </div>
-      </section>
-      <!-- /requires -->
-
-      <section id="try" class="wrap" aria-labelledby="try-title">
-        <h2 id="try-title">Try speech in your browser</h2>
-        <p class="note-box">
-          <strong>This demo uses your browser's built-in voices, not TTSNative's.</strong> They vary
-          by device and sound different from the Kokoro voices in the app. It reads sentence by
-          sentence and highlights each one, as the app does; the installed app is the real thing.
-        </p>
-        <form id="speech" class="demo" novalidate>
-          <label for="speech-text">Text to read</label>
-          <textarea id="speech-text" rows="4" maxlength="1000">
-Open a document, press Play, and follow along as each sentence is read to you.</textarea>
-          <div class="demo-row">
-            <div>
-              <label for="speech-voice">Browser voice</label>
-              <select id="speech-voice" disabled>
-                <option>Loading voices…</option>
-              </select>
-            </div>
-            <div>
-              <label for="speech-rate"
-                >Speed <output id="speech-rate-value" for="speech-rate">1.0×</output></label
-              >
-              <input id="speech-rate" type="range" min="0.5" max="2" step="0.1" value="1" />
-            </div>
-          </div>
-          <p id="speech-online" class="warn" hidden>
-            This voice is an online voice from your browser's maker, so your text may be sent to
-            their servers. Voices without “online” stay on this device.
+            For PDFs, EPUBs, Word documents and audio export, use the free TTSNative app for Windows
+            11.
           </p>
           <div class="actions">
-            <button class="btn primary" type="submit" id="speech-play" disabled>Speak</button>
-            <button class="btn" type="button" id="speech-stop" disabled>Stop</button>
+            <a class="btn primary" href="%BASE_URL%/install/">Get TTSNative</a>
+            <a class="btn" href="%BASE_URL%/features/">Explore the app</a>
           </div>
-          <p id="speech-readalong" class="readalong" aria-hidden="true" hidden></p>
-          <output id="speech-status" class="fine status-line" aria-live="polite"></output>
-        </form>
-      </section>
-
-      <section id="privacy" class="band" aria-labelledby="privacy-title">
-        <div class="wrap two">
-          <div>
-            <h2 id="privacy-title">Private by design</h2>
-            <p>
-              Speech generation runs on your computer. The app stores documents, recordings and
-              generated audio locally, and accepts connections only from your computer by default.
-              There are no accounts, analytics or telemetry<!-- if:released-2.1.0 -->
-              (including ONNX Runtime's, which TTSNative switches off)<!-- /if:released-2.1.0 -->.
-              When the app downloads voice models, it checks them against published SHA-256
-              checksums.
+        </header>
+        <section id="try" class="reader-panel" aria-labelledby="try-title">
+          <h2 id="try-title">Browser reader</h2>
+          <form id="speech" class="demo" novalidate>
+            <p id="speech-help" class="fine">
+              Uses your device’s voices. Text stays on this device.
             </p>
-            <p>
-              Voice cloning is optional, needs the speaker's explicit consent, and deleting a voice
-              removes its recordings.
-            </p>
-          </div>
-          <div>
-            <h2>This website</h2>
-            <p>
-              This page has no cookies, analytics or third-party requests: everything is served from
-              this site. The browser demo runs in your browser and nothing you type is sent to us;
-              if you pick an online browser voice, your browser's maker may receive the text, as the
-              demo explains. The site is hosted on GitHub Pages, which, like any web host, logs
-              visitors' IP addresses for security and operations (see
-              <a
-                href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement"
-                >GitHub's privacy statement</a
-              >).
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <!-- if:download -->
-      <section id="download" class="wrap" aria-labelledby="download-title">
-        <h2 id="download-title">Download TTSNative for Windows</h2>
-        <ul class="checks">
-          <li><strong>Free</strong> and open source under the MIT licence.</li>
+            <label for="speech-text">Text to read</label>
+            <textarea id="speech-text" rows="6" maxlength="10000" aria-describedby="speech-help">
+Paste a passage and press Speak. Follow along as each sentence is read to you.</textarea>
+            <div class="reader-file">
+              <label for="speech-file">Open a text file</label>
+              <input id="speech-file" type="file" accept=".txt,text/plain" />
+              <span class="fine">.txt · up to 10,000 characters</span>
+            </div>
+            <div class="demo-row">
+              <div>
+                <label for="speech-voice">Browser voice</label>
+                <div class="reader-select">
+                  <select id="speech-voice" disabled>
+                    <option>Loading voices…</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label for="speech-rate"
+                  >Speed <output id="speech-rate-value" for="speech-rate">1.0×</output></label
+                >
+                <input id="speech-rate" type="range" min="0.5" max="2" step="0.1" value="1" />
+              </div>
+            </div>
+            <div class="actions">
+              <button class="btn primary" type="submit" id="speech-play" disabled>Speak</button>
+              <button class="btn" type="button" id="speech-pause" disabled>Pause</button>
+              <button class="btn" type="button" id="speech-stop" disabled>Stop</button>
+            </div>
+            <p id="speech-readalong" class="readalong" aria-hidden="true" hidden></p>
+            <output id="speech-status" class="fine status-line" aria-live="polite"></output>
+          </form>
+        </section>
+      </div>
+      <section class="wrap home-voice-samples" aria-labelledby="home-samples">
+        <h2 id="home-samples">Hear TTSNative’s voices</h2>
+        <p>
+          These samples come from the Windows app. The browser reader above uses your device’s
+          installed voices for your own text.
+        </p>
+        <ul class="samples">
           <li>
-            <strong>Installed locally</strong> for your Windows account, with no administrator
-            rights or other software needed.
+            <span>Heart <small>US English</small></span>
+            <audio
+              controls
+              preload="none"
+              src="audio/af_heart.mp3"
+              aria-label="Heart voice sample"
+            ></audio>
           </li>
           <li>
-            <strong>Works offline</strong>: the default voice comes with the app, and running it
-            does not require uploading your documents.
+            <span>Emma <small>UK English</small></span>
+            <audio
+              controls
+              preload="none"
+              src="audio/bf_emma.mp3"
+              aria-label="Emma voice sample"
+            ></audio>
           </li>
           <li>
-            <strong>For Windows 11</strong> (64-bit) with its built-in WebView2; about 1.5 GB of
-            free disk space; no graphics card needed.
+            <span>Dora <small>Spanish</small></span>
+            <audio
+              controls
+              preload="none"
+              src="audio/ef_dora.mp3"
+              aria-label="Dora voice sample"
+            ></audio>
           </li>
         </ul>
-        <!-- if:store -->
-        <p class="actions">
-          <a class="btn primary" href="%STORE_URL%">Get TTSNative from the Microsoft Store</a>
-          <a class="btn" href="%WIN_URL%">Download the installer instead</a>
-        </p>
-        <p class="fine">Microsoft Store manages updates for its copy of TTSNative.</p>
-        <!-- /if:store -->
-        <!-- if:no-store -->
-        <p class="actions">
-          <a class="btn primary" href="%WIN_URL%">Download TTSNative %WIN_VERSION%</a>
-          <a class="btn" href="releases.html">Release history</a>
-        </p>
-        <!-- /if:no-store -->
-        <p class="fine">On macOS or Linux, <a href="#install">run TTSNative from source</a>.</p>
-        <!-- if:store -->
-        <h3>Direct installer instructions</h3>
-        <!-- /if:store -->
-        <p class="fine">
-          TTSNative-Setup-%WIN_VERSION%.exe · %WIN_SIZE% · released %WIN_DATE% ·
-          <a href="%WIN_SUMS%">SHA-256 checksums</a> · built and attested by this project's public
-          release workflow
-        </p>
-        <ol class="steps">
-          <li>
-            <strong>Run the installer</strong> you downloaded. It isn't code-signed yet, so Windows
-            doesn't recognise its publisher: if Microsoft Edge says the file isn't commonly
-            downloaded, choose <em>…</em> → <em>Keep</em>, then the arrow beside <em>Delete</em> →
-            <em>Keep anyway</em>; if Windows says it protected your PC, choose <em>More info</em>,
-            then <em>Run anyway</em>. You can check the file against the published checksum first.
-          </li>
-          <li>
-            <strong>Open TTSNative</strong> from the Start menu or the desktop shortcut. The first
-            start can take a minute while Windows checks the new files.<!-- if:released-2.4.0 -->
-            You can open supported files directly from Windows File Explorer.<!-- /if:released-2.4.0 -->
-          </li>
-          <li>
-            <strong>Updates</strong>: TTSNative lets you know when a new version is out and installs
-            it when you agree. Your documents, voices and settings are kept.
-          </li>
-          <li>
-            <strong>To uninstall</strong>, use Settings → Apps → Installed apps. Your documents and
-            voices are kept unless you choose to delete them.
-          </li>
-        </ol>
-        <p class="actions">
-          <a class="btn ghost" href="#requirements">System requirements</a>
-          <!-- if:store -->
-          <a class="btn ghost" href="releases.html">Release history</a>
-          <!-- /if:store -->
-          <a class="btn ghost" href="https://github.com/carsonmcrae/ttsnative">View source code</a>
-        </p>
+        <p><a href="%BASE_URL%/features/#voices">Hear more voice samples</a></p>
       </section>
-      <!-- /if:download -->
-
-      <section id="install" class="wrap" aria-labelledby="install-title">
-        <h2 id="install-title">
-          <!-- if:download -->Run from the source code<!-- /if:download -->
-          <!-- if:no-download -->Install TTSNative<!-- /if:no-download -->
-        </h2>
-        <!-- if:download -->
-        <p>
-          On <strong>macOS or Linux</strong>, run TTSNative from source with
-          <strong>Node.js 22.22 or newer</strong> and <strong>Git</strong>. The first run installs
-          the remaining dependencies inside the project folder.
-        </p>
-        <!-- /if:download -->
-        <!-- if:no-download -->
-        <p>
-          TTSNative runs from its source code; there's no installer yet. You need
-          <strong>Node.js 22.22 or newer</strong> and <strong>Git</strong>. The first run installs
-          everything else inside the project folder. This gives you the current development version,
-          which can be ahead of the newest release.
-        </p>
-        <!-- /if:no-download -->
-        <div class="code">
-          <pre
-            tabindex="0"
-            role="region"
-            aria-label="Install commands"
-          ><code id="install-commands">git clone https://github.com/carsonmcrae/ttsnative.git
-cd ttsnative
-npm install
-npm run dev</code></pre>
-          <button
-            class="btn copy"
-            type="button"
-            data-copy="install-commands"
-            data-copy-label="the install commands"
-            aria-label="Copy the install commands"
-          >
-            Copy
-          </button>
-        </div>
-        <ol class="steps">
-          <li>
-            <strong>First run</strong> sets up Python 3.12 and the locked dependencies (with a
-            checksum-verified copy of uv if you don't have it) and downloads the Kokoro voice model
-            (about 340 MB). Later starts take a few seconds.
-          </li>
-          <li>
-            <strong>Your browser opens</strong> at <code>http://127.0.0.1:5173</code>. Drop in a
-            document and press Play. Press Ctrl+C in the terminal to stop.
-          </li>
-          <li>
-            <strong>Voice cloning</strong> is optional: install the Chatterbox engine from Settings
-            (about 8 GB with an NVIDIA GPU, about 4.5 GB on CPU).
-          </li>
-          <li>
-            <strong>To uninstall</strong>, delete the folder. Nothing is installed system-wide.
-          </li>
-        </ol>
-        <table id="requirements">
-          <caption>
-            System requirements and tested support
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Platform</th>
-              <th scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            <!-- if:download -->
-            <tr>
-              <td>Windows app</td>
-              <td>
-                Windows 11, 64-bit. Each release's installer is built and tested on a clean Windows
-                machine: install, speech, audio export, restart and uninstall.
-              </td>
-            </tr>
-            <!-- /if:download -->
-            <tr>
-              <td>Windows 11</td>
-              <td>
-                Fully tested: setup, unit and integration tests, real inference, and browser tests
-                in Chromium, Firefox, WebKit and mobile emulation.
-              </td>
-            </tr>
-            <tr>
-              <td>macOS, Linux</td>
-              <td>
-                Server tests run in CI on macOS 15 and Ubuntu 24.04; the full app hasn't been tested
-                by hand on them yet.
-              </td>
-            </tr>
-            <tr>
-              <td>Memory and disk</td>
-              <td>
-                About 1 GB of RAM while speaking and 0.7 GB of disk. No GPU needed for reading.
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <p class="actions">
-          <a class="btn primary" href="https://github.com/carsonmcrae/ttsnative/releases/latest"
-            >Latest release</a
-          >
-          <a class="btn" href="releases.html">Release history</a>
-          <a class="btn" href="https://github.com/carsonmcrae/ttsnative/wiki/Installation"
-            >Installation guide</a
-          >
-          <a class="btn ghost" href="https://github.com/carsonmcrae/ttsnative/wiki/Troubleshooting"
-            >Troubleshooting</a
-          >
-        </p>
-      </section>
-
-      <section id="engineering" class="band" aria-labelledby="engineering-title">
+      <section class="band" aria-labelledby="explore-title">
         <div class="wrap">
-          <h2 id="engineering-title">How it's built</h2>
-          <figure class="arch" aria-labelledby="arch-caption">
-            <ol>
-              <li>
-                <strong>Web app</strong><span>React 19, TypeScript, Vite, Tailwind, Radix UI</span>
-              </li>
-              <li>
-                <strong>Local server</strong><span>Python 3.12, FastAPI, SQLite, on 127.0.0.1</span>
-              </li>
-              <li>
-                <strong>Speech engines</strong
-                ><span>Kokoro-82M (ONNX Runtime); Chatterbox Turbo in an isolated worker</span>
-              </li>
-            </ol>
-            <figcaption id="arch-caption">
-              Documents are parsed in a sandboxed process; sentences are synthesised on demand,
-              cached, and streamed to the player.
-            </figcaption>
-          </figure>
-          <ul class="cards small">
-            <li>
-              <h3>Testing</h3>
+          <h2 id="explore-title">Read, listen, and export</h2>
+          <ul class="cards home-links">
+            <li id="features">
+              <h3><a href="%BASE_URL%/features/">Read documents aloud</a></h3>
               <p>
-                Unit and integration tests with 100% line and branch coverage on the server and the
-                web app, and Playwright journeys with real inference across Chromium, Firefox,
-                WebKit and mobile emulation.
+                Import a PDF, EPUB, or Word document and follow along as each sentence is
+                highlighted.
               </p>
             </li>
-            <li>
-              <h3>Security</h3>
-              <p>
-                Loopback-only by default, CSRF and DNS-rebinding defences, sandboxed document
-                parsing, checksum-verified models, CodeQL, dependency review and signed release
-                provenance.
-              </p>
+            <li id="demo">
+              <h3><a href="%BASE_URL%/features/#demo">See the Windows app</a></h3>
+              <p>Watch a walkthrough of the reader, voice selection, and audio export.</p>
             </li>
-            <li>
-              <h3>Accessibility</h3>
-              <p>
-                Targets WCAG 2.2 AA: full keyboard use, visible focus, screen-reader labels, reduced
-                motion and axe checks in the browser tests.
-              </p>
-            </li>
-            <li>
-              <h3>Open development</h3>
-              <p>
-                <a href="https://github.com/carsonmcrae/ttsnative">Source</a>,
-                <a href="https://github.com/carsonmcrae/ttsnative/wiki">user guide</a>,
-                <a
-                  href="https://github.com/carsonmcrae/ttsnative/blob/main/docs/architecture/overview.md"
-                  >architecture</a
-                >
-                and
-                <a href="https://github.com/carsonmcrae/ttsnative/blob/main/CHANGELOG.md"
-                  >changelog</a
-                >. Designed and built by <a href="https://github.com/carsonmcrae">Carson McRae</a>.
-              </p>
+            <li id="guides">
+              <h3><a href="%BASE_URL%/guides/">Find a guide</a></h3>
+              <p>Read a scanned PDF, convert an EPUB into audio, or fix a name’s pronunciation.</p>
             </li>
           </ul>
+          <nav aria-label="More TTSNative resources" class="home-resources">
+            <a id="download" href="%BASE_URL%/install/">Windows download</a>
+            <a id="install" href="%BASE_URL%/install/#install">Source setup</a>
+            <a id="requirements" href="%BASE_URL%/install/#requirements">System requirements</a>
+            <a id="voices" href="%BASE_URL%/features/#voices">Voice samples</a>
+            <a id="watch" href="%BASE_URL%/features/#watch">Video walkthroughs</a>
+            <a id="privacy" href="%BASE_URL%/about/#privacy">Privacy</a>
+            <a id="engineering" href="%BASE_URL%/about/#engineering">Engineering</a>
+            <a id="faq" href="%BASE_URL%/about/#faq">Questions</a>
+          </nav>
         </div>
-      </section>
-
-      <section id="faq" class="wrap" aria-labelledby="faq-title">
-        <h2 id="faq-title">Questions</h2>
-        <details>
-          <summary>Is it really free?</summary>
-          <p>
-            Yes. TTSNative is open source under the MIT licence, with no paid tier. The voice models
-            have their own open licences (Kokoro: Apache-2.0; Chatterbox: MIT).
-          </p>
-        </details>
-        <details>
-          <summary>Does it need the internet?</summary>
-          <p>
-            You can read and export audio offline once your voices are installed. Internet access is
-            used for setup, updates and optional voice downloads<!-- if:released-2.4.0 -->, and for
-            downloading Explore books on Windows<!-- /if:released-2.4.0 -->.
-          </p>
-        </details>
-        <details>
-          <summary>Can I clone anyone's voice?</summary>
-          <p>
-            Only your own, or one whose owner has given you explicit permission (for a child, a
-            parent or guardian). Voice Studio asks you to confirm this before it creates a voice.
-            Everything runs on your computer, so how you use the audio is up to you, and so is the
-            responsibility; see
-            <a href="https://github.com/carsonmcrae/ttsnative#responsible-use">responsible use</a>.
-          </p>
-        </details>
-        <details>
-          <summary>Is the browser demo the same as the app?</summary>
-          <p>
-            No. The demo uses whatever voices your browser provides. The app uses the Kokoro and
-            Chatterbox models on your computer, adds document reading, highlighting, export and
-            Voice Studio.
-          </p>
-        </details>
-        <details>
-          <summary>Can I use it on my phone?</summary>
-          <p>
-            Enable access from other devices in TTSNative and pair your phone on the same private
-            network. The app runs on the computer and your phone opens it in a browser. See the
-            <a href="https://github.com/carsonmcrae/ttsnative/wiki/Other-Devices"
-              >guide to other devices</a
-            >.
-          </p>
-        </details>
-        <details>
-          <summary>What about scanned PDFs?</summary>
-          <p>
-            TTSNative reads PDFs with selectable text and reports when a PDF contains only images.
-            <!-- if:released-2.4.0 -->
-            For scanned pages, install optional Tesseract OCR on the computer running TTSNative. You
-            can review and correct up to 20 pages at a time before importing the text.
-            <!-- /if:released-2.4.0 -->
-          </p>
-        </details>
-        <details>
-          <summary>It used to be called Local TTS?</summary>
-          <p>
-            Yes. Version 2.0 was released as Local TTS; the project was renamed TTSNative
-            afterwards. Old links redirect.
-          </p>
-        </details>
       </section>
     </main>
 
@@ -856,6 +166,7 @@ npm run dev</code></pre>
           <!-- /if:release -->
         </span>
         <nav aria-label="Project">
+          <a href="%BASE_URL%/about/#support">Support TTSNative</a>
           <a href="https://github.com/carsonmcrae/ttsnative">GitHub</a>
           <a href="releases.html">Release history</a>
           <a href="https://github.com/carsonmcrae/ttsnative/wiki">Guide</a>

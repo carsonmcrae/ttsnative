@@ -1,0 +1,47 @@
+TTSNative review kit
+Published release baseline: 2.4.0 · December 1, 2026
+
+About TTSNative
+
+TTSNative is a free, MIT-licensed Windows 11 app that reads PDFs, EPUBs, Word documents, Markdown, and plain text aloud. It generates speech on your computer, highlights the text as it reads, and can export audio so you can listen later. It’s designed for people who want to listen through long documents, proof-listen to drafts, or turn an ebook into an audiobook without uploading it.
+
+Try the app
+
+Microsoft Store: https://apps.microsoft.com/detail/9PP3BKBDJP9R
+Official site: https://ttsnative.com/
+Direct Windows installer: https://ttsnative.com/download/
+Source and license: https://github.com/carsonmcrae/ttsnative
+Release notes: https://github.com/carsonmcrae/ttsnative/releases/tag/v2.4.0
+Help and feedback: https://github.com/carsonmcrae/ttsnative/discussions
+
+Suggested review workflow
+
+Import an EPUB or a text-based PDF you have permission to use. Start playback and follow the highlighting. Try a different voice, then export a short selection or document as audio and play the file outside TTSNative.
+
+Media
+
+• App walkthrough with captions: https://ttsnative.com/#demo
+• Reader screenshot — follow along as the app reads: https://ttsnative.com/images/reader-light.png
+• Library screenshot — find imported documents: https://ttsnative.com/images/library.png
+• Voice sample — Heart, a built-in English voice: https://ttsnative.com/audio/af_heart.mp3
+• Maintainer case study: https://carsonmcrae.github.io/ttsnative-case-study/
+
+Privacy and setup
+
+The desktop app generates speech locally and keeps imported documents on the device. There is no TTSNative account or subscription. You’ll need internet access to download the app, fetch optional models, and get updates. Once the voices you want are installed, local playback works offline. The website’s interactive demo uses browser voices, which may be online depending on the voice you select. Use the recorded walkthrough or built-in voice sample to hear TTSNative itself.
+
+Maintainer
+
+Carson McRae · https://github.com/carsonmcrae
+
+AlternativeTo submission copy
+
+Name: TTSNative
+Website: https://ttsnative.com/
+Source code: https://github.com/carsonmcrae/ttsnative
+Platform: Windows
+License: Free and Open Source (MIT)
+Category: Text to Speech
+Suggested tags: offline, read aloud, PDF, EPUB, audiobook, privacy
+Short description: Free, open-source Windows app that reads PDFs, EPUBs and Word documents aloud offline, with read-along highlighting and audio export.
+Full description: TTSNative reads documents and ebooks aloud on Windows 11 using voices generated on your computer. Import PDFs, EPUBs, Word documents, Markdown or plain text, follow along with highlighting, and export audio to listen later. The app requires no account or subscription. Optional voice models may require an initial download.

@@ -3,9 +3,8 @@
 /**
  * Purpose: Application chrome shared by every route.
  * Scope: Skip link, desktop title bar and sidebar (with engine alerts, the speech API in-use sign,
- *   the LAN mode sign and the version), phone tab bar (the speech API sign on Settings), the
- *   reconnect banner, the routed page area, the docked player that persists across navigation, and
- *   (in the desktop app) the update notice and What's new after an update.
+ *   LAN mode, the version and the project website), the phone tab bar, the reconnect banner,
+ *   routed pages, the docked player, and the desktop update notice and What's new.
  * Does NOT belong: Page content or player logic.
  */
 import {
@@ -13,11 +12,13 @@ import {
   BookHeadphones,
   BookOpen,
   CircleHelp,
+  Globe,
   Info,
   Mic,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
+  Speech,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -45,6 +46,12 @@ import { SpeechApiIndicator } from './SpeechApiIndicator';
 
 const NAV: readonly { to: string; label: string; group: string; icon: ReactNode }[] = [
   { to: '/library', label: 'Library', group: 'Documents', icon: <BookOpen size={19} /> },
+  {
+    to: '/simple-tts',
+    label: 'Simple TTS',
+    group: 'Documents',
+    icon: <Speech size={19} aria-hidden="true" />,
+  },
   { to: '/voices', label: 'Voices', group: 'Voice tools', icon: <AudioLines size={19} /> },
   { to: '/studio', label: 'Voice Studio', group: 'Voice tools', icon: <Mic size={19} /> },
   { to: '/exports', label: 'Exports', group: 'Documents', icon: <BookHeadphones size={19} /> },
@@ -103,11 +110,26 @@ function VersionLink() {
     <Link
       to="/settings#about"
       title={`Version ${version}`}
-      className="flex min-h-8 items-center gap-2 rounded-[var(--radius-md)] px-2 text-xs text-muted group-data-[collapsed=true]:justify-center hover:bg-surface-2"
+      className="flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-md)] px-2 text-xs text-muted group-data-[collapsed=true]:w-full group-data-[collapsed=true]:justify-center hover:bg-surface-2"
     >
       <Info size={14} className="shrink-0" aria-hidden="true" />
       <span className="truncate group-data-[collapsed=true]:sr-only">Version {version}</span>
     </Link>
+  );
+}
+
+function WebsiteLink() {
+  return (
+    <a
+      href="https://ttsnative.com/"
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Open TTSNative website"
+      title="Open TTSNative website"
+      className="grid size-9 shrink-0 place-items-center rounded-[var(--radius-md)] text-muted hover:bg-surface-2 hover:text-text"
+    >
+      <Globe size={16} aria-hidden="true" />
+    </a>
   );
 }
 
@@ -128,10 +150,7 @@ function Sidebar({ onSearch }: Readonly<{ onSearch: () => void }>) {
   return (
     <aside
       data-collapsed={collapsed}
-      className={cn(
-        'group hidden shrink-0 flex-col gap-4 border-r border-line bg-surface px-2.5 py-3 md:flex',
-        collapsed ? 'w-[3.75rem]' : 'w-60',
-      )}
+      className="group hidden w-(--app-sidebar-width) shrink-0 flex-col gap-4 border-r border-line bg-surface px-2.5 py-3 md:flex"
     >
       <div className="flex min-h-9 items-center justify-between px-1 group-data-[collapsed=true]:flex-col group-data-[collapsed=true]:gap-2 group-data-[collapsed=true]:px-0">
         <Brand />
@@ -174,7 +193,10 @@ function Sidebar({ onSearch }: Readonly<{ onSearch: () => void }>) {
         <EngineStatus />
         <SpeechApiIndicator variant="sidebar" />
         <LanIndicator />
-        <VersionLink />
+        <div className="flex items-center gap-1 group-data-[collapsed=true]:flex-col">
+          <VersionLink />
+          <WebsiteLink />
+        </div>
       </div>
     </aside>
   );
@@ -188,7 +210,7 @@ function Shell() {
       <UpdatesProvider>
         {/* overflow-clip, not hidden: a hidden box can still be scrolled by scrollIntoView or focus,
           which slid the whole shell up and left the sidebar ending mid-screen. */}
-        <div className="flex h-dvh flex-col overflow-clip">
+        <div className="flex h-dvh flex-col overflow-clip [--app-sidebar-width:0px] md:[--app-sidebar-width:15rem] md:has-[aside[data-collapsed=true]]:[--app-sidebar-width:3.75rem]">
           <a
             href="#main"
             className="sr-only z-50 rounded-md bg-accent px-3 py-2 text-accent-fg focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
@@ -199,8 +221,11 @@ function Shell() {
           <div className="flex min-h-0 flex-1">
             <Sidebar onSearch={openSearch} />
             <div className="flex min-w-0 flex-1 flex-col">
-              <div className="border-b border-line bg-surface px-3 py-1 md:hidden">
-                <SearchTrigger onOpen={openSearch} />
+              <div className="flex items-center gap-2 border-b border-line bg-surface px-3 py-1 md:hidden">
+                <div className="min-w-0 flex-1">
+                  <SearchTrigger onOpen={openSearch} />
+                </div>
+                <WebsiteLink />
               </div>
               <ConnectionBanner />
               <UpdateNotice />
@@ -219,12 +244,13 @@ function Shell() {
               <PlayerBar />
               <nav
                 aria-label="Main"
-                className="grid grid-cols-6 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+                className="grid grid-cols-7 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
               >
                 {NAV.map((item) => (
                   <NavLink
                     key={item.to}
                     to={item.to}
+                    title={item.label}
                     className={({ isActive }) =>
                       cn(
                         'relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium',
@@ -234,6 +260,7 @@ function Shell() {
                   >
                     {item.icon}
                     {item.label
+                      .replace('Simple TTS', 'TTS')
                       .replace('Voice Studio', 'Studio')
                       .replace('Help & Tutorials', 'Help')}
                     {item.to === '/settings' ? <SpeechApiIndicator variant="tab" /> : null}

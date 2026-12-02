@@ -49,13 +49,26 @@ checks below require the public 2.4.0 release. [PR #125](https://github.com/cars
 
 ## After publishing
 
-- [ ] (required) **The real signed update.** The published 2.3.0 direct-download app offers 2.4.0,
+- [x] (required) **The real signed update.** The published 2.3.0 direct-download app offers 2.4.0,
       verifies its signature, installs after consent, and reopens with the user's data intact.
-- [ ] (required) **The public direct download.** The live website serves the 2.4.0 installer.
+      — verified: 2026-12-01 on disposable Windows 11 build 26300. The published 2.3.0 app
+      created and read a synthetic document offline. After reconnecting, Settings offered 2.4.0
+      and the operator chose Install and restart. Setup completed and the app reopened when
+      the installer closed. The installed version was 2.4.0. The local server returned the same
+      document ID, title and first sentence. [Before update](signed-update-before.png),
+      [public offer](signed-update-offer.png), [after restart](signed-update-after.png).
+- [x] (required) **The public direct download.** The live website serves the 2.4.0 installer.
       Verify its SHA-256 against the release manifest and install those bytes on a clean Windows
       environment.
-- [ ] **Website and release notes.** The live download page, footer, release history, and 2.4.0
-      notes agree, and the direct download link resolves to the published installer.
+      — verified: 2026-12-01, disposable clean Windows 11 build 26300. The live download link served
+      423,440,676 bytes. SHA-256 matched the published release manifest and the bytes inside the
+      guest: d44ce7d7628ec1783a4c411645bf4f702aa719cefcb894114bd9ba5b343300e4. The registry reported
+      2.4.0 after installation, the first-run Library opened, and the local health and document
+      requests succeeded. [Clean install result](public-install-check.png).
+- [x] **Website and release notes.** — verified: 2026-12-01. The [home page](https://ttsnative.com/),
+      [download page](https://ttsnative.com/download) and [release history](https://ttsnative.com/releases.html)
+      returned HTTP 200 and linked to the published 2.4.0 installer. Its release digest and size
+      matched the downloaded installer used in the clean trial.
 
 ## Blockers
 

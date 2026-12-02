@@ -42,9 +42,11 @@ from ltts.secrets import SecretStore
 from ltts.sfx.store import SoundEffectStore
 from ltts.speech_api.service import SpeechApi
 from ltts.speech_api.store import SpeechApiStore
+from ltts.storage_inventory import StorageInventory
 from ltts.synthesis.cache import AudioCache
 from ltts.synthesis.service import SynthesisService
 from ltts.voices.blends import BLEND_ENGINE, PREFIX, BlendStore
+from ltts.voices.designer import VoiceDesigner
 from ltts.voices.profiles import CLONING_ENGINE, VoiceProfileService
 from ltts.voices.sessions import VoiceSessionService
 from ltts.voices.sharing import VoiceSharing
@@ -70,6 +72,7 @@ class Services:
     model_store: ModelStore
     engines: EngineRegistry
     audio_cache: AudioCache
+    storage: StorageInventory
     synthesis: SynthesisService
     voices: VoiceProfileService
     blends: BlendStore
@@ -78,6 +81,7 @@ class Services:
     studio: StudioService
     tuning: TuningService
     voice_sharing: VoiceSharing
+    voice_designer: VoiceDesigner
     exports: ExportService
     preferences: PreferenceStore
     pronunciations: PronunciationStore
@@ -106,6 +110,7 @@ def build_services(
     from ltts.engines.chatterbox import ChatterboxEngine
     from ltts.engines.kokoro import KokoroEngine
     from ltts.engines.piper import PiperEngine
+    from ltts.engines.qwen_designer import QwenDesignerEngine
     from ltts.preferences import PreferenceStore
 
     db = Database(settings.database_path)
@@ -117,7 +122,9 @@ def build_services(
     store = ModelStore(
         settings.resolved_models_dir, reserve_mb=settings.min_free_disk_mb, bundled_dir=settings.bundled_models_dir
     )
-    factory = engine_factory or (lambda s, m: [KokoroEngine(m), PiperEngine(m), ChatterboxEngine(s, m)])
+    factory = engine_factory or (
+        lambda s, m: [KokoroEngine(m, s), PiperEngine(m), ChatterboxEngine(s, m), QwenDesignerEngine(s, m)]
+    )
     registry = EngineRegistry(factory(settings, store), jobs)
     cache = AudioCache(settings.path("cache", "audio"), db, settings.audio_cache_max_mb * MB)
     pronunciations = PronunciationStore(db)
@@ -140,7 +147,7 @@ def build_services(
         return purged
 
     voices = VoiceProfileService(settings, db, purge_voice)
-    registry.attach_custom_voices(voices.resolve, lambda: voices.as_voices(lambda: registry.is_ready(CLONING_ENGINE)))
+    registry.attach_custom_voices(voices.resolve, lambda: voices.as_voices(registry.is_ready))
     blends = BlendStore(db, lambda: registry.get(BLEND_ENGINE).voices(), cache.purge_voice)
     registry.attach_voices(PREFIX, blends.resolve, lambda: blends.as_voices(lambda: registry.is_ready(BLEND_ENGINE)))
     sessions = VoiceSessionService(settings, db, jobs)
@@ -157,6 +164,7 @@ def build_services(
         model_store=store,
         engines=registry,
         audio_cache=cache,
+        storage=StorageInventory(settings, db),
         synthesis=synthesis,
         voices=voices,
         blends=blends,
@@ -165,6 +173,7 @@ def build_services(
         studio=studio,
         tuning=TuningService(voices, jobs, lambda: registry.voice_tuner(CLONING_ENGINE)),
         voice_sharing=VoiceSharing(settings, voices),
+        voice_designer=VoiceDesigner(settings, jobs, registry, voices),
         exports=ExportService(settings, jobs, documents, synthesis, details, db),
         preferences=preferences,
         pronunciations=pronunciations,
@@ -178,9 +187,9 @@ def build_services(
         catalog=Catalog(settings, db, LibraryStores(document_service, documents, details, shelf)),
         presets=PresetService(
             db,
-            PresetStores(styling, casting, sfx),
+            PresetStores(casting, sfx),
             lambda doc: [(s.index, s.text) for s in documents.segments_detail(doc)],
-            lambda voice_id: any(v.id == voice_id and v.available for v in registry.voices()),
+            lambda: {voice.id for voice in registry.voices() if voice.available},
             load_presets(),
         ),
         audiobookshelf=Audiobookshelf(db, SecretStore(settings.path("secrets"))),

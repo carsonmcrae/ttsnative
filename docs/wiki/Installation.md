@@ -17,12 +17,18 @@ develop it.
 You need **Node.js 22.22 or newer** and **Git**. You don't need to install Python yourself: the first
 run installs everything else inside the project folder.
 
-|         | Basic reader (Kokoro)     | Voice cloning (Chatterbox, optional)                                          |
-| ------- | ------------------------- | ----------------------------------------------------------------------------- |
-| Disk    | ~0.7 GB (runtime + model) | +8 GB with NVIDIA CUDA (measured); about +4.5 GB CPU-only (estimated)         |
-| Memory  | ~1 GB while speaking      | 4 GB+ RAM; 4 GB+ VRAM with a GPU                                              |
-| GPU     | Not needed                | Recommended (NVIDIA or Apple Silicon); CPU works but is slower than real time |
-| Network | First run only            | One-time download from Settings                                               |
+The current macOS source install requires Apple Silicon and macOS 14 or later. The locked ONNX
+Runtime package has no Intel Mac build.
+
+|         | Basic reader (Kokoro)                              | Voice cloning (Chatterbox, optional)                                           |
+| ------- | -------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Disk    | ~0.7 GB (runtime + model)                          | +8 GB with NVIDIA CUDA (measured); about +4.5 GB CPU-only (estimated)          |
+| Memory  | ~1 GB while speaking                               | 4 GB+ RAM; 4 GB+ VRAM with a GPU                                               |
+| GPU     | Optional NVIDIA CUDA on compatible Windows x64 PCs | Optional NVIDIA CUDA on Windows and Linux. The Apple Silicon install uses CPU. |
+| Network | First run only                                     | One-time download from Settings                                                |
+
+See the [engine performance guide](https://github.com/carsonmcrae/ttsnative/blob/main/docs/guides/engine-performance.md)
+for driver requirements, measured latency, and the verified hardware paths.
 
 CI runs the server's tests on Windows, macOS and Linux, and the web and browser tests on Linux. The
 full app hasn't been tested by hand on macOS or Linux; see the

@@ -1,13 +1,20 @@
 /**
  * Purpose: Playwright configuration for end-to-end tests against the real app and real models.
- * Scope: Two isolated production-style servers (with models on :8799, without on :8798), desktop
+ * Scope: Two isolated production-style servers (default :8799 with models, :8798 without), desktop
  *   Chromium for the full suite, Firefox/WebKit for @cross-browser specs, Pixel 7 and iPhone 13
  *   emulation for @mobile specs, fake microphone flags for recording tests.
  * Does NOT belong: Unit tests (Vitest/pytest) or building the UI (`npm run test:e2e` builds first).
  */
 import { defineConfig, devices } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 
 const CI = Boolean(process.env.CI);
+const port = Number(process.env.LTTS_E2E_PORT ?? 8799);
+if (!Number.isInteger(port) || port < 1025 || port > 65535) {
+  throw new Error('LTTS_E2E_PORT must be a port from 1025 to 65535.');
+}
+const baseURL = `http://127.0.0.1:${port}`;
+process.env.LTTS_E2E_RUN_ID ??= randomUUID().replaceAll('-', '');
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -19,7 +26,7 @@ export default defineConfig({
   retries: CI ? 1 : 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: 'http://127.0.0.1:8799',
+    baseURL,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
@@ -45,14 +52,14 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'node scripts/e2e-server.mjs --port 8799',
-      url: 'http://127.0.0.1:8799/api/health',
+      command: `node scripts/e2e-server.mjs --port ${port}`,
+      url: `${baseURL}/api/health`,
       reuseExistingServer: false,
       timeout: 180_000,
     },
     {
-      command: 'node scripts/e2e-server.mjs --port 8798 --no-models',
-      url: 'http://127.0.0.1:8798/api/health',
+      command: `node scripts/e2e-server.mjs --port ${port - 1} --no-models`,
+      url: `http://127.0.0.1:${port - 1}/api/health`,
       reuseExistingServer: false,
       timeout: 180_000,
     },

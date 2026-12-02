@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from ltts.engines.worker_client import WorkerClient, WorkerError
+from ltts.engines.worker_client import WorkerAcceleratorError, WorkerClient, WorkerError, WorkerProcessError
 
 FAKE_WORKER = Path(__file__).with_name("fake_worker.py")
 
@@ -106,6 +106,40 @@ def test_a_worker_that_could_not_start_is_reported(client: WorkerClient, monkeyp
     monkeypatch.setattr(client, "_start", lambda: None)
     with pytest.raises(WorkerError, match="could not be started"):
         client.call("ping", 1)
+
+
+@pytest.mark.parametrize(
+    ("field", "code"),
+    [
+        ("acceleratorMemory", "accelerator_out_of_memory"),
+        ("acceleratorUnavailable", "accelerator_unavailable"),
+    ],
+)
+def test_reports_recoverable_accelerator_failure(client: WorkerClient, field: str, code: str) -> None:
+    client._proc = FakeProcess(Pipe())  # type: ignore[assignment]
+    client._replies.put({"id": 1, "ok": False, field: True})
+    with pytest.raises(WorkerAcceleratorError) as error:
+        client.call("synthesize", 1)
+    assert error.value.code == code
+
+
+def test_non_boolean_accelerator_marker_is_a_regular_failure(client: WorkerClient) -> None:
+    client._proc = FakeProcess(Pipe())  # type: ignore[assignment]
+    client._replies.put({"id": 1, "ok": False, "acceleratorUnavailable": "true"})
+    with pytest.raises(WorkerError) as error:
+        client.call("synthesize", 1)
+    assert type(error.value) is WorkerError
+
+
+def test_loaded_worker_dying_between_preparation_and_call_is_reported(client: WorkerClient) -> None:
+    process = FakeProcess(Pipe())
+    client._proc = process  # type: ignore[assignment]
+    client.loaded = {"device": "cuda"}
+    assert client.loaded_for_call() == {"device": "cuda"}
+    process.kill()
+    with pytest.raises(WorkerProcessError, match="stopped unexpectedly"):
+        client.call("synthesize", 1)
+    assert client.loaded is None and client._proc is None
 
 
 def test_a_broken_pipe_while_sending_stops_the_worker(client: WorkerClient) -> None:

@@ -13,6 +13,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -31,6 +32,7 @@ interface PlayerContextValue {
   controller: PlaybackController;
   state: PlayerState;
   preferencesReady: boolean;
+  closeDocument: () => Promise<boolean>;
 }
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
@@ -38,10 +40,32 @@ const SAVE_DEBOUNCE_MS = 800;
 
 function createController(
   media: MediaLike,
-  onSaved: (documentId: string) => void,
-): PlaybackController {
+  onSaved: (documentId: string, closing: boolean) => Promise<void> | undefined,
+) {
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
-  return new PlaybackController(
+  const writes = new Map<string, Promise<void>>();
+  const saveNow = (documentId: string, index: number, voiceId: string, closing = false) => {
+    globalThis.clearTimeout(timers.get(documentId));
+    timers.delete(documentId);
+    // Finish any in-flight update first so an older position cannot overwrite the closing position.
+    const previous = writes.get(documentId) ?? Promise.resolve();
+    const write = previous
+      .catch(() => undefined)
+      .then(() =>
+        api(`/api/documents/${documentId}/progress`, {
+          method: 'PUT',
+          json: { segmentIndex: index, voiceId },
+        }),
+      )
+      .then(() => onSaved(documentId, closing));
+    writes.set(documentId, write);
+    const release = () => {
+      if (writes.get(documentId) === write) writes.delete(documentId);
+    };
+    void write.then(release, release);
+    return write;
+  };
+  const controller = new PlaybackController(
     {
       media,
       fetchSegment: (documentId, index, voiceId, pace, prefetch, signal) =>
@@ -54,12 +78,7 @@ function createController(
         timers.set(
           documentId,
           globalThis.setTimeout(() => {
-            api(`/api/documents/${documentId}/progress`, {
-              method: 'PUT',
-              json: { segmentIndex: index, voiceId },
-            })
-              .then(() => onSaved(documentId))
-              .catch(() => undefined);
+            void saveNow(documentId, index, voiceId).catch(() => undefined);
           }, SAVE_DEBOUNCE_MS),
         );
       },
@@ -70,11 +89,17 @@ function createController(
     },
     { voiceId: 'kokoro:af_heart', rate: 1, pace: 1 },
   );
+  return { controller, saveNow };
 }
 
 function useMediaSession(controller: PlaybackController, state: PlayerState): void {
   useEffect(() => {
-    if (!('mediaSession' in navigator) || !state.document) return;
+    if (!('mediaSession' in navigator)) return;
+    if (!state.document) {
+      navigator.mediaSession.metadata = null;
+      navigator.mediaSession.playbackState = 'none';
+      return;
+    }
     const section = controller.sectionAt(state.segmentIndex);
     navigator.mediaSession.metadata = new MediaMetadata({
       title: state.document.title,
@@ -116,14 +141,20 @@ export function PlayerProvider({
   media,
 }: Readonly<{ children: ReactNode; media?: MediaLike }>) {
   const queryClient = useQueryClient();
-  const [controller] = useState(() => {
-    const created = createController(media ?? new Audio(), (documentId) => {
+  const [{ controller, saveNow }] = useState(() => {
+    const created = createController(media ?? new Audio(), (documentId, closing) => {
       // Refresh only the library list and this document's summary — never cached section text.
       void queryClient.invalidateQueries({ queryKey: keys.documents, exact: true });
-      void queryClient.invalidateQueries({ queryKey: keys.document(documentId), exact: true });
+      const summary = queryClient.invalidateQueries({
+        queryKey: keys.document(documentId),
+        exact: true,
+        refetchType: closing ? 'all' : 'active',
+      });
+      // Immediate reopening should use the just-saved position even if this summary was inactive.
+      return closing ? summary : undefined;
     });
     // The narration level chosen in the audio mixer on this device.
-    created.setVolume(readNarrationVolume() / 100);
+    created.controller.setVolume(readNarrationVolume() / 100);
     return created;
   });
   const state = useSyncExternalStore(
@@ -146,9 +177,24 @@ export function PlayerProvider({
   useEffect(() => () => controller.unload(), [controller]);
   useMediaSession(controller, state);
 
+  const closeDocument = useCallback(async () => {
+    const { document, segmentIndex, voiceId } = controller.getState();
+    if (!document) return false;
+    controller.pause(false);
+    await saveNow(document.id, segmentIndex, voiceId, true);
+    if (controller.getState().document?.id !== document.id) return false;
+    controller.unload();
+    return true;
+  }, [controller, saveNow]);
+
   const value = useMemo(
-    () => ({ controller, state, preferencesReady: preferencesReady || preferences.isError }),
-    [controller, state, preferencesReady, preferences.isError],
+    () => ({
+      controller,
+      state,
+      preferencesReady: preferencesReady || preferences.isError,
+      closeDocument,
+    }),
+    [controller, state, preferencesReady, preferences.isError, closeDocument],
   );
   return (
     <PlayerContext.Provider value={value}>

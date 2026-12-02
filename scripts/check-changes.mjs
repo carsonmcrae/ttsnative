@@ -3,15 +3,10 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Make every pull request declare its release impact, and keep release notes trustworthy.
- * Scope: Always: every change file and release notes file is valid, and every release tag has its
- *   notes in docs/releases/. With `--base <commit>` (pull requests): an ordinary PR adds or edits a
- *   change file whose declared surfaces match what it changes (site/ ↔ "website", documentation ↔
- *   "docs"), leaves the version and CHANGELOG.md alone, and edits published notes only with a new
- *   `revised` date; a release PR (one that changes the version) sets exactly the version its base's
- *   change files lead to, consumes all of them, adds that version's finished notes and dated
- *   CHANGELOG entry, and uses a version that was never tagged; an amendment PR (same version, change
- *   files consumed and none added: `npm run release:amend`) leaves none pending and that untagged
- *   version's notes and entry in place. Usage: `node scripts/check-changes.mjs [--base <commit>]`.
+ * Scope: Validate changes and release notes, including a new revised date for published edits.
+ *   With `--base <commit>`, check surface declarations for ordinary changes. For prepared or
+ *   amended releases, confirm the version, consumed change files, finished notes and dated
+ *   CHANGELOG. A prepared version can add readiness evidence without altering the build inputs.
  * Does NOT belong: Version consistency across files (check-version.mjs).
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -24,10 +19,11 @@ import {
   parseChange,
   readChanges,
 } from './lib/changes.mjs';
+import { isReadinessEvidenceUpdate } from './lib/gate.mjs';
 import { changedFiles, fileAt, git, releaseTags } from './lib/git.mjs';
 import { color, ok } from './lib/log.mjs';
 import { repoRoot } from './lib/paths.mjs';
-import { RELEASES_DIR, readReleases } from './lib/releases.mjs';
+import { RELEASES_DIR, parseRelease, readReleases } from './lib/releases.mjs';
 import { compareVersions } from './lib/semver.mjs';
 
 /** @type {string[]} */
@@ -50,6 +46,8 @@ function checkFiles() {
     );
   }
   const documented = new Set(releases.map((release) => release.version));
+  const version = packageVersion(readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
+  if (!documented.has(version)) problems.push(`${RELEASES_DIR}/${version}.md is missing`);
   for (const tag of releaseTags().filter((version) => !documented.has(version))) {
     problems.push(`v${tag} is released but ${RELEASES_DIR}/${tag}.md is missing`);
   }
@@ -132,11 +130,14 @@ function checkPrepared(version, headChanges, what) {
   if (headChanges.length)
     problems.push(`${what} must consume every change file (${headChanges.length} left)`);
   const notes = `${RELEASES_DIR}/${version}.md`;
-  if (!existsSync(path.join(repoRoot, notes))) problems.push(`${notes} is missing`);
+  const notesPath = path.join(repoRoot, notes);
+  if (!existsSync(notesPath)) return;
+  const { release } = parseRelease(notes, readFileSync(notesPath, 'utf8'));
   const changelog = readFileSync(path.join(repoRoot, 'CHANGELOG.md'), 'utf8');
-  const escaped = version.replaceAll('.', String.raw`\.`);
-  if (!new RegExp(String.raw`^## \[${escaped}\] - \d{4}-\d{2}-\d{2}$`, 'm').test(changelog)) {
-    problems.push(`CHANGELOG.md needs a dated "## [${version}] - YYYY-MM-DD" entry`);
+  const heading = `## [${version}]`;
+  const entries = changelog.split(/\r?\n/).filter((line) => line.startsWith(heading));
+  if (entries.length !== 1 || entries[0] !== `${heading} - ${release.date}`) {
+    problems.push(`CHANGELOG.md needs one "${heading} - ${release.date}" entry matching ${notes}`);
   }
 }
 
@@ -179,6 +180,8 @@ function main() {
     if (order < 0) problems.push(`the version moves backwards (${baseVersion} → ${headVersion})`);
     else if (order > 0) checkReleasePr(base, baseVersion, headVersion, headChanges);
     else if (isAmendment(diff)) checkAmendmentPr(base, headVersion, headChanges, diff);
+    else if (isReadinessEvidenceUpdate(headVersion, releaseTags(), headChanges.length, diff))
+      checkPrepared(headVersion, headChanges, 'a readiness evidence update');
     else checkOrdinaryPr(base, diff);
   }
   for (const problem of problems) console.error(`${color.red('✗')} ${problem}`);

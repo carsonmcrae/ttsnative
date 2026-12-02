@@ -64,6 +64,7 @@ interface OptionListProps<T extends string | number> {
   value: T;
   onSelect: (value: T) => void;
   label: string;
+  disabled?: boolean;
 }
 
 /** A single-choice list built from native radio buttons (arrow keys move and select). */
@@ -72,10 +73,11 @@ export function OptionList<T extends string | number>({
   value,
   onSelect,
   label,
+  disabled = false,
 }: Readonly<OptionListProps<T>>) {
   const name = useId();
   return (
-    <fieldset className="flex min-w-0 flex-col">
+    <fieldset disabled={disabled} className="flex min-w-0 flex-col disabled:opacity-80">
       <legend className="sr-only">{label}</legend>
       {options.map((option) => {
         const selected = option.value === value;
@@ -83,7 +85,7 @@ export function OptionList<T extends string | number>({
           <label
             key={String(option.value)}
             className={cn(
-              'flex min-h-9 cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-2.5 text-left text-sm hover:bg-surface-2',
+              'flex min-h-9 cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-2.5 text-left text-sm hover:bg-surface-2 has-disabled:cursor-wait',
               'has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-accent',
               selected && 'font-medium text-accent-text',
             )}

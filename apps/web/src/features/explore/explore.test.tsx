@@ -122,20 +122,24 @@ describe('Explore', () => {
   });
 
   it('asks for a download only on a card that needs one', async () => {
-    const { user, calls } = renderExplore({
+    const { user, calls, queryClient } = renderExplore({
       'GET /api/library/works/settings': { ...preference, bundled: false },
       'GET /api/library/works': [work({ downloadRequired: true }), poems],
       'POST /api/library/works/': documentDetail(),
     });
     expect(await screen.findByText('The Time Machine', { selector: 'h3' })).toBeVisible();
+    expect(screen.getByText(/Browse the public-domain catalog/)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Continue' })).toBeVisible();
     expect(calls.some(({ method }) => method === 'POST')).toBe(false);
+    const storageKey = ['storage', 'books'] as const;
+    queryClient.setQueryData(storageKey, { count: 0 });
     await user.click(screen.getByRole('button', { name: 'Download and read' }));
     await waitFor(() =>
       expect(calls.find(({ method }) => method === 'POST')?.path).toBe(
         '/api/library/works/the-time-machine/open',
       ),
     );
+    await waitFor(() => expect(queryClient.getQueryState(storageKey)?.isInvalidated).toBe(true));
   });
 
   it('removes one saved copy, then restores it without replacing the library document', async () => {
@@ -230,6 +234,7 @@ describe('Explore', () => {
       'PUT /api/library/works/': () => ({ ...hiddenWork, hidden: false }),
     });
     await screen.findByRole('heading', { level: 2, name: 'Poetry' });
+    expect(screen.getByText(/supplied with this installation and ready offline/)).toBeVisible();
     const search = screen.getByRole('searchbox', { name: 'Search the included books' });
     await user.type(search, 'raven');
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([

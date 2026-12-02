@@ -2,7 +2,8 @@
 
 Measured with [`tests/perf/benchmark.py`](../../tests/perf/benchmark.py) on 2026-10-19:
 **Windows 11, AMD Zen 3 desktop CPU (32 logical cores), 64 GB RAM, NVIDIA RTX 3080 (10 GB),
-Python 3.12.10.** Kokoro runs on the CPU only; Chatterbox used the GPU.
+Python 3.12.10.** This benchmark used the CPU for Kokoro and the GPU for Chatterbox.
+The [engine performance guide](engine-performance.md) records the later Kokoro CUDA measurements.
 
 | Measurement                                       | Result                                                                               |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------ |

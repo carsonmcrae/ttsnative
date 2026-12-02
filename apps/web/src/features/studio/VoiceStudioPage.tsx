@@ -4,15 +4,16 @@
  * Purpose: Voice Studio — create and manage custom voices.
  * Scope: Cloning-engine status (with install), the list of local voice profiles, empty/loading/error
  *   states, studio sessions in progress (continue or discard), and the entry point that chooses
- *   between the quick and studio creation wizards. On a paired phone or tablet the page only lists
+ *   between the quick, studio, and designer creation wizards. On a paired phone or tablet the page only lists
  *   the voices to choose from: creating, importing and the engine stay on the computer.
  * Does NOT belong: Wizard steps or built-in voice browsing.
  */
 import { Mic, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { describeError } from '@/api/client';
 import { useDeleteSession, useEngines, useProfiles, useVoiceSessions } from '@/api/queries';
-import type { VoiceSession } from '@/api/types';
+import type { EngineInfo, VoiceSession } from '@/api/types';
+import { DESIGNER_ENGINE_ID } from '@/api/voiceDesignerQueries';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Banner, EmptyState, Skeleton, StatusRegion } from '@/components/ui/Feedback';
@@ -24,6 +25,7 @@ import { ImportVoiceButton } from './VoiceSharing';
 import { CreateVoiceWizard } from './CreateVoiceWizard';
 import { ProfileCard } from './ProfileCard';
 import { StudioVoiceWizard } from './session/StudioVoiceWizard';
+import { VoiceDesignerDialog } from './VoiceDesignerDialog';
 
 function DraftSession({
   session,
@@ -65,11 +67,11 @@ function DraftSession({
 
 function ProfileList({
   profiles,
-  engineReady,
+  engines,
   onCreate,
 }: Readonly<{
   profiles: ReturnType<typeof useProfiles>;
-  engineReady: boolean;
+  engines: EngineInfo[] | undefined;
   onCreate?: (() => void) | undefined; // absent on a paired phone: voices are made on the computer
 }>) {
   if (profiles.isPending) {
@@ -102,7 +104,7 @@ function ProfileList({
           }
         >
           {onCreate
-            ? 'Read a short passage for a quick voice, or record a guided studio session for your most faithful voice. Your recordings never leave this computer.'
+            ? 'Record a quick or studio voice, or describe a synthetic voice in Voice Designer. Your voices stay on this computer.'
             : 'Voices are created on the computer running TTSNative; they appear here to choose from.'}
         </EmptyState>
       </div>
@@ -111,7 +113,15 @@ function ProfileList({
   return (
     <ul className="grid gap-3 sm:grid-cols-2">
       {profiles.data.map((profile) => (
-        <ProfileCard key={profile.id} profile={profile} engineReady={engineReady} />
+        <ProfileCard
+          key={profile.id}
+          profile={profile}
+          engineReady={
+            engines?.some(
+              (engine) => engine.id === profile.engineId && engine.status === 'ready',
+            ) ?? false
+          }
+        />
       ))}
     </ul>
   );
@@ -124,7 +134,9 @@ export default function VoiceStudioPage() {
   const [choosing, setChoosing] = useState(false);
   const [route, setRoute] = useState<CreationRoute | null>(null);
   const [resumeId, setResumeId] = useState<string | null>(null);
+  const createButton = useRef<HTMLButtonElement>(null);
   const cloning = engines.data?.find((engine) => engine.supportsCloning);
+  const designer = engines.data?.find((engine) => engine.id === DESIGNER_ENGINE_ID);
   const here = onThisComputer(); // a paired phone only chooses a voice (LAN mode refuses the rest)
   const ready = cloning?.status === 'ready';
   const choose = (next: CreationRoute) => {
@@ -143,12 +155,17 @@ export default function VoiceStudioPage() {
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-8 sm:py-10">
       <PageHeader
         title="Voice Studio"
-        description="Create a narration voice from a short recording of yourself, or of someone who has given you permission."
+        description="Record yourself or a speaker who has given permission, or describe a synthetic narrator."
         actions={
           here ? (
             <div className="flex flex-wrap gap-2">
               <ImportVoiceButton />
-              <Button variant="primary" icon={<Plus size={16} />} onClick={() => setChoosing(true)}>
+              <Button
+                ref={createButton}
+                variant="primary"
+                icon={<Plus size={16} />}
+                onClick={() => setChoosing(true)}
+              >
                 Create voice
               </Button>
             </div>
@@ -185,7 +202,7 @@ export default function VoiceStudioPage() {
       <h2 className="mb-3 text-base font-semibold tracking-tight">Your voices</h2>
       <ProfileList
         profiles={profiles}
-        engineReady={ready}
+        engines={engines.data}
         onCreate={here ? () => setChoosing(true) : undefined}
       />
       <CreateVoiceChooser open={choosing} onOpenChange={setChoosing} onChoose={choose} />
@@ -196,6 +213,17 @@ export default function VoiceStudioPage() {
           open
           onOpenChange={closeWizard}
           resumeId={resumeId}
+        />
+      ) : null}
+      {here && route === 'designer' ? (
+        <VoiceDesignerDialog
+          engine={designer}
+          enginesLoading={engines.isPending}
+          onClose={closeWizard}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            createButton.current?.focus();
+          }}
         />
       ) : null}
     </div>

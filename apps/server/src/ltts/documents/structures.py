@@ -54,6 +54,15 @@ class ExtractedSection:
 
 
 @dataclass(slots=True)
+class ParagraphFormat:
+    text: str
+    spans: list[tuple[int, int, bool, bool]] = field(default_factory=list)
+    listing: str = ""
+    table: int | None = None
+    cells: list[str] = field(default_factory=list)
+
+
+@dataclass(slots=True)
 class Extraction:
     title: str | None
     sections: list[ExtractedSection]
@@ -62,6 +71,7 @@ class Extraction:
     # Book metadata some formats carry (FB2 title-info, MOBI EXTH). Not stored yet.
     author: str | None = None
     language: str | None = None
+    formatting: dict[int, ParagraphFormat] = field(default_factory=dict)
 
 
 @dataclass(slots=True, frozen=True)

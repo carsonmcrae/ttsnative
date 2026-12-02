@@ -10,7 +10,7 @@ import { expect, test } from '@playwright/test';
 import { readdir, readFile } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
 import path from 'node:path';
-import { isSegmentAudio, waitForActiveSegment } from './helpers';
+import { expectNarrationAudio, isSegmentAudio, waitForActiveSegment } from './helpers';
 
 interface Instance {
   origin: string;
@@ -71,12 +71,16 @@ async function instanceFor(baseURL: string): Promise<Instance> {
   const origin = new URL(baseURL);
   if (origin.hostname !== '127.0.0.1' || origin.protocol !== 'http:')
     throw new Error('Agent E2E requires its isolated loopback server.');
+  const runId = process.env.LTTS_E2E_RUN_ID;
+  if (!runId || !/^[a-f0-9]{32}$/.test(runId)) {
+    throw new Error('Agent E2E requires a valid run identifier.');
+  }
   const directory = path.resolve(
     import.meta.dirname,
     '..',
     '..',
     '.e2e-data',
-    origin.port,
+    `${origin.port}-${runId}`,
     'agent-discovery',
   );
   for (const name of await readdir(directory)) {
@@ -132,10 +136,7 @@ test('agent handoff plays real local speech and advances sentence highlighting',
   await page.goto(`/agent-read#${handoff.ticket}`).catch(() => {
     throw new Error('The agent reader handoff page could not be opened.');
   });
-  const audio = await firstAudio;
-  expect(audio.status()).toBe(200);
-  expect(audio.headers()['content-type']).toBe('audio/wav');
-  expect(Number(audio.headers()['x-audio-duration'])).toBeGreaterThan(0.5);
+  expectNarrationAudio(await firstAudio);
   await expect
     .poll(
       async () =>

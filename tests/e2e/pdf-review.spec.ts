@@ -10,11 +10,13 @@ import path from 'node:path';
 
 test('reviews a PDF page and imports only the corrected text', async ({ page }) => {
   await page.goto('/library');
-  await page.getByRole('button', { name: 'Review a scanned PDF' }).first().click();
+  await page.getByRole('button', { name: 'More import options' }).click();
+  await page.getByRole('button', { name: 'Review a scanned PDF' }).click();
   const dialog = page.getByRole('dialog', { name: 'Review a scanned PDF' });
-  await dialog
-    .getByLabel('PDF file')
-    .setInputFiles(path.join('tests', 'fixtures', 'documents', 'sample.pdf'));
+  const picker = dialog.getByLabel('Choose PDF file');
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), picker.press('Space')]);
+  await chooser.setFiles(path.join('tests', 'fixtures', 'documents', 'sample.pdf'));
+  await expect(dialog.getByText('sample.pdf', { exact: true })).toBeVisible();
   await dialog.getByLabel('First page').fill('2');
   await dialog.getByLabel('Last page (optional)').fill('2');
   await dialog.getByRole('button', { name: 'Preview pages' }).click();
@@ -26,5 +28,6 @@ test('reviews a PDF page and imports only the corrected text', async ({ page }) 
   await dialog.getByRole('button', { name: 'Add to library' }).click();
   await expect(page).toHaveURL(/\/read\/[0-9a-f]{32}$/);
   await expect(page.getByText('The boats came back at dusk.')).toBeVisible();
-  await expect(page.getByText('Page 2', { exact: true })).toBeVisible();
+  const experience = page.getByRole('region', { name: 'Reading experience' });
+  await expect(experience.getByText('Page 2', { exact: true })).toBeVisible();
 });

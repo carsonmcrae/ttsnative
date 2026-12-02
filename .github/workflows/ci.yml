@@ -75,6 +75,11 @@ jobs:
         run: |
           if [ -n "$BASE" ]; then node scripts/check-changes.mjs --base "$BASE"; else node scripts/check-changes.mjs; fi
           node scripts/check-version.mjs
+      - name: Help and tutorial review
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: npm run help:review -- --base "$BASE"
       - name: Next release (job summary)
         run: node scripts/release/status.mjs --markdown >> "$GITHUB_STEP_SUMMARY"
 

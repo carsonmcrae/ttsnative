@@ -158,13 +158,29 @@ async function soundtrack(ffmpeg, pieces, files, t0, total, out) {
   ]);
 }
 
+const defaultOutput = {
+  directory: OUT,
+  name: NAME,
+  width: 1920,
+  height: 1080,
+  posterAt: undefined,
+};
+
 /**
  * @param {{ work: string, frames: { file: string, t: number }[], media: MediaEvent[],
- *   captions: { t: number, text: string | null }[], end: number, clips: Map<string, Promise<Buffer>> }} recording
+ *   captions: { t: number, text: string | null }[], end: number, clips: Map<string, Promise<Buffer>>,
+ *   output?: { directory: string, name: string, width: number, height: number, posterAt: number } }} recording
  */
-export async function assemble({ work, frames, media, captions, end, clips }) {
+export async function assemble({ work, frames, media, captions, end, clips, output }) {
   const ffmpeg = findTool('ffmpeg');
-  mkdirSync(OUT, { recursive: true });
+  const {
+    directory: destination,
+    name,
+    width,
+    height,
+    posterAt: guidePosterAt,
+  } = output ?? defaultOutput;
+  mkdirSync(destination, { recursive: true });
   const first = frames[0];
   const last = frames.at(-1);
   if (!first || !last) throw new Error('no frames were captured');
@@ -181,21 +197,64 @@ export async function assemble({ work, frames, media, captions, end, clips }) {
   writeFileSync(path.join(work, 'frames.txt'), list.join('\n'));
   const master = path.join(work, 'master-silent.mp4');
   await run(ffmpeg, ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', path.join(work, 'frames.txt'),
-    '-vf', 'fps=30,scale=1920:1080:flags=lanczos,format=yuv420p', '-c:v', 'libx264', '-preset', 'slow', '-crf', '12', master]); // prettier-ignore
+    '-vf', `fps=${output ? 24 : 30},scale=${width}:${height}:flags=lanczos,format=yuv420p`, '-c:v', 'libx264', '-preset', 'slow', '-crf', '12', master]); // prettier-ignore
 
   const pieces = toPieces(media, end);
   const files = await writeSources(pieces, clips, work);
   const audio = path.join(work, 'soundtrack.wav');
-  await soundtrack(ffmpeg, pieces, files, t0, total, audio);
+  if (pieces.length) await soundtrack(ffmpeg, pieces, files, t0, total, audio);
+  const audioInput = pieces.length ? ['-i', audio] : [];
+  const audioArgs = pieces.length
+    ? ['-map', '1:a', '-c:a', 'aac', '-b:a', output ? '96k' : '128k', '-ar', '48000']
+    : [];
 
-  const video = path.join(OUT, `${NAME}.mp4`);
-  await run(ffmpeg, ['-y', '-v', 'error', '-i', master, '-i', audio, '-map', '0:v', '-map', '1:a', '-c:v', 'libx264',
-    '-preset', 'veryslow', '-crf', '26', '-profile:v', 'high', '-level:v', '4.1', '-pix_fmt', 'yuv420p', '-g', '60',
-    '-tune', 'stillimage', '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-shortest', '-movflags', '+faststart', video]); // prettier-ignore
-  const play = captions.find((c) => c.text?.startsWith('Press Play'));
-  const posterAt = play ? play.t - t0 + 7 : 10;
-  await run(ffmpeg, ['-y', '-v', 'error', '-ss', posterAt.toFixed(2), '-i', master, '-frames:v', '1', '-c:v', 'libwebp',
-    '-quality', '82', path.join(OUT, `${NAME}-poster.webp`)]); // prettier-ignore
-  writeFileSync(path.join(OUT, `${NAME}-captions.vtt`), captionsVtt(pieces, captions, t0));
+  const video = await deliverRecording({
+    ffmpeg,
+    master,
+    audioInput,
+    audioArgs,
+    destination,
+    name,
+    t0,
+    captions,
+    pieces,
+    guide: Boolean(output),
+    guidePosterAt,
+  });
   console.log(`wrote ${video} (${total.toFixed(1)} s, ${pieces.length} audio clips)`);
+}
+
+/**
+ * @param {{ffmpeg: string, master: string, audioInput: string[], audioArgs: string[],
+ *   destination: string, name: string, t0: number, captions: {t: number, text: string | null}[],
+ *   pieces: ReturnType<typeof toPieces>, guide: boolean, guidePosterAt?: number}} encoding
+ */
+async function deliverRecording({
+  ffmpeg,
+  master,
+  audioInput,
+  audioArgs,
+  destination,
+  name,
+  t0,
+  captions,
+  pieces,
+  guide,
+  guidePosterAt,
+}) {
+  const video = path.join(destination, `${name}.mp4`);
+  await run(ffmpeg, ['-y', '-v', 'error', '-i', master, ...audioInput, '-map', '0:v', ...audioArgs, '-c:v', 'libx264',
+    '-preset', guide ? 'fast' : 'veryslow', '-crf', guide ? '25' : '26', '-profile:v', 'high', '-level:v', '4.1', '-pix_fmt', 'yuv420p', '-g', '60',
+    '-tune', 'stillimage', '-shortest', '-movflags', '+faststart', video]); // prettier-ignore
+  const play = captions.find((c) => c.text?.startsWith('Press Play'));
+  const narrationPosterAt = play ? play.t - t0 + 7 : 10;
+  const posterAt =
+    guidePosterAt === undefined ? narrationPosterAt : Math.max(0, guidePosterAt - t0);
+  await run(ffmpeg, ['-y', '-v', 'error', '-ss', posterAt.toFixed(2), '-i', master, '-frames:v', '1', '-c:v', 'libwebp',
+    '-quality', '82', path.join(destination, guide ? `${name}.webp` : `${name}-poster.webp`)]); // prettier-ignore
+  writeFileSync(
+    path.join(destination, guide ? `${name}.vtt` : `${name}-captions.vtt`),
+    captionsVtt(pieces, captions, t0),
+  );
+  return video;
 }

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Exercise the installed app's navigation layout in the Chromium engine.
- * Scope: Real page history, nested Settings location, and sidebar collapse persistence.
+ * Scope: Page history, nested Settings location, sidebar collapse, and the project website link.
  * Does NOT belong: Windows pointer drag, resizing, or native window commands (desktop tests).
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -27,7 +27,13 @@ test('desktop history revisits exact routes and the collapsed sidebar stays navi
   await expect(forward).toBeDisabled();
 
   const sidebar = page.getByRole('navigation', { name: 'Main' }).first();
+  const website = page
+    .getByRole('complementary')
+    .getByRole('link', { name: 'Open TTSNative website' });
+  await expect(website).toBeVisible();
   await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+  await expect(website).toBeVisible();
+  await expect(website).toHaveAttribute('href', 'https://ttsnative.com/');
   await sidebar.getByRole('link', { name: 'Settings' }).click();
   await page
     .getByRole('navigation', { name: 'Settings sections' })
@@ -54,9 +60,9 @@ test('local browser history keeps the exact page and the Library heading fits a 
 }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto('/library?view=recent');
-  const description = page.getByText(
-    'Documents stay on this computer. Pick up exactly where you left off.',
-  );
+  const title = page.getByRole('heading', { level: 1, name: 'Library' });
+  const description = page.locator('main header').filter({ has: title }).getByRole('paragraph');
+  await expect(description).toBeVisible();
   expect((await description.boundingBox())?.height).toBeLessThan(75);
 
   const sidebar = page.getByRole('navigation', { name: 'Main' }).first();
@@ -69,6 +75,19 @@ test('local browser history keeps the exact page and the Library heading fits a 
   await expect(page).toHaveURL(/\/library\?view=recent$/);
   await forward.click();
   await expect(page).toHaveURL(/\/settings$/);
+
+  await page.setViewportSize({ width: 360, height: 768 });
+  const website = page.getByRole('link', { name: 'Open TTSNative website' });
+  await expect(website).toBeVisible();
+  await page
+    .context()
+    .route('https://ttsnative.com/', (route) => route.fulfill({ body: 'Test website' }));
+  const popup = page.waitForEvent('popup');
+  await website.click();
+  const outside = await popup;
+  await expect(outside).toHaveURL('https://ttsnative.com/');
+  await expect(page).toHaveURL(/\/settings$/);
+  await outside.close();
 });
 
 async function expectInside(content: Locator, container: Locator) {
@@ -115,15 +134,30 @@ test('the populated Library keeps actions and long text inside its available wid
     const header = main.locator('header').filter({ has: title });
     const search = main.getByRole('searchbox', { name: 'Search your library' });
     await expect(search).toBeVisible();
-    for (const action of [
-      'Import a web page',
-      'Review a scanned PDF',
-      'Paste text',
-      'Upload documents',
-    ]) {
+    for (const action of ['More import options', 'Paste text', 'Upload documents']) {
       const button = header.getByRole('button', { name: action, exact: true });
       await expectInside(button, header);
       await button.click({ trial: true });
+    }
+    const imports = header.getByRole('button', { name: 'More import options' });
+    await imports.click();
+    const menu = page.getByRole('dialog', { name: 'More import options' });
+    await expect(menu.getByRole('button', { name: 'Import a web page' })).toBeVisible();
+    await expect(menu.getByRole('button', { name: 'Review a scanned PDF' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(imports).toBeFocused();
+
+    if (width === 320) {
+      const openOrganizer = main.getByRole('button', { name: 'Organize library' });
+      await openOrganizer.click();
+      const organize = page.getByRole('dialog', { name: 'Organize library' });
+      await expect(organize.getByRole('button', { name: 'New collection' })).toBeVisible();
+      await expect(organize.getByRole('button', { name: 'New folder' })).toBeVisible();
+      await expect(
+        organize.getByRole('button', { name: `Options for ${folderName}` }),
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(openOrganizer).toBeFocused();
     }
 
     await search.fill(query);

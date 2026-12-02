@@ -21,12 +21,15 @@ import type {
   DialogueTagEdit,
   DialogueTags,
   DocumentStyles,
+  SectionCharacter,
   SentenceStyleChange,
   SentenceTake,
 } from './types';
 
 const stylesKey = (documentId: string) => ['documents', documentId, 'styles'] as const;
 const charactersKey = (documentId: string) => ['documents', documentId, 'characters'] as const;
+const sectionCharactersKey = (documentId: string) =>
+  [...charactersKey(documentId), 'sections'] as const;
 const presetsKey = ['cast-presets'] as const;
 const reviewKey = (documentId: string) => ['documents', documentId, 'cast-review'] as const;
 const dialogueKey = ['preferences', 'dialogue'] as const;
@@ -69,6 +72,17 @@ export function useCharacters(documentId: string, enabled = true) {
   });
 }
 
+export function useSectionCharacters(documentId: string, sectionIndex: number) {
+  return useQuery({
+    queryKey: [...sectionCharactersKey(documentId), sectionIndex],
+    queryFn: ({ signal }) =>
+      api<SectionCharacter[]>(`/api/documents/${documentId}/sections/${sectionIndex}/characters`, {
+        signal,
+      }),
+    staleTime: 30_000,
+  });
+}
+
 export function useAssignCharacter(documentId: string) {
   const client = useQueryClient();
   return useMutation({
@@ -77,7 +91,10 @@ export function useAssignCharacter(documentId: string) {
         method: 'PUT',
         json: assignment,
       }),
-    onSuccess: (characters) => client.setQueryData(charactersKey(documentId), characters),
+    onSuccess: (characters) => {
+      client.setQueryData(charactersKey(documentId), characters);
+      return client.invalidateQueries({ queryKey: sectionCharactersKey(documentId) });
+    },
   });
 }
 
@@ -92,6 +109,7 @@ export function useUpdateCharacterAliases(documentId: string) {
     onSuccess: async (characters) => {
       client.setQueryData(charactersKey(documentId), characters);
       await Promise.all([
+        client.invalidateQueries({ queryKey: sectionCharactersKey(documentId) }),
         client.invalidateQueries({ queryKey: reviewKey(documentId) }),
         client.invalidateQueries({ queryKey: stylesKey(documentId) }),
       ]);
@@ -126,7 +144,10 @@ export function useApplyPreset(documentId: string) {
       api<Character[]>(`/api/documents/${documentId}/cast-presets/${presetId}/apply`, {
         method: 'POST',
       }),
-    onSuccess: (characters) => client.setQueryData(charactersKey(documentId), characters),
+    onSuccess: (characters) => {
+      client.setQueryData(charactersKey(documentId), characters);
+      return client.invalidateQueries({ queryKey: sectionCharactersKey(documentId) });
+    },
   });
 }
 
@@ -150,6 +171,10 @@ export function useCastReview(
   });
 }
 
+export function isStaleCastCorrection(error: unknown) {
+  return error instanceof ApiError && ['speaker_changed', 'quote_changed'].includes(error.code);
+}
+
 export function useCorrectSpeaker(documentId: string) {
   const client = useQueryClient();
   return useMutation({
@@ -162,7 +187,7 @@ export function useCorrectSpeaker(documentId: string) {
         json: change,
       }),
     onError: (error) => {
-      if (error instanceof ApiError && error.code === 'speaker_changed') {
+      if (isStaleCastCorrection(error)) {
         return client.invalidateQueries({ queryKey: reviewKey(documentId) });
       }
     },

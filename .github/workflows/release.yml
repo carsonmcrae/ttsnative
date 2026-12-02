@@ -1,16 +1,7 @@
-# Purpose: Publish a verified GitHub Release when the maintainer pushes a version tag (vX.Y.Z).
-# Scope: Refuses a tag that isn't on main, doesn't match the version files, has unconsumed change files,
-#   lacks finished user-facing notes (docs/releases/X.Y.Z.md) or a dated CHANGELOG entry, was already
-#   published, or whose commit fails the readiness gate (scripts/release/gate.mjs: CI, Desktop, CodeQL
-#   and the browser journeys passed on it, SonarQube's result recorded for it at the project's policy,
-#   the previous release published from its release commit and checked after publishing, every check
-#   before release done, none after publishing marked early, no blocker open); runs the full check
-#   suite; builds the Windows installer signed for updates (Authenticode when its secrets exist), proves
-#   the update signature and smoke-tests it; builds the Microsoft Store package (an artifact for Partner
-#   Center, never published here); packages source, web UI, GPL/LGPL sources, SBOMs and SHA256SUMS.txt
-#   with signed provenance; publishes a draft, then makes it Latest; asks Pages to refresh the site.
-# Does NOT belong: Everyday CI (ci.yml), desktop builds for testing (desktop.yml) or real-model tests
-#   (inference.yml).
+# Purpose: Build Windows release candidates once and promote certified packages on a release tag.
+# Scope: A manual preparation on a protected candidate tag builds and attests both Windows packages. A final tag
+#   checks readiness and promotes those exact artifacts, verifies a complete draft, then publishes.
+# Does NOT belong: Everyday CI, development installers, or Microsoft Store submission.
 name: Release
 
 on:
@@ -19,8 +10,12 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to build and publish again (only tags that include the Windows app)
-        required: true
+        description: Existing unpublished release tag (leave empty for candidate preparation)
+        required: false
+      prepare_only:
+        description: Prepare Windows packages from a protected candidate tag without publishing
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,6 +30,7 @@ env:
   LTTS_NO_OPEN: '1'
   UV_LINK_MODE: copy
   TAG: ${{ inputs.tag || github.ref_name }}
+  PREPARE_ONLY: ${{ inputs.prepare_only || false }}
   # A release build never has the test hooks (build.mjs refuses and checks the binary).
   TTSNATIVE_TEST_HOOKS: ''
 
@@ -49,20 +45,42 @@ jobs:
     permissions:
       contents: read
       actions: read # the readiness gate reads which workflows passed on the release commit
+    outputs:
+      candidate: ${{ steps.release.outputs.commit }}
+      version: ${{ steps.release.outputs.version }}
+      run: ${{ steps.artifact.outputs.run }}
+      attempt: ${{ steps.artifact.outputs.attempt }}
+      certified_commit: ${{ steps.artifact.outputs.commit }}
+      certified_tag: ${{ steps.artifact.outputs.tag }}
+      common_artifact: ${{ steps.release.outputs.common_artifact }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ inputs.prepare_only && github.sha || env.TAG }}
           fetch-depth: 0
+          persist-credentials: false
       - uses: ./.github/actions/node-deps
-      - name: The tag is on main, new, and matches the version, changes and finished notes
+      - name: Check the release version, source commit, changes and notes
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
         run: |
-          git fetch --quiet origin main
-          git merge-base --is-ancestor "$TAG" origin/main || { echo "::error::$TAG is not on main"; exit 1; }
-          if [ "$EVENT" = push ] && gh release view "$TAG" --json isDraft -q '.isDraft' 2>/dev/null | grep -qx false; then
+          version=$(node -p 'require("./package.json").version')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          commit=$(git rev-parse HEAD)
+          if [ "$PREPARE_ONLY" = true ]; then
+            number=${GITHUB_REF_NAME#v"$version"-candidate.}
+            [ "$GITHUB_REF" = "refs/tags/v$version-candidate.$number" ] && [ "$TAG" = "$GITHUB_REF_NAME" ] \
+              && [[ "$number" =~ ^[1-9][0-9]*$ ]] && [ "$GITHUB_REF_PROTECTED" = true ] \
+              && [ "$commit" = "$GITHUB_SHA" ] \
+              || { echo '::error::Prepare on a protected lightweight vX.Y.Z-candidate.N tag'; exit 1; }
+          else
+            [ "$TAG" = "v$version" ] && [ "$commit" = "$(git rev-parse "refs/tags/$TAG^{commit}")" ] \
+              || { echo '::error::An exact version tag is required'; exit 1; }
+          fi
+          git merge-base --is-ancestor "$commit" origin/main || { echo '::error::Source must be on main'; exit 1; }
+          TAG="v$version"
+          if gh release view "$TAG" --json isDraft -q '.isDraft' 2>/dev/null | grep -qx false; then
             echo "::error::$TAG is already published; versions are never reused"; exit 1
           fi
           node scripts/check-version.mjs
@@ -70,7 +88,10 @@ jobs:
           pending=$(find .changes -name '*.md' ! -name README.md | wc -l)
           [ "$pending" -eq 0 ] || { echo "::error::$pending change files were not consumed by release:prepare"; exit 1; }
           node scripts/release-notes.mjs "$TAG" > "$RUNNER_TEMP/release-notes.md"
+          printf 'version=%s\ncommit=%s\ncommon_artifact=release-common-%s\n' \
+            "$version" "$commit" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - name: The release environment exists and waits for a reviewer
+        if: inputs.prepare_only
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -80,14 +101,24 @@ jobs:
           echo "$rules" | grep -q required_reviewers \
             || { echo "::error::The 'release' environment has no required reviewer, so a release build would start without a person approving it"; exit 1; }
       - name: The release commit passed its own readiness gate (workflows, SonarQube, acceptance)
+        if: '!inputs.prepare_only'
         env:
           GH_TOKEN: ${{ github.token }}
         # Individual pull requests passing isn't enough: the combined commit must pass as a whole.
-        run: node scripts/release/gate.mjs "${TAG#v}" --commit "$(git rev-list -n 1 "$TAG")"
+        run: node scripts/release/gate.mjs "${TAG#v}" --commit "$(git rev-parse HEAD)"
+      - name: Select the certified candidate build and verify its origin
+        if: '!inputs.prepare_only'
+        id: artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/artifact-certification.mjs plan "${TAG#v}" >> "$GITHUB_OUTPUT"
       - name: Bootstrap (verified uv download, Python 3.12, locked deps)
+        if: '!inputs.prepare_only'
         run: node scripts/setup.mjs
-      - run: npm run check
+      - if: '!inputs.prepare_only'
+        run: npm run check
       - name: Package release files
+        if: '!inputs.prepare_only'
         run: |
           version="${TAG#v}"
           out=release-files
@@ -104,30 +135,44 @@ jobs:
           # Corresponding source for the GPL/LGPL parts of the Windows installer (verified against the manifest).
           node scripts/release/third-party-sources.mjs "$version" "$out"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: '!inputs.prepare_only'
         with:
-          name: release-common
+          name: ${{ steps.release.outputs.common_artifact }}
           path: release-files/
           retention-days: 7
 
   windows:
-    name: Windows installer (signed, smoke-tested)
+    name: Prepare Windows ${{ matrix.channel }} package
     needs: verify
+    if: inputs.prepare_only
     runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [direct, store]
     # Holds the updater signing key; add required reviewers to this environment so a person approves
     # every release build (Settings → Environments → release).
     environment: release
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      TTSNATIVE_BUILD_VERSION: ${{ needs.verify.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ needs.verify.outputs.candidate }}
           fetch-depth: 0
+          persist-credentials: false
       - uses: ./.github/actions/node-deps
       - uses: ./.github/actions/rust
         with:
-          cache-name: release
+          cache-name: release-${{ matrix.channel }}
           # A release downloads and verifies the bundled Python and models afresh, never from a cache.
           runtime-cache: 'false'
       - name: Build the installer
+        if: matrix.channel == 'direct'
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -142,16 +187,25 @@ jobs:
           [ -z "$TTSNATIVE_TEST_HOOKS" ] || { echo "::error::TTSNATIVE_TEST_HOOKS is set; a release build must not contain the test hooks"; exit 1; }
           npm run desktop:build
           version=$(cat dist/desktop/version.txt)
-          [ "v$version" = "$TAG" ] || { echo "::error::built $version, expected $TAG"; exit 1; }
+          [ "$version" = "$TTSNATIVE_BUILD_VERSION" ] || { echo "::error::Unexpected installer version $version"; exit 1; }
+      - name: Verify configured Windows code signing
+        if: matrix.channel == 'direct' && vars.TTSNATIVE_WINDOWS_SIGN_COMMAND != ''
+        shell: pwsh
+        run: |
+          $signature = Get-AuthenticodeSignature -LiteralPath "dist/desktop/TTSNative-Setup-$env:TTSNATIVE_BUILD_VERSION.exe"
+          if ($signature.Status -ne 'Valid') { throw 'The installer Authenticode signature is invalid.' }
       - name: The update signature matches the key built into the app
+        if: matrix.channel == 'direct'
         run: |
           version=$(cat dist/desktop/version.txt)
           node scripts/release/verify-update-signature.mjs "dist/desktop/TTSNative-Setup-$version.exe"
       - name: Smoke test on this clean runner
+        if: matrix.channel == 'direct'
         run: |
           version=$(cat dist/desktop/version.txt)
           node scripts/desktop/smoke-test.mjs "dist/desktop/TTSNative-Setup-$version.exe" "$version"
       - name: Updater manifest and SBOM
+        if: matrix.channel == 'direct'
         run: |
           version=$(cat dist/desktop/version.txt)
           node scripts/release/updater-manifest.mjs "$version" "dist/desktop/TTSNative-Setup-$version.exe.sig" dist/desktop/latest.json
@@ -159,44 +213,85 @@ jobs:
           (cd apps/desktop/src-tauri && cargo cyclonedx --format json --spec-version 1.5 --override-filename sbom-desktop-shell.cdx)
           mv apps/desktop/src-tauri/sbom-desktop-shell.cdx.json dist/desktop/
           rm -f dist/desktop/version.txt dist/desktop/*.sha256
+      - name: Build TTSNative-X.Y.Z.msix with the Partner Center identity
+        if: matrix.channel == 'store'
+        run: |
+          npm run desktop:store
+          node --input-type=module -e 'import { inspectMsix } from "./scripts/release/store-artifact.mjs"; console.log(inspectMsix(process.argv[1]));' "dist/desktop/TTSNative-$TTSNATIVE_BUILD_VERSION.msix"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ matrix.channel == 'store' && 'dist/desktop/*.msix' || 'dist/desktop/*' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-windows
-          path: dist/desktop/
-          retention-days: 7
+          name: candidate-${{ matrix.channel }}-${{ github.run_attempt }}
+          path: ${{ matrix.channel == 'store' && 'dist/desktop/*.msix' || 'dist/desktop/' }}
+          if-no-files-found: error
+          retention-days: 90
 
-  # The Microsoft Store package of the same tag (ADR-26), for the maintainer to upload in Partner Center.
-  # It holds no secret and publishes nothing: the Store signs what it distributes.
-  store-package:
-    name: Microsoft Store package (MSIX)
+  certified-windows:
+    name: Verify and promote both certified Windows packages
+    if: '!inputs.prepare_only'
     needs: verify
     runs-on: windows-2025
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+    env:
+      CERTIFIED_COMMIT: ${{ needs.verify.outputs.certified_commit }}
+      CERTIFIED_TAG: ${{ needs.verify.outputs.certified_tag }}
+    outputs:
+      windows_artifact: ${{ steps.forward.outputs.windows_artifact }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.TAG }}
-          fetch-depth: 0
-      - uses: ./.github/actions/rust
-        with:
-          cache-name: release-store
-          runtime-cache: 'false' # downloaded and verified afresh, as for the installer
+          ref: ${{ needs.verify.outputs.candidate }}
+          persist-credentials: false
       - uses: ./.github/actions/node-deps
-      - name: Build TTSNative-X.Y.Z.msix with the Partner Center identity
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidate-direct-${{ needs.verify.outputs.attempt }}
+          run-id: ${{ needs.verify.outputs.run }}
+          github-token: ${{ github.token }}
+          path: certified
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidate-store-${{ needs.verify.outputs.attempt }}
+          run-id: ${{ needs.verify.outputs.run }}
+          github-token: ${{ github.token }}
+          path: certified
+      - name: Verify certification, signing, and provenance before forwarding either artifact
+        id: forward
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          npm run desktop:store
-          [ -f "dist/desktop/TTSNative-${TAG#v}.msix" ] || { echo "::error::expected dist/desktop/TTSNative-${TAG#v}.msix (is apps/desktop/store/identity.json filled in?)"; exit 1; }
+          node scripts/release/artifact-certification.mjs verify "${TAG#v}" certified
+          for file in certified/*.exe certified/*.sig certified/*.json certified/*.msix; do
+            gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+              --source-ref "refs/tags/$CERTIFIED_TAG" --source-digest "$CERTIFIED_COMMIT"
+          done
+          printf 'windows_artifact=release-windows-%s\n' "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ttsnative-store-package
-          path: |
-            dist/desktop/*.msix
-            dist/desktop/*.msix.sha256
+          name: ttsnative-store-package-${{ github.run_attempt }}
+          path: certified/*.msix
           if-no-files-found: error
           retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.forward.outputs.windows_artifact }}
+          path: |
+            certified/*.exe
+            certified/*.sig
+            certified/*.json
+          if-no-files-found: error
+          retention-days: 7
 
   publish:
     name: Attest and publish
-    needs: [verify, windows]
+    needs: [verify, certified-windows]
+    if: '!inputs.prepare_only'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -207,11 +302,11 @@ jobs:
       # The Store package is for Partner Center. Only collect the public release artifacts here.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: release-common
+          name: ${{ needs.verify.outputs.common_artifact }}
           path: release-files
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: release-windows
+          name: ${{ needs.certified-windows.outputs.windows_artifact }}
           path: release-files
       - name: Checksums
         run: |
@@ -228,17 +323,21 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           version="${TAG#v}"
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release edit "$TAG" --title "TTSNative $version" --notes-file "$RUNNER_TEMP/release-notes.md"
-            gh release upload "$TAG" release-files/* --clobber
-          else
+          is_draft() { [ "$(gh release view "$TAG" --json isDraft -q '.isDraft')" = true ]; }
+          if ! gh release view "$TAG" --json isDraft >/dev/null; then
             gh release create "$TAG" --verify-tag --draft \
               --title "TTSNative $version" --notes-file "$RUNNER_TEMP/release-notes.md"
-            gh release upload "$TAG" release-files/*
           fi
-          for file in latest.json "TTSNative-Setup-$version.exe" "TTSNative-Setup-$version.exe.sig" SHA256SUMS.txt "ttsnative-$version-third-party-sources.tar.gz"; do
-            gh release view "$TAG" --json assets -q '.assets[].name' | grep -qxF "$file" || { echo "::error::$file is missing"; exit 1; }
-          done
+          is_draft || { echo "::error::$TAG is already published; versions are never reused"; exit 1; }
+          gh release edit "$TAG" --title "TTSNative $version" --notes-file "$RUNNER_TEMP/release-notes.md"
+          is_draft || { echo "::error::$TAG is no longer a draft"; exit 1; }
+          gh release upload "$TAG" release-files/* --clobber
+          ( cd release-files && sha256sum -- * | awk '{print $2 "\tsha256:" $1}' | LC_ALL=C sort ) > "$RUNNER_TEMP/expected-assets"
+          release_id=$(gh release view "$TAG" --json databaseId --jq .databaseId)
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" \
+            --jq '.[] | [.name, .digest] | @tsv' | LC_ALL=C sort > "$RUNNER_TEMP/actual-assets"
+          diff -u "$RUNNER_TEMP/expected-assets" "$RUNNER_TEMP/actual-assets"
+          is_draft || { echo "::error::$TAG is no longer a draft"; exit 1; }
           gh release edit "$TAG" --draft=false --latest
       - name: Refresh ttsnative.com
         env:

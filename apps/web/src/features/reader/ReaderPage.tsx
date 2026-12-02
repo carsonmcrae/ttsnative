@@ -33,13 +33,14 @@ import { readingWord } from '@/lib/wordTiming';
 import { AdjustSectionDialog } from './AdjustSectionDialog';
 import { CastButton } from './CastDialog';
 import { DocumentNotices } from './CleanupNote';
+import { ReaderDocumentTools } from './ReaderDocumentTools';
 import { ReaderPanels } from './ReaderPanels';
 import { ReaderHeader, SectionBody, SectionPager } from './ReaderParts';
 import { ReadingExperience } from './ReadingExperience';
 import { SearchDialog } from './SearchDialog';
-import { SectionNav } from './SectionNav';
 import { SelectionStyler } from './SentenceStyling';
 import { describeStyle } from './stylingLabels';
+import { DocumentToolButtons, useDocumentTools } from './useDocumentTools';
 
 function toPlayerDocument(doc: DocumentDetail, skipped: ReadonlySet<number>): PlayerDocument {
   return {
@@ -62,14 +63,8 @@ function sectionOf(doc: Pick<DocumentDetail, 'sections'>, segment: number): numb
 /** Narration is under way: playing, or fetching the next sentence to play. */
 const isNarrating = (status: string) => status === 'playing' || status === 'loading';
 
-function Reader({
-  doc,
-  requestedSentence,
-  character,
-}: Readonly<{ doc: DocumentDetail; requestedSentence: number | null; character: string | null }>) {
-  usePageTitle(doc.title);
+function useReaderPosition(doc: DocumentDetail, requestedSentence: number | null) {
   const { controller, state } = usePlayer();
-  const preferences = usePreferences();
   const isLoaded = state.document?.id === doc.id;
   const activeIndex = isLoaded ? state.segmentIndex : null;
   const speaking = isLoaded ? (controller.sectionAt(state.segmentIndex)?.index ?? null) : null;
@@ -77,17 +72,7 @@ function Reader({
     sectionOf(doc, requestedSentence ?? doc.progress?.segmentIndex ?? 0),
   );
   const [followed, setFollowed] = useState(speaking);
-  const [tocOpen, setTocOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const bookmarks = useBookmarks(doc.id);
-  const bookmarked = useMemo(
-    () => new Set((bookmarks.data ?? []).map((bookmark) => bookmark.segmentIndex)),
-    [bookmarks.data],
-  );
-  const [adjusting, setAdjusting] = useState<SectionOut | undefined>();
   const styling = useDocumentStyles(doc.id);
-  const voices = useVoices();
-  const textRoot = useRef<HTMLDivElement>(null);
   const styleByIndex = useMemo(
     () => new Map((styling.data?.segments ?? []).map((style) => [style.index, style])),
     [styling.data],
@@ -97,16 +82,8 @@ function Reader({
     [styleByIndex],
   );
   const playerDoc = useMemo(() => toPlayerDocument(doc, skipped), [doc, skipped]);
-  const styled = useMemo(() => {
-    const name = (id: string) =>
-      voices.data?.find((voice) => voice.id === id)?.name ?? 'another voice';
-    return new Map([...styleByIndex].map(([index, style]) => [index, describeStyle(style, name)]));
-  }, [styleByIndex, voices.data]);
-  const effectLabels = useEffectLabels(doc.id);
 
-  // Follow the narration into the next section (adjusting state during render, not in an effect).
-  // Moving to the next sentence sets its index together with `loading`, so following only while
-  // `playing` would never fire at a section boundary.
+  // Follow the narration at a section boundary, including while the next sentence loads.
   if (speaking !== followed) {
     setFollowed(speaking);
     if (speaking !== null && isNarrating(state.status)) setViewed(speaking);
@@ -122,36 +99,148 @@ function Reader({
   // A corrected section changes the document; the player keeps following the new boundaries.
   useEffect(() => controller.refresh(playerDoc), [controller, playerDoc]);
 
-  /** Show a sentence and move the playback position to it (from contents, bookmarks or search). */
   const jumpTo = (segmentIndex: number, sectionIndex: number) => {
     setViewed(sectionIndex);
-    setTocOpen(false);
-    setSearchOpen(false);
     if (isLoaded) void controller.seek(segmentIndex);
     else void controller.load(playerDoc, segmentIndex, false);
   };
-  const jump = (target: SectionOut) => jumpTo(target.startSegment, target.index);
   const playFrom = (index: number) => {
     if (isLoaded && index === state.segmentIndex && state.status !== 'playing')
       void controller.play();
     else void controller.load(playerDoc, index, true);
   };
   const resumeAt = isLoaded ? state.segmentIndex : (doc.progress?.segmentIndex ?? 0);
-  // New voices or effects: the player fetches the audio again, if it is reading this document.
   const stylingChanged = () => {
     if (isLoaded) void controller.refreshAudio();
   };
   const playingThis = isLoaded && isNarrating(state.status);
+  return {
+    controller,
+    state,
+    activeIndex,
+    speaking,
+    viewed,
+    setViewed,
+    styling,
+    styleByIndex,
+    skipped,
+    playerDoc,
+    jumpTo,
+    playFrom,
+    resumeAt,
+    stylingChanged,
+    playingThis,
+    isLoaded,
+  };
+}
+
+function useReaderMarks(
+  documentId: string,
+  styleByIndex: ReturnType<typeof useReaderPosition>['styleByIndex'],
+) {
+  const bookmarks = useBookmarks(documentId);
+  const bookmarked = useMemo(
+    () => new Set((bookmarks.data ?? []).map((bookmark) => bookmark.segmentIndex)),
+    [bookmarks.data],
+  );
+  const voices = useVoices();
+  const styled = useMemo(() => {
+    const name = (id: string) =>
+      voices.data?.find((voice) => voice.id === id)?.name ?? 'another voice';
+    return new Map([...styleByIndex].map(([index, style]) => [index, describeStyle(style, name)]));
+  }, [styleByIndex, voices.data]);
+  const effectLabels = useEffectLabels(documentId);
+  return { bookmarked, styled, effectLabels };
+}
+
+function ReaderSettings({
+  doc,
+  playback,
+  styled,
+  onJump,
+}: Readonly<{
+  doc: DocumentDetail;
+  playback: ReturnType<typeof useReaderPosition>;
+  styled: ReadonlyMap<number, string>;
+  onJump: (index: number, section: number) => void;
+}>) {
+  const section = doc.sections[playback.viewed];
+  if (!section) return null;
+  // A PDF chapter's opening page is not a precise location for the rest of that chapter.
+  const singlePdfPage = doc.fileType === 'pdf' && doc.pageCount === 1 && doc.sections.length === 1;
+  return (
+    <ReadingExperience
+      documentId={doc.id}
+      bundledWorkId={doc.bundledWorkId}
+      section={section}
+      originalPage={singlePdfPage ? (section.page ?? undefined) : undefined}
+      playerHasDocument={playback.isLoaded}
+      narratorId={playback.state.voiceId}
+      dialogueVoiceId={playback.styling.data?.dialogueVoiceId}
+      styled={styled}
+      skipped={playback.skipped}
+      onJump={(index) => onJump(index, section.index)}
+      onChanged={playback.stylingChanged}
+      onVoice={(voiceId) => void playback.controller.setVoice(voiceId)}
+    />
+  );
+}
+
+interface ReaderProps {
+  doc: DocumentDetail;
+  requestedSentence: number | null;
+  character: string | null;
+  requestedComment: string | null;
+  onClearComment: () => void;
+}
+
+function Reader({
+  doc,
+  requestedSentence,
+  character,
+  requestedComment,
+  onClearComment,
+}: Readonly<ReaderProps>) {
+  usePageTitle(doc.title);
+  const playback = useReaderPosition(doc, requestedSentence);
+  const { activeIndex, state, viewed } = playback;
+  const preferences = usePreferences();
+  const [tocOpen, setTocOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [commentJump, setCommentJump] = useState<number | null>(null);
+  const [navigationTarget, setNavigationTarget] = useState<{
+    index: number;
+    section: number;
+  } | null>(null);
+  const [adjusting, setAdjusting] = useState<SectionOut | undefined>();
+  const textRoot = useRef<HTMLDivElement>(null);
+  const tools = useDocumentTools({
+    documentId: doc.id,
+    viewed,
+    textRoot,
+    requested: requestedComment,
+    onClearRequest: onClearComment,
+    onBeforeOpen: () => setTocOpen(false),
+  });
+  const tool = tools.activeTool;
+  const { bookmarked, styled, effectLabels } = useReaderMarks(doc.id, playback.styleByIndex);
+
+  /** Show a sentence and move the playback position to it (from contents, bookmarks or search). */
+  const jumpTo = (segmentIndex: number, sectionIndex: number) => {
+    setCommentJump(null);
+    setNavigationTarget(null);
+    setTocOpen(false);
+    setSearchOpen(false);
+    playback.jumpTo(segmentIndex, sectionIndex);
+  };
   const panels = (
     <ReaderPanels
       doc={doc}
-      contents={
-        <SectionNav sections={doc.sections} viewed={viewed} speaking={speaking} onSelect={jump} />
-      }
-      onBookmark={(bookmark) => jumpTo(bookmark.segmentIndex, bookmark.sectionIndex)}
+      speaking={playback.speaking}
       viewedSection={viewed}
       activeIndex={activeIndex}
       onJump={jumpTo}
+      comments={tools.contentComments}
     />
   );
   const multiSection = doc.sections.length > 1;
@@ -166,30 +255,37 @@ function Reader({
       </aside>
       <article className="min-w-0 flex-1">
         <AgentReader
-          document={playerDoc}
+          document={playback.playerDoc}
           progress={doc.progress}
-          stylesReady={styling.isSuccess}
-          stylesFailed={styling.isError}
+          stylesReady={playback.styling.isSuccess}
+          stylesFailed={playback.styling.isError}
         />
         <ReaderHeader
           doc={doc}
           onContents={() => setTocOpen(true)}
           onSearch={() => setSearchOpen(true)}
-          onPlay={() => (playingThis ? controller.pause() : playFrom(resumeAt))}
-          playing={playingThis}
+          onPlay={() =>
+            playback.playingThis
+              ? playback.controller.pause()
+              : playback.playFrom(playback.resumeAt)
+          }
+          playing={playback.playingThis}
         />
         <DefaultVoicesBanner />
         <DocumentNotices
           documentId={doc.id}
           warnings={doc.warnings}
           onJump={jumpTo}
-          onChanged={stylingChanged}
+          onChanged={playback.stylingChanged}
         />
-        <ReadingExperience
-          documentId={doc.id}
-          bundledWorkId={doc.bundledWorkId}
-          onChanged={stylingChanged}
-          onVoice={(voiceId) => void controller.setVoice(voiceId)}
+        <ReaderSettings
+          doc={doc}
+          playback={playback}
+          styled={styled}
+          onJump={(index, section) => {
+            jumpTo(index, section);
+            setNavigationTarget({ index, section });
+          }}
         />
         <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
           <p className="text-[13px] font-medium text-muted">
@@ -201,13 +297,13 @@ function Reader({
             <CastButton
               character={character}
               documentId={doc.id}
-              styling={styling.data}
+              styling={playback.styling.data}
               activeIndex={activeIndex}
               voiceId={state.voiceId}
               pace={state.pace}
               sections={doc.sections}
-              onChanged={stylingChanged}
-              onPreview={() => controller.pause()}
+              onChanged={playback.stylingChanged}
+              onPreview={() => playback.controller.pause()}
               onJump={jumpTo}
             />
             {multiSection ? (
@@ -220,34 +316,43 @@ function Reader({
                 Adjust this section
               </Button>
             ) : null}
+            {tools.local ? <DocumentToolButtons sectionIndex={viewed} onOpen={tools.open} /> : null}
           </div>
         </div>
         <div ref={textRoot}>
           <SectionBody
-            requestedSentence={requestedSentence}
+            requestedSentence={commentJump ?? requestedSentence}
+            navigationTarget={navigationTarget?.section === viewed ? navigationTarget : null}
             documentId={doc.id}
             sectionIndex={viewed}
             activeIndex={activeIndex}
-            word={isLoaded ? readingWord(state.wordTimes, state.currentTime) : undefined}
+            word={playback.isLoaded ? readingWord(state.wordTimes, state.currentTime) : undefined}
             bookmarked={bookmarked}
             styled={styled}
-            skipped={skipped}
+            skipped={playback.skipped}
             effects={effectLabels}
+            commentIndicators={tools.indicators}
+            onOpenComment={tools.openComments}
             autoScroll={preferences.data?.autoScroll ?? true}
-            onSelect={playFrom}
+            onSelect={playback.playFrom}
           />
         </div>
         <SelectionStyler
           documentId={doc.id}
           root={textRoot}
-          styles={styleByIndex}
+          styles={playback.styleByIndex}
           voiceId={state.voiceId}
-          onChanged={stylingChanged}
+          onChanged={playback.stylingChanged}
+          {...(tools.local ? { renderSelectionActions: tools.selectionActions } : {})}
         />
         <SectionPager
           previous={doc.sections[viewed - 1]}
           next={doc.sections[viewed + 1]}
-          onSelect={(section) => setViewed(section.index)}
+          onSelect={(section) => {
+            playback.setViewed(section.index);
+            setCommentJump(null);
+            setNavigationTarget(null);
+          }}
         />
       </article>
       <Dialog open={tocOpen} onOpenChange={setTocOpen} title="Contents">
@@ -268,13 +373,31 @@ function Reader({
           onClose={() => setAdjusting(undefined)}
         />
       ) : null}
+      {tools.local && tool ? (
+        <ReaderDocumentTools
+          key={tool.mode === 'comments' ? 'comment:' + (tool.requested ?? '') : tool.mode}
+          doc={doc}
+          tool={tool}
+          comments={tools.comments}
+          showIndicators={tools.showIndicators}
+          onShowIndicators={tools.setShowIndicators}
+          onCommentJump={(segment, section) => {
+            jumpTo(segment, section);
+            setCommentJump(segment);
+            textRoot.current
+              ?.querySelector('[data-index="' + segment + '"]')
+              ?.scrollIntoView?.({ block: 'center' });
+          }}
+          onClose={tools.close}
+        />
+      ) : null}
     </div>
   );
 }
 
 export default function ReaderPage() {
   const { documentId } = useParams();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const document = useDocument(documentId);
   useFailedAgentRead(documentId, document.isError);
   if (document.isPending) {
@@ -312,12 +435,20 @@ export default function ReaderPage() {
   const index = sentence && /^\d+$/.test(sentence) ? Number(sentence) : null;
   const requested = index !== null && index < document.data.segmentCount ? index : null;
   const character = params.get('character')?.slice(0, 60) ?? null;
+  const comment = params.get('comment')?.slice(0, 80) || null;
   return (
     <Reader
       key={JSON.stringify([document.data.id, requested, character])}
       doc={document.data}
       requestedSentence={requested}
       character={character}
+      requestedComment={comment}
+      onClearComment={() => {
+        if (!comment) return;
+        const next = new URLSearchParams(params);
+        next.delete('comment');
+        setParams(next, { replace: true });
+      }}
     />
   );
 }

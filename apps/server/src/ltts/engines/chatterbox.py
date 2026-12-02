@@ -35,20 +35,19 @@ from ltts.common import MB, ensure_free_space, new_id
 from ltts.config import Settings
 from ltts.engines.base import (
     AudioClip,
-    Audition,
-    Delivery,
+    DevicePreference,
     Engine,
     EngineInfo,
+    EnginePerformance,
     EngineStatus,
     InstallOption,
-    SpeakerIdentity,
-    TakeFeatures,
     TuningProgress,
     TuningTake,
     VoiceInfo,
     VoiceSpec,
     VoiceTuner,
 )
+from ltts.engines.chatterbox_device import ChatterboxDevice
 from ltts.engines.chatterbox_env import (
     PROJECT_DIR,
     find_uv,
@@ -57,10 +56,11 @@ from ltts.engines.chatterbox_env import (
     sync_environment,
     write_marker,
 )
+from ltts.engines.chatterbox_studio import DELIVERY, STUDIO_TIMEOUT_S, SYNTH_TIMEOUT_S, ChatterboxStudio
 from ltts.engines.cloned_speech import acceptable, plausibility, polish, sentence_style
 from ltts.engines.credits import CHATTERBOX
 from ltts.engines.device_policy import install_blocker
-from ltts.engines.worker_client import WorkerClient
+from ltts.engines.worker_client import WorkerAcceleratorError, WorkerClient, WorkerError, WorkerProcessError
 from ltts.engines.worker_launch import prepare_vc_runtime, worker_argv, worker_environment
 from ltts.errors import ConflictError, EngineUnavailableError
 from ltts.hardware import detect_gpus
@@ -72,21 +72,12 @@ ARTIFACT = "chatterbox-turbo"
 ENV_BYTES = {"cuda": 5_400 * MB, "cpu": 1_500 * MB}
 UPDATE_FREE_BYTES = 1_000 * MB  # an update only replaces the packages whose locked versions changed
 LOAD_TIMEOUT_S = 600.0
-SYNTH_TIMEOUT_S = 300.0
-STUDIO_TIMEOUT_S = 600.0  # one measure or build call (the server batches takes to stay well inside it)
 ATTEMPTS = 3  # a clip that is implausibly short or long for its text is generated again, with another seed
 TAKE_STEP = 7_919  # seeds of successive takes are far apart, so retries of one take never repeat another
-# Sampling for each delivery; "natural" is Turbo's default. A lower temperature and top-k give steadier
-# prosody and longer, calmer pauses (the settings a published Turbo fine-tune scored best with).
-DELIVERY: dict[Delivery, dict[str, float]] = {
-    "steady": {"temperature": 0.7, "topP": 0.95, "topK": 600},
-    "natural": {"temperature": 0.8, "topP": 0.95},
-    "expressive": {"temperature": 0.95, "topP": 0.98},
-}
 NOT_INSTALLED = "Chatterbox isn't installed. Install it from Settings → Engines & models."
 
 
-class ChatterboxEngine(Engine, VoiceTuner):
+class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
     id = "chatterbox"
 
     def __init__(self, settings: Settings, store: ModelStore, project_dir: Path = PROJECT_DIR):
@@ -95,8 +86,10 @@ class ChatterboxEngine(Engine, VoiceTuner):
         self._project = project_dir
         self._root = settings.resolved_engines_dir / "chatterbox"
         self._worker: WorkerClient | None = None
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._updating = False
+        self._training = False
+        self._device = ChatterboxDevice(settings.path() / "chatterbox-device")
 
     # -- paths & state ----------------------------------------------------
     @property
@@ -142,12 +135,12 @@ class ChatterboxEngine(Engine, VoiceTuner):
         options = []
         if has_nvidia:
             options.append(InstallOption(
-                id="cuda", label="NVIDIA GPU (CUDA)", recommended=True,
-                description="Fast generation on your NVIDIA graphics card. Needs about 4 GB of free VRAM.",
+                id="cuda", label="NVIDIA GPU (CUDA)", recommended=False,
+                description="Optional runtime for compatible NVIDIA GPUs. Needs about 4 GB of free VRAM.",
                 download_bytes=weights + 2_800 * MB, disk_bytes=weights + ENV_BYTES["cuda"]))  # fmt: skip
         options.append(InstallOption(
-            id="cpu", label="Apple Silicon / CPU" if sys.platform == "darwin" else "CPU only",
-            recommended=not has_nvidia,
+            id="cpu", label="CPU only",
+            recommended=True,
             description="Works everywhere but is much slower than real time on most CPUs.",
             download_bytes=weights + 600 * MB, disk_bytes=weights + ENV_BYTES["cpu"]))  # fmt: skip
         return options
@@ -156,7 +149,7 @@ class ChatterboxEngine(Engine, VoiceTuner):
         ready = self.is_ready()
         update = ready and self.update_available()
         option = self._installed_option()
-        device = (self._worker.loaded or {}).get("device") if self._worker and self._worker.loaded else option
+        device = self._initialized_device()
         damage = self._store.damage(ARTIFACT)
         status, message = _status(damage, ready=ready, update=update)
         return EngineInfo(
@@ -175,14 +168,23 @@ class ChatterboxEngine(Engine, VoiceTuner):
             sample_rate=24_000,
             device=device if ready else None,
             hardware_note=(
-                "Best with an NVIDIA GPU (4 GB+ VRAM) or Apple Silicon. CPU works but is slow. ~3 GB of model files."
+                "CPU works everywhere. NVIDIA CUDA needs a compatible runtime and approximately 4 GB of free VRAM."
             ),
             install_options=self._options(),
             blocked_reason=None if ready else install_blocker(),
             installed_bytes=self._store.installed_bytes(ARTIFACT) + int(self._marker_data().get("envBytes", 0)),
             update_available=update,
             damaged_files=[item.name for item in damage],
+            performance=self._device.info(option if ready else None, device if ready else None),
         )
+
+    def set_preference(self, preference: DevicePreference) -> EnginePerformance:
+        with self._lock:
+            if self._training or self._updating:
+                raise ConflictError("Change the processing device after the current job finishes.", code="engine_busy")
+            self._device.select(preference)
+            self.close()
+            return self._device.info(self._installed_option(), None)
 
     def voices(self) -> list[VoiceInfo]:
         return [
@@ -273,15 +275,21 @@ class ChatterboxEngine(Engine, VoiceTuner):
 
     def _verified_load(self, option: str) -> dict[str, Any]:
         try:
-            return self._ensure_worker(option)
+            with self._lock:
+                loaded = self._ensure_worker(option)
+                self._device.failure = None
+                return loaded
         except Exception:
             self.close()
             raise
 
     def uninstall(self) -> None:
-        self.close()
-        shutil.rmtree(self._root, ignore_errors=True)
-        self._store.remove(ARTIFACT)
+        with self._lock:
+            self.close()
+            self._device.failure = None
+            self._device.inference = None
+            shutil.rmtree(self._root, ignore_errors=True)
+            self._store.remove(ARTIFACT)
 
     # -- runtime ----------------------------------------------------------
     def _worker_argv(self) -> list[str]:
@@ -293,23 +301,49 @@ class ChatterboxEngine(Engine, VoiceTuner):
                 raise EngineUnavailableError(
                     "Chatterbox is being updated. Try again when the update finishes.", code="engine_updating"
                 )
-            if self._worker is None:
-                if self.update_available():
-                    log.warning(
-                        "chatterbox runtime is older than the worker lock; update it in Settings → Engines & models"
-                    )
-                runtime_dir = prepare_vc_runtime(Path(sys.executable).parent, self._root)
-                env = worker_environment(os.environ, runtime_dir)
-                self._worker = WorkerClient(
-                    self._worker_argv(), env, self._root, self._settings.clone_worker_idle_unload_s
+            device = option or self._device.target(self._installed_option())
+            try:
+                return self._load(device)
+            except (OSError, WorkerError) as exc:
+                if device != "cuda" or option is not None:
+                    raise
+                self._fallback("worker_start_failed" if isinstance(exc, OSError) else exc.code)
+                return self._load("cpu")
+
+    def _initialized_device(self) -> str | None:
+        worker = self._worker
+        loaded = worker.loaded if worker and worker.running else None
+        return loaded.get("device") if loaded else None
+
+    def _load(self, device: str) -> dict[str, Any]:
+        """Start or reuse the worker with a specific device; reject ambiguous old worker replies."""
+        initialized = self._initialized_device()
+        if initialized is not None and initialized != device:
+            self.close()
+        if self._worker is None:
+            if self.update_available():
+                log.warning(
+                    "chatterbox runtime is older than the worker lock; update it in Settings → Engines & models"
                 )
-            if not self._worker.loaded:
-                device = option or self._installed_option() or "auto"
-                self._store.require_intact(ARTIFACT)  # every weight file is hashed before the worker loads it
-                model_dir = str(self._store.directory(ARTIFACT))
-                self._worker.loaded = self._worker.call("load", LOAD_TIMEOUT_S, modelDir=model_dir, device=device)
-                log.info("chatterbox loaded", extra={"device": self._worker.loaded.get("device")})
-            return self._worker.loaded
+            runtime_dir = prepare_vc_runtime(Path(sys.executable).parent, self._root)
+            env = worker_environment(os.environ, runtime_dir)
+            self._worker = WorkerClient(self._worker_argv(), env, self._root, self._settings.clone_worker_idle_unload_s)
+        loaded = self._worker.loaded_for_call()
+        if not loaded:
+            self._store.require_intact(ARTIFACT)  # every weight file is hashed before the worker loads it
+            model_dir = str(self._store.directory(ARTIFACT))
+            result = self._worker.call("load", LOAD_TIMEOUT_S, modelDir=model_dir, device=device)
+            if result.get("device") != device:
+                raise WorkerError("Chatterbox did not initialize the selected device.", code="accelerator_unavailable")
+            self._worker.loaded = result
+            log.info("chatterbox loaded", extra={"device": device})
+            return result
+        return loaded
+
+    def _fallback(self, code: str) -> None:
+        self._device.cuda_failed(code)
+        self.close()
+        self._device.target(self._installed_option())  # forced CUDA reports the failure instead of switching
 
     def warm_up(self) -> None:
         """Chatterbox is loaded lazily on first use; warming it would hold GPU memory unnecessarily."""
@@ -317,17 +351,29 @@ class ChatterboxEngine(Engine, VoiceTuner):
     def close(self) -> None:
         with self._lock:
             if self._worker is not None:
-                self._worker.stop()
+                self._worker.close()
                 self._worker = None
+            self._training = False
 
     def _call(self, op: str, timeout_s: float, **fields: Any) -> dict[str, Any]:
         """Run one worker op, starting the worker (and loading the model) first if needed."""
-        if not self.is_ready():
-            raise EngineUnavailableError(NOT_INSTALLED, code="engine_not_installed")
-        self._ensure_worker()
-        if self._worker is None:
-            raise EngineUnavailableError("Chatterbox could not start.", code="engine_load_failed")
-        return self._worker.call(op, timeout_s, **fields)
+        with self._lock:
+            if not self.is_ready():
+                raise EngineUnavailableError(NOT_INSTALLED, code="engine_not_installed")
+            loaded = self._ensure_worker()
+            if self._worker is None:
+                raise EngineUnavailableError("Chatterbox could not start.", code="engine_load_failed")
+            device = loaded.get("device")
+            try:
+                reply = self._worker.call(op, timeout_s, **fields)
+            except (WorkerProcessError, WorkerAcceleratorError) as exc:
+                if op != "synthesize" or device != "cuda" or self._training:
+                    raise
+                self._fallback(exc.code)
+                return self._call(op, timeout_s, **fields)
+            if op == "synthesize":
+                self._device.inference = device
+            return reply
 
     # Chatterbox has no pace control; ``pace`` is accepted because every engine shares one signature.
     @override
@@ -371,65 +417,25 @@ class ChatterboxEngine(Engine, VoiceTuner):
             output.unlink(missing_ok=True)
         return AudioClip(samples, rate)
 
-    # -- studio voices ----------------------------------------------------
-    @override
-    def measure_takes(self, paths: Sequence[Path]) -> list[TakeFeatures]:
-        reply = self._call("measure", STUDIO_TIMEOUT_S, paths=[str(path) for path in paths])
-        return [
-            TakeFeatures(
-                path=Path(take["path"]),
-                speaker_emb=tuple(float(value) for value in take["speakerEmb"]),
-                xvector=tuple(float(value) for value in take["xvector"]),
-                pitch_spread=float(take["pitchSpread"]),
-                voiced_ratio=float(take["voicedRatio"]),
-            )
-            for take in reply["takes"]
-        ]
-
-    @override
-    def build_voice(self, prompt: Path, output: Path, identity: SpeakerIdentity | None) -> None:
-        session = {"speakerEmb": list(identity.speaker_emb), "xvector": list(identity.xvector)} if identity else {}
-        self._call("build", STUDIO_TIMEOUT_S, prompt=str(prompt), output=str(output), **session)
-
-    @override
-    def build_style(self, prompts: Sequence[Path], output: Path) -> float:
-        reply = self._call("style", STUDIO_TIMEOUT_S, prompts=[str(path) for path in prompts], output=str(output))
-        return float(reply["seconds"])
-
-    @override
-    def audition(self, request: Audition) -> list[float]:
-        optional: dict[str, Any] = {"speakerEmb": list(request.target)} if request.target else {}
-        if request.adapter is not None:
-            optional["adapter"] = str(request.adapter)
-        reply = self._call(
-            "audition",
-            SYNTH_TIMEOUT_S * max(len(request.texts), 1),
-            conditioning=str(request.conditioning),
-            texts=list(request.texts),
-            outputs=[str(output) for output in request.outputs],
-            seed=request.seed,
-            **optional,
-            **DELIVERY[request.delivery],
-        )
-        return [float(score) for score in reply["scores"]]
-
     # -- fine-tuning --------------------------------------------------------
     @override
     def start_tuning(self, takes: Sequence[TuningTake], conditioning: Path, epochs: int, seed: int) -> TuningProgress:
-        if not self.is_ready():
-            raise EngineUnavailableError(NOT_INSTALLED, code="engine_not_installed")
-        if self._ensure_worker().get("device") != "cuda":
-            raise ConflictError(
-                "Fine-tuning needs an NVIDIA graphics card, and voice cloning installed for it.", code="needs_gpu"
+        with self._lock:
+            if not self.is_ready():
+                raise EngineUnavailableError(NOT_INSTALLED, code="engine_not_installed")
+            if self._ensure_worker().get("device") != "cuda":
+                raise ConflictError(
+                    "Fine-tuning needs an NVIDIA graphics card, and voice cloning installed for it.", code="needs_gpu"
+                )
+            reply = self._call(
+                "tune_start",
+                STUDIO_TIMEOUT_S,
+                takes=[{"path": str(take.path), "text": take.text, "heldOut": take.held_out} for take in takes],
+                conditioning=str(conditioning),
+                epochs=epochs,
+                seed=seed,
             )
-        reply = self._call(
-            "tune_start",
-            STUDIO_TIMEOUT_S,
-            takes=[{"path": str(take.path), "text": take.text, "heldOut": take.held_out} for take in takes],
-            conditioning=str(conditioning),
-            epochs=epochs,
-            seed=seed,
-        )
+            self._training = True
         return TuningProgress(epoch=0, held_out_loss=float(reply["baseLoss"]), best_epoch=0)
 
     @override
@@ -451,8 +457,12 @@ class ChatterboxEngine(Engine, VoiceTuner):
     @override
     def stop_tuning(self) -> None:
         """Free the worker's training state; nothing to do when the worker isn't running."""
-        if self._worker is not None and self._worker.loaded:
-            self._worker.call("tune_stop", STUDIO_TIMEOUT_S)
+        with self._lock:
+            try:
+                if self._worker is not None and self._worker.loaded:
+                    self._worker.call("tune_stop", STUDIO_TIMEOUT_S)
+            finally:
+                self._training = False
 
 
 def _distance(ratio: float) -> float:

@@ -37,7 +37,7 @@ from ltts.exports.m4b import Book, write_m4b
 from ltts.exports.models import ExportHistoryOut, ExportOut, ExportQueueOut, ExportRequest
 from ltts.exports.workspace import ExportWorkspace
 from ltts.jobs import ACTIVE, STOPPED, JobCanceledError, JobContext, JobManager, JobOut, JobStatus
-from ltts.synthesis.cache import CachedAudio
+from ltts.synthesis.cache import CachedAudio, consuming_audio
 from ltts.synthesis.scheduler import PRIORITY_EXPORT
 from ltts.synthesis.service import SynthesisService
 
@@ -216,34 +216,36 @@ class ExportService:
         self._jobs.forget(job_id)  # gone from the list too
 
     def clean_orphans(self) -> int:
-        """Startup housekeeping (safe while the app runs, too). Removes the folders of exports that are
-        gone or canceled, and folders that aren't an export's; tidies stopped exports (half-built and
-        temporary files go, saved sentences stay for Resume) and finished ones (leftover parts); and
-        logs stopped exports nobody has resumed for weeks, which are kept: they are the user's work."""
+        """Tidy known export workspaces. Unrecognized folders may contain output from a newer library."""
         root = self._settings.resolved_data_dir / "exports"
         if not root.is_dir():
             return 0
         removed, stale, stale_bytes = 0, 0, 0
         for folder in root.iterdir():
-            if not folder.is_dir():
+            job = self._closed_export(folder)
+            if job is None:
                 continue
-            try:
-                job: JobOut | None = self._jobs.get(folder.name)
-            except NotFoundError:
-                job = None
             workspace = ExportWorkspace(folder)
-            if job is not None and job.status in ACTIVE:
-                continue  # in use
-            if job is None or job.kind != KIND or job.status == JobStatus.CANCELED:
+            if job.status == JobStatus.CANCELED:
                 workspace.remove()
                 removed += 1
                 continue
-            workspace.tidy(finished=job.status == JobStatus.SUCCEEDED)
+            output = str((job.result or {}).get("filename", ""))
+            workspace.tidy(finished=job.status == JobStatus.SUCCEEDED and (folder / output).is_file())
             if capacity.is_stale(job):  # only a stopped export can be
                 stale, stale_bytes = stale + 1, stale_bytes + workspace.bytes_used()
         if stale:
             log.warning("stopped exports kept for a resume", extra={"exports": stale, "bytes": stale_bytes})
         return removed
+
+    def _closed_export(self, folder: Path) -> JobOut | None:
+        if not folder.is_dir():
+            return None
+        try:
+            job = self._jobs.get(folder.name)
+        except NotFoundError:
+            return None  # A restored database may predate a completed export in this folder.
+        return job if job.kind == KIND and job.status not in ACTIVE else None
 
     # -- the job ---------------------------------------------------------------
     def _rows(self, req: ExportRequest) -> list[Row]:
@@ -300,7 +302,8 @@ class ExportService:
             else:
                 if made and made % capacity.CHECK_EVERY == 0:
                     self._space_left()
-                samples, rate = self._synthesis.read(self._render(ctx, req, plan, row))
+                with consuming_audio():
+                    samples, rate = self._synthesis.read(self._render(ctx, req, plan, row))
                 workspace.save(row.index, key, samples, rate)
                 made += 1
             ctx.update(0.96 * (done + 1) / len(rows), _progress(done + 1, len(rows), reused))

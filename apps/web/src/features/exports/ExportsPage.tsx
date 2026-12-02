@@ -1,23 +1,25 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Find and manage audiobook exports.
- * Scope: Live queue, recoverable exports, full paginated history, local search, and a shared view
- *   of what each job has saved and which actions are available.
+ * Purpose: Find and manage audio exports and document downloads.
+ * Scope: Export navigation, live audio queue, recoverable exports and searchable audio history.
  * Does NOT belong: Starting an export or changing a job's state (the dialog and ExportStatus).
  */
-import { BookHeadphones, ChevronLeft, ChevronRight, Search } from 'lucide-react';
-import { Link } from 'react-router';
+import { BookHeadphones, CircleHelp, Search } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router';
 import { describeError } from '@/api/client';
 import { useExportQueue, useExports } from '@/api/exportQueries';
 import { isJobActive } from '@/api/queries';
 import type { ExportOut } from '@/api/types';
-import { Button, buttonClasses } from '@/components/ui/Button';
-import { Badge, Banner, EmptyState, Skeleton, StatusRegion } from '@/components/ui/Feedback';
+import { buttonClasses } from '@/components/ui/Button';
+import { Badge, Banner, EmptyState, Skeleton } from '@/components/ui/Feedback';
 import { Field, Input } from '@/components/ui/Field';
 import { PageHeader } from '@/components/ui/Layout';
 import { onThisComputer } from '@/features/lan/LanIndicator';
+import { cn } from '@/lib/cn';
 import { formatBytes, formatRelativeDate } from '@/lib/format';
+import { DocumentDownloads } from './DocumentDownloads';
+import { ExportPagination } from './ExportPagination';
 import { ExportStatus } from './ExportStatus';
 import {
   exportTitle,
@@ -108,42 +110,6 @@ function inLine(item: ExportOut): number {
   return item.job.status === 'running' ? 0 : (item.queuePosition ?? Number.MAX_SAFE_INTEGER);
 }
 
-function ExportPagination({
-  page,
-  total,
-  changePage,
-}: Readonly<{ page: number; total: number; changePage: (page: number) => void }>) {
-  return (
-    <nav
-      aria-label="Export history pages"
-      className="mt-5 flex flex-wrap items-center justify-between gap-3"
-    >
-      <StatusRegion className="text-sm text-muted">
-        Page {page + 1} of {total}
-      </StatusRegion>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          className={TOUCH}
-          icon={<ChevronLeft size={15} />}
-          disabled={page === 0}
-          onClick={() => changePage(page - 1)}
-        >
-          Previous page
-        </Button>
-        <Button
-          size="sm"
-          className={TOUCH}
-          disabled={page === total - 1}
-          onClick={() => changePage(page + 1)}
-        >
-          Next page <ChevronRight size={15} />
-        </Button>
-      </div>
-    </nav>
-  );
-}
-
 function ExportEmpty({ matching }: Readonly<{ matching: boolean }>) {
   if (matching) {
     return (
@@ -153,22 +119,46 @@ function ExportEmpty({ matching }: Readonly<{ matching: boolean }>) {
     );
   }
   return (
-    <EmptyState
-      icon={<BookHeadphones size={26} />}
-      title="No exports yet"
-      actions={
-        <Link to="/library" className={buttonClasses('primary')}>
+    <section
+      aria-labelledby="empty-exports-heading"
+      className="grid gap-5 rounded-[var(--radius-lg)] border border-line bg-surface p-4 shadow-soft sm:p-6"
+    >
+      <div className="flex items-start gap-3">
+        <span className="grid size-11 shrink-0 place-items-center rounded-[var(--radius-md)] bg-accent-soft text-accent-text">
+          <BookHeadphones size={22} aria-hidden="true" />
+        </span>
+        <div>
+          <h2 id="empty-exports-heading" className="text-lg font-semibold tracking-tight">
+            No audio exports yet
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            Open a document from your library and choose Export audio in the player. Your exports
+            will appear here.
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Link to="/library" className={buttonClasses('primary', 'md', TOUCH)}>
           Go to your library
         </Link>
-      }
-    >
-      Open a document and choose Export audio in the player to make an MP3, an M4B audiobook or a
-      read-along EPUB.
-    </EmptyState>
+        <Link to="/help/audiobook-exports" className={buttonClasses('secondary', 'md', TOUCH)}>
+          <CircleHelp size={16} aria-hidden="true" />
+          Export guide
+        </Link>
+      </div>
+      <dl className="grid gap-2 rounded-[var(--radius-md)] bg-surface-2 p-3 sm:grid-cols-2 sm:gap-x-5 sm:gap-y-3">
+        {Object.values(FORMATS).map(({ name, hint }) => (
+          <div key={name}>
+            <dt className="text-sm font-medium">{name}</dt>
+            <dd className="text-[13px] leading-snug text-muted">{hint}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
-export default function ExportsPage() {
+function AudioExports() {
   const recent = useExports();
   const running = (recent.data ?? [])
     .filter((item) => isJobActive(item.job))
@@ -188,8 +178,7 @@ export default function ExportsPage() {
     history.search.length > 0 || history.total > 0 || (recent.data?.length ?? 0) > 0;
   const slower = running.length > 0 && queue.data?.voiceJobRunning;
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6 sm:px-8 sm:py-10">
-      <PageHeader title="Exports" description="Manage audiobook and read-along exports." />
+    <>
       {problem ? <Banner tone="error">{describeError(problem)}</Banner> : null}
       <QueueNotice queue={queue.data} />
       {showSearch ? (
@@ -208,7 +197,7 @@ export default function ExportsPage() {
         </Field>
       ) : null}
       {empty ? <ExportEmpty matching={Boolean(history.query)} /> : null}
-      <div className="flex flex-col gap-8" aria-busy={loading}>
+      <div className="flex min-h-32 flex-col gap-8 empty:hidden" aria-busy={loading}>
         {loading ? <Skeleton className="h-32" /> : null}
         <Group
           id="stopped"
@@ -221,7 +210,7 @@ export default function ExportsPage() {
           title="In progress"
           description={
             slower
-              ? 'A studio voice is being built or fine-tuned at the same time, so exports go slower until it finishes.'
+              ? 'Voice Studio or Voice Designer is running a job. Exports may take longer until it finishes.'
               : undefined
           }
           items={activeMatches}
@@ -234,11 +223,48 @@ export default function ExportsPage() {
       </div>
       {history.pages > 1 ? (
         <ExportPagination
+          label="Export history pages"
           page={history.current}
           total={history.pages}
           changePage={history.setPage}
         />
       ) : null}
+    </>
+  );
+}
+
+const TABS = [
+  { id: 'audio', to: '/exports', label: 'Audiobooks' },
+  { id: 'documents', to: '/exports?view=documents', label: 'Documents' },
+] as const;
+
+export default function ExportsPage() {
+  const [params] = useSearchParams();
+  const view = params.get('view') === 'documents' ? 'documents' : 'audio';
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-6 sm:px-8 sm:py-10">
+      <PageHeader
+        title="Exports"
+        description="Find audiobooks, read-along exports, and document downloads."
+      />
+      <nav aria-label="Export sections" className="mb-6 flex gap-1 border-b border-line">
+        {TABS.map(({ id, to, label }) => (
+          <Link
+            key={id}
+            to={to}
+            aria-current={id === view ? 'page' : undefined}
+            className={cn(
+              '-mb-px border-b-2 px-3 py-2.5 text-sm font-medium transition-colors max-sm:min-h-11',
+              id === view
+                ? 'border-accent text-accent-text'
+                : 'border-transparent text-muted hover:text-text',
+            )}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+      {view === 'audio' ? <AudioExports /> : <DocumentDownloads onHost={onThisComputer()} />}
     </div>
   );
 }

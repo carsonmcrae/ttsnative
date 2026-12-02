@@ -17,6 +17,23 @@ Effects never change the narration: they play on a separate audio path with thei
 limiter, so a loud effect cannot clip or drown the voice. If a sound fails to load, it is skipped and
 the narration carries on.
 
+## Import a sound effect
+
+On the computer running TTSNative, open **Settings → Music & sound effects**.
+Choose **Sound effect** and import a mono or stereo 16-bit PCM WAV at 8–48 kHz, up to the standard
+WAV limit of 4 GiB. Imports have no separate duration limit. Leave enough free storage for two
+copies during import. Select the item to preview it, set a default volume and fade-in, and save.
+
+Choose a document and optionally a section under **Playback assignment**. Turn on **Sound effects**
+in that document's audio mixer. The assigned cue starts when its scope is active and narration plays.
+With **Loop during narration** off it plays once. With looping on it repeats until the scope changes
+or you turn the channel off. A section-specific cue takes precedence over the document cue.
+Sentence-level effects from the built-in library can play alongside the imported cue.
+
+Music & sound effects also lets you rename, tag, replace or remove an imported effect. Paired
+devices can play the document's assigned sounds. Generated audiobook files contain narration only.
+[Managing imported audio](Background-Music.md#import-a-soundtrack)
+
 ## Suggestions
 
 **Analyse this chapter** looks at the chapter you are viewing and suggests effects where the text

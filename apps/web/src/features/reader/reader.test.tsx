@@ -61,6 +61,26 @@ async function openReader(doc: DocumentDetail = book, wrap = (page: ReactNode) =
 const sentence = (text: string) => screen.getByRole('button', { name: text });
 
 describe('Reader navigation', () => {
+  it('keeps Bookmarks and Sounds reachable by keyboard for a single section on a paired device', async () => {
+    vi.stubGlobal('location', { ...globalThis.location, hostname: '192.168.1.20' });
+    const single = documentDetail({ ...book, sections: book.sections.slice(0, 1) });
+    mockReaderApi(single, {
+      [`GET /api/documents/${single.id}/sound-effects`]: { effects: [], analyses: [] },
+    });
+    const { user } = await openReader(single);
+    await user.click(screen.getByRole('button', { name: 'Contents' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Contents' }));
+    const bookmarks = dialog.getByRole('tab', { name: 'Bookmarks' });
+    expect(bookmarks).toHaveAttribute('aria-selected', 'true');
+    expect(dialog.queryByRole('tab', { name: 'Contents' })).toBeNull();
+    expect(await dialog.findByText('No bookmarks yet')).toBeVisible();
+    await user.click(bookmarks);
+    await user.keyboard('{ArrowRight}');
+    expect(dialog.getByRole('tab', { name: 'Sounds' })).toHaveAttribute('aria-selected', 'true');
+    expect(await dialog.findByText('No sound effects yet')).toBeVisible();
+    expect(dialog.getByText(/document exports are available on the computer/)).toBeVisible();
+  });
+
   it('jumps through the contents dialog, the sidebar and the section pager', async () => {
     mockReaderApi(book);
     const { user, state } = await openReader();
@@ -405,6 +425,7 @@ describe('Reader states', () => {
     });
     const { user, state } = await openReader(included);
     const experience = await screen.findByRole('region', { name: 'Reading experience' });
+    await user.click(within(experience).getByText('Reading settings', { exact: true }));
     await user.click(within(experience).getByRole('button', { name: 'Use this voice' }));
     await waitFor(() => expect(state().voiceId).toBe('kokoro:af_sarah'));
   });

@@ -18,7 +18,9 @@ from ltts.common import ApiModel
 from ltts.container import Services
 from ltts.discovery.ranking import LABEL_LIMIT, MAX_WORDS, content_query, matching_offset, rank, words
 
-HitKind = Literal["document", "work", "content", "voice", "character", "cast", "bookmark", "tag", "pronunciation"]
+HitKind = Literal[
+    "document", "work", "content", "voice", "character", "cast", "bookmark", "comment", "tag", "pronunciation", "media"
+]
 MAX_SECONDS = 0.60
 SNIPPET_LIMIT = 160
 
@@ -52,6 +54,12 @@ SELECT 'bookmark', b.id, d.title, b.note, s.text, d.id, b.segment_idx
 FROM bookmarks AS b JOIN documents AS d ON d.id = b.document_id
 JOIN segments AS s ON s.document_id = b.document_id AND s.idx = b.segment_idx
 UNION ALL
+SELECT 'comment', c.id, d.title, c.body, c.quote, d.id,
+       CASE WHEN c.detached=0 THEN (SELECT MIN(s.idx) FROM segments s
+            WHERE s.document_id=d.id AND s.section_idx=c.section_idx
+            AND (c.paragraph_idx IS NULL OR s.paragraph_idx=c.paragraph_idx)) END
+FROM document_comments AS c JOIN documents AS d ON d.id=c.document_id WHERE c.searchable=1 AND :include_host_data
+UNION ALL
 SELECT 'tag', t.tag, t.tag, d.title, NULL, d.id, NULL
 FROM document_tags AS t JOIN documents AS d ON d.id = t.document_id
 UNION ALL
@@ -59,6 +67,9 @@ SELECT 'pronunciation', p.id, p.word,
        CASE WHEN d.title IS NULL THEN p.say_as ELSE p.say_as || ' · ' || d.title END,
        NULL, p.document_id, NULL
 FROM pronunciations AS p LEFT JOIN documents AS d ON d.id = p.document_id
+UNION ALL
+SELECT 'media', id, name, CASE kind WHEN 'music' THEN 'Music' ELSE 'Sound effect' END, tags_json, NULL, NULL
+FROM imported_media WHERE :include_host_data
 """
 
 _CONTENT = """
@@ -89,7 +100,8 @@ class DiscoveryResults(ApiModel):
 class SearchBudget:
     """Bound work when a large library is queried or a user quickly replaces a query."""
 
-    def __init__(self, disconnected: Event):
+    def __init__(self, disconnected: Event, *, include_host_data: bool = True):
+        self.include_host_data = include_host_data
         self.disconnected = disconnected
         self.deadline = monotonic() + MAX_SECONDS
 
@@ -151,12 +163,14 @@ def _score(tokens: tuple[str, ...], labels: Iterable[tuple[str | None, int]]) ->
     return min(ranks, default=-1)
 
 
-def search(services: Services, query: str, limit: int, disconnected: Event) -> DiscoveryResults:
+def search(
+    services: Services, query: str, limit: int, disconnected: Event, *, include_host_data: bool = True
+) -> DiscoveryResults:
     tokens = words(query)[:MAX_WORDS]
     if not tokens or disconnected.is_set():
         return DiscoveryResults(hits=[])
 
-    budget = SearchBudget(disconnected)
+    budget = SearchBudget(disconnected, include_host_data=include_host_data)
     groups: dict[HitKind, list[tuple[int, SearchHit]]] = {}
     for hit, alternate in _catalogues(services):
         if budget.done():
@@ -185,7 +199,7 @@ def _search_database(
             if expression := content_query(query):
                 rows = conn.execute(_CONTENT, (expression, limit))
                 content = [_from_row(row, tokens, SNIPPET_LIMIT) for row in rows]
-            for row in conn.execute(_METADATA):
+            for row in conn.execute(_METADATA, {"include_host_data": budget.include_host_data}):
                 if budget.done():
                     break
                 score = _score(tokens, ((row["title"], 0), (row["subtitle"], 4), (row["match_text"], 4)))

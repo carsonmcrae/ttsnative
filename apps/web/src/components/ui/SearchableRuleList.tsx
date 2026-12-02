@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
 import { Button } from './Button';
 import { Input } from './Field';
+import { StatusRegion } from './Feedback';
 
 const PAGE_SIZE = 8;
 
@@ -57,14 +58,26 @@ export function SearchableRuleList<T>({
           }}
         />
       ) : null}
-      {matches.length > 0 ? (
-        <ul aria-labelledby={id} className="flex flex-col">
-          {matches.slice(start, start + PAGE_SIZE).map(renderRow)}
-        </ul>
+      {items.length ? (
+        <div
+          className="scrollbar-thin overflow-y-auto p-0.5"
+          style={{ height: `min(${Math.min(items.length, PAGE_SIZE) * 3}rem, 55dvh)` }}
+        >
+          <ul aria-labelledby={id} className="flex flex-col">
+            {matches.slice(start, start + PAGE_SIZE).map(renderRow)}
+          </ul>
+          <StatusRegion className="text-[13px] text-muted">
+            {matches.length ? (
+              <span className="sr-only">{matches.length} matches</span>
+            ) : (
+              'No matches.'
+            )}
+          </StatusRegion>
+        </div>
       ) : (
-        <p className="text-[13px] text-muted">{items.length ? 'No matches.' : empty}</p>
+        <p className="text-[13px] text-muted">{empty}</p>
       )}
-      {last > 0 ? (
+      {items.length > PAGE_SIZE ? (
         <nav aria-label={title + ' pages'} className="flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={() => setPage(current - 1)} disabled={current === 0}>
             Previous page

@@ -5,7 +5,7 @@
  * Scope: Featured experiences first, then the works grouped by kind (novels, short stories, poetry,
  *   essays, memoirs), a search box over titles, authors and descriptions, a switch to show hidden
  *   works, the credits dialog, and loading and error states. Opening a book adds it to the library
- *   the first time; nothing is downloaded.
+ *   using an installed book file or an on-demand download.
  * Does NOT belong: One book's card (WorkCard.tsx) or the library itself (features/library).
  */
 import { BookMarked, Search } from 'lucide-react';
@@ -88,13 +88,13 @@ export default function ExplorePage() {
     );
   }
   return (
-    <div className="mx-auto min-h-full max-w-6xl px-4 py-6 sm:px-8 sm:py-10">
+    <div className="mx-auto min-h-full max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
       <PageHeader
         title="Explore"
         description={
           books.data?.bundled
-            ? 'Public-domain books supplied with this installation. Open one to add it to your library without a download.'
-            : 'Public-domain books. Download a book to add it to your library and read it offline.'
+            ? 'Public-domain books supplied with this installation and ready offline. Open one to add it to your library.'
+            : 'Browse the public-domain catalog. Download a book to add it to your library and read it offline.'
         }
         actions={
           <Button

@@ -61,10 +61,13 @@ priority than live playback, so you can keep listening while one runs.
 - **Cancel export** (it asks first) stops and discards the sentences made so far. Everything it made is
   removed as soon as it stops.
 
-The **Exports** page keeps current jobs visible and lists past jobs below. Search by title, file
+**Exports → Audiobooks** keeps current jobs visible and lists past jobs below. Search by title, file
 name, format, or status. Use **Previous** and **Next** for older results. **Resume** appears on
 paused, interrupted, or failed exports. Finished files have **Download** and may also offer
 **Send to Audiobookshelf** or **Delete file**.
+
+Use [Exports → Documents](Reading-Documents#exporting-a-document) for the history of recent
+manuscript downloads and original files.
 
 ## One at a time, and a short queue
 

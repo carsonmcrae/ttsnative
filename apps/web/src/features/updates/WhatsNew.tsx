@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import type { ReleaseNotes } from '@/lib/releaseHistory';
-import { baseVersion, notesFor } from '@/lib/releaseHistory';
+import { isDevelopmentBuild, notesFor } from '@/lib/releaseHistory';
 import { ReleaseNotesView } from './ReleaseNotesView';
 
 const STORAGE_KEY = 'ttsnative.lastSeenVersion';
@@ -34,11 +34,13 @@ function previous(): string | null {
 
 export function WhatsNew({ version }: Readonly<{ version: string }>) {
   const [release, setRelease] = useState<ReleaseNotes | null>(() => {
+    if (isDevelopmentBuild(version)) return null;
     const seen = previous();
-    const current = baseVersion(version);
-    return seen && seen !== current ? (notesFor(current) ?? null) : null;
+    return seen && seen !== version ? (notesFor(version) ?? null) : null;
   });
-  useEffect(() => remember(baseVersion(version)), [version]);
+  useEffect(() => {
+    if (!isDevelopmentBuild(version)) remember(version);
+  }, [version]);
   if (!release) return null;
   return (
     <Dialog

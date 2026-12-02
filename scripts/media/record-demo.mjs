@@ -19,6 +19,7 @@ import { startManaged, stopManaged, waitForHttp } from '../lib/processes.mjs';
 import { resolveUv, uvEnv } from '../lib/uv.mjs';
 import { run } from './ffmpeg.mjs';
 import { assemble } from './demo-assemble.mjs';
+import { captureMedia } from './demo-capture.mjs';
 
 const PORT = '8794';
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -30,7 +31,6 @@ const REFERENCE_TEXT =
 
 /** @typedef {import('@playwright/test').Page} Page */
 /** @typedef {import('@playwright/test').Locator} Locator */
-/** @typedef {import('./demo-assemble.mjs').MediaEvent} MediaEvent */
 
 /** @param {string} src an http(s) or data: URL the app played @returns {Promise<Buffer>} */
 async function fetchClip(src) {
@@ -269,20 +269,7 @@ async function main() {
       colorScheme: 'light',
       acceptDownloads: true,
     });
-    await context.addInitScript({ path: path.join(repoRoot, 'scripts', 'media', 'demo-page.js') });
-    const page = await context.newPage();
-    /** @type {MediaEvent[]} */
-    const media = [];
-    /** Each clip is downloaded as soon as it starts playing, while the server certainly has it. */
-    /** @type {Map<string, Promise<Buffer>>} */
-    const clips = new Map();
-    await page.exposeFunction('__demoMedia', (/** @type {MediaEvent} */ event) => {
-      media.push(event);
-      if (event.type !== 'playing' || clips.has(event.src)) return;
-      const download = fetchClip(event.src);
-      download.catch(() => undefined);
-      clips.set(event.src, download);
-    });
+    const { page, media, clips } = await captureMedia(context, fetchClip);
     await page.goto(`${BASE}/library`);
     await page.waitForLoadState('networkidle');
 

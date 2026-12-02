@@ -8,9 +8,9 @@
  *   loading/empty/error states.
  * Does NOT belong: Reading view (ReaderPage) or the list's filters and actions (LibraryList).
  */
-import { BookMarked, BookOpen, PlayCircle, Sparkles } from 'lucide-react';
+import { BookMarked, BookOpen, Folders, PlayCircle, Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { FoundCast } from '@/features/discovery/FoundCast';
 import { useIncludedBooks } from '@/api/catalogQueries';
@@ -19,10 +19,11 @@ import { useCollections, useFolders } from '@/api/libraryQueries';
 import { useDocuments, usePasteText } from '@/api/queries';
 import type { DocumentSummary } from '@/api/types';
 import { Button, buttonClasses } from '@/components/ui/Button';
+import { Dialog } from '@/components/ui/Dialog';
 import { Banner, EmptyState, ProgressBar, Skeleton, StatusRegion } from '@/components/ui/Feedback';
 import { PageHeader } from '@/components/ui/Layout';
 import { DefaultVoicesBanner } from '@/features/engines/EngineSetup';
-import { documentFacts } from './DocumentCard';
+import { DocumentCover, documentFacts } from './DocumentCard';
 import { LibraryList } from './LibraryList';
 import { LibraryRail, RailSelect } from './LibraryRail';
 import { LibraryTabs } from './LibraryTabs';
@@ -38,31 +39,37 @@ import {
 import { isResumable, parseView, selectDocuments } from './views';
 import { WebPageDialog } from './WebPageDialog';
 
-function ContinueCard({
-  id,
-  title,
-  percent,
-  facts,
-}: Readonly<{ id: string; title: string; percent: number; facts: string }>) {
+function ContinueCard({ doc, percent }: Readonly<{ doc: DocumentSummary; percent: number }>) {
+  const listened = Math.round(percent);
   return (
     <section
       aria-label="Continue listening"
-      className="mb-8 overflow-hidden rounded-[var(--radius-xl)] border border-line bg-surface shadow-soft"
+      className="mb-5 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 rounded-[var(--radius-lg)] border border-line bg-surface px-4 py-3 @min-[34rem]:grid-cols-[auto_minmax(0,1fr)_auto]"
     >
-      <div className="flex flex-col gap-4 bg-gradient-to-br from-accent-soft to-transparent p-5 sm:flex-row sm:items-center sm:p-6">
-        <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-medium text-accent-text">Continue listening</p>
-          <h2 className="mt-1 truncate text-lg font-semibold tracking-tight">{title}</h2>
-          <p className="mt-0.5 text-[13px] text-muted">{facts}</p>
-          <div className="mt-3 flex max-w-sm items-center gap-3">
-            <ProgressBar value={percent / 100} label={`${Math.round(percent)}% listened`} />
-            <span className="text-xs text-muted tabular-nums">{Math.round(percent)}%</span>
-          </div>
+      <DocumentCover doc={doc} />
+      <div className="min-w-0">
+        <p className="text-xs font-medium text-accent-text">Continue listening</p>
+        <h2 className="mt-0.5 line-clamp-2 text-base font-semibold tracking-tight wrap-anywhere">
+          {doc.title}
+        </h2>
+        <p className="mt-0.5 text-xs leading-relaxed text-muted">
+          {documentFacts(doc).join(' · ')}
+        </p>
+        <div className="mt-2 flex max-w-xs items-center gap-2.5">
+          <ProgressBar value={percent / 100} label={`${listened}% listened`} />
+          <span className="text-xs text-muted tabular-nums">{listened}%</span>
         </div>
-        <Link to={`/read/${id}`} className={buttonClasses('primary', 'lg')}>
-          <PlayCircle size={18} /> Resume
-        </Link>
       </div>
+      <Link
+        to={`/read/${doc.id}`}
+        className={buttonClasses(
+          'primary',
+          'md',
+          'col-span-2 justify-center @min-[34rem]:col-span-1',
+        )}
+      >
+        <PlayCircle size={18} aria-hidden="true" /> Resume
+      </Link>
     </section>
   );
 }
@@ -81,6 +88,8 @@ function LibraryContent({
   const tag = params.get('tag');
   const folders = useFolders();
   const collections = useCollections();
+  const [organizing, setOrganizing] = useState(false);
+  const organizeButton = useRef<HTMLButtonElement>(null);
   if (documents.isPending) {
     return (
       <StatusRegion label="Loading documents" className="flex flex-col gap-3">
@@ -108,7 +117,7 @@ function LibraryContent({
   const list: DocumentSummary[] = documents.data;
   if (list.length === 0) {
     return (
-      <div className="rounded-[var(--radius-xl)] border-2 border-dashed border-line-strong bg-surface/60">
+      <div className="rounded-[var(--radius-lg)] border border-dashed border-line-strong bg-surface">
         <EmptyState
           icon={<BookOpen size={26} />}
           title="Drop a document here to start listening"
@@ -125,47 +134,58 @@ function LibraryContent({
   const recent = view.kind === 'all' ? list.find(isResumable) : undefined;
   const folderList = folders.data ?? [];
   const collectionList = collections.data ?? [];
+  const rail = (
+    <LibraryRail view={view} documents={list} folders={folderList} collections={collectionList} />
+  );
   return (
-    <div className="flex gap-8">
-      <aside className="hidden w-56 shrink-0 lg:block">
-        <LibraryRail
-          view={view}
-          documents={list}
-          folders={folderList}
-          collections={collectionList}
-        />
-      </aside>
-      <div className="min-w-0 flex-1">
-        <div className="mb-4 lg:hidden">
-          <RailSelect view={view} folders={folderList} collections={collectionList} />
-        </div>
-        {recent && !tag ? (
-          <ContinueCard
-            id={recent.id}
-            title={recent.title}
-            percent={recent.progress.percent}
-            facts={documentFacts(recent).join(' · ')}
-          />
-        ) : null}
-        {tag ? (
-          <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-            <span>Tagged {tag}</span>
-            <Link to="/library" className={buttonClasses('secondary', 'sm')}>
-              Clear tag
-            </Link>
+    <>
+      {recent && !tag ? <ContinueCard doc={recent} percent={recent.progress.percent} /> : null}
+      <div className="grid gap-5 @min-[54rem]:grid-cols-[15.25rem_minmax(0,1fr)] @min-[54rem]:items-start">
+        <aside className="hidden @min-[54rem]:block">{rail}</aside>
+        <div className="min-w-0">
+          <div className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 @min-[54rem]:hidden">
+            <RailSelect view={view} folders={folderList} collections={collectionList} />
+            <Button
+              ref={organizeButton}
+              aria-label="Organize library"
+              icon={<Folders size={16} aria-hidden="true" />}
+              onClick={() => setOrganizing(true)}
+            >
+              Organize
+            </Button>
           </div>
-        ) : null}
-        <LibraryList
-          documents={selectDocuments(list, view).filter(
-            (doc) => !tag || doc.shelf.tags.includes(tag),
-          )}
-          view={view}
-          folders={folderList}
-          collections={collectionList}
-          total={list.length}
-        />
+          <Dialog
+            open={organizing}
+            onOpenChange={setOrganizing}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              organizeButton.current?.focus();
+            }}
+            title="Organize library"
+            size="sm"
+          >
+            {rail}
+          </Dialog>
+          {tag ? (
+            <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+              <span className="min-w-0 wrap-anywhere">Tagged {tag}</span>
+              <Link to="/library" className={buttonClasses('secondary', 'sm')}>
+                Clear tag
+              </Link>
+            </div>
+          ) : null}
+          <LibraryList
+            documents={selectDocuments(list, view).filter(
+              (doc) => !tag || doc.shelf.tags.includes(tag),
+            )}
+            view={view}
+            folders={folderList}
+            collections={collectionList}
+            total={list.length}
+          />
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -202,11 +222,11 @@ export default function LibraryPage() {
     <DropTarget
       onFiles={intake.submit}
       busy={uploading}
-      className="mx-auto min-h-full max-w-6xl px-4 py-6 sm:px-8 sm:py-10"
+      className="@container mx-auto min-h-full max-w-7xl px-4 py-6 sm:px-8 sm:py-8"
     >
       <PageHeader
         title="Library"
-        description="Documents stay on this computer. Pick up exactly where you left off."
+        description="Documents stay on your computer."
         actions={
           <UploadButtons
             onFiles={intake.submit}
@@ -231,13 +251,6 @@ export default function LibraryPage() {
         showBooks={showBooks}
         emptyActions={
           <>
-            <UploadButtons
-              onFiles={intake.submit}
-              onPaste={() => setPasteOpen(true)}
-              onWebPage={() => setWebOpen(true)}
-              onReviewPdf={() => setReviewOpen(true)}
-              busy={uploading}
-            />
             {showBooks ? (
               <Link to="/explore" className={buttonClasses('secondary')}>
                 <BookMarked size={16} /> Browse the included books

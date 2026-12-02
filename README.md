@@ -17,6 +17,7 @@
 <p align="center">
   <a href="https://github.com/carsonmcrae/ttsnative/actions/workflows/ci.yml"><img src="https://github.com/carsonmcrae/ttsnative/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://github.com/carsonmcrae/ttsnative/actions/workflows/codeql.yml"><img src="https://github.com/carsonmcrae/ttsnative/actions/workflows/codeql.yml/badge.svg" alt="CodeQL" /></a>
+  <a href="https://www.bestpractices.dev/projects/17365"><img src="https://www.bestpractices.dev/projects/17365/badge" alt="OpenSSF Best Practices" /></a>
   <a href="https://github.com/carsonmcrae/ttsnative/releases/latest"><img src="https://img.shields.io/github/v/release/carsonmcrae/ttsnative" alt="Latest release" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
 </p>
@@ -110,8 +111,7 @@ Both include the default voices for offline reading and your data stays in your 
 updates its copy. The direct installer can trigger a Windows SmartScreen warning, and updates are
 verified by the app. See the [Windows app guide](docs/wiki/Windows-App.md).
 
-**From source** (Windows, macOS, Linux, and for development): you need **Node.js 22.22 or newer** and Git. That's all — the first run installs everything else inside
-this folder.
+**From source** (Windows, Apple Silicon with macOS 14 or later, and Linux): you need **Node.js 22.22 or newer** and Git. The first run installs the rest inside this folder.
 
 ```bash
 git clone https://github.com/carsonmcrae/ttsnative.git
@@ -129,12 +129,14 @@ Nothing is installed system-wide. To remove everything, delete the folder.
 
 ## Requirements
 
-|         | Basic reader (Kokoro)                                                                                    | Voice cloning (Chatterbox, optional)                                          |
-| ------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Disk    | ~0.7 GB from source (runtime + model); Windows app: about 1.5 GB free to install, about 600 MB installed | +8 GB with NVIDIA CUDA (measured); about +4.5 GB CPU-only (estimated)         |
-| Memory  | ~1 GB while speaking                                                                                     | 4 GB+ RAM; 4 GB+ VRAM with a GPU                                              |
-| GPU     | Not needed                                                                                               | Recommended (NVIDIA or Apple Silicon); CPU works but is slower than real time |
-| Network | First run from source only; none for the Windows app                                                     | One-time download from Settings                                               |
+|         | Basic reader (Kokoro)                                                                                    | Voice cloning (Chatterbox, optional)                                           |
+| ------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Disk    | ~0.7 GB from source (runtime + model); Windows app: about 1.5 GB free to install, about 600 MB installed | +8 GB with NVIDIA CUDA (measured); about +4.5 GB CPU-only (estimated)          |
+| Memory  | ~1 GB while speaking                                                                                     | 4 GB+ RAM; 4 GB+ VRAM with a GPU                                               |
+| GPU     | Optional NVIDIA CUDA on compatible Windows x64 PCs                                                       | Optional NVIDIA CUDA on Windows and Linux. The Apple Silicon install uses CPU. |
+| Network | Source setup or optional CUDA download. The Windows app includes the default CPU model.                  | One-time download from Settings                                                |
+
+See the [engine performance guide](docs/guides/engine-performance.md) for driver requirements and measurement results.
 
 ## Supported formats
 

@@ -14,6 +14,7 @@
  */
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useEffect, useId, useMemo, useRef } from 'react';
+import { MessageSquare } from 'lucide-react';
 import type { SegmentOut } from '@/api/types';
 import { readingTextStyle, useReadingText } from '@/lib/readingText';
 import { wordBounds, type ReadingWord } from '@/lib/wordTiming';
@@ -128,7 +129,10 @@ function Sentence({
         // Not colour alone: a visible label, also part of the sentence's accessible name.
         <>
           {' '}
-          <span className="inline-block rounded-[3px] border border-line px-1 align-[0.12em] font-sans text-[0.62em] leading-snug font-medium tracking-wide uppercase select-none">
+          <span
+            data-skipped-label
+            className="inline-block rounded-[3px] border border-line px-1 align-[0.12em] font-sans text-[0.62em] leading-snug font-medium tracking-wide uppercase select-none"
+          >
             skipped
           </span>
         </>
@@ -137,7 +141,7 @@ function Sentence({
   );
 }
 
-interface DocumentTextProps {
+export interface DocumentTextProps {
   segments: readonly SegmentOut[];
   activeIndex: number | null;
   word?: ReadingWord | undefined;
@@ -148,8 +152,11 @@ interface DocumentTextProps {
   skipped?: ReadonlySet<number>;
   /** Descriptions of the sentences that carry a sound effect, by segment index. */
   effects?: ReadonlyMap<number, string> | undefined;
+  commentIndicators?: ReadonlyMap<number, readonly string[]> | undefined;
+  onOpenComment?: ((commentId: string) => void) | undefined;
   autoScroll: boolean;
   requestedSentence?: number | null;
+  navigationTarget?: { index: number } | null;
   onSelect: (index: number) => void;
 }
 
@@ -161,8 +168,11 @@ export function DocumentText({
   styled,
   skipped,
   effects,
+  commentIndicators,
+  onOpenComment,
   autoScroll,
   requestedSentence,
+  navigationTarget,
   onSelect,
 }: Readonly<DocumentTextProps>) {
   const blocks = useMemo(() => toBlocks(segments), [segments]);
@@ -207,6 +217,25 @@ export function DocumentText({
     target?.scrollIntoView?.({ block: 'center' });
   }, [requestedSentence, segments]);
 
+  useEffect(() => {
+    if (!navigationTarget) return undefined;
+    const target = container.current?.querySelector<HTMLElement>(
+      '[data-index="' + navigationTarget.index + '"]',
+    );
+    if (!target) return undefined;
+    target.dataset.destination = 'true';
+    target.focus({ preventScroll: true });
+    target.scrollIntoView?.({ block: 'center' });
+    const clear = () => {
+      delete target.dataset.destination;
+    };
+    const timer = setTimeout(clear, 2400);
+    return () => {
+      clearTimeout(timer);
+      clear();
+    };
+  }, [navigationTarget]);
+
   // The text is one tab stop: the sentence being spoken, or the first one in this section.
   const tabStop = segments.some((segment) => segment.index === activeIndex)
     ? activeIndex
@@ -231,6 +260,7 @@ export function DocumentText({
         const content = block.segments.map((segment, position) => {
           const style = styled?.get(segment.index);
           const effect = effects?.get(segment.index);
+          const notes = commentIndicators?.get(segment.index);
           const described = [
             bookmarked.has(segment.index) ? bookmarkLabel : '',
             style ? `${styleLabel}-${segment.index}` : '',
@@ -266,6 +296,20 @@ export function DocumentText({
                 onSelect={onSelect}
                 onMove={focusNeighbour}
               />
+              {notes?.length && onOpenComment ? (
+                <button
+                  type="button"
+                  aria-label={
+                    notes.length === 1
+                      ? 'View passage comment'
+                      : 'View ' + notes.length + ' passage comments'
+                  }
+                  className="ml-1 inline-flex min-h-6 min-w-6 items-center justify-center rounded align-middle text-accent-text hover:bg-accent-soft"
+                  onClick={() => onOpenComment(notes[0]!)}
+                >
+                  <MessageSquare size={14} aria-hidden="true" />
+                </button>
+              ) : null}
               {position < block.segments.length - 1 ? separator(segment) : null}
             </span>
           );

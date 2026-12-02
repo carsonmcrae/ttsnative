@@ -8,6 +8,7 @@
  * Does NOT belong: The Exports page on this computer (exports.test.tsx) or LAN policy (the server).
  */
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { ExportOut, JobOut } from '@/api/types';
 import { mockApi, renderWithApp } from '@/test/render';
@@ -51,12 +52,12 @@ describe('Exports on a paired phone', () => {
         sentences: 8,
       }),
     ];
-    mockApi({
+    const { calls } = mockApi({
       'GET /api/exports': items,
       'GET /api/exports/history': { items: items.slice(0, 2), total: 2 },
       'GET /api/integrations/audiobookshelf': { configured: true, hasKey: true, url: 'http://shelf', libraryId: 'l', folderId: 'f' }, // prettier-ignore
     }); // prettier-ignore
-    renderWithApp(<ExportsPage />);
+    renderWithApp(<ExportsPage />, { path: '/exports', route: '/exports' });
     expect(await screen.findByRole('link', { name: /Download/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Resume/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
@@ -66,5 +67,10 @@ describe('Exports on a paired phone', () => {
       screen.queryByRole('button', { name: /Send to Audiobookshelf/ }),
     ).not.toBeInTheDocument();
     expect(screen.getByText(/or cancel it on the computer to free the space/)).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('link', { name: 'Documents' }));
+    expect(screen.getByRole('region', { name: 'Document downloads' })).toHaveTextContent(
+      'Open TTSNative on the host computer',
+    );
+    expect(calls.some(({ path }) => path === '/api/exports/document-history')).toBe(false);
   });
 });

@@ -254,10 +254,14 @@ export function readerRoutes(doc: DocumentDetail = documentDetail()) {
   return {
     [`GET /api/documents/${doc.id}`]: doc,
     [`GET /api/documents/${doc.id}/bookmarks`]: [],
+    [`GET /api/documents/${doc.id}/media`]: [],
+    [`GET /api/documents/${doc.id}/comments`]: [],
     [`GET /api/documents/${doc.id}/sound-effects`]: { effects: [], analyses: [] },
     'GET /api/sound-effects/library': soundLibrary,
     [`GET /api/documents/${doc.id}/sections/`]: (url: URL) =>
-      sectionText(doc, Number(url.pathname.split('/').pop())),
+      url.pathname.endsWith('/characters')
+        ? []
+        : sectionText(doc, Number(url.pathname.split('/').pop())),
     [`GET /api/documents/${doc.id}/segments`]: () =>
       new Response(new Blob(['wav']), { headers: { 'X-Audio-Duration': '2' } }),
   };

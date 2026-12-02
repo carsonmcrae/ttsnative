@@ -15,8 +15,7 @@ import type { DocumentDetail, SectionOut } from '@/api/types';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Badge, Banner, Skeleton, StatusRegion } from '@/components/ui/Feedback';
 import { documentFacts } from '@/features/library/DocumentCard';
-import type { ReadingWord } from '@/lib/wordTiming';
-import { DocumentText } from './DocumentText';
+import { DocumentText, type DocumentTextProps } from './DocumentText';
 
 interface HeaderProps {
   doc: DocumentDetail;
@@ -98,34 +97,14 @@ export function ReaderHeader({
   );
 }
 
-interface BodyProps {
-  requestedSentence?: number | null;
+interface BodyProps extends Omit<DocumentTextProps, 'segments'> {
   documentId: string;
   sectionIndex: number;
-  activeIndex: number | null;
-  word?: ReadingWord | undefined;
-  bookmarked: ReadonlySet<number>;
   styled: ReadonlyMap<number, string>;
   skipped: ReadonlySet<number>;
-  /** Descriptions of the sentences that carry a sound effect, by segment index. */
-  effects?: ReadonlyMap<number, string> | undefined;
-  autoScroll: boolean;
-  onSelect: (index: number) => void;
 }
 
-export function SectionBody({
-  requestedSentence,
-  documentId,
-  sectionIndex,
-  activeIndex,
-  word,
-  bookmarked,
-  styled,
-  skipped,
-  effects,
-  autoScroll,
-  onSelect,
-}: Readonly<BodyProps>) {
+export function SectionBody({ documentId, sectionIndex, ...reading }: Readonly<BodyProps>) {
   const section = useSection(documentId, sectionIndex);
   if (section.isPending) {
     return (
@@ -143,20 +122,7 @@ export function SectionBody({
       </Banner>
     );
   }
-  return (
-    <DocumentText
-      segments={section.data.segments}
-      requestedSentence={requestedSentence ?? null}
-      activeIndex={activeIndex}
-      word={word}
-      bookmarked={bookmarked}
-      styled={styled}
-      skipped={skipped}
-      effects={effects}
-      autoScroll={autoScroll}
-      onSelect={onSelect}
-    />
-  );
+  return <DocumentText segments={section.data.segments} {...reading} />;
 }
 
 interface PagerProps {

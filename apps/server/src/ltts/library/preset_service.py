@@ -17,7 +17,9 @@ Does NOT belong: The preset format and anchors (``presets.py``), the sound-effec
 from __future__ import annotations
 
 import json
+import sqlite3
 from collections.abc import Callable, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Any
 
@@ -25,10 +27,9 @@ from pydantic import Field
 
 from ltts.common import ApiModel, utc_now
 from ltts.db import Database
-from ltts.documents.casting import CastingStore, CharacterAssignment
-from ltts.documents.styling import StylingStore
+from ltts.documents.casting import CastingStore
 from ltts.errors import NotFoundError
-from ltts.library.presets import COMPONENTS, Component, EffectAnnotation, Preset, Sentences, VoiceRef, resolve
+from ltts.library.presets import COMPONENTS, AnchorIndex, Component, EffectAnnotation, Preset, Sentences, VoiceRef
 from ltts.sfx import catalogue
 from ltts.sfx.store import MAX_SPAN, MAX_VOLUME, PresetEffectIn, SoundEffectStore
 
@@ -41,11 +42,11 @@ def _effect_volume(effect: EffectAnnotation) -> int:
     return min(MAX_VOLUME, round((sound.gain if sound else 1.0) * effect.volume))
 
 
-def _until(effect: EffectAnnotation, start: int, sentences: Sentences, quotes: bool, last: int) -> int | None:
+def _until(effect: EffectAnnotation, start: int, anchors: AnchorIndex, last: int) -> int | None:
     """The sentence an ambience lasts to: its end anchor when that resolves at or after the start, else its duration."""
     if not effect.loop:
         return None
-    end = resolve(effect.end_anchor, sentences, quotes=quotes) if effect.end_anchor else None
+    end = anchors.resolve(effect.end_anchor) if effect.end_anchor else None
     if end is None or end < start:
         if effect.duration_s is None:
             return None  # the end was anchored to text that isn't here: no guess, and the store refuses the row
@@ -115,7 +116,6 @@ NOTES: dict[str, str] = {
 class PresetStores:
     """The document stores a preset writes into: the same ones the reader's own choices use."""
 
-    styling: StylingStore
     casting: CastingStore
     sfx: SoundEffectStore
 
@@ -126,11 +126,10 @@ class PresetService:
         db: Database,
         stores: PresetStores,
         sentences: Callable[[str], Sentences],
-        available: Callable[[str], bool],
+        available: Callable[[], set[str]],
         presets: dict[str, Preset],
     ):
         self._db = db
-        self._styling = stores.styling
         self._casting = stores.casting
         self._sfx = stores.sfx
         self._sentences = sentences
@@ -168,12 +167,15 @@ class PresetService:
         track = preset.music.recommendation
         return PresetMusicOut(track_id=track.track_id, volume=track.volume, note=track.note)
 
-    def _choose(self, voice: VoiceRef) -> PresetVoiceOut:
-        chosen = next((candidate for candidate in voice.candidates if self._available(candidate)), None)
+    @staticmethod
+    def _choose(voice: VoiceRef, available: set[str]) -> PresetVoiceOut:
+        chosen = next((candidate for candidate in voice.candidates if candidate in available), None)
         return PresetVoiceOut(preferred=voice.preferred, chosen=chosen)
 
-    def _record(self, document_id: str) -> tuple[dict[str, Any], str, int] | None:
-        with self._db.connect() as conn:
+    def _record(
+        self, document_id: str, connection: sqlite3.Connection | None = None
+    ) -> tuple[dict[str, Any], str, int] | None:
+        with self._db.connect() if connection is None else nullcontext(connection) as conn:
             row = conn.execute(
                 "SELECT components_json, applied_at, preset_version FROM document_presets WHERE document_id = ?",
                 (document_id,),
@@ -185,9 +187,14 @@ class PresetService:
 
     def report(self, document_id: str, preset: Preset) -> ReadingPresetOut:
         sentences, same_edition = self._sentences_for(document_id, preset)
-        resolved = sum(
-            1 for speaker in preset.speakers if resolve(speaker.anchor, sentences, quotes=same_edition) is not None
+        return self._report(
+            document_id, preset, AnchorIndex(sentences, quotes=same_edition), same_edition, self._available()
         )
+
+    def _report(
+        self, document_id: str, preset: Preset, anchors: AnchorIndex, same_edition: bool, available: set[str]
+    ) -> ReadingPresetOut:
+        resolved = sum(1 for speaker in preset.speakers if anchors.resolve(speaker.anchor) is not None)
         lines = {character.name: character.lines for character in self._casting.list_for(document_id)}
         record = self._record(document_id)
         written = record[0] if record else {}
@@ -197,13 +204,13 @@ class PresetService:
             work_id=preset.work_id,
             title=preset.title,
             summary=preset.summary,
-            narrator=self._choose(preset.narrator.voice) if preset.narrator else None,
+            narrator=self._choose(preset.narrator.voice, available) if preset.narrator else None,
             characters=[
                 PresetCharacterOut(
                     id=c.id,
                     name=c.name,
                     description=c.description,
-                    voice=self._choose(c.voice),
+                    voice=self._choose(c.voice, available),
                     lines=sum(lines.get(name, 0) for name in c.names),
                 )
                 for c in preset.characters
@@ -227,30 +234,38 @@ class PresetService:
         wanted = [name for name in COMPONENTS if name in components]
         if any(name not in preset.components for name in wanted):
             raise NotFoundError("This preset has no such component.", code="component_not_found")
-        self.remove(document_id)  # applying again starts from the preset, not from a mix
-        written: dict[str, Any] = {}
-        if "narrator" in wanted and preset.narrator:
-            written["narrator"] = self._choose(preset.narrator.voice).chosen
-        voices = {c.id: self._choose(c.voice).chosen for c in preset.characters}
-        if "characters" in wanted:
-            written["characters"] = self._apply_characters(document_id, preset, voices)
-        if "speakers" in wanted:
-            written["speakers"] = self._apply_speakers(document_id, preset, voices)
-        if "effects" in wanted:
-            written["effects"] = self._apply_effects(document_id, preset)
-        if "music" in wanted and preset.music:
-            # Recorded as chosen, nothing more: the track a device plays is its own setting in the web app.
-            track = preset.music.recommendation
-            written["music"] = {"track_id": track.track_id, "volume": track.volume}
+        available = self._available()
         with self._db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            sentences, same_edition = self._sentences_for(document_id, preset)
+            anchors = AnchorIndex(sentences, quotes=same_edition)
+            self._remove(conn, document_id)
+            written: dict[str, Any] = {}
+            if "narrator" in wanted and preset.narrator:
+                written["narrator"] = self._choose(preset.narrator.voice, available).chosen
+            voices = {c.id: self._choose(c.voice, available).chosen for c in preset.characters}
+            if "characters" in wanted:
+                written["characters"] = self._apply_characters(conn, document_id, preset, voices)
+            if "speakers" in wanted:
+                written["speakers"] = self._apply_speakers(conn, document_id, preset, voices, anchors)
+            if "effects" in wanted:
+                written["effects"] = self._apply_effects(
+                    conn, document_id, preset, anchors, max((index for index, _ in sentences), default=0)
+                )
+            if "music" in wanted and preset.music:
+                track = preset.music.recommendation
+                written["music"] = {"track_id": track.track_id, "volume": track.volume}
             conn.execute(
                 "INSERT INTO document_presets (document_id, preset_id, preset_version, components_json, applied_at) "
                 "VALUES (?, ?, ?, ?, ?)",
                 (document_id, preset.preset_id, preset.preset_version, json.dumps(written), utc_now()),
             )
-        return self.report(document_id, preset)
+        return self._report(document_id, preset, anchors, same_edition, available)
 
-    def _apply_characters(self, document_id: str, preset: Preset, voices: dict[str, str | None]) -> dict[str, str]:
+    @staticmethod
+    def _apply_characters(
+        conn: sqlite3.Connection, document_id: str, preset: Preset, voices: dict[str, str | None]
+    ) -> dict[str, str]:
         """Cast every name of each character to its voice; returns the voice each name was given."""
         assigned: dict[str, str] = {}
         for character in preset.characters:
@@ -258,37 +273,51 @@ class PresetService:
             if voice is None:
                 continue  # no candidate is available: skipped and visible in the report, never guessed
             for name in character.names:
-                self._casting.assign(document_id, CharacterAssignment(name=name, voice_id=voice))
-                assigned[name] = voice
+                normalized = " ".join(name.split())
+                changed = conn.execute(
+                    "INSERT INTO document_characters (document_id, name, voice_id) VALUES (?,?,?) "
+                    "ON CONFLICT(document_id,name) DO NOTHING",
+                    (document_id, normalized, voice),
+                ).rowcount
+                if changed:
+                    assigned[normalized] = voice
         return assigned
 
-    def _apply_speakers(self, document_id: str, preset: Preset, voices: dict[str, str | None]) -> list[list[Any]]:
+    @staticmethod
+    def _apply_speakers(
+        conn: sqlite3.Connection, document_id: str, preset: Preset, voices: dict[str, str | None], anchors: AnchorIndex
+    ) -> list[tuple[int, str, str]]:
         """Speaker annotations as rows: a quoted line names its speaker, a whole sentence takes the voice."""
         names = {c.id: c.name for c in preset.characters}
-        sentences, same_edition = self._sentences_for(document_id, preset)
-        rows: list[list[Any]] = []
+        rows: list[tuple[int, str, str]] = []
         for speaker in preset.speakers:
             if speaker.confidence == "uncertain":
                 continue
-            index = resolve(speaker.anchor, sentences, quotes=same_edition)
+            index = anchors.resolve(speaker.anchor)
             if index is None:
                 continue
-            if speaker.scope == "quoted":
-                self._styling.annotate(document_id, index, "speaker", names[speaker.speaker])
-                rows.append([index, "speaker"])
-            elif voices.get(speaker.speaker):
-                self._styling.annotate(document_id, index, "voice", voices[speaker.speaker])
-                rows.append([index, "voice"])
+            kind, value = (
+                ("speaker", names[speaker.speaker]) if speaker.scope == "quoted" else ("voice", voices[speaker.speaker])
+            )
+            if (
+                value
+                and conn.execute(
+                    "INSERT INTO segment_annotations (document_id,segment_idx,kind,value) VALUES (?,?,?,?) "
+                    "ON CONFLICT(document_id,segment_idx,kind) DO NOTHING",
+                    (document_id, index, kind, value),
+                ).rowcount
+            ):
+                rows.append((index, kind, value))
         return rows
 
-    def _apply_effects(self, document_id: str, preset: Preset) -> dict[str, Any]:
+    def _apply_effects(
+        self, conn: sqlite3.Connection, document_id: str, preset: Preset, anchors: AnchorIndex, last: int
+    ) -> dict[str, Any]:
         """Place the preset's effects as rows it owns in the Sounds panel; what doesn't resolve is skipped."""
-        sentences, same_edition = self._sentences_for(document_id, preset)
-        last = max((index for index, _ in sentences), default=0)
         rows: list[PresetEffectIn] = []
         unresolved = 0
         for effect in preset.effects:
-            start = resolve(effect.anchor, sentences, quotes=same_edition)
+            start = anchors.resolve(effect.anchor)
             if start is None:
                 unresolved += 1
                 continue
@@ -299,25 +328,38 @@ class PresetService:
                     sound_id=effect.sound_id,
                     position=effect.position,
                     offset_ms=effect.offset_ms,
-                    until_segment=_until(effect, start, sentences, same_edition, last),
+                    until_segment=_until(effect, start, anchors, last),
                     volume=_effect_volume(effect),
                     loop=effect.loop,
                 )
             )
-        placement = self._sfx.apply_preset(document_id, preset.preset_id, preset.preset_version, rows)
+        placement = self._sfx.apply_preset(document_id, preset.preset_id, preset.preset_version, rows, connection=conn)
         return {"placed": placement.placed, "skipped": {**placement.skipped, "unresolved": unresolved}}
 
     def remove(self, document_id: str) -> None:
         """Take out exactly the rows a preset wrote; the reader's own changes to other rows stay."""
-        record = self._record(document_id)
+        with self._db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            self._remove(conn, document_id)
+
+    def _remove(self, conn: sqlite3.Connection, document_id: str) -> None:
+        record = self._record(document_id, conn)
         if record is None:
             return
         written = record[0]
-        for name in written.get("characters") or {}:
-            self._casting.assign(document_id, CharacterAssignment(name=str(name), voice_id=None))
-        for index, kind in written.get("speakers") or []:
-            self._styling.annotate(document_id, int(index), str(kind), None)
+        conn.executemany(
+            "DELETE FROM document_characters WHERE document_id=? AND name=? AND voice_id=?",
+            [(document_id, name, value) for name, value in (written.get("characters") or {}).items()],
+        )
+        for index, kind, *value in written.get("speakers") or []:
+            # Previous release records had a locator but no value. A legacy quoted tag has its
+            # own distinct kind; manual dialogue corrections are stored as speaker_override.
+            expected = value[0] if value else None
+            conn.execute(
+                "DELETE FROM segment_annotations WHERE document_id=? AND segment_idx=? AND kind=? "
+                "AND (value=? OR (? IS NULL AND kind='speaker'))",
+                (document_id, index, kind, expected, expected),
+            )
         if "effects" in written:
-            self._sfx.remove_preset(document_id)  # a row the reader edited is theirs by then and stays
-        with self._db.connect() as conn:
-            conn.execute("DELETE FROM document_presets WHERE document_id = ?", (document_id,))
+            self._sfx.remove_preset(document_id, connection=conn)
+        conn.execute("DELETE FROM document_presets WHERE document_id = ?", (document_id,))

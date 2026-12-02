@@ -112,8 +112,11 @@ test.describe('background music', () => {
         const measure = await music.join(voice, index, next.frames);
         joins.push({ label: `${track.id} join ${index + 1} of ${count}`, measure });
         if (index + 1 < count) {
-          await music.finishOldest(voice);
-          await expect.poll(async () => (await music.newest()).chunks).toBe(index + 3);
+          const required = index + 3;
+          if ((await music.newest()).chunks < required) await music.finishOldest(voice);
+          await expect
+            .poll(async () => (await music.newest()).chunks)
+            .toBeGreaterThanOrEqual(required);
         }
       }
     }

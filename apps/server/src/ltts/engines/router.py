@@ -11,16 +11,19 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Response
-from pydantic import Field
+from fastapi import APIRouter, Depends, Path, Request, Response
+from pydantic import ConfigDict, Field
 
-from ltts.common import ApiModel
+from ltts.common import ENGINE_ID_SEGMENT, ApiModel
 from ltts.container import ServicesDep
-from ltts.engines.base import EngineInfo, VoiceInfo
+from ltts.engines.base import DevicePreference, EngineInfo, EnginePerformance, VoiceInfo
+from ltts.errors import ForbiddenError
 from ltts.jobs import JobOut
+from ltts.security import TEST_CLIENT
+from ltts.speech_api.guard import is_local
 
 router = APIRouter(prefix="/api", tags=["engines"])
-EngineId = Annotated[str, Path(pattern=r"^[a-z]+$", max_length=40)]
+EngineId = Annotated[str, Path(pattern=rf"^{ENGINE_ID_SEGMENT}$", max_length=40)]
 JobId = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")]
 
 
@@ -28,9 +31,41 @@ class InstallRequest(ApiModel):
     option: str | None = Field(default=None, max_length=40, pattern=r"^[a-z0-9\-]+$")
 
 
+class DeviceRequest(ApiModel):
+    preference: DevicePreference
+
+
+class AcceleratorInstallRequest(ApiModel):
+    model_config = ConfigDict(extra="forbid")
+    confirmed_bytes: Annotated[int, Field(strict=True, gt=0)]
+
+
+def _require_host(request: Request, services: ServicesDep) -> None:
+    host = request.client.host if request.client else ""
+    local = host == "localhost" or is_local(host) or (host == TEST_CLIENT and services.settings.env == "test")
+    if not local or services.lan.serving(request.scope):
+        raise ForbiddenError("Manage runtimes on the computer running TTSNative.", code="not_allowed_remotely")
+
+
 @router.get("/engines")
 def list_engines(services: ServicesDep) -> list[EngineInfo]:
     return services.engines.infos()
+
+
+@router.put("/engines/{engine_id}/performance", dependencies=[Depends(_require_host)])
+def set_engine_preference(engine_id: EngineId, body: DeviceRequest, services: ServicesDep) -> EnginePerformance:
+    return services.engines.set_preference(engine_id, body.preference)
+
+
+@router.post("/engines/kokoro/accelerator", status_code=202, dependencies=[Depends(_require_host)])
+def install_accelerator(body: AcceleratorInstallRequest, services: ServicesDep) -> JobOut:
+    return services.engines.install_accelerator(body.confirmed_bytes)
+
+
+@router.delete("/engines/kokoro/accelerator", status_code=204, dependencies=[Depends(_require_host)])
+def uninstall_accelerator(services: ServicesDep) -> Response:
+    services.engines.uninstall_accelerator()
+    return Response(status_code=204)
 
 
 @router.post("/engines/{engine_id}/install", status_code=202)

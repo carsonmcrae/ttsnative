@@ -3,7 +3,7 @@
 """Purpose: Regressions for useful worker failure diagnostics that preserve private input.
 
 Scope: The isolated worker's serializer, server-side validation, bounded stacks and OS errors,
-and the real JSON-lines load handler failing with a controlled permission error, without models.
+and the real JSON-lines load handler failing with controlled errors, without models.
 Does NOT belong: Worker process lifecycle or real Chatterbox inference.
 """
 
@@ -76,6 +76,37 @@ def test_worker_drops_non_numeric_or_unbounded_os_errors(serializer: Any, value:
     problem.errno = value  # type: ignore[attr-defined]
     problem.winerror = value  # type: ignore[attr-defined]
     assert serializer(problem) == {"error": "RuntimeError", "frames": []}
+
+
+def test_worker_reports_accelerator_memory_without_private_input(serializer: Any) -> None:
+    exhausted = type("OutOfMemoryError", (RuntimeError,), {"__module__": "torch"})(PRIVATE)
+    assert serializer(exhausted, cuda=True) == {"error": "RuntimeError", "frames": [], "acceleratorMemory": True}
+
+
+@pytest.mark.parametrize(
+    ("cuda", "module", "name", "code", "expected"),
+    [
+        (True, "torch", "AcceleratorError", 209, True),
+        (True, "torch", "AcceleratorError", 35, True),
+        (True, "torch", "AcceleratorError", 222, True),
+        (False, "torch", "AcceleratorError", 209, False),
+        (True, "other", "AcceleratorError", 209, False),
+        (True, "torch", "RuntimeError", 209, False),
+        (True, "torch", "AcceleratorError", 2, False),
+        (True, "torch", "AcceleratorError", "209", False),
+        (True, "torch", "AcceleratorError", None, False),
+    ],
+)
+def test_worker_marks_only_known_typed_cuda_compatibility_failures(
+    serializer: Any, cuda: bool, module: str, name: str, code: object, expected: bool
+) -> None:
+    problem = type(name, (RuntimeError,), {"__module__": module, "error_code": code})(
+        f"CUDA error: no kernel image is available for {PRIVATE}"
+    )
+    details = serializer(problem, cuda=cuda)
+    assert details.pop("acceleratorUnavailable", False) is expected
+    assert details == {"error": "RuntimeError", "frames": []}
+    assert PRIVATE not in json.dumps(details)
 
 
 def _deep_failure(depth: int, problem: Exception) -> None:
@@ -152,12 +183,21 @@ def test_server_accepts_only_bounded_diagnostics_and_never_keeps_extra_worker_fi
     }
 
 
-def test_real_worker_load_failure_emits_safe_diagnostics_without_a_raw_traceback(tmp_path: Path) -> None:
+@pytest.mark.parametrize("device", ["cpu", "cuda"])
+def test_real_worker_load_failure_emits_safe_diagnostics_without_a_raw_traceback(tmp_path: Path, device: str) -> None:
     script = """
 import runpy, sys, types
 sys.path.insert(0, sys.argv[1])
-sys.modules['torch'] = types.ModuleType('torch')
-def deny(*args):
+torch = types.ModuleType('torch')
+torch.version = types.SimpleNamespace(cuda='13.0')
+torch.cuda = types.SimpleNamespace(is_available=lambda: True)
+torch.AcceleratorError = type('AcceleratorError', (RuntimeError,), {'__module__': 'torch'})
+sys.modules['torch'] = torch
+def deny(path, device):
+    if device == 'cuda':
+        problem = __import__('torch').AcceleratorError('PRIVATE_PASSAGE_402')
+        problem.error_code = 209
+        raise problem
     problem = PermissionError(13, 'PRIVATE_PASSAGE_402', r'C:\\private-person\\PRIVATE ORIGINAL RECORDING.wav')
     problem.winerror = 5
     raise problem
@@ -167,9 +207,10 @@ stub.ChatterboxTurboTTS = types.SimpleNamespace(from_local=deny)
 sys.modules[stub.__name__] = stub
 runpy.run_module('ltts_chatterbox_worker', run_name='__main__', alter_sys=True)
 """
+    requests = [json.dumps({"id": 1, "op": "load", "device": device, "modelDir": str(tmp_path)}), '{"op":"shutdown"}']
     done = subprocess.run(  # noqa: S603 — fixed isolated Python and controlled worker/stub source
         [sys.executable, "-I", "-c", script, str(WORKER_SOURCE)],
-        input=json.dumps({"id": 1, "op": "load", "device": "cpu", "modelDir": str(tmp_path)}) + '\n{"op":"shutdown"}\n',
+        input="\n".join(requests) + "\n",
         cwd=tmp_path,
         capture_output=True,
         text=True,
@@ -177,8 +218,13 @@ runpy.run_module('ltts_chatterbox_worker', run_name='__main__', alter_sys=True)
         timeout=30,
     )
     reply = json.loads(done.stdout)
-    assert reply["id"] == 1 and reply["ok"] is False and reply["error"] == "PermissionError"
-    assert reply["errno"] == 13 and reply["winerror"] == 5
+    assert reply["id"] == 1 and reply["ok"] is False
+    if device == "cuda":
+        assert reply["error"] == "RuntimeError" and reply["acceleratorUnavailable"] is True
+        assert "error_code" not in reply
+    else:
+        assert reply["error"] == "PermissionError" and reply["errno"] == 13 and reply["winerror"] == 5
+        assert "acceleratorUnavailable" not in reply
     assert {frame["module"] for frame in reply["frames"]} >= {
         "ltts_chatterbox_worker.__main__",
         "chatterbox.tts_turbo",

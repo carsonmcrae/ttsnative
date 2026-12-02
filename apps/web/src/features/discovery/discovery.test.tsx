@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { json, mockApi, renderWithApp } from '@/test/render';
 import { GlobalSearch, SearchTrigger, useGlobalSearch } from './GlobalSearch';
-import { searchDestination, type SearchKind } from './searchRoutes';
+import { featureMatches, searchDestination, type SearchKind } from './searchRoutes';
 
 const inputName = 'Search books, voices, settings and help';
 
@@ -62,7 +62,8 @@ it('focuses search with either platform shortcut and selects a grouped result by
   expect(await screen.findByRole('group', { name: 'Books and documents' })).toBeVisible();
   const voiceGroup = screen.getByRole('group', { name: 'Voices' });
   const voice = within(voiceGroup).getByRole('option', { name: /Bella.*English/ });
-  expect(screen.getByText(/Some matches took too long/)).toBeVisible();
+  expect(screen.getByRole('status')).toHaveTextContent(/Some matches took too long/);
+  expect(screen.getByRole('status')).toHaveClass('order-last');
   expect(calls.find(({ path }) => path === '/api/discovery/search')?.query.get('q')).toBe('Bella');
   await user.keyboard('{ArrowDown}');
   expect(voice).toHaveAttribute('aria-selected', 'true');
@@ -130,6 +131,7 @@ it.each<[SearchKind, string | null, number | null, string]>([
   ['character', 'doc', 6, '/read/doc?character=Bella+Vale'],
   ['cast', null, null, '/library?cast=item'],
   ['bookmark', 'doc', null, '/read/doc?sentence=0'],
+  ['media', null, null, '/settings?media=item#music-effects'],
   ['tag', 'doc', null, '/library?tag=Bella+Vale'],
   ['tag', null, null, '/settings?tag=Bella+Vale#dialogue'],
   ['pronunciation', null, null, '/settings?rule=item#pronunciation'],
@@ -144,4 +146,39 @@ it.each<[SearchKind, string | null, number | null, string]>([
       subtitle: null,
     }).to,
   ).toBe(to);
+});
+
+it.each([
+  ['import wav', '/settings#music-effects'],
+  ['backup checkpoint', '/settings#backup-recovery'],
+])('finds the dedicated Settings destination for %s', (phrase, to) => {
+  expect(featureMatches(phrase)).toEqual(
+    expect.arrayContaining([expect.objectContaining({ group: 'Settings', to })]),
+  );
+});
+
+it.each(['simple tts', 'quick reading', 'text to speech'])('finds Simple TTS for %s', (phrase) => {
+  expect(featureMatches(phrase)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ group: 'Actions', title: 'Simple TTS', to: '/simple-tts' }),
+    ]),
+  );
+});
+
+it('keeps the result count clear when the selected search has successful results', async () => {
+  mockApi({
+    'GET /api/discovery/search': {
+      hits: [{ kind: 'document', id: 'a', title: 'Radial Path', documentId: null }],
+      partial: false,
+    },
+  });
+  renderWithApp(<Shell />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Search TTSNative' }));
+  const input = screen.getByRole('combobox', { name: inputName });
+  await user.type(input, 'Radial Path');
+  expect(await screen.findByRole('option', { name: 'Radial Path' })).toBeVisible();
+  expect(screen.queryByText(/No matches|Some matches took too long/)).toBeNull();
+  expect(screen.getByRole('status')).toHaveClass('sr-only');
+  expect(input).toHaveFocus();
 });

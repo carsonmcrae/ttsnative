@@ -6,7 +6,23 @@
  * Does NOT belong: Building the server search index or editing any search result.
  */
 import { useQuery } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
+import {
+  ArrowRight,
+  AudioLines,
+  BookOpen,
+  Bookmark,
+  CircleHelp,
+  LibraryBig,
+  MessageSquare,
+  Mic,
+  Music2,
+  Search,
+  SlidersHorizontal,
+  Tag,
+  TextSearch,
+  Users,
+  Zap,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api } from '@/api/client';
@@ -17,11 +33,29 @@ import { Input } from '@/components/ui/Field';
 import { Listbox, ListboxOption } from '@/components/ui/Listbox';
 import { helpArticlePath, searchHelpArticles } from '@/features/help/articles';
 import { cn } from '@/lib/cn';
+import { useDebounced } from '@/lib/useDebounced';
 import { featureMatches, searchDestination } from './searchRoutes';
 import type { SearchHit, SearchResult } from './searchRoutes';
 
 const RESULTS = 'global-search-results';
 const optionId = (index: number) => 'global-search-result-' + index;
+const GROUP_ICONS = {
+  'Books and documents': BookOpen,
+  'Inside documents': TextSearch,
+  'Included books': LibraryBig,
+  Voices: AudioLines,
+  Characters: Users,
+  'Saved casts': Users,
+  'Bookmarks and notes': Bookmark,
+  'Document comments': MessageSquare,
+  'Imported audio': Music2,
+  'Library tags': Tag,
+  Pronunciations: Mic,
+  'Dialogue tags': MessageSquare,
+  Settings: SlidersHorizontal,
+  Actions: Zap,
+  Help: CircleHelp,
+} satisfies Record<SearchResult['group'], typeof Search>;
 
 export function SearchTrigger({
   compact = false,
@@ -61,21 +95,18 @@ export function useGlobalSearch() {
 }
 
 function useSearchHits(query: string) {
-  const [debounced, setDebounced] = useState('');
-  useEffect(() => {
-    const timer = globalThis.setTimeout(() => setDebounced(query), 150);
-    return () => globalThis.clearTimeout(timer);
-  }, [query]);
+  const debounced = useDebounced(query, 150);
+  const wanted = debounced === query ? debounced : '';
   const response = useQuery({
-    queryKey: ['global-search', debounced],
+    queryKey: ['global-search', wanted],
     queryFn: ({ signal }) =>
       api<{ hits: SearchHit[]; partial?: boolean }>(
-        '/api/discovery/search?' + new URLSearchParams({ q: debounced }),
+        '/api/discovery/search?' + new URLSearchParams({ q: wanted }),
         {
           signal,
         },
       ),
-    enabled: debounced.length >= 2,
+    enabled: wanted.length >= 2,
     staleTime: 0,
     gcTime: 0,
     retry: false,
@@ -84,7 +115,7 @@ function useSearchHits(query: string) {
 }
 
 function grouped(results: readonly SearchResult[]) {
-  const groups = new Map<string, { item: SearchResult; index: number }[]>();
+  const groups = new Map<SearchResult['group'], { item: SearchResult; index: number }[]>();
   for (const item of results) {
     if (!groups.has(item.group)) groups.set(item.group, []);
     groups.get(item.group)?.push({ item, index: 0 });
@@ -96,21 +127,77 @@ function grouped(results: readonly SearchResult[]) {
   }));
 }
 
+function SearchResultGroups({
+  groups,
+  active,
+  choose,
+}: Readonly<{
+  groups: ReturnType<typeof grouped>;
+  active: number;
+  choose: (item: SearchResult) => void;
+}>) {
+  return (
+    <Listbox
+      id={RESULTS}
+      label="Search results"
+      className="mt-3 min-h-0 flex-1 scrollbar-thin overflow-y-auto pr-1"
+    >
+      {groups.map(({ name, entries }) => {
+        const Icon = GROUP_ICONS[name];
+        return (
+          <fieldset key={name} className="mb-3 min-w-0 last:mb-0">
+            <legend className="mb-1 flex items-center gap-2 px-1 text-xs font-semibold text-muted">
+              <Icon size={14} aria-hidden="true" />
+              {name}
+            </legend>
+            <div className="divide-y divide-line overflow-hidden rounded-[var(--radius-md)] border border-line bg-surface-2">
+              {entries.map(({ item, index }) => (
+                <ListboxOption
+                  key={item.id}
+                  id={optionId(index)}
+                  tabIndex={-1}
+                  selected={index === active}
+                  className={cn(
+                    'grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-l-2 px-3 py-2 text-left text-sm',
+                    index === active
+                      ? 'border-l-accent bg-accent-soft'
+                      : 'border-l-transparent hover:bg-surface-3',
+                  )}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => choose(item)}
+                >
+                  <span className="min-w-0 break-words">
+                    <span className="block font-medium">{item.title}</span>
+                    {item.subtitle ? (
+                      <span className="mt-0.5 block text-xs text-muted">{item.subtitle}</span>
+                    ) : null}
+                  </span>
+                  <ArrowRight size={15} aria-hidden="true" className="text-subtle" />
+                </ListboxOption>
+              ))}
+            </div>
+          </fieldset>
+        );
+      })}
+    </Listbox>
+  );
+}
+
 export function GlobalSearch({ onClose }: Readonly<{ onClose: () => void }>) {
   const [text, setText] = useState('');
-  const [selected, setSelected] = useState(0);
+  const [selectedId, setSelectedId] = useState<string>();
   const navigate = useNavigate();
   const input = useRef<HTMLInputElement>(null);
   const query = text.trim();
   const { response, current } = useSearchHits(query);
   const local = query.length >= 2;
-  const results = local
+  const results: SearchResult[] = local
     ? [
         ...(current ? (response.data?.hits ?? []).map(searchDestination) : []),
         ...featureMatches(query).slice(0, 6),
         ...searchHelpArticles(query)
           .slice(0, 6)
-          .map((article) => ({
+          .map((article): SearchResult => ({
             id: 'help-' + article.id,
             title: article.title,
             group: 'Help',
@@ -120,8 +207,19 @@ export function GlobalSearch({ onClose }: Readonly<{ onClose: () => void }>) {
     : [];
   const groups = grouped(results);
   const flat = groups.flatMap(({ entries }) => entries.map(({ item }) => item));
-  const active = Math.min(selected, Math.max(0, flat.length - 1));
+  const active = Math.max(
+    0,
+    flat.findIndex(({ id }) => id === selectedId),
+  );
   const loading = local && (!current || response.isFetching);
+  let status = '';
+  if (!local) status = 'Enter at least two characters to search.';
+  else if (loading) status = 'Searching the local library…';
+  else if (response.isError)
+    status = 'The local library is unavailable. Help and settings still work.';
+  else if (response.data?.partial)
+    status = 'Some matches took too long. Try a more specific phrase.';
+  else if (!flat.length) status = 'No matches. Try a shorter name or a related word.';
   const choose = (item: SearchResult) => {
     onClose();
     void navigate(item.to);
@@ -133,90 +231,58 @@ export function GlobalSearch({ onClose }: Readonly<{ onClose: () => void }>) {
       onOpenChange={closeOnly(onClose)}
       title="Search TTSNative"
       size="lg"
+      fixedBody
       onOpenAutoFocus={(event) => {
         event.preventDefault();
         input.current?.focus();
       }}
     >
-      <Input
-        ref={input}
-        role="combobox"
-        aria-label="Search books, voices, settings and help"
-        aria-autocomplete="list"
-        aria-controls={RESULTS}
-        aria-expanded={flat.length > 0}
-        aria-activedescendant={flat.length > 0 ? optionId(active) : undefined}
-        placeholder="Find a book, voice, feature, or help topic"
-        value={text}
-        maxLength={120}
-        onChange={(event) => {
-          setText(event.target.value);
-          setSelected(0);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && flat[active]) {
-            event.preventDefault();
-            choose(flat[active]);
-          } else if (flat.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
-            event.preventDefault();
-            const next =
-              (active + (event.key === 'ArrowDown' ? 1 : -1) + flat.length) % flat.length;
-            setSelected(next);
-            document.getElementById(optionId(next))?.scrollIntoView?.({ block: 'nearest' });
-          }
-        }}
-      />
-      {local ? null : (
-        <StatusRegion className="mt-3 text-sm text-muted">
-          Enter at least two characters to search.
-        </StatusRegion>
-      )}
-      {loading ? (
-        <StatusRegion className="mt-3 text-sm text-muted">
-          Searching the local library…
-        </StatusRegion>
-      ) : null}
-      {current && response.isError && local ? (
-        <StatusRegion className="mt-3 text-sm text-muted">
-          The local library is unavailable. Help and settings still work.
-        </StatusRegion>
-      ) : null}
-      {local && !loading && !response.isError && !flat.length ? (
-        <StatusRegion className="mt-3 text-sm text-muted">
-          No matches. Try a shorter name or a related word.
-        </StatusRegion>
-      ) : null}
-      {current && response.data?.partial ? (
-        <StatusRegion className="mt-3 text-sm text-muted">
-          Some matches took too long. Try a more specific phrase.
-        </StatusRegion>
-      ) : null}
-      <Listbox id={RESULTS} label="Search results" className="mt-3 max-h-[55dvh] overflow-y-auto">
-        {groups.map(({ name, entries }) => (
-          <fieldset key={name} className="mb-3 min-w-0">
-            <legend className="px-2 py-1 text-xs font-semibold text-muted">{name}</legend>
-            {entries.map(({ item, index }) => (
-              <ListboxOption
-                key={item.id}
-                id={optionId(index)}
-                tabIndex={-1}
-                selected={index === active}
-                className={cn(
-                  'block w-full rounded-md px-3 py-2 text-left text-sm break-words',
-                  index === active ? 'bg-accent-soft' : 'hover:bg-surface-2',
-                )}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => choose(item)}
-              >
-                <span className="block font-medium">{item.title}</span>
-                {item.subtitle ? (
-                  <span className="block text-xs text-muted">{item.subtitle}</span>
-                ) : null}
-              </ListboxOption>
-            ))}
-          </fieldset>
-        ))}
-      </Listbox>
+      <div className="relative shrink-0">
+        <Search
+          size={16}
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
+        />
+        <Input
+          ref={input}
+          role="combobox"
+          aria-label="Search books, voices, settings and help"
+          aria-autocomplete="list"
+          aria-controls={RESULTS}
+          aria-expanded={flat.length > 0}
+          aria-activedescendant={flat.length > 0 ? optionId(active) : undefined}
+          placeholder="Find a book, voice, feature, or help topic"
+          className="w-full pl-9"
+          value={text}
+          maxLength={120}
+          onChange={(event) => {
+            setText(event.target.value);
+            setSelectedId(undefined);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && flat[active]) {
+              event.preventDefault();
+              choose(flat[active]);
+            } else if (flat.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+              event.preventDefault();
+              const next =
+                (active + (event.key === 'ArrowDown' ? 1 : -1) + flat.length) % flat.length;
+              setSelectedId(flat[next]?.id);
+              document.getElementById(optionId(next))?.scrollIntoView?.({ block: 'nearest' });
+            }
+          }}
+        />
+      </div>
+      <StatusRegion
+        className={cn(
+          'shrink-0 text-sm text-muted',
+          status ? 'mt-3' : 'sr-only',
+          flat.length > 0 && 'order-last',
+        )}
+      >
+        {status}
+      </StatusRegion>
+      <SearchResultGroups groups={groups} active={active} choose={choose} />
     </Dialog>
   );
 }

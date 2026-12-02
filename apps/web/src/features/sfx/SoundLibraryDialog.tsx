@@ -16,6 +16,7 @@ import { Button, IconButton } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Badge, Banner, Skeleton } from '@/components/ui/Feedback';
 import { Input } from '@/components/ui/Field';
+import { SearchFilters } from '@/components/ui/SearchFilters';
 import { cn } from '@/lib/cn';
 import { formatClock } from '@/lib/format';
 import { useSoundLibrary } from './queries';
@@ -131,37 +132,46 @@ export function SoundLibraryDialog({
       {error ? <Banner tone="error">{describeError(error)}</Banner> : null}
       {library.data ? (
         <>
-          <Input
-            type="search"
-            aria-label="Search sounds"
-            placeholder="Search sounds (rain, door, bell…)"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className="mb-3"
-          />
-          <fieldset className="mb-3 flex flex-wrap gap-2">
-            <legend className="sr-only">Category</legend>
-            {[{ id: 'all', label: 'All' }, ...categories].map((entry) => (
-              <label
-                key={entry.id}
-                className={cn(
-                  CHIP,
-                  entry.id === category
-                    ? 'border-accent bg-accent-soft font-medium text-accent-text'
-                    : 'border-line text-muted hover:bg-surface-2 hover:text-text',
-                )}
-              >
-                <input
-                  type="radio"
-                  name={chips}
-                  className="sr-only"
-                  checked={entry.id === category}
-                  onChange={() => setCategory(entry.id)}
+          <div className="mb-3">
+            <SearchFilters
+              label="Filters"
+              activeCount={Number(category !== 'all')}
+              search={
+                <Input
+                  type="search"
+                  aria-label="Search sounds"
+                  placeholder="Search sounds (rain, door, bell…)"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  className="max-sm:h-11"
                 />
-                {entry.label}
-              </label>
-            ))}
-          </fieldset>
+              }
+            >
+              <fieldset className="flex flex-wrap gap-2">
+                <legend className="sr-only">Category</legend>
+                {[{ id: 'all', label: 'All' }, ...categories].map((entry) => (
+                  <label
+                    key={entry.id}
+                    className={cn(
+                      CHIP,
+                      entry.id === category
+                        ? 'border-accent bg-accent-soft font-medium text-accent-text'
+                        : 'border-line text-muted hover:bg-surface-3 hover:text-text',
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name={chips}
+                      className="sr-only"
+                      checked={entry.id === category}
+                      onChange={() => setCategory(entry.id)}
+                    />
+                    {entry.label}
+                  </label>
+                ))}
+              </fieldset>
+            </SearchFilters>
+          </div>
           {shown.length === 0 ? (
             <p className="px-1 py-4 text-sm text-muted">No sounds match that search.</p>
           ) : (

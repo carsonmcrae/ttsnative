@@ -189,7 +189,10 @@ async function build(ffmpeg, track) {
   await loop(ffmpeg, source, recipe, looped);
   const length = await frames(looped);
   await extend(ffmpeg, looped, length, extended);
-  const folder = path.join(OUTPUT, track.id);
+  if (!/^[a-z][a-z0-9-]+$/.test(track.id)) throw new Error(`Invalid music track ID: ${track.id}`);
+  const folder = path.resolve(OUTPUT, track.id);
+  if (path.dirname(folder) !== path.resolve(OUTPUT))
+    throw new Error('Music output escaped its directory');
   rmSync(folder, { recursive: true, force: true });
   rmSync(path.join(OUTPUT, `${track.id}.webm`), { force: true }); // the single file of before
   mkdirSync(folder, { recursive: true });

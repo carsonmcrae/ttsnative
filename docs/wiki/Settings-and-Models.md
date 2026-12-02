@@ -70,10 +70,15 @@ Each speech engine has a panel with its status (**Installed**, **Installing**, *
 **Optional** or **Needs attention**), hardware advice, the disk space it uses or needs, and its
 licence. Model files are downloaded from pinned sources and verified with SHA-256 before use.
 
-| Engine           | Role                                                                                    | Licence                                   |
-| ---------------- | --------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Kokoro           | The default engine: the 54 built-in voices. CPU only; about 1 GB of RAM while speaking. | Apache-2.0 model weights; ONNX export MIT |
-| Chatterbox Turbo | Optional voice cloning for [Voice Studio](Voice-Studio). Several GB to download.        | MIT (code and weights)                    |
+| Engine           | Role                                                                                                                | Licence                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Kokoro           | The default engine: the 54 built-in voices. Starts on CPU, with optional NVIDIA CUDA on compatible Windows x64 PCs. | Apache-2.0 model weights; ONNX export MIT |
+| Chatterbox Turbo | Optional voice cloning for [Voice Studio](Voice-Studio). Several GB to download.                                    | MIT (code and weights)                    |
+
+**Performance & hardware acceleration** shows your hardware and where each engine last generated
+speech. Choose a processing preference for Kokoro and Chatterbox separately. See the
+[engine performance guide](https://github.com/carsonmcrae/ttsnative/blob/main/docs/guides/engine-performance.md)
+for available devices and CPU fallback.
 
 - **Install.** The install button names the engine and its download size, for example
   **Install Kokoro**. For Chatterbox Turbo, first choose how to run it (see
@@ -153,6 +158,12 @@ warning (see [Other Devices](Other-Devices)).
 **About & diagnostics** lists the app and server versions, the Python runtime, your system (platform,
 CPU count and RAM), the GPU (or "None detected (CPU mode)"), who made the app and its licence, with a
 link to the source code and how to credit the project.
+
+On the computer running TTSNative, **View activity log** shows recent model downloads, voice jobs
+and exports, with their current status, time and any error code. Voice Designer setup has the same
+button. The activity view omits document titles and voice descriptions. In the Windows app,
+**Open log folder** includes the server log. When running from source, look for `[api]` in the
+terminal and `[TTSNative]` engine setup messages in the browser's developer console.
 
 **Version** shows whether this is a stable release or a development build. In the
 [Windows app](Windows-App) you can **Check for updates**, turn automatic checks on or off, and open

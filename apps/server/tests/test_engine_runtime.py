@@ -87,10 +87,21 @@ class Ctx:
     def check(self) -> None: ...
 
 
+class FakeOrtOptions:
+    def __init__(self) -> None:
+        self.config: dict[str, str] = {}
+
+    def add_session_config_entry(self, key: str, value: str) -> None:
+        self.config[key] = value
+
+
 @pytest.fixture
 def kokoro(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> KokoroEngine:
     runtime = types.ModuleType("onnxruntime")
-    runtime.InferenceSession = lambda path, providers: SimpleNamespace(path=path, providers=providers)  # type: ignore[attr-defined]
+    runtime.SessionOptions = FakeOrtOptions  # type: ignore[attr-defined]
+    runtime.InferenceSession = lambda path, sess_options, providers: SimpleNamespace(  # type: ignore[attr-defined]
+        path=path, options=sess_options, providers=providers
+    )
     runtime.telemetry_off = []  # type: ignore[attr-defined]
     runtime.disable_telemetry_events = lambda: runtime.telemetry_off.append(True)  # type: ignore[attr-defined]
     monkeypatch.delenv("ORT_DISABLE_TELEMETRY", raising=False)
@@ -114,6 +125,7 @@ def test_kokoro_loads_once_on_the_cpu_and_speaks(kokoro: KokoroEngine) -> None:
     kokoro.synthesize("Slow.", VoiceSpec("bf_emma", language_code="en-gb"), 0.1)
     session, voices_path = FakeKokoro.loads[0]
     assert len(FakeKokoro.loads) == 1 and session.providers == ["CPUExecutionProvider"]
+    assert session.options.config == {"session.intra_op.allow_spinning": "0"}
     assert session.path.endswith("kokoro-v1.0.onnx") and voices_path.endswith("voices-v1.0.bin")
     assert kokoro._model.created == [("Hello.", "af_heart", 2.0, "en-us"), ("Slow.", "bf_emma", 0.5, "en-gb")]
     assert [v.id for v in kokoro.voices()] == ["kokoro:af_heart", "kokoro:bf_emma"]  # the model's own voice list
@@ -340,21 +352,54 @@ def fresh_gpu_cache() -> Iterator[None]:
 
 
 def fake_smi(monkeypatch: pytest.MonkeyPatch, run: Any) -> None:
+    monkeypatch.setattr(hardware, "_linux_adapters", lambda: [])
     monkeypatch.setattr(hardware.shutil, "which", lambda name: f"/usr/bin/{name}")
-    monkeypatch.setattr(hardware, "subprocess", SimpleNamespace(run=run, SubprocessError=subprocess.SubprocessError))
+    monkeypatch.setattr(
+        hardware,
+        "subprocess",
+        SimpleNamespace(
+            run=run,
+            SubprocessError=subprocess.SubprocessError,
+            CalledProcessError=subprocess.CalledProcessError,
+        ),
+    )
     monkeypatch.setattr(hardware, "sys", SimpleNamespace(platform="linux"))
 
 
 def test_nvidia_gpus_are_listed_from_nvidia_smi(fresh_gpu_cache: None, monkeypatch: pytest.MonkeyPatch) -> None:
     def run(argv: list[str], **kwargs: Any) -> SimpleNamespace:
         assert argv[0] == "/usr/bin/nvidia-smi" and kwargs["timeout"] == 5 and kwargs["check"]
-        return SimpleNamespace(stdout="NVIDIA GeForce RTX 4090, 24564\nOdd Board, [N/A]\n")
+        assert "--query-gpu=name,memory.total,memory.free,driver_version,compute_cap" in argv
+        return SimpleNamespace(
+            stdout="NVIDIA GeForce RTX 4090, 24564, 22000, 621.40, 8.9\nOdd Board, [N/A], [N/A], ٦٢١.٤٠, ٨.٩\n"
+        )
 
     fake_smi(monkeypatch, run)
-    assert detect_gpus() == (
-        GpuInfo(vendor="NVIDIA", name="NVIDIA GeForce RTX 4090", memory_mb=24564),
-        GpuInfo(vendor="NVIDIA", name="Odd Board", memory_mb=None),
-    )
+    known, unknown = detect_gpus()
+    assert known.cuda_compute_capability == (8, 9) and known.nvidia_driver_major == 621
+    assert unknown.cuda_compute_capability is None and unknown.nvidia_driver_major is None
+    assert known.model_dump() == {
+        "vendor": "NVIDIA",
+        "name": "NVIDIA GeForce RTX 4090",
+        "memoryMb": 24564,
+        "availableMemoryMb": 22000,
+    }
+    assert unknown == GpuInfo(vendor="NVIDIA", name="Odd Board", memory_mb=None)
+
+
+def test_an_older_nvidia_smi_preserves_driver_and_memory_when_compute_cap_is_unavailable(
+    fresh_gpu_cache: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def run(argv: list[str], **_kwargs: Any) -> SimpleNamespace:
+        if argv[1].endswith(",compute_cap"):
+            raise subprocess.CalledProcessError(2, argv)
+        return SimpleNamespace(stdout="GPU, 4096, 2000, 575.51.03\n")
+
+    fake_smi(monkeypatch, run)
+    (gpu,) = detect_gpus()
+    assert gpu.memory_mb == 4096
+    assert gpu.cuda_compute_capability is None
+    assert gpu.nvidia_driver_major == 575
 
 
 def test_a_failing_nvidia_smi_means_no_gpu(fresh_gpu_cache: None, monkeypatch: pytest.MonkeyPatch) -> None:

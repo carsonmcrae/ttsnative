@@ -36,34 +36,39 @@ export function useVoicePreview() {
   const stop = useCallback(() => {
     pending.current?.abort();
     element.pause();
-    setState((s) => ({ ...s, status: 'idle', voiceId: null }));
+    setState((s) =>
+      s.status === 'idle' && !s.error ? s : { status: 'idle', voiceId: null, error: null },
+    );
   }, [element]);
 
   /** Plays `text` (or the server's standard sample when it is blank) in the given voice. */
   const play = useCallback(
     async (voiceId: string, text: string, pace = 1) => {
       pending.current?.abort();
+      const controller = new AbortController();
+      pending.current = controller;
       element.pause();
-      const key = `${voiceId}|${pace}|${text}`;
+      const sample = text.trim();
+      const key = JSON.stringify([voiceId, pace, sample]);
       setState({ voiceId, status: 'loading', error: null });
       try {
         let url = cache.current.get(key);
         if (!url) {
-          const controller = new AbortController();
-          pending.current = controller;
           const result = await prepareAudio(`/api/voices/${voiceId}/preview`, {
             method: 'POST',
-            json: { text: text.trim() ? text : null, pace },
+            json: { text: sample || null, pace },
             signal: controller.signal,
           });
+          if (controller.signal.aborted) return;
           url = result.url;
           cache.current.set(key, url);
         }
         element.setAttribute('src', url);
         await element.play();
-        setState({ voiceId, status: 'playing', error: null });
+        if (!controller.signal.aborted) setState({ voiceId, status: 'playing', error: null });
       } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') return;
+        if (controller.signal.aborted) return;
+        cache.current.delete(key);
         setState({
           voiceId: null,
           status: 'idle',

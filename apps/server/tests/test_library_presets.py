@@ -35,7 +35,16 @@ from ltts.errors import NotFoundError
 from ltts.library import catalog as catalog_module
 from ltts.library import preset_service as service_module
 from ltts.library import presets as presets_module
-from ltts.library.presets import KNOWN_TRACKS, Anchor, Preset, load_presets, make_anchor, resolve, sentence_hash
+from ltts.library.presets import (
+    KNOWN_TRACKS,
+    Anchor,
+    AnchorIndex,
+    Preset,
+    load_presets,
+    make_anchor,
+    resolve,
+    sentence_hash,
+)
 
 LIMITS = ExtractionLimits(10_000_000, 10_000, 10_000, 200 * 1024 * 1024, 500)
 ALICE = "alices-adventures-in-wonderland"
@@ -66,8 +75,9 @@ def test_a_shipped_preset_points_at_real_sentences_and_real_speakers(work_id: st
     by_index = {s.index: s for s in segments}
     anchors = [speaker.anchor for speaker in preset.speakers] + [effect.anchor for effect in preset.effects]
     anchors += [effect.end_anchor for effect in preset.effects if effect.end_anchor]
+    anchored = AnchorIndex(rows, quotes=False)
     for anchor in anchors:
-        index = resolve(anchor, rows)
+        index = anchored.resolve(anchor)
         assert index is not None, anchor
         assert chapters[by_index[index].section_index] == anchor.chapter, anchor
         assert sentence_hash(by_index[index].text) == anchor.hash, anchor  # the hash matched, not only the quote
@@ -90,6 +100,7 @@ def test_anchors_resolve_by_hash_then_quote_then_not_at_all() -> None:
         chapter="c", hash="0" * 16, quote="Gamma", occurrence=2
     )  # the text changed; the quote is still there
     assert resolve(moved, rows) == 3
+    assert resolve(moved, rows, quotes=False) is None
     assert resolve(Anchor(chapter="c", hash="0" * 16, quote="Omega"), rows) is None
     assert make_anchor("c", "x" * 200).quote == "x" * 80
 
@@ -198,7 +209,14 @@ def test_the_report_applies_and_removes_voices_and_speakers(
     assert services.presets._record(doc) is not None
     assert services.presets._record(doc)[0]["music"] == {"track_id": "gymnopedie-1", "volume": 10}  # type: ignore[index]
     # When the voices are here, every character gets one, aliases included, and the curated lines their speaker.
-    monkeypatch.setattr(services.presets, "_available", lambda voice_id: True)
+    monkeypatch.setattr(
+        services.presets,
+        "_available",
+        lambda: {
+            "kokoro:af_heart",
+            *(voice_id for character in PRESETS[ALICE].characters for voice_id in character.voice.candidates),
+        },
+    )
     before = services.styling.get(doc).revision
     client.put(f"/api/documents/{doc}/characters", json={"name": "Dodo", "voiceId": "kokoro:alpha"})  # the reader's own
     body = {"components": ["speakers", "characters", "narrator"]}
@@ -357,17 +375,60 @@ def test_an_ambience_lasts_to_its_end_anchor_or_its_duration_and_volumes_follow_
         data = {"id": "e", "anchor": anchor(10), "event": "rain-light", "category": "weather", "intent": "x", **fields}
         return presets_module.EffectAnnotation.model_validate(data)
 
+    anchors = AnchorIndex(sentences, quotes=True)
     until = service_module._until
-    assert until(effect(event="thud", category="impacts"), 10, sentences, True, 99) is None  # a one-shot
-    assert until(effect(loop=True, end_anchor=anchor(14)), 10, sentences, True, 99) == 14
+    assert until(effect(event="thud", category="impacts"), 10, anchors, 99) is None  # a one-shot
+    assert until(effect(loop=True, end_anchor=anchor(14)), 10, anchors, 99) == 14
     # An end before the start, or one that isn't in this text: the duration counts; without one, no end (the store
     # refuses a loop without an end).
-    assert until(effect(loop=True, end_anchor=anchor(3), duration_s=20), 10, sentences, True, 99) == 15
-    assert until(effect(loop=True, end_anchor=ANCHOR), 10, sentences, True, 99) is None
-    assert until(effect(loop=True, duration_s=2), 10, sentences, True, 99) == 11
-    assert until(effect(loop=True, duration_s=240), 10, sentences, True, 99) == 70  # the store's longest span
-    assert until(effect(loop=True, duration_s=240), 10, sentences, True, 30) == 30  # or the document's end
+    assert until(effect(loop=True, end_anchor=anchor(3), duration_s=20), 10, anchors, 99) == 15
+    assert until(effect(loop=True, end_anchor=ANCHOR), 10, anchors, 99) is None
+    assert until(effect(loop=True, duration_s=2), 10, anchors, 99) == 11
+    assert until(effect(loop=True, duration_s=240), 10, anchors, 99) == 70  # the store's longest span
+    assert until(effect(loop=True, duration_s=240), 10, anchors, 30) == 30  # or the document's end
     volume = service_module._effect_volume
     assert volume(effect(event="wind-gust", category="weather", volume=70)) == 42  # wind-gust's own level is 0.6
     assert volume(effect(event="thud", category="impacts", sound_id="thud", volume=150)) == 105
     assert volume(effect(event="thud", category="impacts", sound_id="nope", volume=140)) == 140  # the store refuses it
+
+
+def test_failed_mode_change_rolls_back_and_keeps_manual_cast(
+    client: TestClient,
+    services: Services,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    doc_id = client.post(f"/api/library/works/{ALICE}/open").json()["id"]
+    endpoint = f"/api/documents/{doc_id}/preset"
+    client.put(f"/api/documents/{doc_id}/characters", json={"name": "Alice", "voiceId": "kokoro:alpha"})
+    ready = client.post(endpoint + "/apply", json={"components": ["characters", "speakers"]})
+    assert ready.status_code == 200
+    before = client.get(endpoint).json()
+    assert services.casting.voices(doc_id)["Alice"] == "kokoro:alpha"
+
+    from ltts.errors import ConflictError
+
+    def refuse(*_args: object, **_kwargs: object) -> None:
+        raise ConflictError("Simulated failure before writing effects.")
+
+    monkeypatch.setattr(services.sfx, "apply_preset", refuse)
+    failed = client.post(endpoint + "/apply", json={"components": ["characters", "effects"]})
+    assert failed.status_code == 409
+    assert client.get(endpoint).json() == before
+    assert services.casting.voices(doc_id)["Alice"] == "kokoro:alpha"
+    assert client.delete(endpoint).status_code == 204
+    assert services.casting.voices(doc_id)["Alice"] == "kokoro:alpha"
+
+
+def test_a_preset_leaves_preexisting_character_choices_owned_by_the_reader(
+    client: TestClient, services: Services, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    doc = client.post(f"/api/library/works/{ALICE}/open").json()["id"]
+    character = PRESETS[ALICE].characters[0]
+    candidate = character.voice.candidates[0]
+    monkeypatch.setattr(services.presets, "_available", lambda: {candidate})
+    root = f"/api/documents/{doc}"
+    name = character.names[0]
+    assert client.put(root + "/characters", json={"name": name, "voiceId": "kokoro:alpha"}).status_code == 200
+    assert client.post(root + "/preset/apply", json={"components": ["characters"]}).status_code == 200
+    assert client.delete(root + "/preset").status_code == 204
+    assert services.casting.voices(doc)[name] == "kokoro:alpha"

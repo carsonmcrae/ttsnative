@@ -15,13 +15,16 @@ import shutil
 from pathlib import Path
 
 import psutil
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 
 from ltts import __version__
 from ltts.common import ApiModel
 from ltts.container import Services, ServicesDep
-from ltts.hardware import GpuInfo, detect_gpus
+from ltts.hardware import GpuInfo, detect_cpu, gpu_snapshot
 from ltts.onnx import onnxruntime
+from ltts.storage_files import files_under
+from ltts.storage_router import local_peer, require_host
+from ltts.synthesis.cache import CleanupResult
 
 router = APIRouter(prefix="/api", tags=["system"])
 
@@ -48,6 +51,7 @@ class SystemInfo(ApiModel):
     python: str
     platform: str
     machine: str
+    cpu_model: str | None = None
     cpu_cores: int
     memory_total_bytes: int
     memory_available_bytes: int
@@ -60,14 +64,8 @@ class SystemInfo(ApiModel):
     limits: dict[str, int | float]
 
 
-class CacheCleared(ApiModel):
-    removed_entries: int
-
-
 def _folder_bytes(path: Path) -> int:
-    if not path.exists():
-        return 0
-    return sum(p.stat().st_size for p in path.rglob("*") if p.is_file())
+    return sum(info.st_size for _, info in files_under(path, set(), []))
 
 
 def app_version(services: Services) -> str:
@@ -93,15 +91,18 @@ def system_info(request: Request, services: ServicesDep) -> SystemInfo:
         python=platform.python_version(),
         platform=f"{platform.system()} {platform.release()}",
         machine=platform.machine(),
+        cpu_model=detect_cpu(),
         cpu_cores=psutil.cpu_count(logical=True) or 1,
         memory_total_bytes=memory.total,
         memory_available_bytes=memory.available,
-        gpus=list(detect_gpus()),
+        gpus=list(gpu_snapshot()),
         onnx_providers=list(onnxruntime().get_available_providers()),
         network_exposed=not settings.is_loopback_only,
         lan_mode=services.lan.enabled,
         storage=StorageInfo(
-            data_dir="hidden on other devices" if services.lan.serving(request.scope) else str(data),
+            data_dir="hidden on other devices"
+            if services.lan.serving(request.scope) or not local_peer(request, services)
+            else str(data),
             free_bytes=disk.free,
             total_bytes=disk.total,
             models_bytes=_folder_bytes(settings.resolved_models_dir),
@@ -121,6 +122,8 @@ def system_info(request: Request, services: ServicesDep) -> SystemInfo:
     )
 
 
-@router.post("/system/cache/clear")
-def clear_cache(services: ServicesDep) -> CacheCleared:
-    return CacheCleared(removed_entries=services.audio_cache.clear())
+@router.post("/system/cache/clear", dependencies=[Depends(require_host)])
+def clear_cache(services: ServicesDep) -> CleanupResult:
+    result = services.audio_cache.cleanup()
+    services.storage.invalidate()
+    return result

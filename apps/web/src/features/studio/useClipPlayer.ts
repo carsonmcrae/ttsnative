@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 
 export function useClipPlayer() {
   const [playing, setPlaying] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   const [audio] = useState(() => new Audio());
   useEffect(() => {
     const stop = () => setPlaying(null);
@@ -23,13 +24,20 @@ export function useClipPlayer() {
   }, [audio]);
   const toggle = (src: string) => {
     const wasPlaying = playing === src;
+    setFailed(null);
     audio.pause();
     if (wasPlaying) return;
     audio.setAttribute('src', src);
     void audio.play().then(
       () => setPlaying(src),
-      () => setPlaying(null),
+      () => {
+        // Starting a different clip can interrupt the previous play request.
+        if (audio.getAttribute('src') === src) {
+          setPlaying(null);
+          setFailed(src);
+        }
+      },
     );
   };
-  return { playing, toggle };
+  return { playing, failed, toggle };
 }

@@ -2,9 +2,9 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: The persistent audio player docked at the bottom of every screen.
- * Scope: Wires player state to the transport, position, voice, speed, bookmark, audio-mixer,
+ * Scope: Resize and close the dock, and wire playback to transport, voice, speed, bookmarks, mixer,
  *   sleep-timer and export controls; persists voice/speed choices as preferences; enables keyboard shortcuts;
- *   collapses to a compact two-row layout below 1024 px (phones, and tablets beside the sidebar) and
+ *   moves controls to a compact layout when the dock is narrow and
  *   announces errors to assistive technology.
  * Does NOT belong: Playback logic (controller.ts) or presentational pieces (PlayerParts.tsx).
  */
@@ -17,6 +17,8 @@ import { useBookmarkToggle } from '@/features/bookmarks/useBookmarkToggle';
 import { MixerMenu } from '@/features/mixer/MixerMenu';
 import { ExportDialog } from '@/features/reader/ExportDialog';
 import type { PlayerState } from './controller';
+import { ClosePlayer } from './ClosePlayer';
+import { DockResizeHandle, useDockSize } from './DockResize';
 import {
   ErrorStrip,
   nextSpeed,
@@ -29,6 +31,7 @@ import { usePlayer } from './PlayerProvider';
 import { SleepMenu } from './SleepMenu';
 import { useShortcuts } from './useShortcuts';
 import { VoicePicker } from './VoicePicker';
+import './playerDock.css';
 
 function usePlayerPreferences() {
   const { controller } = usePlayer();
@@ -65,6 +68,7 @@ function listenedFraction(state: PlayerState, position: number, count: number): 
 
 export function PlayerBar() {
   const { controller, state } = usePlayer();
+  const dock = useDockSize();
   const voices = useVoices();
   const { changeRate, changeVoice } = usePlayerPreferences();
   const [scrub, setScrub] = useState<number | null>(null);
@@ -98,6 +102,9 @@ export function PlayerBar() {
   const sleepMenu = (
     <SleepMenu sleep={state.sleep} onChange={(choice) => controller.setSleepTimer(choice)} />
   );
+  const shortcutsButton = (
+    <IconButton label="Keyboard shortcuts" icon={<Keyboard size={18} />} onClick={openHelp} />
+  );
   const voicePicker = (compact: boolean) => (
     <VoicePicker
       compact={compact}
@@ -110,78 +117,85 @@ export function PlayerBar() {
   return (
     <section
       aria-label="Audio player"
-      className="border-t border-line bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/85"
+      className="player-dock relative shrink-0 border-t border-line bg-surface/95 pt-(--dock-chrome) backdrop-blur [--dock-chrome:1.5rem] supports-[backdrop-filter]:bg-surface/85"
     >
-      {status === 'error' ? (
-        <ErrorStrip error={state.error} onRetry={() => void controller.play()} />
-      ) : null}
-      <div className="mx-auto flex max-w-6xl flex-col gap-1.5 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-5 lg:py-2.5">
-        <div className="flex items-center gap-2 lg:gap-4">
-          <Link
-            to={`/read/${document.id}`}
-            className="min-w-0 flex-1 rounded-[var(--radius-sm)] lg:max-w-64"
-            aria-label={`Open ${document.title}`}
-          >
-            <p className="truncate text-sm font-medium">{document.title}</p>
-            <p className="truncate text-xs text-muted">{section?.title ?? <>&nbsp;</>}</p>
-          </Link>
-          <Transport controller={controller} busy={busy} playing={status === 'playing' || busy} />
-          {/* The audio mixer sits where there is room: beside the transport in the compact layout (the
-              position row is full there), and at the end of the position row from 1024 px. */}
-          <div className="flex lg:hidden">
-            <MixerMenu />
-          </div>
-          <div className="hidden items-center gap-0.5 lg:flex lg:w-64 lg:justify-end">
-            {voicePicker(false)}
-            <SpeedMenu rate={rate} onChange={changeRate} />
-            {bookmarkButton('md')}
-            {sleepMenu}
-            <IconButton
-              label="Export audio"
-              icon={<Download size={18} />}
-              onClick={() => setExportOpen(true)}
-            />
-            <IconButton
-              label="Keyboard shortcuts"
-              icon={<Keyboard size={18} />}
-              className="hidden lg:inline-flex"
-              onClick={openHelp}
-            />
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted tabular-nums">
-          <PositionSlider
-            position={position}
-            count={count}
-            fraction={listenedFraction(state, position, count)}
-            totalSeconds={document.estimatedSeconds / rate}
-            onScrub={setScrub}
-            onCommit={(value) => {
-              setScrub(null);
-              void controller.seek(value);
-            }}
-          />
-          <div className="ml-auto flex items-center lg:hidden">
-            {voicePicker(true)}
-            {bookmarkButton('sm')}
-            {sleepMenu}
-            <button
-              type="button"
-              aria-label={`Playback speed ${rate}×. Change speed`}
-              onClick={() => changeRate(nextSpeed(rate))}
-              className="h-9 rounded-[var(--radius-md)] px-2 font-medium tabular-nums"
-            >
-              {rate}×
-            </button>
-            <IconButton
-              label="Export audio"
-              icon={<Download size={17} />}
-              size="sm"
-              onClick={() => setExportOpen(true)}
-            />
-          </div>
-          <div className="-ml-1 hidden lg:flex">
-            <MixerMenu />
+      <div className="dock-actions absolute inset-x-0 top-0 z-10 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start">
+        <DockResizeHandle {...dock} />
+        <ClosePlayer key={document.id} documentId={document.id} />
+      </div>
+      <div className="max-h-[calc(min(50dvh,20rem)-var(--dock-chrome)-1px)] [scrollbar-gutter:stable_both-edges] overflow-y-auto">
+        <div style={{ zoom: dock.size / 100 }}>
+          {status === 'error' ? (
+            <ErrorStrip error={state.error} onRetry={() => void controller.play()} />
+          ) : null}
+          <div className="@container mx-auto max-w-6xl px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-5">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 @min-[56rem]:gap-4">
+              <Link
+                to={`/read/${document.id}`}
+                className="min-w-0 rounded-[var(--radius-sm)] @min-[56rem]:max-w-64"
+                aria-label={`Open ${document.title}`}
+              >
+                <p className="truncate text-sm font-medium">{document.title}</p>
+                <p className="truncate text-xs text-muted">{section?.title ?? <>&nbsp;</>}</p>
+              </Link>
+              <Transport
+                controller={controller}
+                busy={busy}
+                playing={status === 'playing' || busy}
+              />
+              {/* Move the mixer into the position row when the dock has room for the full toolbar. */}
+              <div className="flex justify-self-end @min-[56rem]:hidden">
+                <MixerMenu />
+              </div>
+              <div className="hidden min-w-0 flex-wrap items-center justify-end gap-0.5 @min-[56rem]:flex">
+                {voicePicker(false)}
+                <SpeedMenu rate={rate} onChange={changeRate} />
+                {bookmarkButton('md')}
+                {sleepMenu}
+                <IconButton
+                  label="Export audio"
+                  icon={<Download size={18} />}
+                  onClick={() => setExportOpen(true)}
+                />
+                {shortcutsButton}
+              </div>
+            </div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted tabular-nums">
+              <PositionSlider
+                position={position}
+                count={count}
+                fraction={listenedFraction(state, position, count)}
+                totalSeconds={document.estimatedSeconds / rate}
+                onScrub={setScrub}
+                onCommit={(value) => {
+                  setScrub(null);
+                  void controller.seek(value);
+                }}
+              />
+              <div className="ml-auto flex items-center @min-[56rem]:hidden">
+                {voicePicker(true)}
+                {bookmarkButton('sm')}
+                {sleepMenu}
+                <button
+                  type="button"
+                  aria-label={`Playback speed ${rate}×. Change speed`}
+                  onClick={() => changeRate(nextSpeed(rate))}
+                  className="h-9 rounded-[var(--radius-md)] px-2 font-medium tabular-nums"
+                >
+                  {rate}×
+                </button>
+                <IconButton
+                  label="Export audio"
+                  icon={<Download size={17} />}
+                  size="sm"
+                  onClick={() => setExportOpen(true)}
+                />
+                <div className="hidden md:flex">{shortcutsButton}</div>
+              </div>
+              <div className="-ml-1 hidden @min-[56rem]:flex">
+                <MixerMenu />
+              </div>
+            </div>
           </div>
         </div>
       </div>

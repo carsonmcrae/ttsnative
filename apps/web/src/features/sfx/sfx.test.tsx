@@ -145,8 +145,17 @@ describe('Sounds panel', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Add a sound effect' });
     expect(within(dialog).getByText(/at the sentence being read/)).toBeInTheDocument();
     expect(within(dialog).getAllByRole('button', { name: 'Use' })).toHaveLength(3);
+    const toggle = within(dialog).getByRole('button', { name: 'Filters' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(within(dialog).queryByRole('radio', { name: 'All' })).not.toBeInTheDocument();
+    await user.click(toggle);
     await user.click(within(dialog).getByRole('radio', { name: 'Doors and buildings' }));
     expect(within(dialog).getAllByRole('button', { name: 'Use' })).toHaveLength(1);
+    await user.click(toggle);
+    expect(toggle).toHaveAccessibleName('Filters, 1 active');
+    expect(within(dialog).getAllByRole('button', { name: 'Use' })).toHaveLength(1);
+    await user.click(toggle);
+    expect(within(dialog).getByRole('radio', { name: 'Doors and buildings' })).toBeChecked();
     await user.click(within(dialog).getByRole('radio', { name: 'All' }));
     await user.type(within(dialog).getByRole('searchbox', { name: 'Search sounds' }), 'rain');
     expect(within(dialog).getByText('Light rain')).toBeInTheDocument();

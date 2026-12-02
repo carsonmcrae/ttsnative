@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Choose how to create a voice: quick (one short recording) or studio (a guided session).
- * Scope: Two options with what each takes and gives; the choice opens the matching wizard.
+ * Purpose: Choose a quick, studio, or text-designed voice.
+ * Scope: What each route takes and gives, and opening its wizard.
  * Does NOT belong: The wizards themselves.
  */
-import { Mic, Sparkles } from 'lucide-react';
+import { Mic, Sparkles, WandSparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Dialog } from '@/components/ui/Dialog';
 
-export type CreationRoute = 'quick' | 'studio';
+export type CreationRoute = 'quick' | 'studio' | 'designer';
 
 function Option({
   icon,
@@ -71,6 +71,14 @@ export function CreateVoiceChooser({
         >
           A guided session with a good microphone. Clean takes and your own speaking styles give the
           most faithful result; more passages on their own don’t.
+        </Option>
+        <Option
+          icon={<WandSparkles size={17} />}
+          title="Voice Designer"
+          meta="Optional local models · no microphone"
+          onChoose={() => onChoose('designer')}
+        >
+          Describe a synthetic narrator, listen to a few options, and save the voice you like.
         </Option>
       </div>
     </Dialog>

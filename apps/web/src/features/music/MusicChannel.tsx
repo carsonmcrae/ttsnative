@@ -50,13 +50,15 @@ export function MusicChannel({ onBrowse }: Readonly<{ onBrowse: () => void }>) {
         }
       />
       <p id={statusId} className="text-[13px] leading-snug text-muted">
-        {statusText(state, narrating, track.title)}
+        {statusText(state, narrating, state.assignedTitle ?? track.title)}
       </p>
       <div className="flex items-center gap-3 rounded-[var(--radius-md)] border border-line px-3 py-2">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{track.title}</p>
+          <p className="truncate text-sm font-medium">{state.assignedTitle ?? track.title}</p>
           <p className="text-xs text-muted">
-            {categoryLabel(track.category)} · {formatClock(track.durationSeconds)}
+            {state.assignedTitle
+              ? 'Assigned imported music'
+              : `${categoryLabel(track.category)} · ${formatClock(track.durationSeconds)}`}
           </p>
         </div>
         <Button size="sm" icon={<ListMusic size={15} />} onClick={onBrowse}>

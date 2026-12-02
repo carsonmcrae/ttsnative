@@ -8,7 +8,7 @@
  *   published from its release commit, reads the version's acceptance checklist and any SonarQube
  *   evidence under docs/readiness/X.Y.Z/ (and the previous gated version's checks after publishing),
  *   prints every requirement with its evidence and fails if a required one is unmet (SonarQube is
- *   optional: shown, never required). release.yml runs it before anything is built. Versions before 2.2.0
+ *   optional: shown, never required). release.yml runs it before promoting the certified packages. Versions before 2.2.0
  *   predate the gate.
  * Does NOT belong: The judgements themselves (lib/gate.mjs) or recording SonarQube's result
  *   (sonar-evidence.mjs).
@@ -33,6 +33,8 @@ import { color, ok } from '../lib/log.mjs';
 import { repoRoot } from '../lib/paths.mjs';
 import { readReleases } from '../lib/releases.mjs';
 import { compareVersions } from '../lib/semver.mjs';
+import { dataPreservationVerdict } from './data-preservation.mjs';
+import { directSourceDigest, latestStorePackage, storeCatalogUrl } from './published-windows.mjs';
 
 const version = (process.argv[2] ?? '').replace(/^v/, '');
 const commitIndex = process.argv.indexOf('--commit');
@@ -143,7 +145,74 @@ function previousGated() {
     : null;
 }
 
-function main() {
+/** Read evidence at the commit being gated so working-copy files cannot satisfy publication.
+ * @param {string} relative
+ * @returns {Buffer | null}
+ */
+function committedEvidence(relative) {
+  const result = spawnSync(
+    process.platform === 'win32' ? 'git.exe' : 'git',
+    ['show', commit + ':' + relative],
+    { cwd: repoRoot, maxBuffer: 4 * 1024 * 1024 },
+  );
+  return result.status === 0 ? result.stdout : null;
+}
+
+/** Compare committed observations to each channel immediately before publication.
+ * @param {string|null} previous @returns {Promise<import('./published-windows.mjs').PublishedPackages|null>}
+ */
+async function publishedWindows(previous) {
+  if (!previous) return null;
+  try {
+    const latest = gitHub('repos/carsonmcrae/ttsnative/releases/latest');
+    if (latest?.tag_name !== 'v' + previous) return null;
+    /** @type {Record<string,string>} */
+    const installers = {};
+    for (const version of new Set([previous, '2.1.0', '2.2.0'])) {
+      const release =
+        version === previous
+          ? latest
+          : gitHub('repos/carsonmcrae/ttsnative/releases/tags/v' + version);
+      const sha = directSourceDigest(release, version);
+      if (!sha) return null;
+      installers[version] = sha;
+    }
+    const response = await fetch(storeCatalogUrl, {
+      signal: AbortSignal.timeout(20000),
+      redirect: 'error',
+    });
+    const store = response.ok ? latestStorePackage(await response.json()) : null;
+    return store ? { latestDirect: previous, installers, store } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** @param {string} dir */
+async function dataPreservation(dir) {
+  const report = committedEvidence(dir + '/data-preservation.json');
+  const previous = previousVersion();
+  return dataPreservationVerdict({
+    version,
+    previous,
+    published: report ? await publishedWindows(previous) : null,
+    reportText: report?.toString('utf8') ?? null,
+    candidateMatches(candidate) {
+      if (git(['merge-base', '--is-ancestor', candidate, commit]) === null) return false;
+      const changed = git(['diff', '--name-only', '--no-renames', candidate, commit]);
+      return (
+        changed !== null &&
+        changed
+          .split('\n')
+          .filter(Boolean)
+          .every((file) => file.startsWith(dir + '/'))
+      );
+    },
+    readEvidence: (name) => committedEvidence(dir + '/' + name),
+  });
+}
+
+async function main() {
   if (!/^\d+\.\d+\.\d+$/.test(version) || !/^[0-9a-f]{40}$/.test(commit)) {
     console.error('Usage: npm run release:gate -- <X.Y.Z> [--commit <sha>]');
     process.exit(2);
@@ -167,6 +236,7 @@ function main() {
     previousRelease(),
     previousAcceptanceVerdict(previousGated()),
     ...acceptanceVerdicts(read(`${dir}/acceptance.md`), version),
+    ...(compareVersions(version, '2.4.0') > 0 ? [await dataPreservation(dir)] : []),
   ];
   console.log(`Release-readiness gate for ${version} at ${commit.slice(0, 7)}:`);
   for (const verdict of verdicts) {
@@ -185,4 +255,4 @@ function main() {
   ok(`${version} at ${commit.slice(0, 7)} passed the release-readiness gate`);
 }
 
-main();
+await main();

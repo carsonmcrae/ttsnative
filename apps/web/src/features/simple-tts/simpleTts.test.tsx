@@ -1,0 +1,337 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carson McRae
+/**
+ * Purpose: Verify that simple reading is editable, local and independent of the Library.
+ * Scope: Bounded chunks, the compact voice choices, playback transport, and transient file intake.
+ * Does NOT belong: Real inference or extractor format verification (Playwright and server tests).
+ */
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { PlaybackController } from '@/features/player/controller';
+import { json, mockApi, PlayerSpy, preferences, renderWithApp, voice } from '@/test/render';
+import SimpleTtsPage from './SimpleTtsPage';
+import { speechChunks } from './simplePlayback';
+
+const GEORGE = 'kokoro:bm_george';
+const DEFAULT_PICKER = /Voice: Heart/;
+const PASSAGE = 'The gate closes at dusk.';
+const voices = [
+  voice({ id: GEORGE, name: 'George', language: 'English (UK)', languageCode: 'en-gb' }),
+  voice(),
+  voice({ id: 'kokoro:ff_siwis', name: 'Siwis', language: 'French', languageCode: 'fr' }),
+];
+const fakeAudio = () =>
+  new Response(null, { headers: { 'X-Audio-Url': '/api/audio/sample', 'X-Audio-Duration': '2' } });
+const base = { 'GET /api/preferences': preferences, 'GET /api/voices': voices };
+
+beforeEach(() => {
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function setText(text: string) {
+  fireEvent.change(screen.getByLabelText('Text to read'), { target: { value: text } });
+}
+
+function mediaElement() {
+  const media = vi.mocked(HTMLMediaElement.prototype.play).mock.contexts.at(-1);
+  expect(media).toBeInstanceOf(HTMLAudioElement);
+  return media as HTMLAudioElement;
+}
+
+it('fits long input into preview limits without dropping non-BMP characters or spoken words', () => {
+  expect(speechChunks(' \n\t ')).toEqual([]);
+  const text = 'First\n\n' + 'hello world '.repeat(29) + '📘'.repeat(880) + ' end';
+  const chunks = speechChunks(text);
+  expect(chunks.every((chunk) => Array.from(chunk).length <= 400)).toBe(true);
+  expect(chunks.join('').replaceAll(/\s/g, '')).toBe(text.replaceAll(/\s/g, ''));
+  expect(speechChunks('One' + ' '.repeat(840) + 'Two')).toEqual(['One', 'Two']);
+  expect(speechChunks('a'.repeat(240) + ' b')).toEqual(['a'.repeat(240), 'b']);
+});
+
+it('previews the chosen voice without using or saving the draft and can cancel or stop it', async () => {
+  const endpoint = '/api/voices/' + GEORGE + '/preview';
+  let complete: (response: Response) => void = () => {};
+  const pending = new Promise<Response>((resolve) => {
+    complete = resolve;
+  });
+  const { calls } = mockApi({
+    ...base,
+    ['POST ' + endpoint]: vi.fn().mockReturnValueOnce(pending).mockImplementation(fakeAudio),
+  });
+  const user = userEvent.setup();
+  renderWithApp(<SimpleTtsPage />);
+  await user.click(await screen.findByRole('button', { name: DEFAULT_PICKER }));
+  await user.click(screen.getByRole('option', { name: /George/ }));
+  await user.click(screen.getByRole('button', { name: 'Preview voice' }));
+  await user.click(await screen.findByRole('button', { name: 'Cancel preview' }));
+  await act(async () => complete(fakeAudio()));
+  expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole('button', { name: 'Preview voice' }));
+  await user.click(await screen.findByRole('button', { name: 'Stop preview' }));
+  expect(screen.getByRole('button', { name: 'Preview voice' })).toBeEnabled();
+  expect(screen.getByLabelText('Text to read')).toHaveValue('');
+  expect(
+    calls.filter(({ method }) => method === 'POST').map(({ path, body }) => [path, body]),
+  ).toEqual(Array.from({ length: 2 }, () => [endpoint, JSON.stringify({ text: null, pace: 1 })]));
+});
+
+it('clears a failed preview when reading the draft succeeds', async () => {
+  mockApi({
+    ...base,
+    'POST /api/voices/': vi
+      .fn()
+      .mockReturnValueOnce(new Response(null, { status: 503 }))
+      .mockImplementation(fakeAudio),
+  });
+  const user = userEvent.setup();
+  renderWithApp(<SimpleTtsPage />);
+  await user.click(await screen.findByRole('button', { name: 'Preview voice' }));
+  expect(await screen.findByText('Couldn’t play audio')).toBeVisible();
+
+  setText(PASSAGE);
+  await user.click(screen.getByRole('button', { name: /^Play$/ }));
+  await screen.findByText('Reading aloud');
+  expect(screen.queryByText('Couldn’t play audio')).not.toBeInTheDocument();
+});
+
+it('makes the full catalog searchable and reads with imported and Studio voices', async () => {
+  const imported = voice({
+    id: 'custom:imported',
+    name: 'Imported reader',
+    category: 'custom',
+    engineId: 'chatterbox',
+  });
+  const designed = voice({
+    id: 'custom:designed',
+    name: 'Studio narrator',
+    category: 'custom',
+    engineId: 'qwen-designer',
+  });
+  const { calls } = mockApi({
+    ...base,
+    'GET /api/voices': [
+      ...voices,
+      imported,
+      designed,
+      voice({
+        id: 'kokoro:ff_other',
+        name: 'Another French voice',
+        language: 'French',
+        languageCode: 'fr',
+      }),
+      voice({
+        id: 'piper:missing',
+        name: 'Uninstalled voice',
+        engineId: 'piper',
+        available: false,
+      }),
+    ],
+    'POST /api/voices/': fakeAudio,
+  });
+  const user = userEvent.setup();
+  renderWithApp(<SimpleTtsPage />);
+  setText(PASSAGE);
+  await user.click(await screen.findByRole('button', { name: DEFAULT_PICKER }));
+  expect(screen.getByText('Your voices')).toBeVisible();
+  expect(screen.getByRole('option', { name: /Another French voice/ })).toBeEnabled();
+  expect(screen.getByRole('option', { name: /Uninstalled voice/ })).toBeDisabled();
+  await user.type(screen.getByRole('textbox', { name: 'Search voices' }), 'imported');
+  await user.click(screen.getByRole('option', { name: /Imported reader/ }));
+  await user.click(screen.getByRole('button', { name: 'Play' }));
+  await screen.findByText('Reading aloud');
+  await user.click(screen.getByRole('button', { name: /Voice: Imported reader/ }));
+  const search = screen.getByRole('textbox', { name: 'Search voices' });
+  await user.clear(search);
+  await user.type(search, 'studio');
+  await user.click(screen.getByRole('option', { name: /Studio narrator/ }));
+  await user.click(screen.getByRole('button', { name: 'Play' }));
+  await screen.findByText('Reading aloud');
+  expect(calls.filter(({ method }) => method === 'POST').map(({ path }) => path)).toEqual([
+    '/api/voices/' + imported.id + '/preview',
+    '/api/voices/' + designed.id + '/preview',
+  ]);
+});
+
+it('plays the selected voice, pauses, resumes, advances and finishes without touching the Library', async () => {
+  const path = '/api/voices/' + GEORGE + '/preview';
+  const { calls } = mockApi({ ...base, ['POST ' + path]: fakeAudio });
+  const user = userEvent.setup();
+  renderWithApp(<SimpleTtsPage />);
+  const first = 'A'.repeat(240);
+  const next = 'The next clip.';
+  setText(first + ' ' + next);
+  await user.click(await screen.findByRole('button', { name: DEFAULT_PICKER }));
+  await user.click(screen.getByRole('option', { name: /George/ }));
+  await user.click(screen.getByRole('button', { name: 'Play' }));
+  await screen.findByText('Reading aloud');
+  await user.click(screen.getByRole('button', { name: 'Pause' }));
+  expect(screen.getByText('Paused')).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Resume' }));
+  await screen.findByText('Reading aloud');
+  const audio = mediaElement();
+  act(() => audio.dispatchEvent(new Event('ended')));
+  await screen.findByText('Reading aloud');
+  act(() => audio.dispatchEvent(new Event('ended')));
+  expect(await screen.findByRole('button', { name: 'Play again' })).toBeEnabled();
+  expect(screen.getByText('Finished reading')).toBeVisible();
+  expect(
+    calls
+      .filter((call) => call.method === 'POST')
+      .map(({ path, body }) => [path, JSON.parse(String(body))]),
+  ).toEqual([
+    [path, { text: first, pace: 1 }],
+    [path, { text: next, pace: 1 }],
+  ]);
+  expect(calls.some(({ path }) => path.startsWith('/api/documents'))).toBe(false);
+  await user.click(screen.getByRole('button', { name: 'Stop' }));
+  expect(screen.getByLabelText('Text to read')).toHaveValue(first + ' ' + next);
+});
+
+it('replaces the draft only after a file has been opened and lets its text be edited', async () => {
+  let resolveFile: (text: { text: string }) => void = () => {};
+  const unopened = new Promise<{ text: string }>((resolve) => {
+    resolveFile = resolve;
+  });
+  const { calls } = mockApi({ ...base, 'POST /api/simple-tts/open': () => unopened });
+  const user = userEvent.setup();
+  renderWithApp(<SimpleTtsPage />);
+  setText('Current draft');
+  const field = screen.getByLabelText('Open file');
+  fireEvent.change(field, { target: { files: [] } });
+  const file = new File([PASSAGE], 'passage.txt', { type: 'text/plain' });
+  await user.upload(field, file);
+  expect(await screen.findByText('Opening file…')).toBeVisible();
+  expect(screen.getByLabelText('Text to read')).toBeDisabled();
+  expect(screen.getByLabelText('Text to read')).toHaveValue('Current draft');
+  expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
+  resolveFile({ text: PASSAGE });
+  expect(await screen.findByText(file.name)).toBeVisible();
+  expect(screen.getByLabelText('Text to read')).toHaveValue(PASSAGE);
+  expect(calls.find(({ path }) => path === '/api/simple-tts/open')?.query.get('filename')).toBe(
+    file.name,
+  );
+  setText('Edited passage');
+  expect(screen.getByLabelText('Text to read')).toHaveValue('Edited passage');
+});
+
+it('keeps the current draft on open failure and guides longer passages to the Library', async () => {
+  const { calls } = mockApi({
+    ...base,
+    'POST /api/simple-tts/open': json({ error: { message: 'This PDF has no text layer.' } }, 422),
+  });
+  const user = userEvent.setup();
+  renderWithApp(<SimpleTtsPage />);
+  setText(PASSAGE);
+  await user.upload(screen.getByLabelText('Open file'), new File(['scan'], 'scan.pdf'));
+  expect(await screen.findByText('This PDF has no text layer.')).toBeVisible();
+  expect(screen.getByLabelText('Text to read')).toHaveValue(PASSAGE);
+  setText('📘'.repeat(6_001));
+  expect(screen.getByText(/passages longer than 6,000/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
+  expect(calls.some(({ path }) => path.endsWith('/preview'))).toBe(false);
+});
+
+it('clears pending playback when the draft is changed, then retries a failed request', async () => {
+  let shouldWait = true;
+  const error = { error: { code: 'audio_failed', message: 'The local voice could not finish.' } };
+  const preview = vi.fn((_url: URL, init: RequestInit) => {
+    if (!shouldWait) return json(error, 503);
+    return new Promise<Response>((_resolve, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new DOMException('', 'AbortError')));
+    });
+  });
+  mockApi({ ...base, 'POST /api/voices/': preview });
+  const user = userEvent.setup();
+  renderWithApp(<SimpleTtsPage />);
+  setText(PASSAGE);
+  await screen.findByRole('button', { name: DEFAULT_PICKER });
+  await user.click(await screen.findByRole('button', { name: 'Play' }));
+  expect(await screen.findByText('Preparing audio…')).toBeVisible();
+  setText('Another passage.');
+  expect(preview.mock.calls[0]?.[1].signal?.aborted).toBe(true);
+  shouldWait = false;
+  await user.click(screen.getByRole('button', { name: 'Play' }));
+  expect(await screen.findByText(error.error.message)).toBeVisible();
+  preview.mockImplementation((_url, _init) => fakeAudio());
+  await user.click(screen.getByRole('button', { name: 'Retry playback' }));
+  expect(await screen.findByText('Reading aloud')).toBeVisible();
+});
+
+it('reports voice catalog failures and can retry when no voice is available yet', async () => {
+  let failed = true;
+  mockApi({
+    ...base,
+    'GET /api/voices': () => (failed ? json({}, 503) : []),
+  });
+  const user = userEvent.setup();
+  renderWithApp(<SimpleTtsPage />);
+  expect(await screen.findByText('Couldn’t load voices')).toBeVisible();
+  failed = false;
+  await user.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('link', { name: 'Open Engines & models' })).toBeVisible();
+  expect(screen.getByLabelText('Voice')).toBeDisabled();
+});
+
+it('chooses the first ready voice when the default voice is unavailable', async () => {
+  mockApi({
+    ...base,
+    'GET /api/voices': [
+      voice({ available: false }),
+      voice({ id: 'custom:first', name: 'My voice', category: 'custom', engineId: 'chatterbox' }),
+    ],
+  });
+  renderWithApp(<SimpleTtsPage />);
+  expect(await screen.findByRole('button', { name: /Voice: My voice/ })).toBeEnabled();
+});
+
+it('keeps only one reader speaking and can resume after the browser blocks autoplay', async () => {
+  mockApi({
+    ...base,
+    'POST /api/voices/': fakeAudio,
+    'GET /api/documents/': fakeAudio,
+    'PUT /api/documents/': () => new Response(null, { status: 204 }),
+  });
+  vi.mocked(HTMLMediaElement.prototype.play).mockRejectedValueOnce(
+    new DOMException('Play needs a gesture', 'NotAllowedError'),
+  );
+  const user = userEvent.setup();
+  const simulate = vi.fn<(player: { controller: PlaybackController }) => void>();
+  renderWithApp(
+    <>
+      <SimpleTtsPage />
+      <PlayerSpy onPlayer={simulate} />
+    </>,
+  );
+  const reader = simulate.mock.lastCall?.[0].controller;
+  if (!reader) throw new Error('App reader unavailable');
+  const doc = {
+    id: 'test',
+    title: 'Existing book',
+    segmentCount: 1,
+    sections: [],
+    estimatedSeconds: 2,
+  };
+  await act(() => reader.load(doc, 0, true));
+  setText(PASSAGE);
+  await screen.findByRole('button', { name: DEFAULT_PICKER });
+  await user.click(await screen.findByRole('button', { name: 'Play' }));
+  expect(await screen.findByText('Audio is ready. Select Resume to start.')).toBeVisible();
+  expect(reader.getState().status).toBe('paused');
+  await user.click(screen.getByRole('button', { name: 'Resume' }));
+  await screen.findByText('Reading aloud');
+  await act(() => reader.play());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Resume' })).toBeVisible());
+  await user.click(screen.getByRole('button', { name: 'Preview voice' }));
+  await screen.findByRole('button', { name: 'Stop preview' });
+  expect(reader.getState().status).toBe('paused');
+  await act(() => reader.play());
+  await screen.findByRole('button', { name: 'Preview voice' });
+});

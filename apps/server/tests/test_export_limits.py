@@ -37,7 +37,7 @@ from ltts.exports import capacity
 from ltts.exports import service as service_module
 from ltts.exports.capacity import UPLOAD_KIND
 from ltts.exports.workspace import ExportWorkspace
-from ltts.jobs import VOICE_LANE, JobContext, JobStatus
+from ltts.jobs import VOICE_DESIGN_JOB, VOICE_LANE, JobContext, JobStatus
 from ltts.synthesis import scheduler as scheduler_module
 from ltts.synthesis.scheduler import (
     PRIORITY_EXPORT,
@@ -142,10 +142,8 @@ def test_a_stop_while_the_audiobook_is_built_tidies_or_removes_its_files(
 
 
 # -- other kinds of job ---------------------------------------------------------------------------
-def test_one_studio_voice_job_runs_at_a_time_and_uploads_wait_their_turn(
-    client: TestClient, services: Services
-) -> None:
-    assert {BUILD_JOB, STYLES_JOB, TUNE_JOB} == VOICE_LANE.kinds  # the kinds the voice services start
+def test_one_voice_job_runs_at_a_time_and_uploads_wait_their_turn(client: TestClient, services: Services) -> None:
+    assert {BUILD_JOB, STYLES_JOB, TUNE_JOB, VOICE_DESIGN_JOB} == VOICE_LANE.kinds
     release = threading.Event()
 
     def hold(_ctx: JobContext) -> None:
@@ -276,8 +274,11 @@ def test_startup_tidies_what_a_crash_left_and_keeps_resumable_work(
         stray.mkdir()
         (stray / "cover.png").write_bytes(b"not an export")
     with caplog.at_level(logging.WARNING, logger="ltts.exports"):
-        assert services.exports.clean_orphans() == 2  # the unknown folder and the upload's
-    assert sorted((folder / "parts").glob("*.flac")) == parts and [p.name for p in folder.iterdir()] == ["parts"]
+        assert services.exports.clean_orphans() == 0
+    assert sorted((folder / "parts").glob("*.flac")) == parts
+    assert {p.name for p in folder.iterdir()} == {"parts", "Trains.wav"}
+    for retained in (services.exports.folder("f" * 32), services.exports.folder(upload["id"])):
+        assert (retained / "cover.png").read_bytes() == b"not an export"
     assert not (folder / "parts" / ".half-saved.tmp").exists()
     assert [p.name for p in done.iterdir()] == ["Trains.wav"]  # the finished file stays
     noted = [record for record in caplog.records if record.name == "ltts.exports"]

@@ -21,18 +21,19 @@ from typing import Annotated
 from fastapi import APIRouter, Path, Query, Request, Response
 from pydantic import Field
 
-from ltts.common import ApiModel
+from ltts.common import VOICE_ID_PATTERN, ApiModel
 from ltts.container import Services, ServicesDep
 from ltts.documents.cast_aliases import CharacterAliasesUpdate
 from ltts.documents.casting import (
-    CastLineUpdate,
     CastPresetIn,
     CastPresetOut,
     CastReviewPage,
     CharacterAssignment,
     CharacterOut,
+    SectionCharacterOut,
 )
 from ltts.documents.cleanup_store import CleanupOut, CleanupStore
+from ltts.documents.quote_overrides import CastLineUpdate
 from ltts.documents.styling import MAX_TAKE, CastUpdate, DocumentStylesOut, SegmentStyleUpdate
 from ltts.errors import BusyError, ConflictError
 from ltts.synthesis.scheduler import PRIORITY_PLAYBACK
@@ -44,7 +45,7 @@ _making_take = asyncio.Lock()
 
 
 class TakeRequest(ApiModel):
-    voice_id: str = Field(max_length=120, pattern=r"^[a-z]+:[A-Za-z0-9_\-]+$")
+    voice_id: str = Field(max_length=120, pattern=VOICE_ID_PATTERN)
     pace: float = Field(default=1.0, ge=0.5, le=2.0)
     take: int | None = Field(default=None, ge=0, le=MAX_TAKE)  # None: the one after the sentence's current take
 
@@ -114,6 +115,14 @@ def update_cast(document_id: DocumentId, body: CastUpdate, services: ServicesDep
 def list_characters(document_id: DocumentId, services: ServicesDep) -> list[CharacterOut]:
     services.document_repo.get(document_id)
     return services.casting.list_for(document_id)
+
+
+@router.get("/documents/{document_id}/sections/{section_index}/characters")
+def get_section_characters(
+    document_id: DocumentId, section_index: Annotated[int, Path(ge=0)], services: ServicesDep
+) -> list[SectionCharacterOut]:
+    """The named dialogue and assigned voices in the viewed section."""
+    return services.casting.section_characters(document_id, section_index)
 
 
 @router.put("/documents/{document_id}/characters")

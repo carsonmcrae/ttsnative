@@ -9,7 +9,9 @@
  *   dialog's contents (MusicLibrary).
  */
 import { SlidersHorizontal } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { Link } from 'react-router';
+import { onThisComputer } from '@/features/lan/LanIndicator';
 import { Popover } from '@/components/ui/Menu';
 import { TRACKS } from '@/features/music/library';
 import { MusicChannel } from '@/features/music/MusicChannel';
@@ -38,6 +40,7 @@ export function MixerMenu() {
   const { controller, state: player } = usePlayer();
   const music = useMusic().state;
   const effects = useSfx().state;
+  const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [adjustable] = useState(narrationVolumeAdjustable);
@@ -52,8 +55,12 @@ export function MixerMenu() {
         onOpenChange={setOpen}
         trigger={
           <button
+            ref={trigger}
             type="button"
-            aria-label={mixerLabel(playing?.title, effects.enabled)}
+            aria-label={mixerLabel(
+              music.enabled ? (music.assignedTitle ?? playing?.title) : undefined,
+              effects.enabled,
+            )}
             title="Audio mixer"
             className={cn(
               'flex h-9 items-center rounded-[var(--radius-md)] px-2 hover:bg-surface-2 hover:text-text',
@@ -83,9 +90,22 @@ export function MixerMenu() {
             }}
           />
           <SfxChannel />
+          {onThisComputer() ? (
+            <Link
+              className="text-sm text-accent-text"
+              to={`/settings?document=${player.document!.id}#music-effects`}
+              onClick={() => setOpen(false)}
+            >
+              Manage imported music and effects
+            </Link>
+          ) : null}
         </div>
       </Popover>
-      <MusicLibrary open={libraryOpen} onOpenChange={setLibraryOpen} />
+      <MusicLibrary
+        open={libraryOpen}
+        onOpenChange={setLibraryOpen}
+        restoreFocus={() => trigger.current?.focus()}
+      />
     </>
   );
 }

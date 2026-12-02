@@ -27,7 +27,7 @@ from ltts.config import Settings
 from ltts.container import build_services
 from ltts.db import MIGRATIONS, Database
 
-CURRENT = 20
+CURRENT = 22
 OWNED = {
     14: {"folders", "document_shelf", "document_genres", "document_tags", "collections", "collection_documents"},
     15: {"bundled_documents", "hidden_works"},
@@ -35,6 +35,8 @@ OWNED = {
     17: {"sound_effects", "sound_analyses"},
     19: {"character_aliases"},
     20: {"discovery_segment_refs"},
+    21: {"document_sources", "paragraph_edits", "paragraph_origins", "document_comments"},
+    22: {"imported_media", "media_assignments"},
 }
 ADDED = set().union(*OWNED.values())
 DOC = "d" * 32
@@ -116,7 +118,7 @@ def _rows(path: Path) -> dict[str, list[tuple[object, ...]]]:
         return rows
 
 
-@pytest.mark.parametrize("version", [1, 5, 13, 16, 19])
+@pytest.mark.parametrize("version", [1, 5, 13, 16, 19, 20])
 def test_a_database_people_already_have_upgrades_with_its_rows_intact(
     version: int, settings: Settings, engines: dict[str, FakeEngine]
 ) -> None:

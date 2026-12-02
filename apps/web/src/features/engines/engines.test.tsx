@@ -13,9 +13,13 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EngineInfo, JobOut } from '@/api/types';
 import { json, kokoro, mockApi, preferences, renderWithApp } from '@/test/render';
+import { renderSettings } from '@/test/settings';
 import { DefaultVoicesBanner, EnginePanel } from './EngineSetup';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const job = (overrides: Partial<JobOut>): JobOut => ({
   id: 'j'.repeat(32), kind: 'install', status: 'running', progress: 0.2, message: 'Downloading…',
@@ -28,6 +32,33 @@ const engine = (overrides: Partial<EngineInfo>) =>
 const base = { 'GET /api/preferences': preferences, 'GET /api/engines': [kokoro()] };
 
 describe('EnginePanel', () => {
+  it.each([
+    ['piper', 'Piper voice pack'],
+    ['chatterbox', 'Chatterbox Turbo'],
+  ])(
+    'focuses the installation panel for %s when opened from the voice library',
+    async (id, name) => {
+      const { calls } = mockApi({
+        ...base,
+        'GET /api/engines': [
+          kokoro(),
+          engine({ id: 'piper', name: 'Piper voice pack', status: 'not_installed' }),
+          engine({ status: 'not_installed' }),
+        ],
+      });
+      const { user } = renderSettings('/settings?engine=' + id + '#engines');
+      const panel = await screen.findByRole('article', { name });
+      await waitFor(() => expect(panel).toHaveFocus());
+      expect(
+        within(panel).getByRole('button', { name: new RegExp('Install ' + name) }),
+      ).toBeVisible();
+      expect(calls.every(({ method }) => method === 'GET')).toBe(true);
+      await user.click(screen.getByRole('link', { name: 'Appearance' }));
+      expect(panel).not.toBeVisible();
+      expect(panel).not.toHaveFocus();
+    },
+  );
+
   it('labels every engine state', async () => {
     mockApi({
       ...base,
@@ -73,6 +104,8 @@ describe('EnginePanel', () => {
   });
 
   it('explains a failed installation and keeps the install button', async () => {
+    const accepted = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const rejected = vi.spyOn(console, 'error').mockImplementation(() => {});
     mockApi({
       ...base,
       'POST /api/engines/': job({}),
@@ -87,9 +120,16 @@ describe('EnginePanel', () => {
     const failed = await screen.findByText('Installation failed');
     expect(failed.closest('[role="alert"]')).toHaveTextContent('The download was interrupted.');
     expect(await screen.findByText('Chatterbox Turbo install failed')).toBeInTheDocument();
+    expect(accepted).toHaveBeenCalledWith('[TTSNative] Engine install accepted', {
+      engineId: 'chatterbox', jobId: 'j'.repeat(32),
+    }); // prettier-ignore
+    expect(rejected).toHaveBeenCalledWith('[TTSNative] Engine job failed', {
+      jobId: 'j'.repeat(32), operation: 'install', status: 'failed', code: null,
+    }); // prettier-ignore
   });
 
   it('shows why an install could not start and defaults to the first option', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { calls } = mockApi({
       ...base,
       'POST /api/engines/': json({ error: { code: 'offline', message: 'No connection.' } }, 503),
@@ -106,6 +146,9 @@ describe('EnginePanel', () => {
     await user.click(screen.getByRole('button', { name: /Install Chatterbox Turbo/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent('No connection.');
     expect(calls.find((call) => call.method === 'POST')?.body).toBe('{"option":"gpu"}');
+    expect(warning).toHaveBeenCalledWith('[TTSNative] Engine request failed', {
+      engineId: 'chatterbox', operation: 'install', code: 'offline',
+    }); // prettier-ignore
   });
 
   it('says why a PC can never install an engine instead of offering it', () => {
@@ -143,6 +186,17 @@ describe('EnginePanel', () => {
 });
 
 describe('Repairing damaged model files', () => {
+  it('logs a maintenance request failure without its unexpected response details', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    mockApi({ ...base, 'POST /api/engines/kokoro/repair': new Response('Invalid JSON') });
+    const user = userEvent.setup();
+    renderWithApp(<EnginePanel engine={kokoro({ status: 'needs_repair' })} />);
+    await user.click(screen.getByRole('button', { name: 'Repair Kokoro' }));
+    await waitFor(() => expect(warning).toHaveBeenCalledWith('[TTSNative] Engine request failed', {
+      engineId: 'kokoro', operation: 'repair', code: 'unexpected',
+    })); // prettier-ignore
+  });
+
   it('says what is wrong, keeps the engine removable and repairs it', async () => {
     let polls = 0;
     const repairJob = (overrides: Partial<JobOut>) =>

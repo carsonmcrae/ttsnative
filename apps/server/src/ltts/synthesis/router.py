@@ -11,16 +11,18 @@ Does NOT belong: Synthesis logic (``service.py``).
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import ExitStack
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Query, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import Field
 
-from ltts.common import ApiModel
+from ltts.common import VOICE_ID_PATTERN, ApiModel
 from ltts.container import ServicesDep
 from ltts.errors import NotFoundError
-from ltts.synthesis.cache import CachedAudio
+from ltts.synthesis.cache import CachedAudio, consuming_audio
 from ltts.synthesis.scheduler import PRIORITY_PLAYBACK, PRIORITY_PREFETCH, PRIORITY_PREVIEW
 from ltts.synthesis.service import MAX_PREVIEW_CHARS, ClientGoneError
 
@@ -30,8 +32,17 @@ PREVIEW_TEXT = (
     "The lighthouse keeper climbed the spiral stairs, counting each step aloud. "
     "Somewhere below, the sea whispered against the rocks — patient, endless, and calm."
 )
-VoiceId = Annotated[str, Query(min_length=3, max_length=120, pattern=r"^[a-z]+:[A-Za-z0-9_\-]+$")]
+VoiceId = Annotated[str, Query(min_length=3, max_length=120, pattern=VOICE_ID_PATTERN)]
 Pace = Annotated[float, Query(ge=0.5, le=2.0)]
+
+
+async def request_leases() -> AsyncIterator[ExitStack]:
+    # FastAPI keeps an async-generator dependency open until the file response finishes.
+    with consuming_audio() as stack:
+        yield stack
+
+
+RequestLeases = Annotated[ExitStack, Depends(request_leases)]
 
 
 class PreviewRequest(ApiModel):
@@ -53,15 +64,22 @@ def _audio_response(audio: CachedAudio, words: str | None = None) -> FileRespons
 
 
 @router.get("/audio/{key}", response_class=FileResponse)
-def cached_audio(key: Annotated[str, Path(pattern=r"^[0-9a-f]{64}$")], services: ServicesDep) -> Response:
+def cached_audio(
+    key: Annotated[str, Path(pattern=r"^[0-9a-f]{64}$")], services: ServicesDep, leases: RequestLeases
+) -> Response:
     """Play an already-generated clip by its content key (previews, direct media URLs)."""
+    leases.enter_context(services.audio_cache.reserve(key))
     audio = services.audio_cache.get(key)
     if audio is None:
         raise NotFoundError("That audio is no longer cached. Generate it again.", code="audio_not_cached")
     return _audio_response(audio)
 
 
-@router.get("/documents/{document_id}/segments/{index}/audio", response_class=FileResponse)
+@router.get(
+    "/documents/{document_id}/segments/{index}/audio",
+    response_class=FileResponse,
+    dependencies=[Depends(request_leases)],
+)
 async def segment_audio(
     request: Request,
     services: ServicesDep,
@@ -81,11 +99,11 @@ async def segment_audio(
     return _audio_response(audio, words)
 
 
-@router.post("/voices/{voice_id}/preview", response_class=FileResponse)
+@router.post("/voices/{voice_id}/preview", response_class=FileResponse, dependencies=[Depends(request_leases)])
 async def preview_voice(
     request: Request,
     services: ServicesDep,
-    voice_id: Annotated[str, Path(min_length=3, max_length=120, pattern=r"^[a-z]+:[A-Za-z0-9_\-]+$")],
+    voice_id: Annotated[str, Path(min_length=3, max_length=120, pattern=VOICE_ID_PATTERN)],
     body: PreviewRequest,
 ) -> Response:
     try:

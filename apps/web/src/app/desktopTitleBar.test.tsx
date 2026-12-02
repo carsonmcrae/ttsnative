@@ -9,7 +9,7 @@ import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { desktop } from '@/lib/desktop';
-import { mockApi, renderWithApp } from '@/test/render';
+import { documentDetail, mockApi, renderWithApp } from '@/test/render';
 import { DesktopTitleBar } from './DesktopTitleBar';
 
 class PageHistory extends EventTarget {
@@ -91,4 +91,27 @@ it('offers local browser history without native controls', async () => {
   browserHistory.mockReturnValue({ idx: 1 });
   await user.click(next);
   expect(router.state.location.hash).toBe('#about');
+});
+
+it('shows the current document title across reader locations and keeps other page titles', async () => {
+  const first = documentDetail({ title: 'The Clockmaker’s Manuscript' });
+  const second = documentDetail({ id: 'd'.repeat(32), title: 'Another manuscript' });
+  const { calls } = mockApi({
+    [`GET /api/documents/${first.id}`]: first,
+    [`GET /api/documents/${second.id}`]: second,
+  });
+  const { router } = openTitleBar(false);
+  expect(screen.getByText('Library')).toBeVisible();
+  expect(calls.filter((call) => call.path.startsWith('/api/documents/'))).toEqual([]);
+  await act(() => router.navigate(`/read/${first.id}`));
+  expect(await screen.findByTitle(first.title)).toHaveTextContent(first.title);
+  await act(() => router.navigate(`/read/${first.id}?sentence=2`));
+  expect(screen.getByTitle(first.title)).toBeVisible();
+  await act(() => router.navigate(`/read/${second.id}`));
+  expect(await screen.findByTitle(second.title)).toBeVisible();
+  await act(() => router.navigate('/exports'));
+  expect(screen.getByTitle('Exports')).toBeVisible();
+  expect(screen.queryByTitle(second.title)).not.toBeInTheDocument();
+  await act(() => router.navigate('/simple-tts'));
+  expect(screen.getByTitle('Simple TTS')).toBeVisible();
 });

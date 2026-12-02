@@ -47,6 +47,7 @@ describe('Help & Tutorials', () => {
     for (const article of HELP_ARTICLES) {
       expect(helpArticlePath(article.id)).toBe('/help/' + article.id);
       expect(Object.hasOwn(GUIDE_TARGETS, article.target)).toBe(true);
+      expect(article.troubleshooting.length).toBeGreaterThan(0);
       for (const related of article.related) expect(ids.has(related)).toBe(true);
     }
     for (const { article } of LESSONS) {
@@ -68,6 +69,15 @@ describe('Help & Tutorials', () => {
       screen.getByRole('heading', { name: 'Dialogue tags and custom speaker phrases' }),
     ).toBeVisible();
     expect(screen.getByRole('region', { name: 'Example' })).toHaveTextContent('confides softly');
+    const demo = screen.getByRole('region', { name: 'Feature demonstration' });
+    expect(demo.querySelector('video')).toHaveAttribute('controls');
+    expect(demo.querySelector('source')).toHaveAttribute('src', '/tutorials/dialogue-tags.mp4');
+    expect(demo.querySelector('track')).toHaveAttribute('src', '/tutorials/dialogue-tags.vtt');
+    await user.click(within(demo).getByText('Transcript and screenshot'));
+    expect(within(demo).getByRole('img', { name: /identifies Mira/ })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Troubleshooting' })).toHaveTextContent(
+      'next to a quote',
+    );
     expect(
       within(screen.getByRole('region', { name: 'Related guides' })).getByRole('link', {
         name: 'Assign voices to characters',

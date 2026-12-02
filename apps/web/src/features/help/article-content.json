@@ -5,15 +5,32 @@
       "id": "importing-documents",
       "title": "Add a document to the Library",
       "summary": "Upload, drag in, paste or import a document and keep your place between sessions.",
-      "terms": "upload file book import drag drop multi batch text clipboard PDF Word EPUB Markdown MOBI FB2 HTML webpage Open with",
+      "terms": "upload file book import drag drop multi batch text clipboard PDF Word EPUB Markdown MOBI FB2 HTML webpage Open with simple tts quick read",
       "target": "uploads",
       "steps": [
+        "For a quick listen, open Simple TTS under Documents. Paste text or open a file, then search the voice picker, which includes imported voices and Voice Studio profiles. Unavailable voices appear disabled. Try a sample with Preview voice, or press Play to read your draft. The passage stays outside your Library.",
         "In Library, choose Upload documents or drag files onto the page. You can select several files together.",
-        "Use Paste text for a short passage. On the host computer, Import a web page accepts a public web address.",
-        "Open a document to read it. Use Library filters, collections, folders or Favorites to find it again."
+        "Use Paste text for a short passage. On the host computer, open More import options to import a public web page.",
+        "Open a document to read it. Find it again with Library search, Filters & sort, or the views on the left.",
+        "Use the menus beside Collections and Folders to organize documents. In a narrow window, open Organize to find those actions."
       ],
       "example": "Choose a PDF and an EPUB together. Their individual import results tell you which ones are ready to open.",
-      "related": ["reading-and-listening", "scanned-pdfs", "included-books"]
+      "related": ["reading-and-listening", "scanned-pdfs", "included-books"],
+      "troubleshooting": [
+        "If an import fails, read the result next to that file. Try the original file again or paste clean text for a short passage.",
+        "If a PDF contains only page images, use Review a scanned PDF and check the recognized text before saving."
+      ],
+      "media": {
+        "id": "importing-documents",
+        "alt": "TTSNative’s Paste text dialog contains a sample title and a two-sentence passage.",
+        "caption": "Paste a short passage and find the saved document in Library.",
+        "transcript": [
+          "Choose Paste text from Library.",
+          "Enter a title and paste the text.",
+          "Choose Add to library. The new document opens in the reader.",
+          "Return to Library to find the saved passage again."
+        ]
+      }
     },
     {
       "id": "reading-and-listening",
@@ -25,10 +42,31 @@
         "Open a document in Library. Choose Play to resume, or select the sentence where you want the narration to start.",
         "Open Contents to jump to a section or bookmark. Search this document finds a word or phrase across sections.",
         "Use the player to change speed, start a sleep timer, or mix background music and sound effects where available.",
+        "The player starts at the largest size that fits. Hover over the player or move keyboard focus to it to find the resize grip and Close reader button.",
+        "Drag the grip down or scroll down over it to shrink the player. Choose Close reader in the upper-right corner and confirm to save your place and close the book.",
         "In Settings → Playback, use Play each sentence to repeat a passage before the player advances."
       ],
       "example": "Choose two plays per sentence for listening practice.",
-      "related": ["appearance-and-highlighting", "voices", "audiobook-exports"]
+      "related": [
+        "appearance-and-highlighting",
+        "voices",
+        "audiobook-exports",
+        "editing-documents"
+      ],
+      "troubleshooting": [
+        "If playback is unavailable, check the voice picker for an installed voice.",
+        "If a long document opens in a different chapter than expected, use Contents or a bookmark to jump to the passage."
+      ],
+      "media": {
+        "id": "reading-and-listening",
+        "alt": "The reader displays the orchard passage above its audio controls.",
+        "caption": "Search for a sentence, bookmark it and listen from that point.",
+        "transcript": [
+          "Open Search this document and search for kite.",
+          "Choose the matching sentence and choose Bookmark this sentence in the player.",
+          "Choose Play. The voice reads “A kite drifted above the orchard.”"
+        ]
+      }
     },
     {
       "id": "dialogue-tags",
@@ -38,14 +76,32 @@
       "target": "dialogue",
       "steps": [
         "A dialogue tag identifies who speaks a quote. In “Wait for me,” the Lantern Keeper whispers, the phrase the Lantern Keeper whispers links the quote to that character.",
-        "TTSNative considers where the quote, speech verb and speaker appear. A verb like calls can describe an ordinary action elsewhere. An action beat can give a clue without settling the speaker.",
+        "TTSNative considers speech tags, nearby actions in the same paragraph, and clear two-person exchanges. It leaves uncertain lines open for review.",
         "Open Settings → Dialogue recognition. Under Extra dialogue tags, enter a short verb or phrase as you use it. Use Change or Remove to manage it under Saved dialogue tags.",
         "Clear custom dialogue tags clears the extra words for the shared library after you confirm. Built-in dialogue recognition stays active.",
         "Open the manuscript and choose Voices & effects → Review dialogue. Search a quote or name, filter to a chapter or unassigned lines, and check the surrounding text before assigning a speaker.",
-        "Use Voices & effects to assign an installed voice to a character. Keep Narrator reads the narration on if the narrator should continue reading the surrounding prose."
+        "Use Voices & effects to assign an installed voice to a character. Keep Narrator reads the narration on if the narrator should continue reading the surrounding prose.",
+        "Enter each form you actually use. For “Open the gate,” Mira signals softly, add signals softly. For “Open the gate,” Mira signaled softly, add signaled softly as a separate tag.",
+        "A custom tag is a literal cue for dialogue attribution. Add titles and alternate names as character aliases so context can follow the same speaker. Pronunciation rules change how a voice says a word.",
+        "If a speaker is missed or the wrong speaker is chosen, open Review dialogue and select the right speaker for that quote. Preview it before exporting."
       ],
       "example": "Try confides softly as a custom phrase. Enter the verb or short phrase without a character name or quotation. Keep uncertain action beats for review.",
-      "related": ["character-casting", "pronunciations", "audiobook-exports"]
+      "related": ["character-casting", "pronunciations", "audiobook-exports"],
+      "troubleshooting": [
+        "If a custom tag seems to have no effect, check whether the phrase sits next to a quote and a named speaker. Enter the phrase alone, without names or quotation marks.",
+        "If you see too many false matches, remove the broad cue. Review uncertain lines before exporting an audiobook."
+      ],
+      "media": {
+        "id": "dialogue-tags",
+        "alt": "TTSNative Review dialogue identifies Mira as the detected speaker beside the phrase signals softly.",
+        "caption": "Add a custom tag and hear Mira’s line in the voice assigned to her.",
+        "transcript": [
+          "Review dialogue. TTSNative shows Mira as a nearby clue while the quote is still unassigned.",
+          "In Dialogue recognition, add signals softly and choose Save dialogue tags.",
+          "Return to the manuscript and assign Emma to Mira in Voices & effects.",
+          "Review dialogue now marks Mira as the detected speaker. Preview “Open the gate,” Mira signals softly."
+        ]
+      }
     },
     {
       "id": "character-casting",
@@ -55,12 +111,26 @@
       "target": "dialogue",
       "steps": [
         "In a document’s Voices & effects panel, assign a voice to each character and choose a fallback dialogue voice.",
-        "Use character aliases when different names mean the same person. Keep generic titles distinct when they could refer to several people.",
-        "In Review dialogue, check the chapter and neighboring sentences, preview the current voice plan, or jump to a passage. Choose a speaker when sure. Undo correction and Redo correction apply to the open review.",
+        "In Characters, add each title or alternate name as an alias of the same character. A shared voice alone does not link two character names. Keep titles distinct when they can refer to several people.",
+        "In Review dialogue, check the chapter and neighboring sentences. Pick a speaker for the quote you want to correct. Choose Automatic attribution to clear your correction. Undo correction and Redo correction apply to the open review.",
         "Save a cast preset for a later book. Check matches and suggested speakers before exporting, especially around scene breaks."
       ],
       "example": "Use a distinctive nickname as an alias. Leave “the guard” unassigned if different guards speak in different chapters.",
-      "related": ["dialogue-tags", "audiobook-exports", "voices"]
+      "related": ["dialogue-tags", "audiobook-exports", "voices"],
+      "troubleshooting": [
+        "If a speaker is missing, check the dialogue cues and add the character manually if needed.",
+        "When two characters share a title or nickname, review the individual lines before using an alias."
+      ],
+      "media": {
+        "id": "character-casting",
+        "alt": "The character voice pickers in Voices & effects show assigned voices for Mira and Jonah.",
+        "caption": "Cast two characters in a sample manuscript and open Review dialogue.",
+        "transcript": [
+          "Open Voices & effects in The Gatekeepers.",
+          "Choose Emma for Mira and George for Jonah.",
+          "Open Review dialogue to check each detected speaker against nearby sentences."
+        ]
+      }
     },
     {
       "id": "pronunciations",
@@ -76,7 +146,21 @@
         "Use Clear library dictionary to remove all library-wide rules after reviewing the count. Download a copy first if you want to restore them later. Rules for a single document stay with it."
       ],
       "example": "For a character named Siofra, try SHEE-frah and preview the result in the voice used for that book.",
-      "related": ["character-casting", "reading-and-listening"]
+      "related": ["character-casting", "reading-and-listening"],
+      "troubleshooting": [
+        "If a rule has no effect, check its spelling, case setting and document scope.",
+        "If the pronunciation sounds awkward, simplify the spelling and preview it again in the selected reading voice."
+      ],
+      "media": {
+        "id": "pronunciations",
+        "alt": "Pronunciation settings show Siofra, its SHEE-frah respelling and two preview buttons.",
+        "caption": "Hear the original spelling and the correction, then save the rule.",
+        "transcript": [
+          "In Settings → Pronunciation, enter Siofra under Word or name and SHEE-frah under Say it as.",
+          "Use Hear as written and Hear respelling to compare the voice samples.",
+          "Choose Add word. The saved rule can be edited or removed from the list."
+        ]
+      }
     },
     {
       "id": "audiobook-exports",
@@ -87,10 +171,24 @@
       "steps": [
         "In the reader, open Export audio and choose a format and chapter range. Use audiobook details for the title, credits and cover.",
         "For a batch, select documents in Library and choose Export selected. Review the formats and the result for each document.",
-        "Go to Exports to track progress, pause or resume a job, and download a finished file. M4B needs local FFmpeg on the host computer."
+        "Go to Exports → Audiobooks to track progress, pause or resume a job, and download a finished file. M4B needs local FFmpeg on the host computer."
       ],
       "example": "Choose MP3 for broad player support or M4B to keep chapter navigation in a compatible audiobook player.",
-      "related": ["character-casting", "voices", "reading-and-listening"]
+      "related": ["character-casting", "voices", "reading-and-listening"],
+      "troubleshooting": [
+        "If an export is queued for a long time, open Exports and check the job status. Large books may take time to synthesize.",
+        "If M4B is unavailable, check that the app finds FFmpeg on the host. WAV and MP3 are available for ordinary playback."
+      ],
+      "media": {
+        "id": "audiobook-exports",
+        "alt": "The Export audio dialog shows WAV selected and the scope set to the whole sample document.",
+        "caption": "Start a WAV export and download the finished narration from Exports.",
+        "transcript": [
+          "Open Export audio from the player and choose WAV.",
+          "Review What to export and choose Start export.",
+          "In Exports → Audiobooks, wait for the finished job and choose Download."
+        ]
+      }
     },
     {
       "id": "voices",
@@ -104,20 +202,52 @@
         "To download optional voices, open Settings → Engines & models on the host computer. Ungraded voices have no comparable published grade."
       ],
       "example": "Search for Bella and preview the same paragraph in Bella and Heart to compare pacing and emphasis.",
-      "related": ["voice-studio", "appearance-and-highlighting", "character-casting"]
+      "related": ["voice-studio", "appearance-and-highlighting", "character-casting"],
+      "troubleshooting": [
+        "If a voice is missing, reset filters and sort and check whether the voice and its engine are installed.",
+        "If two samples are hard to compare, shorten the comparison passage and keep it the same for both voices."
+      ],
+      "media": {
+        "id": "voices",
+        "alt": "The Voices catalogue is searching for Bella and shows the comparison passage.",
+        "caption": "Compare Bella and Heart on the same sentence and set a default reading voice.",
+        "transcript": [
+          "In Voices, search for Bella. Open Filters & sort to see the optional catalog controls, then close it.",
+          "Enter “The lantern glows beside the gate” as the comparison passage.",
+          "Preview Bella, search for Heart and play the same sentence again.",
+          "Choose Use for reading next to the voice you prefer."
+        ]
+      }
     },
     {
       "id": "voice-studio",
       "title": "Make a custom voice in Voice Studio",
-      "summary": "Use a recording you have permission to use, and choose how to build your voice.",
-      "terms": "studio voice cloning clone microphone recording consent licence sample custom voice Chatterbox matched",
+      "summary": "Design a voice from a description or use a recording you have permission to use.",
+      "terms": "studio voice designer original synthetic Qwen Harbor narrator cloning clone microphone recording consent licence sample custom voice Chatterbox matched",
       "target": "studio",
       "steps": [
-        "On the host computer, open Voice Studio and choose Create voice. Record yourself or someone who has explicitly agreed.",
-        "Follow the recording guidance and preview the result. A matched voice is ready without downloading the optional cloning engine.",
-        "If the cloning engine is available later, a saved recording can be used to make a cloned voice. Your Studio voices appear in Voices."
+        "On the host computer, open Voice Studio and choose Create voice.",
+        "To design an original voice, choose Voice Designer. Install the optional pack, enter a description and sample text, then preview the candidates and save the one you like.",
+        "To use a recording, choose Quick voice or Studio voice. Follow the recording guidance, then preview and save. A matched voice is ready without installing a cloning engine.",
+        "Use your saved voice for reading, choose it for a character, or use it in an audiobook export."
       ],
-      "related": ["voices", "phone-and-tablet"]
+      "related": ["voices", "phone-and-tablet"],
+      "troubleshooting": [
+        "If recording checks flag clipping, silence or background noise, try a clean recording with one speaker.",
+        "If Voice Designer is unavailable, check its hardware requirements in Settings → Engines & models. It needs a compatible NVIDIA GPU on Windows.",
+        "If cloning is unavailable, check optional engine requirements on the host or make a matched voice from installed voices."
+      ],
+      "media": {
+        "id": "voice-studio",
+        "alt": "The Quick voice wizard shows a synthetic WAV sample verified by the local server.",
+        "caption": "Create a matched voice in Voice Studio from a synthetic sample.",
+        "transcript": [
+          "Open Voice Studio, choose Create voice and open Quick voice.",
+          "Load a permitted sample and check the recording report. The demo uses a generated WAV.",
+          "Name the profile and review the permission statement.",
+          "Save the profile and choose Create matched voice to use installed voices."
+        ]
+      }
     },
     {
       "id": "scanned-pdfs",
@@ -127,10 +257,55 @@
       "target": "ocr",
       "steps": [
         "Install Tesseract and the recognition language you need on the host computer, then restart TTSNative. PDFs with selectable text work without it.",
-        "In Library choose Review a scanned PDF. Select the file and page range, preview the pages, and read any warnings.",
+        "In Library, open More import options and choose Review a scanned PDF. Select the file and page range, preview the pages, and read any warnings.",
         "Correct text before choosing Add to library. Shaded, multi-column or handwritten pages may need extra review. The original PDF remains unchanged."
       ],
-      "related": ["importing-documents", "pronunciations"]
+      "related": ["importing-documents", "pronunciations"],
+      "troubleshooting": [
+        "If the app asks for Tesseract, install it on the host with the needed language data, then restart TTSNative.",
+        "Try a smaller page range if review takes too long. Check numbers and names carefully after recognition."
+      ],
+      "media": {
+        "id": "scanned-pdfs",
+        "alt": "The PDF review dialog shows corrected extracted text for page 2 before import.",
+        "caption": "See the warning for a scan without Tesseract, then review a PDF with selectable text.",
+        "transcript": [
+          "In Library, open More import options and choose Review a scanned PDF. The image-only example needs Tesseract on this computer.",
+          "Select a PDF with a text layer and preview page 2.",
+          "Correct the extracted text and choose Add to library."
+        ]
+      }
+    },
+    {
+      "id": "editing-documents",
+      "title": "Correct the text of an imported document",
+      "summary": "Fix spelling or extraction errors in the reader and review your changes before sharing a revised copy.",
+      "terms": "edit editing typing proofread paragraph OCR source original history undo redo review comment annotation export DOCX TXT HTML PDF",
+      "target": "uploads",
+      "steps": [
+        "Open a document in Library. Choose Edit text in the reader, or select a passage before opening the editor.",
+        "Choose a paragraph, edit Reading text and select Save edit. Use a blank line to split a paragraph.",
+        "Open Edit history to compare the original passage and the revised text. Use Undo edit or Redo edit to move between saved states.",
+        "Select a passage and choose Add a comment to keep a private note with the document. Review detached comments after editing their passages.",
+        "Use Export document to save the revised text. Choose Original imported file when you want the retained source file.",
+        "Open Exports → Documents to find recent document downloads. To save a PDF, open the print preview and choose Save as PDF in the system dialog."
+      ],
+      "example": "Correct an OCR error such as grene to green, then listen to that sentence and review the edit before exporting.",
+      "related": ["reading-and-listening", "scanned-pdfs", "managing-storage"],
+      "troubleshooting": [
+        "If the document changed while the editor was open, save any unsaved wording elsewhere, then reopen the passage.",
+        "If a comment is detached after an edit, review it in Document comments before deciding where it belongs."
+      ],
+      "media": {
+        "id": "editing-documents",
+        "alt": "Edit reading text shows the corrected word green in the sample paragraph.",
+        "caption": "Correct a typo, save the revision and compare it with the original in Edit history.",
+        "transcript": [
+          "Open Edit text and select the paragraph.",
+          "Replace grene with green and choose Save edit.",
+          "Open Edit history and compare Before this change with After this change. Undo edit can reverse the revision."
+        ]
+      }
     },
     {
       "id": "appearance-and-highlighting",
@@ -144,7 +319,21 @@
         "Use App zoom or Ctrl+plus, Ctrl+minus and Ctrl+0 in the Windows application. In a browser, use the browser’s zoom controls."
       ],
       "example": "Choose sentence-only tracking and relaxed line spacing if word-by-word motion is distracting.",
-      "related": ["reading-and-listening", "phone-and-tablet"]
+      "related": ["reading-and-listening", "phone-and-tablet"],
+      "troubleshooting": [
+        "If individual words never highlight, that voice or passage may lack reliable word timings. Try Sentence highlighting.",
+        "If the interface itself is too small, use App zoom in the Windows app or the browser’s zoom control."
+      ],
+      "media": {
+        "id": "appearance-and-highlighting",
+        "alt": "Appearance settings show High contrast, Sentence highlighting, Large text and Relaxed line spacing.",
+        "caption": "Change contrast, sentence highlighting and text size before returning to the reader.",
+        "transcript": [
+          "In Settings → Appearance, choose High contrast and set Playback highlighting to Sentence.",
+          "Choose Large text and Relaxed line spacing. Review the sample.",
+          "Open a document to see how the reading settings look on this device."
+        ]
+      }
     },
     {
       "id": "included-books",
@@ -157,7 +346,22 @@
         "Use Explore included books to open or download a title. Check the credits to see where each edition came from.",
         "Remove downloaded originals when you need space. An imported Library copy and its progress are managed separately."
       ],
-      "related": ["importing-documents", "reading-and-listening"]
+      "related": ["importing-documents", "reading-and-listening"],
+      "troubleshooting": [
+        "If Explore is hidden, enable Show included books. Builds that include book files can open them offline.",
+        "If a fresh download fails, retry when the host is online. An already imported Library copy can still open."
+      ],
+      "media": {
+        "id": "included-books",
+        "alt": "Explore shows The Wind in the Willows in Library with a Download and open button after removing its download.",
+        "caption": "Open a prepared download, remove its stored original and keep the Library copy.",
+        "transcript": [
+          "Enable Show included books in Settings.",
+          "In Explore, find The Wind in the Willows. This example starts with the edition already downloaded.",
+          "Choose Read to add and open it. Return to Explore and choose Remove download.",
+          "Continue still opens the Library copy."
+        ]
+      }
     },
     {
       "id": "phone-and-tablet",
@@ -170,7 +374,21 @@
         "On your phone open the address or scan the QR code. Enter the temporary pairing code and open a book from Library.",
         "Remove access from the paired device list. Installing the Android web app and sharing files into it needs trusted HTTPS and a supported browser."
       ],
-      "related": ["importing-documents", "reading-and-listening"]
+      "related": ["importing-documents", "reading-and-listening"],
+      "troubleshooting": [
+        "If your phone cannot connect, confirm both devices are on the same private network, and check the host firewall and LAN settings.",
+        "If a pairing code expires, show a fresh code on the host. The host can also remove individual paired devices."
+      ],
+      "media": {
+        "id": "phone-and-tablet",
+        "alt": "The host’s Phones and tablets settings show the Turn on LAN mode switch and pairing guidance.",
+        "caption": "See the host setting and the blank pairing form. The example leaves LAN mode off.",
+        "transcript": [
+          "Open Settings → Phones and tablets on the host and read what LAN mode shares.",
+          "Turn on LAN mode only on a private network you trust.",
+          "On the other device, scan the host’s QR code or enter its temporary code in Pair this device."
+        ]
+      }
     },
     {
       "id": "automation-and-privacy",
@@ -183,7 +401,85 @@
         "In Settings, check Privacy, Speech API or About to review access. Keep credentials private and grant assistants only the operations they need.",
         "About shows the current version, diagnostics and release history. Restore defaults resets preferences. Use the separate confirmations in Pronunciation and Dialogue recognition to clear custom rules and tags."
       ],
-      "related": ["phone-and-tablet", "appearance-and-highlighting"]
+      "related": ["phone-and-tablet", "appearance-and-highlighting"],
+      "troubleshooting": [
+        "If a local program cannot connect, check the displayed loopback address, the API switch and that program’s token.",
+        "If a token was copied into an unintended location, revoke it in Local speech API and create a replacement for the approved program."
+      ],
+      "media": {
+        "id": "automation-and-privacy",
+        "alt": "Local speech API settings show the API on with no access token created.",
+        "caption": "Review local privacy settings and turn the optional speech API on and off.",
+        "transcript": [
+          "Open Settings → Privacy to review what TTSNative stores locally.",
+          "Open Local speech API and turn it on for the program you intend to use.",
+          "Keep the access token private. Turn the API off when it is no longer needed."
+        ]
+      }
+    },
+    {
+      "id": "managing-storage",
+      "title": "Review local storage and set an audio cache limit",
+      "summary": "See where TTSNative uses disk space, adjust how much generated narration it keeps and inspect individual files.",
+      "terms": "storage disk space cache size MB GB allocation limit recommended clear cleanup delete category local remove recovered reclaim",
+      "target": "storage",
+      "steps": [
+        "On the host computer, open Settings → Storage to see free space, audio cache usage and the categories using disk space.",
+        "Under Audio cache allocation, choose MB or GB, enter a maximum and choose Apply limit. Restore recommended returns to the app’s default allocation.",
+        "When the new limit is below current usage, review the confirmation. TTSNative removes the least recently used eligible clips first and keeps clips in active use.",
+        "Open a storage category to see its items. Use the action beside an item to remove it or open its management page.",
+        "Choose Clear audio cache and review the confirmation to reclaim space used by regenerable clips. The result reports how much space was recovered."
+      ],
+      "example": "Use a smaller cache on a laptop with limited disk space. Keep a larger cache if you repeatedly listen to long books.",
+      "related": ["backup-recovery", "audiobook-exports", "included-books", "editing-documents"],
+      "troubleshooting": [
+        "If active clips were kept, check again after playback or export ends.",
+        "If a file could not be removed, close other applications using it and retry. Back up irreplaceable recordings or exports before removing them."
+      ],
+      "media": {
+        "id": "managing-storage",
+        "alt": "Storage settings show generated audio and a 512 MB cache limit before it is applied.",
+        "caption": "Inspect a category, change the cache limit and clear generated audio.",
+        "transcript": [
+          "Under Audio and exports, open Audio cache and sort its generated clips.",
+          "Enter a maximum in MB or GB and choose Apply limit.",
+          "Review and confirm Clear audio cache. Storage reports the space recovered."
+        ]
+      }
+    },
+    {
+      "id": "backup-recovery",
+      "title": "Back up and recover your library",
+      "summary": "Create and verify a database checkpoint or a portable archive of the library and its files.",
+      "terms": "database backups restore recovery preserve updates move verify storage copies corrupt migrate",
+      "target": "backup",
+      "steps": [
+        "Open Settings → Backup & recovery. Storage also links to this page.",
+        "Choose Create database checkpoint for reading text, notes, casts, library organization and server settings. Choose Verify to check it, or Restore to a new folder to inspect a separate copy.",
+        "For an archive you can move to another drive, choose a Backup scope and select Create portable backup. Essential includes the library and its recordings, voices, covers and imported media. Complete also includes finished and unfinished audiobook exports.",
+        "Choose Verify backup and review the contents summary before downloading. Restore separate library creates a separate folder for inspection. Keep backups private and store a copy separately from the host."
+      ],
+      "troubleshooting": [
+        "If verification fails, keep the active library and choose a different known-good copy.",
+        "If you need finished or unfinished audiobooks in an archive, choose Complete with exports. Keep backups on a separate drive."
+      ],
+      "related": [
+        "managing-storage",
+        "importing-documents",
+        "audiobook-exports",
+        "automation-and-privacy"
+      ],
+      "media": {
+        "id": "backup-recovery",
+        "alt": "Portable backups shows a verified archive and its download and restore controls.",
+        "caption": "Verify a database checkpoint and a portable archive, then download the archive.",
+        "transcript": [
+          "In Settings → Backup & recovery, create a database checkpoint and choose Verify.",
+          "In Portable backups, select Complete with exports as the backup scope.",
+          "Create a portable backup and choose Verify backup to check the archive.",
+          "Review the contents and choose Download."
+        ]
+      }
     }
   ]
 }

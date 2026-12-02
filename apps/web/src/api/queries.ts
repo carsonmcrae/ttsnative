@@ -8,13 +8,15 @@
  * Does NOT belong: Presentation or playback state.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, apiBlob } from './client';
+import { api, ApiError, apiBlob } from './client';
 import type {
   Cleanup,
   Delivery,
+  DevicePreference,
   DocumentDetail,
   DocumentSummary,
   EngineInfo,
+  EnginePerformance,
   JobOut,
   Preferences,
   SectionContent,
@@ -71,12 +73,43 @@ export function useVoices() {
   return useQuery({ queryKey: keys.voices, queryFn: () => api<VoiceInfo[]>('/api/voices') });
 }
 
-export function useEngines() {
+export function useEngines(refreshPerformance = false) {
   return useQuery({
     queryKey: keys.engines,
     queryFn: () => api<EngineInfo[]>('/api/engines'),
-    refetchInterval: (query) =>
-      query.state.data?.some((engine) => engine.status === 'installing') ? POLL_MS : false,
+    refetchInterval: (query) => {
+      if (query.state.data?.some((engine) => engine.status === 'installing')) return POLL_MS;
+      return refreshPerformance ? 8_000 : false;
+    },
+  });
+}
+
+export function useEngineDevice(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (preference: DevicePreference) =>
+      api<EnginePerformance>(`/api/engines/${id}/performance`, {
+        method: 'PUT',
+        json: { preference },
+      }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.engines }),
+  });
+}
+
+const KOKORO_ACCELERATOR = '/api/engines/kokoro/accelerator';
+
+export function useInstallKokoroAccelerator() {
+  return useMutation({
+    mutationFn: (confirmedBytes: number) =>
+      api<JobOut>(KOKORO_ACCELERATOR, { method: 'POST', json: { confirmedBytes } }),
+  });
+}
+
+export function useRemoveKokoroAccelerator() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<void>(KOKORO_ACCELERATOR, { method: 'DELETE' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.engines }),
   });
 }
 
@@ -87,6 +120,15 @@ export function useJob(id: string | null | undefined) {
     enabled: Boolean(id),
     refetchInterval: (query) =>
       query.state.data && !ACTIVE_JOB.has(query.state.data.status) ? false : POLL_MS,
+  });
+}
+
+export function useRecentJobs(open: boolean) {
+  return useQuery({
+    queryKey: ['jobs'],
+    queryFn: ({ signal }) => api<JobOut[]>('/api/jobs', { signal }),
+    enabled: open,
+    refetchInterval: (query) => (open && query.state.data?.some(isJobActive) ? POLL_MS : false),
   });
 }
 
@@ -156,6 +198,9 @@ export function useUpdateSection() {
     onSuccess: (doc) => {
       client.setQueryData(keys.document(doc.id), doc);
       void client.invalidateQueries({ queryKey: [...keys.document(doc.id), 'sections'] });
+      void client.invalidateQueries({
+        queryKey: [...keys.document(doc.id), 'characters', 'sections'],
+      });
     },
   });
 }
@@ -189,8 +234,17 @@ export function useInstallEngine() {
         method: 'POST',
         json: { option: input.option ?? null },
       }),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.engines }),
+    onSuccess: (job, { engineId }) => {
+      console.log('[TTSNative] Engine install accepted', { engineId, jobId: job.id });
+      return client.invalidateQueries({ queryKey: keys.engines });
+    },
+    onError: (error, { engineId }) => reportEngineRequestFailure(engineId, 'install', error),
   });
+}
+
+function reportEngineRequestFailure(engineId: string, operation: string, error: Error) {
+  const code = error instanceof ApiError ? error.code : 'unexpected';
+  console.warn('[TTSNative] Engine request failed', { engineId, operation, code });
 }
 
 /**
@@ -202,7 +256,15 @@ export function useEngineJob(action: 'update' | 'repair') {
   return useMutation({
     mutationFn: (engineId: string) =>
       api<JobOut>(`/api/engines/${engineId}/${action}`, { method: 'POST' }),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.engines }),
+    onSuccess: (job, engineId) => {
+      console.log('[TTSNative] Engine request accepted', {
+        engineId,
+        operation: action,
+        jobId: job.id,
+      });
+      return client.invalidateQueries({ queryKey: keys.engines });
+    },
+    onError: (error, engineId) => reportEngineRequestFailure(engineId, action, error),
   });
 }
 
@@ -223,15 +285,6 @@ export function useCancelJob() {
   return useMutation({
     mutationFn: (jobId: string) => api<JobOut>(`/api/jobs/${jobId}/cancel`, { method: 'POST' }),
     onSuccess: (job) => client.setQueryData(keys.job(job.id), job),
-  });
-}
-
-export function useClearCache() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: () =>
-      api<{ removedEntries: number }>('/api/system/cache/clear', { method: 'POST' }),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.system }),
   });
 }
 

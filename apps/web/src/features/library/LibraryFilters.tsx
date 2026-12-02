@@ -3,13 +3,14 @@
 /**
  * Purpose: Searching, filtering and sorting the documents of a library view.
  * Scope: The filter state (search text, sort, genre, type, progress), the pure functions that apply
- *   it to a list, the sort remembered on this device, and the toolbar that edits it: a search box,
- *   a sort menu and three narrow selects. Search covers titles, authors, file names and tags.
+ *   it to a list, the sort remembered on this device, and the search toolbar with optional
+ *   filters. Search covers titles, authors, file names and tags.
  * Does NOT belong: Choosing the view (views.ts) or drawing the documents (LibraryList.tsx).
  */
 import { Search } from 'lucide-react';
 import type { DocumentSummary, Genre, WorkType } from '@/api/types';
-import { Input, Select } from '@/components/ui/Field';
+import { Input } from '@/components/ui/Field';
+import { FilterSelect, SearchFilters } from '@/components/ui/SearchFilters';
 import { isFinished, isResumable } from './views';
 import { GENRES, WORK_TYPES } from './vocabulary';
 
@@ -36,6 +37,14 @@ const STATUSES: readonly { value: Status; label: string }[] = [
   { value: 'unread', label: 'Not started' },
   { value: 'reading', label: 'In progress' },
   { value: 'finished', label: 'Finished' },
+];
+const GENRE_CHOICES = [
+  { value: '', label: 'Any genre' } as const,
+  ...GENRES.map(({ id, label }) => ({ value: id, label })),
+];
+const TYPE_CHOICES = [
+  { value: '', label: 'Any type' } as const,
+  ...WORK_TYPES.map(({ id, label }) => ({ value: id, label })),
 ];
 const STORAGE_KEY = 'ltts.librarySort';
 
@@ -122,77 +131,64 @@ export function LibraryFilterBar({
   onChange,
 }: Readonly<{ filters: Filters; onChange: (filters: Filters) => void }>) {
   const set = (change: Partial<Filters>) => onChange({ ...filters, ...change });
+  const activeCount =
+    Number(Boolean(filters.genre)) +
+    Number(Boolean(filters.type)) +
+    Number(filters.status !== 'any') +
+    Number(filters.sort !== 'recent');
   return (
-    <div className="mb-4 flex flex-col gap-2">
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <div className="relative flex-1">
-          <Search
-            size={16}
-            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-subtle"
+    <div className="mb-4">
+      <SearchFilters
+        activeCount={activeCount}
+        search={
+          <div className="relative">
+            <Search
+              size={16}
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-subtle"
+            />
+            <Input
+              type="search"
+              aria-label="Search your library"
+              placeholder="Search library"
+              title="Search by title, author, file name or tag"
+              className="pl-9 max-sm:h-11"
+              value={filters.query}
+              onChange={(event) => set({ query: event.target.value })}
+            />
+          </div>
+        }
+      >
+        <div className="grid gap-3 @min-[24rem]:grid-cols-2 @min-[41rem]:grid-cols-4">
+          <FilterSelect
+            label="Sort by"
+            value={filters.sort}
+            choices={SORTS}
+            onChange={(sort) => {
+              set({ sort });
+              saveSort(sort);
+            }}
           />
-          <Input
-            type="search"
-            aria-label="Search your library"
-            placeholder="Search by title, author, file name or tag"
-            className="pl-9"
-            value={filters.query}
-            onChange={(event) => set({ query: event.target.value })}
+          <FilterSelect
+            label="Genre"
+            value={filters.genre}
+            choices={GENRE_CHOICES}
+            onChange={(genre) => set({ genre })}
+          />
+          <FilterSelect
+            label="Type"
+            value={filters.type}
+            choices={TYPE_CHOICES}
+            onChange={(type) => set({ type })}
+          />
+          <FilterSelect
+            label="Progress"
+            value={filters.status}
+            choices={STATUSES}
+            onChange={(status) => set({ status })}
           />
         </div>
-        <Select
-          aria-label="Sort by"
-          className="sm:w-52"
-          value={filters.sort}
-          onChange={(event) => {
-            const next = event.target.value as Sort;
-            set({ sort: next });
-            saveSort(next);
-          }}
-        >
-          {SORTS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </Select>
-      </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <Select
-          aria-label="Genre"
-          value={filters.genre}
-          onChange={(event) => set({ genre: event.target.value as Genre | '' })}
-        >
-          <option value="">Any genre</option>
-          {GENRES.map((genre) => (
-            <option key={genre.id} value={genre.id}>
-              {genre.label}
-            </option>
-          ))}
-        </Select>
-        <Select
-          aria-label="Type"
-          value={filters.type}
-          onChange={(event) => set({ type: event.target.value as WorkType | '' })}
-        >
-          <option value="">Any type</option>
-          {WORK_TYPES.map((type) => (
-            <option key={type.id} value={type.id}>
-              {type.label}
-            </option>
-          ))}
-        </Select>
-        <Select
-          aria-label="Progress"
-          value={filters.status}
-          onChange={(event) => set({ status: event.target.value as Status })}
-        >
-          {STATUSES.map((status) => (
-            <option key={status.value} value={status.value}>
-              {status.label}
-            </option>
-          ))}
-        </Select>
-      </div>
+      </SearchFilters>
     </div>
   );
 }

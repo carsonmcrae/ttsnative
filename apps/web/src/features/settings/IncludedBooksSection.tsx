@@ -50,12 +50,13 @@ function BookControls({ books }: Readonly<{ books: IncludedBooksStatus }>) {
       )}
       {books.bundled ? (
         <p className="text-sm text-muted">
-          This copy comes with the book files. They are available offline.
+          This installation comes with the book files. They are available offline in Explore.
         </p>
       ) : (
         <>
           <p className="text-sm text-muted">
-            TTSNative downloads each included book the first time you open it.
+            The first time you open an included book, TTSNative downloads its EPUB and adds a copy
+            to your library.
           </p>
           <p className="text-sm">
             {pluralize(books.downloadedCount, 'download')} · {formatBytes(books.downloadedBytes)}

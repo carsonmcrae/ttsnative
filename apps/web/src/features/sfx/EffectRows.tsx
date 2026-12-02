@@ -8,11 +8,23 @@
  *   changed since. Also the small labels the panel and dialogs reuse.
  * Does NOT belong: Fetching, playing or deciding anything (SoundPanel, session.ts).
  */
-import { Check, Pencil, Play, Repeat, Square, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Check,
+  Pencil,
+  Play,
+  Repeat,
+  Square,
+  Trash2,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { SfxEffect } from '@/api/types';
 import { IconButton } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Feedback';
+import { cn } from '@/lib/cn';
 
 /** Where in its sentence an effect sounds, in plain words. */
 export function placementLabel(effect: SfxEffect): string {
@@ -61,27 +73,35 @@ function EffectCard({
   muted = false,
 }: Readonly<CardProps>) {
   return (
-    <li className="rounded-[var(--radius-md)] border border-line" data-effect-id={effect.id}>
-      <button
-        type="button"
-        onClick={onJump}
-        className="w-full px-2.5 pt-2 text-left text-[13px] leading-snug hover:bg-surface-2"
-      >
-        <span className={muted ? 'line-clamp-2 text-muted' : 'line-clamp-2'}>{effect.text}</span>
-      </button>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 pt-1">
-        <span className="text-sm font-medium">{soundName}</span>
+    <li
+      className="min-w-0 rounded-[var(--radius-md)] border border-line bg-surface"
+      data-effect-id={effect.id}
+    >
+      <div className="grid gap-1.5 p-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-sm font-semibold wrap-anywhere">{soundName}</span>
+          <Badge tone={effect.origin === 'suggested' ? 'neutral' : 'accent'}>
+            {ownerLabel(effect)}
+          </Badge>
+        </div>
         <span className="text-xs text-muted">{placementLabel(effect)}</span>
-        <Badge tone={effect.origin === 'suggested' ? 'neutral' : 'accent'}>
-          {ownerLabel(effect)}
-        </Badge>
+        <button
+          type="button"
+          onClick={onJump}
+          className="flex min-w-0 items-start gap-2 rounded-[var(--radius-sm)] bg-surface-2 px-2.5 py-2 text-left text-[13px] leading-snug transition-colors hover:bg-surface-3"
+        >
+          <span className={cn('line-clamp-2 min-w-0 flex-1 wrap-anywhere', muted && 'text-muted')}>
+            {effect.text}
+          </span>
+          <ArrowUpRight aria-hidden="true" size={14} className="mt-0.5 shrink-0 text-muted" />
+        </button>
+        {effect.stale ? (
+          <p className="text-xs leading-snug font-medium text-warning">
+            The text here changed, so this effect isn’t played.
+          </p>
+        ) : null}
       </div>
-      {effect.stale ? (
-        <p className="px-2.5 pt-1 text-xs font-medium text-warning">
-          The text here changed, so this effect isn’t played.
-        </p>
-      ) : null}
-      <div className="flex items-center justify-end gap-0.5 px-1 pb-1">
+      <div className="flex flex-wrap items-center justify-end gap-1 border-t border-line px-2 py-1.5 pointer-coarse:[&>button]:size-10">
         <IconButton
           size="sm"
           label={previewing ? `Stop the preview of ${soundName}` : `Preview ${soundName}`}

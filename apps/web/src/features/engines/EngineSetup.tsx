@@ -21,6 +21,7 @@ import {
   useUninstallEngine,
 } from '@/api/queries';
 import type { EngineInfo, InstallOption, JobOut } from '@/api/types';
+import { DESIGNER_ENGINE_ID } from '@/api/voiceDesignerQueries';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Badge, Banner } from '@/components/ui/Feedback';
@@ -57,6 +58,14 @@ function useEngineInstall(engine: EngineInfo) {
     notified.current = finished.id;
     void refetch();
     const verb = VERB[jobKind(finished)];
+    const outcome = {
+      jobId: finished.id,
+      operation: jobKind(finished),
+      status: finished.status,
+      code: finished.errorCode,
+    };
+    if (finished.status === 'failed') console.error('[TTSNative] Engine job failed', outcome);
+    else console.log('[TTSNative] Engine job finished', outcome);
     if (finished.status === 'succeeded') toast.notify('success', `${engine.name} ${verb.done}`);
     if (finished.status === 'failed')
       toast.notify('error', `${engine.name} ${jobKind(finished)} failed`, finished.message);
@@ -240,6 +249,10 @@ function MaintenanceNotice({
 function RemoveEngine({ engine }: Readonly<{ engine: EngineInfo }>) {
   const uninstall = useUninstallEngine();
   const [open, setOpen] = useState(false);
+  const description =
+    engine.id === DESIGNER_ENGINE_ID
+      ? 'This removes the downloaded models and runtime. Your designed voices, audition samples and documents are kept. Reinstall to generate new narration with these voices.'
+      : 'The model files are deleted and cached audio is cleared. Your documents and voice recordings are kept. You can reinstall at any time.';
   return (
     <>
       <Button size="sm" variant="ghost" icon={<Trash2 size={15} />} onClick={() => setOpen(true)}>
@@ -249,7 +262,7 @@ function RemoveEngine({ engine }: Readonly<{ engine: EngineInfo }>) {
         open={open}
         onOpenChange={setOpen}
         title={`Remove ${engine.name}?`}
-        description="The model files are deleted and cached audio is cleared. Your documents and voice recordings are kept. You can reinstall at any time."
+        description={description}
         confirmLabel="Remove"
         busy={uninstall.isPending}
         onConfirm={() => uninstall.mutate(engine.id, { onSettled: () => setOpen(false) })}
@@ -258,16 +271,40 @@ function RemoveEngine({ engine }: Readonly<{ engine: EngineInfo }>) {
   );
 }
 
-export function EnginePanel({ engine }: Readonly<{ engine: EngineInfo }>) {
+export function EnginePanel({
+  engine,
+  targeted = false,
+}: Readonly<{ engine: EngineInfo; targeted?: boolean }>) {
   const { install, update, repair, job } = useEngineInstall(engine);
   const recommended =
     engine.installOptions.find((option) => option.recommended) ?? engine.installOptions[0];
   const [option, setOption] = useState(recommended?.id);
+  const [confirmInstall, setConfirmInstall] = useState(false);
   const { active, present, blocked, installable } = installState(engine, job);
   const chosen = engine.installOptions.find((item) => item.id === option);
+  const download = formatBytes(chosen?.downloadBytes ?? 0);
+  const designer = engine.id === DESIGNER_ENGINE_ID;
+  const startInstall = () => install.mutate({ engineId: engine.id, option });
+  const panel = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!targeted) return;
+    const element = panel.current!;
+    // Run after the Settings section's focus and scroll effect.
+    const frame = requestAnimationFrame(() => {
+      element.focus({ preventScroll: true });
+      element.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [targeted]);
 
   return (
-    <article className="flex flex-col gap-4" aria-labelledby={`engine-${engine.id}`}>
+    <article
+      ref={panel}
+      tabIndex={targeted ? -1 : undefined}
+      className="flex scroll-mt-3 flex-col gap-4 rounded-[var(--radius-md)] focus:outline-2 focus:outline-offset-4 focus:outline-accent"
+      aria-labelledby={`engine-${engine.id}`}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -302,12 +339,30 @@ export function EnginePanel({ engine }: Readonly<{ engine: EngineInfo }>) {
           <Button
             variant="primary"
             icon={<Download size={16} />}
-            onClick={() => install.mutate({ engineId: engine.id, option })}
+            onClick={() => (designer ? setConfirmInstall(true) : startInstall())}
             loading={install.isPending}
           >
-            Install {engine.name} ({formatBytes(chosen?.downloadBytes ?? 0)})
+            Install {engine.name} ({download})
           </Button>
         </div>
+      ) : null}
+      {designer ? (
+        <ConfirmDialog
+          open={confirmInstall}
+          onOpenChange={setConfirmInstall}
+          title={`Install ${engine.name}?`}
+          description={
+            chosen
+              ? `This downloads about ${download} of models and runtime for local voice design. Allow about ${formatBytes(chosen.diskBytes)} of disk space.`
+              : 'This downloads models and a runtime for local voice design.'
+          }
+          confirmLabel="Start download"
+          destructive={false}
+          onConfirm={() => {
+            setConfirmInstall(false);
+            startInstall();
+          }}
+        />
       ) : null}
     </article>
   );

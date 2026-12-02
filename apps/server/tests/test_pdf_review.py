@@ -8,7 +8,6 @@ keep the uploaded PDF temporary. Does NOT belong: Tesseract execution tests (``t
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -24,10 +23,8 @@ PREVIEW = "/api/documents/ocr-preview"
 
 
 @pytest.fixture
-def client(settings: Settings, services: Services) -> Iterator[TestClient]:
-    app = create_app(settings, services=services)
-    with TestClient(app, client=("127.0.0.1", 50000), headers={"X-LTTS-Client": "web"}) as local:
-        yield local
+def client(loopback_client: TestClient) -> TestClient:
+    return loopback_client
 
 
 def test_preview_scans_only_the_requested_pages_and_imports_edits(
@@ -62,6 +59,9 @@ def test_preview_scans_only_the_requested_pages_and_imports_edits(
     assert [(section["title"], section["page"]) for section in document["sections"]] == [("Page 2", 2)]
     section = client.get(f"/api/documents/{document['id']}/sections/0").json()
     assert section["segments"][0]["text"] == "Corrected sentence from page two."
+    export = f"/api/documents/{document['id']}/document-export"
+    assert client.get(export, params={"format": "source"}).content == pdf
+    assert "Corrected sentence from page two." in client.get(export, params={"format": "txt"}).text
     repeated = client.post(f"{PREVIEW}/commit", json=commit)
     assert repeated.json()["error"]["code"] == "pdf_preview_expired"
 

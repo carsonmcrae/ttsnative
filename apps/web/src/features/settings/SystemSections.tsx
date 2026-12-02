@@ -8,17 +8,20 @@
  *   features/updates) and a copyable diagnostics report.
  * Does NOT belong: User preferences (PreferenceSections).
  */
-import { ClipboardCopy, Lock, Trash2 } from 'lucide-react';
+import { ClipboardCopy, Lock } from 'lucide-react';
 import { useState } from 'react';
+import { useLocation } from 'react-router';
 import { describeError } from '@/api/client';
-import { useClearCache, useEngines, useSystem } from '@/api/queries';
+import { useEngines, useSystem } from '@/api/queries';
 import type { SystemInfo } from '@/api/types';
 import { Button } from '@/components/ui/Button';
-import { ConfirmDialog } from '@/components/ui/Dialog';
-import { Banner, ProgressBar, Skeleton } from '@/components/ui/Feedback';
+import { Banner, Skeleton } from '@/components/ui/Feedback';
 import { Section } from '@/components/ui/Layout';
 import { useToast } from '@/components/ui/Toast';
 import { EnginePanel } from '@/features/engines/EngineSetup';
+import { PerformanceSettings } from '@/features/engines/PerformanceSettings';
+import { ImportedMediaPanel } from '@/features/imported-media/ImportedMediaPanel';
+import { JobActivityButton } from '@/features/jobs/JobActivity';
 import { AboutUpdates } from '@/features/updates/AboutUpdates';
 import { isDesktop } from '@/lib/desktop';
 import { formatBytes } from '@/lib/format';
@@ -26,9 +29,14 @@ import { AUTHOR, COPYRIGHT, HOMEPAGE, LICENSE, PROJECT } from '@/lib/provenance'
 
 import { baseVersion } from '@/lib/releaseHistory';
 import { appVersion } from '@/lib/version';
+import { BackupRecovery } from './BackupRecovery';
+import { StoragePanel } from './StoragePanel';
+import { onThisComputer } from '@/features/lan/LanIndicator';
 
 export function EnginesSection() {
-  const engines = useEngines();
+  const engines = useEngines(true);
+  const { hash, search } = useLocation();
+  const targeted = hash === '#engines' ? new URLSearchParams(search).get('engine') : null;
   return (
     <Section
       id="engines"
@@ -37,10 +45,13 @@ export function EnginesSection() {
     >
       {engines.isPending ? <Skeleton className="h-32" /> : null}
       {engines.isError ? <Banner tone="error">{describeError(engines.error)}</Banner> : null}
+      {engines.data?.some((engine) => engine.performance) ? (
+        <PerformanceSettings engines={engines.data} />
+      ) : null}
       <div className="flex flex-col divide-y divide-line">
         {(engines.data ?? []).map((engine) => (
           <div key={engine.id} className="py-5 first:pt-0 last:pb-0">
-            <EnginePanel engine={engine} />
+            <EnginePanel engine={engine} targeted={engine.id === targeted} />
           </div>
         ))}
       </div>
@@ -49,82 +60,45 @@ export function EnginesSection() {
 }
 
 export function StorageSection() {
-  const system = useSystem();
-  const clear = useClearCache();
-  const toast = useToast();
-  const [confirm, setConfirm] = useState(false);
-  const storage = system.data?.storage;
-  const rows: [string, number][] = storage
-    ? [
-        ['Voice models', storage.modelsBytes],
-        ['Audio cache', storage.audioCacheBytes],
-        ['Voice recordings', storage.voicesBytes],
-        ['Exports', storage.exportsBytes],
-        ['Library database', storage.databaseBytes],
-      ]
-    : [];
+  return (
+    <Section id="storage" title="Storage">
+      {onThisComputer() ? (
+        <StoragePanel />
+      ) : (
+        <p className="text-sm text-muted">
+          Inspect files and manage storage on the computer running TTSNative.
+        </p>
+      )}
+    </Section>
+  );
+}
+
+export function MusicEffectsSection() {
   return (
     <Section
-      id="storage"
-      title="Storage"
-      description={storage ? `Data folder: ${storage.dataDir}` : undefined}
+      id="music-effects"
+      title="Music & sound effects"
+      description="Import audio and choose where it plays alongside your reading."
     >
-      {storage ? (
-        <div className="flex flex-col gap-4">
-          <dl className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
-            {rows.map(([label, bytes]) => (
-              <div key={label} className="flex justify-between gap-3 border-b border-line py-1.5">
-                <dt className="text-muted">{label}</dt>
-                <dd className="font-medium tabular-nums">{formatBytes(bytes)}</dd>
-              </div>
-            ))}
-          </dl>
-          <div>
-            <div className="mb-1.5 flex justify-between text-[13px] text-muted">
-              <span>Audio cache</span>
-              <span>
-                {formatBytes(storage.audioCacheBytes)} of{' '}
-                {formatBytes(storage.audioCacheLimitBytes)} limit
-              </span>
-            </div>
-            <ProgressBar
-              value={storage.audioCacheBytes / Math.max(storage.audioCacheLimitBytes, 1)}
-              label="Audio cache usage"
-            />
-            <p className="mt-2 text-[13px] text-muted">
-              Older audio is removed automatically when the cache is full.{' '}
-              {formatBytes(storage.freeBytes)} free on this disk.
-            </p>
-          </div>
-          <div>
-            <Button icon={<Trash2 size={15} />} onClick={() => setConfirm(true)}>
-              Clear audio cache
-            </Button>
-          </div>
-        </div>
+      {onThisComputer() ? (
+        <ImportedMediaPanel />
       ) : (
-        <Skeleton className="h-28" />
+        <p className="text-sm text-muted">
+          Import and manage audio on the computer running TTSNative.
+        </p>
       )}
-      <ConfirmDialog
-        open={confirm}
-        onOpenChange={setConfirm}
-        title="Clear the audio cache?"
-        description="Generated audio is deleted. Documents, voices and models are kept; audio is regenerated as you listen."
-        confirmLabel="Clear cache"
-        busy={clear.isPending}
-        onConfirm={() =>
-          clear.mutate(undefined, {
-            onSuccess: (result) => {
-              setConfirm(false);
-              toast.notify(
-                'success',
-                'Audio cache cleared',
-                `${result.removedEntries} clips removed.`,
-              );
-            },
-          })
-        }
-      />
+    </Section>
+  );
+}
+
+export function BackupSection() {
+  return (
+    <Section
+      id="backup-recovery"
+      title="Backup & recovery"
+      description="Back up your library and verify or restore a saved copy."
+    >
+      <BackupRecovery />
     </Section>
   );
 }
@@ -217,33 +191,35 @@ export function AboutSection() {
           </div>
         ))}
       </dl>
-      {info ? (
-        <Button
-          className="mt-4"
-          icon={<ClipboardCopy size={15} />}
-          onClick={() => {
-            const report = diagnosticsReport(info, version);
-            // A phone on the home network uses plain HTTP, where browsers offer no clipboard: the
-            // report is then shown below to copy by hand instead of the button doing nothing.
-            void Promise.resolve()
-              .then(() => navigator.clipboard.writeText(report))
-              .then(() => {
-                setUncopied(null);
-                toast.notify(
-                  'success',
-                  'Diagnostics copied',
-                  'Contains no documents or personal data.',
-                );
-              })
-              .catch(() => {
-                setUncopied(report);
-                toast.notify('error', 'Copy failed', 'Select the details below and copy them.');
-              });
-          }}
-        >
-          Copy diagnostics
-        </Button>
-      ) : null}
+      <div className="mt-4 flex flex-wrap gap-2">
+        {info ? (
+          <Button
+            icon={<ClipboardCopy size={15} />}
+            onClick={() => {
+              const report = diagnosticsReport(info, version);
+              // A phone on the home network uses plain HTTP, where browsers offer no clipboard: the
+              // report is then shown below to copy by hand instead of the button doing nothing.
+              void Promise.resolve()
+                .then(() => navigator.clipboard.writeText(report))
+                .then(() => {
+                  setUncopied(null);
+                  toast.notify(
+                    'success',
+                    'Diagnostics copied',
+                    'Contains no documents or personal data.',
+                  );
+                })
+                .catch(() => {
+                  setUncopied(report);
+                  toast.notify('error', 'Copy failed', 'Select the details below and copy them.');
+                });
+            }}
+          >
+            Copy diagnostics
+          </Button>
+        ) : null}
+        {onThisComputer() ? <JobActivityButton /> : null}
+      </div>
       {uncopied === null ? null : (
         <textarea
           readOnly

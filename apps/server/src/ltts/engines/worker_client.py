@@ -31,6 +31,26 @@ class WorkerError(SynthesisError):
     code = "engine_worker_failed"
 
 
+class WorkerProcessError(WorkerError):
+    """The worker exited or timed out, independently of the operation it was running."""
+
+
+class WorkerAcceleratorError(WorkerError):
+    code = "accelerator_out_of_memory"
+
+
+def _report_failure(operation: str, request_id: int, reply: dict[str, Any]) -> None:
+    log.error(
+        "voice engine worker request failed",
+        extra={"worker_request_id": request_id, **failure_fields(operation, reply)},
+    )
+    if reply.get("acceleratorMemory") is True:
+        raise WorkerAcceleratorError("The voice engine ran out of accelerator memory.")
+    if reply.get("acceleratorUnavailable") is True:
+        raise WorkerAcceleratorError("The voice engine could not use the accelerator.", code="accelerator_unavailable")
+    raise WorkerError("The voice engine reported an error.")
+
+
 class WorkerClient:
     def __init__(
         self, argv: list[str], env: dict[str, str], cwd: Path, idle_unload_s: float, idle_check_s: float = 15.0
@@ -45,12 +65,21 @@ class WorkerClient:
         self._lock = threading.Lock()
         self._ids = itertools.count(1)
         self._last_used = time.monotonic()
+        self._closed = threading.Event()
         self.loaded: dict[str, Any] | None = None
         threading.Thread(target=self._idle_watch, name="worker-idle", daemon=True).start()
 
     @property
     def running(self) -> bool:
         return self._proc is not None and self._proc.poll() is None
+
+    def loaded_for_call(self) -> dict[str, Any] | None:
+        """Invalidate a dead process and keep a live one from idling out before the next request."""
+        with self._lock:
+            self._last_used = time.monotonic()
+            if not self.running:
+                self.loaded = None
+            return self.loaded
 
     def _start(self) -> None:
         self._replies = queue.Queue()
@@ -80,25 +109,32 @@ class WorkerClient:
             except json.JSONDecodeError:
                 log.warning("worker wrote a non-protocol line to stdout")
 
+    def _ensure_running(self) -> None:
+        if self.running:
+            return
+        if self.loaded:
+            self.stop()
+            raise WorkerProcessError("The voice engine process stopped unexpectedly.")
+        self._start()
+
     def call(self, op: str, timeout_s: float, **fields: Any) -> dict[str, Any]:
         with self._lock:
-            if not self.running:
-                self._start()
+            self._ensure_running()
             if self._proc is None or self._proc.stdin is None:
-                raise WorkerError("The voice engine process could not be started.")
+                raise WorkerProcessError("The voice engine process could not be started.")
             request_id = next(self._ids)
             try:
                 self._proc.stdin.write(json.dumps({"id": request_id, "op": op, **fields}) + "\n")
                 self._proc.stdin.flush()
             except OSError as exc:
                 self.stop()
-                raise WorkerError("The voice engine process stopped unexpectedly.") from exc
+                raise WorkerProcessError("The voice engine process stopped unexpectedly.") from exc
             deadline = time.monotonic() + timeout_s
             while True:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     self.stop()
-                    raise WorkerError("The voice engine took too long and was restarted.", code="engine_timeout")
+                    raise WorkerProcessError("The voice engine took too long and was restarted.", code="engine_timeout")
                 try:
                     reply = self._replies.get(timeout=min(remaining, 1.0))
                 except queue.Empty:
@@ -108,18 +144,20 @@ class WorkerClient:
                             extra={"worker_request_id": request_id, **failure_fields(op, {})},
                         )
                         self.stop()
-                        raise WorkerError("The voice engine process crashed. See the server log.") from None
+                        raise WorkerProcessError("The voice engine process crashed. See the server log.") from None
                     continue
                 if reply.get("id") == request_id:
                     break
             self._last_used = time.monotonic()
         if not reply.get("ok"):
-            log.error(
-                "voice engine worker request failed",
-                extra={"worker_request_id": request_id, **failure_fields(op, reply)},
-            )
-            raise WorkerError("The voice engine reported an error.")
+            _report_failure(op, request_id, reply)
         return reply
+
+    def close(self) -> None:
+        """Release the process and its idle watcher when the engine discards this client."""
+        self._closed.set()
+        with self._lock:
+            self.stop()
 
     def stop(self) -> None:
         proc, self._proc = self._proc, None
@@ -136,12 +174,11 @@ class WorkerClient:
             proc.kill()
 
     def _idle_watch(self) -> None:
-        while True:
-            time.sleep(self._idle_check_s)
-            idle = time.monotonic() - self._last_used
-            if self.running and idle > self._idle_unload_s and self._lock.acquire(blocking=False):
+        while not self._closed.wait(self._idle_check_s):
+            if self._lock.acquire(blocking=False):
                 try:
-                    log.info("stopping idle voice engine worker to free memory")
-                    self.stop()
+                    if self.running and time.monotonic() - self._last_used > self._idle_unload_s:
+                        log.info("stopping idle voice engine worker to free memory")
+                        self.stop()
                 finally:
                     self._lock.release()

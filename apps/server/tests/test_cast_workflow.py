@@ -22,6 +22,20 @@ def manuscript(client: TestClient, text: str) -> str:
     return str(response.json()["id"])
 
 
+def render_cast(client: TestClient, document_id: str, voice: str, mode: str) -> None:
+    if mode == "playback":
+        audio = client.get(f"/api/documents/{document_id}/segments/0/audio", params={"voice": voice})
+        assert audio.status_code == 200 and audio.content.startswith(b"RIFF")
+        return
+
+    queued = client.post("/api/exports", json={"documentId": document_id, "voiceId": voice, "format": mode})
+    assert queued.status_code == 202
+    job = wait_job(client, queued.json()["id"])
+    assert job["status"] == "succeeded", job
+    audio = client.get(f"/api/exports/{job['id']}/download")
+    assert audio.status_code == 200 and audio.headers["content-type"] == "audio/mpeg"
+
+
 def test_aliases_are_book_scoped_and_reused_in_a_saved_cast(client: TestClient, services: Services) -> None:
     text = "Beyond the door, the prince counts the keys.\n\nThe prince says, “The old oath still binds us.”"
     first, second = manuscript(client, text), manuscript(client, text)
@@ -73,6 +87,32 @@ def test_aliases_are_book_scoped_and_reused_in_a_saved_cast(client: TestClient, 
     assert client.put(options, json={"name": "Wolf Prince", "aliases": []}).status_code == 200
     saved = client.get(f"{root}/cast/review").json()["lines"][0]
     assert (saved["source"], saved["speaker"]) == ("manual", "Alda")
+
+
+def test_shared_voice_does_not_merge_speakers_and_explicit_aliases_ground_an_exchange(client: TestClient) -> None:
+    text = "\n\n".join(
+        (
+            "“The ridge is clear,” Imani says.",
+            "“I will pass,” Rainer replies.",
+            "“Hold the gate.”",
+            "“I heard you,” the Harbour Captain answers.",
+        )
+    )
+    document = f"/api/documents/{manuscript(client, text)}"
+    actors = f"{document}/characters"
+    for name in ("Rainer", "Harbour Captain"):
+        assert client.put(actors, json={"name": name, "voiceId": "chatterbox:alpha"}).status_code == 200
+
+    review = f"{document}/cast/review"
+    before = client.get(review).json()["lines"]
+    assert [line["speaker"] for line in before] == ["Imani", "Rainer", None, "Harbour Captain"]
+    assert before[2]["source"] == "unassigned"
+
+    alias_update = client.put(f"{actors}/aliases", json={"name": "Rainer", "aliases": ["Harbour Captain"]})
+    assert alias_update.status_code == 200
+    after = client.get(review).json()["lines"]
+    assert [line["speaker"] for line in after] == ["Imani", "Rainer", "Imani", "Rainer"]
+    assert (after[2]["index"], after[2]["text"]) == (before[2]["index"], before[2]["text"])
 
 
 def test_conflicting_aliases_are_rejected_and_presets_preserve_existing_ones(
@@ -183,16 +223,92 @@ def test_multiple_speakers_inside_one_sentence_reach_the_right_voice(
     review = client.get(f"{root}/cast/review").json()["lines"]
     assert len(review) == 1 and review[0]["detectedSpeakers"] == ["Ada", "Mara"]
 
-    if mode == "playback":
-        rendered = client.get(f"{root}/segments/0/audio", params={"voice": narrator.id})
-        assert rendered.status_code == 200 and rendered.content.startswith(b"RIFF")
-    else:
-        queued = client.post("/api/exports", json={"documentId": doc, "voiceId": narrator.id, "format": mode})
-        assert queued.status_code == 202
-        job = wait_job(client, queued.json()["id"])
-        assert job["status"] == "succeeded", job
-        rendered = client.get(f"/api/exports/{job['id']}/download")
-        assert rendered.status_code == 200 and rendered.headers["content-type"] == "audio/mpeg"
+    render_cast(client, doc, narrator.id, mode)
 
     assert [call[:2] for call in engines["chatterbox"].calls] == [("No,", "alpha")]
     assert [call[:2] for call in kokoro.calls] == [("Ada says, and Mara replies,", "alpha"), ("Wait.", "beta")]
+
+
+def test_section_characters_use_cached_analysis_and_follow_text_and_cast_edits(
+    client: TestClient, services: Services, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    manuscript = (
+        "# South\n\n“Leave the lamp,” Alice says.\n\n“Stay by the gate,” Alice says.\n\n"
+        "# North\n\n“Come to the harbour,” Bruno says."
+    )
+    uploaded = client.post("/api/documents/upload?filename=sections.md", content=manuscript.encode())
+    assert uploaded.status_code == 201, uploaded.text
+    doc = f"/api/documents/{uploaded.json()['id']}"
+    south = doc + "/sections/0/characters"
+    north = doc + "/sections/1/characters"
+    sentences = services.styling._sentences
+    analysed = []
+
+    def track(document_id: str):
+        analysed.append(document_id)
+        return sentences(document_id)
+
+    monkeypatch.setattr(services.styling, "_sentences", track)
+    assert client.get(south).json() == [{"name": "Alice", "indexes": [1, 2], "voiceId": None}]
+    assert client.get(north).json() == [{"name": "Bruno", "indexes": [4], "voiceId": None}]
+    assert len(analysed) == 1
+    assert client.get(doc + "/sections/9/characters").status_code == 404
+    assert client.get("/api/documents/" + "0" * 32 + "/sections/0/characters").status_code == 404
+
+    assigned = client.put(doc + "/characters", json={"name": "Alice", "voiceId": "chatterbox:alpha"})
+    assert assigned.status_code == 200
+    corrected = client.put(doc + "/cast/review/2", json={"speaker": "Bruno"})
+    assert corrected.status_code == 204
+    assert client.get(south).json() == [
+        {"name": "Alice", "indexes": [1], "voiceId": "chatterbox:alpha"},
+        {"name": "Bruno", "indexes": [2], "voiceId": None},
+    ]
+    assert len(analysed) == 1
+
+    original = client.get(doc + "/sections/0").json()["segments"][1]
+    edited = client.post(
+        doc + "/edits",
+        json={
+            "sectionIndex": 0,
+            "paragraphIndex": original["paragraphIndex"],
+            "expectedVersion": 0,
+            "text": "It grows dark. “Leave the lamp,” Dora says.",
+        },
+    )
+    assert edited.status_code == 200, edited.text
+    assert client.get(south).json() == [
+        {"name": "Bruno", "indexes": [3], "voiceId": None},
+        {"name": "Dora", "indexes": [2], "voiceId": None},
+    ]
+    assert client.get(north).json() == [{"name": "Bruno", "indexes": [5], "voiceId": None}]
+    assert len(analysed) == 2
+
+
+def test_section_cast_omits_a_quote_deliberately_set_to_the_dialogue_voice(client: TestClient) -> None:
+    created = client.post("/api/documents/text", json={"title": "A quiet reply", "text": "“Wait here,” Amira says."})
+    assert created.status_code == 201
+    route = "/api/documents/" + created.json()["id"]
+    assert client.get(route + "/sections/0/characters").json()[0]["name"] == "Amira"
+    assert client.put(route + "/cast/review/0", json={"speaker": ""}).status_code == 204
+    assert client.get(route + "/sections/0/characters").json() == []
+
+
+def test_section_cast_handles_a_shortened_text_snapshot(
+    client: TestClient, services: Services, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    created = client.post(
+        "/api/documents/text",
+        json={"title": "A changing passage", "text": "“Wait here,” Amira says. “This way now,” Bruno says."},
+    )
+    assert created.status_code == 201
+    document_id = created.json()["id"]
+    route = f"/api/documents/{document_id}/sections/0/characters"
+    assert {row["name"] for row in client.get(route).json()} == {"Amira", "Bruno"}
+    original = services.styling.lines
+
+    def shortened(doc: str):
+        return {idx: line for idx, line in original(doc).items() if idx == 0}
+
+    # The chapter range was read before a concurrent edit shortened its analysis.
+    monkeypatch.setattr(services.styling, "lines", shortened)
+    assert client.get(route).json() == [{"name": "Amira", "indexes": [0], "voiceId": None}]

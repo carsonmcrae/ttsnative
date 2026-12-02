@@ -24,6 +24,7 @@ import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Literal
 
 import numpy as np
@@ -35,10 +36,11 @@ from ltts.common import ApiModel, new_id, utc_now
 from ltts.config import Settings
 from ltts.db import Database
 from ltts.engines.base import Delivery, VoiceInfo, VoiceSpec
-from ltts.engines.credits import CLONED
 from ltts.errors import AppError, ConflictError, NotFoundError, UnsupportedDocumentError
 from ltts.voices.adapters import TuningCandidate, kept_adapter, replace_adapter, waiting_candidate
 from ltts.voices.cleanup import Cleanup, RecordingCheck, apply_cleanup, suggest_cleanup
+from ltts.voices.designed_profile import stage_designed_reference
+from ltts.voices.profile_catalog import DEFAULT_STORAGE_COPY, SHARED, catalog_voices, storage_copy
 from ltts.voices.quality import QualityReport, analyze
 from ltts.voices.styles import styles_in, styles_revision
 
@@ -55,16 +57,6 @@ CONSENT_STATEMENT = (
 )
 _FORMATS = {"WAV", "FLAC", "OGG"}
 VoiceKind = Literal["quick", "studio"]
-_STORES: dict[str, str] = {
-    "quick": "A trimmed copy of your reference recording (WAV). No model is trained or uploaded.",
-    "studio": "Your session recordings (FLAC) and the voice built from them. No model is trained or uploaded.",
-    "tuned": (
-        "Your session recordings (FLAC), the voice built from them and a small fine-tune of the model, "
-        "trained on this computer. Nothing is uploaded."
-    ),
-    "shared": "A voice someone shared with you: its built voice and a short reference recording.",
-}
-SHARED = "shared"
 REFERENCE_FILE = "reference.wav"  # the playable reference recording in every profile's folder
 _COLUMNS = (
     "id",
@@ -95,12 +87,12 @@ class VoiceProfileOut(ApiModel):
     duration_s: float
     sample_rate: int
     quality: QualityReport
-    consented_at: str
+    consented_at: str | None
     source: str
     created_at: str
-    kind: VoiceKind = "quick"
+    kind: Literal["quick", "studio", "designed"] = "quick"
     delivery: Delivery = "natural"
-    stores: str = _STORES["quick"]
+    stores: str = DEFAULT_STORAGE_COPY
     # A studio voice's speaking styles (narration, question, lively, dialogue).
     styles: list[str] = Field(default_factory=list)
     can_refine: bool = False  # a studio voice that kept its takes can (re)build its styles from them
@@ -242,16 +234,22 @@ class VoiceProfileService:
                 code="consent_required",
             )
         with self._db.connect() as conn:
-            if conn.execute("SELECT COUNT(*) FROM voice_profiles").fetchone()[0] >= self._settings.max_voice_profiles:
-                raise ConflictError("You've reached the maximum number of custom voices.", code="voice_limit")
+            self._check_capacity(conn)
 
-    def _insert(self, row: dict[str, object]) -> None:
+    def _check_capacity(self, conn: sqlite3.Connection) -> None:
+        if conn.execute("SELECT COUNT(*) FROM voice_profiles").fetchone()[0] >= self._settings.max_voice_profiles:
+            raise ConflictError("You've reached the maximum number of custom voices.", code="voice_limit")
+
+    def _record(self, conn: sqlite3.Connection, row: dict[str, object]) -> None:
         now = utc_now()
         values: dict[str, object] = {"engine_id": CLONING_ENGINE, "consent_statement": CONSENT_STATEMENT}
         values |= {"consented_at": now}
         values |= {"created_at": now, **row}
+        conn.execute(_INSERT, [values.get(column) for column in _COLUMNS])
+
+    def _insert(self, row: dict[str, object]) -> None:
         with self._db.connect() as conn:
-            conn.execute(_INSERT, [values.get(column) for column in _COLUMNS])
+            self._record(conn, row)
 
     def _new_folder(self, speech: np.ndarray, rate: int) -> tuple[str, Path, np.ndarray]:
         """A new profile id and folder holding its playable reference recording (normalised, at most 30 s)."""
@@ -345,6 +343,30 @@ class VoiceProfileService:
         )
         return self._created(profile_id, SHARED)
 
+    def create_designed(self, profile_id: str, name: str, reference: Path, transcript: str) -> VoiceProfileOut:
+        """Keep an entire generated reference with its matching text. A retried save reuses the profile."""
+        with TemporaryDirectory(dir=self._settings.path("tmp"), prefix="voice-profile-") as workspace:
+            stage = Path(workspace) / "profile"
+            stage.mkdir()
+            metadata = stage_designed_reference(reference, stage / REFERENCE_FILE, transcript)
+            folder = self.root / profile_id
+            published = False
+            try:
+                with self._db.connect() as conn:
+                    conn.execute("BEGIN IMMEDIATE")
+                    existing = conn.execute("SELECT * FROM voice_profiles WHERE id = ?", (profile_id,)).fetchone()
+                    if existing:
+                        return self._row(existing)
+                    self._check_capacity(conn)
+                    self._record(conn, {"id": profile_id, "name": name, **metadata})
+                    stage.rename(folder)
+                    published = True
+            except BaseException:
+                if published:
+                    shutil.rmtree(folder, ignore_errors=True)
+                raise
+        return self._created(profile_id, "designed")
+
     def _created(self, profile_id: str, source: str) -> VoiceProfileOut:
         log.info("voice profile created", extra={"profile_id": profile_id, "source": source})
         return self.get(profile_id)
@@ -352,6 +374,8 @@ class VoiceProfileService:
     def shareable_files(self, profile_id: str) -> tuple[VoiceProfileOut, str, dict[str, Path]]:
         """What a shared copy of the voice holds (never the session takes), and its consent statement."""
         profile = self.get(profile_id)
+        if profile.kind == "designed":
+            raise ConflictError("Keep designed voices in a portable library backup.", code="designer_share_unsupported")
         with self._db.connect() as conn:
             row = conn.execute(
                 "SELECT consent_statement, voice_file FROM voice_profiles WHERE id = ?", (profile_id,)
@@ -368,7 +392,7 @@ class VoiceProfileService:
 
     def _row(self, r: sqlite3.Row) -> VoiceProfileOut:
         has_takes = r["kind"] == "studio" and self.takes_dir(r["id"]).is_dir()
-        tuned = bool(r["voice_file"]) and self.adapter_path(r["id"]) is not None
+        tuned = r["kind"] != "designed" and bool(r["voice_file"]) and self.adapter_path(r["id"]) is not None
         return VoiceProfileOut(
             id=r["id"],
             voice_id=f"custom:{r['id']}",
@@ -377,12 +401,12 @@ class VoiceProfileService:
             duration_s=r["duration_s"],
             sample_rate=r["sample_rate"],
             quality=QualityReport.model_validate(json.loads(r["quality_json"])),
-            consented_at=r["consented_at"],
+            consented_at=r["consented_at"] or None,
             source=r["source"],
             created_at=r["created_at"],
             kind=r["kind"],
             delivery=r["delivery"],
-            stores=_STORES[_stored(r["source"], r["kind"], tuned=tuned)],
+            stores=storage_copy(r["source"], r["kind"], tuned=tuned),
             styles=list(styles_in(self.styles_dir(r["id"]))),
             can_refine=has_takes,
             has_previous_styles=self.previous_styles_dir(r["id"]).is_dir(),
@@ -405,6 +429,8 @@ class VoiceProfileService:
 
     def update(self, profile_id: str, *, name: str | None = None, delivery: Delivery | None = None) -> VoiceProfileOut:
         current = self.get(profile_id)
+        if current.kind == "designed" and delivery is not None:
+            raise ConflictError("Voice Designer profiles keep their own delivery.", code="voice_source_unsupported")
         with self._db.connect() as conn:
             conn.execute(
                 "UPDATE voice_profiles SET name = ?, delivery = ? WHERE id = ?",
@@ -440,8 +466,9 @@ class VoiceProfileService:
         conditioning = self.root / profile_id / voice_file if voice_file else None
         if conditioning is not None and not conditioning.is_file():
             raise NotFoundError("This voice's built voice file is missing.", code="voice_not_found")
-        styles = styles_in(self.styles_dir(profile_id)) if conditioning else {}
-        adapter = self.adapter_path(profile_id) if conditioning else None
+        has_voice_file = conditioning is not None and profile.kind != "designed"
+        styles = styles_in(self.styles_dir(profile_id)) if has_voice_file else {}
+        adapter = self.adapter_path(profile_id) if has_voice_file else None
         # A quick voice with the default delivery keeps its original revision, so its cached audio stays valid.
         parts = [
             profile.created_at,
@@ -460,36 +487,5 @@ class VoiceProfileService:
         )
         return profile.engine_id, spec, "|".join(part for part in parts if part)
 
-    def as_voices(self, engine_ready: Callable[[], bool]) -> list[VoiceInfo]:
-        ready = engine_ready()
-        return [
-            VoiceInfo(
-                id=p.voice_id,
-                engine_id=p.engine_id,
-                name=p.name,
-                language="English",
-                language_code="en",
-                gender="unspecified",
-                category="custom",
-                description=_describe(p),
-                available=ready,
-                credit=CLONED.short,
-                attribution=CLONED.full,
-            )
-            for p in self.list_all()
-        ]
-
-
-def _stored(source: str, kind: str, *, tuned: bool) -> str:
-    """Which description of what is kept on this computer (``_STORES``) fits a profile."""
-    if source == SHARED:
-        return SHARED
-    return "tuned" if tuned else kind
-
-
-def _describe(profile: VoiceProfileOut) -> str:
-    if profile.source == SHARED:
-        return f"Shared {'studio ' if profile.kind == 'studio' else ''}voice, imported from a .ttsvoice file."
-    if profile.kind == "studio":
-        return f"Studio voice built from {max(profile.duration_s / 60, 1):.0f} min of recordings."
-    return f"Custom voice from a {profile.duration_s:.0f}s {profile.source}."
+    def as_voices(self, engine_ready: Callable[[str], bool]) -> list[VoiceInfo]:
+        return catalog_voices(self.list_all(), engine_ready)

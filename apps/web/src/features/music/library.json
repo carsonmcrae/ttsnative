@@ -1819,6 +1819,128 @@
         "crossfade": 4,
         "bitrate": 64
       }
+    },
+    {
+      "id": "forget-me-not",
+      "title": "Forget Me Not",
+      "creator": "Kistol",
+      "category": "ambient",
+      "source": "https://opengameart.org/content/forget-me-not",
+      "download": "https://opengameart.org/sites/default/files/forget_me_not_in_f_major_looped.ogg",
+      "licence": {
+        "name": "CC0 1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "verifiedAt": "https://opengameart.org/content/forget-me-not",
+        "verifiedOn": "2026-12-01",
+        "archived": "https://web.archive.org/web/20261004003932/https://opengameart.org/content/forget-me-not"
+      },
+      "attribution": null,
+      "permits": {
+        "modification": true,
+        "redistribution": true,
+        "commercial": true
+      },
+      "durationSeconds": 124,
+      "bytes": 1048824,
+      "edgeFrames": 960,
+      "chunks": [
+        {
+          "file": "forget-me-not/01.webm",
+          "frames": 992000,
+          "bytes": 174820,
+          "sha256": "41fd5b2026b09ba67f8f89289fba8ec67787f4e5298de5ad61e0e99117e767a8"
+        },
+        {
+          "file": "forget-me-not/02.webm",
+          "frames": 992000,
+          "bytes": 174820,
+          "sha256": "410da1d2c3c1078757fcec931e7a4a620cccf06bb06e9280471bf8d9acd996f6"
+        },
+        {
+          "file": "forget-me-not/03.webm",
+          "frames": 992000,
+          "bytes": 174788,
+          "sha256": "badc2b03c21e68bd7599d0bb3c1f93f374d825ca494c31fe1433f15faca332df"
+        },
+        {
+          "file": "forget-me-not/04.webm",
+          "frames": 992000,
+          "bytes": 174820,
+          "sha256": "98db7b2fc33b444710e74cb8b2388cc543d3fd5ac813f83c65013df3e404bbe8"
+        },
+        {
+          "file": "forget-me-not/05.webm",
+          "frames": 992000,
+          "bytes": 174756,
+          "sha256": "946d345fb71ea6dcb7e66b34d87a774e127b49542c20f66ea75ef45416cd9bbb"
+        },
+        {
+          "file": "forget-me-not/06.webm",
+          "frames": 992000,
+          "bytes": 174820,
+          "sha256": "e5621d0b5b12465b11a3fcf9d355cef434592263239a87a66ac447a79c814308"
+        }
+      ],
+      "courtesyCredit": "Music by Kistol.",
+      "notes": "Gentle solo piano. The creator supplied a loop edition.",
+      "prepared": {
+        "file": "forget_me_not_in_f_major_looped.ogg",
+        "sha256": "2b9b9fc512c34d52b999ed1fd7e01f960f830f3defc5d2241f6e02f8be81ef77",
+        "start": 0,
+        "end": 124.08,
+        "crossfade": 0.08,
+        "curve": "tri",
+        "bitrate": 64
+      }
+    },
+    {
+      "id": "garden-breeze",
+      "title": "Garden Breeze and Birds",
+      "creator": "ezwa",
+      "category": "nature",
+      "source": "https://commons.wikimedia.org/wiki/File:Gentle_breeze_and_birds_singing.ogg",
+      "download": "https://upload.wikimedia.org/wikipedia/commons/0/0e/Gentle_breeze_and_birds_singing.ogg",
+      "licence": {
+        "name": "Public domain",
+        "url": "https://commons.wikimedia.org/wiki/File:Gentle_breeze_and_birds_singing.ogg",
+        "verifiedAt": "https://commons.wikimedia.org/wiki/File:Gentle_breeze_and_birds_singing.ogg",
+        "verifiedOn": "2026-12-01",
+        "archived": "https://web.archive.org/web/20261011112115/https://commons.wikimedia.org/wiki/File:Gentle_breeze_and_birds_singing.ogg"
+      },
+      "attribution": null,
+      "permits": {
+        "modification": true,
+        "redistribution": true,
+        "commercial": true
+      },
+      "durationSeconds": 30.55,
+      "bytes": 228307,
+      "edgeFrames": 960,
+      "chunks": [
+        {
+          "file": "garden-breeze/01.webm",
+          "frames": 733200,
+          "bytes": 114154,
+          "sha256": "85785cde919344dfc89b6727481c0b91ad53e55c61996093b989a3c3981e87a1"
+        },
+        {
+          "file": "garden-breeze/02.webm",
+          "frames": 733200,
+          "bytes": 114153,
+          "sha256": "202825571881dfa59907a222780e777fa14ebfb593a0cedf8a02b9ee851aa0fd"
+        }
+      ],
+      "courtesyCredit": null,
+      "notes": "A gentle garden field recording with blackcap and chaffinch. A high-pass filter reduces wind rumble from the original microphone.",
+      "prepared": {
+        "file": "gentle-breeze-and-birds.ogg",
+        "sha256": "399c31051dfe42f5f5af4bb2334b16aee9263ceaf594158654fa6f06d036d483",
+        "start": 0.25,
+        "end": 32.3,
+        "crossfade": 1.5,
+        "filters": "highpass=f=115",
+        "bitrate": 56
+      }
     }
   ]
 }

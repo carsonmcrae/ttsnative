@@ -8,11 +8,12 @@
  * Does NOT belong: Choosing the view (LibraryRail), uploading (UploadArea) or a card (DocumentCard).
  */
 import { CheckSquare, Star, X } from 'lucide-react';
-import { useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { useOrganize } from '@/api/libraryQueries';
 import type { Collection, DocumentSummary, Folder } from '@/api/types';
 import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/Feedback';
+import { EmptyState, StatusRegion } from '@/components/ui/Feedback';
+import { pluralize } from '@/lib/format';
 import { BatchExportDialog } from './BatchExportDialog';
 import { DocumentCard } from './DocumentCard';
 import type { Filters } from './LibraryFilters';
@@ -112,11 +113,18 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
     documents: DocumentSummary[];
   } | null>(null);
   const [exporting, setExporting] = useState<readonly DocumentSummary[] | null>(null);
-  const shown = applyFilters(documents, filters);
+  const filterView = useDeferredValue(filters);
+  const shown = useMemo(() => applyFilters(documents, filterView), [documents, filterView]);
   const chosen = documents.filter((doc) => selected.has(doc.id));
   const nothingMatches = documents.length > 0 && shown.length === 0; // searched or filtered away
   const tools = total > 1;
   const title = viewTitle(view, folders, collections);
+  let count = pluralize(total, 'document');
+  if (shown.length < documents.length) {
+    count = `${shown.length} of ${documents.length}`;
+  } else if (documents.length !== total) {
+    count = `${documents.length} of ${total}`;
+  }
   const stopSelecting = () => {
     setSelecting(false);
     setSelected(new Set());
@@ -130,29 +138,24 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
     });
 
   return (
-    <>
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="min-w-0 text-base font-semibold tracking-tight [overflow-wrap:anywhere]">
-          {title}
-        </h2>
-        <div className="flex items-center gap-3">
-          <span className="text-[13px] text-muted">
-            {documents.length === total
-              ? `${total} total · drag files anywhere to add`
-              : `${documents.length} of ${total}`}
-          </span>
-          {tools ? (
-            <Button
-              size="sm"
-              variant={selecting ? 'subtle' : 'ghost'}
-              icon={<CheckSquare size={14} />}
-              aria-pressed={selecting}
-              onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
-            >
-              Select
-            </Button>
-          ) : null}
+    <div className="@container min-w-0">
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold tracking-tight wrap-anywhere">{title}</h2>
+          <StatusRegion className="mt-0.5 text-[13px] text-muted">{count}</StatusRegion>
         </div>
+        {tools ? (
+          <Button
+            size="sm"
+            variant={selecting ? 'subtle' : 'secondary'}
+            icon={<CheckSquare size={14} aria-hidden="true" />}
+            className="max-sm:h-11"
+            aria-pressed={selecting}
+            onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+          >
+            Select
+          </Button>
+        ) : null}
       </div>
       {tools ? <LibraryFilterBar filters={filters} onChange={setFilters} /> : null}
       {selecting ? (
@@ -170,12 +173,15 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
       ) : null}
       {nothingMatches ? (
         <NoMatches
-          filters={filters}
+          filters={filterView}
           onClear={() => setFilters({ ...defaultFilters(), sort: filters.sort })}
         />
       ) : null}
       {shown.length > 0 ? (
-        <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <ul
+          aria-busy={filters !== filterView}
+          className="grid grid-cols-1 gap-3 @min-[41rem]:grid-cols-2"
+        >
           {shown.map((doc) => (
             <DocumentCard
               key={doc.id}
@@ -203,6 +209,6 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
           }}
         />
       ) : null}
-    </>
+    </div>
   );
 }

@@ -17,6 +17,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { ImportedPlayback } from '@/features/imported-media/ImportedPlayback';
 import type { SfxSound } from '@/api/types';
 import { usePlayer } from '@/features/player/PlayerProvider';
 import type { SfxContextLike } from './engine';
@@ -77,7 +78,12 @@ export function SfxProvider({ children }: Readonly<{ children: ReactNode }>) {
       sfx.setEffects(state.documentId, effects.data.effects);
   }, [sfx, state.documentId, effects.data]);
   const value = useMemo(() => ({ sfx, state }), [sfx, state]);
-  return <SfxContext.Provider value={value}>{children}</SfxContext.Provider>;
+  return (
+    <SfxContext.Provider value={value}>
+      <ImportedPlayback effectsEnabled={state.enabled} effectsVolume={state.volume} />
+      {children}
+    </SfxContext.Provider>
+  );
 }
 
 export function useSfx(): SfxContextValue {

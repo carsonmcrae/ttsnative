@@ -221,8 +221,11 @@ ${python.lines.join('\n')}
 4. WINDOWS PACKAGE
 ${packaging}
 
-5. VOICE MODEL
+5. VOICE MODEL AND SYNTHETIC REFERENCE
 Kokoro 82M v1.0 (Apache-2.0): licenses\kokoro\README.txt and licenses\Apache-2.0.txt.
+
+Harbor Narrator is a synthetic reference generated with Qwen3-TTS (Apache-2.0).
+https://github.com/QwenLM/Qwen3-TTS. The optional pack downloads its models and runtime separately.
 
 6. WEB INTERFACE
 Bundled JavaScript packages and fonts: web\THIRD-PARTY-LICENSES.md and web\FONT-LICENSES.txt.

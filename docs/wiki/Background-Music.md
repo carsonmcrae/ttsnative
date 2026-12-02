@@ -33,11 +33,47 @@ TTSNative remembers which track you chose and how loud you like it, but never tu
 
 Select **Browse** in the audio mixer to open the library:
 
-- **Categories** (Ambient, Fantasy, Cinematic, Lo-fi, Focus, Nature) narrow the list.
+- **Search music** finds tracks by name, creator, or category. Open **Filters & sort** to narrow by
+  category or sort by title or duration.
 - **Preview** (the play button beside a track) lets you hear a track for up to 20 seconds. If music is
   playing, the preview replaces it for a moment; the narration keeps going. Closing the library stops
   the preview. Previewing never turns music on.
 - **Select a track** to use it. If music is playing, it crossfades to the new track.
+
+## Import a soundtrack
+
+On the computer running TTSNative, open **Settings → Music & sound effects**.
+Choose **Background music** and select **Import WAV file**. Use mono or stereo 16-bit PCM WAV,
+8–48 kHz, up to the standard WAV limit of 4 GiB. Imports have no separate duration limit.
+Leave enough free storage for two copies during import. The selected file stays where it is.
+TTSNative stores a local copy of the PCM audio and drops embedded file metadata.
+
+1. Select the item under **Managed audio**. Preview it, give it a descriptive name, add comma-separated tags,
+   and choose its default volume, fade-in and loop. Select **Save audio settings**.
+2. Under **Playback assignment**, choose a document and select **Entire document** or a section.
+   Select **Assign here**. A section assignment takes precedence while that section is playing.
+3. Open the document, start narration and turn on **Background music** in the mixer. The mixer shows the
+   assigned track. Its volume slider scales the track's default volume. Pausing narration also pauses the track.
+
+The global search on this computer finds imported items by name and tags. **Replace audio file** keeps
+the item's settings and assignments. **Remove imported item** removes its assignments and the managed
+copy when no other item uses it. If the managed copy goes missing, select the item and replace its file.
+Both portable backup options include imported audio. Paired devices can play audio assigned to a document.
+Use the host computer to manage the library. Audiobook exports contain narration only.
+
+Open **Settings → Storage → Imported music and sound effects** to review recent imports and
+replacements or remove managed copies.
+
+## Two optional offline tracks
+
+The [optional music ZIP](https://github.com/carsonmcrae/ttsnative/raw/refs/heads/main/docs/media/optional-music.zip)
+contains Joth’s soft piano loop **JRPG Piano** (25 seconds) and Kilua Boy’s ambient **Sunset Walk**
+(77 seconds). Download the 3.64 MiB ZIP once and extract it. On the host computer, open
+**Settings → Music & sound effects**, select **Background music** and use
+**Import WAV file** for each track. Follow the assignment steps above to play either one offline.
+
+Both creators released these recordings under CC0. The included credits list the original sources,
+recording and WAV checksums, and loop edits. The two WAVs use 4.65 MiB of managed storage.
 
 ## Volume
 

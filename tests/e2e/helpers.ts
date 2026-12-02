@@ -36,6 +36,12 @@ export function isSegmentAudio(response: Response, index?: number): boolean {
   );
 }
 
+export function expectNarrationAudio(response: Response): void {
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toBe('audio/wav');
+  expect(Number(response.headers()['x-audio-duration'])).toBeGreaterThan(0.5);
+}
+
 export async function play(page: Page): Promise<void> {
   await page
     .getByRole('region', { name: 'Audio player' })

@@ -1,20 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Choose how one of the included books is read: standard, in its characters' voices, or immersive.
- * Scope: Shown in the reader for a document that is a bundled book with a reading preset. Asks what
- *   the preset offers this document and shows the experiences as a radio list: Standard (the reading
- *   voice throughout), Multi-voice (the narrator's suggested voice, each character in their own voice
- *   and the curated speaker lines) and Immersive (those, the book's sound effects placed in the Sounds
- *   panel, and the recommended music). Choosing one applies or removes the preset's components; the
- *   characters are listed with the voice each would get here or "not installed"; the suggested reading
- *   voice can be given to the player; the recommended music track is named from the music library and
- *   can be chosen for this device at the recommended level (Immersive chooses it too); the effects line
- *   says how many were placed. Neither music nor effects are ever turned on here.
- * Does NOT belong: The reader's own cast dialog (CastDialog), playback, or the music and effects players.
+ * Purpose: Open the reading settings for the viewed section and choose a bundled book's preset.
+ * Scope: The device remembers whether the settings are expanded. For a bundled book, choosing a
+ *   mode applies or removes the preset's components. Choosing an optional track or narrator updates
+ *   the player. Section cast, actual music and effect placements come from the viewed section.
+ * Does NOT belong: Playback, changing individual sentence styles and cast assignments.
  */
-import { Sparkles } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { ChevronDown, SlidersHorizontal } from 'lucide-react';
+import type { ComponentProps, ReactNode } from 'react';
+import { useState } from 'react';
 import { describeError } from '@/api/client';
 import {
   useApplyReadingPreset,
@@ -24,15 +19,22 @@ import {
 import { useVoices } from '@/api/queries';
 import type { PresetComponent, ReadingPreset, VoiceInfo } from '@/api/types';
 import { Button } from '@/components/ui/Button';
-import { Badge, Banner } from '@/components/ui/Feedback';
+import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { OptionList } from '@/components/ui/Menu';
 import { TRACKS } from '@/features/music/library';
-import { pluralize } from '@/lib/format';
+import { readDeviceSetting, saveDeviceSetting } from '@/lib/deviceSettings';
 import { useMusic } from '@/features/music/MusicProvider';
 import type { MusicSession } from '@/features/music/session';
+import { SectionReadingDetails } from './SectionReadingDetails';
 import { voiceLabel } from './StyleSentencesDialog';
 
+const OPEN_KEY = 'ttsnative.reader.reading-settings-open';
 type Experience = 'standard' | 'voices' | 'immersive';
+const LABELS: Record<Experience, string> = {
+  standard: 'Standard',
+  voices: 'Multi-voice',
+  immersive: 'Immersive',
+};
 type PresetMusic = NonNullable<ReadingPreset['music']>;
 const VOICE_PARTS: readonly PresetComponent[] = ['narrator', 'characters', 'speakers'];
 const IMMERSIVE_PARTS: ReadonlySet<PresetComponent> = new Set(['effects', 'music']);
@@ -61,7 +63,7 @@ function RecommendedTrack({ music }: Readonly<{ music: PresetMusic }>) {
   const { music: session, state } = useMusic();
   const track = trackOf(music);
   if (!track) return <span>The recommended track isn't in this version's music library.</span>;
-  if (state.trackId === track.id) {
+  if (state.trackId === track.id && state.volume === music.volume) {
     return (
       <span>
         {track.title} is recommended at {music.volume}%.{' '}
@@ -84,7 +86,7 @@ function RecommendedTrack({ music }: Readonly<{ music: PresetMusic }>) {
 function MusicRecommendation({ music }: Readonly<{ music: PresetMusic }>) {
   return (
     <div>
-      <dt className="text-muted">Music</dt>
+      <dt className="text-muted">Book music recommendation</dt>
       <dd>
         <div className="flex flex-wrap items-center gap-2">
           <RecommendedTrack music={music} />
@@ -97,20 +99,27 @@ function MusicRecommendation({ music }: Readonly<{ music: PresetMusic }>) {
   );
 }
 
-/** How many of the book's sound effects there are or were placed, and that they start off. */
-function EffectsSummary({ report }: Readonly<{ report: ReadingPreset }>) {
-  const applied = report.components.some((c) => c.name === 'effects' && c.applied);
+function NarratorRecommendation({
+  narrator,
+  label,
+  onVoice,
+}: Readonly<{
+  narrator: ReadingPreset['narrator'];
+  label: (id: string) => string;
+  onVoice: (id: string) => void;
+}>) {
+  if (!narrator) return null;
+  const voiceId = narrator.chosen;
   return (
     <div>
-      <dt className="text-muted">Sound effects</dt>
-      <dd>
-        {applied
-          ? `${report.effectsPlaced} of ${report.effects} placed in the Sounds panel.`
-          : `${report.effects} for the Sounds panel.`}{' '}
-        {applied && report.effectsPlaced < report.effects
-          ? 'The others were left out, for example where a sentence already has your own effect or the sound is still experimental. '
-          : null}
-        They stay off until you turn them on in the player.
+      <dt className="text-muted">Suggested reading voice</dt>
+      <dd className="flex flex-wrap items-center gap-2">
+        <span>{voiceId ? label(voiceId) : 'not installed here'}</span>
+        {voiceId ? (
+          <Button variant="ghost" size="sm" onClick={() => onVoice(voiceId)}>
+            Use this voice
+          </Button>
+        ) : null}
       </dd>
     </div>
   );
@@ -121,126 +130,144 @@ export function ReadingExperience({
   bundledWorkId,
   onChanged,
   onVoice,
-}: Readonly<{
-  documentId: string;
-  bundledWorkId: string | null | undefined;
-  onChanged: () => void;
-  onVoice: (voiceId: string) => void;
-}>) {
+  ...sectionDetails
+}: Readonly<
+  Omit<ComponentProps<typeof SectionReadingDetails>, 'voiceName'> & {
+    bundledWorkId: string | null | undefined;
+    onChanged: () => void;
+    onVoice: (voiceId: string) => void;
+  }
+>) {
   const preset = useReadingPreset(documentId, Boolean(bundledWorkId));
   const { music: session } = useMusic();
   const voices = useVoices();
   const apply = useApplyReadingPreset(documentId);
   const remove = useRemoveReadingPreset(documentId);
+  const [pendingMode, setPendingMode] = useState<Experience>();
+  const [expanded, setExpanded] = useState(() => readDeviceSetting(OPEN_KEY) === true);
   const report = preset.data;
-  if (!bundledWorkId || !report) return null;
-  const offered = report.components;
+  const offered = report?.components ?? [];
   const voiceParts = VOICE_PARTS.filter((part) => offered.some((c) => c.name === part));
   const immersiveReady =
     offered.some((c) => IMMERSIVE_PARTS.has(c.name)) && offered.every((c) => c.available);
-  const busy = apply.isPending || remove.isPending;
+  const busy = pendingMode !== undefined;
+  const active = report ? currentExperience(report) : 'standard';
+  const summary = report ? LABELS[active] : sectionDetails.section.title;
   const known = new Map<string, VoiceInfo>((voices.data ?? []).map((voice) => [voice.id, voice]));
-  const label = (voiceId: string | null) => {
-    if (!voiceId) return 'not installed here';
+  const label = (voiceId: string) => {
     const voice = known.get(voiceId);
     return voice ? voiceLabel(voice) : voiceId;
   };
-  const choose = (experience: Experience) => {
-    if (busy) return;
+  // The native radio group emits changes only for a new choice and is disabled while saving.
+  const choose = (experience: Experience, current: ReadingPreset) => {
+    setPendingMode(experience);
+    apply.reset();
+    remove.reset();
     const done = {
       onSuccess: () => {
-        if (experience === 'immersive' && report.music) acceptTrack(session, report.music);
+        if (experience === 'immersive' && current.music) acceptTrack(session, current.music);
         onChanged();
       },
+      onSettled: () => setPendingMode(undefined),
     };
     if (experience === 'standard') remove.mutate(undefined, done);
     else apply.mutate(experience === 'voices' ? [...voiceParts] : offered.map((c) => c.name), done);
   };
   const options: { value: Experience; label: ReactNode; hint: string }[] = [
-    { value: 'standard', label: name('Standard'), hint: 'Your reading voice throughout.' },
-    { value: 'voices', label: name('Multi-voice'), hint: 'Each character in their own voice.' },
+    { value: 'standard', label: name(LABELS.standard), hint: 'Your reading voice throughout.' },
+    { value: 'voices', label: name(LABELS.voices), hint: 'Each character in their own voice.' },
   ];
   if (immersiveReady)
     options.push({
       value: 'immersive',
-      label: name('Immersive'),
+      label: name(LABELS.immersive),
       hint: 'Voices, sound effects and music.',
     });
   const error = apply.error ?? remove.error;
-  const narrator = report.narrator;
 
   return (
     <section
       aria-label="Reading experience"
-      aria-busy={busy}
-      className="bg-surface-1 mb-6 rounded-[var(--radius)] border border-line p-4 text-sm"
+      className="mb-6 rounded-[var(--radius)] border border-line bg-surface text-sm"
     >
-      <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
-        <div className="min-w-0 flex-1">
-          <h2 className="flex items-center gap-1.5 font-semibold">
-            <Sparkles size={14} aria-hidden="true" /> {report.title}
-          </h2>
-          <p className="mt-1 leading-relaxed text-muted">{report.summary}</p>
-        </div>
-        <OptionList
-          options={options}
-          value={currentExperience(report)}
-          onSelect={choose}
-          label="Reading experience"
-        />
-      </div>
-      {error ? (
-        <Banner tone="error" className="mt-3">
-          {describeError(error)}
-        </Banner>
-      ) : null}
-      <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
-        {narrator ? (
-          <div>
-            <dt className="text-muted">Suggested reading voice</dt>
-            <dd className="flex flex-wrap items-center gap-2">
-              <span>{label(narrator.chosen)}</span>
-              {narrator.chosen ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onVoice(narrator.chosen as string)}
-                >
-                  Use this voice
-                </Button>
+      <details
+        className="group"
+        open={expanded}
+        onToggle={(event) => {
+          setExpanded(event.currentTarget.open);
+          saveDeviceSetting(OPEN_KEY, event.currentTarget.open);
+        }}
+      >
+        <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 rounded-[var(--radius)] px-4 py-3 focus-visible:outline-2 focus-visible:outline-accent">
+          <SlidersHorizontal size={16} aria-hidden="true" />
+          <span className="font-semibold">Reading settings</span>
+          <span className="min-w-0 flex-1 text-xs text-muted">
+            {pendingMode ? `Preparing ${LABELS[pendingMode]}…` : summary}
+          </span>
+          <ChevronDown
+            size={16}
+            aria-hidden="true"
+            className="shrink-0 text-muted group-open:rotate-180 motion-safe:transition-transform"
+          />
+        </summary>
+        <div className="border-t border-line px-4 pt-3 pb-4 motion-safe:animate-[ltts-fade-in_160ms_ease-out]">
+          {report ? (
+            <>
+              <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+                <div className="min-w-0 flex-1">
+                  <p className="mb-1 text-xs font-medium text-muted">Entire book</p>
+                  <h2 className="font-semibold">{report.title}</h2>
+                  <p className="mt-1 leading-relaxed text-muted">{report.summary}</p>
+                </div>
+                <OptionList
+                  options={options}
+                  value={pendingMode ?? active}
+                  disabled={busy}
+                  onSelect={(mode) => choose(mode, report)}
+                  label="Reading experience"
+                />
+              </div>
+              <StatusRegion label="Reading mode" className="mt-2 min-h-5 text-xs text-muted">
+                {pendingMode ? `Preparing ${LABELS[pendingMode]}…` : null}
+              </StatusRegion>
+              {error ? (
+                <Banner tone="error" className="mt-3">
+                  {describeError(error)}
+                </Banner>
               ) : null}
-            </dd>
-          </div>
-        ) : null}
-        {report.music ? <MusicRecommendation music={report.music} /> : null}
-        {report.effects ? <EffectsSummary report={report} /> : null}
-      </dl>
-      {report.characters.length ? (
-        <ul aria-label="Characters in this experience" className="mt-3 flex flex-wrap gap-1.5">
-          {report.characters.map((character) => (
-            <li key={character.id}>
-              <Badge>
-                {character.name}
-                {character.lines ? ` · ${pluralize(character.lines, 'line')}` : ''} ·{' '}
-                {label(character.voice.chosen)}
-              </Badge>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {report.editionMatches ? null : (
-        <p className="mt-2 text-xs text-subtle">
-          This copy is a different edition from the one the experience was made for, so only
-          sentences that match it exactly are used.
-        </p>
-      )}
-      {offered
-        .filter((c) => !c.available)
-        .map((c) => (
-          <p key={c.name} className="mt-2 text-xs text-subtle">
-            {c.note}
-          </p>
-        ))}
+              <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
+                <NarratorRecommendation
+                  narrator={report.narrator}
+                  label={label}
+                  onVoice={onVoice}
+                />
+                {report.music ? <MusicRecommendation music={report.music} /> : null}
+              </dl>
+              {report.editionMatches ? null : (
+                <p className="mt-2 text-xs text-subtle">
+                  This copy is a different edition from the one the experience was made for, so only
+                  sentences that match it exactly are used.
+                </p>
+              )}
+              {offered
+                .filter((c) => !c.available)
+                .map((c) => (
+                  <p key={c.name} className="mt-2 text-xs text-subtle">
+                    {c.note}
+                  </p>
+                ))}
+            </>
+          ) : null}
+          {expanded ? (
+            <SectionReadingDetails
+              key={sectionDetails.section.index}
+              {...sectionDetails}
+              documentId={documentId}
+              voiceName={label}
+            />
+          ) : null}
+        </div>
+      </details>
     </section>
   );
 }

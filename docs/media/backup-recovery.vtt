@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.100
+Open Settings → Backup & recovery on the host computer.
+
+00:00:03.100 --> 00:00:05.700
+Create a local database checkpoint. TTSNative tests a restored copy.
+
+00:00:05.700 --> 00:00:08.400
+Choose Verify to check the saved database and its relationships.
+
+00:00:08.400 --> 00:00:11.200
+Restore to a new folder creates a separate copy and displays its private location.

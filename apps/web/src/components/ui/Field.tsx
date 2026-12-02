@@ -78,7 +78,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
     return (
       <select
         ref={ref}
-        className={cn(CONTROL, 'h-10 cursor-pointer appearance-auto pr-8', className)}
+        className={cn(CONTROL, 'h-10 min-w-0 cursor-pointer select-chevron pr-8', className)}
         {...rest}
       >
         {children}

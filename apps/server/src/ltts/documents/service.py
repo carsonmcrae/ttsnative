@@ -17,6 +17,7 @@ import hashlib
 import json
 import logging
 import threading
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import NamedTuple, cast
 
@@ -28,11 +29,13 @@ from ltts.documents.extract_html import decode_html
 from ltts.documents.extract_text import text_paragraphs, text_to_extraction
 from ltts.documents.extractors import extract
 from ltts.documents.normalize import clean_inline, word_count
+from ltts.documents.originals import PreviewFile, Source
 from ltts.documents.repository import DocumentRepository
 from ltts.documents.sandbox import extract_isolated
 from ltts.documents.schemas import (
     MAX_PDF_REVIEW_RANGES,
     MAX_TITLE_CHARS,
+    SIMPLE_TTS_MAX_CHARS,
     DocumentDetail,
     PdfPreview,
     PdfPreviewCommit,
@@ -54,7 +57,7 @@ from ltts.documents.structures import (
 )
 from ltts.documents.styling import KINDS
 from ltts.documents.url_import import fetch_page
-from ltts.errors import BusyError, ConflictError, DocumentExtractionError
+from ltts.errors import BusyError, ConflictError, DocumentExtractionError, UnsupportedDocumentError
 
 log = logging.getLogger("ltts.documents")
 
@@ -64,6 +67,7 @@ class _Source(NamedTuple):
     filename: str | None
     size: int
     sha256: str
+    content: Source
 
 
 class _Preview(NamedTuple):
@@ -75,6 +79,7 @@ class _Preview(NamedTuple):
 
 _BUSY_WAIT_S = 30.0
 _RECENT_PREVIEWS = MAX_PDF_REVIEW_RANGES
+_SIMPLE_TTS_EXTENSIONS = frozenset({".txt", ".md", ".markdown", ".pdf", ".docx", ".epub"})
 
 
 def _checked(rows: list[Annotation]) -> list[Annotation]:
@@ -132,12 +137,20 @@ class DocumentService:
             )
 
     def _run_extraction(
-        self, path: Path, doc_type: DocumentType, title: str, *, preview: tuple[int, int | None] | None = None
+        self,
+        path: Path,
+        doc_type: DocumentType,
+        title: str,
+        *,
+        preview: tuple[int, int | None] | None = None,
+        max_text_chars: int | None = None,
     ) -> Extraction:
         if not self._slots.acquire(timeout=_BUSY_WAIT_S):
             raise BusyError("Other documents are still being processed. Try again in a moment.")
         try:
             limits = self._extraction_limits(preview)
+            if max_text_chars is not None:
+                limits = replace(limits, max_text_chars=min(limits.max_text_chars, max_text_chars))
             if not self._isolate:
                 return extract(path, doc_type, title, limits)
             return extract_isolated(
@@ -157,7 +170,37 @@ class DocumentService:
             label = display_filename(filename)
             doc_type = detect_type(path, label)
             extraction = self._run_extraction(path, doc_type, Path(label).stem)
-            return self._store(extraction, _Source(doc_type, label, size, sha256))
+            return self._store(extraction, _Source(doc_type, label, size, sha256, path))
+        finally:
+            path.unlink(missing_ok=True)
+
+    def extract_simple_tts(self, path: Path, filename: str) -> str:
+        """Read a short document with the same limits and parser isolation as Library uploads."""
+        limit = min(SIMPLE_TTS_MAX_CHARS, self._settings.max_text_chars)
+        too_long = DocumentExtractionError(
+            f"Simple TTS can open up to {limit:,} characters. Add longer documents in the Library.",
+            code="simple_tts_text_limit",
+        )
+        try:
+            label = display_filename(filename)
+            if Path(label).suffix.lower() not in _SIMPLE_TTS_EXTENSIONS:
+                raise UnsupportedDocumentError(
+                    "Choose a TXT, Markdown, PDF, DOCX, or EPUB file. Open other supported formats in the Library.",
+                    code="unsupported_file_type",
+                )
+            kind = detect_type(path, label)
+            extracted = self._run_extraction(path, kind, Path(label).stem, max_text_chars=limit)
+            text = "\n\n".join(
+                "".join(block.text + ("\n" if block.line_break else "\n\n") for block in section.blocks).rstrip()
+                for section in extracted.sections
+            )
+            if len(text) > limit:
+                raise too_long
+            return text
+        except DocumentExtractionError as exc:
+            if exc.code == "text_limit":
+                raise too_long from None
+            raise
         finally:
             path.unlink(missing_ok=True)
 
@@ -170,6 +213,11 @@ class DocumentService:
             if doc_type is not DocumentType.PDF:
                 raise DocumentExtractionError("Choose a PDF to review its pages.", code="pdf_required")
             result = self._run_extraction(path, doc_type, Path(label).stem, preview=(first, last))
+            with self._preview_lock:
+                existing = next(
+                    (p.source.content for p in self._pdf_previews.values() if p.source.sha256 == sha256), None
+                )
+                original = existing or PreviewFile(path)
         finally:
             path.unlink(missing_ok=True)
         pages = [
@@ -181,7 +229,7 @@ class DocumentService:
             if len(self._pdf_previews) >= _RECENT_PREVIEWS:
                 self._pdf_previews.pop(next(iter(self._pdf_previews)))
             self._pdf_previews[preview_id] = _Preview(
-                _Source(doc_type, label, size, sha256),
+                _Source(doc_type, label, size, sha256, original),
                 result.title,
                 tuple(page.page for page in pages),
                 tuple(result.warnings),
@@ -245,7 +293,7 @@ class DocumentService:
             path.write_bytes(data)
             extraction = self._run_extraction(path, DocumentType.HTML, page.host)
             label = page.address[:MAX_TITLE_CHARS]
-            source = _Source(DocumentType.HTML, label, len(page.body), hashlib.sha256(page.body).hexdigest())
+            source = _Source(DocumentType.HTML, label, len(page.body), hashlib.sha256(page.body).hexdigest(), page.body)
             return self._store(extraction, source)
         finally:
             path.unlink(missing_ok=True)
@@ -261,7 +309,7 @@ class DocumentService:
             raise DocumentExtractionError("There's no readable text to add.", code="empty_document")
         raw = text.encode("utf-8")
         return self._store(
-            extraction, _Source(DocumentType.PASTE, None, len(raw), hashlib.sha256(raw).hexdigest()), marks
+            extraction, _Source(DocumentType.PASTE, None, len(raw), hashlib.sha256(raw).hexdigest(), raw), marks
         )
 
     def _read_marks(
@@ -278,7 +326,7 @@ class DocumentService:
         return segments, sections, annotations, marks.warnings + warnings
 
     def _store(self, extraction: Extraction, source: _Source, marks: Encoded | None = None) -> DocumentDetail:
-        doc_type, filename, size, sha256 = source
+        doc_type, filename, size, sha256, content = source
         segments, sections = segment_extraction(extraction)
         warnings: list[str] = list(extraction.warnings)
         marked: list[MarkAnnotation] = []
@@ -294,6 +342,8 @@ class DocumentService:
         fallback = clean_inline(segments[0].text)[:60]
         title = clean_inline(extraction.title or "")[:MAX_TITLE_CHARS] or fallback or "Untitled"
         document_id = new_id()
+        # The source and its WAL frames can temporarily occupy two copies before checkpoint.
+        ensure_free_space(self._settings.path(), 2 * size, self._settings.min_free_disk_mb)
         self._repo.insert(
             {
                 "id": document_id,
@@ -307,10 +357,12 @@ class DocumentService:
                 "segment_count": len(segments),
                 "warnings_json": json.dumps(warnings),
                 "source_sha256": sha256,
+                "formatting": json.dumps({k: asdict(v) for k, v in extraction.formatting.items()}),
             },
             sections,
             segments,
             _checked(records(findings)),
+            source=content,
         )
         for annotation in marked:
             assert self._marks is not None  # noqa: S101 - annotations only come from speech marks

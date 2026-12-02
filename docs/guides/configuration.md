@@ -43,6 +43,12 @@ turned on in Settings, adds a home-network listener
 Bootstrap variables: `LTTS_SKIP_MODEL_DOWNLOAD`, `LTTS_NO_OPEN`, `LTTS_API_PORT`, `LTTS_WEB_PORT`,
 `LTTS_UV_PATH`, `LTTS_UV_PINNED_ONLY` (see `.env.example`).
 
+## Finding server logs
+
+With `npm run dev`, server logs appear on `[api]` lines in the terminal that started TTSNative.
+In the Windows app, open **Settings → About → Open log folder** and choose `server.log`.
+Look for `optional engine job` to find the engine, operation, job identifier, status, and any failure code.
+
 ## Why 25 MB?
 
 Text-based books and reports are small: a 400-page novel PDF is typically 1–5 MB and EPUBs are usually

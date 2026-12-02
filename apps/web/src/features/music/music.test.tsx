@@ -26,12 +26,17 @@ vi.mock('./library', async (importOriginal) => ({
   TRACKS: tracks,
 }));
 
-const track = (id: string, title: string, category: MusicTrack['category']): MusicTrack => ({
+const track = (
+  id: string,
+  title: string,
+  category: MusicTrack['category'],
+  durationSeconds: number,
+): MusicTrack => ({
   id,
   title,
   creator: 'A. Composer',
   category,
-  durationSeconds: 150,
+  durationSeconds,
   bytes: 1000,
   edgeFrames: 960,
   chunks: [{ file: `${id}/01.webm`, frames: 7_200_000, bytes: 1000, sha256: 'unchecked' }],
@@ -45,9 +50,9 @@ beforeEach(() => {
   tracks.splice(
     0,
     tracks.length,
-    track('harbour', 'Harbour Lights', 'ambient'),
-    track('forest', 'Forest Rain', 'nature'),
-    track('study', 'Quiet Study', 'focus'),
+    track('harbour', 'Harbour Lights', 'ambient', 150),
+    track('forest', 'Forest Rain', 'nature', 120),
+    track('study', 'Quiet Study', 'focus', 95),
   );
 });
 
@@ -105,6 +110,51 @@ async function openReader() {
 }
 
 describe('Background music in the audio mixer', () => {
+  it('shows the assigned track and opens its document in host Storage settings', async () => {
+    mockReaderApi(doc, {
+      [`GET /api/documents/${doc.id}/media`]: [
+        {
+          sectionIndex: null,
+          media: {
+            id: '1'.repeat(32),
+            revision: 'a'.repeat(64),
+            name: 'Window rain',
+            kind: 'music',
+            volume: 50,
+            fadeMs: 100,
+            loop: true,
+            tags: [],
+            available: true,
+            durationSeconds: 2,
+            sizeBytes: 32044,
+          },
+        },
+      ],
+    });
+    const { user, openMusic, router } = await openReader();
+    const panel = await openMusic();
+    expect(await within(panel).findByText('Window rain')).toBeVisible();
+    expect(within(panel).getByText('Assigned imported music')).toBeVisible();
+    const link = within(panel).getByRole('link', { name: 'Manage imported music and effects' });
+    await user.click(link);
+    expect(router.state.location).toMatchObject({
+      pathname: '/settings',
+      search: `?document=${doc.id}`,
+      hash: '#music-effects',
+    });
+    expect(screen.queryByRole('dialog', { name: 'Audio mixer' })).toBeNull();
+  });
+
+  it('keeps import management on the host when opening the mixer from a remote reader', async () => {
+    vi.stubGlobal('location', { ...globalThis.location, hostname: '192.168.1.10' });
+    music();
+    const panel = await (await openReader()).openMusic();
+    expect(within(panel).getByRole('switch', { name: 'Background music' })).toBeVisible();
+    expect(
+      within(panel).queryByRole('link', { name: 'Manage imported music and effects' }),
+    ).toBeNull();
+  });
+
   it('is off until turned on, and never interrupts the narration', async () => {
     music();
     const { user, player, press, openMusic, waitForPlaying, media } = await openReader();
@@ -162,13 +212,21 @@ describe('Background music in the audio mixer', () => {
 
   it('browses by category, previews and chooses a track without turning music on', async () => {
     music();
-    const { user, openMusic, openLibrary, waitForPlaying } = await openReader();
+    const { user, player, openMusic, openLibrary, waitForPlaying } = await openReader();
     const library = await openLibrary();
     const button = (name: string) => within(library).getByRole('button', { name });
+    const category = () => within(library).getByRole('combobox', { name: 'Category' });
     expect(within(library).getByRole('radio', { name: /Harbour Lights/ })).toBeChecked();
-    await user.click(within(library).getByRole('radio', { name: 'Nature' }));
+    expect(within(library).queryByRole('combobox', { name: 'Category' })).toBeNull();
+    await user.click(button('Filters & sort'));
+    await user.selectOptions(category(), 'nature');
     expect(within(library).queryByText('Harbour Lights')).not.toBeInTheDocument();
-    await user.click(within(library).getByRole('radio', { name: 'All' }));
+    await user.click(button('Filters & sort, 1 active'));
+    expect(within(library).queryByRole('combobox', { name: 'Category' })).toBeNull();
+    expect(within(library).getByRole('status')).toHaveTextContent('1 track');
+    await user.click(button('Filters & sort, 1 active'));
+    expect(category()).toHaveValue('nature');
+    await user.selectOptions(category(), 'all');
 
     await user.click(button('Preview Forest Rain'));
     await waitForPlaying(1);
@@ -186,9 +244,51 @@ describe('Background music in the audio mixer', () => {
     );
     await user.keyboard('{Escape}');
     await waitForPlaying(0);
+    const [mixer] = within(player).getAllByRole('button', { name: 'Audio mixer' });
+    await waitFor(() => expect(mixer).toHaveFocus());
     const panel = await openMusic();
     expect(within(panel).getByRole('switch', { name: 'Background music' })).not.toBeChecked();
     expect(within(panel).getByText('Quiet Study')).toBeInTheDocument();
+  });
+
+  it('finds track details, changes sort order, and stops preview only when hiding its track', async () => {
+    music();
+    const { user, openLibrary, waitForPlaying } = await openReader();
+    const library = within(await openLibrary());
+    const search = library.getByRole('searchbox', { name: 'Search music' });
+    const filters = library.getByRole('button', { name: 'Filters & sort' });
+    await user.tab();
+    expect(search).toHaveFocus();
+    await user.tab();
+    expect(filters).toHaveFocus();
+    await user.keyboard('{Enter}');
+    const order = library.getByRole('combobox', { name: 'Sort by' });
+    const names = () =>
+      library.getAllByRole('radio').map((radio) => radio.getAttribute('aria-label'));
+    await user.selectOptions(order, 'title');
+    expect(names()).toEqual(['Forest Rain', 'Harbour Lights', 'Quiet Study']);
+    await user.selectOptions(order, 'shortest');
+    expect(names()).toEqual(['Quiet Study', 'Forest Rain', 'Harbour Lights']);
+    await user.selectOptions(order, 'longest');
+    expect(names()).toEqual(['Harbour Lights', 'Forest Rain', 'Quiet Study']);
+
+    await user.click(library.getByRole('button', { name: 'Preview Forest Rain' }));
+    await waitForPlaying(1);
+    await user.type(search, 'RAIN COMPOSER NATURE CC0');
+    expect(names()).toEqual(['Forest Rain']);
+    expect(library.getByRole('radio', { name: 'Forest Rain' })).toHaveAccessibleDescription(
+      /A\. Composer.*Nature.*CC0.*2:00/,
+    );
+    expect(library.getByRole('button', { name: 'Stop the preview of Forest Rain' })).toBeVisible();
+    await user.selectOptions(library.getByRole('combobox', { name: 'Category' }), 'focus');
+    await waitForPlaying(0);
+    expect(library.getByText('No matching tracks')).toBeVisible();
+    expect(filters).toHaveAccessibleName('Filters & sort, 2 active');
+    await user.click(library.getByRole('button', { name: 'Clear search and filters' }));
+    expect(search).toHaveValue('');
+    expect(order).toHaveValue('catalog');
+    expect(filters).toHaveAccessibleName('Filters & sort');
+    expect(library.getByRole('button', { name: 'Preview Forest Rain' })).toBeVisible();
   });
 
   it('explains a track that cannot be loaded, and the narration carries on', async () => {

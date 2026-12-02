@@ -112,15 +112,145 @@ function copyMedia(out, guides) {
   }
   // Only the screenshots the pages use: docs/images also holds ones meant for the README.
   const sources = [
-    ...['index.html', '404.html'].map((page) => readFileSync(path.join(out, page), 'utf8')),
+    ...['index.html', '404.html', 'features/index.html'].map((page) =>
+      readFileSync(path.join(out, page), 'utf8'),
+    ),
     ...guides.map((guide) => guide.html),
   ];
   const wanted = new Set(
     sources.flatMap((html) => [...html.matchAll(/images\/([\w.-]+)/g)].map((m) => String(m[1]))),
   );
+  const tutorials = new Set(
+    sources.flatMap((html) =>
+      [...html.matchAll(/tutorials\/([a-z0-9-]+\.(?:mp4|webp|vtt))/g)].map((match) =>
+        String(match[1]),
+      ),
+    ),
+  );
+  if (tutorials.size) mkdirSync(path.join(out, 'tutorials'), { recursive: true });
+  for (const file of tutorials) {
+    copyFileSync(
+      path.join(repoRoot, 'apps', 'web', 'public', 'tutorials', file),
+      path.join(out, 'tutorials', file),
+    );
+  }
   mkdirSync(path.join(out, 'images'), { recursive: true });
   for (const file of wanted) {
     copyFileSync(path.join(repoRoot, 'docs', 'images', file), path.join(out, 'images', file));
+  }
+}
+
+/** @param {string} out @param {string} base @param {(html: string, page: string) => string} fill */
+function renderSections(out, base, fill) {
+  const sections = [
+    {
+      page: 'features/index.html',
+      title: 'TTSNative features',
+      description:
+        'Read documents aloud, follow along with highlighting, and save narration as audio.',
+    },
+    {
+      page: 'install/index.html',
+      title: 'Install TTSNative',
+      description: 'Get the Windows app or run TTSNative from source on Windows, macOS, or Linux.',
+    },
+    {
+      page: 'about/index.html',
+      title: 'About TTSNative',
+      description: 'Learn how TTSNative handles privacy, how it is built, and where to get help.',
+    },
+    {
+      page: 'blog/index.html',
+      title: 'TTSNative Blog',
+      description:
+        'Practical notes on browser text-to-speech, offline reading and audiobook export.',
+      kind: /** @type {const} */ ('collection'),
+    },
+    {
+      page: 'blog/listen-to-documents-offline/index.html',
+      title: 'Why I built TTSNative to read documents aloud',
+      description:
+        'Why Carson McRae built a free offline text-to-speech app for PDFs, EPUBs and drafts.',
+      kind: /** @type {const} */ ('blog'),
+    },
+  ];
+  return sections.map((post) => {
+    const html = fill(readFileSync(path.join(out, post.page), 'utf8'), post.page);
+    const discovered = fillPageDiscovery(html, base, post);
+    return {
+      page: post.page,
+      html:
+        post.page === 'features/index.html' ? fillPublicVideos(discovered, out, base) : discovered,
+      indexing: /** @type {const} */ ('index'),
+    };
+  });
+}
+/** @param {import('./checks.mjs').SitePage[]} pages @param {string} base @param {string} navigation */
+function addNavigation(pages, base, navigation) {
+  for (const entry of pages) {
+    if (entry.indexing !== 'index') continue;
+    const route = base + '/' + entry.page.replace(/(^|\/)index\.html$/, '$1');
+    const header = navigation
+      .replaceAll('%BASE_URL%', () => base)
+      .replaceAll(/(<a href=")([^"]+)(")/g, (link, start, href, end) =>
+        href === route ? start + href + end + ' aria-current="page"' : link,
+      );
+    const skip =
+      entry.html.includes('id="main"') && !entry.html.includes('class="skip"')
+        ? '<a class="skip" href="#main">Skip to content</a>\n    '
+        : '';
+    entry.html = entry.html.replace(/<main\b/, (main) => skip + header + '    ' + main);
+  }
+}
+
+/**
+ * @param {string} out
+ * @param {string} base
+ * @param {(html: string, page: string) => string} fill
+ * @param {Parameters<typeof fillHomeDiscovery>[2]} installer
+ * @param {Parameters<typeof fillHomeDiscovery>[3]} listing
+ * @returns {import('./checks.mjs').SitePage[]}
+ */
+function renderBasePages(out, base, fill, installer, listing) {
+  return ['index.html', 'download/index.html', 'code-signing/index.html', '404.html'].map(
+    (page) => {
+      const filled = fill(readFileSync(path.join(out, page), 'utf8'), page);
+      if (page === 'index.html') {
+        return {
+          page,
+          html: fillHomeDiscovery(filled, base, installer, listing),
+          indexing: 'index',
+        };
+      }
+      if (page === 'code-signing/index.html') {
+        const html = fillPageDiscovery(filled, base, {
+          page,
+          title: 'Code signing policy',
+          description:
+            "How TTSNative's Windows releases are signed, who may approve a signature, and what the app sends over the network.",
+        });
+        return { page, html, indexing: 'index' };
+      }
+      return { page, html: filled, indexing: 'excluded' };
+    },
+  );
+}
+
+/** @param {import('./checks.mjs').SitePage[]} pages @param {string} out @param {string} base */
+function writeVerifiedPages(pages, out, base) {
+  for (const { page, html } of pages) {
+    mkdirSync(path.dirname(path.join(out, page)), { recursive: true });
+    writeFileSync(path.join(out, page), html);
+  }
+  // Every page exists now, so the links and fragment IDs between them can be checked.
+  const problems = pages.flatMap((entry) => [
+    ...pageProblems(entry, base),
+    ...brokenLinks(entry.html, out, base, entry.page).map(
+      (ref) => entry.page + ': broken link ' + ref,
+    ),
+  ]);
+  if (problems.length) {
+    throw new Error('Site verification failed:\n  ' + problems.join('\n  '));
   }
 }
 
@@ -154,6 +284,10 @@ async function main() {
   // the layout can be checked.
   const undecided = github ? dropUnreleased : keepUnreleased;
   const shared = readFileSync(path.join(repoRoot, 'site', 'partials', 'head.html'), 'utf8');
+  const navigation = readFileSync(
+    path.join(repoRoot, 'site', 'partials', 'navigation.html'),
+    'utf8',
+  );
   const listing = storeListing(
     JSON.parse(
       readFileSync(path.join(repoRoot, 'apps', 'desktop', 'store', 'identity.json'), 'utf8'),
@@ -175,29 +309,7 @@ async function main() {
       latest,
     ).replaceAll('%BASE_URL%', () => base);
   };
-  /** @type {import('./checks.mjs').SitePage[]} */
-  const pages = ['index.html', 'download/index.html', 'code-signing/index.html', '404.html'].map(
-    (page) => {
-      const filled = fill(readFileSync(path.join(out, page), 'utf8'), page);
-      if (page === 'index.html') {
-        return {
-          page,
-          html: fillPublicVideos(fillHomeDiscovery(filled, base, installer, listing), out, base),
-          indexing: 'index',
-        };
-      }
-      if (page === 'code-signing/index.html') {
-        const html = fillPageDiscovery(filled, base, {
-          page,
-          title: 'Code signing policy',
-          description:
-            "How TTSNative's Windows releases are signed, who may approve a signature, and what the app sends over the network.",
-        });
-        return { page, html, indexing: 'index' };
-      }
-      return { page, html: filled, indexing: 'excluded' };
-    },
-  );
+  const pages = renderBasePages(out, base, fill, installer, listing);
   const template = readFileSync(path.join(out, 'releases.html'), 'utf8');
   for (const release of releasePages(releases)) {
     const { file: page, title, description } = release;
@@ -221,21 +333,9 @@ async function main() {
       indexing: 'index',
     });
   }
-  for (const { page, html } of pages) {
-    mkdirSync(path.dirname(path.join(out, page)), { recursive: true });
-    writeFileSync(path.join(out, page), html);
-  }
-  // Every page exists now, so the links and fragment IDs between them can be checked.
-  const problems = pages.flatMap((entry) => [
-    ...pageProblems(entry, base),
-    ...brokenLinks(entry.html, out, base, entry.page).map(
-      (ref) => entry.page + ': broken link ' + ref,
-    ),
-  ]);
-  if (problems.length) {
-    console.error('Site verification failed:\n  ' + problems.join('\n  '));
-    process.exit(1);
-  }
+  pages.push(...renderSections(out, base, fill));
+  addNavigation(pages, base, navigation);
+  writeVerifiedPages(pages, out, base);
   writeFileSync(path.join(out, 'sitemap.xml'), sitemap(pages, base));
   writeFileSync(path.join(out, 'robots.txt'), robotsText(base));
   const offered = installer ? `Windows installer ${installer.version}` : 'no Windows installer';

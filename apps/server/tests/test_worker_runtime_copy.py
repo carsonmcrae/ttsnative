@@ -158,7 +158,11 @@ def test_chatterbox_worker_receives_the_copied_runtime_folder(tmp_path: Path, mo
     captured: dict[str, Any] = {}
 
     class Worker:
-        loaded = None
+        loaded: dict[str, Any] | None = None
+        running = True
+
+        def loaded_for_call(self) -> dict[str, Any] | None:
+            return self.loaded
 
         def __init__(self, argv: list[str], env: dict[str, str], cwd: Path, idle_unload_s: float):
             captured.update(argv=argv, env=env, cwd=cwd)
@@ -170,6 +174,7 @@ def test_chatterbox_worker_receives_the_copied_runtime_folder(tmp_path: Path, mo
     monkeypatch.setattr(chatterbox.sys, "executable", str(runtime / "ttsnative-backend.exe"))
     monkeypatch.setattr(chatterbox, "WorkerClient", Worker)
     assert engine._ensure_worker("cpu") == {"device": "cpu"}
+    assert engine._initialized_device() == "cpu"
     copied = Path(captured["env"][VC_RUNTIME_DIR_ENV])
     assert copied.parent == settings.resolved_engines_dir / "chatterbox" / "vc-runtime"
     assert copied != runtime

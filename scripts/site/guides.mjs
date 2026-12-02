@@ -30,6 +30,28 @@ function steps(items) {
   return '<ol>' + items.map((item) => '<li>' + escapeHtml(item) + '</li>').join('') + '</ol>';
 }
 
+/** @param {import('../../apps/web/src/features/help/articles.ts').HelpMedia} media */
+function tutorial(media) {
+  const source = '%BASE_URL%/tutorials/' + media.id;
+  return (
+    '<figure class="shot"><video controls preload="none" poster="' +
+    escapeHtml(source + '.webp') +
+    '"><source type="video/mp4" src="' +
+    escapeHtml(source + '.mp4') +
+    '"><track kind="captions" srclang="en" label="English" default src="' +
+    escapeHtml(source + '.vtt') +
+    '"></video><figcaption>' +
+    escapeHtml(media.caption) +
+    '</figcaption></figure><details><summary>Transcript and screenshot</summary><img loading="lazy" src="' +
+    escapeHtml(source + '.webp') +
+    '" alt="' +
+    escapeHtml(media.alt) +
+    '">' +
+    steps([...media.transcript]) +
+    '</details>'
+  );
+}
+
 /** @param {string} id */
 function sharedHelp(id) {
   const article = HELP_ARTICLES.find((entry) => entry.id === id);
@@ -39,6 +61,7 @@ function sharedHelp(id) {
     escapeHtml(article.title) +
     '</h2>' +
     steps([...article.steps]) +
+    (article.media ? tutorial(article.media) : '') +
     (article.example ? '<p>' + escapeHtml(article.example) + '</p>' : '')
   );
 }
@@ -178,8 +201,8 @@ function page(path, title, description, kind, body) {
       <p class="lead">${summary}</p>
       <${kind === 'article' ? 'article' : 'div'} class="release">${body}</${kind === 'article' ? 'article' : 'div'}>
       <footer class="release-pager">
-        <!-- if:download --><a class="btn primary" href="%BASE_URL%/#download">Get TTSNative for Windows</a><!-- /if:download -->
-        <!-- if:no-download --><a class="btn primary" href="%BASE_URL%/#install">Install TTSNative from source</a><!-- /if:no-download -->
+        <!-- if:download --><a class="btn primary" href="%BASE_URL%/install/">Get TTSNative for Windows</a><!-- /if:download -->
+        <!-- if:no-download --><a class="btn primary" href="%BASE_URL%/install/#install">Install TTSNative from source</a><!-- /if:no-download -->
         <a href="${repo}">Source and documentation on GitHub</a>
       </footer>
     </main>

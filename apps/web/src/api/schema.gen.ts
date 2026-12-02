@@ -308,7 +308,7 @@ export type paths = {
     };
     /**
      * Discover
-     * @description Find documents, passages, voices, characters, saved casts, bookmarks, tags and pronunciations.
+     * @description Find documents, voices, private notes, imported audio and other local library items.
      */
     get: operations['discover_api_discovery_search_get'];
     put?: never;
@@ -580,6 +580,42 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/documents/{document_id}/comments': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Comments */
+    get: operations['get_comments_api_documents__document_id__comments_get'];
+    put?: never;
+    /** Add Comment */
+    post: operations['add_comment_api_documents__document_id__comments_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/documents/{document_id}/comments/{comment_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Remove Comment */
+    delete: operations['remove_comment_api_documents__document_id__comments__comment_id__delete'];
+    options?: never;
+    head?: never;
+    /** Change Comment */
+    patch: operations['change_comment_api_documents__document_id__comments__comment_id__patch'];
+    trace?: never;
+  };
   '/api/documents/{document_id}/cover': {
     parameters: {
       query?: never;
@@ -610,6 +646,109 @@ export type paths = {
     get: operations['get_details_api_documents__document_id__details_get'];
     /** Update Details */
     put: operations['update_details_api_documents__document_id__details_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/documents/{document_id}/document-export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Download Document */
+    get: operations['download_document_api_documents__document_id__document_export_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/documents/{document_id}/editor': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Editor */
+    get: operations['get_editor_api_documents__document_id__editor_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/documents/{document_id}/edits': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Save Edit */
+    post: operations['save_edit_api_documents__document_id__edits_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/documents/{document_id}/edits/restore': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Restore Edit */
+    post: operations['restore_edit_api_documents__document_id__edits_restore_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/documents/{document_id}/media': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Document Media */
+    get: operations['document_media_api_documents__document_id__media_get'];
+    /** Assign Media */
+    put: operations['assign_media_api_documents__document_id__media_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/documents/{document_id}/media/{media_id}/audio': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Document Audio */
+    get: operations['document_audio_api_documents__document_id__media__media_id__audio_get'];
+    put?: never;
     post?: never;
     delete?: never;
     options?: never;
@@ -711,6 +850,26 @@ export type paths = {
     head?: never;
     /** Update Section */
     patch: operations['update_section_api_documents__document_id__sections__section_index__patch'];
+    trace?: never;
+  };
+  '/api/documents/{document_id}/sections/{section_index}/characters': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Section Characters
+     * @description The named dialogue and assigned voices in the viewed section.
+     */
+    get: operations['get_section_characters_api_documents__document_id__sections__section_index__characters_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   '/api/documents/{document_id}/segments/{index}/audio': {
@@ -997,6 +1156,23 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/engines/{engine_id}/performance': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Set Engine Preference */
+    put: operations['set_engine_preference_api_engines__engine_id__performance_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/engines/{engine_id}/repair': {
     parameters: {
       query?: never;
@@ -1026,6 +1202,24 @@ export type paths = {
     /** Update Engine */
     post: operations['update_engine_api_engines__engine_id__update_post'];
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/engines/kokoro/accelerator': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Install Accelerator */
+    post: operations['install_accelerator_api_engines_kokoro_accelerator_post'];
+    /** Uninstall Accelerator */
+    delete: operations['uninstall_accelerator_api_engines_kokoro_accelerator_delete'];
     options?: never;
     head?: never;
     patch?: never;
@@ -1146,6 +1340,26 @@ export type paths = {
     put?: never;
     /** Resume Export */
     post: operations['resume_export_api_exports__job_id__resume_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/exports/document-history': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Document Export History
+     * @description List recent document files prepared for download on this computer.
+     */
+    get: operations['document_export_history_api_exports_document_history_get'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -1682,6 +1896,60 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/media': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Media */
+    get: operations['list_media_api_media_get'];
+    put?: never;
+    /** Import Media */
+    post: operations['import_media_api_media_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/media/{media_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Remove Media */
+    delete: operations['remove_media_api_media__media_id__delete'];
+    options?: never;
+    head?: never;
+    /** Edit Media */
+    patch: operations['edit_media_api_media__media_id__patch'];
+    trace?: never;
+  };
+  '/api/media/{media_id}/audio': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Preview Media */
+    get: operations['preview_media_api_media__media_id__audio_get'];
+    /** Replace Media */
+    put: operations['replace_media_api_media__media_id__audio_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/preferences': {
     parameters: {
       query?: never;
@@ -1843,6 +2111,184 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/recovery': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Available */
+    get: operations['available_api_recovery_get'];
+    put?: never;
+    /** Create */
+    post: operations['create_api_recovery_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/recovery/{checkpoint_id}/restore-copy': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Restore Copy */
+    post: operations['restore_copy_api_recovery__checkpoint_id__restore_copy_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/recovery/{checkpoint_id}/verify': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Verify */
+    post: operations['verify_api_recovery__checkpoint_id__verify_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/recovery/archives': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Archives */
+    get: operations['list_archives_api_recovery_archives_get'];
+    put?: never;
+    /** Make Archive */
+    post: operations['make_archive_api_recovery_archives_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/recovery/archives/{archive_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Remove Archive */
+    delete: operations['remove_archive_api_recovery_archives__archive_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/recovery/archives/{archive_id}/download': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Download Archive */
+    get: operations['download_archive_api_recovery_archives__archive_id__download_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/recovery/archives/{archive_id}/restore-copy': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Restore Portable */
+    post: operations['restore_portable_api_recovery_archives__archive_id__restore_copy_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/recovery/archives/{archive_id}/verify': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Verify Portable */
+    post: operations['verify_portable_api_recovery_archives__archive_id__verify_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/recovery/archives/restore-upload': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Restore Uploaded
+     * @description Restore the selected file into a new library without touching the active library.
+     */
+    post: operations['restore_uploaded_api_recovery_archives_restore_upload_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/simple-tts/open': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Open Simple Tts File
+     * @description Return editable text for Simple TTS without creating a library entry.
+     */
+    post: operations['open_simple_tts_file_api_simple_tts_open_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/sound-effects/library': {
     parameters: {
       query?: never;
@@ -1944,6 +2390,159 @@ export type paths = {
     put?: never;
     /** Clear Cache */
     post: operations['clear_cache_api_system_cache_clear_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/system/storage': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Storage Overview */
+    get: operations['storage_overview_api_system_storage_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/system/storage/{category}/items': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Storage Items */
+    get: operations['storage_items_api_system_storage__category__items_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/system/storage/audio-imports': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Audio Imports */
+    get: operations['audio_imports_api_system_storage_audio_imports_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/system/storage/cache-limit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Set Cache Limit */
+    put: operations['set_cache_limit_api_system_storage_cache_limit_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/system/storage/cleanup': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Cleanup Item */
+    post: operations['cleanup_item_api_system_storage_cleanup_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/voice-designer/generations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Generate */
+    post: operations['generate_api_voice_designer_generations_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/voice-designer/generations/{job_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Generation */
+    get: operations['generation_api_voice_designer_generations__job_id__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/voice-designer/generations/{job_id}/candidates/{candidate_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Preview */
+    get: operations['preview_api_voice_designer_generations__job_id__candidates__candidate_id__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/voice-designer/generations/{job_id}/save': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Save */
+    post: operations['save_api_voice_designer_generations__job_id__save_post'];
     delete?: never;
     options?: never;
     head?: never;
@@ -2564,6 +3163,32 @@ export type components = {
       /** Url */
       url?: string | null;
     };
+    /**
+     * AcceleratorInfo
+     * @description An optional runtime that can be maintained separately from the speech engine's model.
+     */
+    AcceleratorInfo: {
+      /** Blockedreason */
+      blockedReason?: string | null;
+      /** Diskbytes */
+      diskBytes: number;
+      /** Downloadbytes */
+      downloadBytes: number;
+      /** Jobid */
+      jobId?: string | null;
+      /** Stagingbytes */
+      stagingBytes: number;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'available' | 'installed' | 'needs_repair' | 'blocked';
+    };
+    /** AcceleratorInstallRequest */
+    AcceleratorInstallRequest: {
+      /** Confirmedbytes */
+      confirmedBytes: number;
+    };
     /** Acknowledge */
     Acknowledge: {
       /** Acktoken */
@@ -2652,6 +3277,54 @@ export type components = {
       /** Truncated */
       truncated: boolean;
     };
+    /** ArchiveInfo */
+    ArchiveInfo: {
+      /** Compatible */
+      compatible: boolean;
+      /** Contents */
+      contents: {
+        [key: string]: number;
+      };
+      /** Createdat */
+      createdAt: string | null;
+      /** Id */
+      id: string;
+      /** Schemaversion */
+      schemaVersion: number | null;
+      /** Scope */
+      scope: ('essential' | 'complete') | null;
+      /** Size */
+      size: number;
+    };
+    /** AssignmentIn */
+    AssignmentIn: {
+      kind: components['schemas']['MediaKind'];
+      mediaId: components['schemas']['MediaId'] | null;
+      /** Sectionindex */
+      sectionIndex: number | null;
+    };
+    /** AssignmentOut */
+    AssignmentOut: {
+      media: components['schemas']['MediaOut'];
+      /** Sectionindex */
+      sectionIndex: number | null;
+    };
+    /** AudioImportEvent */
+    AudioImportEvent: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      action: 'imported' | 'replaced';
+      kind: components['schemas']['MediaKind'];
+      /**
+       * Occurredat
+       * Format: date-time
+       */
+      occurredAt: string;
+      /** Sizebytes */
+      sizeBytes: number;
+    };
     /** BlendIn */
     BlendIn: {
       /** Name */
@@ -2704,10 +3377,10 @@ export type components = {
       /** Text */
       text: string;
     };
-    /** CacheCleared */
-    CacheCleared: {
-      /** Removedentries */
-      removedEntries: number;
+    /** CacheLimit */
+    CacheLimit: {
+      /** Limitmb */
+      limitMb: number | null;
     };
     /**
      * CandidateOut
@@ -2729,6 +3402,7 @@ export type components = {
     CastLineUpdate: {
       /** Expectedspeaker */
       expectedSpeaker?: string | null;
+      quote?: components['schemas']['QuoteTarget'] | null;
       /** Speaker */
       speaker: string | null;
     };
@@ -2766,6 +3440,8 @@ export type components = {
       evidence?: string | null;
       /** Index */
       index: number;
+      /** Quotes */
+      quotes?: components['schemas']['CastReviewQuote'][];
       /** Sectionindex */
       sectionIndex?: number | null;
       /** Sectiontitle */
@@ -2791,6 +3467,24 @@ export type components = {
       /** Total */
       total: number;
     };
+    /** CastReviewQuote */
+    CastReviewQuote: {
+      /** End */
+      end: number;
+      /** Manualspeaker */
+      manualSpeaker: string | null;
+      /**
+       * Source
+       * @enum {string}
+       */
+      source: 'detected' | 'manual' | 'preset' | 'unassigned';
+      /** Speaker */
+      speaker: string | null;
+      /** Start */
+      start: number;
+      /** Text */
+      text: string;
+    };
     /** CastUpdate */
     CastUpdate: {
       /** Dialoguevoiceid */
@@ -2798,6 +3492,21 @@ export type components = {
       /** Splitdialogue */
       splitDialogue?: boolean | null;
     };
+    /** @enum {string} */
+    Category:
+      | 'originals'
+      | 'edits'
+      | 'audio'
+      | 'exports'
+      | 'temporary'
+      | 'models'
+      | 'engines'
+      | 'recordings'
+      | 'voices'
+      | 'books'
+      | 'media'
+      | 'backups'
+      | 'other';
     /** CategoryOut */
     CategoryOut: {
       /**
@@ -2845,6 +3554,14 @@ export type components = {
       sample: string | null;
       /** Voiceid */
       voiceId: string | null;
+    };
+    /** CheckpointInfo */
+    CheckpointInfo: {
+      /** Compatible */
+      compatible: boolean;
+      /** Id */
+      id: string;
+      manifest: components['schemas']['Manifest'] | null;
     };
     /** ClaimRequest */
     ClaimRequest: {
@@ -2903,6 +3620,29 @@ export type components = {
       /** Notice */
       notice?: string | null;
     };
+    /** CleanupResult */
+    CleanupResult: {
+      /**
+       * Activeentries
+       * @default 0
+       */
+      activeEntries: number;
+      /**
+       * Failedentries
+       * @default 0
+       */
+      failedEntries: number;
+      /**
+       * Recoveredbytes
+       * @default 0
+       */
+      recoveredBytes: number;
+      /**
+       * Removedentries
+       * @default 0
+       */
+      removedEntries: number;
+    };
     /** CollectionIn */
     CollectionIn: {
       /**
@@ -2945,10 +3685,94 @@ export type components = {
       /** Name */
       name?: string | null;
     };
+    /** CommentIn */
+    CommentIn: {
+      /** Body */
+      body: string;
+      /** Paragraphindex */
+      paragraphIndex?: number | null;
+      /**
+       * Quote
+       * @default
+       */
+      quote: string;
+      /** Quoteoffset */
+      quoteOffset?: number | null;
+      /**
+       * Searchable
+       * @default false
+       */
+      searchable: boolean;
+      /** Sectionindex */
+      sectionIndex: number;
+    };
+    /** CommentOut */
+    CommentOut: {
+      /** Body */
+      body: string;
+      /** Createdat */
+      createdAt: string;
+      /** Detached */
+      detached: boolean;
+      /** Id */
+      id: string;
+      /** Paragraphindex */
+      paragraphIndex?: number | null;
+      /**
+       * Quote
+       * @default
+       */
+      quote: string;
+      /** Quoteoffset */
+      quoteOffset?: number | null;
+      /**
+       * Searchable
+       * @default false
+       */
+      searchable: boolean;
+      /** Sectionindex */
+      sectionIndex: number;
+      /** Segmentindex */
+      segmentIndex: number | null;
+      /** Updatedat */
+      updatedAt: string | null;
+    };
+    /** CommentText */
+    CommentText: {
+      /** Body */
+      body: string;
+      /**
+       * Searchable
+       * @default false
+       */
+      searchable: boolean;
+    };
     /** ConsentInfo */
     ConsentInfo: {
       /** Statement */
       statement: string;
+    };
+    /** DesignCandidate */
+    DesignCandidate: {
+      /** Id */
+      id: string;
+      /** Previewurl */
+      previewUrl: string;
+    };
+    /** DesignRequest */
+    DesignRequest: {
+      /** Count */
+      count: number;
+      /** Description */
+      description: string;
+      /** Text */
+      text: string;
+    };
+    /** DesignResult */
+    DesignResult: {
+      /** Candidates */
+      candidates: components['schemas']['DesignCandidate'][];
+      job: components['schemas']['JobOut'];
     };
     /** DetailsIn */
     DetailsIn: {
@@ -2993,6 +3817,14 @@ export type components = {
       refusedAddress?: string | null;
       /** Refusedat */
       refusedAt?: string | null;
+    };
+    /** DeviceRequest */
+    DeviceRequest: {
+      /**
+       * Preference
+       * @enum {string}
+       */
+      preference: 'auto' | 'cpu' | 'gpu' | 'cuda';
     };
     /**
      * DialogueTags
@@ -3082,6 +3914,27 @@ export type components = {
       /** Effects */
       effects: components['schemas']['EffectOut'][];
     };
+    /** DocumentExportEntry */
+    DocumentExportEntry: {
+      /**
+       * Createdat
+       * Format: date-time
+       */
+      createdAt: string;
+      /** Documentid */
+      documentId: string;
+      /** Filename */
+      fileName: string;
+      /**
+       * Format
+       * @enum {string}
+       */
+      format: 'original' | 'txt' | 'markdown' | 'html' | 'docx';
+      /** Id */
+      id: string;
+      /** Title */
+      title: string;
+    };
     /** DocumentStylesOut */
     DocumentStylesOut: {
       /** Dialoguevoiceid */
@@ -3139,6 +3992,50 @@ export type components = {
       title: string;
       /** Wordcount */
       wordCount: number;
+    };
+    /** EditorState */
+    EditorState: {
+      /** Hassource */
+      hasSource: boolean;
+      /** History */
+      history: components['schemas']['EditOut'][];
+      /** Version */
+      version: number;
+    };
+    /** EditOut */
+    EditOut: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      action: 'edit' | 'undo' | 'redo' | 'restore';
+      /** Active */
+      active: boolean;
+      /** After */
+      after: string;
+      /** Before */
+      before: string;
+      /** Createdat */
+      createdAt: string;
+      /** Paragraphindex */
+      paragraphIndex: number;
+      /** Sectionindex */
+      sectionIndex: number;
+      /** Version */
+      version: number;
+    };
+    /** EditRequest */
+    EditRequest: {
+      /** Expectedtext */
+      expectedText?: string | null;
+      /** Expectedversion */
+      expectedVersion: number;
+      /** Paragraphindex */
+      paragraphIndex: number;
+      /** Sectionindex */
+      sectionIndex: number;
+      /** Text */
+      text: string;
     };
     /** EffectIn */
     EffectIn: {
@@ -3270,6 +4167,7 @@ export type components = {
       name: string;
       /** Optional */
       optional: boolean;
+      performance?: components['schemas']['EnginePerformance'] | null;
       /** Samplerate */
       sampleRate: number;
       /**
@@ -3286,6 +4184,27 @@ export type components = {
        * @default false
        */
       updateAvailable: boolean;
+    };
+    /**
+     * EnginePerformance
+     * @description The installed runtime, initialized device and most recent inference are separate facts.
+     */
+    EnginePerformance: {
+      accelerator?: components['schemas']['AcceleratorInfo'] | null;
+      /** Diagnosticcode */
+      diagnosticCode?: string | null;
+      /** Initializeddevice */
+      initializedDevice?: string | null;
+      /** Lastinferencedevice */
+      lastInferenceDevice?: string | null;
+      /** Notice */
+      notice?: string | null;
+      /** Preference */
+      preference?: ('auto' | 'cpu' | 'gpu' | 'cuda') | null;
+      /** Recommendation */
+      recommendation: string;
+      /** Runtime */
+      runtime?: string | null;
     };
     /** EventOut */
     EventOut: {
@@ -3465,6 +4384,8 @@ export type components = {
     };
     /** GpuInfo */
     GpuInfo: {
+      /** Availablememorymb */
+      availableMemoryMb?: number | null;
       /** Memorymb */
       memoryMb: number | null;
       /** Name */
@@ -3633,8 +4554,10 @@ export type components = {
         | 'character'
         | 'cast'
         | 'bookmark'
+        | 'comment'
         | 'tag'
-        | 'pronunciation';
+        | 'pronunciation'
+        | 'media';
       /** Segmentidx */
       segmentIdx?: number | null;
       /** Subtitle */
@@ -3650,6 +4573,32 @@ export type components = {
       segmentIndex: number;
       /** Text */
       text: string;
+    };
+    /** Manifest */
+    Manifest: {
+      /**
+       * Createdat
+       * Format: date-time
+       */
+      createdAt: string;
+      /**
+       * Format
+       * @constant
+       */
+      format: 1;
+      /**
+       * Scope
+       * @constant
+       */
+      scope: 'local-database';
+      /** Sha256 */
+      sha256: string;
+      /** Size */
+      size: number;
+      /** Sourceschema */
+      sourceSchema: number;
+      /** Targetschema */
+      targetSchema: number;
     };
     /** MatchedVoiceIn */
     MatchedVoiceIn: {
@@ -3667,6 +4616,45 @@ export type components = {
        */
       tone: 'deeper' | 'lighter';
     };
+    MediaId: string;
+    /** @enum {string} */
+    MediaKind: 'music' | 'effect';
+    /** MediaOptions */
+    MediaOptions: {
+      /** Fadems */
+      fadeMs: number;
+      /** Loop */
+      loop: boolean;
+      name: components['schemas']['Name'];
+      /** Tags */
+      tags: components['schemas']['Tag'][];
+      /** Volume */
+      volume: number;
+    };
+    /** MediaOut */
+    MediaOut: {
+      /** Available */
+      available: boolean;
+      /** Durationseconds */
+      durationSeconds: number;
+      /** Fadems */
+      fadeMs: number;
+      /** Id */
+      id: string;
+      kind: components['schemas']['MediaKind'];
+      /** Loop */
+      loop: boolean;
+      name: components['schemas']['Name'];
+      /** Revision */
+      revision: string;
+      /** Sizebytes */
+      sizeBytes: number;
+      /** Tags */
+      tags: components['schemas']['Tag'][];
+      /** Volume */
+      volume: number;
+    };
+    Name: string;
     /** NavigationRequest */
     NavigationRequest: {
       /**
@@ -3841,6 +4829,14 @@ export type components = {
       pages: string[];
       /** Previewid */
       previewId: string;
+    };
+    /** PortableRequest */
+    PortableRequest: {
+      /**
+       * Scope
+       * @enum {string}
+       */
+      scope: 'essential' | 'complete';
     };
     /** Preferences */
     Preferences: {
@@ -4093,6 +5089,15 @@ export type components = {
       /** Syllablesheard */
       syllablesHeard?: number | null;
     };
+    /** QuoteTarget */
+    QuoteTarget: {
+      /** End */
+      end: number;
+      /** Start */
+      start: number;
+      /** Text */
+      text: string;
+    };
     /** ReadClaim */
     ReadClaim: {
       /** Acktoken */
@@ -4206,6 +5211,11 @@ export type components = {
       report: components['schemas']['QualityReport'];
       suggested: components['schemas']['Cleanup'] | null;
     };
+    /** RecoveredCopy */
+    RecoveredCopy: {
+      /** Directory */
+      directory: string;
+    };
     /** RemoveDialogueTag */
     RemoveDialogueTag: {
       /**
@@ -4215,6 +5225,16 @@ export type components = {
       action: 'remove';
       /** Tag */
       tag: string;
+    };
+    /** RemoveStorageItem */
+    RemoveStorageItem: {
+      /**
+       * Category
+       * @enum {string}
+       */
+      category: 'exports' | 'temporary';
+      /** Itemid */
+      itemId: string;
     };
     /** ReplaceDialogueTag */
     ReplaceDialogueTag: {
@@ -4236,12 +5256,28 @@ export type components = {
        */
       scope: 'playback' | 'reading' | 'voice';
     };
+    /** RestoreRequest */
+    RestoreRequest: {
+      /** Editid */
+      editId?: number | null;
+      /** Expectedversion */
+      expectedVersion: number;
+      /** Sectionindex */
+      sectionIndex?: number | null;
+    };
     /** ReviewIn */
     ReviewIn: {
       /** Accept */
       accept?: string[];
       /** Dismiss */
       dismiss?: string[];
+    };
+    /** SaveCandidate */
+    SaveCandidate: {
+      /** Candidateid */
+      candidateId: string;
+      /** Name */
+      name: string;
     };
     /** SearchResults */
     SearchResults: {
@@ -4266,6 +5302,15 @@ export type components = {
       sentences: number;
       /** Suggested */
       suggested: number;
+    };
+    /** SectionCharacterOut */
+    SectionCharacterOut: {
+      /** Indexes */
+      indexes: number[];
+      /** Name */
+      name: string;
+      /** Voiceid */
+      voiceId: string | null;
     };
     /** SectionContent */
     SectionContent: {
@@ -4534,6 +5579,11 @@ export type components = {
       /** Tags */
       tags?: string[] | null;
     };
+    /** SimpleTtsText */
+    SimpleTtsText: {
+      /** Text */
+      text: string;
+    };
     /** SoundOut */
     SoundOut: {
       /** Attribution */
@@ -4653,6 +5703,14 @@ export type components = {
       /** Requests */
       requests: number;
     };
+    /** StorageCategory */
+    StorageCategory: {
+      /** Bytes */
+      bytes: number;
+      category: components['schemas']['Category'];
+      /** Count */
+      count: number;
+    };
     /** StorageInfo */
     StorageInfo: {
       /** Audiocachebytes */
@@ -4674,6 +5732,44 @@ export type components = {
       /** Voicesbytes */
       voicesBytes: number;
     };
+    /** StorageItem */
+    StorageItem: {
+      /** Bytes */
+      bytes: number;
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /**
+       * Removable
+       * @default false
+       */
+      removable: boolean;
+      /** Touched */
+      touched: string | null;
+    };
+    /** StorageOverview */
+    StorageOverview: {
+      /** Cachelimitbytes */
+      cacheLimitBytes: number;
+      /** Categories */
+      categories: components['schemas']['StorageCategory'][];
+      /** Datadir */
+      dataDir: string;
+      /** Freebytes */
+      freeBytes: number;
+      /** Recommendedbytes */
+      recommendedBytes: number;
+      /** Unreadable */
+      unreadable: number;
+    };
+    /** StoragePage */
+    StoragePage: {
+      /** Items */
+      items: components['schemas']['StorageItem'][];
+      /** Total */
+      total: number;
+    };
     /**
      * StyleCoverage
      * @description How many clean takes can teach one speaking style (narration, question, lively, dialogue, calm).
@@ -4693,6 +5789,8 @@ export type components = {
     SystemInfo: {
       /** Cpucores */
       cpuCores: number;
+      /** Cpumodel */
+      cpuModel?: string | null;
       /** Gpus */
       gpus: components['schemas']['GpuInfo'][];
       /** Lanmode */
@@ -4724,6 +5822,7 @@ export type components = {
       /** Version */
       version: string;
     };
+    Tag: string;
     /** TagOut */
     TagOut: {
       /** Count */
@@ -4910,7 +6009,7 @@ export type components = {
        */
       canTune: boolean;
       /** Consentedat */
-      consentedAt: string;
+      consentedAt: string | null;
       /** Createdat */
       createdAt: string;
       /**
@@ -4940,7 +6039,7 @@ export type components = {
        * @default quick
        * @enum {string}
        */
-      kind: 'quick' | 'studio';
+      kind: 'quick' | 'studio' | 'designed';
       /** Name */
       name: string;
       quality: components['schemas']['QualityReport'];
@@ -6213,6 +7312,138 @@ export interface operations {
       };
     };
   };
+  get_comments_api_documents__document_id__comments_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CommentOut'][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  add_comment_api_documents__document_id__comments_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CommentIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CommentOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  remove_comment_api_documents__document_id__comments__comment_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        comment_id: string;
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  change_comment_api_documents__document_id__comments__comment_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        comment_id: string;
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CommentText'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CommentOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   get_cover_api_documents__document_id__cover_get: {
     parameters: {
       query?: never;
@@ -6356,6 +7587,238 @@ export interface operations {
         content: {
           'application/json': components['schemas']['DetailsOut'];
         };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  download_document_api_documents__document_id__document_export_get: {
+    parameters: {
+      query?: {
+        format?: 'source' | 'docx' | 'txt' | 'md' | 'html';
+        includeComments?: boolean;
+        /** @description Prepare HTML for printing without recording a download. */
+        preview?: boolean;
+        version?: number | null;
+      };
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_editor_api_documents__document_id__editor_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EditorState'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  save_edit_api_documents__document_id__edits_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EditRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EditorState'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  restore_edit_api_documents__document_id__edits_restore_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RestoreRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EditorState'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  document_media_api_documents__document_id__media_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AssignmentOut'][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  assign_media_api_documents__document_id__media_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AssignmentIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AssignmentOut'][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  document_audio_api_documents__document_id__media__media_id__audio_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+        media_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       422: {
@@ -6584,6 +8047,38 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['DocumentDetail'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_section_characters_api_documents__document_id__sections__section_index__characters_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+        section_index: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SectionCharacterOut'][];
         };
       };
       /** @description Validation Error */
@@ -7217,6 +8712,41 @@ export interface operations {
       };
     };
   };
+  set_engine_preference_api_engines__engine_id__performance_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        engine_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DeviceRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EnginePerformance'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   repair_engine_api_engines__engine_id__repair_post: {
     parameters: {
       query?: never;
@@ -7276,6 +8806,57 @@ export interface operations {
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
         };
+      };
+    };
+  };
+  install_accelerator_api_engines_kokoro_accelerator_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AcceleratorInstallRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  uninstall_accelerator_api_engines_kokoro_accelerator_delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };
@@ -7541,6 +9122,26 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  document_export_history_api_exports_document_history_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DocumentExportEntry'][];
         };
       };
     };
@@ -8560,6 +10161,182 @@ export interface operations {
       };
     };
   };
+  list_media_api_media_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MediaOut'][];
+        };
+      };
+    };
+  };
+  import_media_api_media_post: {
+    parameters: {
+      query: {
+        kind: 'music' | 'effect';
+        name: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MediaOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  remove_media_api_media__media_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        media_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  edit_media_api_media__media_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        media_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MediaOptions'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MediaOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  preview_media_api_media__media_id__audio_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        media_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  replace_media_api_media__media_id__audio_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        media_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MediaOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   get_preferences_api_preferences_get: {
     parameters: {
       query?: never;
@@ -8969,6 +10746,332 @@ export interface operations {
       };
     };
   };
+  available_api_recovery_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CheckpointInfo'][];
+        };
+      };
+    };
+  };
+  create_api_recovery_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CheckpointInfo'];
+        };
+      };
+    };
+  };
+  restore_copy_api_recovery__checkpoint_id__restore_copy_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        checkpoint_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RecoveredCopy'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  verify_api_recovery__checkpoint_id__verify_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        checkpoint_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CheckpointInfo'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_archives_api_recovery_archives_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ArchiveInfo'][];
+        };
+      };
+    };
+  };
+  make_archive_api_recovery_archives_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PortableRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ArchiveInfo'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  remove_archive_api_recovery_archives__archive_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        archive_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  download_archive_api_recovery_archives__archive_id__download_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        archive_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  restore_portable_api_recovery_archives__archive_id__restore_copy_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        archive_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RecoveredCopy'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  verify_portable_api_recovery_archives__archive_id__verify_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        archive_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ArchiveInfo'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  restore_uploaded_api_recovery_archives_restore_upload_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RecoveredCopy'];
+        };
+      };
+    };
+  };
+  open_simple_tts_file_api_simple_tts_open_post: {
+    parameters: {
+      query: {
+        filename: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SimpleTtsText'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   get_library_api_sound_effects_library_get: {
     parameters: {
       query?: never;
@@ -9135,7 +11238,292 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['CacheCleared'];
+          'application/json': components['schemas']['CleanupResult'];
+        };
+      };
+    };
+  };
+  storage_overview_api_system_storage_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StorageOverview'];
+        };
+      };
+    };
+  };
+  storage_items_api_system_storage__category__items_get: {
+    parameters: {
+      query?: {
+        limit?: number;
+        offset?: number;
+        sort?: 'size' | 'recent';
+      };
+      header?: never;
+      path: {
+        category:
+          | 'originals'
+          | 'edits'
+          | 'audio'
+          | 'exports'
+          | 'temporary'
+          | 'models'
+          | 'engines'
+          | 'recordings'
+          | 'voices'
+          | 'books'
+          | 'media'
+          | 'backups'
+          | 'other';
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StoragePage'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  audio_imports_api_system_storage_audio_imports_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AudioImportEvent'][];
+        };
+      };
+    };
+  };
+  set_cache_limit_api_system_storage_cache_limit_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CacheLimit'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CleanupResult'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  cleanup_item_api_system_storage_cleanup_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RemoveStorageItem'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CleanupResult'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  generate_api_voice_designer_generations_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DesignRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  generation_api_voice_designer_generations__job_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        job_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DesignResult'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  preview_api_voice_designer_generations__job_id__candidates__candidate_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        candidate_id: string;
+        job_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'audio/wav': unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  save_api_voice_designer_generations__job_id__save_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        job_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SaveCandidate'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VoiceProfileOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };

@@ -235,3 +235,21 @@ def test_one_hundred_thousand_sentence_library_stays_responsive(
         assert not result.partial and len([hit for hit in result.hits if hit.kind == "content"]) == count
         assert wall < 0.6
         print(f"{query!r}, 500 documents and 100,000 sentences: {wall * 1000:.1f} ms")
+
+
+def test_search_keeps_imported_media_and_opted_in_comments_on_the_host(client: TestClient, services: Services) -> None:
+    doc = _doc(client, "Lantern Gate", "This private manuscript has two short sentences.")
+    saved = client.post(
+        f"/api/documents/{doc}/comments",
+        json={"body": "fixture coral observatory", "sectionIndex": 0, "searchable": True},
+    )
+    assert saved.status_code == 201, saved.text
+    with services.db.connect() as db:
+        db.execute(
+            "INSERT INTO imported_media (id, kind, name, tags_json, digest, size_bytes, duration_seconds) "
+            "VALUES (?, 'music', 'Fixture Audio', '[\"coral observatory\"]', ?, 50, 1)",
+            ("m" * 32, "a" * 64),
+        )
+    assert {hit["kind"] for hit in _find(client, "coral observatory")} == {"comment", "media"}
+    services.lan.listener = FakeListener()  # type: ignore[assignment]
+    assert _find(paired(client, services), "coral observatory") == []

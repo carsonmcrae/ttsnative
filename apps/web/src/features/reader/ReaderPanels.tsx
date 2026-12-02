@@ -8,20 +8,21 @@
  *   (SoundPanel).
  */
 import { Tabs } from 'radix-ui';
-import type { ReactNode } from 'react';
-import type { Bookmark, DocumentDetail } from '@/api/types';
+import type { DocumentDetail } from '@/api/types';
 import { cn } from '@/lib/cn';
 import { BookmarkList } from '@/features/bookmarks/BookmarkList';
 import { SoundPanel } from '@/features/sfx/SoundPanel';
+import { SectionNav } from './SectionNav';
+import { DocumentCommentsButton } from './useDocumentTools';
 
 const TAB =
-  'flex-1 rounded-[var(--radius-sm)] px-2 py-1.5 text-[13px] font-medium text-muted transition-colors hover:text-text ' +
-  'data-[state=active]:bg-surface data-[state=active]:text-text data-[state=active]:shadow-soft';
+  'min-h-10 min-w-0 flex-1 rounded-[var(--radius-sm)] border border-transparent px-1.5 py-1.5 text-xs font-semibold text-muted transition-colors hover:bg-surface hover:text-text ' +
+  'data-[state=active]:border-accent/25 data-[state=active]:bg-accent-soft data-[state=active]:text-accent-text';
 
 interface ReaderPanelsProps {
   doc: DocumentDetail;
-  contents: ReactNode;
-  onBookmark: (bookmark: Bookmark) => void;
+  speaking: number | null;
+  comments?: { count: number; open: () => void } | undefined;
   /** The section shown, and the sentence being read when the player holds this document. */
   viewedSection: number;
   activeIndex: number | null;
@@ -31,8 +32,8 @@ interface ReaderPanelsProps {
 
 export function ReaderPanels({
   doc,
-  contents,
-  onBookmark,
+  speaking,
+  comments,
   viewedSection,
   activeIndex,
   onJump,
@@ -42,11 +43,11 @@ export function ReaderPanels({
   return (
     <Tabs.Root
       defaultValue={multiSection ? 'contents' : 'bookmarks'}
-      className={cn('flex flex-col gap-3', className)}
+      className={cn('flex min-w-0 flex-col gap-4', className)}
     >
       <Tabs.List
         aria-label="Contents, bookmarks and sounds"
-        className="flex gap-1 rounded-[var(--radius-md)] bg-surface-2 p-1"
+        className="flex gap-1 rounded-[var(--radius-md)] border border-line bg-surface p-1"
       >
         {multiSection ? (
           <Tabs.Trigger value="contents" className={TAB}>
@@ -60,13 +61,22 @@ export function ReaderPanels({
           Sounds
         </Tabs.Trigger>
       </Tabs.List>
-      {multiSection ? <Tabs.Content value="contents">{contents}</Tabs.Content> : null}
+      {multiSection ? (
+        <Tabs.Content value="contents">
+          <SectionNav
+            sections={doc.sections}
+            viewed={viewedSection}
+            speaking={speaking}
+            onSelect={(section) => onJump(section.startSegment, section.index)}
+          />
+        </Tabs.Content>
+      ) : null}
       <Tabs.Content value="bookmarks">
         <BookmarkList
           documentId={doc.id}
           title={doc.title}
           sections={doc.sections}
-          onJump={onBookmark}
+          onJump={(bookmark) => onJump(bookmark.segmentIndex, bookmark.sectionIndex)}
         />
       </Tabs.Content>
       <Tabs.Content value="sounds">
@@ -78,6 +88,13 @@ export function ReaderPanels({
           onJump={onJump}
         />
       </Tabs.Content>
+      {comments ? (
+        <DocumentCommentsButton count={comments.count} onOpen={comments.open} />
+      ) : (
+        <p className="px-2 text-xs text-muted">
+          Edit text, comments and document exports are available on the computer running TTSNative.
+        </p>
+      )}
     </Tabs.Root>
   );
 }

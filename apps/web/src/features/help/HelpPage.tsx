@@ -6,6 +6,7 @@
  * Does NOT belong: Search indexing and guide overlays.
  */
 import { ArrowLeft, ArrowRight, BookOpen, Focus } from 'lucide-react';
+import { useLayoutEffect, useRef } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { buttonClasses } from '@/components/ui/Button';
 import { StatusRegion } from '@/components/ui/Feedback';
@@ -22,6 +23,7 @@ import {
   helpArticlePath,
   searchHelpArticles,
 } from './articles';
+import { GuideMedia } from './GuideMedia';
 import { RestartWalkthrough } from './WalkthroughCard';
 
 interface ArticleLinkProps {
@@ -77,7 +79,7 @@ function HelpIndex() {
         {articles.map(({ id, title, summary }) => (
           <li key={id} className="rounded-[var(--radius-lg)] border border-line bg-surface">
             <Link
-              className="group flex h-full gap-3 p-4 hover:bg-surface-2"
+              className="group flex h-full gap-3 rounded-[var(--radius-lg)] p-4 hover:bg-surface-2"
               to={{ pathname: helpArticlePath(id), search: params.toString() }}
             >
               <BookOpen className="mt-0.5 shrink-0 text-accent-text" size={18} aria-hidden="true" />
@@ -111,6 +113,7 @@ function HelpDetail({ articleId }: Readonly<{ articleId: string }>) {
       {article ? (
         <article className="max-w-3xl">
           <PageHeader title={article.title} description={article.summary} />
+          <GuideMedia media={article.media} />
           <ol className="list-decimal space-y-4 pl-6 text-sm leading-relaxed marker:font-semibold marker:text-accent-text">
             {article.steps.map((step) => (
               <li className="pl-2" key={step}>
@@ -127,6 +130,14 @@ function HelpDetail({ articleId }: Readonly<{ articleId: string }>) {
               <p className="mt-1 text-sm leading-relaxed text-muted">{article.example}</p>
             </section>
           )}
+          <section aria-label="Troubleshooting" className="mt-6 space-y-2">
+            <h2 className="font-semibold">Troubleshooting</h2>
+            <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
+              {article.troubleshooting.map((tip) => (
+                <li key={tip}>{tip}</li>
+              ))}
+            </ul>
+          </section>
           <Link className={buttonClasses('secondary', 'md', 'mt-6')} to={guidePath(article.target)}>
             <Focus size={17} aria-hidden="true" /> Show me in the app
           </Link>
@@ -158,8 +169,12 @@ function HelpDetail({ articleId }: Readonly<{ articleId: string }>) {
 
 export default function HelpPage() {
   const { articleId } = useParams();
+  const content = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    content.current?.scrollIntoView({ block: 'start' });
+  }, [articleId]);
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-8 sm:py-10">
+    <div ref={content} className="mx-auto max-w-5xl px-4 py-6 sm:px-8 sm:py-10">
       {articleId ? <HelpDetail articleId={articleId} /> : <HelpIndex />}
       <p className="mt-8 border-t border-line pt-4 text-xs text-muted">
         Help for TTSNative {baseVersion(appVersion())} · Revision {HELP_REVISION}

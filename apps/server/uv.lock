@@ -520,6 +520,7 @@ name = "ltts"
 version = "2.4.0"
 source = { editable = "." }
 dependencies = [
+    { name = "anyio" },
     { name = "defusedxml" },
     { name = "fastapi" },
     { name = "httpx" },
@@ -555,6 +556,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "anyio", specifier = ">=4.15.1,<5" },
     { name = "defusedxml", specifier = ">=0.7.1,<0.8" },
     { name = "fastapi", specifier = ">=0.163.1,<1" },
     { name = "httpx", specifier = ">=0.28,<1" },

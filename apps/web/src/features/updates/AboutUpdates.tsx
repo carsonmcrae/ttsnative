@@ -145,7 +145,7 @@ export function AboutUpdates({ version }: Readonly<{ version: string }>) {
       <div className="flex flex-wrap gap-2">
         {current ? (
           <Button icon={<Sparkles size={15} />} onClick={() => setHistory(current.version)}>
-            What’s new in {current.version}
+            {development ? 'Preview notes for' : 'What’s new in'} {current.version}
           </Button>
         ) : null}
         <Button icon={<History size={15} />} onClick={() => setHistory('')}>
@@ -157,7 +157,8 @@ export function AboutUpdates({ version }: Readonly<{ version: string }>) {
         onOpenChange={(open) => !open && setHistory(false)}
         releases={releaseHistory()}
         available={available}
-        installed={baseVersion(version)}
+        installed={development ? null : version}
+        developmentVersion={development ? baseVersion(version) : null}
         initialVersion={history || null}
       />
     </div>

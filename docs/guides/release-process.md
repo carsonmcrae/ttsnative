@@ -5,6 +5,11 @@ setup or behaviour people rely on, **minor** for anything new, **patch** for fix
 maintenance. The design behind this guide is in
 [desktop-and-releases.md](../architecture/desktop-and-releases.md) (ADR-19 to ADR-21).
 
+For each release, list any fixed TTSNative runtime vulnerability that already has a public CVE or
+equivalent advisory ID. Include the identifier, a link to the public advisory, and the affected
+versions in the change file so the generated release notes carry them. Coordinate disclosure through
+the [security policy](../../SECURITY.md) for reports that are still private.
+
 ## The flow
 
 1. Development happens on a branch.
@@ -29,8 +34,30 @@ maintenance. The design behind this guide is in
    request unless the version is exactly the one the change files lead to, the notes are finished, and
    the version was never used.
 
-6. Merge the release pull request.
-7. **Publishing** is your explicit approval: tag the merge commit and push the tag.
+6. Merge the release pull request. With the maintainer's approval, create and push a lightweight
+   `vX.Y.Z-candidate.N` tag on its main commit. Dispatch preparation by that protected tag, then
+   approve the required `release` environment review. The run checks out that exact commit and builds
+   the release-version installer and Partner Center MSIX once. Download `candidate-direct-<attempt>`
+   and `candidate-store-<attempt>` from the completed run. This step creates workflow artifacts and
+   build attestations. It creates no release, Store submission or website deployment.
+
+   If either Windows job fails, rerun all jobs or start a fresh preparation. Record both packages
+   from the same successful attempt.
+
+   ```bash
+   git tag vX.Y.Z-candidate.1 <prepared-commit>
+   git push origin vX.Y.Z-candidate.1
+   gh workflow run release.yml --ref vX.Y.Z-candidate.1 -f prepare_only=true
+   ```
+
+7. Run the [installed Windows trials](windows-preservation-trial.md) on those artifacts. Record the
+   candidate commit, tag, run ID, attempt and artifact hashes in `docs/readiness/X.Y.Z/`, following the
+   [data safety evidence format](data-safety.md#recording-an-installed-upgrade-trial). Store signing
+   and acquisition require a separate authorized route. If a signed package is unavailable, hold
+   the release. Merge the evidence by itself, with every change after the candidate under
+   `docs/readiness/X.Y.Z/`. A change to the code, release notes or build inputs requires a new candidate.
+8. **Publishing** requires the maintainer's explicit approval. Tag the commit with the reviewed
+   evidence, then push the tag.
 
    ```bash
    git switch main && git pull
@@ -38,22 +65,24 @@ maintenance. The design behind this guide is in
    git push origin vX.Y.Z
    ```
 
-8. The [Release workflow](../../.github/workflows/release.yml) verifies the tag, runs every check,
-   builds the installer signed for updates, checks that signature against the key in the app,
-   smoke-tests the installer on a clean Windows runner, and then waits for approval of the `release`
-   environment (if you configured reviewers). It creates the GitHub Release as a draft, attaches the
-   installer, `latest.json`, the source and web-UI archives, the source of the installer's GPL and LGPL
-   parts, SBOMs, the runtime manifest and `SHA256SUMS.txt` with signed provenance, checks they are all
-   there, and only then publishes it.
-9. The reviewed notes become the release's description (with the developer changes folded away).
-10. ttsnative.com rebuilds: the download button points at the new installer, the new version gets its
-    own release notes page (`/releases/X.Y.Z/`), the release history opens on it, and the footer
-    names it.
-11. Installed copies of the Windows app find the update at their next check.
+9. The [Release workflow](../../.github/workflows/release.yml) verifies the tag and readiness checks,
+   confirms both Windows artifacts came from the approved run at the candidate commit, then compares
+   their SHA-256 hashes and verifies the installer update signature and Store package contents. It
+   promotes the certified Windows files without rebuilding them. It builds the public source and
+   web archives, attaches the release files to a draft, verifies every draft asset against its
+   expected digest, and publishes the complete release. The notes become the release description.
+10. The promoted MSIX appears as `ttsnative-store-package-<attempt>`. Only use those verified upload
+    bytes for an authorized Partner Center submission. That action remains separate from the GitHub
+    release workflow.
+11. ttsnative.com rebuilds with the new installer and release notes. Installed copies of the Windows
+    app find the update at their next check.
 
-If anything fails, nothing is published; fix the cause and run the workflow again for the same tag
-(**Actions → Release → Run workflow**). A published version is never replaced or reused, and tags
-matching `v*` are protected.
+If artifact checks or upload fail, the public release is held. Fix the cause and dispatch Release
+again for the same tag to resume the draft. Leave the prepare option off. If the certified Actions
+artifacts expired before tagging, repeat preparation and certification. Once a final tag exists,
+expired evidence requires a new version rather than moving the tag. If publication succeeded and
+only the site refresh failed, rerun the Pages workflow. A published version is never replaced or
+reused, and tags matching `v*` are protected.
 
 ## Readiness gate
 
@@ -69,6 +98,7 @@ same result locally before you tag):
 | The installer is built from these assets and works once installed                | The **Desktop** workflow passed on the commit: smoke test (the same web build at every page), persistence, update path                                                                                                                                                                                                                                                                                                                                                                                              |
 | Static analysis                                                                  | The **CodeQL** workflow passed on the commit                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Real voices and the browser journeys (desktop and phone sizes)                   | The **Inference & E2E** workflow passed on the commit: run it by hand (**Actions → Inference & E2E → Run workflow** on `main`)                                                                                                                                                                                                                                                                                                                                                                                      |
+| Data Preservation & Recovery (after 2.4.0)                                       | Hash-verified direct installer and MSIX upgrade and restore trials on the exact candidate, including earlier supported installer boundaries. See the [preservation evidence format](data-safety.md#recording-an-installed-upgrade-trial).                                                                                                                                                                                                                                                                           |
 | SonarQube's quality gate, at the project's policy (optional)                     | Not required: run SonarQube when you choose. When `docs/readiness/X.Y.Z/quality.json` exists (written by `npm run sonar:evidence` after a local scan of that commit), the gate shows whether it passed and meets the project's policy (100 % line and branch coverage, no duplication, no bug, vulnerability or code smell and no unreviewed hotspot, whatever the server's gate allows; `npm run sonar:gate` sets the server's gate to the same policy), marked `!` when it doesn't, and never fails because of it |
 | The previous release is published from its release commit                        | GitHub: `vP` (the previous version in `docs/releases/`) is a published, non-draft release whose tag's commit has version P in its version files and no pending change file, so a tag on `main` by mistake is caught                                                                                                                                                                                                                                                                                                 |
 | The previous gated release was checked after publishing                          | The previous version's `acceptance.md`: every item under **After publishing** ticked with "verified:" (or, if not required, waived with a reason)                                                                                                                                                                                                                                                                                                                                                                   |
@@ -121,7 +151,10 @@ These need the repository owner; none of them is in the repository.
       self-review** unticked, otherwise the only reviewer could never approve their own release. One
       approval is enough; up to six reviewers may be listed. Leave the wait timer at 0.
    3. **Deployment branches and tags → Selected branches and tags → Add deployment branch or tag rule →
-      Tag → `v*`.** Only version tags can use the environment, so a branch build can never reach the key.
+      Tag → `v*`.** Only protected version and candidate tags use the environment. A branch build
+      cannot reach the key. The environment rule controls which ref may use the environment. The
+      separate active **Protect release tags** ruleset covers `refs/tags/v*` and restricts updates and
+      deletion. Candidate preparation checks the tag’s protection as well as the environment review.
    4. **Environment secrets → Add secret:** `TAURI_SIGNING_PRIVATE_KEY` with the whole contents of
       `updater.key` (paste from the file; never from a terminal that echoes it), then
       `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` with the password. Secrets are write-only afterwards.
@@ -129,7 +162,7 @@ These need the repository owner; none of them is in the repository.
       release workflow verifies this itself and **fails closed** before anything is built: it stops if
       the environment is missing or has no required reviewer, if either secret is empty, if the test
       hooks would be compiled in, and if the installer's signature does not verify against the key in the
-      app. A failed release leaves nothing published (the GitHub Release is created as a draft last).
+      app. The GitHub Release stays a draft until the required assets have been uploaded and checked.
 3. **Back the key up and know how to recover.** Every update an installed copy accepts must carry a
    signature from this key; the public half is compiled into the app.
    - Keep the key file and its password as two entries in your password manager, and a second copy

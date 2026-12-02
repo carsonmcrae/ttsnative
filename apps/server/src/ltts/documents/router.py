@@ -32,11 +32,13 @@ from ltts.documents.schemas import (
     SearchResults,
     SectionContent,
     SectionUpdate,
+    SimpleTtsText,
     WebPageRequest,
 )
 from ltts.errors import ForbiddenError
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
+simple_tts_router = APIRouter(prefix="/api/simple-tts", tags=["simple-tts"])
 DocumentId = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")]
 BookmarkId = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")]
 MAX_SEARCH_HITS = 200
@@ -56,6 +58,18 @@ async def upload_document(
 ) -> DocumentDetail:
     target, size, digest = await _receive_upload(request, services)
     return await run_in_threadpool(services.document_service.ingest_file, target, filename, size, digest)
+
+
+@simple_tts_router.post("/open")
+async def open_simple_tts_file(
+    request: Request,
+    services: ServicesDep,
+    filename: Annotated[str, Query(min_length=1, max_length=255)],
+) -> SimpleTtsText:
+    """Return editable text for Simple TTS without creating a library entry."""
+    target, _, _ = await _receive_upload(request, services)
+    text = await run_in_threadpool(services.document_service.extract_simple_tts, target, filename)
+    return SimpleTtsText(text=text)
 
 
 async def _receive_upload(request: Request, services: ServicesDep) -> tuple[FilePath, int, str]:
@@ -182,4 +196,5 @@ def save_progress(document_id: DocumentId, body: ProgressUpdate, services: Servi
 def delete_document(document_id: DocumentId, services: ServicesDep) -> Response:
     services.document_repo.delete(document_id)
     services.details.remove_cover(document_id)
+    services.storage.invalidate()
     return Response(status_code=204)

@@ -1,0 +1,224 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Carson McRae
+"""Purpose: Transactionally edit paragraphs and retain reversible, versioned text history.
+
+Scope: A write lock and a document revision reject stale changes, resegment changed text and
+update counts and references together. History grows with changed paragraphs only.
+Does NOT belong: Transport, binary source retention or rendering derived files.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from typing import Any, cast
+
+from ltts.common import utc_now
+from ltts.db import Database
+from ltts.documents import edit_cleanup
+from ltts.documents.comments import changes, move_comments
+from ltts.documents.edit_anchors import remap
+from ltts.documents.edit_blocks import Location, get_rows, insertion_point, origin, paragraph_span, pieces, text_of
+from ltts.documents.edit_models import EditorState, EditOut, EditRequest, RestoreRequest
+from ltts.documents.normalize import clean_text, word_count
+from ltts.documents.structures import BlockKind
+from ltts.errors import ConflictError, NotFoundError
+
+
+def version(conn: sqlite3.Connection, document: str) -> int:
+    return int(
+        conn.execute(
+            "SELECT COALESCE(MAX(version),0) FROM paragraph_edits WHERE document_id=?", (document,)
+        ).fetchone()[0]
+    )
+
+
+def state(db: Database, document: str) -> EditorState:
+    with db.connect() as conn:
+        conn.execute("BEGIN")
+        _document(conn, document)
+        history = [
+            EditOut(
+                version=r["version"],
+                section_index=r["section_idx"],
+                paragraph_index=r["paragraph_idx"],
+                before=r["before_text"],
+                after=r["after_text"],
+                created_at=r["created_at"],
+                active=r["active"],
+                action=r["action"],
+            )
+            for r in conn.execute(
+                "SELECT * FROM paragraph_edits WHERE document_id=? ORDER BY version DESC", (document,)
+            )
+        ]
+        has_source = conn.execute("SELECT 1 FROM document_sources WHERE document_id=?", (document,)).fetchone()
+        return EditorState(version=version(conn, document), has_source=bool(has_source), history=history)
+
+
+def _document(conn: sqlite3.Connection, document: str) -> sqlite3.Row:
+    row = conn.execute("SELECT * FROM documents WHERE id=?", (document,)).fetchone()
+    if row is None:
+        raise NotFoundError("That document no longer exists.", code="document_not_found")
+    return cast(sqlite3.Row, row)
+
+
+def _lock(conn: sqlite3.Connection, document: str, expected: int) -> None:
+    conn.execute("BEGIN IMMEDIATE")
+    _document(conn, document)
+    if expected != version(conn, document):
+        raise ConflictError("A newer edit was saved. Reload the paragraph before saving.", code="stale_revision")
+    if conn.execute(
+        """SELECT 1 FROM jobs WHERE kind='export' AND status IN ('queued','running')
+                       AND json_extract(payload_json,'$.documentId')=?""",
+        (document,),
+    ).fetchone():
+        raise ConflictError("Pause the active audiobook export before editing its text.", code="edit_during_export")
+
+
+def _apply(conn: sqlite3.Connection, loc: Location, text: str, limit: int | None, *, action: str = "edit") -> None:
+    doc = _document(conn, loc.document)
+    sections: list[dict[str, Any]] = json.loads(doc["sections_json"])
+    old = get_rows(conn, loc)
+    before = text_of(old)
+    start, kind = (old[0]["idx"], cast(BlockKind, old[0]["kind"])) if old else insertion_point(conn, loc)
+    after = clean_text(text)
+    if before == after:
+        return
+    new = pieces(conn, loc, kind, after)
+    delta = len(new) - len(old)
+    section = sections[loc.section]
+    count = section["segment_count"] + delta
+    if count < 1:
+        raise ConflictError("Keep at least one sentence in each section.", code="empty_section")
+    chars = sum(len(s.text) + 1 for s in new) - sum(len(r["text"]) + 1 for r in old)
+    if limit is not None and doc["char_count"] + chars > limit:
+        raise ConflictError("This edit exceeds the document text limit.", code="text_limit")
+    end = section["start_segment"] + section["segment_count"]
+    if new:
+        new[-1].boundary = "section" if start + len(old) == end else "paragraph"
+    recorded = edit_cleanup.capture(conn, loc, start, start + len(old))
+    remap(conn, loc.document, start, old, new)
+    conn.executemany(
+        "INSERT INTO segments VALUES (?,?,?,?,?,?,?)",
+        [
+            (loc.document, start + i, loc.section, s.paragraph_index, s.kind, s.boundary, s.text)
+            for i, s in enumerate(new)
+        ],
+    )
+    conn.execute(
+        "UPDATE segments SET boundary='section' WHERE document_id=? AND idx=?", (loc.document, end + delta - 1)
+    )
+    if not old and start == end:
+        conn.execute(
+            "UPDATE segments SET boundary='paragraph' WHERE document_id=? AND idx=?", (loc.document, start - 1)
+        )
+    if kind == "heading" and before == section["title"] and after:
+        section["title"] = after.splitlines()[0]
+    section["segment_count"] = count
+    for later in sections[loc.section + 1 :]:
+        later["start_segment"] += delta
+    words = sum(word_count(s.text) for s in new) - sum(word_count(r["text"]) for r in old)
+    conn.execute(
+        """UPDATE documents SET sections_json=?, char_count=char_count+?, word_count=word_count+?,
+                    segment_count=segment_count+? WHERE id=?""",
+        (json.dumps(sections), chars, words, delta, loc.document),
+    )
+    conn.execute(
+        "UPDATE progress SET segment_idx=MIN(segment_idx,?) WHERE document_id=?",
+        (doc["segment_count"] + delta - 1, loc.document),
+    )
+    conn.execute("DELETE FROM sound_analyses WHERE document_id=? AND section_idx=?", (loc.document, loc.section))
+    actual = text_of(get_rows(conn, loc))
+    edit_cleanup.recover(conn, loc, start, actual)
+    move_comments(conn, loc, before, actual)
+    conn.execute(
+        """INSERT INTO paragraph_edits
+                    (document_id,version,section_idx,paragraph_idx,kind,before_text,after_text,created_at,
+                     active,action,cleanup_before) VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+        (
+            loc.document,
+            version(conn, loc.document) + 1,
+            loc.section,
+            loc.root,
+            kind,
+            before,
+            actual,
+            utc_now(),
+            action == "edit",
+            action,
+            recorded,
+        ),
+    )
+
+
+def apply(db: Database, document: str, body: EditRequest, limit: int) -> None:
+    with db.connect() as conn:
+        _lock(conn, document, body.expected_version)
+        root = origin(conn, document, body.paragraph_index)
+        loc = Location(document, body.section_index, root)
+        rows = get_rows(conn, loc)
+        start, target = paragraph_span(rows, body.paragraph_index)
+        if body.expected_text is not None and target != body.expected_text:
+            raise ConflictError("This paragraph has changed. Reload it before saving.", code="stale_paragraph")
+        whole = text_of(rows)
+        _apply(conn, loc, whole[:start] + body.text + whole[start + len(target) :], limit)
+
+
+def _replacement(expected: str, replacement: str, current: str) -> str:
+    if expected == current:
+        return replacement
+    begin, suffix = changes(expected, replacement)
+    stop = len(expected) - suffix
+    left, right = changes(expected, current)
+    inserted = replacement[begin : len(replacement) - suffix]
+    if stop <= left and (begin < stop or stop < left):
+        return current[:begin] + inserted + current[stop:]
+    if begin >= len(expected) - right and (begin < stop or begin > len(expected) - right):
+        shift = len(current) - len(expected)
+        return current[: begin + shift] + inserted + current[stop + shift :]
+    raise ConflictError("A later change overlaps this edit. Undo that change first.", code="edit_overlap")
+
+
+def _undo(conn: sqlite3.Connection, document: str, edit: int, limit: int) -> None:
+    row = conn.execute("SELECT * FROM paragraph_edits WHERE document_id=? AND version=?", (document, edit)).fetchone()
+    if row is None:
+        raise NotFoundError("That edit does not exist.", code="edit_missing")
+    if row["action"] != "edit":
+        raise ConflictError("Choose the original text correction to undo or redo it.", code="edit_action")
+    loc = Location(document, row["section_idx"], row["paragraph_idx"])
+    expected, replacement = (
+        (row["after_text"], row["before_text"]) if row["active"] else (row["before_text"], row["after_text"])
+    )
+    current = text_of(get_rows(conn, loc))
+    _apply(conn, loc, _replacement(expected, replacement, current), limit, action="undo" if row["active"] else "redo")
+    conn.execute("UPDATE paragraph_edits SET active=1-active WHERE document_id=? AND version=?", (document, edit))
+
+
+def restore(db: Database, document: str, body: RestoreRequest, limit: int) -> None:
+    with db.connect() as conn:
+        _lock(conn, document, body.expected_version)
+        if body.edit_id is not None:
+            if body.section_index is not None:
+                raise ConflictError("Choose either an edit or a section to restore.", code="restore_scope")
+            _undo(conn, document, body.edit_id, limit)
+            return
+        rows = conn.execute(
+            """SELECT * FROM paragraph_edits WHERE document_id=? AND (? IS NULL OR section_idx=?)
+                               ORDER BY version""",
+            (document, body.section_index, body.section_index),
+        ).fetchall()
+        targets: dict[tuple[int, int], str] = {}
+        for row in rows:
+            targets.setdefault((row["section_idx"], row["paragraph_idx"]), row["before_text"])
+        # Restoring a long paragraph before shortening another can temporarily exceed the book's
+        # limit. Only the complete restored version becomes visible outside this transaction.
+        for (section, root), original in targets.items():
+            _apply(conn, Location(document, section, root), original, None, action="restore")
+        if _document(conn, document)["char_count"] > limit:
+            raise ConflictError("The restored version exceeds the document text limit.", code="text_limit")
+        conn.execute(
+            """UPDATE paragraph_edits SET active=0 WHERE document_id=? AND version<=?
+                        AND (? IS NULL OR section_idx=?)""",
+            (document, body.expected_version, body.section_index, body.section_index),
+        )

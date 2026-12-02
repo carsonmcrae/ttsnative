@@ -8,6 +8,7 @@
  * Does NOT belong: The server's fetching and safety checks (tested on the server).
  */
 import { screen, waitFor, within } from '@testing-library/react';
+import type { UserEvent } from '@testing-library/user-event';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fileTypeLabel } from '@/lib/format';
@@ -25,11 +26,15 @@ const base = {
   'GET /api/documents': [],
 };
 
+async function selectWebImport(user: UserEvent) {
+  await user.click(screen.getByRole('button', { name: 'More import options' }));
+  await user.click(await screen.findByRole('button', { name: 'Import a web page' }));
+}
+
 async function openDialog() {
   const user = userEvent.setup();
   const view = renderWithApp(<LibraryPage />);
-  const [headerButton] = await screen.findAllByRole('button', { name: 'Import a web page' });
-  await user.click(headerButton as HTMLElement);
+  await selectWebImport(user);
   const dialog = await screen.findByRole('dialog', { name: 'Import a web page' });
   return { user, dialog, field: within(dialog).getByLabelText('Page address'), ...view };
 }
@@ -98,8 +103,7 @@ describe('Importing a web page', () => {
     );
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    const [headerButton] = screen.getAllByRole('button', { name: 'Import a web page' });
-    await user.click(headerButton as HTMLElement);
+    await selectWebImport(user);
     const reopened = await screen.findByRole('dialog', { name: 'Import a web page' });
     expect(within(reopened).queryByRole('alert')).not.toBeInTheDocument();
     expect(within(reopened).getByLabelText('Page address')).toHaveValue('');
@@ -111,9 +115,8 @@ describe('Importing a web page', () => {
     renderWithApp(<LibraryPage />);
     await screen.findByText('Drop a document here to start listening');
     expect(screen.getByText(/or a web page by its address/)).toBeInTheDocument();
-    const buttons = screen.getAllByRole('button', { name: 'Import a web page' });
-    expect(buttons).toHaveLength(2);
-    await user.click(buttons[1] as HTMLElement);
+    expect(screen.queryByRole('button', { name: 'Import a web page' })).not.toBeInTheDocument();
+    await selectWebImport(user);
     expect(await screen.findByRole('dialog', { name: 'Import a web page' })).toBeInTheDocument();
   });
 });

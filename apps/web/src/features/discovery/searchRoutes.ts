@@ -13,6 +13,8 @@ export type SearchKind =
   | 'character'
   | 'cast'
   | 'bookmark'
+  | 'comment'
+  | 'media'
   | 'tag'
   | 'pronunciation';
 
@@ -29,11 +31,11 @@ export interface SearchResult {
   id: string;
   title: string;
   subtitle?: string | null;
-  group: string;
+  group: SearchGroup;
   to: string;
 }
 
-const groups: Record<SearchKind, string> = {
+const groups = {
   document: 'Books and documents',
   content: 'Inside documents',
   work: 'Included books',
@@ -41,9 +43,13 @@ const groups: Record<SearchKind, string> = {
   character: 'Characters',
   cast: 'Saved casts',
   bookmark: 'Bookmarks and notes',
+  comment: 'Document comments',
+  media: 'Imported audio',
   tag: 'Library tags',
   pronunciation: 'Pronunciations',
-};
+} as const satisfies Record<SearchKind, string>;
+
+type SearchGroup = (typeof groups)[SearchKind] | 'Dialogue tags' | 'Settings' | 'Actions' | 'Help';
 
 function withQuery(path: string, key: string, value: string): string {
   return path + '?' + new URLSearchParams({ [key]: value }).toString();
@@ -59,6 +65,8 @@ export function searchDestination(hit: SearchHit): SearchResult {
     character: withQuery(reader, 'character', hit.title),
     cast: withQuery('/library', 'cast', hit.id),
     bookmark: withQuery(reader, 'sentence', String(hit.segmentIdx ?? 0)),
+    comment: withQuery(reader, 'comment', hit.id),
+    media: withQuery('/settings', 'media', hit.id) + '#music-effects',
     tag: hit.documentId
       ? withQuery('/library', 'tag', hit.title)
       : withQuery('/settings', 'tag', hit.title) + '#dialogue',
@@ -74,6 +82,7 @@ export function searchDestination(hit: SearchHit): SearchResult {
 }
 
 const routes = [
+  ['Simple TTS', '/simple-tts', 'quick reading read aloud text to speech'],
   ['Paste text', '/library?add=paste', 'import document file clipboard'],
   ['Import a web page', '/library?add=web', 'website url link html'],
   ['Review a scanned PDF', '/library?add=pdf', 'ocr image recognition scan import pdf'],
@@ -92,6 +101,12 @@ const routes = [
     'settings phonetic sounds like dictionary mispronounces',
   ],
   ['Included books', '/settings#included-books', 'settings public domain epub sample download'],
+  [
+    'Music & sound effects',
+    '/settings#music-effects',
+    'settings background audio soundtrack import wav',
+  ],
+  ['Backup & recovery', '/settings#backup-recovery', 'settings backups restore checkpoint zip'],
   ['Storage', '/settings#storage', 'settings disk cache space'],
   ['Phones & tablets', '/settings#lan', 'settings mobile lan local network pairing qr'],
   ['Speech API', '/settings#speech-api', 'settings automation ai agent mcp cli http integration'],

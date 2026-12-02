@@ -1,0 +1,33 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 Carson McRae */
+/*
+ * Purpose: Keep the dock's edge controls available without permanent desktop chrome.
+ * Scope: Visibility and pointer hit testing for the resize grip and close button.
+ * Does NOT belong: Dock layout, playback state, or handling an input event.
+ */
+
+.dock-actions {
+  pointer-events: none;
+}
+
+.dock-actions > :where(button, [role='slider']) {
+  pointer-events: auto;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dock-actions {
+    opacity: 0;
+  }
+
+  .dock-actions > :where(button, [role='slider']) {
+    pointer-events: none;
+  }
+
+  .player-dock:is(:hover, :focus-within) .dock-actions {
+    opacity: 1;
+  }
+
+  .player-dock:is(:hover, :focus-within) .dock-actions > :where(button, [role='slider']) {
+    pointer-events: auto;
+  }
+}

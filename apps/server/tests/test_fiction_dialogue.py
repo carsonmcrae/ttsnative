@@ -106,8 +106,16 @@ def test_aliases_match_full_subjects_with_casefolding_and_exact_word_boundaries(
         "The prince turns toward the door. “Look!”",
         aliases=aliases,
     )
-    assert [line.speaker for line in result] == ["Wolf Prince", "Marcus Vale", "Sève", "Sève", None, None, None]
-    assert result[-1].suggestion == "Wolf Prince" and result[-1].evidence == "nearby_action"
+    assert [line.speaker for line in result] == [
+        "Wolf Prince",
+        "Marcus Vale",
+        "Sève",
+        "Sève",
+        None,
+        None,
+        "Wolf Prince",
+    ]
+    assert result[-1].suggestion is None and result[-1].evidence == "nearby_action"
 
 
 def test_only_actual_continuations_inherit_a_speaker() -> None:
@@ -152,13 +160,21 @@ def test_mixed_dialogue_keeps_two_speakers_and_in_between_narration_separate() -
     assert [part.speaker for part in interrupted.parts] == ["Imani", None, "Imani"]
 
 
-def test_conflicting_tags_and_pronouns_stay_unresolved() -> None:
+def test_conflicting_tags_and_ungrounded_pronouns_stay_unresolved() -> None:
     conflict = fiction("Nicole says, “Look behind you,” Marcus warns.")[0]
     pronoun = fiction("“Out of the way,” he says quietly.")[0]
-    suggest = fiction("The Wolf Prince lowers his gaze. “Out of the way,” he says quietly.")[-1]
+    grounded = fiction("The Wolf Prince lowers his gaze. “Out of the way,” he says quietly.")[-1]
     assert (conflict.speaker, conflict.evidence, conflict.suggestion) == (None, "conflicting_tags", None)
     assert (pronoun.speaker, pronoun.evidence) == (None, "pronoun")
-    assert (suggest.speaker, suggest.suggestion) == (None, "Wolf Prince")
+    assert (grounded.speaker, grounded.evidence, grounded.suggestion) == ("Wolf Prince", "pronoun", None)
+    for action, pronoun in (("Mira nods", "she"), ("Mira glances toward Leo", "he")):
+        uncertain = fiction(f"{action}. “Go,” {pronoun} says.")[-1]
+        assert (uncertain.speaker, uncertain.suggestion) == (None, "Mira")
+
+
+def test_explicit_speech_tag_takes_precedence_over_a_competing_nearby_action() -> None:
+    lines = fiction("Lena folds her arms. “Who goes there?” Oskar asks.")
+    assert [(line.dialogue, line.speaker) for line in lines] == [(False, None), (True, "Oskar"), (False, None)]
 
 
 @pytest.mark.parametrize("source", ["— We leave before dawn, Asha whispers.", "—We leave before dawn — Asha whispers."])

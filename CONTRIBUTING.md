@@ -90,6 +90,22 @@ Before declaring, answer for every user-facing change:
 Backend-only changes, internal refactors and test improvements need no unrelated website or interface
 changes.
 
+### Help and tutorial review
+
+The PR release-impact job recommends the specific in-app articles, walkthrough steps, wiki guides,
+and recordings to review when mapped screen controls, wording, or larger layouts change. Shared
+layout changes and larger UI diffs outside the mappings get a general recommendation. The check
+compares the committed branch against the target branch's merge base. To run it locally after
+committing your changes, use `npm run help:review -- --base origin/main` (or pass your PR's target
+branch). The command only reads Git history. It skips test files, generated UI sources, and small
+style-only adjustments.
+
+Open the affected flow at its supported widths and follow the named Help article. Check the
+walkthrough's wording and target, the recording and captions if its controls moved or changed, and
+the applicable wiki guide. Matching edits are reported as evidence to review. The check cannot judge
+whether a guide or video is still accurate. Keep the source-to-article mappings in
+[`scripts/help-review.mjs`](scripts/help-review.mjs) current when moving a documented flow.
+
 ## Pull requests
 
 `main` only accepts pull requests that pass CI, and outside contributions need a code owner's approval
