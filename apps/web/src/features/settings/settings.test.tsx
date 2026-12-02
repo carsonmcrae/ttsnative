@@ -383,7 +383,8 @@ describe('System sections', () => {
   });
 
   it('shows the diagnostics to copy by hand where the browser has no clipboard (a phone)', async () => {
-    api();
+    const local = vi.spyOn(lan, 'onThisComputer').mockReturnValue(false);
+    const { calls } = api();
     const { user } = renderSettings('/settings#about');
     const copy = await screen.findByRole('button', { name: 'Copy diagnostics' });
     const clipboard = Object.getOwnPropertyDescriptor(Navigator.prototype, 'clipboard');
@@ -393,11 +394,14 @@ describe('System sections', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('Copy failed');
       const shown = await screen.findByRole('textbox', { name: 'Diagnostics' });
       expect((shown as HTMLTextAreaElement).value).toContain('GPUs:');
+      expect(screen.queryByRole('button', { name: 'View activity log' })).not.toBeInTheDocument();
+      expect(calls.some((call) => call.path === '/api/jobs')).toBe(false);
       shown.focus();
       expect((shown as HTMLTextAreaElement).selectionEnd).toBe(
         (shown as HTMLTextAreaElement).value.length,
       );
     } finally {
+      local.mockRestore();
       Reflect.deleteProperty(navigator, 'clipboard');
       if (clipboard) Object.defineProperty(Navigator.prototype, 'clipboard', clipboard);
     }
