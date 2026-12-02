@@ -3,7 +3,7 @@ bump: minor
 desktop: changed
 browser: changed
 phone: limited: quick Markdown import and reader corrections are available while manuscript editing, Markdown review, and assistant setup stay on the host computer
-website: pending-release
+website: changed
 docs: changed
 ---
 
@@ -26,3 +26,4 @@ docs: changed
 
 - Keep authored chapters in SQLite with revision checks and include them in database and portable backups.
 - Use a loopback-only Ollama connection with verified cloud-disabled status and explicit text sharing.
+- Include the publication time and timezone in the website videos’ structured upload dates.

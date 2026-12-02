@@ -30,6 +30,7 @@ test('uses present media and its captions without adding imaginary videos', () =
     'https://ttsnative.com',
   );
   assert.match(html, /"@type":"VideoObject"/);
+  assert.match(html, /"uploadDate":"2026-10-20T09:30:10-05:00"/);
   assert.match(html, /"contentUrl":"https:\/\/ttsnative\.com\/media\/ttsnative-promo\.mp4"/);
   assert.match(html, /Voice &lt; cue &gt; text Next sentence\./);
   assert.doesNotMatch(html, /00:00|ttsnative-demo|<!-- transcript/);
