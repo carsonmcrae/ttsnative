@@ -273,7 +273,10 @@ def _stage_windows_cli(root: Path, scratch: Path, desktop_runtime: Path) -> Path
 
 
 def _transcription_failure(
-    error: OSError | subprocess.SubprocessError | UnicodeError, setup: Setup, *, desktop: bool,
+    error: OSError | subprocess.SubprocessError | UnicodeError,
+    setup: Setup,
+    *,
+    desktop: bool,
 ) -> EngineUnavailableError:
     if isinstance(error, subprocess.CalledProcessError):
         status = error.returncode & 0xFFFFFFFF

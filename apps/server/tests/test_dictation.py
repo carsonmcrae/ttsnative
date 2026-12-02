@@ -383,7 +383,11 @@ def test_windows_desktop_stages_verified_whisper_with_app_local_libraries(
     ],
 )
 def test_recognizer_exit_reports_only_the_process_status(
-    setup: dictation.Setup, status: int, desktop: bool, code: str, message: str,
+    setup: dictation.Setup,
+    status: int,
+    desktop: bool,
+    code: str,
+    message: str,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     failure = subprocess.CalledProcessError(status, "private path", stderr=b"private recording")
