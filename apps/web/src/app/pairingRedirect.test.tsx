@@ -11,6 +11,8 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, describeError } from '@/api/client';
+// Load the destination independently of the redirect under test.
+import '@/features/lan/PairPage';
 import { json, kokoro, mockApi, preferences } from '@/test/render';
 import { App } from './App';
 
