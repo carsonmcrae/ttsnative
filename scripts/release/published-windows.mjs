@@ -8,8 +8,6 @@
  */
 import { compareVersions } from '../lib/semver.mjs';
 
-export const storeCatalogUrl =
-  'https://displaycatalog.mp.microsoft.com/v7.0/products/9PP3BKBDJP9R?market=US&languages=en-us';
 const STORE_FAMILY = 'CarsonMcRae.TTSNative_ecs8pz4eqe1py';
 const packageName = /^CarsonMcRae\.TTSNative_(\d+\.\d+\.\d+)\.(\d+)_x64__ecs8pz4eqe1py$/;
 
