@@ -14,7 +14,7 @@ const STORE_FAMILY = 'CarsonMcRae.TTSNative_ecs8pz4eqe1py';
 const packageName = /^CarsonMcRae\.TTSNative_(\d+\.\d+\.\d+)\.(\d+)_x64__ecs8pz4eqe1py$/;
 
 /** @typedef {{version:string, fullName:string, sha256:string}} StoreBaseline */
-/** @typedef {{latestDirect:string, installers:Record<string,string>, store:StoreBaseline}} PublishedPackages */
+/** @typedef {{latestDirect:string, installers:Record<string,string>}} PublishedDirectPackages */
 
 /** @param {any} pkg @param {RegExpExecArray} match @returns {StoreBaseline|null} */
 function catalogEntry(pkg, match) {

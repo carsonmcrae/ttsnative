@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { zip } from '../agent/package.mjs';
-import { compareMsixDirectory, inspectMsix } from './store-artifact.mjs';
+import { compareMsixDirectory, inspectMsix, inspectStoreSubmission } from './store-artifact.mjs';
 
 const binary = Buffer.from('synthetic executable');
 const manifest =
@@ -65,14 +65,16 @@ test(
     const file = path.join(dir, 'test.msix');
     const original = withBlockMap(mappedFiles());
     await writeFile(file, zip(original));
-    const submission = inspectMsix(file);
+    const submission = inspectStoreSubmission(file, '2.5.0');
     assert.equal(submission.version, '2.5.0.0');
     assert.equal(submission.installedFullName, null);
+    assert.throws(() => inspectStoreSubmission(file, '2.6.0'), /original unsigned MSIX/);
     await writeFile(
       file,
       zip([...original, { name: 'AppxSignature.p7x', data: Buffer.from('signature footprint') }]),
     );
     const withFootprint = inspectMsix(file);
+    assert.throws(() => inspectStoreSubmission(file, '2.5.0'), /original unsigned MSIX/);
     assert.notEqual(withFootprint.sha256, submission.sha256);
     assert.equal(withFootprint.payloadSha256, submission.payloadSha256);
     assert.equal(withFootprint.blockMapSha256, submission.blockMapSha256);

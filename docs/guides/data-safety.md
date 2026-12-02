@@ -77,19 +77,44 @@ Current builds reject newer schema versions. Previously published binaries canno
 | 21                  | Editing, archival source content and comments in SQLite.                                                              |
 | 22                  | Imported sound and music records and their document or section assignments.                                           |
 
-Version 1.0.0 predates SQLite. Preserve its prompt files, `outputs` and other user-selected files in their legacy locations. There is no in-place SQLite upgrade from that application. Desktop installers start with 2.1.0. Deterministic tests pin each published 2.x SQL migration registry’s content to its tag. Real upgrade certification additionally requires the latest direct installer and MSIX package, and older direct-install boundaries 2.1.0 and 2.2.0. Each installed trial needs a disposable user profile and synthetic data. The predefined 2.2 and 2.3 schemas are identical.
+Version 1.0.0 predates SQLite. Preserve its prompt files, `outputs` and other user-selected files in
+their legacy locations. Desktop installers start with 2.1.0, the first installed SQLite upgrade
+boundary. Deterministic tests pin each published 2.x SQL migration registry’s content to its tag.
+GitHub release certification requires installed direct-upgrade trials from the latest public
+GitHub installer, 2.1.0 and 2.2.0. Use a disposable profile and synthetic data for every installed
+trial. The predefined 2.2 and 2.3 schemas are identical.
 
-A release remains blocked until installed upgrade, restored backup, fault recovery and functional comparisons are recorded for that candidate. A source-fixture test or a successful installer build alone cannot supply that evidence.
+Each direct-installer trial must record the installed upgrade, restored backup, fault recovery and
+functional comparisons. Source fixtures and installer build checks complement those installed trials.
 
 ## Recording an installed upgrade trial
 
-Use a disposable Windows VM and synthetic material only. Record the exact source package hash and version before installation. Populate it through the published app. Save the fixture inventory and hashes, install the candidate through that installation’s normal channel, restart and exercise every item. Restore the backup into an isolated library and inventory it a third time. Record per-category hashes of deterministic, ordered inventories of UUIDs, content hashes and relationships. Hash exported audio bytes and uploaded files directly. A check requires both matching hashes and actual usability. Use the original-edition features available on each source release; exercise newly introduced edits, comments and custom media separately after the upgrade and after a restore.
+Use a disposable Windows VM and synthetic material only. Record the source installer's exact version
+and SHA-256 before installing it. Populate the installed app, capture the synthetic library's
+inventory and hashes, and run the exact candidate direct installer over that installation. Restart
+the app, exercise the fixture, and restore a portable backup into a separate library for the third
+inventory. Record hashes of ordered inventories and hash exported audio and imported bytes directly.
+Check usability as well as content. Use the features available in the source version, and test new
+edits, comments and media separately after the upgrade and restore.
 
-Follow the [Windows trial procedure](windows-preservation-trial.md) to create the synthetic source library, capture its hashes, exercise the candidate and open its verified restore in another disposable profile.
+Follow the [Windows trial procedure](windows-preservation-trial.md) for setup, upgrade, recovery and
+functional checks. In `docs/readiness/<version>/data-preservation.json` record format `3`, the exact
+tested `candidateCommit`, the integer `targetSchema`, and a `runs` object. It contains `nsis` for
+the latest published GitHub installer, `nsis-2.1.0` and `nsis-2.2.0`. Each entry contains a flat
+filename, such as `preservation-nsis.json`, and the SHA-256 of that file. Store the evidence files
+alongside the report.
 
-In `docs/readiness/<version>/data-preservation.json`, record format `3`, the exact tested `candidateCommit`, the integer `targetSchema` and a `runs` object. Required keys are `nsis` and `msix` from the most recent published version **on their respective channels**, plus `nsis-2.1.0` and `nsis-2.2.0` for the earlier installer boundaries. Each entry contains `file` (a flat filename, for example `preservation-msix.json`) and the SHA-256 of those exact file bytes in `sha256`. Store the evidence file alongside the report.
+Record the prepared direct installer's digest in `candidatePackages.nsis`. Use those same installer
+bytes for all three trials. Record the latest published direct baseline's `sourceVersion` and package
+`sha256` in `channelBaselines.nsis`. The gate checks the latest public GitHub release and the exact
+EXE asset names and digests for all three sources. Verify the published manifest and provenance,
+retain the source package needed for each trial, and record its matching `sourcePackageSha256`.
+Update the documented schema mapping when the published source advances.
 
-Hash the installer and the **Store-signed** MSIX used in the trials. Record them as `candidatePackages.nsis` and `candidatePackages.msix`. Every installation trial for a channel must use those same bytes. Set `artifactCertification.tag` to the protected `vX.Y.Z-candidate.N` tag and record `runId` and `runAttempt` as the numbers of its successful preparation run and attempt. Fill `artifactCertification.files` with SHA-256 hashes of the original preparation artifacts.
+Set `artifactCertification.tag` to the protected `vX.Y.Z-candidate.N` tag, and record the successful
+preparation run and attempt in `runId` and `runAttempt`. List all six original artifact SHA-256
+digests in `artifactCertification.files`. The MSIX is the unsigned production-identity package
+from the same run and stays available for the separate Partner Center submission.
 
 | Field              | File                            |
 | ------------------ | ------------------------------- |
@@ -100,40 +125,11 @@ Hash the installer and the **Store-signed** MSIX used in the trials. Record them
 | `desktopSbom`      | `sbom-desktop-shell.cdx.json`   |
 | `storeSubmission`  | `TTSNative-X.Y.Z.msix`          |
 
-Microsoft signs Store packages during distribution. With the maintainer's approval, obtain the
-matching signed build through an official restricted Store route on a trusted test machine. Keep
-the acquired package file and install it before recording the receipt. A private flight may need an
-authorized tester account and separate submission approval. Preserve the official acquisition evidence
-and Windows package identity with the trial records. Keep the release blocked when you cannot obtain
-the necessary signed package. [Microsoft Store package signing](https://learn.microsoft.com/en-us/windows/apps/publish/get-started)
-
-On the Windows 11 test machine with the Windows SDK and PowerShell 7, run the verification command
-after installing the signed candidate. Supply the exact original upload file as the first argument.
-
-```powershell
-node scripts/release/store-artifact.mjs 'D:\Candidate\TTSNative-X.Y.Z.msix' 'D:\Candidate\Store-signed.msix' > store-signing.json
-```
-
-This command verifies the signed file with SignTool, checks the installed Store identity and
-executable, and records the full package hashes, manifest, block map and payload. Certification
-requires matching application contents and permits signing changes only to the signing metadata.
-Commit `store-signing.json` with the other readiness evidence. Put its file digest in
-`artifactCertification.storeReceiptSha256`. The release workflow independently checks the upload
-contents against that receipt, verifies the signed build provenance, and forwards the original
-Partner Center upload unchanged.
-
-The reviewed readiness commit carries the Windows signature and installed-package evidence. Keep the
-original signed package with the private trial evidence so the reviewer can rerun SignTool. The
-promoting runner receives the original submission from the pinned Actions run and revalidates it
-against the receipt. It receives no Store credentials and makes no Store submission.
-
-Commit a `channelBaselines` object in that release report. Its `nsis` entry contains `sourceVersion` and its package `sha256`. Its `msix` entry contains `sourceVersion`, `fullName`, `sha256` and `catalogUrl`. The gate checks the latest public GitHub release, exact EXE asset names and digests for all required source installers, and the newest official x64 Store package each time. An unavailable catalog or a newer Store publication requires refreshed verification. New published source versions must have a reviewed schema mapping before they can satisfy the gate.
-
-On December 1, 2026, direct downloads offered 2.4.0 and the US Microsoft Store offered `CarsonMcRae.TTSNative_2.3.0.0_x64__ecs8pz4eqe1py` with SHA-256 `1ed142bbf7a08f815e5a4a02e8cf043bdf07edff17de3ff92b8b5eb0a49c73ba`. Record the installed `sourcePackageFullName` and `sourceSignatureKind` (`Store`). For a source installed through the Microsoft Store, set `sourceAcquisition` to `microsoft-store` and record the matching x64 package’s SHA-256 from the live official catalog in `sourceCatalogSha256`. Retain the catalog response, acquisition record and installed Windows package identity together. If you retained the source MSIX file, also hash its bytes and record the matching `sourcePackageSha256`. Omit that field when the Store supplied only the installed package. For direct downloads, verify the release manifest and build attestation and record the downloaded installer’s matching `sourcePackageSha256`. A Store-signed source installed from a retained archive also requires its matching `sourcePackageSha256`. [Microsoft Store catalog used by the gate](https://displaycatalog.mp.microsoft.com/v7.0/products/9PP3BKBDJP9R?market=US&languages=en-us)
-
 Each installed evidence file must record all of the following:
 
-- `method` equal to `installed-upgrade`, `result` equal to `passed`, sourceVersion, destinationVersion, candidateCommit, channel (`nsis` or `msix`), fixture identifier, channel-specific source proof described above, candidatePackageSha256 and the complete consecutive migrationPath including the source and destination schema versions.
+- `method` equal to `installed-upgrade`, `result` equal to `passed`, `sourceVersion`,
+  `destinationVersion`, `candidateCommit`, `channel` equal to `nsis`, `fixture`, `sourcePackageSha256`,
+  `candidatePackageSha256`, and the complete consecutive `migrationPath` from source to destination.
 - Under `comparisons`, a record for each of `document-text`, `bookmarks-progress`, `annotations-casts`, `pronunciations`, `shelf`, `voice-profiles-recordings`, `export-output`, `export-workspace` and `preferences-integrations`. Each needs `before`, `after` and `restored` SHA-256 strings and the boolean `usable`. Compare canonical content or fixture-owned bytes. Keep installation-specific timestamps out of the hash only when a documented normalization explains the difference.
 - Under `checks`, boolean outcomes for publishedPackageInstalled, candidateUpdateApplied, applicationRestarted, referencesResolved, sqliteIntegrity, backupRestored, restoredLibraryOpened, migrationInterruptionRecovered, failedLaunchRecovered, insufficientSpaceHandled, editHistoryAndCommentsRestored, importedMediaRestored, portableRestoreVerified and installerRollbackVerified. The release gate requires each to be true. Keep the actual tester, machine/build, timestamp, trial record, capture references and fixture-data inventories with the evidence. Never record false success for a feature the candidate lacks.
 

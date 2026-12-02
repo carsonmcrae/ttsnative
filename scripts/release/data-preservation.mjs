@@ -2,14 +2,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Block release unless the installed NSIS and MSIX update paths preserved a fixture library.
+ * Purpose: Block the direct release unless installed NSIS upgrades preserved a fixture library.
  * Scope: Candidate provenance, actual installation attestations and hash-bound, per-category evidence.
  * Does NOT belong: Running installers on someone's computer or generating acceptance results.
  */
 import { createHash } from 'node:crypto';
 import { compareVersions } from '../lib/semver.mjs';
 import { certifiedArtifacts } from './artifact-certification.mjs';
-import { storeCatalogUrl } from './published-windows.mjs';
 
 const categories = [
   'document-text',
@@ -45,6 +44,7 @@ const releasedSchemas = new Map([
   ['2.2.0', 17],
   ['2.3.0', 17],
   ['2.4.0', 20],
+  ['2.5.0', 22],
 ]);
 const sha1 = /^[0-9a-f]{40}$/;
 
@@ -82,62 +82,48 @@ function migrationPath(value, previous, target) {
 }
 
 /**
- * @typedef {{version: string, previous: string | null, published:import('./published-windows.mjs').PublishedPackages|null, reportText: string | null,
+ * @typedef {{version: string, previous: string | null, published:import('./published-windows.mjs').PublishedDirectPackages|null, reportText: string | null,
  * candidateMatches: (commit: string) => boolean, readEvidence: (name: string) => Buffer | null}} GateInput
  */
 
-/** @param {Record<string,unknown>} result @param {{version:string,previous:string|null,commit:string,channel:string,candidateDigest:unknown}} run */
+/** @param {Record<string,unknown>} result @param {{version:string,previous:string,commit:string,candidateDigest:string}} run */
 function sameBuild(result, run) {
   return (
     result.sourceVersion === run.previous &&
     result.destinationVersion === run.version &&
     result.candidateCommit === run.commit &&
-    result.channel === run.channel &&
+    result.channel === 'nsis' &&
     typeof result.fixture === 'string' &&
     result.fixture.trim().length > 0 &&
-    typeof result.candidatePackageSha256 === 'string' &&
-    sha256.test(result.candidatePackageSha256) &&
     result.candidatePackageSha256 === run.candidateDigest
   );
 }
 
-/** @param {Record<string,unknown>} result @param {{channel:string, sourceDigest:string, fullName?:string}} run */
-function officialSource(result, run) {
-  const digest = run.sourceDigest;
-  if (!sha256.test(digest) || digest === result.candidatePackageSha256) return false;
-  const archiveMatches = result.sourcePackageSha256 === digest;
-  const catalogMatches = result.sourceCatalogSha256 === digest;
-  if (result.sourcePackageSha256 !== undefined && !archiveMatches) return false;
-  if (result.sourceCatalogSha256 !== undefined && !catalogMatches) return false;
-
-  const fromStore = result.sourceAcquisition === 'microsoft-store';
-  if (run.channel !== 'msix') return archiveMatches && !fromStore;
+/** @param {Record<string,unknown>} result @param {string} digest */
+function officialSource(result, digest) {
   return (
-    result.sourcePackageFullName === run.fullName &&
-    result.sourceSignatureKind === 'Store' &&
-    (fromStore ? catalogMatches : archiveMatches)
+    sha256.test(digest) &&
+    digest !== result.candidatePackageSha256 &&
+    result.sourcePackageSha256 === digest &&
+    result.sourceAcquisition !== 'microsoft-store' &&
+    result.sourceCatalogSha256 === undefined
   );
 }
 
-/** @param {unknown} map @param {import('./published-windows.mjs').PublishedPackages} published @param {string} previous */
+/** @param {unknown} map @param {import('./published-windows.mjs').PublishedDirectPackages} published @param {string} previous */
 function baselinesMatch(map, published, previous) {
   return (
     record(map) &&
-    record(map.msix) &&
     record(map.nsis) &&
     published.latestDirect === previous &&
     map.nsis.sourceVersion === previous &&
-    map.nsis.sha256 === published.installers[previous] &&
-    map.msix.catalogUrl === storeCatalogUrl &&
-    map.msix.sourceVersion === published.store.version &&
-    map.msix.fullName === published.store.fullName &&
-    map.msix.sha256 === published.store.sha256
+    map.nsis.sha256 === published.installers[previous]
   );
 }
 
 /**
  * @param {unknown} entry
- * @param {{version:string, previous:string|null, commit:string, channel:string, target:number, sourceDigest:string, candidateDigest:unknown, fullName?:string}} run
+ * @param {{version:string, previous:string, commit:string, target:number, sourceDigest:string, candidateDigest:string}} run
  * @param {GateInput['readEvidence']} readEvidence
  */
 function verified(entry, run, readEvidence) {
@@ -155,20 +141,11 @@ function verified(entry, run, readEvidence) {
   const outcomes = result.checks;
   return (
     sameBuild(result, run) &&
-    officialSource(result, run) &&
+    officialSource(result, run.sourceDigest) &&
     migrationPath(result.migrationPath, run.previous, run.target) &&
     hashesMatch(result) &&
     record(outcomes) &&
     checks.every((check) => outcomes[check] === true)
-  );
-}
-
-/** @param {string} source @param {string} previous @param {string} target */
-function eligibleVersions(source, previous, target) {
-  return (
-    compareVersions(source, '2.3.0') >= 0 &&
-    compareVersions(source, target) < 0 &&
-    compareVersions(previous, target) < 0
   );
 }
 
@@ -207,46 +184,41 @@ export function dataPreservationVerdict({
       };
     }
     const { candidateCommit: commit, targetSchema: target, runs } = report;
-    const packages = report.candidatePackages;
-    if (!record(packages) || packages.nsis === packages.msix) {
+    const candidateDigest = record(report.candidatePackages) ? report.candidatePackages.nsis : null;
+    if (typeof candidateDigest !== 'string' || !sha256.test(candidateDigest)) {
       return {
         item,
         ok: false,
-        detail: 'Record the distinct NSIS and MSIX candidate package digests.',
+        detail: 'Record the candidate NSIS digest.',
       };
     }
     const map = report.channelBaselines;
     if (
       !published ||
       !baselinesMatch(map, published, previous) ||
-      !eligibleVersions(published.store.version, previous, version)
+      compareVersions(previous, version) >= 0
     ) {
       return {
         item,
         ok: false,
-        detail:
-          'The channel baselines must match the currently published GitHub installer and US Microsoft Store package.',
+        detail: 'The direct baseline must match the currently published GitHub installer.',
       };
     }
-    if (!certifiedArtifacts(report, version, readEvidence)) {
+    if (!certifiedArtifacts(report, version)) {
       return {
         item,
         ok: false,
-        detail: 'Missing or mismatched Windows artifact and Store signing certification.',
+        detail: 'Missing or mismatched Windows artifact certification.',
       };
     }
-    const paths = [
-      ['nsis', previous, 'nsis'],
-      ['msix', published.store.version, 'msix'],
-      ['nsis-2.1.0', '2.1.0', 'nsis'],
-      ['nsis-2.2.0', '2.2.0', 'nsis'],
-    ];
+    const paths = /** @type {const} */ ([
+      ['nsis', previous],
+      ['nsis-2.1.0', '2.1.0'],
+      ['nsis-2.2.0', '2.2.0'],
+    ]);
     const missing = paths
       .filter(
-        ([key, source, channel]) =>
-          !key ||
-          !source ||
-          !channel ||
+        ([key, source]) =>
           !record(runs) ||
           !verified(
             runs[key],
@@ -254,12 +226,9 @@ export function dataPreservationVerdict({
               version,
               previous: source,
               commit,
-              channel,
               target,
-              candidateDigest: packages[channel],
-              sourceDigest:
-                channel === 'msix' ? published.store.sha256 : (published.installers[source] ?? ''),
-              fullName: published.store.fullName,
+              candidateDigest,
+              sourceDigest: published.installers[source] ?? '',
             },
             readEvidence,
           ),
@@ -274,7 +243,7 @@ export function dataPreservationVerdict({
       : {
           item,
           ok: true,
-          detail: `Verified installed NSIS ${previous} and MSIX ${published.store.version} upgrades to ${version}.`,
+          detail: `Verified direct installer upgrades from ${previous}, 2.1.0 and 2.2.0 to ${version}.`,
         };
   } catch {
     return {

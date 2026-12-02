@@ -217,7 +217,7 @@ jobs:
         if: matrix.channel == 'store'
         run: |
           npm run desktop:store
-          node --input-type=module -e 'import { inspectMsix } from "./scripts/release/store-artifact.mjs"; console.log(inspectMsix(process.argv[1]));' "dist/desktop/TTSNative-$TTSNATIVE_BUILD_VERSION.msix"
+          node --input-type=module -e 'import { inspectStoreSubmission } from "./scripts/release/store-artifact.mjs"; console.log(inspectStoreSubmission(process.argv[1], process.argv[2]));' "dist/desktop/TTSNative-$TTSNATIVE_BUILD_VERSION.msix" "$TTSNATIVE_BUILD_VERSION"
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: ${{ matrix.channel == 'store' && 'dist/desktop/*.msix' || 'dist/desktop/*' }}
@@ -229,7 +229,7 @@ jobs:
           retention-days: 90
 
   certified-windows:
-    name: Verify and promote both certified Windows packages
+    name: Promote the verified installer and Partner Center upload
     if: '!inputs.prepare_only'
     needs: verify
     runs-on: windows-2025
@@ -260,7 +260,7 @@ jobs:
           run-id: ${{ needs.verify.outputs.run }}
           github-token: ${{ github.token }}
           path: certified
-      - name: Verify certification, signing, and provenance before forwarding either artifact
+      - name: Verify candidate hashes, updater signature, and build provenance
         id: forward
         env:
           GH_TOKEN: ${{ github.token }}
