@@ -20,7 +20,7 @@ const sha256 = /^[a-f0-9]{64}$/;
 const safeVersion = /^\d+\.\d+\.\d+$/;
 // Ubuntu runners install the official .deb; the Windows CLI uses its standard protected install.
 export const RELEASE_GITHUB_CLI =
-  process.platform === 'win32' ? 'C:\\Program Files\\GitHub CLI\\gh.exe' : '/usr/bin/gh';
+  process.platform === 'win32' ? String.raw`C:\Program Files\GitHub CLI\gh.exe` : '/usr/bin/gh';
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
 function record(value) {

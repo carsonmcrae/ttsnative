@@ -172,7 +172,7 @@ function assessUI({ file, status, patch = '' }) {
     if (!/^[+-](?![+-]{2})/.test(raw)) continue;
     const line = raw.slice(1).trim();
     if (line && !line.startsWith('//') && !line.startsWith('/*') && !line.startsWith('*')) {
-      (raw[0] === '+' ? after : before).push(line);
+      (raw.startsWith('+') ? after : before).push(line);
     }
   }
   const lines = Math.max(before.length, after.length);

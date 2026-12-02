@@ -18,7 +18,7 @@ const msixContentFields = [
   'manifestSha256',
   'contentTypesSha256',
 ];
-const WINDOWS_POWERSHELL = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+const WINDOWS_POWERSHELL = String.raw`C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`;
 
 /** @param {Record<string,unknown>} original @param {Record<string,unknown>} other */
 export function matchingMsixContents(original, other) {
