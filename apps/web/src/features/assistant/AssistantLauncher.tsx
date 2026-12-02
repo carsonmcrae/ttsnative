@@ -15,8 +15,12 @@ import { onThisComputer } from '@/features/lan/LanIndicator';
 import { cn } from '@/lib/cn';
 import { AssistantChatPanel } from './AssistantChatPanel';
 import { AssistantPanelFrame } from './AssistantPanelFrame';
+import { AssistantProviderPicker } from './AssistantProviderPicker';
 import { AssistantSetup } from './AssistantSetup';
 import {
+  type AssistantConfig,
+  type AssistantMode,
+  type AssistantProviderName,
   type AssistantSetupStatus,
   DEFAULT_ASSISTANT,
   useAssistantSettings,
@@ -86,29 +90,74 @@ function useLauncherHere(showing: boolean, showLauncher: boolean) {
   return onThisComputer() && (showing || showLauncher);
 }
 
+function useModelSurface(
+  showing: boolean,
+  setupOpen: boolean,
+  mode: AssistantMode,
+  configured: AssistantConfig,
+  providerChoice: AssistantProviderName | null,
+) {
+  const active = setupOpen || mode === 'model';
+  const configuredProvider = configured.selectedProvider;
+  const provider = providerChoice ?? configuredProvider;
+  const runtime = useAssistantSetup(
+    showing && active,
+    showing && active && (!configured.enabled || setupOpen),
+    provider,
+  );
+  const model = selectedModel(runtime.data?.verified ?? [], configured.selectedModel);
+  const ready =
+    provider === configuredProvider &&
+    canStartChat(Boolean(configured.enabled), model, runtime.data);
+  return {
+    active,
+    provider,
+    runtime,
+    model,
+    ready,
+    optionalSetup: active && (setupOpen || !ready),
+  };
+}
+
 export function AssistantLauncher() {
   const settings = useAssistantSettings();
   const save = useUpdateAssistantSettings();
   const configured = { ...DEFAULT_ASSISTANT, ...settings.data };
   const { requested, dismiss } = useAssistantSetupLink();
   const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<AssistantMode>('commands');
   const [manage, setManage] = useState(false);
+  const [providerChoice, setProviderChoice] = useState<AssistantProviderName | null>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const showing = open || requested;
-  const setupOpen = manage || requested;
-  const runtime = useAssistantSetup(showing, showing && (!configured.enabled || setupOpen));
+  const {
+    active: modelSurface,
+    provider,
+    runtime,
+    model,
+    ready,
+    optionalSetup,
+  } = useModelSurface(showing, manage || requested, mode, configured, providerChoice);
   const refetch = runtime.refetch;
   const refresh = useCallback(() => void refetch(), [refetch]);
-  const models = runtime.data?.verified ?? [];
-  const model = selectedModel(models, configured.selectedModel);
-  const ready = canStartChat(Boolean(configured.enabled), model, runtime.data);
 
   if (!useLauncherHere(showing, Boolean(configured.showLauncher))) return null;
 
   function close() {
     setOpen(false);
+    setManage(false);
+    setMode('commands');
+    setProviderChoice(null);
     dismiss();
     launcher.current?.focus();
+  }
+
+  function showCommands() {
+    setOpen(true);
+    setMode('commands');
+    setManage(false);
+    setProviderChoice(null);
+    dismiss();
   }
 
   return (
@@ -127,24 +176,36 @@ export function AssistantLauncher() {
         onClick={() => setOpen(true)}
       />
       <AssistantPanelFrame showing={showing} close={close}>
-        <AssistantStatus
-          checking={runtime.isPending && showing}
-          setupError={runtime.error}
-          saveError={save.error}
-          refresh={refresh}
-        />
-        {runtime.data && (!ready || setupOpen) ? (
+        {optionalSetup ? (
+          <div className="grid gap-2 px-4 pt-4">
+            <Button size="sm" variant="ghost" className="justify-self-start" onClick={showCommands}>
+              Back to app commands
+            </Button>
+            <AssistantProviderPicker provider={provider} onChange={setProviderChoice} />
+          </div>
+        ) : null}
+        {modelSurface ? (
+          <AssistantStatus
+            checking={runtime.isPending && showing}
+            setupError={runtime.error}
+            saveError={save.error}
+            refresh={refresh}
+          />
+        ) : null}
+        {runtime.data && optionalSetup ? (
           <AssistantSetup
             setup={runtime.data}
             refresh={refresh}
             busy={save.isPending}
             onReady={(selectedModel, allowAppActions) =>
               save.mutate(
-                { enabled: true, selectedModel, allowAppActions },
+                { enabled: true, selectedModel, selectedProvider: provider, allowAppActions },
                 {
                   onSuccess: () => {
                     setOpen(true);
+                    setMode('model');
                     setManage(false);
+                    setProviderChoice(null);
                     dismiss();
                   },
                 },
@@ -152,16 +213,23 @@ export function AssistantLauncher() {
             }
           />
         ) : null}
-        {runtime.data && model ? (
-          <AssistantChatPanel
-            visible={showing && ready && !setupOpen}
-            setup={runtime.data}
-            config={configured}
-            model={model}
-            changeModel={(selectedModel) => save.mutate({ selectedModel })}
-            manage={() => setManage(true)}
-          />
-        ) : null}
+        <AssistantChatPanel
+          visible={showing && !optionalSetup}
+          config={configured}
+          settingsPending={settings.isPending}
+          model={
+            mode === 'model' && ready && runtime.data && model
+              ? {
+                  setup: runtime.data,
+                  name: model,
+                  change: (selectedModel) => save.mutate({ selectedModel }),
+                  manage: () => setManage(true),
+                }
+              : undefined
+          }
+          onChooseModel={() => setMode('model')}
+          onCommands={showCommands}
+        />
       </AssistantPanelFrame>
     </>
   );

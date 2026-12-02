@@ -6,6 +6,16 @@ Does NOT belong: Model setup or permission grants.
 
 # Local assistant actions
 
+## Built-in commands
+
+The Assistant can run built-in commands as soon as you open it. Type “Create a new book in the Writing Desk,” “Open
+Library,” “Go to Voices,” or “Find books about lighthouses.” Search matches titles. To open or resume a book by name,
+use its exact title. If two copies have the same title, choose one in the Library. In the reader, you can also say
+“Resume this book” or “Bookmark this sentence.” Review and approve a command before it opens a screen, starts
+playback, or saves a change.
+
+## Optional local model
+
 Writing requests can use the local model without application tools. When you allow application tools, the assistant can
 look up bounded metadata. It shows a preview before it navigates, plays audio, or changes saved data. Review the named
 target and the proposed change before you approve it.
@@ -39,7 +49,7 @@ HTTP, MCP and CLI. Use `npm run agent -- operations` or MCP `tools/list` to chec
 the narrower inventory above and calls the same validated services directly. Browser playback and navigation use the
 existing player and route handling. Native automation continues to use its origin-bound reader ticket.
 
-| Area                       | Native API, MCP and CLI                                                                                                                                                                                              | Access from the built-in chat                                                                                               |
+| Area                       | Native API, MCP and CLI                                                                                                                                                                                              | Access from assistant chat                                                                                                  |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Library and documents      | Documents, uploads, OCR, Markdown review and source revisions, metadata, cleaning, reader text edits, comments, collections, folders and tags.                                                                       | Find and open specific documents and locally available included books.                                                      |
 | Reading and narration      | Reader handoff, playback acknowledgement, progress, bookmarks, casts, presets, pronunciation, narration styles, audio and effects.                                                                                   | Resume a book, add a bookmark, look up chapters or a cast, correct a quote or choose a character or chapter voice.          |
@@ -50,7 +60,7 @@ existing player and route handling. Native automation continues to use its origi
 
 ## Permission and context rules
 
-An assistant proposal is an expiring, one-use capability tied to its conversation and local app instance. The user decision
+An assistant proposal is an expiring, one-use capability tied to its conversation, command mode and local app instance. The user decision
 submits only that capability and Approve or Decline. Tool arguments cannot grant permission, supply an approval, or
 change the approved target. The save and quote services check the revision or quoted text on confirmation.
 

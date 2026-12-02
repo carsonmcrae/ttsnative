@@ -23,7 +23,7 @@ export function AssistantSection() {
   return (
     <Section
       title="TTSNative Assistant"
-      description="Use a local model for writing and approved TTSNative actions."
+      description="Use chat for app commands and connect a local model for writing help."
     >
       <div className="space-y-4">
         {onThisComputer() ? (
@@ -48,7 +48,7 @@ export function AssistantSection() {
               </>
             ) : (
               <p className="text-sm text-muted">
-                Open the assistant in the bottom corner to finish setup and enable inference.
+                App commands are ready to use. Connect a local model if you want writing help.
               </p>
             )}
             <Switch
@@ -61,7 +61,7 @@ export function AssistantSection() {
               to="/settings?assistant=setup#local-assistant"
               className={buttonClasses('secondary')}
             >
-              Set up or manage local models
+              Manage local writing models
             </Link>
           </fieldset>
         ) : (

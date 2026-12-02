@@ -10,7 +10,7 @@ docs: changed
 ## New
 
 - Write and format a manuscript chapter by chapter, recover earlier drafts, and download the saved work in a choice of formats.
-- Set up a local assistant for writing, finding books, and making changes you approve in TTSNative.
+- Open the assistant to create manuscripts, find books, and use app commands immediately. Add an optional Ollama or llama.cpp model for writing help.
 - Choose which optional voice and writing tools to set up when you install the Windows app.
 
 ## Improved

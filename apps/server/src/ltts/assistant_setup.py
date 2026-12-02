@@ -25,12 +25,13 @@ from ltts.container import Services
 from ltts.errors import AppError, EngineUnavailableError, InsufficientStorageError
 from ltts.hardware import detect_gpus
 from ltts.jobs import JobContext, JobOut
-from ltts.local_model import LocalRuntime
+from ltts.local_model import LocalModelProvider, LocalProviderName, LocalRuntime
 from ltts.ollama_provider import OllamaProvider
 from ltts.preferences import AssistantVerification
 
 DOWNLOAD_KIND = "assistant-model-download"
 OLLAMA_INSTALLER = "https://ollama.com/download/OllamaSetup.exe"
+LLAMA_CPP_GUIDE = "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md"
 _OFFICIAL_MANIFEST = "https://registry.ollama.ai/v2/library/qwen3/manifests/"
 _GB = 1_000_000_000
 _MAX_SETTINGS_BYTES = 65_536
@@ -63,6 +64,10 @@ class ConfirmAssistantSetup(ApiModel):
 
 class ChangeAssistantModel(ConfirmAssistantSetup):
     model: str = Field(min_length=1, max_length=160)
+
+
+class VerifyAssistantModel(ChangeAssistantModel):
+    provider: LocalProviderName = "ollama"
 
 
 # Digests are the SHA-256 of the exact official registry manifests. Ollama validates the layers.
@@ -103,19 +108,20 @@ def recommendations() -> list[AssistantModelOffer]:
     return [item.model_copy(update={"recommended": item.name == recommended.name}) for item in _OFFERS]
 
 
-def setup_status(services: Services, provider: OllamaProvider) -> AssistantSetupStatus:
+def setup_status(services: Services, provider: LocalModelProvider) -> AssistantSetupStatus:
     runtime = provider.status()
     pairs = {(model.name, model.digest) for model in runtime.models}
+    managed = provider.id == "ollama"
     return AssistantSetupStatus(
         runtime=runtime,
-        installer_url=OLLAMA_INSTALLER,
-        recommendations=recommendations(),
+        installer_url=OLLAMA_INSTALLER if managed else LLAMA_CPP_GUIDE,
+        recommendations=recommendations() if managed else [],
         verified=[
             entry
             for entry in services.preferences.assistant_verifications().entries
             if entry.provider == provider.id and (entry.model, entry.digest) in pairs
         ],
-        active_download=services.jobs.find_active(DOWNLOAD_KIND, provider.id),
+        active_download=services.jobs.find_active(DOWNLOAD_KIND, provider.id) if managed else None,
     )
 
 

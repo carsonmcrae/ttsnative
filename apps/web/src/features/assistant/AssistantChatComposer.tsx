@@ -7,8 +7,12 @@
  */
 import { Button } from '@/components/ui/Button';
 import { Field, Switch, Textarea } from '@/components/ui/Field';
+import type { AssistantMode } from './queries';
+
+export const COMMAND_LIMIT = 600;
 
 export function AssistantChatComposer({
+  mode,
   draft,
   setDraft,
   excerpt,
@@ -24,6 +28,7 @@ export function AssistantChatComposer({
   stop,
   clear,
 }: Readonly<{
+  mode: AssistantMode;
   draft: string;
   setDraft: (value: string) => void;
   excerpt: string;
@@ -39,6 +44,9 @@ export function AssistantChatComposer({
   stop: () => void;
   clear: () => void;
 }>) {
+  const commands = mode === 'commands';
+  const limit = commands ? COMMAND_LIMIT : 8000;
+  const invalid = draft.length > limit;
   return (
     <form
       className="grid gap-2"
@@ -47,16 +55,25 @@ export function AssistantChatComposer({
         send();
       }}
     >
-      <Field label="Ask the assistant">
-        {({ id }) => (
+      <Field
+        label="Ask the assistant"
+        error={invalid ? `Use ${limit.toLocaleString()} characters or fewer.` : undefined}
+      >
+        {({ id, describedBy, invalid: invalidField }) => (
           <Textarea
             id={id}
             rows={2}
-            maxLength={8000}
+            maxLength={limit}
+            aria-describedby={describedBy}
+            aria-invalid={invalidField}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             className="min-h-16"
-            placeholder="Find a book, help with a chapter…"
+            placeholder={
+              commands
+                ? 'Find a book, open a page, start a manuscript…'
+                : 'Find a book, help with a chapter…'
+            }
           />
         )}
       </Field>
@@ -65,20 +82,23 @@ export function AssistantChatComposer({
         <div className="grid gap-2 py-2">
           <Switch label="Include current screen" checked={context} onCheckedChange={shareContext} />
           <p className="text-xs text-muted">
-            {context ? screenLabel : 'Screen context is off.'} Add only the text you want to share.
+            {context ? screenLabel : 'Screen context is off.'}
+            {!commands ? ' Add only the text you want to share.' : null}
           </p>
-          <Field label="Manuscript excerpt">
-            {({ id }) => (
-              <Textarea
-                id={id}
-                rows={2}
-                maxLength={8000}
-                value={excerpt}
-                onChange={(event) => setExcerpt(event.target.value)}
-                className="min-h-16"
-              />
-            )}
-          </Field>
+          {!commands ? (
+            <Field label="Manuscript excerpt">
+              {({ id }) => (
+                <Textarea
+                  id={id}
+                  rows={2}
+                  maxLength={8000}
+                  value={excerpt}
+                  onChange={(event) => setExcerpt(event.target.value)}
+                  className="min-h-16"
+                />
+              )}
+            </Field>
+          ) : null}
         </div>
       </details>
       <div className="flex flex-wrap gap-2">
@@ -91,7 +111,7 @@ export function AssistantChatComposer({
             size="sm"
             type="submit"
             variant="primary"
-            disabled={!draft.trim() || actionPending}
+            disabled={!draft.trim() || actionPending || invalid}
           >
             {retry ? 'Retry' : 'Send'}
           </Button>

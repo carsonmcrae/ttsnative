@@ -16,8 +16,11 @@ import { AssistantSection } from './AssistantSection';
 
 const BASE = '/api/local-assistant';
 const path = (name: string) => BASE + name;
-const open = async (user: ReturnType<typeof userEvent.setup>) =>
-  user.click(await screen.findByRole('button', { name: 'TTSNative Assistant' }));
+async function open(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: 'TTSNative Assistant' }));
+  const choose = screen.queryByRole('button', { name: 'Use a local AI model' });
+  if (choose) await user.click(choose);
+}
 const verifiedTools = {
   ['GET ' + path('/settings')]: { enabled: true, allowAppActions: true },
   ['GET ' + path('/setup')]: runtimeSetup('ready', [model], true, true),
@@ -334,6 +337,7 @@ it('lets the owner turn off saved chat, verified actions and inference independe
     allowAppActions: true,
     rememberChat: true,
     selectedModel: model,
+    selectedProvider: 'ollama',
   };
   const { calls } = mockApi({
     ['GET ' + settings]: configured,
@@ -349,7 +353,7 @@ it('lets the owner turn off saved chat, verified actions and inference independe
   await user.click(actions);
   await waitFor(() => expect(actions).not.toBeChecked());
   await user.click(screen.getByRole('switch', { name: 'Allow local inference' }));
-  expect(await screen.findByText(/finish setup and enable inference/)).toBeVisible();
+  expect(await screen.findByText(/App commands are ready to use/)).toBeVisible();
   const saved = calls
     .filter(({ method }) => method === 'PUT')
     .map(({ body }) => JSON.parse(String(body)));

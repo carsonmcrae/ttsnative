@@ -139,10 +139,13 @@ export function AssistantModelSetup({
   return (
     <section className="grid gap-3" aria-label="Local model setup">
       <StatusRegion className="text-sm text-muted">
-        Ollama is running in local-only mode.
+        {setup.runtime.provider === 'llama-cpp'
+          ? 'llama.cpp is running in local-only mode.'
+          : 'Ollama is running in local-only mode.'}
       </StatusRegion>
       {models.length ? (
         <AssistantInstalledModels
+          provider={setup.runtime.provider === 'llama-cpp' ? 'llama-cpp' : 'ollama'}
           models={models}
           verified={verified}
           verify={actions.verify}

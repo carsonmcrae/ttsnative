@@ -233,9 +233,9 @@ test('the Writing desk is only advertised after its release', () => {
   const next = [...current, '2.6.0'];
   const pending = dropUnreleased(applyConditions(features, releasedFlags(next, current)));
   const published = dropUnreleased(applyConditions(features, releasedFlags(next, next)));
-  assert.doesNotMatch(pending, /Write and listen to your manuscript|local Ollama assistant/);
+  assert.doesNotMatch(pending, /Write and listen to your manuscript|Ollama or llama\.cpp/);
   assert.match(published, /Write and listen to your manuscript/);
-  assert.match(published, /local Ollama assistant/);
+  assert.match(published, /Ollama or llama\.cpp/);
 });
 
 test('nested flags are decided inside unknown wrappers without leaking hidden content', () => {

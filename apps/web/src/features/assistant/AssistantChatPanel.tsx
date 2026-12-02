@@ -5,27 +5,26 @@
  * Scope: Bounded chat, explicit context sharing, streaming, confirmations and action results.
  * Does NOT belong: Vendor runtime setup or authority to execute raw model output.
  */
-import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { describeError } from '@/api/client';
 import { usePasteText } from '@/api/queries';
 import type { components } from '@/api/schema.gen';
 import { Button } from '@/components/ui/Button';
-import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
-import { Field, Select, Switch } from '@/components/ui/Field';
-import { applyAssistantBrowserAction } from '@/features/agent/assistantBrowserAction';
+import { Switch } from '@/components/ui/Field';
 import { useChapterInsertion } from '@/features/manuscripts/ChapterInsertion';
-import { AssistantChatComposer } from './AssistantChatComposer';
 import { usePlayer } from '@/features/player/PlayerProvider';
+import { AssistantChatComposer, COMMAND_LIMIT } from './AssistantChatComposer';
+import { AssistantChatMode, CommandWelcome, type LocalChatModel } from './AssistantChatMode';
+import { AssistantToolResults } from './AssistantToolResults';
 import {
   type AssistantConfig,
   type AssistantMessage,
+  type AssistantMode,
   type AssistantReply,
   type AssistantSaved,
-  type AssistantSetupStatus,
-  decideAssistantTool,
+  sendAssistantCommand,
   streamAssistant,
   useAssistantConversation,
   useSaveAssistantConversation,
@@ -86,127 +85,6 @@ function useScreenContext(): components['schemas']['AssistantContext'] {
   return { screen: 'other' };
 }
 
-type Proposal = AssistantReply['proposals'][number];
-
-function ToolResults({
-  reply,
-  conversationId,
-  generating,
-  busy,
-  setBusy,
-  onOutcome,
-}: Readonly<{
-  reply: AssistantReply;
-  conversationId: string;
-  generating: boolean;
-  busy: boolean;
-  setBusy: (busy: boolean) => void;
-  onOutcome: (response: AssistantReply) => void;
-}>) {
-  const [pending, setPending] = useState<Proposal | null>(null);
-  const [processed, setProcessed] = useState<string[]>([]);
-  const [error, setError] = useState<unknown>(null);
-  const navigate = useNavigate();
-  const cache = useQueryClient();
-  const locked = generating || busy;
-
-  async function decide(proposal: Proposal, approve: boolean) {
-    setBusy(true);
-    setError(null);
-    try {
-      const outcome = await decideAssistantTool({
-        conversationId,
-        ticket: proposal.ticket,
-        approve,
-      });
-      setProcessed((previous) => [...previous, proposal.ticket]);
-      setPending(null);
-      onOutcome(outcome);
-      if (approve) {
-        void cache.invalidateQueries({
-          predicate: ({ queryKey }) =>
-            [
-              'documents',
-              'document',
-              'manuscripts',
-              'preferences',
-              'voices',
-              'cast-review',
-              'characters',
-            ].includes(String(queryKey[0])),
-        });
-        for (const action of outcome.actions) {
-          if (!applyAssistantBrowserAction(action, navigate)) {
-            setError(new Error('The approved navigation could not be opened.'));
-          }
-        }
-      }
-    } catch (failure) {
-      setError(failure);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="grid gap-2">
-      {reply.results.map(({ tool, summary, status }, index) => (
-        <p key={tool + index} className="rounded-lg bg-surface-2 px-3 py-2 text-sm">
-          <span className="font-medium">
-            {status === 'completed'
-              ? 'Completed'
-              : status === 'declined'
-                ? 'Declined'
-                : 'Needs attention'}
-          </span>
-          <span className="block text-muted">{summary}</span>
-        </p>
-      ))}
-      {reply.proposals
-        .filter(({ ticket }) => !processed.includes(ticket))
-        .map((proposal) => (
-          <div key={proposal.ticket} className="grid gap-2 rounded-lg border border-line p-3">
-            <span className="font-medium">{proposal.title}</span>
-            <p className="max-h-32 overflow-y-auto text-sm whitespace-pre-wrap text-muted">
-              {proposal.preview}
-            </p>
-            <Button
-              size="sm"
-              className="justify-self-start"
-              disabled={locked}
-              onClick={() => {
-                setError(null);
-                setPending(proposal);
-              }}
-            >
-              Review action
-            </Button>
-          </div>
-        ))}
-      {error ? <Banner tone="error" title={describeError(error)} /> : null}
-      {pending ? (
-        <ConfirmDialog
-          open
-          onOpenChange={(open) => {
-            if (!open && !locked) void decide(pending, false);
-          }}
-          title={pending.title}
-          description={
-            <span className="block max-h-48 overflow-y-auto whitespace-pre-wrap">
-              {pending.preview}
-            </span>
-          }
-          destructive={false}
-          confirmLabel="Approve action"
-          cancelLabel="Decline action"
-          busy={locked}
-          onConfirm={() => void decide(pending, true)}
-        />
-      ) : null}
-    </div>
-  );
-}
-
 function historyFor(turns: AssistantMessage[], question: AssistantMessage, excerpt: string) {
   const messages = [question];
   let remaining = 24_000 - question.content.length - excerpt.length;
@@ -218,87 +96,109 @@ function historyFor(turns: AssistantMessage[], question: AssistantMessage, excer
   return messages;
 }
 
+function useChatHistory(visible: boolean, rememberChat: boolean) {
+  const history = useAssistantConversation(visible && rememberChat);
+  const persist = useSaveAssistantConversation();
+  const [local, setLocal] = useState<AssistantSaved | null>(null);
+  const turns = local?.turns ?? history.data?.turns ?? EMPTY;
+  const conversation = local ? local.id : (history.data?.id ?? null);
+
+  function store(next: AssistantMessage[], id: string | null) {
+    setLocal({ id, turns: next.slice(-50) });
+    if (rememberChat) persist.mutate({ id, turns: next.slice(-8) });
+  }
+
+  return {
+    history,
+    persist,
+    turns,
+    conversation,
+    store,
+    restoringChat: rememberChat && !history.data,
+  };
+}
+
 export function AssistantChatPanel({
   visible,
-  setup,
   config,
+  settingsPending,
   model,
-  changeModel,
-  manage,
+  onChooseModel,
+  onCommands,
 }: Readonly<{
   visible: boolean;
-  setup: AssistantSetupStatus;
   config: AssistantConfig;
-  model: string;
-  changeModel: (model: string) => void;
-  manage: () => void;
+  settingsPending: boolean;
+  model?: LocalChatModel | undefined;
+  onChooseModel: () => void;
+  onCommands: () => void;
 }>) {
-  const history = useAssistantConversation(visible && config.rememberChat);
-  const persist = useSaveAssistantConversation();
+  const { history, persist, turns, conversation, store, restoringChat } = useChatHistory(
+    visible,
+    config.rememberChat,
+  );
   const save = usePasteText();
-  const [local, setLocal] = useState<AssistantSaved | null>(null);
   const [draft, setDraft] = useState('');
   const [excerpt, setExcerpt] = useState('');
   const [context, shareContext] = useState(true);
   const [appTools, useAppTools] = useState(false);
-  const [pending, setPending] = useState(false);
+  const [pendingMode, setPendingMode] = useState<AssistantMode | null>(null);
   const [deciding, setDeciding] = useState(false);
   const [partial, setPartial] = useState('');
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [reply, setReply] = useState<AssistantReply | null>(null);
+  const [reply, setReply] = useState<{ mode: AssistantMode; value: AssistantReply } | null>(null);
   const controller = useRef<AbortController | null>(null);
   const screen = useScreenContext();
-  const turns = local?.turns ?? history.data?.turns ?? EMPTY;
-  const conversation = local ? local.id : (history.data?.id ?? null);
-  const restoringChat = config.rememberChat && !history.data;
-  const writingOnly = !appToolsAvailable(config, setup, model);
-  const latest = turns.findLast((turn) => turn.role === 'assistant');
+  const mode = model ? 'model' : 'commands';
+  const pending = pendingMode !== null;
+  const writingOnly = !appToolsAvailable(config, model);
+  const latest =
+    model && reply?.mode !== 'commands'
+      ? turns.findLast((turn) => turn.role === 'assistant')
+      : undefined;
   const chapter = useChapterInsertion();
   const screenLabel = 'Current screen: ' + screen.screen + (chapter ? ' · ' + chapter.title : '');
   const displayedError = errorForTurn(error, save.error, persist.error);
 
-  function store(next: AssistantMessage[], id: string | null) {
-    const value = { id, turns: next.slice(-50) };
-    setLocal(value);
-    if (config.rememberChat || next.length === 0) persist.mutate({ id, turns: next.slice(-8) });
-  }
-
   async function send() {
-    if (!draft.trim() || pending || deciding) return;
+    if (!draft.trim() || pending || deciding || settingsPending) return;
+    if (!model && draft.length > COMMAND_LIMIT) return;
     const question: AssistantMessage = { role: 'user', content: draft.trim() };
     const reference = excerpt.trim();
     const id = conversation ?? crypto.randomUUID().replaceAll('-', '');
     const request = new AbortController();
     controller.current = request;
-    setPending(true);
+    setPendingMode(mode);
     setError(null);
     setPartial('');
     setWorking(false);
     try {
-      const result = await streamAssistant(
-        {
-          model,
-          provider: setup.runtime.provider,
-          conversationId: id,
-          messages: historyFor(turns, question, reference),
-          selectedText: reference,
-          context: context ? screen : null,
-          useAppTools: !writingOnly && appTools,
-        },
-        request.signal,
-        (event) => {
-          if (event.type === 'working') setWorking(true);
-          else setPartial((previous) => previous + event.text);
-        },
-      );
+      const coordinates = { conversationId: id, context: context ? screen : null };
+      const result = model
+        ? await streamAssistant(
+            {
+              ...coordinates,
+              model: model.name,
+              provider: model.setup.runtime.provider,
+              messages: historyFor(turns, question, reference),
+              selectedText: reference,
+              useAppTools: !writingOnly && appTools,
+            },
+            request.signal,
+            (event) => {
+              if (event.type === 'working') setWorking(true);
+              else setPartial((previous) => previous + event.text);
+            },
+          )
+        : await sendAssistantCommand({ ...coordinates, command: question.content }, request.signal);
       store([...turns, question, { role: 'assistant', content: result.content }], id);
-      setReply(result);
+      setReply({ mode, value: result });
       setDraft('');
     } catch (failure) {
       if (!request.signal.aborted) setError(failure);
     } finally {
-      setPending(false);
+      setPendingMode(null);
       setPartial('');
       setWorking(false);
       controller.current = null;
@@ -316,26 +216,18 @@ export function AssistantChatPanel({
 
   return (
     <div hidden={!visible} className="space-y-3 p-4">
-      <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
-        <Field label="Local model">
-          {({ id }) => (
-            <Select
-              id={id}
-              value={model}
-              onChange={(event) => changeModel(event.target.value)}
-              disabled={pending || deciding}
-            >
-              {setup.verified.map((item) => (
-                <option key={item.model}>{item.model}</option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        <Button size="sm" disabled={pending || deciding} onClick={manage}>
-          Manage models
-        </Button>
-      </div>
-      <AppToolsPermission writingOnly={writingOnly} enabled={appTools} change={useAppTools} />
+      <AssistantChatMode
+        model={model}
+        busy={pending || deciding}
+        onChooseModel={onChooseModel}
+        onCommands={onCommands}
+      />
+      {model ? (
+        <AppToolsPermission writingOnly={writingOnly} enabled={appTools} change={useAppTools} />
+      ) : null}
+      {!model && !turns.length && !pending && !restoringChat ? (
+        <CommandWelcome choose={setDraft} />
+      ) : null}
       <div role="log" aria-label="Conversation" className="grid max-h-80 gap-2 overflow-y-auto">
         {turns.map((turn, index) => (
           <div key={index} className="rounded-lg bg-surface-2 p-2 text-sm">
@@ -344,11 +236,12 @@ export function AssistantChatPanel({
           </div>
         ))}
       </div>
-      <AssistantChatProgress partial={partial} pending={pending} working={working} />
+      <AssistantChatProgress partial={partial} mode={pendingMode} working={working} />
       {reply && conversation ? (
-        <ToolResults
-          key={reply.proposals.map(({ ticket }) => ticket).join(',')}
-          reply={reply}
+        <AssistantToolResults
+          key={reply.mode + ':' + reply.value.proposals.map(({ ticket }) => ticket).join(',')}
+          reply={reply.value}
+          mode={reply.mode}
           conversationId={conversation}
           generating={pending}
           busy={deciding}
@@ -356,7 +249,10 @@ export function AssistantChatPanel({
           onOutcome={(outcome) => {
             if (outcome.content)
               store([...turns, { role: 'assistant', content: outcome.content }], conversation);
-            setReply({ ...reply, results: [...reply.results, ...outcome.results] });
+            setReply({
+              ...reply,
+              value: { ...reply.value, results: [...reply.value.results, ...outcome.results] },
+            });
           }}
         />
       ) : null}
@@ -368,6 +264,7 @@ export function AssistantChatPanel({
         />
       ) : (
         <AssistantChatComposer
+          mode={mode}
           draft={draft}
           setDraft={setDraft}
           excerpt={excerpt}
@@ -376,7 +273,7 @@ export function AssistantChatPanel({
           shareContext={shareContext}
           screenLabel={screenLabel}
           pending={pending}
-          actionPending={deciding}
+          actionPending={deciding || settingsPending}
           retry={Boolean(error)}
           saving={save.isPending}
           send={() => void send()}
@@ -422,9 +319,10 @@ function SavedChatStatus({
   );
 }
 
-function appToolsAvailable(config: AssistantConfig, setup: AssistantSetupStatus, model: string) {
+function appToolsAvailable(config: AssistantConfig, model: LocalChatModel | undefined) {
   return Boolean(
-    config.allowAppActions && setup.verified.find((item) => item.model === model)?.toolsVerified,
+    config.allowAppActions &&
+    model?.setup.verified.find((item) => item.model === model.name)?.toolsVerified,
   );
 }
 
@@ -456,9 +354,9 @@ function AppToolsPermission({
 
 function AssistantChatProgress({
   partial,
-  pending,
   working,
-}: Readonly<{ partial: string; pending: boolean; working: boolean }>) {
+  mode,
+}: Readonly<{ partial: string; working: boolean; mode: AssistantMode | null }>) {
   return (
     <>
       {partial ? (
@@ -466,9 +364,9 @@ function AssistantChatProgress({
           {partial}
         </p>
       ) : null}
-      {pending ? (
+      {mode ? (
         <StatusRegion>
-          {working ? 'Checking app actions…' : 'Preparing a local reply…'}
+          {working || mode === 'commands' ? 'Checking app actions…' : 'Preparing a local reply…'}
         </StatusRegion>
       ) : null}
     </>

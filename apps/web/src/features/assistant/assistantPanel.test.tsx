@@ -39,9 +39,14 @@ function mount(
     route,
   });
   const user = userEvent.setup();
-  const open = async () => {
+  const open = async (mode: 'commands' | 'model' = 'model') => {
     await user.click(await screen.findByRole('button', { name: 'TTSNative Assistant' }));
-    return within(await screen.findByRole('dialog', { name: 'TTSNative Assistant' }));
+    const panel = within(await screen.findByRole('dialog', { name: 'TTSNative Assistant' }));
+    if (mode === 'model') {
+      await user.click(panel.getByRole('button', { name: 'Use a local AI model' }));
+      await panel.findByRole('combobox', { name: 'Local model' });
+    }
+    return panel;
   };
   return { ...api, ...app, user, open };
 }
@@ -75,7 +80,7 @@ async function submitPrompt(
 
 it('focuses the assistant and supports bounded resizing from keyboard and pointer', async () => {
   const { open, user } = mount();
-  const assistant = await open();
+  const assistant = await open('commands');
   const dialog = screen.getByRole('dialog', { name: 'TTSNative Assistant' });
   expect(assistant.getByRole('heading')).toHaveFocus();
   const size = (axis: string) => dialog.style.getPropertyValue('--assistant-' + axis);

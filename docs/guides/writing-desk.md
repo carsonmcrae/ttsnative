@@ -18,13 +18,18 @@ To revise the Markdown after import, open the Library document’s menu and choo
 
 Quick imports, including batches and uploads from a paired device, use the same line-break rules. For Markdown already imported by an older version, reimport the original file when you want to use the new layout.
 
-## Set up TTSNative Assistant
+## Use TTSNative Assistant
 
-1. Open the assistant bubble in the bottom right on the computer running TTSNative. If Ollama is missing, choose **Install Ollama** to get the official Windows installer from Ollama. Open it from your browser's downloads, start Ollama after installation, and return to the wizard. The wizard checks for Ollama again automatically.
-2. If Ollama's cloud features are on, choose **Use Ollama locally only**, confirm the settings change, then quit and reopen Ollama from its tray icon. TTSNative checks that cloud features are off before each connection.
-3. Select an installed model or review the recommended downloads and their storage and memory estimates. A download starts only after you confirm it. The wizard checks that the model answers locally and, for models that support app tools, verifies an actual TTSNative command.
-4. Open the chat and try a drafting request. Add the excerpt you want the model to see. To search the app or propose an edit, turn on app actions for that message. Review the exact proposal before approving an edit or another action that changes the app.
-5. In **Settings → Writing assistant**, switch models, manage downloads, save or clear chat history on this computer, or hide the launcher. Models that pass the writing check can draft and revise even if they do not pass the tool check. [Assistant operations and permissions](local-assistant-tools.md)
+Open the assistant bubble in the bottom right on the computer running TTSNative. App commands are ready as soon as chat opens. Try **Create a new book in the writing desk**, **Open the voice library**, or **Find books about lighthouses**. Confirm before creating a manuscript, changing screens, or resuming a book. [Assistant operations and permissions](local-assistant-tools.md)
+
+To add brainstorming, drafting, and revision help, choose **Use a local AI model** from the chat.
+
+- **Ollama** supports guided installation and model downloads. The official Windows installer opens from the wizard. If Ollama’s cloud features are on, confirm local-only mode, then quit and reopen Ollama from the tray. Review the disk and memory estimates before approving a download.
+- **llama.cpp** connects to an offline `llama-server` that you run with a local GGUF model. The runtime guide explains how to prepare it. You manage its model files through the runtime.
+
+Test the installed model in the wizard before sending your writing. Share only the excerpt you want to use. Models that pass the writing test can draft and revise. Models with verified app-tool support can also propose actions, and app commands are available in either case.
+
+In **Settings → Writing assistant**, switch models, manage downloads, save or clear chat history on this computer, or hide the launcher.
 
 Writing desk, Markdown review, and the assistant are available in the installed app and in a browser on the computer running TTSNative.
 
@@ -32,4 +37,4 @@ Writing desk, Markdown review, and the assistant are available in the installed 
 
 During interactive Windows setup, choose the optional components you want to review. On first launch TTSNative opens its normal reader and offers your selected components in **Settings → Optional components**. There you can check compatibility and see download sizes before starting each download. The same controls are available any time from Settings. If you use the Microsoft Store, open those controls after the app is installed.
 
-The base install includes the reader and its default Kokoro model so you can read aloud offline. Extra voices, voice cloning, Voice Designer, and compatible NVIDIA acceleration can be added later. The writing assistant works with a separate local Ollama installation.
+The base install includes the reader, its default Kokoro model, and assistant app commands. Extra voices, voice cloning, Voice Designer, compatible NVIDIA acceleration, and a separate local writing runtime can be added later.

@@ -25,6 +25,7 @@ from ltts.agent.operations import _input_schema
 from ltts.app import create_app
 from ltts.config import Settings
 from ltts.container import Services
+from ltts.discovery import search as discovery_search
 from ltts.errors import ConflictError, ForbiddenError
 from ltts.exports.models import ExportRequest
 from ltts.jobs import JobOut
@@ -286,7 +287,10 @@ def test_m4b_missing_ffmpeg_is_refused_before_synthesis(
     assert len(attempted) == 1 and attempted[0].format == "m4b"
 
 
-def test_operation_catalog_uses_existing_validation_and_requires_native_access(agent_client: TestClient) -> None:
+def test_operation_catalog_uses_existing_validation_and_requires_native_access(
+    agent_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(discovery_search, "monotonic", lambda: 0.0)
     response = agent_client.get(f"{PREFIX}/operations")
     assert response.status_code == 200
     assert response.json()["catalogVersion"] == 1

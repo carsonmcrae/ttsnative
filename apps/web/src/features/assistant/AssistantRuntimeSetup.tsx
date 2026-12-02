@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { closeOnly, ConfirmDialog } from '@/components/ui/Dialog';
 import { Banner } from '@/components/ui/Feedback';
-import type { AssistantSetupStatus, useModelSetup } from './queries';
+import type { AssistantProviderName, AssistantSetupStatus, useModelSetup } from './queries';
 
 type RuntimeState = Exclude<AssistantSetupStatus['runtime']['state'], 'ready'>;
 
@@ -89,17 +89,39 @@ function RuntimePrivacy({
 }
 
 export function AssistantRuntimeSetup({
+  provider,
   state,
   installerUrl,
   privacy,
   refresh,
 }: Readonly<{
+  provider: AssistantProviderName;
   state: RuntimeState;
   installerUrl: string;
   privacy: ReturnType<typeof useModelSetup>['privacy'];
   refresh: () => void;
 }>) {
   const guidance = (() => {
+    if (provider === 'llama-cpp') {
+      return (
+        <section aria-label="llama.cpp runtime" className="grid gap-2">
+          <h4 className="font-semibold">llama.cpp runtime</h4>
+          <p className="text-sm text-muted">
+            Start an offline llama-server on this computer at 127.0.0.1:8080 with a local GGUF
+            model. TTSNative checks the listener and model before sending any text.
+          </p>
+          <a
+            className={buttonClasses('secondary', 'sm') + ' gap-2 justify-self-start'}
+            href={installerUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            llama.cpp setup guide
+            <ExternalLink size={14} aria-hidden="true" />
+          </a>
+        </section>
+      );
+    }
     switch (state) {
       case 'network_exposed':
         return (

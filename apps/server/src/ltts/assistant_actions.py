@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from typing import Annotated, Any, Literal
+from unicodedata import normalize
 from urllib.parse import urlencode
 
 from pydantic import Field, StringConstraints
@@ -22,6 +23,7 @@ from ltts.assistant_chapter_tools import CHAPTER_TOOLS, available_app_voice
 from ltts.discovery.ranking import MAX_QUERY_LENGTH, MAX_WORDS, rank, words
 from ltts.documents.bookmarks import BookmarkIn
 from ltts.documents.casting import CharacterAssignment
+from ltts.documents.schemas import MAX_TITLE_CHARS
 from ltts.documents.styling_router import assign_character
 from ltts.engines.router import list_voices
 from ltts.errors import AppError, ConflictError, NotFoundError
@@ -37,6 +39,11 @@ VoiceId = Annotated[str, StringConstraints(min_length=1, max_length=120)]
 
 class Find(ToolInput):
     query: Query
+
+
+class FindBooks(ToolInput):
+    query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_TITLE_CHARS)]
+    exact: bool = False
 
 
 class BookTarget(ToolInput):
@@ -114,30 +121,39 @@ def _capabilities(_: ActionContext, __: ToolInput) -> ActionPlan:
     )
 
 
-def _books(ctx: ActionContext, query: Find) -> ActionPlan:
+def _title_key(text: str) -> str:
+    return " ".join(normalize("NFKC", text).replace("’", "'").split()).casefold()
+
+
+def _books(ctx: ActionContext, query: FindBooks) -> ActionPlan:
     documents = ctx.services.document_repo.list_all()
     included = ctx.services.catalog.list_all()
+    entries: list[tuple[str, dict[str, Any]]] = [
+        *((doc.title, {"title": doc.title[:_LABEL_LIMIT], "documentId": doc.id}) for doc in documents),
+        *(
+            (
+                work.title,
+                {
+                    "title": work.title[:_LABEL_LIMIT],
+                    "workId": work.work_id,
+                    "downloadRequired": work.download_required,
+                },
+            )
+            for work in included
+            if not work.hidden and not work.document_id
+        ),
+    ]
+    if query.exact:
+        key = _title_key(query.query)
+        return _read(
+            "Searched for this exact title.",
+            "books",
+            [value for title, value in entries if _title_key(title) == key][:_RESULT_LIMIT],
+        )
     return _read(
         "Searched books by title.",
         "books",
-        _matches(
-            query.query,
-            [
-                *((doc.title, {"title": doc.title[:_LABEL_LIMIT], "documentId": doc.id}) for doc in documents),
-                *(
-                    (
-                        work.title,
-                        {
-                            "title": work.title[:_LABEL_LIMIT],
-                            "workId": work.work_id,
-                            "downloadRequired": work.download_required,
-                        },
-                    )
-                    for work in included
-                    if not work.hidden and not work.document_id
-                ),
-            ],
-        ),
+        _matches(query.query, entries),
     )
 
 
@@ -377,7 +393,7 @@ TOOLS = (
         "find_books",
         "Find Library documents and included books by title. Returns a short list without book text.",
         "read",
-        Find,
+        FindBooks,
         _books,
     ),
     tool(

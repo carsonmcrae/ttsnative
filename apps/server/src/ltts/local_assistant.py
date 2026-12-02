@@ -23,10 +23,12 @@ from fastapi.responses import StreamingResponse
 from pydantic import ConfigDict, Field
 
 from ltts.assistant_action_types import AssistantContext
+from ltts.assistant_builtin import AssistantBuiltinCommand, builtin_assistant_decision, builtin_assistant_turn
 from ltts.assistant_setup import (
     AssistantSetupStatus,
     ChangeAssistantModel,
     ConfirmAssistantSetup,
+    VerifyAssistantModel,
     configure_local_only,
     setup_status,
     start_download,
@@ -44,7 +46,8 @@ from ltts.common import ApiModel
 from ltts.container import Services, ServicesDep
 from ltts.errors import AppError, BusyError, ForbiddenError
 from ltts.jobs import JobOut
-from ltts.local_model import LocalModel, LocalModelProvider, ModelCanceledError, ModelRequest
+from ltts.llamacpp_provider import LlamaCppProvider
+from ltts.local_model import LocalModel, LocalModelProvider, LocalProviderName, ModelCanceledError, ModelRequest
 from ltts.ollama_provider import OllamaProvider
 from ltts.ollama_provider import connect as _connect
 from ltts.preferences import AssistantVerification, LocalAssistantConfig, SavedAssistantChat
@@ -103,6 +106,8 @@ class LocalAssistantCheck(ApiModel):
 def _provider(name: str) -> LocalModelProvider:
     if name == "ollama":
         return OllamaProvider(_connect)
+    if name == "llama-cpp":
+        return LlamaCppProvider()
     raise AppError("This local model provider is unavailable.", code="assistant_provider_unavailable")
 
 
@@ -128,13 +133,15 @@ def list_assistant_models(services: ServicesDep) -> LocalAssistantModels:
 
 
 @router.get("/setup")
-def check_setup(services: ServicesDep) -> AssistantSetupStatus:
-    return setup_status(services, OllamaProvider(_connect))
+def check_setup(services: ServicesDep, provider: LocalProviderName = "ollama") -> AssistantSetupStatus:
+    return setup_status(services, _provider(provider))
 
 
 @router.get("/setup/model")
-def model_details(model: str = Query(min_length=1, max_length=160)) -> LocalModel:
-    return _provider("ollama").inspect(model)
+def model_details(
+    model: str = Query(min_length=1, max_length=160), provider: LocalProviderName = "ollama"
+) -> LocalModel:
+    return _provider(provider).inspect(model)
 
 
 @router.post("/setup/privacy", status_code=204)
@@ -161,8 +168,8 @@ def remove_model(body: ChangeAssistantModel, services: ServicesDep) -> Response:
 
 
 @router.post("/setup/verify")
-def verify_model(body: ChangeAssistantModel, services: ServicesDep) -> LocalAssistantCheck:
-    provider = _provider("ollama")
+def verify_model(body: VerifyAssistantModel, services: ServicesDep) -> LocalAssistantCheck:
+    provider = _provider(body.provider)
     if not _GENERATING.acquire(blocking=False):
         raise BusyError("The local assistant is already working on a request. Wait for it to finish.")
     start = time.perf_counter()
@@ -351,6 +358,16 @@ def handle_tool_decision(body: AssistantDecision, services: ServicesDep) -> Assi
     if not services.preferences.local_assistant().allow_app_actions:
         raise ForbiddenError("Enable app actions for the assistant first.", code="assistant_actions_disabled")
     return decide_assistant_tool(services, body)
+
+
+@router.post("/commands")
+def assistant_command(body: AssistantBuiltinCommand, services: ServicesDep) -> AssistantToolReply:
+    return builtin_assistant_turn(body, services)
+
+
+@router.post("/commands/decision")
+def handle_command_decision(body: AssistantDecision, services: ServicesDep) -> AssistantToolReply:
+    return builtin_assistant_decision(body, services)
 
 
 @router.get("/conversation")

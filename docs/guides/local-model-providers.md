@@ -1,6 +1,8 @@
 # Local model providers
 
-TTSNative owns the conversation, manuscript context, model verification, application tools, and approval prompts. A provider connects the assistant to a local inference runtime. The first adapter is Ollama. Ollama and its models are installed and maintained separately from the base app.
+TTSNative owns the conversation, manuscript context, model verification, application tools, and approval prompts. Built-in app commands work independently of inference. Optional providers connect chat to Ollama or an offline llama.cpp server. Those runtimes and their models are installed and maintained separately from the base app.
+
+The llama.cpp integration expects a native `llama-server` on `127.0.0.1:8080`, running offline with one existing GGUF model. For example, start your copy with `llama-server --host 127.0.0.1 --port 8080 --offline -m "C:\Models\your-model.gguf"`. This adapter provides writing assistance. Use app-command mode for application actions. [llama.cpp server documentation](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)
 
 ## Add an adapter
 

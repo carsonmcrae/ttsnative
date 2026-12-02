@@ -227,22 +227,6 @@ def test_chat_is_persisted_only_when_owner_chooses(client: TestClient) -> None:
     assert client.get(endpoint).json()["turns"] == []
 
 
-def test_provider_neutral_turn_preserves_the_same_conversation(
-    client: TestClient, services: Services, provider: Provider, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    provider.id = "second-fixture"
-    monkeypatch.setattr(assistant, "_provider", lambda name: provider if name == provider.id else pytest.fail(name))
-    verification = AssistantVerification(provider=provider.id, model=_MODEL, digest=_DIGEST, tools_verified=True)
-    services.preferences.save_assistant_verification(verification)
-    config = {"enabled": True, "rememberChat": True, "allowAppActions": True}
-    assert client.put(PATH + "/settings", json=config).status_code == 200
-    conversation = {"id": "a" * 32, "turns": [{"role": "user", "content": "Continue the lighthouse scene."}]}
-    assert client.put(PATH + "/conversation", json=conversation).json() == conversation
-    assert _stream(client, provider=provider.id)[-1]["reply"]["content"] == provider.text
-    assert _stream(client, provider=provider.id, useAppTools=True)[0]["type"] == "working"
-    assert client.get(PATH + "/conversation").json() == conversation
-
-
 def test_unidentified_model_can_write_but_never_receives_app_actions(client: TestClient, provider: Provider) -> None:
     provider.info = provider.info.model_copy(update={"digest": None})
     check = client.post(PATH + "/setup/verify", json={"model": _MODEL, "confirm": True}).json()

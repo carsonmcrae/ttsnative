@@ -18,6 +18,7 @@ from pydantic import Field
 from ltts.common import ApiModel
 
 RuntimeState = Literal["missing", "not_running", "needs_update", "cloud_enabled", "network_exposed", "ready"]
+LocalProviderName = Literal["ollama", "llama-cpp"]
 
 
 class LocalModel(ApiModel):

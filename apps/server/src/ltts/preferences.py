@@ -23,6 +23,7 @@ from ltts.common import ApiModel
 from ltts.container import ServicesDep
 from ltts.db import Database
 from ltts.errors import ConflictError
+from ltts.local_model import LocalProviderName
 
 _KEY = "user"
 _DIALOGUE = "dialogue"
@@ -63,6 +64,7 @@ class LocalAssistantConfig(ApiModel):
     remember_chat: bool = False
     allow_app_actions: bool = False
     selected_model: str | None = Field(default=None, max_length=160)
+    selected_provider: LocalProviderName = "ollama"
 
 
 class AssistantVerification(ApiModel):

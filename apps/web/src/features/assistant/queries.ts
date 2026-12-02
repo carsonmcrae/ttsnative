@@ -11,6 +11,8 @@ import type { components } from '@/api/schema.gen';
 import type { JobOut } from '@/api/types';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 
+export type AssistantProviderName = AssistantConfig['selectedProvider'];
+export type AssistantMode = 'commands' | 'model';
 export type AssistantConfig = components['schemas']['LocalAssistantConfig'];
 export type AssistantMessage = components['schemas']['LocalAssistantMessage'];
 export type AssistantSetupStatus = components['schemas']['AssistantSetupStatus'];
@@ -20,6 +22,7 @@ export type AssistantReply = Required<ReplySchema>;
 export type AssistantTurn = components['schemas']['LocalAssistantTurn'];
 export type AssistantSaved = components['schemas']['SavedAssistantChat'];
 export type AssistantDecision = components['schemas']['AssistantDecision'];
+type AssistantCommand = Omit<components['schemas']['AssistantBuiltinCommand'], 'selectedText'>;
 
 const BASE = '/api/local-assistant';
 const LOCAL = ['local-assistant'] as const;
@@ -33,6 +36,7 @@ export const DEFAULT_ASSISTANT: AssistantConfig = {
   rememberChat: false,
   allowAppActions: false,
   selectedModel: null,
+  selectedProvider: 'ollama',
 };
 
 export function useAssistantSettings() {
@@ -61,17 +65,24 @@ export function useUpdateAssistantSettings() {
   });
 }
 
-export function useAssistantSetup(active: boolean, polling: boolean) {
+export function useAssistantSetup(
+  active: boolean,
+  polling: boolean,
+  provider: AssistantProviderName = 'ollama',
+) {
   return useQuery({
-    queryKey: setupKey,
-    queryFn: () => api<AssistantSetupStatus>(BASE + '/setup'),
+    queryKey: [...setupKey, provider],
+    queryFn: () =>
+      api<AssistantSetupStatus>(BASE + '/setup', {
+        query: provider === 'llama-cpp' ? { provider } : {},
+      }),
     enabled: active && onThisComputer(),
     retry: false,
     refetchInterval: polling ? 3500 : false,
   });
 }
 
-export function useModelSetup() {
+export function useModelSetup(provider: AssistantProviderName = 'ollama') {
   const query = useQueryClient();
   const refresh = () => void query.invalidateQueries({ queryKey: setupKey });
   return {
@@ -89,7 +100,7 @@ export function useModelSetup() {
       mutationFn: (model: string) =>
         api<AssistantModelCheck>(BASE + '/setup/verify', {
           method: 'POST',
-          json: { model, confirm: true },
+          json: { model, confirm: true, ...(provider === 'llama-cpp' ? { provider } : {}) },
         }),
       onSuccess: refresh,
     }),
@@ -124,8 +135,19 @@ function normalizeReply(reply: ReplySchema): AssistantReply {
   return { actions: [], proposals: [], results: [], ...reply };
 }
 
-export async function decideAssistantTool(decision: AssistantDecision): Promise<AssistantReply> {
-  return normalizeReply(await api(BASE + '/tools/decision', { method: 'POST', json: decision }));
+export async function sendAssistantCommand(
+  body: AssistantCommand,
+  signal: AbortSignal,
+): Promise<AssistantReply> {
+  return normalizeReply(await api(BASE + '/commands', { method: 'POST', json: body, signal }));
+}
+
+export async function decideAssistantTool(
+  mode: AssistantMode,
+  decision: AssistantDecision,
+): Promise<AssistantReply> {
+  const path = mode === 'commands' ? '/commands/decision' : '/tools/decision';
+  return normalizeReply(await api(BASE + path, { method: 'POST', json: decision }));
 }
 
 type ChatEvent =

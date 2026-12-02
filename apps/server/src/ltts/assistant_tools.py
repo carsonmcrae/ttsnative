@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Purpose: Orchestrate permitted requests from a local language model.
+"""Purpose: Orchestrate permitted requests from built-in commands or a local language model.
 
 Scope: Bounded tool turns, typed results, and one-use owner decisions for app actions.
 Does NOT belong: Chat transport, model connectivity, browser authentication, or feature validation.
@@ -43,6 +43,7 @@ _MAX_TOOL_RESULT_CHARS = 5_000
 _TICKET_TTL = 300
 _MAX_PENDING = 32
 ConversationId = Annotated[str, Field(pattern=r"^(?:[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$")]
+AssistantScope = Literal["model", "builtin"]
 
 
 class AssistantProposal(ApiModel):
@@ -81,6 +82,7 @@ class _Pending:
     tool: str
     plan: ActionPlan
     expires: float
+    scope: AssistantScope
 
 
 class _Decisions:
@@ -92,21 +94,28 @@ class _Decisions:
     def _prune(self, now: float) -> None:
         self._pending = {key: value for key, value in self._pending.items() if value.expires > now}
 
-    def propose(self, context: ActionContext, conversation_id: str, name: str, plan: ActionPlan) -> AssistantProposal:
+    def propose(
+        self, context: ActionContext, conversation_id: str, name: str, plan: ActionPlan, scope: AssistantScope = "model"
+    ) -> AssistantProposal:
         with self._lock:
             now = self._clock()
             self._prune(now)
             if len(self._pending) >= _MAX_PENDING:
                 raise BusyError("There are too many pending assistant actions. Approve or decline an earlier proposal.")
             ticket = secrets.token_hex(32)
-            self._pending[ticket] = _Pending(context.services, conversation_id, name, plan, now + _TICKET_TTL)
+            self._pending[ticket] = _Pending(context.services, conversation_id, name, plan, now + _TICKET_TTL, scope)
         return AssistantProposal(ticket=ticket, tool=name, title=plan.title, preview=plan.preview)
 
-    def take(self, services: Services, body: AssistantDecision) -> _Pending:
+    def take(self, services: Services, body: AssistantDecision, scope: AssistantScope) -> _Pending:
         with self._lock:
             self._prune(self._clock())
             action = self._pending.get(body.ticket)
-            if action is None or action.services is not services or action.conversation_id != body.conversation_id:
+            if (
+                action is None
+                or action.services is not services
+                or action.conversation_id != body.conversation_id
+                or action.scope != scope
+            ):
                 raise ForbiddenError(
                     "That assistant action expired or was already decided.", code="assistant_action_invalid"
                 )
@@ -151,15 +160,17 @@ def probe_assistant_tool(services: Services, call: ModelToolCall) -> AssistantTo
 def _dispatch(
     context: ActionContext,
     conversation_id: str,
-    call: ModelToolCall,
+    name: str,
+    arguments: dict[str, Any],
+    scope: AssistantScope = "model",
 ) -> AssistantToolResult | AssistantProposal:
-    tool = _TOOLS.get(call.name)
+    tool = _TOOLS.get(name)
     if tool is None:
         return _failed("unsupported", "That operation is unavailable to the assistant.")
     try:
-        plan = tool.plan(context, call.arguments)
+        plan = tool.plan(context, arguments)
         if tool.access == "confirm":
-            return _DECISIONS.propose(context, conversation_id, tool.name, plan)
+            return _DECISIONS.propose(context, conversation_id, tool.name, plan, scope)
         return _result(tool.name, plan.execute())
     except ValidationError:
         return _failed(
@@ -167,6 +178,13 @@ def _dispatch(
         )
     except AppError as exc:
         return _failed(tool.name, exc.message)
+
+
+def run_builtin_action(
+    context: ActionContext, conversation_id: str, name: str, arguments: dict[str, Any]
+) -> AssistantToolResult | AssistantProposal:
+    """Run a fixed tool chosen by the built-in parser under its own approval scope."""
+    return _dispatch(context, conversation_id, name, arguments, "builtin")
 
 
 def _tool_arguments(call: ModelToolCall) -> dict[str, Any] | None:
@@ -217,7 +235,7 @@ def run_assistant_tools(
         for call in calls:
             arguments = _tool_arguments(call)
             outcome = (
-                _dispatch(action_context, conversation_id, call)
+                _dispatch(action_context, conversation_id, call.name, arguments)
                 if arguments is not None
                 else _failed(
                     call.name if call.name in _TOOLS else "unsupported", "Invalid or oversized tool arguments."
@@ -246,8 +264,10 @@ def run_assistant_writing(
     return AssistantToolReply(content=reply_callback(messages, []).content[:8_000])
 
 
-def decide_assistant_tool(services: Services, decision: AssistantDecision) -> AssistantToolReply:
-    action = _DECISIONS.take(services, decision)
+def decide_assistant_tool(
+    services: Services, decision: AssistantDecision, *, scope: AssistantScope = "model"
+) -> AssistantToolReply:
+    action = _DECISIONS.take(services, decision, scope)
     if not decision.approve:
         result = AssistantToolResult(tool=action.tool, status="declined", summary="Action declined.")
         return AssistantToolReply(content=result.summary, results=[result])

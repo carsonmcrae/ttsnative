@@ -13,7 +13,7 @@
         "On the host computer, add a single Markdown file to review and edit its source before saving. A single newline and a Markdown hard break start a new line. Blank lines start a new paragraph and pause longer. The original stays available for download even if you edit the library copy.",
         "After import, choose Edit Markdown source in the document’s Library menu to review the saved markup and make a revised copy.",
         "Open Writing desk to write and format chapters in Visual or Markdown. Chapters save as you work. Use Version history to review an earlier revision, Open reading copy to listen, or Download to choose Word, Markdown, EPUB, HTML, or plain text.",
-        "On the host computer, click the TTSNative Assistant bubble to check for Ollama, choose a local model, and verify it. You can keep app actions off for writing, or enable them and review proposed changes before approving. Manage the model and launcher in Settings → Writing assistant.",
+        "On the host computer, open the TTSNative Assistant bubble and try Create a new book in the writing desk or Find books by title. App commands are available immediately. Add a local model from the assistant for writing and revision help.",
         "Use Paste text for a short passage. On the host computer, open More import options to import a public web page.",
         "Open a document to read it. Find it again with Library search, Filters & sort, or the views on the left.",
         "Use the menus beside Collections and Folders to organize documents. In a narrow window, open Organize to find those actions."

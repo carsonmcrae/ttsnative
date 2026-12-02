@@ -16,7 +16,7 @@ import { closeOnly, ConfirmDialog } from '@/components/ui/Dialog';
 import { StatusRegion } from '@/components/ui/Feedback';
 import { Field, Select } from '@/components/ui/Field';
 import { formatBytes } from '@/lib/format';
-import type { AssistantSetupStatus, useModelSetup } from './queries';
+import type { AssistantProviderName, AssistantSetupStatus, useModelSetup } from './queries';
 
 type Model = components['schemas']['LocalModel'];
 type Verification = AssistantSetupStatus['verified'][number];
@@ -52,13 +52,19 @@ function ModelCapabilities({ model }: Readonly<{ model: Model }>) {
   );
 }
 
-function ModelDetails({ model }: Readonly<{ model: string }>) {
+function ModelDetails({
+  model,
+  provider,
+}: Readonly<{ model: string; provider: AssistantProviderName }>) {
   const [show, setShow] = useState(false);
   const detailsId = useId();
   const details = useQuery({
-    queryKey: ['local-assistant', 'setup', 'model', model],
+    queryKey: ['local-assistant', 'setup', 'model', provider, model],
     queryFn: ({ signal }) =>
-      api<Model>('/api/local-assistant/setup/model', { signal, query: { model } }),
+      api<Model>('/api/local-assistant/setup/model', {
+        signal,
+        query: provider === 'ollama' ? { model } : { model, provider },
+      }),
     enabled: show,
     retry: false,
   });
@@ -155,6 +161,7 @@ function ModelVerification({
 }
 
 export function AssistantInstalledModels({
+  provider,
   models,
   verified,
   verify,
@@ -162,6 +169,7 @@ export function AssistantInstalledModels({
   busy,
   onReady,
 }: Readonly<{
+  provider: AssistantProviderName;
   models: Model[];
   verified: Verification[];
   verify: SetupActions['verify'];
@@ -193,7 +201,7 @@ export function AssistantInstalledModels({
           </Select>
         )}
       </Field>
-      <ModelDetails model={model.name} />
+      <ModelDetails model={model.name} provider={provider} />
       <ModelVerification
         model={model.name}
         verification={verification}
@@ -201,15 +209,21 @@ export function AssistantInstalledModels({
         busy={busy}
         onReady={onReady}
       />
-      <Button
-        size="sm"
-        disabled={busy || verify.isPending}
-        loading={remove.isPending}
-        className="justify-self-start"
-        onClick={() => setRemoving(model.name)}
-      >
-        Remove model
-      </Button>
+      {provider === 'ollama' ? (
+        <Button
+          size="sm"
+          disabled={busy || verify.isPending}
+          loading={remove.isPending}
+          className="justify-self-start"
+          onClick={() => setRemoving(model.name)}
+        >
+          Remove model
+        </Button>
+      ) : (
+        <p className="text-xs text-muted">
+          Change or remove this model through your llama.cpp runtime.
+        </p>
+      )}
       {removing ? (
         <ConfirmDialog
           open
