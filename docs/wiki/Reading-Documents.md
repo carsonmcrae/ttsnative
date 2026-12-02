@@ -2,14 +2,14 @@
 
 ## Supported formats
 
-| Format       | Extensions         | How it's read                                                                                                 |
-| ------------ | ------------------ | ------------------------------------------------------------------------------------------------------------- |
-| PDF          | `.pdf`             | Text PDFs. Lines are joined back into paragraphs; running headers, page numbers and footnotes are skipped.    |
-| Word         | `.docx`            | Paragraphs and tables in document order; tables are read row by row. Macros and embedded objects are ignored. |
-| EPUB 2 and 3 | `.epub`            | The book's files in reading order. Scripts and styles are ignored.                                            |
-| Markdown     | `.md`, `.markdown` | Links are read as their text and images as their alt text. Code blocks are skipped with a short spoken note.  |
-| Plain text   | `.txt`             | UTF-8, UTF-16 and Windows-1252 text.                                                                          |
-| Pasted text  | none               | Treated like plain text.                                                                                      |
+| Format       | Extensions         | How it's read                                                                                                                                                                        |
+| ------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| PDF          | `.pdf`             | Text PDFs. Lines are joined back into paragraphs; running headers, page numbers and footnotes are skipped.                                                                           |
+| Word         | `.docx`            | Paragraphs and tables in document order; tables are read row by row. Macros and embedded objects are ignored.                                                                        |
+| EPUB 2 and 3 | `.epub`            | The book's files in reading order. Scripts and styles are ignored.                                                                                                                   |
+| Markdown     | `.md`, `.markdown` | Links are read as their text and images as their alt text. Code blocks are skipped with a short spoken note. New lines are kept as line breaks; a blank line starts a new paragraph. |
+| Plain text   | `.txt`             | UTF-8, UTF-16 and Windows-1252 text.                                                                                                                                                 |
+| Pasted text  | none               | Treated like plain text.                                                                                                                                                             |
 
 A file's contents must match its extension: a text file renamed to `.pdf`, for example, is refused.
 Password-protected PDFs are refused too; remove the password and upload the file again.

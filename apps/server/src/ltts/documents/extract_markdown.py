@@ -4,7 +4,9 @@
 
 Scope: Parses CommonMark with raw HTML disabled; H1/H2 headings start sections, deeper headings
 become heading blocks; links read as their text, images as their alt text; fenced code is skipped
-with a single spoken note so listeners know something was omitted.
+with a single spoken note so listeners know something was omitted. A newline, two trailing spaces or
+a trailing backslash inside a paragraph ends a line (``Block.line_break``), so poems and addresses
+keep their lines; a blank line still starts a new paragraph.
 Does NOT belong: Plain-text heuristics (``extract_text.py``).
 """
 
@@ -22,16 +24,17 @@ from ltts.documents.structures import Block, ExtractedSection, Extraction
 _BLOCK_OPEN = {"paragraph_open", "heading_open", "list_item_open", "blockquote_open"}
 
 
-def _inline_text(token: Token) -> str:
-    parts: list[str] = []
+def _inline_lines(token: Token) -> list[str]:
+    """The readable lines of one inline run: a newline, two trailing spaces or a backslash ends a line."""
+    lines: list[list[str]] = [[]]
     for child in token.children or []:
         if child.type in {"text", "code_inline"}:
-            parts.append(child.content)
+            lines[-1].append(child.content)
         elif child.type == "image":
-            parts.append(child.content or "")
+            lines[-1].append(child.content or "")
         elif child.type in {"softbreak", "hardbreak"}:
-            parts.append(" ")
-    return clean_inline("".join(parts))
+            lines.append([])
+    return [text for text in (clean_inline("".join(parts)) for parts in lines) if text]
 
 
 class SectionBuilder:
@@ -62,9 +65,11 @@ def markdown_to_extraction(source: str, title: str | None) -> Extraction:
         if token.type == "heading_open":
             pending_heading = int(token.tag[1])
         elif token.type == "inline":
-            text = _inline_text(token)
-            if text:
-                builder.add(text, pending_heading)
+            lines = _inline_lines(token)
+            if pending_heading is not None:
+                lines = [" ".join(lines)] if lines else []  # a heading is one line, however it is written
+            for number, line in enumerate(lines):
+                builder.add(line, pending_heading, line_break=number < len(lines) - 1)
             pending_heading = None
         elif token.type in {"fence", "code_block"}:
             builder.add("(A code block is omitted here.)", None)

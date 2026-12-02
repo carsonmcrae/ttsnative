@@ -4,7 +4,7 @@
 
 Scope: DOCX Title and custom heading styles, empty paragraphs and table rows, damaged and empty files;
 EPUB 2 NCX chapter titles, missing or non-HTML spine items, empty chapters and damaged package XML;
-Markdown soft line breaks and empty headings; image alt text in chapter HTML; ZIP containers whose
+Markdown soft line breaks (kept as lines; see test_markdown_line_breaks.py) and empty headings; image alt text in chapter HTML; ZIP containers whose
 contents do not match their extension; SafeZip size limits, missing and damaged members.
 Does NOT belong: Happy paths (test_extractors.py) or hostile archives (test_document_security.py).
 """
@@ -145,10 +145,12 @@ def test_epub_without_a_readable_package_is_reported(tmp_path: Path, container: 
 
 
 # -- Markdown and HTML -------------------------------------------------------------
-def test_markdown_soft_breaks_join_and_empty_headings_are_skipped() -> None:
+def test_markdown_soft_breaks_keep_their_lines_and_empty_headings_are_skipped() -> None:
     result = markdown_to_extraction("Line one\nline two\n\n# ![](x.png)\n\nAfter.", "Given")
     assert result.title == "Given"  # the first section does not open with a heading
-    assert blocks_of(result) == [("Given", [("paragraph", "Line one line two"), ("paragraph", "After.")])]
+    assert blocks_of(result) == [
+        ("Given", [("paragraph", "Line one"), ("paragraph", "line two"), ("paragraph", "After.")])
+    ]
 
 
 def test_meaningful_image_alt_text_is_read() -> None:
