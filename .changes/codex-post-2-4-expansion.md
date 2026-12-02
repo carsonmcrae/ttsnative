@@ -51,4 +51,4 @@ docs: changed
 - Require installed Windows upgrade and recovery evidence, and publish only the Windows artifacts that passed certification.
 - Scan the Rust desktop shell with CodeQL, run advisory OpenSSF Scorecard checks, and restrict release retries to unpublished versions.
 - Organize the public site into standalone pages, add a maintainer blog and a theme toggle, and refresh the walkthrough screenshots.
-- Add a Support TTSNative section with links to report problems and contribute.
+- Add a Support TTSNative section with links to report problems, contribute, and support development through PayPal.
