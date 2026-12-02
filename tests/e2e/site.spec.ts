@@ -159,7 +159,7 @@ test.describe('website @site @cross-browser', () => {
     for (const [name, destination, heading] of [
       ['Get TTSNative', '/install/', 'Install TTSNative'],
       ['Explore the app', '/features/', 'TTSNative features'],
-    ]) {
+    ] as const) {
       const link = page.getByRole('main').getByRole('link', { name, exact: true });
       await expect(link).toHaveAttribute('href', BASE + destination);
       await link.click();

@@ -126,13 +126,15 @@ def test_quote_overrides_keep_narrator_and_legacy_controls(client: TestClient, s
         services.styling.annotate(doc, line["index"], QUOTE_SPEAKERS, '"Edda"')
 
     segment = client.get(f"{root}/sections/0").json()["segments"][0]
-    edited = client.post(
-        f"{root}/edits",
-        json={"sectionIndex": 0, "paragraphIndex": segment["paragraphIndex"], "expectedVersion": 0, "text": "“Go.”"},
-    )
+    edit = {"sectionIndex": 0, "paragraphIndex": segment["paragraphIndex"], "expectedVersion": 0, "text": "“Go.”"}
+    blocked = client.post(f"{root}/edits", json=edit)
+    assert (blocked.status_code, blocked.json()["error"]["code"]) == (409, "edit_anchor_conflict")
+    services.styling.annotate(doc, line["index"], QUOTE_SPEAKERS, None)
+    assert client.put(route, json={"speaker": None}).status_code == 204
+    edited = client.post(f"{root}/edits", json=edit)
     assert edited.status_code == 200, edited.text
     # A retained quote target from before an edit cannot change the speaker of new text.
     services.styling.annotate(doc, line["index"], QUOTE_SPEAKERS, '{"1:4":["No,","Edda"]}')
     edited_line = client.get(review).json()["lines"][0]
-    assert edited_line["quotes"] == [] and edited_line["speaker"] == "Ada"
-    assert {row["name"] for row in client.get(f"{root}/sections/0/characters").json()} == {"Ada"}
+    assert edited_line["quotes"] == [] and edited_line["speaker"] is None
+    assert client.get(f"{root}/sections/0/characters").json() == []
