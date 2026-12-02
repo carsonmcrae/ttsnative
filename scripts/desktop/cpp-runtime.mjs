@@ -33,6 +33,8 @@ const CRT_FILES = ['msvcp140.dll', 'msvcp140_1.dll', 'vcruntime140.dll', 'vcrunt
 const OPENMP = 'vcomp140.dll';
 const FILES = [...CRT_FILES, OPENMP];
 const CRT_DIRECTORY = /^(Microsoft\.VC\d+)\.CRT$/i;
+const RELEASE_VERSION = /^\d+(\.\d+)+$/;
+const RELEASE_FAMILY = /^Microsoft\.VC\d+\.(?:CRT|OpenMP)$/i;
 const MICROSOFT = /(?:^|,\s*)O="?Microsoft Corporation"?(?:\s*,|$)/;
 /** Libraries built with MSVC 14.40 or later need a C++ runtime at least that new. */
 const MINIMUM = '14.40';
@@ -106,7 +108,15 @@ export function licensedRedistributableFiles(directory, roots) {
   const under = (/** @type {string} */ root) =>
     paths.every((file) => {
       const relative = path.relative(root, file);
-      return !path.isAbsolute(relative) && !relative.split(path.sep).includes('..');
+      const parts = relative.split(path.sep);
+      const [version, architecture, family] = parts;
+      return (
+        !path.isAbsolute(relative) &&
+        RELEASE_VERSION.test(version ?? '') &&
+        architecture?.toLowerCase() === 'x64' &&
+        FILES.includes(parts.at(-1)?.toLowerCase() ?? '') &&
+        (parts.length === 3 || (parts.length === 4 && RELEASE_FAMILY.test(family ?? '')))
+      );
     });
   return roots.some(under) ? paths : null;
 }
@@ -125,7 +135,7 @@ function redistSource() {
   }
   const toolsets = roots.flatMap((root) =>
     readdirSync(root)
-      .filter((name) => /^\d+(\.\d+)+$/.test(name))
+      .filter((name) => RELEASE_VERSION.test(name))
       .map((version) => ({ root, version })),
   );
   for (const { root, version } of toolsets.toSorted((a, b) =>

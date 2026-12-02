@@ -84,13 +84,17 @@ test('the build only uses files inside a discovered Visual Studio redistributabl
   const available = path.join(licensed, '14.52.37029', 'x64');
   const files = [...CRT, OPENMP].map((name) => dll(available, name));
   const unrelated = path.join(root, 'System32');
-  for (const name of [...CRT, OPENMP]) dll(unrelated, name);
+  const debug = path.join(licensed, '14.52.37029', 'debug_nonredist', 'x64');
+  for (const directory of [unrelated, debug]) {
+    for (const name of [...CRT, OPENMP]) dll(directory, name);
+  }
   const roots = [realpathSync(licensed)];
   assert.deepEqual(
     licensedRedistributableFiles(available, roots),
     files.map((file) => realpathSync(file)),
   );
   assert.equal(licensedRedistributableFiles(unrelated, roots), null);
+  assert.equal(licensedRedistributableFiles(debug, roots), null);
   assert.equal(licensedRedistributableFiles(path.join(root, 'absent'), roots), null);
 });
 
