@@ -5,6 +5,11 @@ setup or behaviour people rely on, **minor** for anything new, **patch** for fix
 maintenance. The design behind this guide is in
 [desktop-and-releases.md](../architecture/desktop-and-releases.md) (ADR-19 to ADR-21).
 
+For each release, list any fixed TTSNative runtime vulnerability that already has a public CVE or
+equivalent advisory ID. Include the identifier, a link to the public advisory, and the affected
+versions in the change file so the generated release notes carry them. Coordinate disclosure through
+the [security policy](../../SECURITY.md) for reports that are still private.
+
 ## The flow
 
 1. Development happens on a branch.
