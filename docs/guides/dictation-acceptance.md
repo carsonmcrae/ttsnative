@@ -2,14 +2,14 @@
 
 ## Product surfaces and setup
 
-| Surface                   | Recognition and setup                                                                         | Evidence required to advertise support                                                                 |
-| ------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Windows installed app     | Optional verified Whisper.cpp CPU runtime and English model on x64                            | Signed candidate, physical microphone, disconnected-network pass and documented recording              |
-| Windows localhost browser | Host Whisper with the optional component, or browser on-device recognition where offered      | Physical microphone evidence for each advertised path and browser                                      |
-| macOS localhost browser   | Guided CPU build on Intel or Apple Silicon with existing host build tools, plus English model | Native CLI execution, microphone, editor and offline tests on each advertised architecture             |
-| Linux localhost browser   | Guided CPU build on x86-64 or ARM64 with existing host build tools, plus English model        | Native CLI execution, microphone, editor and offline tests on each advertised architecture             |
-| Android paired browser    | On-device browser recognition only where the secure browser exposes it                        | Physical Android test of the on-device path, including network isolation and a clear unavailable state |
-| iOS paired browser        | On-device browser recognition only where the secure browser exposes it                        | Physical iOS test of the on-device path, including network isolation and a clear unavailable state     |
+| Surface                   | Recognition and setup                                                                    | Evidence required to advertise support                                                                 |
+| ------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Windows installed app     | Optional verified Whisper.cpp CPU runtime and English model on x64                       | Signed candidate, physical microphone, disconnected-network pass and documented recording              |
+| Windows localhost browser | Host Whisper with the optional component, or browser on-device recognition where offered | Physical microphone evidence for each advertised path and browser                                      |
+| macOS localhost browser   | Guided CPU build on Apple Silicon with existing host build tools, plus English model     | Native CLI execution, microphone, editor and offline tests                                             |
+| Linux localhost browser   | Guided CPU build on x86-64 or ARM64 with existing host build tools, plus English model   | Native CLI execution, microphone, editor and offline tests on each advertised architecture             |
+| Android paired browser    | On-device browser recognition only where the secure browser exposes it                   | Physical Android test of the on-device path, including network isolation and a clear unavailable state |
+| iOS paired browser        | On-device browser recognition only where the secure browser exposes it                   | Physical iOS test of the on-device path, including network isolation and a clear unavailable state     |
 
 The Windows desktop app ships the Microsoft runtime libraries needed for its optional Whisper
 component. The app copies them alongside the verified Whisper executable for each transcription.
@@ -22,6 +22,8 @@ dictation** where offered, then choose **Build and download offline dictation**.
 CMake and C/C++ build tools, including make, visible to TTSNative. On macOS, select an existing
 Apple developer toolchain. On Linux, use the development tools supplied by your distribution.
 Setup checks the tools before downloading and leaves toolchain installation to the host owner.
+The current locked ONNX Runtime package provides a macOS wheel for Apple Silicon. The full app
+requires Apple Silicon on macOS until its pinned dependencies support Intel Macs.
 
 After consent, TTSNative downloads and verifies the decoded upstream release archive, builds a CPU
 CLI in a temporary app folder and smoke-tests it. It stages that CLI, the upstream MIT license and
