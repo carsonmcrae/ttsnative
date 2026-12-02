@@ -7,6 +7,7 @@
  *   tags; genre, type and progress; every sort), the remembered sort, and tag parsing.
  * Does NOT belong: Rendering (libraryList.test.tsx, libraryRail.test.tsx, organize.test.tsx).
  */
+import * as fc from 'fast-check';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentSummary } from '@/api/types';
 import { documentDetail } from '@/test/render';
@@ -114,6 +115,39 @@ describe('Library views', () => {
       sameView({ kind: 'folder', id: ID_A }, parseView(new URLSearchParams(`folder=${ID_A}`))),
     ).toBe(true);
     expect(sameView(ALL, { kind: 'recent' })).toBe(false);
+  });
+
+  const shelfKind = fc.constantFrom<'folder' | 'collection'>('folder', 'collection');
+  const shelfId = fc.stringMatching(/^[a-f0-9]{32}$/);
+
+  it('round-trips valid shelf addresses independently of unrelated query values', () => {
+    fc.assert(
+      fc.property(shelfKind, shelfId, fc.string({ maxLength: 80 }), (kind, id, value) => {
+        const view = { kind, id };
+        const params = new URLSearchParams(viewSearch(view));
+        params.set('unrelated', value);
+        expect(parseView(new URLSearchParams(params.toString()))).toEqual(view);
+      }),
+      { numRuns: 256 },
+    );
+  });
+
+  it('falls back to the selected built-in view when a shelf ID has an invalid character', () => {
+    fc.assert(
+      fc.property(
+        shelfKind,
+        shelfId,
+        fc.integer({ min: 0, max: 31 }),
+        fc.constantFrom('/', '+', '%', ' ', '\n', 'é', 'A'),
+        fc.constantFrom('continue', 'favorites', 'recent'),
+        (kind, id, index, character, view) => {
+          const invalidId = id.slice(0, index) + character + id.slice(index + 1);
+          const params = new URLSearchParams({ [kind]: invalidId, view });
+          expect(parseView(new URLSearchParams(params.toString()))).toEqual({ kind: view });
+        },
+      ),
+      { numRuns: 256 },
+    );
   });
 
   it('selects and orders the documents of each view', () => {
