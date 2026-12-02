@@ -2,24 +2,34 @@
 
 ## Product surfaces and setup
 
-| Surface                   | Recognition and setup                                                                    | Evidence required to advertise support                                                                 |
-| ------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Windows installed app     | Optional verified Whisper.cpp CPU runtime and English model on x64                       | Signed candidate, physical microphone, disconnected-network pass and documented recording              |
-| Windows localhost browser | Host Whisper with the optional component, or browser on-device recognition where offered | Physical microphone evidence for each advertised path and browser                                      |
-| macOS localhost browser   | Configured digest-pinned Whisper.cpp CLI and the optional English model                  | Native CLI execution, microphone, editor and offline tests on each advertised architecture             |
-| Linux localhost browser   | Configured digest-pinned Whisper.cpp CLI and the optional English model                  | Native CLI execution, microphone, editor and offline tests on each advertised architecture             |
-| Android paired browser    | On-device browser recognition only where the secure browser exposes it                   | Physical Android test of the on-device path, including network isolation and a clear unavailable state |
-| iOS paired browser        | On-device browser recognition only where the secure browser exposes it                   | Physical iOS test of the on-device path, including network isolation and a clear unavailable state     |
+| Surface                   | Recognition and setup                                                                         | Evidence required to advertise support                                                                 |
+| ------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Windows installed app     | Optional verified Whisper.cpp CPU runtime and English model on x64                            | Signed candidate, physical microphone, disconnected-network pass and documented recording              |
+| Windows localhost browser | Host Whisper with the optional component, or browser on-device recognition where offered      | Physical microphone evidence for each advertised path and browser                                      |
+| macOS localhost browser   | Guided CPU build on Intel or Apple Silicon with existing host build tools, plus English model | Native CLI execution, microphone, editor and offline tests on each advertised architecture             |
+| Linux localhost browser   | Guided CPU build on x86-64 or ARM64 with existing host build tools, plus English model        | Native CLI execution, microphone, editor and offline tests on each advertised architecture             |
+| Android paired browser    | On-device browser recognition only where the secure browser exposes it                        | Physical Android test of the on-device path, including network isolation and a clear unavailable state |
+| iOS paired browser        | On-device browser recognition only where the secure browser exposes it                        | Physical iOS test of the on-device path, including network isolation and a clear unavailable state     |
 
-macOS and Linux are host-browser targets for this work. A native desktop installer for either
-platform and automatic runtime setup require separate packaging and verification. The pinned
-Whisper.cpp release supplies a Windows CLI archive and an Apple framework archive. A managed
-macOS/Linux setup needs executable packages for each claimed OS and CPU combination, built from
-verified upstream source on matching runners and smoke-tested with the existing English model.
-Publish the license, build provenance and package digests, then register the packages in the
-optional-component installer. The installer should show architecture, size and license, request
-consent, stage and verify before activation, and retain a working runtime on update failure.
-[Whisper.cpp release assets](https://github.com/ggml-org/whisper.cpp/releases/expanded_assets/v1.8.3)
+macOS and Linux are host-browser targets for this work. Use **Dictate**, select **Use offline host
+dictation** where offered, then choose **Build and download offline dictation**. The host needs
+CMake and C/C++ build tools, including make, visible to TTSNative. On macOS, select an existing
+Apple developer toolchain. On Linux, use the development tools supplied by your distribution.
+Setup checks the tools before downloading and leaves toolchain installation to the host owner.
+
+After consent, TTSNative downloads and verifies the decoded upstream release archive, builds a CPU
+CLI in a temporary app folder and smoke-tests it. It stages that CLI, the upstream MIT license and
+the verified English model, then activates the files together. Expect up to 160 MB of downloads and
+allow a few minutes for the build. Once it succeeds, dictation works without the build tools and
+without downloading anything during transcription. Existing administrators can continue to use an
+absolute `TTSNATIVE_WHISPER_CLI` and its `TTSNATIVE_WHISPER_CLI_SHA256` instead. An invalid explicit
+runtime fails verification and requires fixing the trusted configuration.
+[Whisper.cpp release](https://github.com/ggml-org/whisper.cpp/releases/tag/v1.8.3)
+
+The Ubuntu and macOS CI jobs run the actual managed build and recognition of the upstream public
+reference recording. This test verifies the host runtime and API. Native desktop packaging and
+physical microphone acceptance require their own evidence, including on architectures absent from
+the hosted runner matrix.
 
 ## Paired microphone transport
 
@@ -44,8 +54,9 @@ installation and general host APIs stay restricted to the host. Test absent, exp
 pairings, missing consent, invalid audio, oversize requests, interrupted uploads, and a rejected
 HTTP connection. Test real Android and iOS browsers with WAN disconnected while LAN stays online.
 
-Paired audio upload is unavailable in the current implementation. Neither a paired connection nor
-an HTTPS certificate grants access to the host dictation endpoint.
+Paired devices use browser-provided on-device dictation where it is available. The host setup action
+appears on the computer running TTSNative. Neither a paired connection nor an HTTPS certificate
+grants access to the host dictation endpoint.
 
 ## Device test
 

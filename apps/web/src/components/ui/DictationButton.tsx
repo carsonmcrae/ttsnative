@@ -7,6 +7,7 @@
  */
 import { Mic, Square } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { onThisComputer } from '@/features/lan/LanIndicator';
 import { reportError, type ErrorReport } from '@/lib/errorReports';
 import { isDesktop } from '@/lib/desktop';
 import { Button } from './Button';
@@ -191,9 +192,11 @@ function BrowserDictation({
               Allow microphone access in your browser and system privacy settings, then click
               Dictate to retry.
             </p>
-            <Button size="sm" onClick={useInstalled}>
-              Use offline host dictation
-            </Button>
+            {onThisComputer() ? (
+              <Button size="sm" onClick={useInstalled}>
+                Use offline host dictation
+              </Button>
+            ) : null}
             {failure.report.code === 'local_language_unavailable' && language !== 'en-US' ? (
               <Button
                 size="sm"

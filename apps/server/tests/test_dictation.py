@@ -19,7 +19,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from ltts import dictation
+from ltts import dictation, dictation_build
 from ltts.container import Services
 
 
@@ -46,13 +46,23 @@ def test_configured_runtime_uses_verified_model_and_local_cli(
     expected_files: dict[str, bytes],
 ) -> None:
     monkeypatch.setattr(dictation.platform, "system", lambda: system)
-    assert client.get("/api/dictation").json() == {"supported": False, "installed": False}
+    monkeypatch.setattr(dictation_build, "toolchain", dict)
+    assert client.get("/api/dictation").json() == {
+        "supported": True,
+        "installed": False,
+        "setup": "source-build",
+        "buildToolsReady": False,
+    }
+    monkeypatch.setenv("TTSNATIVE_WHISPER_CLI_SHA256", "0" * 64)
+    assert client.get("/api/dictation").json()["setup"] == "configured-runtime"
+    assert not dictation._supported()
     cli = tmp_path / "whisper-cli"
     cli.write_bytes(b"verified CLI")
     cli.chmod(0o755)
     monkeypatch.setenv("TTSNATIVE_WHISPER_CLI", str(cli))
     monkeypatch.setenv("TTSNATIVE_WHISPER_CLI_SHA256", "0" * 64)
     assert dictation._configured_runtime() is None
+    assert not dictation._supported()
     monkeypatch.setenv("TTSNATIVE_WHISPER_CLI_SHA256", hashlib.sha256(cli.read_bytes()).hexdigest())
     monkeypatch.setattr(dictation.os, "access", lambda *_: False)
     assert dictation._configured_runtime() is None
@@ -77,7 +87,12 @@ def test_configured_runtime_uses_verified_model_and_local_cli(
 
     monkeypatch.setattr(dictation, "_download", download)
     monkeypatch.setattr(dictation.subprocess, "run", run)
-    assert client.post("/api/dictation/install").json() == {"supported": True, "installed": True}
+    assert client.post("/api/dictation/install").json() == {
+        "supported": True,
+        "installed": True,
+        "setup": "configured-runtime",
+        "buildToolsReady": None,
+    }
     assert client.post("/api/dictation/transcribe", content=wav()).json() == {"text": "Local text."}
     cli.write_bytes(b"changed")
     assert client.post("/api/dictation/transcribe", content=wav()).status_code == 503
@@ -108,12 +123,14 @@ def test_install_guards_host_cpu_and_retries_failed_setup(
     expected_files: dict[str, bytes],
 ) -> None:
     monkeypatch.setattr(dictation.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(dictation.platform, "machine", lambda: "ppc64le")
     assert not dictation._supported()
     assert client.post("/api/dictation/install").status_code == 503
     assert client.post("/api/dictation/transcribe", content=wav()).status_code == 503
     monkeypatch.setattr(dictation.platform, "system", lambda: "Windows")
     monkeypatch.setattr(dictation.platform, "machine", lambda: "ARM64")
     assert not dictation._supported()
+    assert dictation._configured_runtime() is None
     monkeypatch.setattr(dictation.platform, "machine", lambda: "AMD64")
     assert dictation._supported()
     with dictation._WORK:
@@ -142,7 +159,12 @@ def test_install_guards_host_cpu_and_retries_failed_setup(
     assert (root / "whisper.dll").read_bytes() == b"damaged"
     outcome = "verified"
     installed = client.post("/api/dictation/install")
-    assert installed.json() == {"supported": True, "installed": True}
+    assert installed.json() == {
+        "supported": True,
+        "installed": True,
+        "setup": "windows-package",
+        "buildToolsReady": None,
+    }
     assert not (root / "unneeded.exe").exists()
     assert all((root / name).read_bytes() == data for name, data in expected_files.items())
     assert client.post("/api/dictation/install").json() == installed.json()
@@ -156,6 +178,71 @@ def wav(channels: int = 1) -> bytes:
     return data.getvalue()
 
 
+@pytest.mark.parametrize("system,arch", [("Darwin", "arm64"), ("Linux", "x86_64")])
+def test_source_install_requires_tools_and_repairs_atomically(
+    system: str,
+    arch: str,
+    client: TestClient,
+    services: Services,
+    monkeypatch: pytest.MonkeyPatch,
+    expected_files: dict[str, bytes],
+) -> None:
+    monkeypatch.setattr(dictation.platform, "system", lambda: system)
+    monkeypatch.setattr(dictation.platform, "machine", lambda: arch)
+    monkeypatch.delenv("TTSNATIVE_WHISPER_CLI", raising=False)
+    monkeypatch.delenv("TTSNATIVE_WHISPER_CLI_SHA256", raising=False)
+    tools = {}
+    monkeypatch.setattr(dictation_build, "toolchain", lambda: tools)
+    assets = []
+
+    def download(_: httpx.Client, source: tuple[str, str, int], path: Path) -> None:
+        assets.append(source)
+        path.write_bytes(b"source" if source == dictation_build.SOURCE else expected_files[dictation._MODEL_NAME])
+
+    def build(archive: Path, stage: Path, tools: dict[str, str]) -> None:
+        assert archive.read_bytes() == b"source" and tools == {"cmake": "fixture"}
+        (stage / dictation_build.CLI).write_bytes(b"built CLI")
+        (stage / dictation_build.CLI).chmod(0o755)
+        (stage / dictation_build.LICENSE).write_text("MIT", encoding="utf-8")
+        (stage / dictation_build.MANIFEST).write_bytes(dictation_build._fingerprint(stage).encode("ascii"))
+
+    monkeypatch.setattr(dictation, "_download", download)
+    monkeypatch.setattr(dictation_build, "build_cli", build)
+    root = dictation._root(services)
+    assert client.get("/api/dictation").json()["buildToolsReady"] is False
+    assert client.post("/api/dictation/install").json()["error"]["code"] == "dictation_build_tools_required"
+    assert not assets and not root.exists()
+
+    tools["cmake"] = "fixture"
+    assert client.get("/api/dictation").json()["buildToolsReady"] is True
+    assert client.post("/api/dictation/install").json() == {
+        "supported": True,
+        "installed": True,
+        "setup": "source-build",
+        "buildToolsReady": None,
+    }
+    assert client.get("/api/dictation").json()["installed"] is True
+    assert assets == [dictation_build.SOURCE, dictation._MODEL]
+
+    def transcribe(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[bytes]:
+        assert command[0] == str(root / dictation_build.CLI) and kwargs["creationflags"] == 0
+        return subprocess.CompletedProcess(command, 0, stdout=b"POSIX text.")
+
+    monkeypatch.setattr(dictation.subprocess, "run", transcribe)
+    assert client.post("/api/dictation/transcribe", content=wav()).json() == {"text": "POSIX text."}
+
+    model = root / dictation._MODEL_NAME
+    model.write_bytes(b"corrupted model")
+
+    def fail_build(*_: object) -> None:
+        raise subprocess.CalledProcessError(1, "cmake")
+
+    monkeypatch.setattr(dictation_build, "build_cli", fail_build)
+    assert client.post("/api/dictation/install").json()["error"]["code"] == "dictation_build_failed"
+    assert (root / dictation_build.CLI).read_bytes() == b"built CLI"
+    assert model.read_bytes() == b"corrupted model"
+
+
 def test_missing_component_and_invalid_recording(
     client: TestClient,
     services: Services,
@@ -163,7 +250,12 @@ def test_missing_component_and_invalid_recording(
     expected_files: dict[str, bytes],
 ) -> None:
     monkeypatch.setattr(dictation, "_supported", lambda: True)
-    assert client.get("/api/dictation").json() == {"supported": True, "installed": False}
+    assert client.get("/api/dictation").json() == {
+        "supported": True,
+        "installed": False,
+        "setup": "windows-package",
+        "buildToolsReady": None,
+    }
     assert client.post("/api/dictation/transcribe", content=wav()).status_code == 503
     root = dictation._root(services)
     root.mkdir(parents=True)

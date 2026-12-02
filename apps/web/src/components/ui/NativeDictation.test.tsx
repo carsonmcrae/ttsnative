@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Verify Windows dictation setup and cancellation at the UI boundary.
+ * Purpose: Verify local dictation setup and cancellation at the UI boundary.
  * Scope: Simulated device and local server, with real WAV encoding.
  * Does NOT belong: Installed WebView2 or physical microphone certification.
  */
@@ -149,6 +149,38 @@ it('requires an explicit download and sends only the captured WAV to localhost',
   const capture = calls.find(({ path }) => path.endsWith('/transcribe'));
   expect(capture?.body).toBeInstanceOf(Blob);
   expect((capture?.body as Blob).type).toBe('audio/wav');
+});
+
+it('guides local source setup and checks prerequisites before starting a build', async () => {
+  let buildToolsReady = false;
+  const { calls } = mockApi({
+    'GET /api/dictation': () => ({
+      supported: true,
+      installed: false,
+      setup: 'source-build',
+      buildToolsReady,
+    }),
+    'POST /api/dictation/install': ready,
+  });
+  const { user, dictate } = openNative();
+  await dictate();
+  expect(await screen.findByText(/verified source/)).toBeVisible();
+  expect(screen.getByText(/Install CMake and your system/)).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Build and download offline dictation' }),
+  ).toBeDisabled();
+  expect(calls.map(({ method }) => method)).toEqual(['GET']);
+
+  await user.click(screen.getByRole('button', { name: 'Cancel', exact: true }));
+  buildToolsReady = true;
+  await dictate();
+  const install = await screen.findByRole('button', {
+    name: 'Build and download offline dictation',
+  });
+  expect(install).toBeEnabled();
+  await user.click(install);
+  expect(await screen.findByRole('button', { name: 'Dictate' })).toBeEnabled();
+  expect(calls.map(({ method }) => method)).toEqual(['GET', 'GET', 'POST']);
 });
 
 it('cancels and returns to an editable draft without sending audio', async () => {

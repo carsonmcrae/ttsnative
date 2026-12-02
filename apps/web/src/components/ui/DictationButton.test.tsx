@@ -42,6 +42,18 @@ it('explains recovery and gives a matching report ID when the browser lacks reco
   log.mockRestore();
 });
 
+it('keeps browser dictation available without offering host setup on the paired device', async () => {
+  vi.stubGlobal('location', { hostname: '192.168.0.20' });
+  const { user } = await openDictation('unavailable');
+  expect(await screen.findByRole('alert')).toHaveTextContent('On-device dictation is unavailable');
+  expect(screen.queryByRole('button', { name: 'Use offline host dictation' })).toBeNull();
+
+  TestRecognition.available.mockResolvedValue('available');
+  await user.click(screen.getByRole('button', { name: 'Dictate' }));
+  await screen.findByRole('button', { name: 'Stop dictation' });
+  expect(TestRecognition.latest.processLocally).toBe(true);
+});
+
 it('recovers from an unavailable locale by letting the writer choose English', async () => {
   const locale = vi.spyOn(navigator, 'language', 'get').mockReturnValue('fr-CA');
   try {

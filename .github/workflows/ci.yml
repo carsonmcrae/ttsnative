@@ -107,6 +107,10 @@ jobs:
       - name: Python dependency declarations (deptry)
         run: node scripts/uv-run.mjs --cwd apps/server run --frozen deptry src
       - run: node scripts/uv-run.mjs --cwd apps/server run --frozen pytest --cov --cov-report=term-missing
+      - name: Build pinned Whisper runtime and transcribe a reference recording
+        if: runner.os != 'Windows'
+        timeout-minutes: 15
+        run: node scripts/uv-run.mjs --cwd apps/server run --frozen pytest -m inference -n 0 tests/test_dictation_runtime_live.py
 
   contract:
     name: API contract and licences

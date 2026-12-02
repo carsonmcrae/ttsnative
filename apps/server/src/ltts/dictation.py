@@ -14,18 +14,22 @@ import os
 import platform
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import wave
 import zipfile
 from pathlib import Path
 from threading import Lock
+from typing import Literal
 
 import httpx
 from fastapi import APIRouter, Depends, Request
 from starlette.concurrency import run_in_threadpool
 
+from ltts import dictation_build
 from ltts.common import NO_CONSOLE_WINDOW, ApiModel
 from ltts.container import ServicesDep
+from ltts.dictation_build import digest as _digest
 from ltts.errors import AppError, BusyError, EngineUnavailableError, PayloadTooLargeError
 from ltts.storage_router import require_host
 
@@ -52,11 +56,14 @@ _MAX_SECONDS = 60
 _MAX_BYTES = _MAX_SECONDS * _SAMPLE_RATE * 2 + 64
 _WORK = Lock()
 router = APIRouter(prefix="/api/dictation", tags=["offline dictation"], dependencies=[Depends(require_host)])
+Setup = Literal["windows-package", "source-build", "configured-runtime", "unsupported"]
 
 
 class DictationStatus(ApiModel):
     supported: bool
     installed: bool
+    setup: Setup
+    build_tools_ready: bool | None = None
 
 
 class Transcript(ApiModel):
@@ -68,11 +75,23 @@ def _root(services: ServicesDep) -> Path:
 
 
 def _supported() -> bool:
-    return _managed_runtime() or _configured_runtime() is not None
+    setup = _setup()
+    return setup != "unsupported" and (setup != "configured-runtime" or _configured_runtime() is not None)
 
 
 def _managed_runtime() -> bool:
     return platform.system() == "Windows" and platform.machine().upper() in {"AMD64", "X86_64"}
+
+
+def _setup() -> Setup:
+    if _managed_runtime():
+        return "windows-package"
+    if platform.system() in {"Darwin", "Linux"}:
+        if "TTSNATIVE_WHISPER_CLI" in os.environ or "TTSNATIVE_WHISPER_CLI_SHA256" in os.environ:
+            return "configured-runtime"
+        if platform.machine().upper() in {"AMD64", "X86_64", "ARM64", "AARCH64"}:
+            return "source-build"
+    return "unsupported"
 
 
 def _configured_runtime() -> Path | None:
@@ -93,11 +112,15 @@ def _configured_runtime() -> Path | None:
 
 
 def _installed(root: Path) -> bool:
+    setup = _setup()
     expected = {_MODEL_NAME: _MODEL[1]}
-    if _managed_runtime():
+    if setup == "windows-package":
         expected.update(_FILES)
+    names = set(expected)
+    if setup == "source-build":
+        names.update(dictation_build.FILES)
     try:
-        if root.is_symlink() or root.is_junction() or {entry.name for entry in root.iterdir()} != expected.keys():
+        if root.is_symlink() or root.is_junction() or {entry.name for entry in root.iterdir()} != names:
             return False
         for name, digest in expected.items():
             path = root / name
@@ -107,18 +130,16 @@ def _installed(root: Path) -> bool:
                 return False
     except OSError:
         return False
-    return True
-
-
-def _digest(path: Path) -> str:
-    with path.open("rb") as source:
-        return hashlib.file_digest(source, "sha256").hexdigest()
+    return setup != "source-build" or dictation_build.verified_cli(root) is not None
 
 
 @router.get("")
 def dictation_status(services: ServicesDep) -> DictationStatus:
     supported = _supported()
-    return DictationStatus(supported=supported, installed=supported and _installed(_root(services)))
+    setup = _setup()
+    installed = supported and _installed(_root(services))
+    tools_ready = bool(dictation_build.toolchain()) if setup == "source-build" and not installed else None
+    return DictationStatus(supported=supported, installed=installed, setup=setup, build_tools_ready=tools_ready)
 
 
 def _download(client: httpx.Client, source: tuple[str, str, int], path: Path) -> None:
@@ -137,6 +158,23 @@ def _download(client: httpx.Client, source: tuple[str, str, int], path: Path) ->
         raise ValueError("Download did not match upstream digest")
 
 
+def _prepare_install(stage: Path, setup: Setup, tools: dict[str, str]) -> None:
+    archive = stage.parent / "whisper.zip"
+    with httpx.Client(follow_redirects=True, timeout=45) as client:
+        if setup == "windows-package":
+            _download(client, _RUNTIME, archive)
+        if setup == "source-build":
+            source_archive = stage.parent / "whisper-source.tar.gz"
+            _download(client, dictation_build.SOURCE, source_archive)
+            dictation_build.build_cli(source_archive, stage, tools)
+        _download(client, _MODEL, stage / _MODEL_NAME)
+    if setup == "windows-package":
+        with zipfile.ZipFile(archive) as packaged:
+            for name in _FILES:
+                with packaged.open(f"Release/{name}") as source, (stage / name).open("wb") as target:
+                    shutil.copyfileobj(source, target)
+
+
 @router.post("/install")
 def install_dictation(services: ServicesDep) -> DictationStatus:
     if not _supported():
@@ -145,36 +183,39 @@ def install_dictation(services: ServicesDep) -> DictationStatus:
             code="dictation_runtime_unavailable",
         )
     root = _root(services)
+    setup = _setup()
     if not _WORK.acquire(blocking=False):
         raise BusyError("Dictation is already setting up or transcribing on this computer.")
     try:
         if _installed(root):
-            return DictationStatus(supported=True, installed=True)
+            return DictationStatus(supported=True, installed=True, setup=setup)
+        tools = dictation_build.toolchain() if setup == "source-build" else {}
+        if setup == "source-build" and not tools:
+            raise EngineUnavailableError(
+                "Install CMake, make and a C/C++ toolchain on the host, then retry.",
+                code="dictation_build_tools_required",
+            )
         root.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=root.parent) as scratch:
             stage = Path(scratch) / "verified"
             stage.mkdir()
-            archive = Path(scratch) / "whisper.zip"
-            with httpx.Client(follow_redirects=True, timeout=45) as client:
-                if _managed_runtime():
-                    _download(client, _RUNTIME, archive)
-                _download(client, _MODEL, stage / _MODEL_NAME)
-            if _managed_runtime():
-                with zipfile.ZipFile(archive) as packaged:
-                    for name in _FILES:
-                        with packaged.open(f"Release/{name}") as source, (stage / name).open("wb") as target:
-                            shutil.copyfileobj(source, target)
+            _prepare_install(stage, setup, tools)
             if not _installed(stage):
                 raise ValueError("Installed assets did not verify")
             _activate(stage, root)
-    except (httpx.HTTPError, OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
+    except subprocess.SubprocessError as error:
+        raise EngineUnavailableError(
+            "Whisper.cpp could not build on this host. Check the installed build tools, then retry.",
+            code="dictation_build_failed",
+        ) from error
+    except (httpx.HTTPError, OSError, ValueError, KeyError, tarfile.TarError, zipfile.BadZipFile) as error:
         raise EngineUnavailableError(
             "Couldn’t install offline dictation. Check your internet connection and free disk space, then retry.",
             code="dictation_install_failed",
         ) from error
     finally:
         _WORK.release()
-    return DictationStatus(supported=True, installed=True)
+    return DictationStatus(supported=True, installed=True, setup=setup)
 
 
 def _activate(stage: Path, root: Path) -> None:
@@ -209,7 +250,14 @@ def _transcribe(root: Path, data: bytes) -> Transcript:
     if not _WORK.acquire(blocking=False):
         raise BusyError("Wait for the current dictation request to finish, then retry.")
     try:
-        executable = root / "whisper-cli.exe" if _managed_runtime() else _configured_runtime()
+        setup = _setup()
+        executable: Path | None
+        if setup == "windows-package":
+            executable = root / "whisper-cli.exe"
+        elif setup == "source-build":
+            executable = root / dictation_build.CLI
+        else:
+            executable = _configured_runtime()
         if executable is None:
             raise EngineUnavailableError(
                 "The configured offline dictation runtime is unavailable or failed verification.",

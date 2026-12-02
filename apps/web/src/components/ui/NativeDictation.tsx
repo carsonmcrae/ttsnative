@@ -8,6 +8,7 @@
 import { Mic, Square } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { api } from '@/api/client';
+import type { components } from '@/api/schema.gen';
 import { listInputs, PcmRecorder, type AudioInput } from '@/lib/audio/pcmRecorder';
 import { DICTATION_INPUT_KEY, readDeviceSetting, saveDeviceSetting } from '@/lib/deviceSettings';
 import { explainMicrophoneError, MicrophoneError } from '@/lib/audio/recorder';
@@ -17,7 +18,7 @@ import { Button } from './Button';
 import { Field, Select } from './Field';
 import { RecoverableError } from './RecoverableError';
 
-type Status = { supported: boolean; installed: boolean };
+type Status = components['schemas']['DictationStatus'];
 type Phase =
   'idle' | 'starting' | 'setup' | 'installing' | 'recording' | 'testing' | 'transcribing';
 type MicrophonePermission = 'Not checked' | 'Allowed' | 'Blocked' | 'Could not check';
@@ -34,12 +35,22 @@ const PATH = '/api/dictation';
 const statusText: Partial<Record<Phase, string>> = {
   recording: 'Listening on this device…',
   testing: 'Speak to check the input level.',
-  installing: 'Downloading offline dictation…',
+  installing: 'Setting up offline dictation…',
   transcribing: 'Transcribing on this device…',
 };
 
 function failureMessage(failure: unknown) {
   return failure instanceof Error ? failure.message : 'Try dictation again.';
+}
+
+function microphoneTroubleshooting(problem: MicrophoneError, selectedInput: string) {
+  if (problem.code === 'denied') {
+    return 'Microphone access was blocked. Allow microphone access in your system or browser site settings, then retry.';
+  }
+  if (problem.code === 'no-device' && selectedInput) {
+    return 'The selected microphone is unavailable. Reconnect it or choose another input in Microphone settings.';
+  }
+  return `${problem.message} ${problem.hint ?? ''}`.trim();
 }
 
 function release(capture: Capture) {
@@ -65,20 +76,34 @@ function useDictationShortcut(controls: string) {
 }
 
 function DictationSetup({
+  status,
   onInstall,
   onCancel,
 }: Readonly<{
+  status: Status | undefined;
   onInstall: () => void;
   onCancel: () => void;
 }>) {
+  const buildsSource = status?.setup === 'source-build';
+  const missingTools = status?.buildToolsReady === false;
   return (
     <div className="space-y-2 text-sm">
       <p>
-        Download offline English dictation (up to 146 MiB). Transcription runs on the CPU, and the
-        model uses about 388 MB of memory. Whisper.cpp and the model use the MIT license.
+        {buildsSource
+          ? 'Build Whisper.cpp from verified source and download the English model (up to 160 MB). The local build may take a few minutes.'
+          : 'Download offline English dictation (up to 146 MiB).'}{' '}
+        Transcription runs on the CPU, and the model uses about 388 MB of memory. Whisper.cpp and
+        the model use the MIT license.
       </p>
-      <Button size="sm" onClick={onInstall}>
-        Download offline dictation
+      {missingTools ? (
+        <p role="status">
+          Install CMake and your system’s C/C++ build tools, including make. On a Mac, you can use
+          Apple’s Command Line Tools for Xcode. On Linux, use your distribution’s development tools.
+          Close setup and select Dictate again to check them.
+        </p>
+      ) : null}
+      <Button size="sm" onClick={onInstall} disabled={missingTools}>
+        {buildsSource ? 'Build and download offline dictation' : 'Download offline dictation'}
       </Button>
       <Button size="sm" onClick={onCancel}>
         Cancel
@@ -160,6 +185,7 @@ interface DictationControlsProps {
   fieldId: string;
   button: RefObject<HTMLButtonElement | null>;
   phase: Phase;
+  setupStatus: Status | undefined;
   level: number;
   error: DictationError | undefined;
   settingsOpen: boolean;
@@ -174,6 +200,7 @@ function DictationControls({
   fieldId,
   button,
   phase,
+  setupStatus,
   level,
   error,
   settingsOpen,
@@ -196,7 +223,7 @@ function DictationControls({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {phase === 'setup' ? (
-        <DictationSetup onInstall={onInstall} onCancel={onCancel} />
+        <DictationSetup status={setupStatus} onInstall={onInstall} onCancel={onCancel} />
       ) : (
         <Button
           ref={button}
@@ -241,6 +268,7 @@ export function NativeDictation({ controls, onText }: DictationProps) {
   const receive = useRef(onText);
   const dictateButton = useDictationShortcut(controls);
   const [phase, setPhase] = useState<Phase>('idle');
+  const [setupStatus, setSetupStatus] = useState<Status>();
   const [error, setError] = useState<DictationError>();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [input, setInput] = useState(() => {
@@ -338,6 +366,7 @@ export function NativeDictation({ controls, onText }: DictationProps) {
           );
         if (!status.installed) {
           cancel();
+          setSetupStatus(status);
           setPhase('setup');
           return;
         }
@@ -377,15 +406,7 @@ export function NativeDictation({ controls, onText }: DictationProps) {
       if (failure instanceof MicrophoneError || failure instanceof DOMException) {
         const problem = explainMicrophoneError(failure);
         setPermission(problem.code === 'denied' ? 'Blocked' : 'Could not check');
-        fail(
-          failure,
-          `microphone_${problem.code}`,
-          problem.code === 'denied'
-            ? 'Microphone access was blocked. Allow microphone access in your system or browser site settings, then retry.'
-            : problem.code === 'no-device' && input
-              ? 'The selected microphone is unavailable. Reconnect it or choose another input in Microphone settings.'
-              : `${problem.message} ${problem.hint ?? ''}`.trim(),
-        );
+        fail(failure, `microphone_${problem.code}`, microphoneTroubleshooting(problem, input));
         return;
       }
       fail(failure, 'microphone_start', failureMessage(failure));
@@ -407,6 +428,7 @@ export function NativeDictation({ controls, onText }: DictationProps) {
       fieldId={controls}
       button={dictateButton}
       phase={phase}
+      setupStatus={setupStatus}
       level={level}
       error={error}
       settingsOpen={settingsOpen}

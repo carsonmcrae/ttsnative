@@ -4518,8 +4518,15 @@ export type components = {
     };
     /** DictationStatus */
     DictationStatus: {
+      /** Buildtoolsready */
+      buildToolsReady?: boolean | null;
       /** Installed */
       installed: boolean;
+      /**
+       * Setup
+       * @enum {string}
+       */
+      setup: 'windows-package' | 'source-build' | 'configured-runtime' | 'unsupported';
       /** Supported */
       supported: boolean;
     };
