@@ -96,6 +96,9 @@ describe('App', () => {
     render(<App />);
     const sidebar = screen.getByRole('complementary');
     const collapse = within(sidebar).getByRole('button', { name: 'Collapse sidebar' });
+    const website = within(sidebar).getByRole('link', { name: 'Open TTSNative website' });
+    expect(website).toHaveAttribute('href', 'https://ttsnative.com/');
+    expect(website).toHaveAttribute('target', '_blank');
     expect(collapse).toHaveAttribute('aria-expanded', 'true');
     await user.click(collapse);
     const expand = within(sidebar).getByRole('button', { name: 'Expand sidebar' });
@@ -110,6 +113,7 @@ describe('App', () => {
       '/simple-tts',
     );
     expect(within(sidebar).getByRole('link', { name: 'Version test' })).toBeInTheDocument();
+    expect(website).toBeInTheDocument();
     expect(localStorage.getItem('ttsnative.sidebar.collapsed')).toBe('true');
     await user.click(expand);
     expect(collapse).toHaveAttribute('aria-expanded', 'true');

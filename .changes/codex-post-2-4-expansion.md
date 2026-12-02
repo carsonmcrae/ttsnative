@@ -31,6 +31,7 @@ docs: changed
 - Scan grouped search results without the space below the search box changing. Cancel a voice preview while it prepares or jump from an unavailable voice to its installation options.
 - Keep searches visible and expand filters and sorting when needed. Find audiobook jobs and recent manuscript downloads on the Exports page.
 - Browse the redesigned Library with a compact Resume section, clearer document cards, and one menu for web and scanned PDF imports.
+- Open the TTSNative website from a globe beside the app version, or from the top bar on a narrow screen.
 
 ## Fixed
 
