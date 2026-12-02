@@ -7,14 +7,14 @@
     <title>Why I built TTSNative to read documents aloud | TTSNative</title>
     <meta
       name="description"
-      content="Carson McRae shares why he built TTSNative, a free text-to-speech app for reading PDFs, EPUBs and drafts aloud offline on Windows."
+      content="I built TTSNative while writing a book. Here’s how that became a free, open-source text-to-speech app for reading drafts, PDFs, and EPUBs aloud on Windows."
     />
     <link rel="canonical" href="%BASE_URL%/blog/listen-to-documents-offline/" />
     <meta property="og:type" content="article" />
     <meta property="og:title" content="Why I built TTSNative to read documents aloud" />
     <meta
       property="og:description"
-      content="A free, offline way to hear a draft, finish a PDF, or turn an EPUB into audio."
+      content="I wanted to hear my book draft read back to me. That’s how TTSNative, a free text-to-speech reader, got started."
     />
     <meta property="og:url" content="%BASE_URL%/blog/listen-to-documents-offline/" />
     <meta property="article:published_time" content="2026-12-01T16:20:00-06:00" />
@@ -28,8 +28,9 @@
           <a href="%BASE_URL%/blog/" class="post-back">← Back to the blog</a>
           <h1>Why I built TTSNative to read documents aloud</h1>
           <p class="lead">
-            Sometimes listening is the easiest way to get through a document. I wanted that to be as
-            simple as opening the file and pressing Play.
+            I was writing a book and wanted to hear a few lines the way a reader might hear them.
+            Finding a free text-to-speech tool that could do that reliably took more work than I
+            expected.
           </p>
           <div class="post-meta">
             <img src="../carson-mcrae.webp" width="480" height="456" alt="" />
@@ -41,11 +42,15 @@
         </header>
         <div class="post-prose">
           <p>
-            A sentence can look fine on the page and still be hard to follow when you hear it.
-            That’s useful when you’re revising a draft. For a long PDF, hearing the text while
-            following the highlight can make it easier to pick up where you left off. An EPUB
-            presents a different problem. You might want to listen on a walk, away from the screen
-            altogether.
+            I started with Google Docs and Word and tried different read-aloud extensions. I wanted
+            to highlight a few lines and hear just that part. Sometimes I wanted to try a different
+            voice or hear the same line with a different emphasis. A sentence can look fine on the
+            page, then sound completely different when you hear it.
+          </p>
+          <p>
+            Most of the tools I tried did some of what I wanted. I’d find one I liked, then hit a
+            paywall or run into a bug that interrupted the way I was editing. Eventually I thought I
+            could build something that worked better for the way I wrote. So I gave it a shot.
           </p>
           <h2>From a Python script to a reader</h2>
           <p>
@@ -56,12 +61,18 @@
             part.
           </p>
           <p>
-            I also wanted to keep the original document on the computer. A draft or a work PDF can
-            contain things you wouldn’t want to upload just to hear a few paragraphs. TTSNative
-            generates speech locally. The app is free and open source, and there’s no account to
-            create.
+            I didn’t think anyone should have to pay to hear their own writing read back to them.
+            That’s why I made TTSNative free and open source, and it’s a big part of why I’m still
+            working on it. The Windows app generates speech on your computer, so you can hear an
+            unfinished draft or a work PDF without uploading it or creating an account.
           </p>
-          <h2>Start with the job you need done</h2>
+          <h2>What you can listen to</h2>
+          <p>
+            Writing a book got me started, but I can see a student using it to catch a clunky
+            sentence before turning in a paper. If reading from a screen is difficult or tiring,
+            hearing the words while following a highlight can make a long document easier to get
+            through.
+          </p>
           <ul class="post-use-cases">
             <li>
               <strong>Hear a paragraph before sending it.</strong> Paste it into the
@@ -85,6 +96,22 @@
             The browser reader is handy for quick text. If you want to use TTSNative’s own Kokoro
             voices, keep a library of documents, or save an audiobook, use the Windows app. Once
             your voices are installed, you can listen and export offline.
+          </p>
+          <h2>Tell me what would make it work better for you</h2>
+          <p>
+            I’d love to hear what you’re using it for and where it gets in your way. People have
+            already shared ideas about
+            <a href="https://github.com/carsonmcrae/ttsnative/discussions/78"
+              >running voices on a GPU</a
+            >
+            and
+            <a href="https://github.com/carsonmcrae/ttsnative/issues/116"
+              >recognizing more dialogue tags</a
+            >. That feedback is helping shape what I work on next. If you get stuck or have an idea,
+            <a href="https://github.com/carsonmcrae/ttsnative/issues">open an issue</a> or start a
+            <a href="https://github.com/carsonmcrae/ttsnative/discussions">GitHub discussion</a>.
+            Tell me what you were trying to do and what you expected to happen. That’s the part that
+            helps me most.
           </p>
           <aside class="post-cta" aria-labelledby="post-cta-title">
             <h2 id="post-cta-title">Try it with something you already need to read</h2>
