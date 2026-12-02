@@ -71,10 +71,9 @@ def test_multiline_heading_is_one_section_title(client: TestClient) -> None:
     data = "Long setext heading\nacross lines\n===================\n\nText below."
     doc = client.post(UPLOAD, params={"filename": "chapter.md"}, content=data.encode()).json()
     assert doc["title"] == doc["sections"][0]["title"] == "Long setext heading across lines"
-    heading = _sections(client, doc["id"])[:2]
-    assert [(row["kind"], row["boundary"], row["text"]) for row in heading] == [
-        ("heading", "line", "Long setext heading"),
-        ("heading", "paragraph", "across lines"),
+    assert [(row["kind"], row["boundary"], row["text"]) for row in _sections(client, doc["id"])] == [
+        ("heading", "paragraph", "Long setext heading across lines"),
+        ("paragraph", "section", "Text below."),
     ]
 
 

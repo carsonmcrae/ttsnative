@@ -12,7 +12,7 @@ Use **Download** to choose Word, Markdown, EPUB, HTML, or plain text. Word inclu
 
 ## Review Markdown before importing
 
-When you add one Markdown file on the computer running TTSNative, review its reading preview before saving it to the Library. You can edit the Markdown, refresh the preview, and then import it. A line break stays inside its paragraph, and a blank line starts a new paragraph. Playback uses a longer pause between paragraphs.
+When you add one Markdown file on the computer running TTSNative, review its reading preview before saving it to the Library. You can edit the Markdown, refresh the preview, and then import it. In body text, an ordinary newline, two trailing spaces, or a trailing backslash starts a new line within the same paragraph. A blank line starts a new paragraph and gives playback a longer pause. A wrap inside a heading joins the title on one line unless you use two trailing spaces or a backslash to keep the break.
 
 To revise the Markdown after import, open the Library document’s menu and choose **Edit Markdown source**. Save the result as a revised copy. The original reading document keeps its notes, cast, and progress. For changes to the text in the current reading document, use the reader’s document editor. **Download original** keeps the exact file you provided.
 

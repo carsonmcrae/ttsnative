@@ -4,8 +4,8 @@
 
 Scope: Parses CommonMark with raw HTML disabled; H1/H2 headings start sections, deeper headings
 become heading blocks; links read as their text, images as their alt text; fenced code is skipped
-with a single spoken note so listeners know something was omitted. Both kinds of CommonMark line
-break stay inside the paragraph and have a shorter narration pause than a blank line.
+with a single spoken note so listeners know something was omitted. Line breaks within body text
+remain visible and get a shorter pause than blank lines. In headings, only explicit breaks do.
 Does NOT belong: Plain-text heuristics (``extract_text.py``).
 """
 
@@ -26,6 +26,8 @@ def _inline_blocks(token: Token, heading_level: int | None) -> list[Block]:
     for child in token.children or []:
         if child.type in {"text", "code_inline", "image"}:
             lines[-1].append(child.content)
+        elif child.type == "softbreak" and heading_level is not None:
+            lines[-1].append(" ")
         elif child.type in {"softbreak", "hardbreak"}:
             lines.append([])
     readable = [line for parts in lines if (line := clean_inline("".join(parts)))]

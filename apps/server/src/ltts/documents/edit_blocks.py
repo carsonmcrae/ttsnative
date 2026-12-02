@@ -48,6 +48,11 @@ def text_of(rows: list[sqlite3.Row]) -> str:
     return "".join(pieces)
 
 
+def heading_title(text: str) -> str:
+    """Use the first heading paragraph as a title with its internal breaks removed."""
+    return " ".join(text.partition("\n\n")[0].split())
+
+
 def paragraphs(conn: sqlite3.Connection, document: str) -> dict[tuple[int, int], tuple[str, str]]:
     rows = conn.execute(
         "SELECT s.*, " + ROOT + " AS root" + ORIGINS + "WHERE s.document_id=? ORDER BY s.idx", (document,)

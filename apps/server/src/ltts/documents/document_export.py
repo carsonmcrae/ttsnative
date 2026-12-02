@@ -17,7 +17,7 @@ from html import escape
 from typing import Literal
 
 from ltts.db import Database
-from ltts.documents.edit_blocks import paragraphs
+from ltts.documents.edit_blocks import heading_title, paragraphs
 from ltts.documents.revisions import version
 from ltts.documents.structures import ParagraphFormat
 from ltts.documents.word_download import word_document
@@ -67,7 +67,7 @@ class Chapter:
     notes: list[Note] = field(default_factory=list)
 
     def rendered(self) -> Iterator[ExportBlock]:
-        if not self.blocks or (self.blocks[0].kind, self.blocks[0].text) != ("heading", self.title):
+        if not self.blocks or (self.blocks[0].kind, heading_title(self.blocks[0].text)) != ("heading", self.title):
             yield ExportBlock("heading", self.title, notes=self.notes)
             yield from self.blocks
         else:
@@ -106,8 +106,8 @@ def snapshot(
         ):
             blocks[(row["section_idx"], row["paragraph_idx"])] = row["kind"], row["before_text"]
             section = sections[row["section_idx"]]
-            if row["kind"] == "heading" and section["title"] == row["after_text"]:
-                section["title"] = row["before_text"]
+            if row["kind"] == "heading" and section["title"] == heading_title(row["after_text"]):
+                section["title"] = heading_title(row["before_text"])
     return doc["title"], _chapters([section["title"] for section in sections], blocks, formats, notes)
 
 
@@ -214,7 +214,15 @@ def _html(title: str, chapters: list[Chapter]) -> str:
 def _markdown(text: str) -> str:
     # Treat imported content as literal text. A raw HTML tag, link, heading or list in a paragraph
     # should not become active markup when the downloaded Markdown is opened.
-    return "".join("\\" + c if c in "\\`*_{}[]()<>#+-.!|~&" else c for c in text).replace("\n", "  \n")
+    return "".join("\\" + c if c in "\\`*_{}[]()<>#+-.!|~&=" else c for c in text).replace("\n", "  \n")
+
+
+def _markdown_block(block: ExportBlock) -> str:
+    text = _markdown(block.text)
+    if block.kind != "heading":
+        return text
+    # A Setext heading can carry a hard break without starting a new paragraph on import.
+    return f"{text}\n===" if "\n" in text else f"# {text}"
 
 
 def render(db: Database, document: str, fmt: Format, revision: int | None, *, include_comments: bool = False) -> bytes:
@@ -227,7 +235,5 @@ def render(db: Database, document: str, fmt: Format, revision: int | None, *, in
         return _html(title, chapters).encode()
     blocks = _blocks(chapters)
     if fmt == "md":
-        return (
-            "\n\n".join(("# " if block.kind == "heading" else "") + _markdown(block.text) for block in blocks) + "\n"
-        ).encode()
+        return ("\n\n".join(map(_markdown_block, blocks)) + "\n").encode()
     return ("\n\n".join(block.text for block in blocks) + "\n").encode()

@@ -21,14 +21,15 @@ overwriting the newer revision.
 ## Markdown import matrix
 
 TTSNative extracts CommonMark into readable paragraphs. Both the preview and the reader show an
-ordinary newline as a line break. This is a deliberate TTSNative convention. The original upload
-remains available as a byte-for-byte download.
+ordinary newline in body text as a line break. The original upload remains available as a
+byte-for-byte download.
 
 | Input                                                      | Preview and reader                                                                                                                      |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Single newline, two-space hard break, backslash hard break | All three start a new line within the paragraph. They use the same shorter narration pause.                                             |
+| Single newline, two-space hard break, backslash hard break | All three start a new line within a body paragraph. They use the same shorter narration pause.                                          |
 | Blank line                                                 | Starts a paragraph with a longer narration pause.                                                                                       |
 | H1 and H2, smaller headings                                | H1 and H2 start sections. Smaller headings stay within their section.                                                                   |
+| Multiline Setext headings                                  | Ordinary wraps join into one title. Two spaces or a backslash keep a line break within that heading.                                    |
 | Bold and italic                                            | Read as the enclosed words. The original formatting syntax stays in the Markdown source.                                                |
 | Nested, numbered, and bulleted lists                       | Read the items in order as prose. Nesting and list markers stay in the source.                                                          |
 | Blockquotes                                                | Read the quote's words with its internal line breaks.                                                                                   |
