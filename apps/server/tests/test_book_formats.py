@@ -180,6 +180,12 @@ def test_html_charsets(raw: bytes, declared: str | None, expected: str | None) -
         assert decoded == expected
 
 
+@pytest.mark.parametrize("value", [b"windows-1251", b'"\t windows-1251"'])
+def test_html_charset_allows_whitespace_around_the_value(value: bytes) -> None:
+    raw = b"<meta charset\t= \n " + value + b"><p>\xc0\xc1</p>"
+    assert decode_html(raw).endswith("<p>\N{CYRILLIC CAPITAL LETTER A}\N{CYRILLIC CAPITAL LETTER BE}</p>")
+
+
 # -- FB2 --------------------------------------------------------------------------
 def test_fb2_metadata_sections_and_notes(tmp_path: Path) -> None:
     data = make_fb2(

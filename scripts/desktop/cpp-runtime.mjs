@@ -54,7 +54,7 @@ export function redistributableFiles(directory) {
     : readdirSync(directory, { withFileTypes: true })
         .filter((entry) => entry.isDirectory() && CRT_DIRECTORY.test(entry.name))
         .map((entry) => path.join(directory, entry.name))
-        .sort();
+        .sort((left, right) => right.localeCompare(left, 'en', { numeric: true }));
   for (const crt of crtDirectories) {
     const openmp = path.basename(crt).replace(/\.CRT$/i, '.OpenMP');
     const files = [

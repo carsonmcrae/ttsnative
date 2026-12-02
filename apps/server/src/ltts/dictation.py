@@ -46,8 +46,9 @@ _MODEL = (
     "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002",
     150_000_000,
 )
+_WINDOWS_CLI = "whisper-cli.exe"
 _FILES = {
-    "whisper-cli.exe": "0ff971e410240a0b97117432d771245698f376e06105c011959d2bfc4bb23311",
+    _WINDOWS_CLI: "0ff971e410240a0b97117432d771245698f376e06105c011959d2bfc4bb23311",
     "whisper.dll": "4037a6567fbb08fc7efda18e4d128a95df9c31ba171af20439d1a93b785d007e",
     "ggml.dll": "bcfeaf6e5b59c315fc36e290715aa7a84b22461e968543c13dfcf57df7b1b81d",
     "ggml-base.dll": "61c9c57f49f380896ed54ed3f71735e10a2d986f482c2b0a55e72b47f731b193",
@@ -269,7 +270,7 @@ def _stage_windows_cli(root: Path, scratch: Path, desktop_runtime: Path) -> Path
             "Windows dictation files are incomplete. Update or reinstall TTSNative, then try again.",
             code="dictation_runtime_incomplete",
         ) from error
-    return runtime / "whisper-cli.exe"
+    return runtime / _WINDOWS_CLI
 
 
 def _transcription_failure(
@@ -305,7 +306,7 @@ def _transcribe(root: Path, data: bytes, desktop_runtime: Path | None) -> Transc
     try:
         executable: Path | None
         if setup == "windows-package":
-            executable = root / "whisper-cli.exe"
+            executable = root / _WINDOWS_CLI
         elif setup == "source-build":
             executable = root / dictation_build.CLI
         else:

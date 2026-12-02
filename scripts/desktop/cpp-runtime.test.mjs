@@ -69,6 +69,8 @@ test('Visual Studio discovery selects the OpenMP sibling from the same toolset f
   files.push(dll(path.join(x64, 'Microsoft.VC145.OpenMP'), OPENMP));
   assert.deepEqual(redistributableFiles(x64), files);
   assert.deepEqual(redistributableFiles(crt), files);
+  for (const name of CRT) dll(path.join(x64, 'Microsoft.VC143.CRT'), name);
+  assert.deepEqual(redistributableFiles(x64), files);
 });
 
 test('the manifest records every final signed x64 DLL, preserving a newer verified CRT', (t) => {

@@ -39,7 +39,8 @@ _CLOSES_P = {
 _MAX_DEPTH = 512
 _DROPPED, _MAIN, _ARTICLE = 1, 2, 4
 _BOMS = (codecs.BOM_UTF8, codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)
-_META_CHARSET = re.compile(rb"<meta\b[^>]{0,512}?charset\s*=\s*[\"']?\s*([\w.:-]{1,40})", re.IGNORECASE)
+# Keep the post-quote whitespace separate from the whitespace before the quote.
+_META_CHARSET = re.compile(rb"<meta\b[^>]{0,512}?charset\s*=\s*(?:[\"']\s*)?([\w.:-]{1,40})", re.IGNORECASE)
 _LEGACY = {"iso8859-1": "cp1252", "ascii": "cp1252"}  # browsers read both as Windows-1252
 
 
