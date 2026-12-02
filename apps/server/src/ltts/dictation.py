@@ -38,7 +38,13 @@ _MODEL = (
     "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002",
     150_000_000,
 )
-_FILES = ("whisper-cli.exe", "whisper.dll", "ggml.dll", "ggml-base.dll", "ggml-cpu.dll")
+_FILES = {
+    "whisper-cli.exe": "0ff971e410240a0b97117432d771245698f376e06105c011959d2bfc4bb23311",
+    "whisper.dll": "4037a6567fbb08fc7efda18e4d128a95df9c31ba171af20439d1a93b785d007e",
+    "ggml.dll": "bcfeaf6e5b59c315fc36e290715aa7a84b22461e968543c13dfcf57df7b1b81d",
+    "ggml-base.dll": "61c9c57f49f380896ed54ed3f71735e10a2d986f482c2b0a55e72b47f731b193",
+    "ggml-cpu.dll": "eb2f1d023e51c40b27463b5ab165600eb48cb60323740f400b1b62e1c8706c56",
+}
 _MODEL_NAME = "ggml-base.en.bin"
 _SAMPLE_RATE = 16_000
 _MAX_SECONDS = 60
@@ -65,7 +71,20 @@ def _supported() -> bool:
 
 
 def _installed(root: Path) -> bool:
-    return all((root / file).is_file() for file in (*_FILES, _MODEL_NAME))
+    expected = {**_FILES, _MODEL_NAME: _MODEL[1]}
+    try:
+        if root.is_symlink() or root.is_junction() or {entry.name for entry in root.iterdir()} != expected.keys():
+            return False
+        for name, digest in expected.items():
+            path = root / name
+            if path.is_symlink() or not path.is_file():
+                return False
+            with path.open("rb") as source:
+                if hashlib.file_digest(source, "sha256").hexdigest() != digest:
+                    return False
+    except OSError:
+        return False
+    return True
 
 
 @router.get("")
@@ -111,7 +130,9 @@ def install_dictation(services: ServicesDep) -> DictationStatus:
                 for name in _FILES:
                     with packaged.open(f"Release/{name}") as source, (stage / name).open("wb") as target:
                         shutil.copyfileobj(source, target)
-            stage.rename(root)
+            if not _installed(stage):
+                raise ValueError("Installed assets did not verify")
+            _activate(stage, root)
     except (httpx.HTTPError, OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
         raise EngineUnavailableError(
             "Couldn’t install offline dictation. Check your internet connection and free disk space, then retry.",
@@ -120,6 +141,19 @@ def install_dictation(services: ServicesDep) -> DictationStatus:
     finally:
         _WORK.release()
     return DictationStatus(supported=True, installed=True)
+
+
+def _activate(stage: Path, root: Path) -> None:
+    previous = stage.with_name("previous")
+    had_previous = root.exists() or root.is_symlink()
+    if had_previous:
+        root.rename(previous)
+    try:
+        stage.rename(root)
+    except OSError:
+        if had_previous:
+            previous.rename(root)
+        raise
 
 
 def _validate_audio(data: bytes) -> None:
@@ -138,10 +172,16 @@ def _validate_audio(data: bytes) -> None:
 
 
 def _transcribe(root: Path, data: bytes) -> Transcript:
-    _validate_audio(data)
     if not _WORK.acquire(blocking=False):
         raise BusyError("Wait for the current dictation request to finish, then retry.")
     try:
+        if not _installed(root):
+            raise EngineUnavailableError(
+                "Offline dictation files are missing or damaged. "
+                "Click Dictate, then Download offline dictation to repair them.",
+                code="dictation_install_required",
+            )
+        _validate_audio(data)
         with tempfile.TemporaryDirectory(prefix="ttsnative-dictation-") as scratch:
             audio = Path(scratch) / "speech.wav"
             audio.write_bytes(data)
@@ -165,6 +205,7 @@ def _transcribe(root: Path, data: bytes) -> Transcript:
                 timeout=120,
                 check=True,
                 creationflags=NO_CONSOLE_WINDOW,
+                cwd=root,
             )
             return Transcript(text=completed.stdout.decode("utf-8").strip())
     except (OSError, subprocess.SubprocessError, UnicodeError) as error:
@@ -179,7 +220,7 @@ def _transcribe(root: Path, data: bytes) -> Transcript:
 @router.post("/transcribe")
 async def transcribe(request: Request, services: ServicesDep) -> Transcript:
     root = _root(services)
-    if not _supported() or not _installed(root):
+    if not _supported():
         raise EngineUnavailableError("Install the optional offline dictation component first.")
     data = bytearray()
     async for chunk in request.stream():

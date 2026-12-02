@@ -36,8 +36,38 @@ it('explains recovery and gives a matching report ID when the browser lacks reco
   const report = log.mock.lastCall?.[1] as { id: string };
   const link = screen.getByRole<HTMLAnchorElement>('link', { name: 'Report on GitHub' });
   expect(new URL(link.href).searchParams.get('body')).toContain(report.id);
-  expect(screen.getByRole('button', { name: 'Use offline Windows dictation' })).toBeEnabled();
+  await userEvent
+    .setup()
+    .click(screen.getByRole('button', { name: 'Use offline Windows dictation' }));
+  expect(screen.getByRole('button', { name: 'Dictate' })).toBeEnabled();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   log.mockRestore();
+});
+
+it('recovers from an unavailable locale by letting the writer choose English', async () => {
+  const locale = vi.spyOn(navigator, 'language', 'get').mockReturnValue('fr-CA');
+  try {
+    const { user } = await openDictation('unavailable');
+    await user.click(await screen.findByRole('button', { name: 'Use English (US)' }));
+    TestRecognition.available.mockResolvedValue('available');
+    await user.click(screen.getByRole('button', { name: 'Dictate' }));
+    expect(TestRecognition.latest.lang).toBe('en-US');
+  } finally {
+    locale.mockRestore();
+  }
+});
+
+it('reports a browser recognizer that fails before opening the microphone', async () => {
+  class UnavailableRecognition {
+    static available = vi.fn();
+    constructor() {
+      throw new Error('Unavailable');
+    }
+  }
+  vi.stubGlobal('SpeechRecognition', UnavailableRecognition);
+  render(<DictationButton controls="draft" onText={vi.fn()} />);
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Dictate' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t open the local recognizer');
 });
 
 class TestRecognition extends EventTarget {

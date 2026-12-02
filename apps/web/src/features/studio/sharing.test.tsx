@@ -226,7 +226,7 @@ describe('Voice expression', () => {
     // One voice answered without styles at all (an older server), one that only has its previous ones.
     const legacy: Partial<VoiceProfile> = voiceProfile({ kind: 'studio', source: 'studio', canRefine: true, name: 'Legacy' }); // prettier-ignore
     delete legacy.styles;
-    const settled = voiceProfile({ kind: 'studio', source: 'studio', canRefine: false, hasPreviousStyles: true, styles: ['calm'], name: 'Settled' }); // prettier-ignore
+    const settled = voiceProfile({ id: 'd'.repeat(32), kind: 'studio', source: 'studio', canRefine: false, hasPreviousStyles: true, styles: ['calm'], name: 'Settled' }); // prettier-ignore
     studioPage([legacy, settled], {
       'POST /api/voice-profiles/': (url: URL) =>
         json({ error: { code: 'refused', message: `Refused: ${url.pathname.split('/').pop() ?? ''}.` } }, 409), // prettier-ignore
@@ -239,7 +239,9 @@ describe('Voice expression', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Refused: restore.');
     await user.click(screen.getByRole('button', { name: 'Improve expression' }));
     await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
-    expect(screen.getAllByRole('alert').at(-1)).toHaveTextContent('Refused: styles.');
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual(
+      expect.arrayContaining([expect.stringContaining('Refused: styles.')]),
+    );
   });
 
   it('lists the styles a voice has, and marks a shared voice', async () => {

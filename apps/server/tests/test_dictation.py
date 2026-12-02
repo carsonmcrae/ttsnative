@@ -23,6 +23,17 @@ from ltts import dictation
 from ltts.container import Services
 
 
+@pytest.fixture
+def expected_files(monkeypatch: pytest.MonkeyPatch) -> dict[str, bytes]:
+    files = {name: name.encode() for name in dictation._FILES}
+    hashes = {name: hashlib.sha256(content).hexdigest() for name, content in files.items()}
+    monkeypatch.setattr(dictation, "_FILES", hashes)
+    model = b"model"
+    url, _, size = dictation._MODEL
+    monkeypatch.setattr(dictation, "_MODEL", (url, hashlib.sha256(model).hexdigest(), size))
+    return {**files, dictation._MODEL_NAME: model}
+
+
 def test_download_rejects_oversized_or_unverified_assets(tmp_path: Path) -> None:
     src = b"release asset"
     url = "https://example.invalid/asset"
@@ -41,60 +52,72 @@ def test_install_guards_host_cpu_and_retries_failed_setup(
     client: TestClient,
     services: Services,
     monkeypatch: pytest.MonkeyPatch,
+    expected_files: dict[str, bytes],
 ) -> None:
     monkeypatch.setattr(dictation.platform, "system", lambda: "Linux")
     assert not dictation._supported()
     assert client.post("/api/dictation/install").status_code == 503
+    assert client.post("/api/dictation/transcribe", content=wav()).status_code == 503
     monkeypatch.setattr(dictation.platform, "system", lambda: "Windows")
     monkeypatch.setattr(dictation.platform, "machine", lambda: "AMD64")
     assert dictation._supported()
     with dictation._WORK:
         assert client.post("/api/dictation/install").status_code == 429
     root = dictation._root(services)
-    good = False
+    root.mkdir(parents=True)
+    (root / "whisper.dll").write_bytes(b"damaged")
+    outcome = "unavailable"
 
     def download(_: httpx.Client, source: tuple[str, str, int], path: Path) -> None:
-        if not good:
+        if outcome == "unavailable":
             raise OSError("No space")
         if source == dictation._RUNTIME:
             with zipfile.ZipFile(path, "w") as fixture:
                 for name in (*dictation._FILES, "unneeded.exe"):
                     fixture.writestr("Release/" + name, name)
         else:
-            path.write_bytes(b"model")
+            path.write_bytes(b"model" if outcome == "verified" else b"damaged model")
 
     monkeypatch.setattr(dictation, "_download", download)
     failed = client.post("/api/dictation/install")
     assert failed.json()["error"]["code"] == "dictation_install_failed"
-    assert not root.exists()
-    good = True
+    assert (root / "whisper.dll").read_bytes() == b"damaged"
+    outcome = "corrupted"
+    assert client.post("/api/dictation/install").status_code == 503
+    assert (root / "whisper.dll").read_bytes() == b"damaged"
+    outcome = "verified"
     installed = client.post("/api/dictation/install")
     assert installed.json() == {"supported": True, "installed": True}
     assert not (root / "unneeded.exe").exists()
+    assert all((root / name).read_bytes() == data for name, data in expected_files.items())
     assert client.post("/api/dictation/install").json() == installed.json()
 
 
-def wav() -> bytes:
+def wav(channels: int = 1) -> bytes:
     data = io.BytesIO()
     with wave.open(data, "wb") as clip:
-        clip.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+        clip.setparams((channels, 2, 16000, 0, "NONE", "not compressed"))
         clip.writeframes(b"\xff\x00" * 1600)
     return data.getvalue()
 
 
 def test_missing_component_and_invalid_recording(
-    client: TestClient, services: Services, monkeypatch: pytest.MonkeyPatch
+    client: TestClient,
+    services: Services,
+    monkeypatch: pytest.MonkeyPatch,
+    expected_files: dict[str, bytes],
 ) -> None:
     monkeypatch.setattr(dictation, "_supported", lambda: True)
     assert client.get("/api/dictation").json() == {"supported": True, "installed": False}
     assert client.post("/api/dictation/transcribe", content=wav()).status_code == 503
     root = dictation._root(services)
     root.mkdir(parents=True)
-    for name in (*dictation._FILES, dictation._MODEL_NAME):
-        (root / name).touch()
+    for name, data in expected_files.items():
+        (root / name).write_bytes(data)
     invalid = client.post("/api/dictation/transcribe", content=b"bad WAV")
     assert invalid.json()["error"]["code"] == "dictation_invalid_audio"
     assert invalid.headers["X-Error-ID"].startswith("TTS-")
+    assert client.post("/api/dictation/transcribe", content=wav(2)).status_code == 400
     assert client.post("/api/dictation/transcribe", content=b"x" * (dictation._MAX_BYTES + 1)).status_code == 413
 
 
@@ -102,12 +125,13 @@ def test_transcribe_uses_local_arguments_and_removes_temporary_audio(
     client: TestClient,
     services: Services,
     monkeypatch: pytest.MonkeyPatch,
+    expected_files: dict[str, bytes],
 ) -> None:
     monkeypatch.setattr(dictation, "_supported", lambda: True)
     root = dictation._root(services)
     root.mkdir(parents=True)
-    for name in (*dictation._FILES, dictation._MODEL_NAME):
-        (root / name).touch()
+    for name, data in expected_files.items():
+        (root / name).write_bytes(data)
     seen: list[Path] = []
 
     def run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[bytes]:
@@ -124,6 +148,12 @@ def test_transcribe_uses_local_arguments_and_removes_temporary_audio(
     assert len(seen) == 1 and not seen[0].exists()
     with dictation._WORK:
         assert client.post("/api/dictation/transcribe", content=wav()).status_code == 429
+    runtime = root / "whisper-cli.exe"
+    runtime.write_bytes(b"unverified executable")
+    rejected = client.post("/api/dictation/transcribe", content=wav())
+    assert rejected.json()["error"]["code"] == "dictation_install_required"
+    assert len(seen) == 1
+    runtime.write_bytes(expected_files[runtime.name])
 
     def timeout(*_: object, **__: object) -> None:
         raise subprocess.TimeoutExpired("whisper-cli", 120)
@@ -132,3 +162,44 @@ def test_transcribe_uses_local_arguments_and_removes_temporary_audio(
     assert client.post("/api/dictation/transcribe", content=wav()).json()["error"]["code"] == (
         "dictation_transcription_failed"
     )
+
+
+@pytest.mark.parametrize("previous", [True, False])
+def test_activation_restores_old_files_if_move_fails(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    previous: bool,
+) -> None:
+    root = tmp_path / "dictation"
+    if previous:
+        root.mkdir()
+        (root / "marker").write_bytes(b"old")
+    stage = tmp_path / "scratch" / "verified"
+    stage.mkdir(parents=True)
+    rename = Path.rename
+
+    def fail_stage(path: Path, target: Path) -> Path:
+        if path == stage:
+            raise OSError("Locked destination")
+        return rename(path, target)
+
+    monkeypatch.setattr(Path, "rename", fail_stage)
+    with pytest.raises(OSError, match="Locked destination"):
+        dictation._activate(stage, root)
+    if previous:
+        assert (root / "marker").read_bytes() == b"old"
+    else:
+        assert not root.exists()
+        monkeypatch.setattr(Path, "rename", rename)
+        dictation._activate(stage, root)
+        assert root.is_dir()
+
+
+def test_expected_artifact_must_be_a_regular_file(tmp_path: Path, expected_files: dict[str, bytes]) -> None:
+    for name, data in expected_files.items():
+        path = tmp_path / name
+        if name == "whisper-cli.exe":
+            path.mkdir()
+        else:
+            path.write_bytes(data)
+    assert not dictation._installed(tmp_path)

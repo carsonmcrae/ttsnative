@@ -9,6 +9,7 @@ import { Mic, Square } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/api/client';
 import { PcmRecorder } from '@/lib/audio/pcmRecorder';
+import { explainMicrophoneError, MicrophoneError } from '@/lib/audio/recorder';
 import { encodeWav, resampleLinear } from '@/lib/audio/wav';
 import { reportError, type ErrorReport } from '@/lib/errorReports';
 import { Button } from './Button';
@@ -131,12 +132,18 @@ export function NativeDictation({ controls, onText }: DictationProps) {
     } catch (failure) {
       if (recording.current !== capture) return;
       cancel();
-      fail(
-        failure,
-        'microphone_start',
-        'Check that Windows allows microphone access for TTSNative, then retry. ' +
-          failureMessage(failure),
-      );
+      if (failure instanceof MicrophoneError || failure instanceof DOMException) {
+        const problem = explainMicrophoneError(failure);
+        fail(
+          failure,
+          `microphone_${problem.code}`,
+          problem.code === 'denied'
+            ? 'Microphone access was blocked. Allow microphone access in Windows or browser site settings, then retry.'
+            : `${problem.message} ${problem.hint ?? ''}`.trim(),
+        );
+        return;
+      }
+      fail(failure, 'microphone_start', failureMessage(failure));
     }
   }
 

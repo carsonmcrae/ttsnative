@@ -9,7 +9,8 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { PcmRecorder } from '@/lib/audio/pcmRecorder';
-import { mockApi } from '@/test/render';
+import { MicrophoneError } from '@/lib/audio/recorder';
+import { json, mockApi } from '@/test/render';
 import { NativeDictation } from './NativeDictation';
 
 afterEach(() => {
@@ -20,9 +21,25 @@ afterEach(() => {
 function openNative() {
   const user = userEvent.setup();
   const onText = vi.fn();
-  render(<NativeDictation controls="draft" onText={onText} />);
-  return { user, onText };
+  const view = render(<NativeDictation controls="draft" onText={onText} />);
+  return {
+    ...view,
+    user,
+    onText,
+    dictate: () => user.click(screen.getByRole('button', { name: 'Dictate' })),
+  };
 }
+
+function hold<T>() {
+  let answer!: (value: T) => void;
+  const pending = new Promise<T>((resolve) => {
+    answer = resolve;
+  });
+  return { pending, answer };
+}
+
+const ready = { supported: true, installed: true };
+const clip = { samples: new Float32Array([0.1, 0.2, 0.1]), sampleRate: 16_000 };
 it('requires an explicit download and sends only the captured WAV to localhost', async () => {
   let installed = false;
   const { calls } = mockApi({
@@ -74,12 +91,158 @@ it('explains permission denial and recovers from device disconnection', async ()
   const user = userEvent.setup();
   render(<NativeDictation controls="draft" onText={vi.fn()} />);
   await user.click(screen.getByRole('button', { name: 'Dictate' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Permission denied');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Microphone access was blocked.');
   await user.click(screen.getByRole('button', { name: 'Dictate' }));
   await screen.findByRole('button', { name: 'Stop and transcribe' });
   act(() => disconnect?.());
+  act(() => disconnect?.());
   expect(screen.getByRole('alert')).toHaveTextContent('Reconnect');
   expect(screen.getByRole('button', { name: 'Dictate' })).toBeEnabled();
+});
+
+it('can dismiss setup and retry an optional download after it fails', async () => {
+  mockApi({
+    'GET /api/dictation': { supported: true, installed: false },
+    'POST /api/dictation/install': json(
+      { error: { code: 'disk_full', message: 'Free disk space.' } },
+      507,
+    ),
+  });
+  const { user, dictate } = openNative();
+  await dictate();
+  await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+  await dictate();
+  await user.click(await screen.findByRole('button', { name: 'Download offline dictation' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Free disk space');
+  expect(screen.getByRole('button', { name: 'Dictate' })).toBeEnabled();
+});
+
+it('explains that the current OS cannot run the optional Windows recognizer', async () => {
+  mockApi({ 'GET /api/dictation': { supported: false, installed: false } });
+  const { dictate } = openNative();
+  await dictate();
+  expect(await screen.findByRole('alert')).toHaveTextContent('requires Windows x64');
+});
+
+it.each([
+  [new MicrophoneError('no-device', 'No microphone was found.'), 'No microphone was found.'],
+  [
+    new MicrophoneError('busy', 'The microphone is in use.', 'Close the other recorder.'),
+    'Close the other recorder.',
+  ],
+] as const)('preserves curated microphone troubleshooting', async (failure, message) => {
+  mockApi({ 'GET /api/dictation': ready });
+  vi.spyOn(PcmRecorder.prototype, 'start').mockRejectedValue(failure);
+  const { dictate } = openNative();
+  await dictate();
+  expect(await screen.findByRole('alert')).toHaveTextContent(message);
+});
+
+it('discards a device opened after cancel and ignores a stale permission refusal', async () => {
+  const first = hold<void>();
+  const second = hold<void>();
+  mockApi({ 'GET /api/dictation': ready });
+  const start = vi
+    .spyOn(PcmRecorder.prototype, 'start')
+    .mockReturnValueOnce(first.pending)
+    .mockReturnValueOnce(
+      second.pending.then(() => {
+        throw new Error('Denied late');
+      }),
+    );
+  const release = vi.spyOn(PcmRecorder.prototype, 'release');
+  const { user, dictate } = openNative();
+  await dictate();
+  await user.click(await screen.findByRole('button', { name: 'Cancel dictation' }));
+  await act(async () => first.answer());
+  expect(start).toHaveBeenCalledTimes(1);
+  expect(release).toHaveBeenCalledTimes(2);
+  await dictate();
+  await user.click(await screen.findByRole('button', { name: 'Cancel dictation' }));
+  await act(async () => second.answer());
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it('drops a recording canceled before its PCM worklet returns', async () => {
+  const frames = hold<typeof clip>();
+  const { calls } = mockApi({ 'GET /api/dictation': ready });
+  vi.spyOn(PcmRecorder.prototype, 'start').mockResolvedValue();
+  vi.spyOn(PcmRecorder.prototype, 'stop').mockReturnValue(frames.pending);
+  const { user, onText, dictate } = openNative();
+  await dictate();
+  await user.click(await screen.findByRole('button', { name: 'Stop and transcribe' }));
+  await user.click(screen.getByRole('button', { name: 'Cancel dictation' }));
+  await act(async () => frames.answer(clip));
+  expect(calls).toHaveLength(1);
+  expect(onText).not.toHaveBeenCalled();
+});
+
+it.each([{ text: 'Discard this' }, json({ error: { code: 'busy', message: 'Busy' } }, 429)])(
+  'stops at the limit and ignores a late result after cancellation',
+  async (result) => {
+    const output = hold<typeof result>();
+    mockApi({
+      'GET /api/dictation': ready,
+      'POST /api/dictation/transcribe': () => output.pending,
+    });
+    vi.spyOn(PcmRecorder.prototype, 'start').mockResolvedValue();
+    const stop = vi.spyOn(PcmRecorder.prototype, 'stop').mockResolvedValue(clip);
+    const timer = vi.spyOn(globalThis, 'setTimeout');
+    const { user, onText, dictate } = openNative();
+    await dictate();
+    await screen.findByRole('button', { name: 'Stop and transcribe' });
+    const callback = timer.mock.calls.find(([, ms]) => ms === 58_000)?.[0];
+    expect(typeof callback).toBe('function');
+    await act(async () => (callback as () => void)());
+    expect(stop).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole('button', { name: 'Cancel dictation' }));
+    await act(async () => output.answer(result));
+    expect(onText).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  },
+);
+
+it('offers retry when speech cannot be recognized', async () => {
+  mockApi({ 'GET /api/dictation': ready, 'POST /api/dictation/transcribe': { text: '' } });
+  vi.spyOn(PcmRecorder.prototype, 'start').mockResolvedValue();
+  vi.spyOn(PcmRecorder.prototype, 'stop').mockResolvedValue(clip);
+  const { user, onText, dictate } = openNative();
+  await dictate();
+  await user.click(await screen.findByRole('button', { name: 'Stop and transcribe' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('No speech was recognized');
+  expect(onText).not.toHaveBeenCalled();
+});
+
+it('ignores a late setup check after the writer cancels', async () => {
+  const status = hold<typeof ready>();
+  mockApi({ 'GET /api/dictation': () => status.pending });
+  const start = vi.spyOn(PcmRecorder.prototype, 'start');
+  const { user, dictate } = openNative();
+  await dictate();
+  await user.click(await screen.findByRole('button', { name: 'Cancel dictation' }));
+  await act(async () => status.answer(ready));
+  expect(start).not.toHaveBeenCalled();
+});
+
+it('keeps an unstructured recorder failure out of the error report', async () => {
+  mockApi({ 'GET /api/dictation': ready });
+  vi.spyOn(PcmRecorder.prototype, 'start').mockRejectedValue('Private source error');
+  const { dictate } = openNative();
+  await dictate();
+  const message = await screen.findByRole('alert');
+  expect(message).toHaveTextContent('Try dictation again.');
+  expect(message).not.toHaveTextContent('Private source error');
+});
+
+it('releases a live microphone when the writer leaves the chapter', async () => {
+  mockApi({ 'GET /api/dictation': ready });
+  vi.spyOn(PcmRecorder.prototype, 'start').mockResolvedValue();
+  const release = vi.spyOn(PcmRecorder.prototype, 'release');
+  const { unmount, dictate } = openNative();
+  await dictate();
+  await screen.findByRole('button', { name: 'Stop and transcribe' });
+  unmount();
+  expect(release).toHaveBeenCalledOnce();
 });
 
 it('recognizes silence without making a transcription request', async () => {
