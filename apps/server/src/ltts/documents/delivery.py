@@ -11,17 +11,19 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
-from itertools import groupby
+from itertools import chain, groupby
 from typing import Literal
 
+from ltts.documents.dialogue_context import Turn, action_context, infer_speakers
 from ltts.documents.dialogue_grammar import (
     CALM,
     DIALOGUE,
     LIVELY,
     NARRATION,
     QUESTION,
+    ActionCue,
     SpeechTag,
     Verb,
     action_subject,
@@ -90,6 +92,9 @@ class _Quote:
     speaker: str | None = None
     match: _Match | None = None
     conflict: bool = False
+    context: Evidence | None = None
+    reflexives: tuple[str, ...] = ()
+    ambiguous_action: bool = False
 
 
 class _Paragraph:
@@ -229,7 +234,10 @@ def _evidence(resolved: tuple[_Quote, ...], index: int) -> Evidence | None:
     matches = [quote.match for quote in resolved if quote.match is not None]
     if any(match.tag.speaker is not None for match in matches):
         return "speech_tag" if any(match.index == index for match in matches) else "quote_continuation"
-    return "pronoun" if any(match.tag.pronoun is not None for match in matches) else None
+    return next(
+        (quote.context for quote in resolved if quote.context),
+        "pronoun" if any(match.tag.pronoun is not None for match in matches) else None,
+    )
 
 
 def _line(
@@ -263,17 +271,67 @@ def _line(
     )
 
 
+_Scan = list[tuple[Sentence, list[Span]]]
+
+
+@dataclass(slots=True)
+class _ScannedParagraph:
+    sentences: _Scan
+    quotes: dict[int, _Quote]
+
+    def turn(self) -> Turn | None:
+        quotes = self.quotes.values()
+        if not quotes or any(quote.conflict or quote.ambiguous_action for quote in quotes):
+            return None
+        speakers = {quote.speaker for quote in quotes}
+        if len(speakers) != 1:
+            return None
+        speaker = next(iter(speakers))
+        if speaker is None and len(quotes) != 1:
+            return None
+        matched = next(iter(quotes)).match
+        pronoun = matched.tag.pronoun if matched is not None else None
+        reflexives = tuple(pronoun for quote in quotes for pronoun in quote.reflexives)
+        return Turn(speaker, pronoun, reflexives)
+
+
+def _action_quote(quote: _Quote, cues: tuple[ActionCue, ...]) -> _Quote:
+    if quote.speaker is not None or quote.conflict:
+        return quote
+    named = {alias_key(cue.speaker): cue.speaker for cue in cues}
+    if len(named) != 1:
+        return replace(quote, ambiguous_action=True)
+    reflexives = tuple(sorted({cue.pronoun for cue in cues if cue.pronoun is not None}))
+    pronoun = quote.match.tag.pronoun if quote.match is not None else None
+    if pronoun is not None and reflexives != (pronoun,):
+        return replace(quote, ambiguous_action=True)
+    return replace(
+        quote, speaker=next(iter(named.values())), context="pronoun" if pronoun else "nearby_action",
+        reflexives=reflexives,
+    )  # fmt: skip
+
+
 def _paragraph(
     sentences: Sequence[Sentence], tags: Mapping[tuple[str, ...], Verb], aliases: Mapping[str, str]
-) -> dict[int, Line]:
+) -> _ScannedParagraph:
     paragraph = _Paragraph(tags, aliases)
     scanned = [(sentence, paragraph.read(sentence)) for sentence in sentences]
-    quotes = paragraph.quotes()
+    spans = tuple(chain.from_iterable(parts for _, parts in scanned))
+    found = paragraph.quotes()
+    pronouns = {number for number, quote in found.items() if quote.match is not None and quote.match.tag.pronoun}
+    cues = action_context(spans, aliases, pronouns)
+    quotes = {span.quote: found.get(span.quote, _Quote()) for span in spans if span.quote is not None}
+    for number, context in cues.items():
+        quotes[number] = _action_quote(quotes[number], context)
+    return _ScannedParagraph(scanned, quotes)
+
+
+def _render(paragraph: _ScannedParagraph, aliases: Mapping[str, str]) -> dict[int, Line]:
     lines: dict[int, Line] = {}
     preceding = ""
     previous_speaker: str | None = None
-    for sentence, spans in scanned:
-        line = _line(sentence, spans, quotes, preceding, previous_speaker, aliases)
+    for sentence, spans in paragraph.sentences:
+        line = _line(sentence, spans, paragraph.quotes, preceding, previous_speaker, aliases)
         lines[sentence.index] = line
         preceding = "" if line.dialogue else sentence.text
         previous_speaker = line.speaker
@@ -284,6 +342,19 @@ def _scene_boundary(sentence: Sentence) -> bool:
     return sentence.kind == "heading" or _SCENE_BREAK.fullmatch(sentence.text.strip()) is not None
 
 
+def _exchange(
+    exchanges: list[tuple[_ScannedParagraph, Turn]], lines: dict[int, Line], aliases: Mapping[str, str]
+) -> None:
+    resolved = infer_speakers([turn for _, turn in exchanges])
+    for position, (paragraph, turn) in enumerate(exchanges):
+        if position in resolved:
+            number, quote = next(iter(paragraph.quotes.items()))
+            context: Evidence = "pronoun" if turn.pronoun else "adjacent_dialogue"
+            paragraph.quotes[number] = replace(quote, speaker=resolved[position], context=context)
+        lines.update(_render(paragraph, aliases))
+    exchanges.clear()
+
+
 def analyse(
     sentences: Sequence[Sentence], custom_tags: tuple[str, ...] = (), aliases: Mapping[str, str] | None = None
 ) -> dict[int, Line]:
@@ -291,13 +362,24 @@ def analyse(
     tags = _tags(custom_tags)
     names = {alias_key(name): canonical for name, canonical in (aliases or {}).items()}
     lines: dict[int, Line] = {}
-    for (_section, _paragraph_index, scene_boundary), group in groupby(
+    exchange: list[tuple[_ScannedParagraph, Turn]] = []
+    previous: tuple[int | None, int] | None = None
+    for (section, paragraph_index, scene_boundary), group in groupby(
         sentences, key=lambda sentence: (sentence.section, sentence.paragraph, _scene_boundary(sentence))
     ):
+        if previous != (section, paragraph_index - 1) or scene_boundary:
+            _exchange(exchange, lines, names)
+        previous = section, paragraph_index
         if scene_boundary:
             lines.update((sentence.index, Line(NARRATION, steady=True)) for sentence in group)
         else:
-            lines.update(_paragraph(list(group), tags, names))
+            paragraph = _paragraph(list(group), tags, names)
+            if (turn := paragraph.turn()) is not None:
+                exchange.append((paragraph, turn))
+            else:
+                _exchange(exchange, lines, names)
+                lines.update(_render(paragraph, names))
+    _exchange(exchange, lines, names)
     return lines
 
 

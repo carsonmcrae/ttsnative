@@ -76,14 +76,14 @@
       "target": "dialogue",
       "steps": [
         "A dialogue tag identifies who speaks a quote. In “Wait for me,” the Lantern Keeper whispers, the phrase the Lantern Keeper whispers links the quote to that character.",
-        "TTSNative considers where the quote, speech verb and speaker appear. A verb like calls can describe an ordinary action elsewhere. An action beat can give a clue without settling the speaker.",
+        "TTSNative considers speech tags, nearby actions in the same paragraph, and clear two-person exchanges. It leaves uncertain lines open for review.",
         "Open Settings → Dialogue recognition. Under Extra dialogue tags, enter a short verb or phrase as you use it. Use Change or Remove to manage it under Saved dialogue tags.",
         "Clear custom dialogue tags clears the extra words for the shared library after you confirm. Built-in dialogue recognition stays active.",
         "Open the manuscript and choose Voices & effects → Review dialogue. Search a quote or name, filter to a chapter or unassigned lines, and check the surrounding text before assigning a speaker.",
         "Use Voices & effects to assign an installed voice to a character. Keep Narrator reads the narration on if the narrator should continue reading the surrounding prose.",
         "Enter each form you actually use. For “Open the gate,” Mira signals softly, add signals softly. For “Open the gate,” Mira signaled softly, add signaled softly as a separate tag.",
-        "A custom tag is a literal cue for dialogue attribution. Character aliases connect alternate names to the same speaker. Pronunciation rules change how a voice says a word. Speech marks distinguish the quoted words from the surrounding prose.",
-        "If the wrong character is selected, open Review dialogue, jump to the line, and choose the right speaker. If your new phrase still gets missed, check the exact spelling and tense and use a manual correction for that line."
+        "A custom tag is a literal cue for dialogue attribution. Add titles and alternate names as character aliases so context can follow the same speaker. Pronunciation rules change how a voice says a word.",
+        "If a speaker is missed or the wrong speaker is chosen, open Review dialogue and select the right speaker for that quote. Preview it before exporting."
       ],
       "example": "Try confides softly as a custom phrase. Enter the verb or short phrase without a character name or quotation. Keep uncertain action beats for review.",
       "related": ["character-casting", "pronunciations", "audiobook-exports"],
@@ -111,8 +111,8 @@
       "target": "dialogue",
       "steps": [
         "In a document’s Voices & effects panel, assign a voice to each character and choose a fallback dialogue voice.",
-        "Use character aliases when different names mean the same person. Keep generic titles distinct when they could refer to several people.",
-        "In Review dialogue, check the chapter and neighboring sentences, preview the current voice plan, or jump to a passage. Choose a speaker when sure. Undo correction and Redo correction apply to the open review.",
+        "In Characters, add each title or alternate name as an alias of the same character. A shared voice alone does not link two character names. Keep titles distinct when they can refer to several people.",
+        "In Review dialogue, check the chapter and neighboring sentences. Pick a speaker for the quote you want to correct. Choose Automatic attribution to clear your correction. Undo correction and Redo correction apply to the open review.",
         "Save a cast preset for a later book. Check matches and suggested speakers before exporting, especially around scene breaks."
       ],
       "example": "Use a distinctive nickname as an alias. Leave “the guard” unassigned if different guards speak in different chapters.",

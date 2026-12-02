@@ -21,7 +21,7 @@ _SPEECH_LEMMAS = {
         "coo hum groan moan wheeze whimper stammer stutter quaver muse"
     ),
     LIVELY: (
-        "shout yell scream cry exclaim snap roar bellow laugh shriek call command growl bark gasp "
+        "shout yell scream cry exclaim snap roar bellow laugh shriek call command growl snarl bark gasp "
         "boom thunder bawl holler screech yowl cheer whoop"
     ),
     QUESTION: "ask wonder inquire enquire demand query question request probe",
@@ -278,3 +278,55 @@ def _action_word(verb: str) -> bool:
         verb in {"stood", "sat", "rose", "met", "held", "took", "put", "ran", "shook", "lean", "look"}
         or verb.endswith(("ed", "s"))
     )
+
+
+_REFLEXIVE_ACTIONS = {
+    "clench": "fists", "cross": "arms", "fold": "arms", "lift": "chin", "lower": "gaze",
+    "narrow": "eyes", "raise": "hand", "shake": "head", "shrug": "shoulders",
+}  # fmt: skip
+_ACTION_VERBS = (
+    "adjust approach blink close draw face flinch glance grip hold lean look move nod open pace "
+    "reach sit smile stand step study turn walk"
+)
+_ACTION_IRREGULAR = {
+    "draw": "drew", "grip": "gripped", "hold": "held", "nod": "nodded", "shake": "shook",
+    "sit": "sat", "stand": "stood", "step": "stepped",
+}  # fmt: skip
+_ACTIONS = {
+    form: lemma
+    for lemma in (*_ACTION_VERBS.split(), *_REFLEXIVE_ACTIONS)
+    for form in (*_forms(lemma)[:2], _ACTION_IRREGULAR.get(lemma, lemma))
+}
+_POSSESSIVE = {"his": "he", "her": "she", "their": "they"}
+_ACTION_CLAUSE = re.compile(r"[,;]\s*|\s+(?:and|but|while|as|then)\s+", re.IGNORECASE)
+
+
+@dataclass(frozen=True, slots=True)
+class ActionCue:
+    speaker: str
+    pronoun: str | None = None
+
+
+def _action_cue(text: str, aliases: Mapping[str, str]) -> ActionCue | None:
+    words = tuple(unicodedata.normalize("NFC", text).strip(_EDGE).split())
+    for length in range(min(len(words) - 1, _MAX_NAME_WORDS), 0, -1):
+        lemma = _ACTIONS.get(words[length].casefold())
+        named = _subject(words[:length], aliases) if lemma else None
+        if named is None or named[0] is None:
+            continue
+        direct = words[length + 1 : length + 3]
+        reflexive = _REFLEXIVE_ACTIONS.get(lemma or "")
+        if len(direct) == 2 and reflexive == direct[1].strip(_EDGE).casefold():
+            return ActionCue(named[0], _POSSESSIVE.get(direct[0].casefold()))
+        return ActionCue(named[0])
+    return None
+
+
+def action_beats(text: str, aliases: Mapping[str, str]) -> tuple[ActionCue, ...]:
+    """Recognize a standalone action and check adjoining clauses for another named actor."""
+    if not text.endswith((".", "!", "?", "…")):
+        return ()
+    clauses = _ACTION_CLAUSE.split(text)
+    if (first := _action_cue(clauses[0], aliases)) is None:
+        return ()
+    return (first, *(cue for clause in clauses[1:] if (cue := _action_cue(clause, aliases)) is not None))

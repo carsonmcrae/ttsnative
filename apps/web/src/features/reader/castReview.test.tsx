@@ -243,6 +243,115 @@ it('undoes and redoes saved corrections without overwriting another window’s c
   ]);
 });
 
+it('corrects individual quotes, leaves neighboring speech alone, and refreshes changed text', async () => {
+  const first = { start: 0, end: 5, text: '“Go.”' };
+  const second = { start: 24, end: 30, text: '“Now?”' };
+  const firstAuto = {
+    ...first,
+    speaker: 'Nicole',
+    manualSpeaker: null,
+    source: 'detected',
+  } as const;
+  const secondAuto = {
+    ...second,
+    speaker: null,
+    manualSpeaker: null,
+    source: 'unassigned',
+  } as const;
+  let quotes: NonNullable<CastReviewLine['quotes']> = [firstAuto, secondAuto];
+  const { calls } = mockApi({
+    [`GET ${path}`]: () => ({
+      lines: [
+        {
+          ...detected,
+          index: 2,
+          text: '“Go.” Then Marcus asks, “Now?”',
+          suggestedSpeaker: 'Marcus',
+          quotes,
+        },
+        { ...detected, speaker: 'Nicole', source: 'manual', quotes: [firstAuto] },
+      ],
+      total: 2,
+      pageSize: 50,
+    }),
+    [`PUT ${path}/2`]: (_: URL, init: RequestInit) => {
+      const { speaker, quote, expectedSpeaker } = JSON.parse(String(init.body)) as {
+        speaker: string | null;
+        quote: typeof first;
+        expectedSpeaker: string | null;
+      };
+      const current = quotes.find(
+        ({ start, end, text }) => start === quote.start && end === quote.end && text === quote.text,
+      );
+      if (!current)
+        return json({ error: { message: 'That quote has changed.', code: 'quote_changed' } }, 409);
+      expect(expectedSpeaker).toBe(current.manualSpeaker);
+      const original = quote.start === first.start ? firstAuto : secondAuto;
+      const next =
+        speaker === null
+          ? original
+          : {
+              ...current,
+              manualSpeaker: speaker,
+              speaker: speaker || null,
+              source: 'manual' as const,
+            };
+      quotes = quotes.map((item) => (item.start === quote.start ? next : item));
+      return new Response(null, { status: 204 });
+    },
+  });
+  renderWithApp(<CastReview {...reviewProps()} />);
+  const user = userEvent.setup();
+  const firstChoice = await screen.findByLabelText('Speaker for quote 1 of sentence 3');
+  const secondChoice = screen.getByLabelText('Speaker for quote 2 of sentence 3');
+  expect(screen.queryByLabelText('Speaker for sentence 3')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Speaker for sentence 4')).toHaveValue('name:Nicole');
+  const legacyQuote = screen.getByLabelText('Speaker for quote 1 of sentence 4');
+  expect(
+    within(legacyQuote).getByRole('option', { name: 'Use sentence attribution' }),
+  ).toBeVisible();
+  expect(screen.getByText('Sentence attribution · Nicole')).toBeInTheDocument();
+  expect(within(firstChoice).getByRole('option', { name: 'Automatic attribution' })).toBeVisible();
+  expect(screen.getByText(second.text)).toBeInTheDocument();
+  expect(firstChoice).toHaveValue('automatic');
+  expect(secondChoice).toHaveValue('automatic');
+
+  await user.selectOptions(firstChoice, 'name:');
+  await waitFor(() => expect(firstChoice).toHaveValue('name:'));
+  await waitFor(() => expect(firstChoice).toBeEnabled());
+  expect(secondChoice).toHaveValue('automatic');
+  await user.selectOptions(firstChoice, 'automatic');
+  await waitFor(() => expect(firstChoice).toHaveValue('automatic'));
+  await waitFor(() => expect(secondChoice).toBeEnabled());
+
+  await user.selectOptions(secondChoice, 'name:Marcus');
+  expect(await screen.findByText('Manual · Marcus')).toBeInTheDocument();
+  expect(firstChoice).toHaveValue('automatic');
+  const undo = screen.getByRole('button', { name: 'Undo correction' });
+  const redo = screen.getByRole('button', { name: 'Redo correction' });
+  await waitFor(() => expect(undo).toBeEnabled());
+  await user.click(undo);
+  await waitFor(() => expect(secondChoice).toHaveValue('automatic'));
+  await waitFor(() => expect(redo).toBeEnabled());
+  await user.click(redo);
+  await waitFor(() => expect(secondChoice).toHaveValue('name:Marcus'));
+  await waitFor(() => expect(undo).toBeEnabled());
+  quotes = [firstAuto, { ...secondAuto, text: '“Later?”', end: 32 }];
+  await user.click(undo);
+  expect(await screen.findByRole('alert')).toHaveTextContent('That quote has changed.');
+  expect(await screen.findByText('“Later?”')).toBeInTheDocument();
+  expect(undo).toBeDisabled();
+  expect(redo).toBeDisabled();
+  expect(correctionBodies(calls)).toEqual([
+    { quote: first, speaker: '', expectedSpeaker: null },
+    { quote: first, speaker: null, expectedSpeaker: '' },
+    { quote: second, speaker: 'Marcus', expectedSpeaker: null },
+    { quote: second, speaker: null, expectedSpeaker: 'Marcus' },
+    { quote: second, speaker: 'Marcus', expectedSpeaker: null },
+    { quote: second, speaker: null, expectedSpeaker: 'Marcus' },
+  ]);
+});
+
 it('auditions the saved segment plan and stops preview without advancing the reader', async () => {
   const props = reviewProps();
   const clip = '/api/audio/' + '0'.repeat(64);

@@ -26,6 +26,20 @@ This record covers the feature branch and its isolated trial libraries. The curr
 - **Voice Designer.** The optional local model supports preview, save and reuse. Harbor Narrator comes with the app and uses the same optional runtime. The RTX 3080 trial below verified a restored design in a fresh app process and in a cast export. The clean package install and long-form listening comparison need separate acceptance. [Voice Designer guide](../../wiki/Voice-Studio.md#design-an-original-voice)
 - **Public website.** Standalone install, features, releases and blog pages, a recorded walkthrough, and an in-browser reader that lists on-device system voices. The pending desktop features are release-gated. Google and Bing processed the public sitemap. The review kit is available for outreach and the richer search reports are pending. [Website discoverability](../../guides/site-discoverability.md) · [Review kit](../../guides/ttsnative-review-kit.txt)
 
+### Present-tense dialogue retest
+
+The 2.4.0 feedback reported 58 of 78 cases succeeding. The retest used the same five case groups
+and linked each reported nickname or title to its character. It passed all 78 cases, including all
+79 quoted spans and all 78 checked narration ranges. Without the aliases, assigning the same
+voice separately to several names produced 72 of 79 matching quoted spans. The app treats names as
+distinct until the author links them because different characters can use the same voice. [Issue #116 retest](https://github.com/carsonmcrae/ttsnative/issues/116#issuecomment-7329713307)
+
+A separate repository fixture uses original prose and covers 39 quote spans and 36 narration ranges,
+including third speakers, missing evidence, conflicting cues and scene boundaries. All matched their
+expected behavior, including cases that should stay unassigned. A Chromium test corrected the first
+of two quotes in one sentence, reloaded the manuscript, and cleared the correction. Narrow server
+tests also exercise the corrected voice plan in playback and MP3 export. [Reader guide](../../wiki/Reading-Documents.md)
+
 ## Recorded measurements
 
 Source preview timings compare 2.4.0 with the feature branch on the same Windows host. They use the same models, repetitions and local synthetic data. These are observed machine measurements.

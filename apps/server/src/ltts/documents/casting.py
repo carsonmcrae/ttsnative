@@ -16,19 +16,21 @@ import sqlite3
 from collections import Counter
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field
 
 from ltts.common import VOICE_ID_PATTERN, ApiModel, new_id, utc_now
 from ltts.db import Database
 from ltts.documents.cast_aliases import NAME_LIMIT, CharacterAliasesUpdate, merge_aliases, read_aliases, replace_aliases
 from ltts.documents.delivery import Line
+from ltts.documents.quote_overrides import QUOTE_SPEAKERS, CastLineUpdate, QuoteTarget, quote_choice, quote_choices
 from ltts.documents.repository import DocumentRepository
 from ltts.documents.schemas import SegmentOut
 from ltts.documents.styling import StylingStore
-from ltts.errors import AppError, NotFoundError
+from ltts.errors import AppError, ConflictError, NotFoundError
 
 MAX_CHARACTERS = 200
 REVIEW_PAGE_SIZE = 20
+CastSource = Literal["detected", "manual", "preset", "unassigned"]
 
 
 class CharacterOut(ApiModel):
@@ -50,35 +52,31 @@ class CharacterAssignment(ApiModel):
     voice_id: str | None = Field(default=None, max_length=120, pattern=VOICE_ID_PATTERN)  # None removes the voice
 
 
+class CastReviewQuote(QuoteTarget):
+    speaker: str | None
+    manual_speaker: str | None
+    source: CastSource
+
+
 class CastReviewLine(ApiModel):
     index: int
     text: str
     speaker: str | None
     suggested_speaker: str | None
-    source: Literal["detected", "manual", "preset", "unassigned"]
+    source: CastSource
     before: str | None = None
     after: str | None = None
     section_index: int | None = None
     section_title: str | None = None
     detected_speakers: list[str] = Field(default_factory=list)
     evidence: str | None = None
+    quotes: list[CastReviewQuote] = Field(default_factory=list)
 
 
 class CastReviewPage(ApiModel):
     lines: list[CastReviewLine]
     total: int
     page_size: int
-
-
-class CastLineUpdate(ApiModel):
-    # null uses automatic/preset attribution, empty string chooses the dialogue voice
-    speaker: str | None = Field(max_length=NAME_LIMIT)
-    expected_speaker: str | None = Field(default=None, max_length=NAME_LIMIT)
-
-    @field_validator("speaker", "expected_speaker")
-    @classmethod
-    def normalize(cls, speaker: str | None) -> str | None:
-        return None if speaker is None else " ".join(speaker.split())
 
 
 class CastPresetIn(ApiModel):
@@ -169,9 +167,11 @@ class CastingStore:
             speaker = self._styling.speaker_for(kinds, line.speaker)
             source = _source(kinds, line)
             suggestion = line.suggestion if source == "unassigned" else None
-            if unassigned and source != "unassigned":
+            quotes = _review_quotes(kinds, line) if QUOTE_SPEAKERS in kinds else None
+            missing = any(quote.source == "unassigned" for quote in quotes) if quotes else source == "unassigned"
+            if unassigned and not missing:
                 continue
-            names = sorted(_speakers(kinds, line))
+            names = sorted(_speakers(kinds, line, quotes=quotes))
             if needle and not any(needle in value.casefold() for value in (segment.text, *names, suggestion or "")):
                 continue
             if offset <= total < offset + REVIEW_PAGE_SIZE:
@@ -186,6 +186,7 @@ class CastingStore:
                         section_title=chapters.get(segment.section_index),
                         detected_speakers=names,
                         evidence=line.evidence,
+                        quotes=quotes if quotes is not None else _review_quotes(kinds, line),
                         before=_nearby(segments, segment, -1),
                         after=_nearby(segments, segment, 1),
                     )
@@ -195,6 +196,9 @@ class CastingStore:
 
     def correct_speaker(self, document_id: str, index: int, body: CastLineUpdate) -> None:
         line = self._styling.lines(document_id)[index]
+        if body.quote is not None:
+            self._correct_quote(document_id, index, line, body, body.quote)
+            return
         choices = self._styling.speaker_choices(document_id)
         if not line.dialogue and index not in choices:
             raise AppError("Choose a sentence with dialogue.", code="not_dialogue")
@@ -205,6 +209,17 @@ class CastingStore:
             expected=body.expected_speaker,
             check_expected="expected_speaker" in body.model_fields_set,
         )
+
+    def _correct_quote(
+        self, document_id: str, index: int, line: Line, body: CastLineUpdate, quote: QuoteTarget
+    ) -> None:
+        sentence, _ = self._documents.segment(document_id, index)
+        if sentence[quote.start : quote.end] != quote.text or not any(
+            part.quoted and (part.start, part.end, part.text) == (quote.start, quote.end, quote.text)
+            for part in line.parts
+        ):
+            raise ConflictError("The quoted text changed. Review the new text.", code="quote_changed")
+        self._styling.correct_quote(document_id, index, sentence, quote, body)
 
     def set_aliases(self, document_id: str, update: CharacterAliasesUpdate) -> list[CharacterOut]:
         with self._db.connect() as conn:
@@ -277,7 +292,8 @@ def _assign(conn: sqlite3.Connection, document_id: str, assignment: CharacterAss
 
 
 def _reviewable(line: Line, kinds: dict[str, str], segment: SegmentOut, section: int | None) -> bool:
-    return (line.dialogue or bool(kinds)) and (section is None or section == segment.section_index)
+    speaker_marked = "speaker_override" in kinds or "speaker" in kinds
+    return (line.dialogue or speaker_marked) and (section is None or section == segment.section_index)
 
 
 def _nearby(segments: dict[int, SegmentOut], segment: SegmentOut, step: int) -> str | None:
@@ -285,7 +301,11 @@ def _nearby(segments: dict[int, SegmentOut], segment: SegmentOut, step: int) -> 
     return neighbor.text if neighbor and neighbor.section_index == segment.section_index else None
 
 
-def _speakers(kinds: dict[str, str], line: Line) -> set[str]:
+def _speakers(kinds: dict[str, str], line: Line, *, quotes: list[CastReviewQuote] | None = None) -> set[str]:
+    if QUOTE_SPEAKERS in kinds:
+        resolved = quotes if quotes is not None else _review_quotes(kinds, line)
+        if resolved:
+            return {quote.speaker for quote in resolved if quote.speaker}
     named = StylingStore.speaker_for(kinds, line.speaker)
     if named:
         return {named}
@@ -294,10 +314,31 @@ def _speakers(kinds: dict[str, str], line: Line) -> set[str]:
     return {part.speaker for part in line.parts if part.speaker is not None}
 
 
-def _source(kinds: dict[str, str], line: Line) -> Literal["detected", "manual", "preset", "unassigned"]:
+def _selection_source(kinds: dict[str, str], detected: bool) -> CastSource:
     if "speaker_override" in kinds:
         return "manual"
     if "speaker" in kinds:
         return "preset"
+    return "detected" if detected else "unassigned"
+
+
+def _source(kinds: dict[str, str], line: Line) -> CastSource:
     named_parts = bool(line.parts) and line.dialogue and all(part.speaker for part in line.parts if part.quoted)
-    return "detected" if line.speaker or named_parts else "unassigned"
+    return _selection_source(kinds, bool(line.speaker) or named_parts)
+
+
+def _review_quotes(kinds: dict[str, str], line: Line) -> list[CastReviewQuote]:
+    choices = quote_choices(kinds)
+    result = []
+    for part in line.parts:
+        if not part.quoted:
+            continue
+        manual = quote_choice(choices, part)
+        speaker = StylingStore.speaker_for(kinds, part.speaker) if manual is None else manual or None
+        source = _selection_source(kinds, part.speaker is not None) if manual is None else "manual"
+        result.append(
+            CastReviewQuote(
+                start=part.start, end=part.end, text=part.text, speaker=speaker, manual_speaker=manual, source=source
+            )
+        )
+    return result

@@ -171,6 +171,10 @@ export function useCastReview(
   });
 }
 
+export function isStaleCastCorrection(error: unknown) {
+  return error instanceof ApiError && ['speaker_changed', 'quote_changed'].includes(error.code);
+}
+
 export function useCorrectSpeaker(documentId: string) {
   const client = useQueryClient();
   return useMutation({
@@ -183,7 +187,7 @@ export function useCorrectSpeaker(documentId: string) {
         json: change,
       }),
     onError: (error) => {
-      if (error instanceof ApiError && error.code === 'speaker_changed') {
+      if (isStaleCastCorrection(error)) {
         return client.invalidateQueries({ queryKey: reviewKey(documentId) });
       }
     },

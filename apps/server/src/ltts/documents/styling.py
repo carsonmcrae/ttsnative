@@ -32,6 +32,16 @@ from ltts.documents.cast_aliases import read_aliases
 from ltts.documents.cleanup import SKIP_REASONS, SkipReason
 from ltts.documents.cleanup_store import MARKERS, is_pairs, is_record
 from ltts.documents.delivery import Line, Sentence, analyse
+from ltts.documents.quote_overrides import (
+    QUOTE_SPEAKERS,
+    CastLineUpdate,
+    QuoteChoices,
+    QuoteTarget,
+    is_quote_choices,
+    quote_choice,
+    quote_choices,
+    quote_key,
+)
 from ltts.effects import EFFECTS, Effect
 from ltts.errors import ConflictError
 
@@ -60,6 +70,7 @@ KINDS: dict[str, Callable[[str], bool]] = {
     "speak_as": lambda value: len(value) <= 4_000,
     "speaker": lambda value: 0 < len(value) <= 60,  # the character a curated preset says speaks this line
     "speaker_override": lambda value: len(value) <= 60,  # empty explicitly uses the dialogue voice
+    QUOTE_SPEAKERS: is_quote_choices,
     "skip": lambda value: value in SKIP_REASONS,  # not read: a reason the cleanup found, or "manual"
     "footnotes": is_pairs,  # footnote markers left unread: (written, spoken) replacements
     "citations": is_pairs,  # citation markers left unread: (marker, "") replacements
@@ -126,6 +137,14 @@ class SegmentPlan:
     parts: tuple[PartPlan, ...] = ()  # narration and quoted speech voiced separately
 
 
+@dataclass(frozen=True, slots=True)
+class _CastVoices:
+    narrator: str
+    dialogue: str | None
+    characters: dict[str, str]
+    split: bool
+
+
 class StylingStore:
     def __init__(
         self,
@@ -163,9 +182,12 @@ class StylingStore:
     def get(self, document_id: str) -> DocumentStylesOut:
         segments = []
         speakers = {}
+        quote_speakers = {}
         for index, kinds in self._rows(document_id).items():
             if "speaker_override" in kinds or "speaker" in kinds:
                 speakers[index] = self.speaker_for(kinds)
+            if QUOTE_SPEAKERS in kinds:
+                quote_speakers[index] = kinds[QUOTE_SPEAKERS]
             values: dict[str, Any] = {field: kinds.get(kind) for field, kind in _FIELDS.items()}
             values["take"] = int(values["take"]) if values["take"] else None
             values["pause_ms"] = int(values["pause_ms"]) if values["pause_ms"] is not None else None
@@ -181,7 +203,8 @@ class StylingStore:
             self._dialogue_words(),
             self.aliases(document_id),
         )
-        digest = hashlib.sha256(repr(state).encode()).hexdigest()
+        revision_state = (*state, quote_speakers) if quote_speakers else state
+        digest = hashlib.sha256(repr(revision_state).encode()).hexdigest()
         return DocumentStylesOut(
             segments=segments, dialogue_voice_id=dialogue, split_dialogue=split, revision=digest[:16]
         )
@@ -226,6 +249,39 @@ class StylingStore:
                         "This speaker changed in another view. Review the new value.", code="speaker_changed"
                     )
             self._write(conn, document_id, index, "speaker_override", speaker)
+
+    def correct_quote(
+        self,
+        document_id: str,
+        index: int,
+        sentence: str,
+        quote: QuoteTarget,
+        update: CastLineUpdate,
+    ) -> None:
+        with self._db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT text FROM segments WHERE document_id = ? AND idx = ?", (document_id, index)
+            ).fetchone()
+            if row is None or row["text"] != sentence:
+                raise ConflictError("The quoted text changed. Review the new text.", code="quote_changed")
+            previous = conn.execute(
+                "SELECT value FROM segment_annotations WHERE document_id = ? AND segment_idx = ? AND kind = ?",
+                (document_id, index, QUOTE_SPEAKERS),
+            ).fetchone()
+            saved = quote_choices({QUOTE_SPEAKERS: previous["value"]} if previous else {})
+            key = quote_key(quote.start, quote.end)
+            current = saved.get(key)
+            before = current[1] if current is not None and current[0] == quote.text else None
+            if "expected_speaker" in update.model_fields_set and before != update.expected_speaker:
+                raise ConflictError(
+                    "This speaker changed in another view. Review the new value.", code="speaker_changed"
+                )
+            if update.speaker is None:
+                saved.pop(key, None)
+            else:
+                saved[key] = (quote.text, update.speaker)
+            self._write(conn, document_id, index, QUOTE_SPEAKERS, json.dumps(saved, sort_keys=True) if saved else None)
 
     @staticmethod
     def _write(conn: Any, document_id: str, index: int, kind: str, value: str | None) -> None:
@@ -299,8 +355,8 @@ class StylingStore:
             rows = conn.execute(
                 """SELECT segment_idx, kind, value FROM segment_annotations
                    WHERE document_id = ? AND segment_idx >= ? AND segment_idx < ?
-                     AND kind IN ('speaker_override', 'speaker')""",
-                (document_id, bounds.start, bounds.stop),
+                     AND kind IN ('speaker_override', 'speaker', ?)""",
+                (document_id, bounds.start, bounds.stop, QUOTE_SPEAKERS),
             ).fetchall()
         found: dict[int, dict[str, str]] = {}
         for index, kind, value in rows:
@@ -322,9 +378,7 @@ class StylingStore:
             or analyse([Sentence(index, 0, "paragraph", text)], self._dialogue_words())[index]
         )
         dialogue_voice, split = self._cast(document_id)
-        character_voices = characters or {}
-        speaker_voice = character_voices.get(self.speaker_for(kinds, line.speaker) or "") or dialogue_voice
-        voice, parts = _voices(line, kinds, voice_id, speaker_voice, split=split, characters=character_voices)
+        voice, parts = _voices(line, kinds, _CastVoices(voice_id, dialogue_voice, characters or {}, split))
         # Markers go first: "war¹" is no longer the word a pronunciation of "war" is looking for.
         pairs = [pair for kind in (*MARKERS, "speak_as") if kind in kinds for pair in json.loads(kinds[kind])]
         replacements = tuple((written, spoken) for written, spoken in pairs)
@@ -349,31 +403,42 @@ class StylingStore:
         return {row["kind"]: row["value"] for row in rows}
 
 
-def _split_voices(line: Line, voices: dict[str, str], narrator: str, fallback: str) -> tuple[PartPlan, ...]:
-    return tuple(
-        PartPlan(part.text, (voices.get(part.speaker or "") or fallback) if part.quoted else narrator)
-        for part in line.parts
-    )
-
-
-def _voices(
+def _split_voices(
     line: Line,
-    kinds: dict[str, str],
-    voice_id: str,
-    speaker_voice: str | None,
+    voices: _CastVoices,
+    fallback: str,
+    choices: QuoteChoices,
     *,
-    split: bool,
-    characters: dict[str, str],
-) -> tuple[str, tuple[PartPlan, ...]]:
+    automatic: bool,
+) -> tuple[PartPlan, ...]:
+    parts = []
+    for part in line.parts:
+        voice = voices.narrator
+        if part.quoted:
+            manual = quote_choice(choices, part)
+            if manual is not None:
+                voice = voices.characters.get(manual) or voices.dialogue or voices.narrator
+            else:
+                voice = (voices.characters.get(part.speaker or "") if automatic else None) or fallback
+        parts.append(PartPlan(part.text, voice))
+    return tuple(parts)
+
+
+def _voices(line: Line, kinds: dict[str, str], voices: _CastVoices) -> tuple[str, tuple[PartPlan, ...]]:
     """Who reads a sentence, and who reads each part when its quoted speech is voiced apart from the narration."""
     own = kinds.get("voice")
     if own:
         return own, ()
-    if line.parts and split:
-        automatic = "speaker_override" not in kinds and "speaker" not in kinds
-        parts = _split_voices(line, characters if automatic else {}, voice_id, speaker_voice or voice_id)
-        if any(part.voice_id != voice_id for part in parts):
-            return voice_id, parts
+    speaker_voice = voices.characters.get(StylingStore.speaker_for(kinds, line.speaker) or "") or voices.dialogue
+    choices = quote_choices(kinds)
+    manual = bool(choices) and any(quote_choice(choices, part) is not None for part in line.parts if part.quoted)
+    if line.parts and (voices.split or manual):
+        automatic = voices.split and "speaker_override" not in kinds and "speaker" not in kinds
+        parts = _split_voices(line, voices, speaker_voice or voices.narrator, choices, automatic=automatic)
+        if any(part.voice_id != voices.narrator for part in parts):
+            return voices.narrator, parts
+        if manual:
+            return voices.narrator, ()
     if (line.dialogue or "speaker" in kinds or "speaker_override" in kinds) and speaker_voice:
         return speaker_voice, ()
-    return voice_id, ()
+    return voices.narrator, ()

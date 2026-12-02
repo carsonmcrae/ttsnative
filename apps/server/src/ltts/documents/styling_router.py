@@ -25,7 +25,6 @@ from ltts.common import VOICE_ID_PATTERN, ApiModel
 from ltts.container import Services, ServicesDep
 from ltts.documents.cast_aliases import CharacterAliasesUpdate
 from ltts.documents.casting import (
-    CastLineUpdate,
     CastPresetIn,
     CastPresetOut,
     CastReviewPage,
@@ -34,6 +33,7 @@ from ltts.documents.casting import (
     SectionCharacterOut,
 )
 from ltts.documents.cleanup_store import CleanupOut, CleanupStore
+from ltts.documents.quote_overrides import CastLineUpdate
 from ltts.documents.styling import MAX_TAKE, CastUpdate, DocumentStylesOut, SegmentStyleUpdate
 from ltts.errors import BusyError, ConflictError
 from ltts.synthesis.scheduler import PRIORITY_PLAYBACK

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Verify live section summaries and passage jumps with the bundled Sherlock Holmes EPUB.
- * Scope: The curated cast and sound summary in the first and last sections of the real book.
+ * Purpose: Verify section summaries, passage jumps, and individual dialogue corrections.
+ * Scope: The curated cast and sound summary in Sherlock Holmes and Cast Review for imported text.
  * Does NOT belong: Dialogue parser unit tests or the installed Windows shell.
  */
 import { expect, test } from '@playwright/test';
+import { pasteText } from './helpers';
 
 test('Sherlock Holmes shows the current cast and jumps to its actual dialogue', async ({
   page,
@@ -63,4 +64,32 @@ test('Sherlock Holmes shows the current cast and jumps to its actual dialogue', 
   });
   await occurrence.click();
   await expect(page.locator('.reader-seg:focus')).toContainText(dialogue);
+});
+
+test('a speaker correction applies to one quote and can be cleared after reopening the review', async ({
+  page,
+}) => {
+  await pasteText(page, '“No,” Ada says, and Mara replies, “Wait.”', 'Quote correction');
+  const cast = () => page.getByRole('button', { name: 'Voices & effects' }).click();
+  await cast();
+  const dialog = page.getByRole('dialog', { name: 'Voices and effects' });
+  await dialog.getByRole('button', { name: 'Review dialogue' }).click();
+  const review = dialog.getByRole('region', { name: 'Review dialogue' });
+  const first = review.getByLabel('Speaker for quote 1 of sentence 1');
+  const second = review.getByLabel('Speaker for quote 2 of sentence 1');
+  await expect(review.getByText('Detected · Ada', { exact: true })).toBeVisible();
+  await expect(review.getByText('Detected · Mara', { exact: true })).toBeVisible();
+  await first.selectOption('name:Mara');
+  await expect(first).toHaveValue('name:Mara');
+  await expect(review.getByText('Manual · Mara', { exact: true })).toBeVisible();
+  await expect(second).toHaveValue('automatic');
+
+  await page.reload();
+  await cast();
+  await dialog.getByRole('button', { name: 'Review dialogue' }).click();
+  await expect(first).toHaveValue('name:Mara');
+  await first.selectOption('automatic');
+  await expect(review.getByText('Detected · Ada', { exact: true })).toBeVisible();
+  await expect(review.getByText('Detected · Mara', { exact: true })).toBeVisible();
+  await expect(first).toHaveValue('automatic');
 });

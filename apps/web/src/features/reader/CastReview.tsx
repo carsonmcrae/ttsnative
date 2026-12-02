@@ -8,8 +8,13 @@
  */
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { ApiError, describeError, prepareAudio } from '@/api/client';
-import { useCastReview, useCharacters, useCorrectSpeaker } from '@/api/stylingQueries';
+import { describeError, prepareAudio } from '@/api/client';
+import {
+  isStaleCastCorrection,
+  useCastReview,
+  useCharacters,
+  useCorrectSpeaker,
+} from '@/api/stylingQueries';
 import type { CastReviewLine, SectionOut } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
@@ -35,7 +40,9 @@ const evidenceLabels = new Map([
 
 const HISTORY_LIMIT = 50;
 type Speaker = string | null;
-type Correction = Readonly<{ index: number; before: Speaker; after: Speaker }>;
+type Quote = NonNullable<CastReviewLine['quotes']>[number];
+type CorrectionTarget = Readonly<{ index: number; quote?: Pick<Quote, 'start' | 'end' | 'text'> }>;
+type Correction = Readonly<{ target: CorrectionTarget; before: Speaker; after: Speaker }>;
 type History = Readonly<{ undo: Correction[]; redo: Correction[] }>;
 type Section = Pick<SectionOut, 'index' | 'title'>;
 type ReviewPosition = Readonly<{ index: number; url: string }>;
@@ -49,21 +56,21 @@ function useCorrections(documentId: string, onChanged: () => void, beforeSave: (
   const mutation = useCorrectSpeaker(documentId);
   const [history, setHistory] = useState<History>({ undo: [], redo: [] });
   const save = (
-    index: number,
+    target: CorrectionTarget,
     speaker: Speaker,
     expectedSpeaker: Speaker,
     update: (previous: History) => History,
   ) => {
     beforeSave();
     mutation.mutate(
-      { index, speaker, expectedSpeaker },
+      { ...target, speaker, expectedSpeaker },
       {
         onSuccess: () => {
           setHistory(update);
           onChanged();
         },
         onError: (error) => {
-          if (error instanceof ApiError && error.code === 'speaker_changed') {
+          if (isStaleCastCorrection(error)) {
             setHistory({ undo: [], redo: [] });
           }
         },
@@ -71,10 +78,9 @@ function useCorrections(documentId: string, onChanged: () => void, beforeSave: (
     );
   };
 
-  const edit = (line: CastReviewLine, after: Speaker) => {
-    const before = manualSpeaker(line);
-    save(line.index, after, before, (previous) => ({
-      undo: [...previous.undo, { index: line.index, before, after }].slice(-HISTORY_LIMIT),
+  const edit = (target: CorrectionTarget, before: Speaker, after: Speaker) => {
+    save(target, after, before, (previous) => ({
+      undo: [...previous.undo, { target, before, after }].slice(-HISTORY_LIMIT),
       redo: [],
     }));
   };
@@ -84,14 +90,14 @@ function useCorrections(documentId: string, onChanged: () => void, beforeSave: (
     edit,
     undo: undo
       ? () =>
-          save(undo.index, undo.before, undo.after, (previous) => ({
+          save(undo.target, undo.before, undo.after, (previous) => ({
             undo: previous.undo.slice(0, -1),
             redo: [...previous.redo, undo],
           }))
       : undefined,
     redo: redo
       ? () =>
-          save(redo.index, redo.after, redo.before, (previous) => ({
+          save(redo.target, redo.after, redo.before, (previous) => ({
             undo: [...previous.undo, redo],
             redo: previous.redo.slice(0, -1),
           }))
@@ -144,6 +150,50 @@ function useReviewPreview(
   };
 }
 
+function SpeakerChoice({
+  label,
+  hint,
+  automaticLabel = 'Automatic attribution',
+  names,
+  manual,
+  busy,
+  onChange,
+}: Readonly<{
+  label: string;
+  hint?: string | undefined;
+  automaticLabel?: string;
+  names: readonly (string | null | undefined)[];
+  manual: Speaker;
+  busy: boolean;
+  onChange: (speaker: Speaker) => void;
+}>) {
+  const options = new Set(names.filter(Boolean));
+  return (
+    <Field label={label} hint={hint}>
+      {({ id, describedBy }) => (
+        <Select
+          id={id}
+          aria-describedby={describedBy}
+          value={manual === null ? 'automatic' : `name:${manual}`}
+          disabled={busy}
+          onChange={(event) => {
+            const value = event.target.value;
+            onChange(value === 'automatic' ? null : value.slice(5));
+          }}
+        >
+          <option value="automatic">{automaticLabel}</option>
+          <option value="name:">Use dialogue voice</option>
+          {[...options].map((name) => (
+            <option key={name} value={`name:${name}`}>
+              {name}
+            </option>
+          ))}
+        </Select>
+      )}
+    </Field>
+  );
+}
+
 function ReviewLine({
   line,
   names,
@@ -161,11 +211,16 @@ function ReviewLine({
   const multipleSpeakers = line.source === 'detected' && detected.length > 1;
   const owner = multipleSpeakers ? detected.join(', ') : line.speaker;
   const evidence = line.evidence ? evidenceLabels.get(line.evidence) : undefined;
-  const options = [
-    ...new Set([...names, ...detected, line.speaker, line.suggestedSpeaker].filter(Boolean)),
-  ];
+  const options = [...names, ...detected, line.speaker, line.suggestedSpeaker];
   const indexLabel = `sentence ${line.index + 1}`;
   const manual = manualSpeaker(line);
+  const quotes = line.quotes ?? [];
+  const inherited = manual !== null;
+  let sentenceHint = multipleSpeakers
+    ? 'Choosing one speaker here applies to all quotes in this sentence.'
+    : undefined;
+  if (quotes.length > 0) sentenceHint = 'Applies to quotes that have no individual correction.';
+  const busy = correction.busy || preview.busy;
   const sectionIndex = line.sectionIndex;
   return (
     <li className="flex flex-col gap-2 rounded-[var(--radius-md)] border border-line p-3">
@@ -181,41 +236,42 @@ function ReviewLine({
       {line.before ? <p className="text-xs break-words text-muted">{line.before}</p> : null}
       <blockquote className="text-sm break-words">{line.text}</blockquote>
       {line.after ? <p className="text-xs break-words text-muted">{line.after}</p> : null}
-      <Field
-        label={`Speaker for ${indexLabel}`}
-        hint={
-          multipleSpeakers
-            ? 'Choosing one speaker here applies to all quotes in this sentence.'
-            : undefined
-        }
-      >
-        {({ id }) => (
-          <Select
-            id={id}
-            value={manual === null ? 'automatic' : `name:${manual}`}
-            disabled={correction.busy || preview.busy}
-            onChange={(event) => {
-              const value = event.target.value;
-              correction.edit(line, value === 'automatic' ? null : value.slice(5));
-            }}
-          >
-            <option value="automatic">Automatic attribution</option>
-            <option value="name:">Use dialogue voice</option>
-            {options.map((name) => (
-              <option key={name} value={`name:${name}`}>
-                {name}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
+      {quotes.map(({ start, end, text, speaker, manualSpeaker: current, source }, position) => (
+        <div key={start} className="flex flex-col gap-1.5 border-s-2 border-line-strong ps-3">
+          <p className="text-sm break-words">{text}</p>
+          <p className="text-xs text-muted">
+            {inherited && current === null ? 'Sentence attribution' : sources[source]}
+            {speaker ? ` · ${speaker}` : null}
+          </p>
+          <SpeakerChoice
+            label={`Speaker for quote ${position + 1} of ${indexLabel}`}
+            automaticLabel={inherited ? 'Use sentence attribution' : 'Automatic attribution'}
+            names={[...options, speaker]}
+            manual={current}
+            busy={busy}
+            onChange={(after) =>
+              correction.edit({ index: line.index, quote: { start, end, text } }, current, after)
+            }
+          />
+        </div>
+      ))}
+      {quotes.length === 0 || inherited ? (
+        <SpeakerChoice
+          label={`Speaker for ${indexLabel}`}
+          hint={sentenceHint}
+          names={options}
+          manual={manual}
+          busy={busy}
+          onChange={(after) => correction.edit({ index: line.index }, manual, after)}
+        />
+      ) : null}
       <div className="flex flex-wrap gap-2">
         <Button
           size="sm"
           aria-label={`Preview ${indexLabel}`}
           onClick={() => preview.play(line.index)}
           loading={preview.pending === line.index}
-          disabled={preview.busy || correction.busy || preview.active === line.index}
+          disabled={busy || preview.active === line.index}
         >
           Preview
         </Button>
@@ -299,7 +355,8 @@ export function CastReview({
   return (
     <section aria-label="Review dialogue" className="flex flex-col gap-3">
       <p className="text-sm text-muted">
-        Review speaker suggestions and make corrections for playback and new exports.
+        Choose a speaker for a quote to correct playback and new exports. You can also clear each
+        correction in the same menu.
       </p>
       <SearchFilters
         label="Filters"

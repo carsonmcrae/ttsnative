@@ -3402,6 +3402,7 @@ export type components = {
     CastLineUpdate: {
       /** Expectedspeaker */
       expectedSpeaker?: string | null;
+      quote?: components['schemas']['QuoteTarget'] | null;
       /** Speaker */
       speaker: string | null;
     };
@@ -3439,6 +3440,8 @@ export type components = {
       evidence?: string | null;
       /** Index */
       index: number;
+      /** Quotes */
+      quotes?: components['schemas']['CastReviewQuote'][];
       /** Sectionindex */
       sectionIndex?: number | null;
       /** Sectiontitle */
@@ -3463,6 +3466,24 @@ export type components = {
       pageSize: number;
       /** Total */
       total: number;
+    };
+    /** CastReviewQuote */
+    CastReviewQuote: {
+      /** End */
+      end: number;
+      /** Manualspeaker */
+      manualSpeaker: string | null;
+      /**
+       * Source
+       * @enum {string}
+       */
+      source: 'detected' | 'manual' | 'preset' | 'unassigned';
+      /** Speaker */
+      speaker: string | null;
+      /** Start */
+      start: number;
+      /** Text */
+      text: string;
     };
     /** CastUpdate */
     CastUpdate: {
@@ -5067,6 +5088,15 @@ export type components = {
       syllablesExpected?: number | null;
       /** Syllablesheard */
       syllablesHeard?: number | null;
+    };
+    /** QuoteTarget */
+    QuoteTarget: {
+      /** End */
+      end: number;
+      /** Start */
+      start: number;
+      /** Text */
+      text: string;
     };
     /** ReadClaim */
     ReadClaim: {

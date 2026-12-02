@@ -75,6 +75,32 @@ def test_aliases_are_book_scoped_and_reused_in_a_saved_cast(client: TestClient, 
     assert (saved["source"], saved["speaker"]) == ("manual", "Alda")
 
 
+def test_shared_voice_does_not_merge_speakers_and_explicit_aliases_ground_an_exchange(client: TestClient) -> None:
+    text = "\n\n".join(
+        (
+            "“The ridge is clear,” Imani says.",
+            "“I will pass,” Rainer replies.",
+            "“Hold the gate.”",
+            "“I heard you,” the Harbour Captain answers.",
+        )
+    )
+    document = f"/api/documents/{manuscript(client, text)}"
+    actors = f"{document}/characters"
+    for name in ("Rainer", "Harbour Captain"):
+        assert client.put(actors, json={"name": name, "voiceId": "chatterbox:alpha"}).status_code == 200
+
+    review = f"{document}/cast/review"
+    before = client.get(review).json()["lines"]
+    assert [line["speaker"] for line in before] == ["Imani", "Rainer", None, "Harbour Captain"]
+    assert before[2]["source"] == "unassigned"
+
+    alias_update = client.put(f"{actors}/aliases", json={"name": "Rainer", "aliases": ["Harbour Captain"]})
+    assert alias_update.status_code == 200
+    after = client.get(review).json()["lines"]
+    assert [line["speaker"] for line in after] == ["Imani", "Rainer", "Imani", "Rainer"]
+    assert (after[2]["index"], after[2]["text"]) == (before[2]["index"], before[2]["text"])
+
+
 def test_conflicting_aliases_are_rejected_and_presets_preserve_existing_ones(
     client: TestClient, services: Services
 ) -> None:

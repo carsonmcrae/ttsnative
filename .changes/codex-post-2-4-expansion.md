@@ -17,6 +17,7 @@ docs: changed
 - Import WAV files in Music & sound effects up to the standard WAV size limit, assign them to books or sections, and review audio imports in Storage.
 - Install optional Kokoro acceleration on compatible Windows PCs with NVIDIA graphics. TTSNative checks for known card and driver incompatibilities before downloading the runtime.
 - Describe an original voice, compare previews, and save it for reading, character casting, and audiobook export. The optional local Voice Designer pack also enables the included Harbor Narrator voice.
+- Change the speaker for an individual quote in Review dialogue, keeping the narration and any other speakers in the sentence.
 
 ## Improved
 
@@ -37,6 +38,7 @@ docs: changed
 - Changing a bundled book's reading mode keeps the voices and effects you assigned by hand.
 - Help guides scroll with the page and open at the top. Scanned PDF review uses the same file picker as other imports.
 - Library views, collections and folders share aligned icons, labels, counts and action columns.
+- Recognize snarled dialogue and follow speakers through clear action beats, pronouns, and alternating turns when the manuscript provides enough context.
 - The page title and transport share a centerline. Player resize and close controls appear on hover or keyboard focus and stay available on touch screens.
 - Kokoro's CPU runtime reduces stalls on machines with fewer available cores, and Chatterbox can recover from recognized CUDA driver and kernel incompatibilities when CPU fallback is allowed.
 

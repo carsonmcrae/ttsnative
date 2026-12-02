@@ -191,15 +191,23 @@ Give characters their own voices, and announcements, calls or broadcasts the sou
   alone. **Clear styling** returns them to the reading voice.
 - **Voices & effects** (above the text) chooses a **Dialogue voice** for quoted speech, styles the
   sentence being read (handy on a phone or with the keyboard), and clears all styling.
-- **Characters** in that same dialog lists speakers named in English dialogue tags around quoted
+- **Characters** in that same dialog lists speakers identified around English quoted
   speech. Tags can come before the quote, as in `Nicole asks, “Ready?”`, or after it, as in
   `“Ready?” asked Nicole.` Choose a voice for each character you want to cast. **Narrator reads
   the narration** keeps the surrounding text in your reading voice.
-- **Review dialogue** shows who the application detected for each line and any nearby clue for
-  unassigned dialogue. Choose a character to correct the sentence, **Use dialogue voice** to leave
-  it unassigned, or **Automatic attribution** to remove your correction. An action near a quotation
-  can suggest a speaker, but you choose whether to use that clue. Corrections apply to playback
-  and new exports. You can [add your own dialogue tags](Settings-and-Models#dialogue-recognition).
+- **Review dialogue** shows who the app detected and nearby clues for uncertain quotes. Choose a
+  character for the quote you want to correct, use the fallback **Dialogue voice**, or clear your
+  override to use attribution again. Other quotes in the same sentence keep their speakers. The
+  surrounding prose keeps the narrator when split dialogue is enabled or a quote is corrected
+  individually. A voice explicitly set for the whole sentence still takes priority. Review
+  corrections apply to playback and new exports.
+
+Link a character's titles and names under **Character aliases**. For example, register “the
+Lantern Keeper” as an alias for “Mira” when both identify the same person throughout a book.
+Two characters can intentionally use the same voice, so voice choice does not link their names.
+The app also uses a clear action beat in the same paragraph and contextual evidence from a
+two-person exchange. Review uncertain lines in scenes with several possible speakers, and
+[add your own dialogue tags](Settings-and-Models#dialogue-recognition) for recurring expressions.
 
 Styled sentences are underlined with a soft tint; hover over one, or use a screen reader, to hear
 how it's styled. A sentence's own voice comes first, then the character's voice, the dialogue voice

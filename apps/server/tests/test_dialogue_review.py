@@ -41,7 +41,7 @@ def test_common_tags_with_long_names_interruption_and_pronouns() -> None:
     assert (lines[2].speaker, lines[2].style) == ("Nicole", QUESTION)
 
 
-def test_action_anchors_supply_candidates_without_assigning_a_voice() -> None:
+def test_standalone_action_binds_the_quote_and_uncertain_cues_stay_suggestions() -> None:
     sentence_groups = [
         "Nicole lowers her gaze. “I am listening!”",
         "“Wait,” Marcus nodded.",
@@ -55,7 +55,7 @@ def test_action_anchors_supply_candidates_without_assigning_a_voice() -> None:
             sentences.append(Sentence(len(sentences), paragraph, "paragraph", text))
     quotes = [line for line in analyse(sentences).values() if line.dialogue]
     assert [(line.speaker, line.suggestion) for line in quotes] == [
-        (None, "Nicole"),
+        ("Nicole", None),
         (None, "Marcus"),
         (None, None),
         (None, None),
