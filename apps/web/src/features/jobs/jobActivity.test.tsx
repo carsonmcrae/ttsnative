@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
-/** Purpose: Verify how the activity log loads, reports background outcomes, and keeps details private. */
+/**
+ * Purpose: Verify the local activity log.
+ * Scope: Loading, refreshing, displayed outcomes, privacy, and keyboard focus.
+ * Does NOT belong: Starting a background job or verifying its server-side behavior.
+ */
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';

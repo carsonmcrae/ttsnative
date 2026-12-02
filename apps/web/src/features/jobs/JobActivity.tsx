@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Show recent local background activity after progress bars and notifications disappear.
- * Scope: Job types, outcomes, and safe troubleshooting details. Does not display job payloads,
- *   document titles, voice descriptions, file paths or raw runtime logs.
+ * Scope: Job types, outcomes, and safe troubleshooting details.
+ * Does NOT belong: Job payloads, document titles, voice descriptions, file paths or raw runtime logs.
  */
 import { Clock3, RefreshCw } from 'lucide-react';
 import { useRef, useState } from 'react';
