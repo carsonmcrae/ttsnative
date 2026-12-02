@@ -171,7 +171,7 @@ it('guides local source setup and checks prerequisites before starting a build',
   ).toBeDisabled();
   expect(calls.map(({ method }) => method)).toEqual(['GET']);
 
-  await user.click(screen.getByRole('button', { name: 'Cancel', exact: true }));
+  await user.click(screen.getByRole('button', { name: /^Cancel$/ }));
   buildToolsReady = true;
   await dictate();
   const install = await screen.findByRole('button', {
