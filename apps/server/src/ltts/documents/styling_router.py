@@ -141,16 +141,28 @@ def set_character_aliases(
     return services.casting.set_aliases(document_id, body)
 
 
+class CastReviewQuery(ApiModel):
+    offset: int = Field(default=0, ge=0)
+    unassigned: bool = False
+    q: str = Field(default="", max_length=160)
+    section: int | None = Field(default=None, ge=0)
+    index: int | None = Field(default=None, ge=0)
+
+
 @router.get("/documents/{document_id}/cast/review")
 def review_cast(
     document_id: DocumentId,
     services: ServicesDep,
-    offset: Annotated[int, Query(ge=0)] = 0,
-    unassigned: bool = False,
-    q: Annotated[str, Query(max_length=160)] = "",
-    section: Annotated[int | None, Query(ge=0)] = None,
+    filters: Annotated[CastReviewQuery, Query()],
 ) -> CastReviewPage:
-    return services.casting.review(document_id, offset, unassigned, query=q, section=section)
+    return services.casting.review(
+        document_id,
+        filters.offset,
+        filters.unassigned,
+        query=filters.q,
+        section=filters.section,
+        target_index=filters.index,
+    )
 
 
 @router.put("/documents/{document_id}/cast/review/{index}", status_code=204)

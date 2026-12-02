@@ -33,6 +33,13 @@ const TOPICS = [
     guides: ['docs/wiki/Getting-Started.md', 'docs/wiki/Reading-Documents.md'],
   },
   {
+    id: 'importing-documents',
+    label: 'Writing and optional setup',
+    sources:
+      /^features\/(?:manuscripts\/|assistant\/|library\/MarkdownReview|settings\/OptionalComponents)/,
+    guides: ['docs/guides/writing-desk.md', 'docs/wiki/Reading-Documents.md'],
+  },
+  {
     id: 'reading-and-listening',
     sources:
       /^features\/(?:player\/|bookmarks\/|music\/|sfx\/|mixer\/|imported-media\/|reader\/(?:ReaderPage|ReaderParts|ReaderPanels|SectionNav|SearchDialog|DocumentText|ReadingExperience))/,

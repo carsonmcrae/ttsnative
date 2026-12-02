@@ -358,6 +358,19 @@ MIGRATIONS: tuple[str, ...] = (
     SEGMENT_INDEX,
     DOCUMENT_EDITS,
     MEDIA_SCHEMA,
+    # 23: original manuscripts, kept separately from library copies.
+    """
+    CREATE TABLE IF NOT EXISTS manuscripts (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        author TEXT NOT NULL,
+        revision INTEGER NOT NULL,
+        updated_at TEXT NOT NULL,
+        chapters TEXT NOT NULL
+    );
+    """,
+    # 24: keep the edited Markdown separately from the immutable uploaded source.
+    "ALTER TABLE document_sources ADD COLUMN edited_markdown TEXT;",
 )
 
 

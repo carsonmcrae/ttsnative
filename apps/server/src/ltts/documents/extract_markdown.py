@@ -4,7 +4,8 @@
 
 Scope: Parses CommonMark with raw HTML disabled; H1/H2 headings start sections, deeper headings
 become heading blocks; links read as their text, images as their alt text; fenced code is skipped
-with a single spoken note so listeners know something was omitted.
+with a single spoken note so listeners know something was omitted. Both kinds of CommonMark line
+break stay inside the paragraph and have a shorter narration pause than a blank line.
 Does NOT belong: Plain-text heuristics (``extract_text.py``).
 """
 
@@ -17,37 +18,39 @@ from markdown_it.token import Token
 
 from ltts.documents.extract_text import decode_bytes
 from ltts.documents.normalize import clean_inline
-from ltts.documents.structures import Block, ExtractedSection, Extraction
-
-_BLOCK_OPEN = {"paragraph_open", "heading_open", "list_item_open", "blockquote_open"}
+from ltts.documents.structures import Block, BlockKind, ExtractedSection, Extraction
 
 
-def _inline_text(token: Token) -> str:
-    parts: list[str] = []
+def _inline_blocks(token: Token, heading_level: int | None) -> list[Block]:
+    lines: list[list[str]] = [[]]
     for child in token.children or []:
-        if child.type in {"text", "code_inline"}:
-            parts.append(child.content)
-        elif child.type == "image":
-            parts.append(child.content or "")
+        if child.type in {"text", "code_inline", "image"}:
+            lines[-1].append(child.content)
         elif child.type in {"softbreak", "hardbreak"}:
-            parts.append(" ")
-    return clean_inline("".join(parts))
+            lines.append([])
+    readable = [line for parts in lines if (line := clean_inline("".join(parts)))]
+    kind: BlockKind = "heading" if heading_level else "paragraph"
+    return [Block(kind, text, line_break=i + 1 < len(readable)) for i, text in enumerate(readable)]
 
 
 class SectionBuilder:
     """Accumulates blocks; H1/H2 headings start a new section."""
 
-    def __init__(self, title: str) -> None:
+    def __init__(self, title: str | None) -> None:
+        self.title = title
         self.sections: list[ExtractedSection] = []
-        self.current = ExtractedSection(title=title)
+        self.current = ExtractedSection(title=title or "Document")
 
-    def add(self, text: str, heading_level: int | None, *, line_break: bool = False) -> None:
-        """Add a block; ``line_break`` says a line break (not a paragraph break) follows it."""
-        if heading_level is not None and heading_level <= 2:
-            self.flush()
-            self.current = ExtractedSection(title=text, blocks=[Block("heading", text, line_break=line_break)])
-        else:
-            self.current.blocks.append(Block("heading" if heading_level else "paragraph", text, line_break=line_break))
+    def add(self, blocks: list[Block], heading_level: int | None = None) -> None:
+        """Add extracted blocks from one Markdown element or HTML line."""
+        if heading_level is not None:
+            heading = " ".join(block.text for block in blocks)
+            if not self.current.blocks:
+                self.title = heading
+            if heading_level <= 2:
+                self.flush()
+                self.current = ExtractedSection(title=heading)
+        self.current.blocks.extend(blocks)
 
     def flush(self) -> None:
         if self.current.blocks:
@@ -56,24 +59,20 @@ class SectionBuilder:
 
 def markdown_to_extraction(source: str, title: str | None) -> Extraction:
     tokens = MarkdownIt("commonmark", {"html": False}).parse(source)
-    builder = SectionBuilder(title or "Document")
+    builder = SectionBuilder(title)
     pending_heading: int | None = None
     for token in tokens:
         if token.type == "heading_open":
             pending_heading = int(token.tag[1])
         elif token.type == "inline":
-            text = _inline_text(token)
-            if text:
-                builder.add(text, pending_heading)
+            blocks = _inline_blocks(token, pending_heading)
+            if blocks:
+                builder.add(blocks, pending_heading)
             pending_heading = None
         elif token.type in {"fence", "code_block"}:
-            builder.add("(A code block is omitted here.)", None)
+            builder.add([Block("paragraph", "(A code block is omitted here.)")])
     builder.flush()
-    sections = builder.sections
-    doc_title = title
-    if sections and sections[0].blocks and sections[0].blocks[0].kind == "heading":
-        doc_title = sections[0].blocks[0].text
-    return Extraction(title=doc_title, sections=sections)
+    return Extraction(title=builder.title, sections=builder.sections)
 
 
 def extract_markdown_file(path: Path, title: str | None) -> Extraction:

@@ -26,6 +26,7 @@ from ltts.errors import ConflictError
 
 _KEY = "user"
 _DIALOGUE = "dialogue"
+_LOCAL_ASSISTANT = "local-assistant"
 _WORD = r"[a-z]+(?:[-'][a-z]+)*"
 _TAG = re.compile(rf"{_WORD}(?: {_WORD}){{0,2}}")
 _TAG_LIMIT = 64
@@ -50,6 +51,12 @@ class Preferences(ApiModel):
     export_format: Literal["wav", "mp3"] = "mp3"
     auto_scroll: bool = True
     skip_seconds: int = Field(default=15, ge=5, le=60)
+
+
+class LocalAssistantConfig(ApiModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
 
 
 class ResetPreferences(ApiModel):
@@ -146,6 +153,13 @@ class PreferenceStore:
     def put(self, prefs: Preferences) -> Preferences:
         self._save(_KEY, prefs)
         return prefs
+
+    def local_assistant(self) -> LocalAssistantConfig:
+        return LocalAssistantConfig.model_validate(self._read(_LOCAL_ASSISTANT))
+
+    def set_local_assistant(self, config: LocalAssistantConfig) -> LocalAssistantConfig:
+        self._save(_LOCAL_ASSISTANT, config)
+        return config
 
     def dialogue_words(self) -> tuple[str, ...]:
         with self._lock:

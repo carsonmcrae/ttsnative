@@ -14,6 +14,7 @@ import { desktop } from '@/lib/desktop';
 
 const PAGE_NAMES: Readonly<Record<string, string>> = {
   library: 'Library',
+  write: 'Writing desk',
   'simple-tts': 'Simple TTS',
   explore: 'Included books',
   read: 'Reader',

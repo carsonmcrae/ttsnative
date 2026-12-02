@@ -150,7 +150,14 @@ class CastingStore:
         ]
 
     def review(
-        self, document_id: str, offset: int, unassigned: bool, *, query: str = "", section: int | None = None
+        self,
+        document_id: str,
+        offset: int,
+        unassigned: bool,
+        *,
+        query: str = "",
+        section: int | None = None,
+        target_index: int | None = None,
     ) -> CastReviewPage:
         document = self._documents.get(document_id)
         chapters = {chapter.index: chapter.title for chapter in document.sections}
@@ -160,6 +167,8 @@ class CastingStore:
         page = []
         total = 0
         for index, line in self._styling.lines(document_id).items():
+            if target_index is not None and index != target_index:
+                continue
             kinds = choices.get(index, {})
             segment = segments[index]
             if not _reviewable(line, kinds, segment, section):

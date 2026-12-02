@@ -227,6 +227,17 @@ test('2.4 features appear on public pages only after their release is published'
   }
 });
 
+test('the Writing desk is only advertised after its release', () => {
+  const features = readFileSync(new URL('../../site/features/index.html', import.meta.url), 'utf8');
+  const current = ['2.5.0'];
+  const next = [...current, '2.6.0'];
+  const pending = dropUnreleased(applyConditions(features, releasedFlags(next, current)));
+  const published = dropUnreleased(applyConditions(features, releasedFlags(next, next)));
+  assert.doesNotMatch(pending, /Write and listen to your manuscript|local Ollama assistant/);
+  assert.match(published, /Write and listen to your manuscript/);
+  assert.match(published, /local Ollama assistant/);
+});
+
 test('nested flags are decided inside unknown wrappers without leaking hidden content', () => {
   const page =
     'before  <!-- if:download -->A<!-- if:released-2.2.0 -->B<!-- /if:released-2.2.0 -->C<!-- /if:download -->\nafter';

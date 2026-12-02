@@ -8,6 +8,7 @@
 import {
   AudioLines,
   BookOpen,
+  BotMessageSquare,
   Database,
   FileArchive,
   Fingerprint,
@@ -16,6 +17,7 @@ import {
   Mic,
   MonitorSmartphone,
   Music2,
+  PackagePlus,
   Palette,
   PlayCircle,
   SlidersHorizontal,
@@ -26,12 +28,14 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { buttonClasses } from '@/components/ui/Button';
 import { Field, Select } from '@/components/ui/Field';
 import { PageHeader } from '@/components/ui/Layout';
+import { AssistantSection } from '@/features/assistant/AssistantSection';
 import { PronunciationSection } from '@/features/pronunciation/PronunciationSection';
 import { cn } from '@/lib/cn';
 import { AudiobookshelfSection } from './AudiobookshelfSection';
 import { DialogueSection } from './DialogueSection';
 import { IncludedBooksSection } from './IncludedBooksSection';
 import { LanSection } from './LanSection';
+import { OptionalComponentsSection } from './OptionalComponentsSection';
 import { AppearanceSection, PlaybackSection, useAppearancePreferences } from './PreferenceSections';
 import { RestoreDefaults } from './RestoreDefaults';
 import { SpeechApiSection } from './SpeechApiSection';
@@ -97,6 +101,12 @@ const groups = [
         component: AudiobookshelfSection,
       },
       { id: 'speech-api', label: 'Speech API', icon: AudioLines, component: SpeechApiSection },
+      {
+        id: 'local-assistant',
+        label: 'Writing assistant',
+        icon: BotMessageSquare,
+        component: AssistantSection,
+      },
     ],
   },
   {
@@ -108,6 +118,12 @@ const groups = [
         label: 'Engines & models',
         icon: SlidersHorizontal,
         component: EnginesSection,
+      },
+      {
+        id: 'optional-components',
+        label: 'Optional components',
+        icon: PackagePlus,
+        component: OptionalComponentsSection,
       },
       { id: 'privacy', label: 'Privacy', icon: Fingerprint, component: PrivacySection },
       { id: 'about', label: 'About', icon: Info, component: AboutSection },

@@ -162,7 +162,13 @@ export function useDeletePreset() {
 
 export function useCastReview(
   documentId: string,
-  query: Readonly<{ offset: number; unassigned: boolean; q: string; section?: number | undefined }>,
+  query: Readonly<{
+    offset: number;
+    unassigned: boolean;
+    q: string;
+    section?: number | undefined;
+    index?: number | undefined;
+  }>,
 ) {
   return useQuery({
     queryKey: [...reviewKey(documentId), query],

@@ -37,6 +37,7 @@ export function CastButton({
   onChanged,
   onPreview,
   onJump,
+  onCorrectSpeaker,
 }: Readonly<{
   documentId: string;
   character?: string | null;
@@ -48,6 +49,7 @@ export function CastButton({
   onChanged: () => void;
   onPreview: () => void;
   onJump: (segment: number, section: number) => void;
+  onCorrectSpeaker: (index: number) => void;
 }>) {
   const [open, setOpen] = useState(Boolean(character));
   const [styleActive, setStyleActive] = useState(false);
@@ -106,7 +108,7 @@ export function CastButton({
             with a sound before them.
           </p>
           {activeIndex === null ? null : (
-            <div>
+            <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
                 onClick={() => {
@@ -115,6 +117,15 @@ export function CastButton({
                 }}
               >
                 Style the sentence being read
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setOpen(false);
+                  onCorrectSpeaker(activeIndex);
+                }}
+              >
+                Correct speaker for the sentence being read
               </Button>
             </div>
           )}

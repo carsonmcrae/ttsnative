@@ -17,6 +17,7 @@ import {
   Mic,
   PanelLeftClose,
   PanelLeftOpen,
+  PenLine,
   Settings,
   Speech,
 } from 'lucide-react';
@@ -28,12 +29,15 @@ import type { EngineInfo } from '@/api/types';
 import { cn } from '@/lib/cn';
 import { readDeviceSetting, saveDeviceSetting } from '@/lib/deviceSettings';
 import { isDesktop } from '@/lib/desktop';
+import { AssistantLauncher } from '@/features/assistant/AssistantLauncher';
 import { GlobalSearch, SearchTrigger, useGlobalSearch } from '@/features/discovery/GlobalSearch';
 import { GuideSpotlight } from '@/features/help/GuideSpotlight';
 import { WalkthroughCard } from '@/features/help/WalkthroughCard';
 import { WalkthroughProvider } from '@/features/help/WalkthroughProvider';
-import { LanIndicator } from '@/features/lan/LanIndicator';
+import { LanIndicator, onThisComputer } from '@/features/lan/LanIndicator';
+import { ChapterInsertionProvider } from '@/features/manuscripts/ChapterInsertion';
 import { PlayerBar } from '@/features/player/PlayerBar';
+import { OptionalSetupNotice } from '@/features/settings/OptionalComponentsSection';
 import { UpdateNotice } from '@/features/updates/UpdateNotice';
 import { UpdatesProvider } from '@/features/updates/UpdatesProvider';
 import { WhatsNew } from '@/features/updates/WhatsNew';
@@ -44,8 +48,21 @@ import { DesktopTitleBar } from './DesktopTitleBar';
 import { DesktopZoomProvider } from './DesktopZoom';
 import { SpeechApiIndicator } from './SpeechApiIndicator';
 
-const NAV: readonly { to: string; label: string; group: string; icon: ReactNode }[] = [
+const NAV: readonly {
+  to: string;
+  label: string;
+  group: string;
+  icon: ReactNode;
+  hostOnly?: boolean;
+}[] = [
   { to: '/library', label: 'Library', group: 'Documents', icon: <BookOpen size={19} /> },
+  {
+    to: '/write',
+    label: 'Writing desk',
+    group: 'Documents',
+    icon: <PenLine size={19} />,
+    hostOnly: true,
+  },
   {
     to: '/simple-tts',
     label: 'Simple TTS',
@@ -180,12 +197,14 @@ function Sidebar({ onSearch }: Readonly<{ onSearch: () => void }>) {
             >
               {group}
             </p>
-            {NAV.filter((item) => item.group === group).map((item) => (
-              <NavLink key={item.to} to={item.to} title={item.label} className={linkClass}>
-                {item.icon}
-                <span className="group-data-[collapsed=true]:sr-only">{item.label}</span>
-              </NavLink>
-            ))}
+            {NAV.filter((item) => item.group === group && (!item.hostOnly || onThisComputer())).map(
+              (item) => (
+                <NavLink key={item.to} to={item.to} title={item.label} className={linkClass}>
+                  {item.icon}
+                  <span className="group-data-[collapsed=true]:sr-only">{item.label}</span>
+                </NavLink>
+              ),
+            )}
           </section>
         ))}
       </nav>
@@ -229,24 +248,28 @@ function Shell() {
               </div>
               <ConnectionBanner />
               <UpdateNotice />
+              <OptionalSetupNotice />
               <WhatsNew version={appVersion()} />
-              <main
-                id="main"
-                tabIndex={-1}
-                // relative: visually hidden (absolutely positioned) elements stay inside this scroll area
-                // instead of stretching the page beyond the window.
-                className="relative min-h-0 flex-1 scrollbar-thin overflow-y-auto focus:outline-none"
-              >
-                <WalkthroughCard />
-                <GuideSpotlight />
-                <Outlet />
-              </main>
+              <div className="relative flex min-h-0 flex-1 flex-col">
+                <ChapterInsertionProvider>
+                  <main
+                    id="main"
+                    tabIndex={-1}
+                    className="relative min-h-0 flex-1 scrollbar-thin overflow-y-auto focus:outline-none"
+                  >
+                    <WalkthroughCard />
+                    <GuideSpotlight />
+                    <Outlet />
+                  </main>
+                  <AssistantLauncher />
+                </ChapterInsertionProvider>
+              </div>
               <PlayerBar />
               <nav
                 aria-label="Main"
                 className="grid grid-cols-7 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
               >
-                {NAV.map((item) => (
+                {NAV.filter((item) => !item.hostOnly).map((item) => (
                   <NavLink
                     key={item.to}
                     to={item.to}

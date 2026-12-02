@@ -19,6 +19,7 @@ import { Field, Input, Textarea } from '@/components/ui/Field';
 import { Popover } from '@/components/ui/Menu';
 import { IndeterminateBar } from '@/components/ui/Spinner';
 import { cn } from '@/lib/cn';
+import { onThisComputer } from '@/features/lan/LanIndicator';
 import { SpeechMarksOption } from './SpeechMarksOption';
 
 const ACCEPTED = '.txt,.md,.markdown,.pdf,.docx,.epub,.html,.htm,.fb2,.fb2.zip,.mobi,.azw,.azw3';
@@ -73,6 +74,7 @@ export function useDocumentIntake() {
   const { mutateAsync: upload } = useUploadDocument();
   const navigate = useNavigate();
   const [state, setState] = useState<UploadState | null>(null);
+  const [markdownFile, reviewMarkdown] = useState<File | null>(null);
   const busy = useRef(false);
   const active = useRef(false);
   useLayoutEffect(() => {
@@ -84,7 +86,19 @@ export function useDocumentIntake() {
 
   const submit = useCallback(
     async (files: readonly File[]) => {
-      if (busy.current || files.length === 0) return;
+      if (busy.current || markdownFile || files.length === 0) return;
+      const first = files[0];
+      if (
+        files.length === 1 &&
+        first &&
+        ['.md', '.markdown'].includes(extensionOf(first.name)) &&
+        !precheck(first) &&
+        onThisComputer()
+      ) {
+        setState(null);
+        reviewMarkdown(first);
+        return;
+      }
       busy.current = true;
       const total = files.length;
       const single = total === 1;
@@ -106,9 +120,15 @@ export function useDocumentIntake() {
       busy.current = false;
       if (active.current) setState({ kind: 'finished', outcomes, total });
     },
-    [navigate, upload],
+    [markdownFile, navigate, upload],
   );
-  return { submit, state, dismiss: () => setState(null) };
+  return {
+    submit,
+    state,
+    markdownFile,
+    closeMarkdown: () => reviewMarkdown(null),
+    dismiss: () => setState(null),
+  };
 }
 
 export function PasteTextDialog({

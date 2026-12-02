@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import '@/features/exports/ExportsPage';
 import '@/features/explore/ExplorePage';
 import '@/features/library/LibraryPage';
+import '@/features/manuscripts/ManuscriptsPage';
 import '@/features/settings/SettingsPage';
 import '@/features/simple-tts/SimpleTtsPage';
 import '@/features/studio/VoiceStudioPage';
@@ -45,6 +46,7 @@ async function renderNavigation(path = '/library') {
     'GET /api/voice-profiles': [],
     'GET /api/system': () => json({ error: { code: 'starting', message: 'Starting.' } }, 503),
     'GET /api/documents': [],
+    'GET /api/manuscripts': [],
     'GET /api/library/works': [],
     'GET /api/library/works/settings': {
       enabled: true,
@@ -198,6 +200,13 @@ describe('App', () => {
     expect(screen.getAllByRole('link', { name: 'Studio' })).toHaveLength(1);
   });
 
+  it('opens the Writing desk through the Library navigation', async () => {
+    const { nav, user } = await renderNavigation();
+    await user.click(nav.getByRole('link', { name: 'Writing desk' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Writing desk' })).toBeVisible();
+    expect(window.location.pathname).toBe('/write');
+  });
+
   it('tells the listener when the voice model needs repair', async () => {
     mockApi({
       'GET /api/engines': [kokoro({ status: 'needs_repair' })],
@@ -227,7 +236,7 @@ describe('App', () => {
       within(documents)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Library', 'Simple TTS', 'Exports']);
+    ).toEqual(['Library', 'Writing desk', 'Simple TTS', 'Exports']);
     const simpleTab = tabs.getByRole('link', { name: 'TTS' });
     expect(simpleTab).toHaveAttribute('title', 'Simple TTS');
     await user.click(simpleTab);

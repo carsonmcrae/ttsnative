@@ -22,6 +22,7 @@ from fastapi.concurrency import run_in_threadpool
 from ltts.common import ensure_free_space, new_id, save_request_body
 from ltts.container import Services, ServicesDep
 from ltts.documents.bookmarks import BookmarkIn, BookmarkOut, NoteUpdate
+from ltts.documents.markdown_review import MarkdownPreview, MarkdownPreviewInput, MarkdownReadingPreview
 from ltts.documents.schemas import (
     DocumentDetail,
     DocumentSummary,
@@ -43,6 +44,7 @@ DocumentId = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")]
 BookmarkId = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")]
 MAX_SEARCH_HITS = 200
 _PREVIEW_LOCAL_ONLY = "PDF previews can only be reviewed on the computer running TTSNative."
+_MARKDOWN_LOCAL_ONLY = "Markdown previews can only be reviewed on the computer running TTSNative."
 
 
 @router.get("")
@@ -104,6 +106,35 @@ async def preview_pdf(
 def import_preview(body: PdfPreviewCommit, request: Request, services: ServicesDep) -> DocumentDetail:
     require_local_client(request, _PREVIEW_LOCAL_ONLY)
     return services.document_service.import_preview(body)
+
+
+@router.post("/markdown-preview")
+async def preview_markdown(
+    request: Request,
+    services: ServicesDep,
+    filename: Annotated[str, Query(min_length=1, max_length=255)],
+) -> MarkdownPreview:
+    require_local_client(request, _MARKDOWN_LOCAL_ONLY)
+    target, size, digest = await _receive_upload(request, services)
+    return await run_in_threadpool(services.document_service.preview_markdown, target, filename, size, digest)
+
+
+@router.post("/markdown-preview/refresh")
+def refresh_markdown(body: MarkdownPreviewInput, request: Request, services: ServicesDep) -> MarkdownReadingPreview:
+    require_local_client(request, _MARKDOWN_LOCAL_ONLY)
+    return services.document_service.refresh_markdown(body)
+
+
+@router.post("/{document_id}/markdown-preview")
+def preview_saved_markdown(document_id: DocumentId, request: Request, services: ServicesDep) -> MarkdownPreview:
+    require_local_client(request, _MARKDOWN_LOCAL_ONLY)
+    return services.document_service.preview_saved_markdown(document_id)
+
+
+@router.post("/markdown-preview/commit", status_code=201)
+def import_markdown(body: MarkdownPreviewInput, request: Request, services: ServicesDep) -> DocumentDetail:
+    require_local_client(request, _MARKDOWN_LOCAL_ONLY)
+    return services.document_service.import_markdown(body)
 
 
 @router.post("/text", status_code=201)

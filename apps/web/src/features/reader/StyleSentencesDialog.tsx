@@ -4,9 +4,8 @@
  * Purpose: Choose how selected sentences should sound.
  * Scope:
  *   - Always shown: voice (a character, an accent), effect (a loudspeaker announcement, a phone call,
- *     a radio, a quiet aside…) and a sound before the sentence (cloned voices only).
- *   - Under "More options": the speaking style for studio voices, a pause after the sentence and,
- *     for one sentence, its takes.
+ *     a radio, a quiet aside…), a sound before the sentence (cloned voices only) and a pause after it.
+ *   - Under "More options": the speaking style for studio voices and, for one sentence, its takes.
  *   - For several sentences, a choice that differs between them is kept unless changed.
  *   - "Clear styling" returns them to normal. The player then fetches the new audio.
  *   - "Skip when reading" leaves them out of playback and exports; "Read this sentence" brings back
@@ -246,6 +245,15 @@ export function StyleSentencesDialog({
           none="No sound"
           options={SOUND_LABELS}
         />
+        <ChoiceField
+          label="Pause after it"
+          hint="Instead of the usual pause after this sentence."
+          value={values.pauseMs}
+          mixed={initial.pauseMs === KEEP}
+          onChange={set('pauseMs')}
+          none="The usual pause"
+          options={PAUSE_LABELS}
+        />
         <details className="group rounded-[var(--radius-md)] border border-line p-3">
           <summary className="cursor-pointer text-sm font-medium select-none">More options</summary>
           <div className="mt-4 flex flex-col gap-4">
@@ -257,15 +265,6 @@ export function StyleSentencesDialog({
               onChange={set('style')}
               none="Chosen from the text"
               options={STYLE_LABELS}
-            />
-            <ChoiceField
-              label="Pause after it"
-              hint="Instead of the usual pause after this sentence."
-              value={values.pauseMs}
-              mixed={initial.pauseMs === KEEP}
-              onChange={set('pauseMs')}
-              none="The usual pause"
-              options={PAUSE_LABELS}
             />
             {single === undefined ? null : (
               <TakePicker

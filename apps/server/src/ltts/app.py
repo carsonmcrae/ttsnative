@@ -135,7 +135,10 @@ def _register_routes(app: FastAPI) -> None:
     from ltts.lan.router import router as lan_router
     from ltts.library.router import presets_router
     from ltts.library.router import router as catalog_router
+    from ltts.local_assistant import router as assistant_router
+    from ltts.manuscripts import router as manuscripts_router
     from ltts.media_router import router as media_router
+    from ltts.optional_setup import router as setup_router
     from ltts.preferences import router as preferences_router
     from ltts.pronunciation.router import router as pronunciation_router
     from ltts.recovery_portable_router import router as portable_router
@@ -184,4 +187,7 @@ def _register_routes(app: FastAPI) -> None:
         app.include_router(router)
     app.include_router(portable_router)
     app.include_router(recovery_router)
+    app.include_router(assistant_router)
+    app.include_router(manuscripts_router)
+    app.include_router(setup_router)
     add_operations(app, _native, routers)

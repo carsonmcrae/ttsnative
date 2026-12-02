@@ -151,6 +151,44 @@ describe('EnginePanel', () => {
     }); // prettier-ignore
   });
 
+  it('keeps each engine setup panel independently labelled and selectable', async () => {
+    mockApi(base);
+    const user = userEvent.setup();
+    const selectedEngine = engine({
+      status: 'not_installed',
+      installOptions: [
+        {
+          id: 'cpu',
+          label: 'CPU',
+          description: '',
+          downloadBytes: 1,
+          diskBytes: 2,
+          recommended: true,
+        },
+        {
+          id: 'gpu',
+          label: 'GPU',
+          description: '',
+          downloadBytes: 1,
+          diskBytes: 2,
+          recommended: false,
+        },
+      ],
+    });
+    renderWithApp(
+      <>
+        <EnginePanel engine={selectedEngine} />
+        <EnginePanel engine={selectedEngine} />
+      </>,
+    );
+    const [one, two] = screen.getAllByRole('article', { name: selectedEngine.name });
+    expect(one!.getAttribute('aria-labelledby')).not.toBe(two!.getAttribute('aria-labelledby'));
+    const gpu = within(two!).getByRole('radio', { name: /GPU/ });
+    await user.click(gpu);
+    expect(gpu).toBeChecked();
+    expect(within(one!).getByRole('radio', { name: /CPU/ })).toBeChecked();
+  });
+
   it('says why a PC can never install an engine instead of offering it', () => {
     mockApi(base);
     const blockedReason = 'Windows on this PC is in S mode, which only runs software from the Microsoft Store.'; // prettier-ignore

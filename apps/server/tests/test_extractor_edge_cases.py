@@ -145,10 +145,13 @@ def test_epub_without_a_readable_package_is_reported(tmp_path: Path, container: 
 
 
 # -- Markdown and HTML -------------------------------------------------------------
-def test_markdown_soft_breaks_join_and_empty_headings_are_skipped() -> None:
+def test_markdown_soft_breaks_and_empty_headings() -> None:
     result = markdown_to_extraction("Line one\nline two\n\n# ![](x.png)\n\nAfter.", "Given")
     assert result.title == "Given"  # the first section does not open with a heading
-    assert blocks_of(result) == [("Given", [("paragraph", "Line one line two"), ("paragraph", "After.")])]
+    assert blocks_of(result) == [
+        ("Given", [("paragraph", "Line one"), ("paragraph", "line two"), ("paragraph", "After.")])
+    ]
+    assert [block.line_break for block in result.sections[0].blocks] == [True, False, False]
 
 
 def test_meaningful_image_alt_text_is_read() -> None:

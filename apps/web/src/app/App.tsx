@@ -27,6 +27,7 @@ import { PageError } from './PageError';
 
 const LibraryPage = lazy(() => import('@/features/library/LibraryPage'));
 const SimpleTtsPage = lazy(() => import('@/features/simple-tts/SimpleTtsPage'));
+const ManuscriptsPage = lazy(() => import('@/features/manuscripts/ManuscriptsPage'));
 const ExplorePage = lazy(() => import('@/features/explore/ExplorePage'));
 const ReaderPage = lazy(() => import('@/features/reader/ReaderPage'));
 const VoiceLibraryPage = lazy(() => import('@/features/voices/VoiceLibraryPage'));
@@ -119,6 +120,14 @@ function createRouter() {
               element: (
                 <Page>
                   <LibraryPage />
+                </Page>
+              ),
+            },
+            {
+              path: 'write/:manuscriptId?',
+              element: (
+                <Page>
+                  <ManuscriptsPage />
                 </Page>
               ),
             },

@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Review and correct dialogue across a manuscript.
- * Scope: Search, chapter and speaker filters, surrounding text, auditioning the saved reading plan,
- *   and undo or redo of manual corrections made during this review.
+ * Scope: Search, chapter and speaker filters, exact-sentence review, surrounding text, auditioning
+ *   the saved reading plan, and undo or redo of manual corrections made during this review.
  * Does NOT belong: Speaker inference, voice assignment, or cast presets.
  */
 import { useMutation } from '@tanstack/react-query';
@@ -17,10 +17,11 @@ import {
 } from '@/api/stylingQueries';
 import type { CastReviewLine, SectionOut } from '@/api/types';
 import { Button } from '@/components/ui/Button';
+import { closeOnly, Dialog } from '@/components/ui/Dialog';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
-import { Field, Input, Select } from '@/components/ui/Field';
-import { SearchFilters } from '@/components/ui/SearchFilters';
+import { Field, Select } from '@/components/ui/Field';
 import { useClipPlayer } from '@/features/studio/useClipPlayer';
+import { type CastFilters, CastReviewFilters, ReviewPagination } from './CastReviewFilters';
 
 const sources: Record<CastReviewLine['source'], string> = {
   detected: 'Detected',
@@ -205,7 +206,7 @@ function ReviewLine({
   names: readonly string[];
   correction: ReturnType<typeof useCorrections>;
   preview: ReturnType<typeof useReviewPreview>;
-  onJump: Jump;
+  onJump?: Jump | undefined;
 }>) {
   const detected = line.detectedSpeakers ?? [];
   const multipleSpeakers = line.source === 'detected' && detected.length > 1;
@@ -221,7 +222,6 @@ function ReviewLine({
     : undefined;
   if (quotes.length > 0) sentenceHint = 'Applies to quotes that have no individual correction.';
   const busy = correction.busy || preview.busy;
-  const sectionIndex = line.sectionIndex;
   return (
     <li className="flex flex-col gap-2 rounded-[var(--radius-md)] border border-line p-3">
       <p className="text-xs text-muted">
@@ -275,18 +275,27 @@ function ReviewLine({
         >
           Preview
         </Button>
-        {typeof sectionIndex === 'number' ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={`Show ${indexLabel} in reader`}
-            onClick={() => onJump(line.index, sectionIndex)}
-          >
-            Show in reader
-          </Button>
-        ) : null}
+        <JumpToReviewLine line={line} onJump={onJump} />
       </div>
     </li>
+  );
+}
+
+function JumpToReviewLine({
+  line,
+  onJump,
+}: Readonly<{ line: CastReviewLine; onJump: Jump | undefined }>) {
+  const { index, sectionIndex } = line;
+  if (!onJump || typeof sectionIndex !== 'number') return null;
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      aria-label={`Show sentence ${index + 1} in reader`}
+      onClick={() => onJump(index, sectionIndex)}
+    >
+      Show in reader
+    </Button>
   );
 }
 
@@ -322,125 +331,63 @@ function ReviewActions({
   );
 }
 
-export function CastReview({
+interface ReviewProps {
+  documentId: string;
+  voiceId: string;
+  pace: number;
+  onChanged: () => void;
+  onPreview: () => void;
+}
+
+interface ReviewPaging {
+  offset: number;
+  onOffset: (offset: number) => void;
+}
+
+function ReviewResults({
+  review,
   documentId,
-  sections,
   voiceId,
   pace,
   onChanged,
   onPreview,
   onJump,
-}: Readonly<{
-  documentId: string;
-  sections: readonly Section[];
-  voiceId: string;
-  pace: number;
-  onChanged: () => void;
-  onPreview: () => void;
-  onJump: Jump;
-}>) {
-  const [offset, setOffset] = useState(0);
-  const [draft, setDraft] = useState('');
-  const [query, setQuery] = useState('');
-  const [section, setSection] = useState<number | undefined>();
-  const [unassigned, setUnassigned] = useState(false);
-  const review = useCastReview(documentId, { offset, unassigned, q: query, section });
+  paging,
+}: Readonly<
+  ReviewProps & {
+    review: ReturnType<typeof useCastReview>;
+    onJump?: Jump;
+    paging?: ReviewPaging;
+  }
+>) {
   const characters = useCharacters(documentId);
   const preview = useReviewPreview(documentId, voiceId, pace, onPreview);
   const correction = useCorrections(documentId, onChanged, preview.stop);
   const names = (characters.data ?? []).map(({ name }) => name);
   const result = review.data;
-  const pageSize = result?.pageSize ?? 0;
 
   return (
-    <section aria-label="Review dialogue" className="flex flex-col gap-3">
-      <p className="text-sm text-muted">
-        Choose a speaker for a quote to correct playback and new exports. You can also clear each
-        correction in the same menu.
-      </p>
-      <SearchFilters
-        label="Filters"
-        activeCount={Number(unassigned) + Number(section !== undefined)}
-        search={
-          <form
-            role="search"
-            aria-label="Search dialogue"
-            className="flex min-w-0 items-end gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setQuery(draft.trim());
-              setOffset(0);
-            }}
-          >
-            <Field label="Dialogue text or speaker" className="min-w-0 flex-1">
-              {({ id }) => (
-                <Input
-                  id={id}
-                  type="search"
-                  maxLength={160}
-                  value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
-                  className="max-sm:h-11"
-                />
-              )}
-            </Field>
-            <Button type="submit" className="px-2 max-sm:h-11 sm:px-3">
-              Search
-            </Button>
-          </form>
-        }
-      >
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Show lines">
-            {({ id }) => (
-              <Select
-                id={id}
-                value={unassigned ? 'unassigned' : 'all'}
-                onChange={(event) => {
-                  setUnassigned(event.target.value === 'unassigned');
-                  setOffset(0);
-                }}
-              >
-                <option value="all">All dialogue</option>
-                <option value="unassigned">Unassigned dialogue</option>
-              </Select>
-            )}
-          </Field>
-          <Field label="Chapter or section">
-            {({ id }) => (
-              <Select
-                id={id}
-                value={section ?? 'all'}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setSection(value === 'all' ? undefined : Number(value));
-                  setOffset(0);
-                }}
-              >
-                <option value="all">All sections</option>
-                {sections.map(({ index, title }) => (
-                  <option key={index} value={index}>
-                    {title}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-        </div>
-      </SearchFilters>
+    <>
       <ReviewActions correction={correction} preview={preview} />
       {review.isPending ? <StatusRegion>Loading dialogue…</StatusRegion> : null}
       {review.isError ? <Banner tone="error">{describeError(review.error)}</Banner> : null}
       {correction.error ? <Banner tone="error">{describeError(correction.error)}</Banner> : null}
       {preview.error ? <Banner tone="error">{describeError(preview.error)}</Banner> : null}
       {result?.lines.length === 0 ? (
-        <StatusRegion>No matching dialogue on this page.</StatusRegion>
+        <StatusRegion>
+          {paging
+            ? 'No matching dialogue on this page.'
+            : 'No quoted dialogue was detected in this sentence. You can still change how the whole sentence is read with Voice & effect.'}
+        </StatusRegion>
       ) : null}
       {result?.lines.length ? (
         <>
-          <StatusRegion>
-            Showing {offset + 1}–{offset + result.lines.length} of {result.total} dialogue lines.
-          </StatusRegion>
+          {paging ? (
+            <StatusRegion>
+              Showing {paging.offset + 1}–{paging.offset + result.lines.length} of {result.total}{' '}
+              dialogue lines.
+            </StatusRegion>
+          ) : null}
           <ul className="flex flex-col gap-2">
             {result.lines.map((line) => (
               <ReviewLine
@@ -455,24 +402,86 @@ export function CastReview({
           </ul>
         </>
       ) : null}
-      {result && (offset > 0 || offset + pageSize < result.total) ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            onClick={() => setOffset(Math.max(0, offset - pageSize))}
-            disabled={offset === 0 || correction.busy}
-          >
-            Previous page
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => setOffset(offset + pageSize)}
-            disabled={offset + pageSize >= result.total || correction.busy}
-          >
-            Next page
-          </Button>
-        </div>
+      {result && paging ? (
+        <ReviewPagination
+          {...paging}
+          pageSize={result.pageSize}
+          total={result.total}
+          busy={correction.busy}
+        />
       ) : null}
+    </>
+  );
+}
+
+export function PassageSpeakerDialog({
+  index,
+  onClose,
+  onCloseAutoFocus,
+  ...props
+}: Readonly<
+  ReviewProps & {
+    index: number;
+    onClose: () => void;
+    onCloseAutoFocus: (event: Event) => void;
+  }
+>) {
+  const review = useCastReview(props.documentId, { offset: 0, unassigned: false, q: '', index });
+  return (
+    <Dialog
+      open
+      onOpenChange={closeOnly(onClose)}
+      onCloseAutoFocus={onCloseAutoFocus}
+      title="Correct speaker"
+      description="Choose who speaks each quote in this sentence. The change applies to this document’s playback and new exports."
+    >
+      <div className="flex flex-col gap-3">
+        <ReviewResults review={review} {...props} />
+      </div>
+    </Dialog>
+  );
+}
+
+export function CastReview({
+  documentId,
+  sections,
+  onJump,
+  ...props
+}: Readonly<
+  ReviewProps & {
+    sections: readonly Section[];
+    onJump: Jump;
+  }
+>) {
+  const [offset, setOffset] = useState(0);
+  const [filters, setFilters] = useState<CastFilters>({
+    q: '',
+    unassigned: false,
+    section: undefined,
+  });
+  const review = useCastReview(documentId, { offset, ...filters });
+
+  return (
+    <section aria-label="Review dialogue" className="flex flex-col gap-3">
+      <p className="text-sm text-muted">
+        Choose a speaker for a quote to correct playback and new exports. You can also clear each
+        correction in the same menu.
+      </p>
+      <CastReviewFilters
+        sections={sections}
+        filters={filters}
+        onChange={(next) => {
+          setFilters(next);
+          setOffset(0);
+        }}
+      />
+      <ReviewResults
+        review={review}
+        documentId={documentId}
+        onJump={onJump}
+        paging={{ offset, onOffset: setOffset }}
+        {...props}
+      />
     </section>
   );
 }

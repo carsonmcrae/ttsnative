@@ -12,6 +12,43 @@ import { expect, test } from '@playwright/test';
 import { isSegmentAudio, pasteText, play, uploadFixture, waitForActiveSegment } from './helpers';
 
 test.describe('reading aloud', () => {
+  test('corrects a repeated quote and its pause from the selected reader passage', async ({
+    page,
+  }) => {
+    const quote = 'Mira says, “Meet me at the dock.”';
+    await pasteText(page, `${quote}\n\nRain taps the tin roof.\n\n${quote}`, 'Passage correction');
+    const occurrences = page.locator('.reader-seg').filter({ hasText: quote });
+    await expect(occurrences).toHaveCount(2);
+    const second = occurrences.nth(1);
+    const select = () =>
+      second.evaluate((element) => {
+        const range = new Range();
+        range.selectNodeContents(element);
+        const selection = document.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      });
+    await select();
+    await page.getByRole('button', { name: 'Correct speaker', exact: true }).click();
+    const correction = page.getByRole('dialog', { name: 'Correct speaker' });
+    const speaker = correction.getByLabel('Speaker for quote 1 of sentence 3');
+    await expect(speaker).toHaveValue('automatic');
+    await speaker.selectOption({ label: 'Use dialogue voice' });
+    await expect(speaker).toHaveValue('name:');
+    await correction.getByRole('button', { name: 'Undo correction' }).click();
+    await expect(speaker).toHaveValue('automatic');
+    await correction.getByRole('button', { name: 'Close' }).click();
+    await expect(second).toBeFocused();
+
+    await select();
+    await page.getByRole('button', { name: 'Voice & effect' }).click();
+    const options = page.getByRole('dialog', { name: 'Voice and effect' });
+    await options.getByLabel('Pause after it').selectOption({ label: 'No added pause' });
+    await options.getByRole('button', { name: 'Apply' }).click();
+    await expect(second).toHaveAccessibleDescription('No added pause');
+    await expect(occurrences.nth(0)).toHaveAttribute('data-styled', 'false');
+  });
+
   test('local library, document creation and narration work without internet @cross-browser', async ({
     page,
     request,
@@ -86,6 +123,12 @@ test.describe('reading aloud', () => {
   for (const [file, sentence, section] of formats) {
     test(`extracts ${file} and narrates it`, async ({ page }) => {
       await uploadFixture(page, file);
+      if (file.endsWith('.md')) {
+        await page
+          .getByRole('dialog', { name: 'Review Markdown' })
+          .getByRole('button', { name: 'Add to library' })
+          .click();
+      }
       await expect(page).toHaveURL(/\/read\/[0-9a-f]{32}$/);
       await expect(page.getByText(sentence, { exact: false }).first()).toBeVisible();
       await expect(
@@ -96,6 +139,82 @@ test.describe('reading aloud', () => {
       expect((await audio).status()).toBe(200);
     });
   }
+
+  test('reviews, edits and narrates Windows Markdown without an internet connection', async ({
+    page,
+    context,
+  }) => {
+    await context.route(
+      (url) => !['127.0.0.1', 'localhost'].includes(url.hostname),
+      (route) => route.abort(),
+    );
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+    });
+    await page.goto('/library');
+    const heading = 'Reading Windows Markdown';
+    const first = 'The dog waits by the door.';
+    const second = 'The rain falls gently tonight.';
+    const third = 'The lamp burns brightly.';
+    const paragraph = 'The sun rises over the distant hills.';
+    const source = `# ${heading}\r\n\r\n${first}\r\n${second}  \r\nThe lamp was on.\r\n\r\n${paragraph}`;
+    const importedSource = source.replaceAll('\r\n', '\n').replace('The lamp was on.', third);
+    await page.getByTestId('file-input').setInputFiles({
+      name: 'review.markdown',
+      mimeType: 'text/markdown',
+      buffer: Buffer.from(source, 'utf-8'),
+    });
+    const review = page.getByRole('dialog', { name: 'Review Markdown' });
+    const editor = review.getByRole('textbox', { name: 'Markdown source' });
+    await expect(editor).toHaveValue(source.replaceAll('\r\n', '\n'));
+    await editor.fill(importedSource);
+    await review.getByRole('button', { name: 'Preview changes' }).click();
+    await expect(review.getByRole('region', { name: 'Reading preview' })).toContainText(third);
+    await review.getByRole('button', { name: 'Add with edits' }).click();
+    await expect(page).toHaveURL(/\/read\/[0-9a-f]{32}$/);
+    const originalPath = new URL(page.url()).pathname;
+    const firstLine = page.getByRole('button', { name: first, exact: true });
+    await expect(firstLine).toBeVisible();
+    const firstParagraph = page.getByRole('paragraph').filter({ has: firstLine });
+    await expect(firstParagraph.locator('br')).toHaveCount(2);
+    await expect(firstParagraph).toContainText(second);
+    await expect(firstParagraph).toContainText(third);
+    await expect(firstParagraph).not.toContainText(paragraph);
+    await expect(page.getByRole('button', { name: paragraph, exact: true })).toBeVisible();
+    expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+    const audio = page.waitForResponse((response) => isSegmentAudio(response, 1));
+    await firstLine.click();
+    const response = await audio;
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toBe('audio/wav');
+    await waitForActiveSegment(page, 2);
+
+    const library = page.getByRole('link', { name: 'Library', exact: true }).first();
+    await library.click();
+    await page.getByRole('button', { name: `Options for ${heading}` }).click();
+    await page.getByRole('button', { name: 'Edit Markdown source…' }).click();
+    const revision = page.getByRole('dialog', { name: 'Edit Markdown source' });
+    const revisionSource = revision.getByRole('textbox', { name: 'Markdown source' });
+    await expect(revisionSource).toHaveValue(importedSource);
+    const saveRevision = revision.getByRole('button', { name: 'Save revised copy' });
+    await expect(saveRevision).toBeDisabled();
+    const revisedTitle = 'Windows Markdown revised copy';
+    const revisedLine = 'A streetlamp lights the path.';
+    await revisionSource.fill(
+      importedSource.replace(heading, revisedTitle).replace(third, revisedLine),
+    );
+    await saveRevision.click();
+    await expect(page.getByRole('heading', { name: revisedTitle, level: 1 })).toBeVisible();
+    await expect(page.getByRole('button', { name: revisedLine, exact: true })).toBeVisible();
+    expect(new URL(page.url()).pathname).not.toBe(originalPath);
+
+    await library.click();
+    await expect(page.getByRole('link', { name: revisedTitle, exact: true })).toBeVisible();
+    await page.getByRole('link', { name: heading, exact: true }).click();
+    await expect(page).toHaveURL((url) => url.pathname === originalPath);
+    await expect(page.getByRole('button', { name: third, exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: revisedLine, exact: true })).toHaveCount(0);
+  });
 
   test('rejects invalid uploads with clear explanations', async ({ page }) => {
     await uploadFixture(page, 'disguised.pdf');
