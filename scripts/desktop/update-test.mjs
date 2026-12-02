@@ -15,8 +15,16 @@
  * Does NOT belong: The installer smoke test (smoke-test.mjs) or release builds (build.mjs).
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -204,11 +212,36 @@ async function retryRefused(page, dialog, what) {
   check(isRunning() && installedVersion() === OLD, `${what} is refused; the app keeps running`);
 }
 
+/** @param {import('@playwright/test').Page} page @param {string} origin @param {string} destination */
+async function saveUpdateBackup(page, origin, destination) {
+  const backups = page.getByRole('region', { name: 'Portable backups' });
+  const created = page.waitForResponse(
+    (response) => response.url().endsWith('/api/recovery/archives') && response.status() === 201,
+  );
+  await backups.getByRole('button', { name: 'Create portable backup' }).click();
+  const backup = /** @type {{ id: string, scope: string }} */ (await (await created).json());
+  check(backup.scope === 'complete', 'Back up first creates a complete backup');
+  const url = `/api/recovery/archives/${backup.id}/download`;
+  const row = backups.getByRole('listitem').filter({ has: page.locator(`a[href="${url}"]`) });
+  await row.getByRole('button', { name: 'Verify backup' }).click();
+  await backups.getByText(/Backup verified/).waitFor();
+  const archive = await fetch(new URL(url, origin), {
+    headers: { 'x-ltts-client': 'update-test' },
+  });
+  check(archive.ok, 'the verified archive can be downloaded');
+  const bytes = Buffer.from(await archive.arrayBuffer());
+  check(bytes.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])), 'download is a ZIP');
+  writeFileSync(destination, bytes);
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
 /**
  * Installs A, refuses a wrong signature (A's own, then one from a key the app doesn't know) and a
  * broken download, then updates to B.
  */
 async function verify(/** @type {string} */ older, /** @type {string} */ newer) {
+  const backupDirectory = mkdtempSync(path.join(tmpdir(), 'ttsnative-update-backup-'));
+  const backupPath = path.join(backupDirectory, 'verified.zip');
   const server = updateServer(newer, {
     'bad-signature': readFileSync(`${older}.sig`, 'utf8'),
     'other-key': signWithAnotherKey(newer),
@@ -236,7 +269,15 @@ async function verify(/** @type {string} */ older, /** @type {string} */ newer) 
       'the notice shows the new notes',
     );
     await notice.getByRole('button', { name: 'Update now' }).click();
-    const dialog = page.getByRole('dialog');
+    const dialog = page.getByRole('dialog', { name: `TTSNative ${NEW} is available` });
+    check(
+      await dialog.getByRole('button', { name: 'Install and restart' }).isDisabled(),
+      'installation waits for a backup decision',
+    );
+    await dialog.getByRole('link', { name: 'Back up first' }).click();
+    const backupDigest = await saveUpdateBackup(page, origin, backupPath);
+    await notice.getByRole('button', { name: 'Update now' }).click();
+    await dialog.getByRole('button', { name: 'I saved a backup' }).click();
     await dialog.getByRole('button', { name: 'Install and restart' }).click();
     await dialog
       .getByRole('alert')
@@ -267,9 +308,18 @@ async function verify(/** @type {string} */ older, /** @type {string} */ newer) 
     check(isRunning(), 'TTSNative reopened after the update');
     const documents = await (await fetch(`${reopened}/api/documents`)).text();
     check(documents.includes(document.id), 'the document is still there after the update');
+    check(
+      createHash('sha256').update(readFileSync(backupPath)).digest('hex') === backupDigest,
+      'the saved backup is byte-identical after the update',
+    );
   } finally {
     server.close();
-    await endApp();
+    try {
+      await endApp();
+    } finally {
+      rmSync(backupPath, { force: true });
+      rmdirSync(backupDirectory);
+    }
   }
 }
 
