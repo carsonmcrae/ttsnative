@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/Button';
 import { closeOnly, Dialog } from '@/components/ui/Dialog';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Textarea } from '@/components/ui/Field';
+import { keyedItems } from '@/lib/keyedItems';
 
 type MarkdownPreview = components['schemas']['MarkdownPreview'];
 type ReadingPreview = components['schemas']['MarkdownReadingPreview'];
@@ -30,20 +31,21 @@ function Preview({ preview, current }: Readonly<{ preview: ReadingPreview; curre
       <h3 id={heading} className="text-sm font-medium">
         Reading preview
       </h3>
-      {!current ? <p className="text-xs text-muted">Preview shows the last checked text.</p> : null}
+      {current ? null : <p className="text-xs text-muted">Preview shows the last checked text.</p>}
       <div className="min-h-48 scrollbar-thin overflow-y-auto rounded-[var(--radius-md)] border border-line bg-surface-2 px-4 py-3 sm:h-80">
         <p className="mb-4 text-xs font-medium [overflow-wrap:anywhere] text-muted">
           {preview.title}
         </p>
         <div className="space-y-3 text-sm leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap">
-          {preview.blocks.map(({ kind, text }, index) =>
-            kind === 'heading' ? (
-              <h4 key={index} className="font-semibold">
-                {text}
-              </h4>
-            ) : (
-              <p key={index}>{text}</p>
-            ),
+          {keyedItems(preview.blocks, ({ kind, text }) => kind + ':' + text).map(
+            ({ key, item: { kind, text } }) =>
+              kind === 'heading' ? (
+                <h4 key={key} className="font-semibold">
+                  {text}
+                </h4>
+              ) : (
+                <p key={key}>{text}</p>
+              ),
           )}
         </div>
         {preview.truncated ? (
@@ -278,6 +280,39 @@ function useMarkdownReview(source: DraftSource, close: () => void) {
   };
 }
 
+function ReviewBody({
+  name,
+  review,
+}: Readonly<{ name: string; review: ReturnType<typeof useMarkdownReview> }>) {
+  const { text, input, reading, changed, saving, preparing } = review;
+  return (
+    <div className="space-y-4">
+      <p className="text-sm font-medium [overflow-wrap:anywhere]">{name}</p>
+      {review.loadingDraft ? <StatusRegion>Preparing reading preview…</StatusRegion> : null}
+      {input && reading ? (
+        <ReviewEditor
+          text={text}
+          reading={reading}
+          current={review.current}
+          saving={saving}
+          refreshing={preparing}
+          onChange={review.setEdits}
+          reset={changed ? review.reset : undefined}
+          refresh={() => review.refreshDraft({ previewId: input.previewId, text })}
+        />
+      ) : null}
+      {review.error ? (
+        <ReviewError
+          error={review.error}
+          code={review.code}
+          canReload={review.canReload}
+          reload={review.reload}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 export function MarkdownReviewDialog({
   source,
   close,
@@ -289,7 +324,7 @@ export function MarkdownReviewDialog({
   const description = existing
     ? 'Save a revised copy in your Library. Your original document, reading edits, notes, cast and progress stay where they are.'
     : 'Check how this file will read. Edits apply to the library copy.';
-  const { text, input, reading, changed, saving, preparing } = review;
+  const { text, input, changed, saving, preparing } = review;
   const importLabel = changed ? 'Add with edits' : 'Add to library';
   return (
     <Dialog
@@ -310,30 +345,7 @@ export function MarkdownReviewDialog({
         />
       }
     >
-      <div className="space-y-4">
-        <p className="text-sm font-medium [overflow-wrap:anywhere]">{name}</p>
-        {review.loadingDraft ? <StatusRegion>Preparing reading preview…</StatusRegion> : null}
-        {input && reading ? (
-          <ReviewEditor
-            text={text}
-            reading={reading}
-            current={review.current}
-            saving={saving}
-            refreshing={preparing}
-            onChange={review.setEdits}
-            reset={changed ? review.reset : undefined}
-            refresh={() => review.refreshDraft({ previewId: input.previewId, text })}
-          />
-        ) : null}
-        {review.error ? (
-          <ReviewError
-            error={review.error}
-            code={review.code}
-            canReload={review.canReload}
-            reload={review.reload}
-          />
-        ) : null}
-      </div>
+      <ReviewBody name={name} review={review} />
     </Dialog>
   );
 }

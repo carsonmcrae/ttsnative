@@ -228,7 +228,7 @@ export default function SimpleTtsPage() {
         >
           {({ id, describedBy, invalid }) => (
             <>
-              {!openFile.isPending ? (
+              {openFile.isPending ? null : (
                 <DictationButton
                   controls={id}
                   onText={(passage) => {
@@ -242,7 +242,7 @@ export default function SimpleTtsPage() {
                     });
                   }}
                 />
-              ) : null}
+              )}
               <Textarea
                 ref={field}
                 id={id}

@@ -22,7 +22,7 @@ type ChapterTextProps = Readonly<{
 }>;
 
 export function ChapterTextField({ value, disabled, onChange }: ChapterTextProps) {
-  const [requestedMode, setMode] = useState<'visual' | 'source'>('visual');
+  const [requestedMode, setRequestedMode] = useState<'visual' | 'source'>('visual');
   const [edited, setEdited] = useState<string | null>(null);
   const prepared = useMemo(
     () => (edited === value ? undefined : prepareVisualChapter(value)),
@@ -32,31 +32,31 @@ export function ChapterTextField({ value, disabled, onChange }: ChapterTextProps
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <div role="group" aria-label="Chapter editor mode" className="flex flex-wrap gap-1">
+      <fieldset aria-label="Chapter editor mode" className="flex min-w-0 flex-wrap gap-1">
         <Button
           size="sm"
           variant={visual ? 'secondary' : 'ghost'}
           aria-pressed={visual}
           icon={<NotebookPen size={15} />}
           disabled={disabled || prepared === null}
-          onClick={() => setMode('visual')}
+          onClick={() => setRequestedMode('visual')}
         >
           Visual editor
         </Button>
         <Button
           size="sm"
-          variant={!visual ? 'secondary' : 'ghost'}
+          variant={visual ? 'ghost' : 'secondary'}
           aria-pressed={!visual}
           icon={<CodeXml size={15} />}
           disabled={disabled}
           onClick={() => {
             setEdited(null);
-            setMode('source');
+            setRequestedMode('source');
           }}
         >
           Markdown source
         </Button>
-      </div>
+      </fieldset>
       {prepared === null ? (
         <Banner tone="info">
           This chapter uses Markdown the visual editor can’t safely convert. Edit the source to keep
@@ -78,7 +78,7 @@ export function ChapterTextField({ value, disabled, onChange }: ChapterTextProps
           value={value}
           disabled={disabled}
           onChange={(text) => {
-            setMode('source');
+            setRequestedMode('source');
             onChange(text);
           }}
         />
@@ -171,16 +171,16 @@ export function ChapterMarkdownField({ value, disabled, onChange }: ChapterTextP
     <Field
       label="Chapter text"
       hint={
-        <span role="status" aria-label="Chapter length status">
+        <output aria-label="Chapter length status">
           {limitedValue === value
             ? 'Remove some text before adding formatting to this chapter.'
             : 'Plain text and Markdown are supported.'}
-        </span>
+        </output>
       }
     >
       {({ id, describedBy }) => (
         <>
-          <div role="group" aria-label="Chapter formatting" className="flex flex-wrap gap-1">
+          <fieldset aria-label="Chapter formatting" className="flex min-w-0 flex-wrap gap-1">
             {FORMATS.map((format) => (
               <Button
                 key={format.label}
@@ -195,8 +195,8 @@ export function ChapterMarkdownField({ value, disabled, onChange }: ChapterTextP
                 {format.label}
               </Button>
             ))}
-          </div>
-          {!disabled ? (
+          </fieldset>
+          {disabled ? null : (
             <DictationButton
               controls={id}
               onText={(passage) => {
@@ -204,7 +204,7 @@ export function ChapterMarkdownField({ value, disabled, onChange }: ChapterTextP
                 applyEdit({ text, start: caret, end: caret }, 'none');
               }}
             />
-          ) : null}
+          )}
           <Textarea
             ref={field}
             id={id}

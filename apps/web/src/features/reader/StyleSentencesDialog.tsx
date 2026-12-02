@@ -304,9 +304,9 @@ export function StyleSentencesDialog({
           none="The usual pause"
           options={PAUSE_CHOICES}
         />
-        {customPause !== null ? (
+        {customPause === null ? null : (
           <CustomPauseInput value={customPause} invalid={invalidPause} onChange={setCustomPause} />
-        ) : null}
+        )}
         <details className="group rounded-[var(--radius-md)] border border-line p-3">
           <summary className="cursor-pointer text-sm font-medium select-none">More options</summary>
           <div className="mt-4 flex flex-col gap-4">

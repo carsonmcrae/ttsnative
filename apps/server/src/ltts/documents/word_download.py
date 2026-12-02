@@ -77,6 +77,21 @@ _STYLES = {
 }
 
 
+def _write_chapter(document: Document, chapter: Chapter, *, page_break: bool) -> None:
+    table = None
+    previous = None
+    for position, block in enumerate(chapter.rendered()):
+        cells = block.cells()
+        if cells and block.fmt:
+            if table is None or previous != block.fmt.table or len(table.columns) != len(cells):
+                table = document.add_table(rows=0, cols=len(cells))
+            _fill_table_row(document, table.add_row(), cells, block)
+            previous = block.fmt.table
+        else:
+            table = None
+            _paragraph(document, block, page_break=position == 0 and page_break)
+
+
 def word_document(
     chapters: list[Chapter], *, title: str = "", author: str = "", chapter_breaks: bool = True, cover_page: bool = False
 ) -> bytes:
@@ -85,22 +100,8 @@ def word_document(
     document.core_properties.author = author
     document.core_properties.comments = ""
     for index, chapter in enumerate(chapters):
-        table = None
-        previous = None
-        for position, block in enumerate(chapter.rendered()):
-            cells = block.cells()
-            if cells and block.fmt:
-                if table is None or previous != block.fmt.table or len(table.columns) != len(cells):
-                    table = document.add_table(rows=0, cols=len(cells))
-                _fill_table_row(document, table.add_row(), cells, block)
-                previous = block.fmt.table
-            else:
-                table = None
-                _paragraph(
-                    document,
-                    block,
-                    page_break=position == 0 and ((chapter_breaks and index > 0) or (cover_page and index == 1)),
-                )
+        page_break = (chapter_breaks and index > 0) or (cover_page and index == 1)
+        _write_chapter(document, chapter, page_break=page_break)
     buf = io.BytesIO()
     document.save(buf)
     return buf.getvalue()

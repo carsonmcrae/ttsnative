@@ -177,14 +177,11 @@ function ManuscriptRoute({ id }: Readonly<{ id: string }>) {
 export default function ManuscriptsPage() {
   usePageTitle('Writing desk');
   const { manuscriptId } = useParams();
+  const writingDesk = manuscriptId ? <ManuscriptRoute id={manuscriptId} /> : <ManuscriptShelf />;
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-8">
       {onThisComputer() ? (
-        manuscriptId ? (
-          <ManuscriptRoute id={manuscriptId} />
-        ) : (
-          <ManuscriptShelf />
-        )
+        writingDesk
       ) : (
         <EmptyState icon={<FilePenLine size={25} />} title="Open the writing desk on your computer">
           Drafts are available on the computer running TTSNative.

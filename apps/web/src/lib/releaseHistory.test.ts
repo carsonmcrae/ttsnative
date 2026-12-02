@@ -60,7 +60,7 @@ describe('release notes', () => {
     const notes = parseReleaseMarkdown(
       '2.1.0',
       null,
-      'First line.\r\nSecond line.\n\n## New\n\n- One.\n* Two.\n\n## Empty\n\nloose text\n',
+      'First line.\r\nSecond line.\n\n## \t New\n\n-  One.\n*\tTwo.\n\n## Empty\n\nloose text\n',
     );
     expect(notes).toEqual({
       version: '2.1.0',

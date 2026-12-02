@@ -13,9 +13,15 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Banner } from '@/components/ui/Feedback';
 import { applyAssistantBrowserAction } from '@/features/agent/assistantBrowserAction';
+import { keyedItems } from '@/lib/keyedItems';
 import { type AssistantMode, type AssistantReply, decideAssistantTool } from './queries';
 
 type Proposal = AssistantReply['proposals'][number];
+
+function resultLabel(status: AssistantReply['results'][number]['status']) {
+  if (status === 'completed') return 'Completed';
+  return status === 'declined' ? 'Declined' : 'Needs attention';
+}
 
 export function AssistantToolResults({
   reply,
@@ -72,8 +78,8 @@ export function AssistantToolResults({
           }
         }
       }
-    } catch (failure) {
-      setError(failure);
+    } catch (error_) {
+      setError(error_);
     } finally {
       setBusy(false);
     }
@@ -81,15 +87,11 @@ export function AssistantToolResults({
 
   return (
     <div className="grid gap-2">
-      {reply.results.map(({ tool, summary, status }, index) => (
-        <p key={tool + index} className="rounded-lg bg-surface-2 px-3 py-2 text-sm">
-          <span className="font-medium">
-            {status === 'completed'
-              ? 'Completed'
-              : status === 'declined'
-                ? 'Declined'
-                : 'Needs attention'}
-          </span>
+      {keyedItems(reply.results, ({ tool, status, summary }) =>
+        [tool, status, summary].join(':'),
+      ).map(({ key, item: { summary, status } }) => (
+        <p key={key} className="rounded-lg bg-surface-2 px-3 py-2 text-sm">
+          <span className="font-medium">{resultLabel(status)}</span>
           <span className="block text-muted">{summary}</span>
         </p>
       ))}

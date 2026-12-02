@@ -71,8 +71,8 @@ export function DevicePreferenceBackups() {
           backup.count ? 'Download started.' : 'There are no saved device preferences yet.',
         );
       }
-    } catch (failure) {
-      setError(describeError(failure));
+    } catch (error_) {
+      setError(describeError(error_));
     }
   }
 
@@ -85,8 +85,8 @@ export function DevicePreferenceBackups() {
       const changes = await previewDevicePreferences(file);
       if (changes.length) setPreview(changes);
       else setStatus('The device preferences in this file already match.');
-    } catch (failure) {
-      setError(describeError(failure));
+    } catch (error_) {
+      setError(describeError(error_));
     } finally {
       setReading(false);
     }
@@ -99,8 +99,8 @@ export function DevicePreferenceBackups() {
       setStatus(
         'Device preferences restored. Reload this browser tab or restart the Windows app to apply them.',
       );
-    } catch (failure) {
-      setError(describeError(failure));
+    } catch (error_) {
+      setError(describeError(error_));
     }
   }
 

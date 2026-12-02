@@ -96,11 +96,11 @@ function DictationSetup({
         the model use the MIT license.
       </p>
       {missingTools ? (
-        <p role="status">
+        <output>
           Install CMake and your system’s C/C++ build tools, including make. On a Mac, you can use
           Apple’s Command Line Tools for Xcode. On Linux, use your distribution’s development tools.
           Close setup and select Dictate again to check them.
-        </p>
+        </output>
       ) : null}
       <Button size="sm" onClick={onInstall} disabled={missingTools}>
         {buildsSource ? 'Build and download offline dictation' : 'Download offline dictation'}
@@ -121,6 +121,13 @@ interface MicrophonePanelProps {
   peak: number;
   onInputChange: (deviceId: string) => void;
   onTest: () => void;
+}
+
+function inputActivity(activeInput: ActiveInput, peak: number) {
+  if (activeInput?.muted) return 'The browser reports that the microphone track is muted.';
+  if (peak >= 0.05) return 'Audio activity detected. This test does not recognize speech.';
+  if (peak > 0) return 'Very quiet input. Move closer or raise the system input volume.';
+  return 'No audio activity yet. Speak and check the physical mute switch.';
 }
 
 function MicrophonePanel({
@@ -161,17 +168,7 @@ function MicrophonePanel({
       <div className="w-full space-y-1 text-sm text-muted">
         <p>Microphone access: {permission}</p>
         {activeInput?.label ? <p>Input opened: {activeInput.label}</p> : null}
-        {permission === 'Allowed' ? (
-          <p>
-            {activeInput?.muted
-              ? 'The browser reports that the microphone track is muted.'
-              : peak >= 0.05
-                ? 'Audio activity detected. This test does not recognize speech.'
-                : peak > 0
-                  ? 'Very quiet input. Move closer or raise the system input volume.'
-                  : 'No audio activity yet. Speak and check the physical mute switch.'}
-          </p>
-        ) : null}
+        {permission === 'Allowed' ? <p>{inputActivity(activeInput, peak)}</p> : null}
       </div>
       <p className="w-full text-sm text-muted">
         Speak and watch the microphone level. If it stays still, try another input or check the
@@ -244,9 +241,7 @@ function DictationControls({
           Cancel dictation
         </Button>
       ) : null}
-      <span role="status" className="text-sm text-muted">
-        {statusText[phase]}
-      </span>
+      <output className="text-sm text-muted">{statusText[phase]}</output>
       {phase === 'recording' || phase === 'testing' ? (
         <meter aria-label="Microphone level" min={0} max={1} value={level} />
       ) : null}
@@ -263,10 +258,9 @@ function DictationControls({
   );
 }
 
-export function NativeDictation({ controls, onText }: DictationProps) {
+function useNativeDictation(onText: DictationProps['onText']) {
   const recording = useRef<Capture | null>(null);
   const receive = useRef(onText);
-  const dictateButton = useDictationShortcut(controls);
   const [phase, setPhase] = useState<Phase>('idle');
   const [setupStatus, setSetupStatus] = useState<Status>();
   const [error, setError] = useState<DictationError>();
@@ -329,9 +323,9 @@ export function NativeDictation({ controls, onText }: DictationProps) {
           'No speech was recognized. Test your input in Microphone settings and try again.',
         );
       receive.current(result.text);
-    } catch (failure) {
+    } catch (error_) {
       if (recording.current === capture)
-        fail(failure, 'transcription_failed', failureMessage(failure));
+        fail(error_, 'transcription_failed', failureMessage(error_));
     } finally {
       if (recording.current === capture) cancel();
     }
@@ -340,12 +334,24 @@ export function NativeDictation({ controls, onText }: DictationProps) {
   async function refreshInputs() {
     try {
       setInputs(await listInputs());
-    } catch (failure) {
+    } catch (error_) {
       setError({
-        report: reportError(failure, 'dictation', 'microphone_list'),
+        report: reportError(error_, 'dictation', 'microphone_list'),
         message: 'Couldn’t list microphones. Check microphone access and try again.',
       });
     }
+  }
+
+  function checkSetup(status: Status) {
+    if (!status.supported)
+      throw new Error(
+        'Set up a verified Whisper.cpp runtime on this computer before using offline dictation.',
+      );
+    if (status.installed) return true;
+    cancel();
+    setSetupStatus(status);
+    setPhase('setup');
+    return false;
   }
 
   async function start(testOnly = false) {
@@ -359,23 +365,13 @@ export function NativeDictation({ controls, onText }: DictationProps) {
     try {
       if (!testOnly) {
         const status = await api<Status>(PATH, { signal: capture.stop.signal });
-        if (recording.current !== capture) return;
-        if (!status.supported)
-          throw new Error(
-            'Set up a verified Whisper.cpp runtime on this computer before using offline dictation.',
-          );
-        if (!status.installed) {
-          cancel();
-          setSetupStatus(status);
-          setPhase('setup');
-          return;
-        }
+        if (recording.current !== capture || !checkSetup(status)) return;
       }
       await capture.recorder.start(input || undefined, () => {
         if (recording.current !== capture) return;
         cancel();
         fail(
-          new Error(),
+          new Error('The recording device was disconnected.'),
           'microphone_disconnected',
           'Reconnect the microphone or select another one in Microphone settings, then retry.',
         );
@@ -400,16 +396,16 @@ export function NativeDictation({ controls, onText }: DictationProps) {
       }
       capture.timer = setTimeout(() => void finish(capture), 58_000);
       setPhase('recording');
-    } catch (failure) {
+    } catch (error_) {
       if (recording.current !== capture) return;
       cancel();
-      if (failure instanceof MicrophoneError || failure instanceof DOMException) {
-        const problem = explainMicrophoneError(failure);
+      if (error_ instanceof MicrophoneError || error_ instanceof DOMException) {
+        const problem = explainMicrophoneError(error_);
         setPermission(problem.code === 'denied' ? 'Blocked' : 'Could not check');
-        fail(failure, `microphone_${problem.code}`, microphoneTroubleshooting(problem, input));
+        fail(error_, `microphone_${problem.code}`, microphoneTroubleshooting(problem, input));
         return;
       }
-      fail(failure, 'microphone_start', failureMessage(failure));
+      fail(error_, 'microphone_start', failureMessage(error_));
     }
   }
 
@@ -418,52 +414,71 @@ export function NativeDictation({ controls, onText }: DictationProps) {
     try {
       await api<Status>(PATH + '/install', { method: 'POST' });
       setPhase('idle');
-    } catch (failure) {
-      fail(failure, 'install_failed', failureMessage(failure));
+    } catch (error_) {
+      fail(error_, 'install_failed', failureMessage(error_));
     }
   }
 
+  function toggleSettings() {
+    setSettingsOpen(!settingsOpen);
+    if (!settingsOpen) void refreshInputs();
+  }
+
+  function selectInput(deviceId: string) {
+    setInput(deviceId);
+    saveDeviceSetting(DICTATION_INPUT_KEY, deviceId);
+    setActiveInput(undefined);
+    setPermission('Not checked');
+    setPeak(0);
+  }
+
+  return {
+    phase,
+    setupStatus,
+    level,
+    error,
+    settingsOpen,
+    cancel,
+    install,
+    toggleSettings,
+    dictate: () => {
+      if (phase === 'recording') void finish(recording.current!);
+      else void start();
+    },
+    microphone: {
+      phase,
+      input,
+      inputs,
+      activeInput,
+      permission,
+      peak,
+      onInputChange: selectInput,
+      onTest: () => {
+        if (phase === 'testing') cancel();
+        else void start(true);
+      },
+    },
+  };
+}
+
+export function NativeDictation({ controls, onText }: DictationProps) {
+  const dictateButton = useDictationShortcut(controls);
+  const capture = useNativeDictation(onText);
   return (
     <DictationControls
       fieldId={controls}
       button={dictateButton}
-      phase={phase}
-      setupStatus={setupStatus}
-      level={level}
-      error={error}
-      settingsOpen={settingsOpen}
-      onDictate={() => {
-        if (phase === 'recording') void finish(recording.current!);
-        else void start();
-      }}
-      onCancel={cancel}
-      onInstall={() => void install()}
-      onToggleSettings={() => {
-        setSettingsOpen(!settingsOpen);
-        if (!settingsOpen) void refreshInputs();
-      }}
+      phase={capture.phase}
+      setupStatus={capture.setupStatus}
+      level={capture.level}
+      error={capture.error}
+      settingsOpen={capture.settingsOpen}
+      onDictate={capture.dictate}
+      onCancel={capture.cancel}
+      onInstall={() => void capture.install()}
+      onToggleSettings={capture.toggleSettings}
     >
-      {settingsOpen ? (
-        <MicrophonePanel
-          phase={phase}
-          input={input}
-          inputs={inputs}
-          activeInput={activeInput}
-          permission={permission}
-          peak={peak}
-          onInputChange={(deviceId) => {
-            setInput(deviceId);
-            saveDeviceSetting(DICTATION_INPUT_KEY, deviceId);
-            setActiveInput(undefined);
-            setPermission('Not checked');
-            setPeak(0);
-          }}
-          onTest={() => {
-            if (phase === 'testing') cancel();
-            else void start(true);
-          }}
-        />
-      ) : null}
+      {capture.settingsOpen ? <MicrophonePanel {...capture.microphone} /> : null}
     </DictationControls>
   );
 }

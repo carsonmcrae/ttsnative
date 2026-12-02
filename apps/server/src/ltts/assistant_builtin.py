@@ -44,12 +44,12 @@ _NATURAL_LIMIT = 600
 _POLITE = re.compile(
     r"^(?:please[ ,]+|(?:could|can|would|will) you |i(?:['’]d like| would like| want) (?:you )?to ){1,3}", re.I
 )
-_ENDING = re.compile(r"[, ]+please$", re.I)
 _CREATE = re.compile(
-    r"(?:create|start|make|begin)(?: me)?(?: a| an| my)?(?: new)? (?:book|manuscript|novel|draft)"
-    r"(?: (called|named|titled|about|on) (.+?))?(?: in (?:the )?writing desk)?",
+    r"(?:create|start|make|begin)(?: me)?(?: an?| my)?(?: new)? (?:book|manuscript|novel|draft)"
+    r"(?: (called|named|titled|about|on) (.+))?",
     re.I,
 )
+_CREATE_DESTINATION = re.compile(r" in (?:the )?writing desk$", re.I)
 _NAVIGATE = re.compile(r"(?:open(?: up)?|go to|take me to|bring me to|show(?: me)?|switch to) (?:the )?(.+)", re.I)
 _SEARCH = re.compile(
     r"(?:search (?:the |my )?library for|search for|look up|"
@@ -197,13 +197,28 @@ def _read_command(turn: BuiltinCommandTurn, command: str) -> AssistantToolReply:
     return AssistantToolReply(content=_GUIDANCE)
 
 
+def _command_phrase(value: str) -> str:
+    text = normalize("NFC", " ".join(value.split())).rstrip(".?!")
+    command = _POLITE.sub("", text, count=1)
+    please = "please"
+    head, suffix = command[: -len(please)], command[-len(please) :]
+    if suffix.casefold() == please and head.endswith((",", " ")):
+        return head.rstrip(", ")
+    return command
+
+
+def _create_command(command: str) -> re.Match[str] | None:
+    if (ending := _CREATE_DESTINATION.search(command)) and (matched := _CREATE.fullmatch(command[: ending.start()])):
+        return matched
+    return _CREATE.fullmatch(command)
+
+
 def builtin_assistant_turn(body: AssistantBuiltinCommand, services: Services) -> AssistantToolReply:
     if len(body.command) > _NATURAL_LIMIT:
         return AssistantToolReply(content="Keep one built-in command under 600 characters, or use a slash command.")
-    text = normalize("NFC", " ".join(body.command.split())).rstrip(".?!")
-    command = _ENDING.sub("", _POLITE.sub("", text, count=1))
+    command = _command_phrase(body.command)
     turn = BuiltinCommandTurn(body, services)
-    if matched := _CREATE.fullmatch(command):
+    if matched := _create_command(command):
         return turn.run("create_manuscript", title=_new_title(matched[1], matched[2]))
     if matched := _SEARCH.fullmatch(command):
         return turn.books(command_text(matched[1]))

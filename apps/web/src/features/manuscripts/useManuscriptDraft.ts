@@ -43,7 +43,7 @@ const AUTOSAVE_DELAY_MS = 3000;
 
 export function useManuscriptDraft(initial: Manuscript) {
   const [saved, setSaved] = useState(initial);
-  const [draft, updateDraft] = useState(() => draftOf(initial));
+  const [draft, setDraft] = useState(() => draftOf(initial));
   const latestDraft = useRef(draft);
   const [buffer] = useState(() => recoveryKey(initial.id));
   const [recovery, setRecovery] = useState(() => newestRecovery(initial.id));
@@ -59,7 +59,7 @@ export function useManuscriptDraft(initial: Manuscript) {
   const applyDraft = useCallback(
     (updated: ManuscriptWrite, baseline: ManuscriptWrite) => {
       latestDraft.current = updated;
-      updateDraft(updated);
+      setDraft(updated);
       if (hasChanges(baseline, updated)) {
         setBufferFailed(!keepRecovery(buffer, updated));
       } else {
@@ -70,7 +70,7 @@ export function useManuscriptDraft(initial: Manuscript) {
     [buffer],
   );
 
-  const setDraft = useCallback(
+  const editDraft = useCallback(
     (change: SetStateAction<ManuscriptWrite>) => {
       const updated = typeof change === 'function' ? change(latestDraft.current) : change;
       applyDraft(updated, draftOf(saved));
@@ -162,7 +162,7 @@ export function useManuscriptDraft(initial: Manuscript) {
   function recover(copy: RecoveredDraft) {
     consumedBuffer.current = copy.key;
     setRecoveryActive(true);
-    setDraft(copy.draft);
+    editDraft(copy.draft);
     setRecovery(null);
   }
 
@@ -174,7 +174,7 @@ export function useManuscriptDraft(initial: Manuscript) {
   return {
     draft,
     saved,
-    setDraft,
+    setDraft: editDraft,
     dirty,
     conflict,
     busy,

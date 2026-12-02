@@ -121,6 +121,14 @@ function ComponentChoices({ initial }: Readonly<{ initial: Component[] }>) {
   const [selected, setSelected] = useState(initial);
   const [review, setReview] = useState(false);
   const available = engines.data ?? [];
+
+  function changeChoice(id: Component, checked: boolean) {
+    setSelected((previous) =>
+      checked ? [...previous, id] : previous.filter((entry) => entry !== id),
+    );
+    setReview(false);
+  }
+
   return (
     <div className="grid gap-4">
       <div className="divide-y divide-line rounded-xl border border-line">
@@ -131,13 +139,7 @@ function ComponentChoices({ initial }: Readonly<{ initial: Component[] }>) {
               <input
                 type="checkbox"
                 checked={selected.includes(id)}
-                onChange={(event) => {
-                  const checked = event.currentTarget.checked;
-                  setSelected((previous) =>
-                    checked ? [...previous, id] : previous.filter((entry) => entry !== id),
-                  );
-                  setReview(false);
-                }}
+                onChange={(event) => changeChoice(id, event.currentTarget.checked)}
                 className="mt-1 size-4 accent-accent"
               />
               <span className="grid gap-0.5">
@@ -173,20 +175,21 @@ function ComponentChoices({ initial }: Readonly<{ initial: Component[] }>) {
 
 export function OptionalComponentsSection() {
   const selection = useSetupSelection();
+  const choices = selection.isPending ? (
+    <p className="text-sm text-muted">Loading choices…</p>
+  ) : (
+    <ComponentChoices
+      key={selection.data?.selected.join(',') ?? ''}
+      initial={selection.data?.selected ?? []}
+    />
+  );
   return (
     <Section
       title="Optional components"
       description="Add voices and writing tools when you want them. The built-in reader works offline."
     >
       {onThisComputer() ? (
-        selection.isPending ? (
-          <p className="text-sm text-muted">Loading choices…</p>
-        ) : (
-          <ComponentChoices
-            key={selection.data?.selected.join(',') ?? ''}
-            initial={selection.data?.selected ?? []}
-          />
-        )
+        choices
       ) : (
         <p className="text-sm text-muted">
           Manage optional components on the computer running TTSNative.

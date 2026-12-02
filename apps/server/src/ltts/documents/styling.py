@@ -437,8 +437,8 @@ def _voices(line: Line, kinds: dict[str, str], voices: _CastVoices) -> tuple[str
         parts = _split_voices(line, voices, speaker_voice or voices.narrator, choices, automatic=automatic)
         if any(part.voice_id != voices.narrator for part in parts):
             return voices.narrator, parts
-        if manual:
-            return voices.narrator, ()
+    if manual:
+        return voices.narrator, ()
     if (line.dialogue or "speaker" in kinds or "speaker_override" in kinds) and speaker_voice:
         return speaker_voice, ()
     return voices.narrator, ()

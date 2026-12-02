@@ -168,6 +168,13 @@ it('rejects an oversized dictated transaction while retaining every original cha
   );
 });
 
+it('flattens dictation line endings while preserving other spacing', async () => {
+  stubDictation('Blue  sky\nGolden dawn \r\n \n Green trees');
+  const { field, click } = richDraft('');
+  await click('Dictate');
+  expect(field.textContent).toBe('Blue  sky Golden dawn Green trees');
+});
+
 it('adds a space before the next word, then leaves a read-only chapter untouched', async () => {
   stubDictation('Quietly');
   const { editor, field, click } = richDraft('Rain taps.');

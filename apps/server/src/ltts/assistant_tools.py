@@ -195,6 +195,33 @@ def _tool_arguments(call: ModelToolCall) -> dict[str, Any] | None:
     return call.arguments if len(serialized) <= _MAX_TOOL_ARGUMENT_CHARS else None
 
 
+def _record_tool_turn(
+    history: list[dict[str, Any]],
+    result: AssistantToolReply,
+    context: ActionContext,
+    conversation_id: str,
+    reply: ModelReply,
+) -> None:
+    calls: list[dict[str, Any]] = []
+    history.append({"role": "assistant", "content": reply.content[:8_000], "tool_calls": calls})
+    for call in reply.calls[:_MAX_CALLS_PER_TURN]:
+        arguments = _tool_arguments(call)
+        outcome: AssistantToolResult | AssistantProposal
+        if arguments is None:
+            name = call.name if call.name in _TOOLS else "unsupported"
+            outcome = _failed(name, "Invalid or oversized tool arguments.")
+        else:
+            outcome = _dispatch(context, conversation_id, call.name, arguments)
+        calls.append({"function": {"name": outcome.tool, "arguments": arguments or {}}})
+        if isinstance(outcome, AssistantProposal):
+            result.proposals.append(outcome)
+        else:
+            result.results.append(outcome)
+            history.append(
+                {"role": "tool", "tool_name": outcome.tool, "content": outcome.model_dump_json(by_alias=True)}
+            )
+
+
 def run_assistant_tools(
     services: Services,
     messages: list[dict[str, Any]],
@@ -223,32 +250,7 @@ def run_assistant_tools(
         if not reply.calls:
             result.content = reply.content[:8_000]
             return result
-        calls = reply.calls[:_MAX_CALLS_PER_TURN]
-        turn: list[dict[str, Any]] = []
-        history.append(
-            {
-                "role": "assistant",
-                "content": reply.content[:8_000],
-                "tool_calls": turn,
-            }
-        )
-        for call in calls:
-            arguments = _tool_arguments(call)
-            outcome = (
-                _dispatch(action_context, conversation_id, call.name, arguments)
-                if arguments is not None
-                else _failed(
-                    call.name if call.name in _TOOLS else "unsupported", "Invalid or oversized tool arguments."
-                )
-            )
-            turn.append({"function": {"name": outcome.tool, "arguments": arguments or {}}})
-            if isinstance(outcome, AssistantProposal):
-                result.proposals.append(outcome)
-            else:
-                result.results.append(outcome)
-                history.append(
-                    {"role": "tool", "tool_name": outcome.tool, "content": outcome.model_dump_json(by_alias=True)}
-                )
+        _record_tool_turn(history, result, action_context, conversation_id, reply)
         if result.proposals:
             result.content = "Review the proposed action before it runs."
             return result

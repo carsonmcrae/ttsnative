@@ -169,6 +169,12 @@ type ChatEvent =
   | { type: 'result'; reply: ReplySchema }
   | { type: 'error'; code: string; message: string };
 
+function appendChatChunk(pending: string, chunk: string) {
+  const combined = pending + chunk;
+  if (combined.length > 512_000) throw new Error('The local assistant sent too much information.');
+  return combined;
+}
+
 export async function streamAssistant(
   body: AssistantTurn,
   signal: AbortSignal,
@@ -182,9 +188,7 @@ export async function streamAssistant(
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      pending += value;
-      if (pending.length > 512_000)
-        throw new Error('The local assistant sent too much information.');
+      pending = appendChatChunk(pending, value);
       const boundary = pending.lastIndexOf('\n');
       if (boundary === -1) continue;
       const lines = pending.slice(0, boundary).split('\n');

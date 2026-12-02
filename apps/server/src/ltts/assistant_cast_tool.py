@@ -33,26 +33,30 @@ def _review_sentence(ctx: ActionContext, args: SpeakerCorrection) -> CastReviewL
     return review.lines[0]
 
 
-def _speaker(ctx: ActionContext, args: SpeakerCorrection) -> ActionPlan:
-    doc = ctx.services.document_repo.summary(args.document_id)
-    line = _review_sentence(ctx, args)
+def _speaker_target(line: CastReviewLine, args: SpeakerCorrection) -> tuple[CastLineUpdate, str, str]:
     if args.whole_sentence:
         if args.quote is not None or line.quotes:
             raise AppError("This sentence has a quote target. Choose the exact quote instead.")
         current_speaker = (line.speaker or "") if line.source == "manual" else None
         body = CastLineUpdate(speaker=args.speaker, expected_speaker=current_speaker)
-        source_text, target_name = line.text, "dialogue sentence"
-    else:
-        targets = [quote for quote in line.quotes if args.quote is None or args.quote == quote.text]
-        if len(targets) != 1:
-            raise AppError("Choose the exact quote, or request the whole sentence for dialogue without a quote span.")
-        target = targets[0]
-        body = CastLineUpdate(
-            speaker=args.speaker,
-            expected_speaker=target.manual_speaker,
-            quote=QuoteTarget(start=target.start, end=target.end, text=target.text),
-        )
-        source_text, target_name = target.text, "quote"
+        return body, line.text, "dialogue sentence"
+
+    targets = [quote for quote in line.quotes if args.quote is None or args.quote == quote.text]
+    if len(targets) != 1:
+        raise AppError("Choose the exact quote, or request the whole sentence for dialogue without a quote span.")
+    target = targets[0]
+    body = CastLineUpdate(
+        speaker=args.speaker,
+        expected_speaker=target.manual_speaker,
+        quote=QuoteTarget(start=target.start, end=target.end, text=target.text),
+    )
+    return body, target.text, "quote"
+
+
+def _speaker(ctx: ActionContext, args: SpeakerCorrection) -> ActionPlan:
+    doc = ctx.services.document_repo.summary(args.document_id)
+    line = _review_sentence(ctx, args)
+    body, source_text, target_name = _speaker_target(line, args)
 
     def apply() -> ToolOutput:
         if args.whole_sentence:

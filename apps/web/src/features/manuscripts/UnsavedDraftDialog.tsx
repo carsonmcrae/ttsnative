@@ -24,7 +24,6 @@ export function UnsavedDraftDialog({
   useBeforeUnload((event) => {
     if (!dirty) return;
     event.preventDefault();
-    event.returnValue = '';
   });
   if (blocker.state !== 'blocked') return null;
   return (

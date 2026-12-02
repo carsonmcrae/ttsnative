@@ -14,17 +14,28 @@ export const MAX_SAY_AS_CHARS = 200;
 const MAX_WORDS = 6;
 /** Longer than any word or short phrase with its surrounding spaces and punctuation. */
 const MAX_SELECTION_CHARS = 1000;
-const EDGES = /^[\s"'“”‘’«»()[\]{},;:!?…–—-]+|[\s"'“”‘’«»()[\]{},;:!?…–—-]+$/g;
+const EDGE = /[\s"'“”‘’«»()[\]{},;:!?…–—-]/;
 // "Dr.", "St.", "Mrs.": a short capitalised word whose full stop belongs to it.
 const ABBREVIATION = /(?:^|\s)[A-Z][a-z]{0,3}\.$/;
 
+function trimSelectionEdges(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && EDGE.test(text[start]!)) start += 1;
+  while (end > start && EDGE.test(text[end - 1]!)) end -= 1;
+  return text.slice(start, end);
+}
+
 /** The word or phrase in a selection, or null when there is none or it is too long to be one. */
 export function selectedWord(text: string): string | null {
-  // Checked first, so the patterns below only ever see a short string, however much is selected.
   if (text.length > MAX_SELECTION_CHARS) return null;
-  let word = text.replace(EDGES, '').replace(/\s+/g, ' ');
+  let word = trimSelectionEdges(text).replace(/\s+/g, ' ');
   // A full stop that ends the sentence isn't part of the word; one that ends an abbreviation is.
-  if (word.endsWith('.') && !ABBREVIATION.test(word)) word = word.replace(/\.+$/, '');
+  if (word.endsWith('.') && !ABBREVIATION.test(word)) {
+    let end = word.length;
+    while (word[end - 1] === '.') end -= 1;
+    word = word.slice(0, end);
+  }
   if (!word || word.length > MAX_WORD_CHARS || word.split(' ').length > MAX_WORDS) return null;
   return word;
 }

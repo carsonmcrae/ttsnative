@@ -31,19 +31,21 @@ import { useManuscriptDraft } from './useManuscriptDraft';
 
 type Editor = ReturnType<typeof useManuscriptDraft>;
 
+function draftStatus(editor: Editor, valid: boolean) {
+  const { autosave, conflict, dirty, save } = editor;
+  if (save.isPending) return 'Saving draft…';
+  if (!dirty) return 'Draft saved.';
+  return autosave && valid && !save.isError && !conflict
+    ? 'Unsaved changes · autosave pending'
+    : 'Unsaved changes';
+}
+
 function DraftCommands({ editor }: Readonly<{ editor: Editor }>) {
   const [history, setHistory] = useState(false);
   const { autosave, busy, conflict, dirty, draft, exporting, read, save, saved, restore } = editor;
   const valid = validManuscript(draft);
   const hasText = draft.chapters.some(({ text }) => text.trim());
   const needsSave = busy || dirty;
-  const status = save.isPending
-    ? 'Saving draft…'
-    : dirty
-      ? autosave && valid && !save.isError && !conflict
-        ? 'Unsaved changes · autosave pending'
-        : 'Unsaved changes'
-      : 'Draft saved.';
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -74,7 +76,7 @@ function DraftCommands({ editor }: Readonly<{ editor: Editor }>) {
         </Button>
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-        <StatusRegion>{status}</StatusRegion>
+        <StatusRegion>{draftStatus(editor, valid)}</StatusRegion>
         <label className="flex items-center gap-2">
           <input
             type="checkbox"
@@ -82,7 +84,7 @@ function DraftCommands({ editor }: Readonly<{ editor: Editor }>) {
             onChange={(event) => editor.setAutosave(event.currentTarget.checked)}
             className="accent-accent"
           />
-          Autosave
+          <span>Autosave</span>
         </label>
       </div>
       {history ? (

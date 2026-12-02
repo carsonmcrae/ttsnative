@@ -16,7 +16,7 @@ import threading
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import suppress
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import StreamingResponse
@@ -56,6 +56,7 @@ from ltts.storage_router import local_peer
 
 _MAX_CONTEXT_CHARS = 24_000
 _GENERATING = threading.Lock()
+_ASSISTANT_BUSY = "The local assistant is already working on a request. Wait for it to finish."
 log = logging.getLogger("ltts.local_assistant")
 
 
@@ -140,7 +141,7 @@ def check_setup(services: ServicesDep, provider: LocalProviderName = "ollama") -
 
 @router.get("/setup/model")
 def model_details(
-    model: str = Query(min_length=1, max_length=160), provider: LocalProviderName = "ollama"
+    model: Annotated[str, Query(min_length=1, max_length=160)], provider: LocalProviderName = "ollama"
 ) -> LocalModel:
     return _provider(provider).inspect(model)
 
@@ -172,7 +173,7 @@ def remove_model(body: ChangeAssistantModel, services: ServicesDep) -> Response:
 def verify_model(body: VerifyAssistantModel, services: ServicesDep) -> LocalAssistantCheck:
     provider = _provider(body.provider)
     if not _GENERATING.acquire(blocking=False):
-        raise BusyError("The local assistant is already working on a request. Wait for it to finish.")
+        raise BusyError(_ASSISTANT_BUSY)
     start = time.perf_counter()
     try:
         info = provider.inspect(body.model)
@@ -230,7 +231,7 @@ def assistant_chat(body: LocalAssistantChat, services: ServicesDep) -> LocalAssi
     _require_enabled(services)
     messages = _conversation(body)
     if not _GENERATING.acquire(blocking=False):
-        raise BusyError("The local assistant is already working on a request. Wait for it to finish.")
+        raise BusyError(_ASSISTANT_BUSY)
     try:
         reply = _provider("ollama").reply(ModelRequest(body.model, messages))
         return LocalAssistantReply(content=reply.content)
@@ -307,7 +308,7 @@ async def _stream_turn(
     def work() -> None:
         try:
             if not _GENERATING.acquire(blocking=False):
-                raise BusyError("The local assistant is already working on a request. Wait for it to finish.")
+                raise BusyError(_ASSISTANT_BUSY)
             try:
                 result = _generate_turn(body, services, messages, stopped, events.put)
                 if not stopped.is_set():
@@ -318,8 +319,10 @@ async def _stream_turn(
             pass
         except AppError as err:
             events.put({"type": "error", "code": err.code, "message": err.message})
-        except Exception as err:  # noqa: BLE001 - background boundary must complete without leaking private text
-            log.error("Local assistant failed: %s", type(err).__name__)
+        except Exception as err:
+            # Provider errors can quote a private prompt. Keep call sites, omitting the original exception value.
+            failure = RuntimeError(type(err).__name__).with_traceback(err.__traceback__)
+            log.exception("Local assistant failed", exc_info=failure)
             events.put(
                 {
                     "type": "error",

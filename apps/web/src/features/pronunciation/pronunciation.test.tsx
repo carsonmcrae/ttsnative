@@ -169,6 +169,8 @@ describe('Pronunciation dictionary', () => {
   it('picks the word out of a selection', () => {
     expect(selectedWord(' gnocchi, ')).toBe('gnocchi');
     expect(selectedWord('“Nguyen.”')).toBe('Nguyen');
+    expect(selectedWord('wait...')).toBe('wait');
+    expect(selectedWord('...')).toBeNull();
     expect(selectedWord('Dr. Nguyen')).toBe('Dr. Nguyen');
     expect(selectedWord('Dr.')).toBe('Dr.'); // an abbreviation keeps its full stop
     expect(selectedWord('quinoa…')).toBe('quinoa');

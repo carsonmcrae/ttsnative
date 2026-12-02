@@ -19,7 +19,23 @@ test('parses releases, pre-releases and build metadata', () => {
     prerelease: ['dev', '3'],
     build: ['feat-x', 'abc123'],
   });
-  for (const bad of ['2.1', 'v2.1.0', '02.1.0', '2.1.0-', '2.1.0-01', '2.1.0+', 'x.y.z']) {
+  const parsed = parseVersion(' 2.1.0-01-tag.-+007.hash-02 ');
+  assert.deepEqual(parsed?.prerelease, ['01-tag', '-']);
+  assert.deepEqual(parsed?.build, ['007', 'hash-02']);
+  for (const bad of [
+    '2.1',
+    'v2.1.0',
+    '02.1.0',
+    '2.1.0-',
+    '2.1.0-01',
+    '2.1.0-a.01.b',
+    '2.1.0-a..b',
+    '2.1.0-é',
+    '2.1.0+',
+    '2.1.0+a+b',
+    '2.1.0+sha.',
+    'x.y.z',
+  ]) {
     assert.equal(parseVersion(bad), null, bad);
   }
   assert.ok(isStable('2.1.0'));

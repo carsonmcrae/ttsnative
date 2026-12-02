@@ -204,8 +204,8 @@ export function ManuscriptHistory({
           setRestoreError(undefined);
           void onRestore(left)
             .then(onClose)
-            .catch((failure: unknown) => {
-              setRestoreError(failure);
+            .catch((error_: unknown) => {
+              setRestoreError(error_);
               setConfirm(false);
             })
             .finally(() => setRestoring(false));
@@ -258,11 +258,11 @@ export function ManuscriptHistory({
                 onSelect={setChapter}
               />
             ) : null}
-            {!canRestore ? (
+            {canRestore ? null : (
               <p className="text-sm text-muted">
                 Save your current edits before restoring a version.
               </p>
-            ) : null}
+            )}
           </>
         ) : null}
       </div>

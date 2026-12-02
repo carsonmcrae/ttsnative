@@ -20,7 +20,7 @@ export function AssistantPanelFrame({
   close: () => void;
   children: ReactNode;
 }>) {
-  const panel = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const { style, handle, preset } = useAssistantPanelSize(panel);
   useEffect(() => {
@@ -37,13 +37,12 @@ export function AssistantPanelFrame({
   }, [close, showing]);
 
   return (
-    <div
+    <dialog
       ref={panel}
       id="ttsnative-assistant"
-      role="dialog"
       aria-label="TTSNative Assistant"
-      hidden={!showing}
-      className="absolute inset-x-3 bottom-3 z-30 max-h-[calc(100%_-_1.5rem)] overflow-y-auto rounded-xl border border-line bg-surface shadow-soft sm:left-auto sm:h-(--assistant-height) sm:w-[min(calc(100%_-_1.5rem),var(--assistant-width))]"
+      open={showing}
+      className="absolute inset-x-3 bottom-3 z-30 m-0 max-h-[calc(100%_-_1.5rem)] w-auto max-w-none overflow-y-auto rounded-xl border border-line bg-surface p-0 text-inherit shadow-soft sm:left-auto sm:h-(--assistant-height) sm:w-[min(calc(100%_-_1.5rem),var(--assistant-width))]"
       style={style}
     >
       <header className="sticky top-0 z-10 flex items-center gap-2 border-b border-line bg-surface px-3 py-2 sm:pl-7">
@@ -64,6 +63,6 @@ export function AssistantPanelFrame({
       </header>
 
       {children}
-    </div>
+    </dialog>
   );
 }

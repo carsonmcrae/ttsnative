@@ -298,7 +298,8 @@ _ACTIONS = {
     for form in (*_forms(lemma)[:2], _ACTION_IRREGULAR.get(lemma, lemma))
 }
 _POSSESSIVE = {"his": "he", "her": "she", "their": "they"}
-_ACTION_CLAUSE = re.compile(r"[,;]\s*|\s+(?:and|but|while|as|then)\s+", re.IGNORECASE)
+# A failed conjunction check must not restart from each character of the same whitespace run.
+_ACTION_CLAUSE = re.compile(r"[,;]\s*|(?<!\s)\s+(?:and|but|while|as|then)\s+", re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True)

@@ -26,6 +26,7 @@ from typing import Literal
 
 import httpx
 from fastapi import APIRouter, Depends, Request
+from pydantic import Field
 from starlette.concurrency import run_in_threadpool
 
 from ltts import dictation_build
@@ -75,6 +76,19 @@ class DictationStatus(ApiModel):
 
 class Transcript(ApiModel):
     text: str
+
+
+class _DesktopLibrary(ApiModel):
+    name: str
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class _DesktopCppRuntime(ApiModel):
+    files: list[_DesktopLibrary]
+
+
+class _DesktopRuntimeManifest(ApiModel):
+    cpp_runtime: _DesktopCppRuntime
 
 
 def _root(services: ServicesDep) -> Path:
@@ -253,19 +267,37 @@ def _validate_audio(data: bytes) -> None:
         ) from error
 
 
+def _copy_verified_part(source: Path, destination: Path, expected_digest: str) -> None:
+    if source.is_symlink():
+        raise OSError("Refusing a linked dictation runtime file")
+    shutil.copyfile(source, destination)
+    if _digest(destination) != expected_digest:
+        raise OSError("Staged dictation runtime file failed verification")
+
+
+def _desktop_library_hashes(desktop_runtime: Path) -> dict[str, str]:
+    manifest = desktop_runtime.parent / "runtime-manifest.json"
+    if manifest.is_symlink():
+        raise OSError("Refusing a linked desktop runtime manifest")
+    with manifest.open("rb") as stream:
+        libraries = _DesktopRuntimeManifest.model_validate_json(stream.read(64 * 1024)).cpp_runtime.files
+    hashes = {library.name: library.sha256 for library in libraries}
+    if len(hashes) != len(libraries):
+        raise ValueError("Duplicate desktop runtime file in manifest")
+    return hashes
+
+
 def _stage_windows_cli(root: Path, scratch: Path, desktop_runtime: Path) -> Path:
     """Keep the DLLs beside Whisper, including for packaged apps where PATH is ignored."""
     runtime = scratch / "runtime"
     runtime.mkdir()
     try:
+        hashes = _desktop_library_hashes(desktop_runtime)
         for name in _WINDOWS_RUNTIME_DLLS:
-            shutil.copyfile(desktop_runtime / name, runtime / name)
+            _copy_verified_part(desktop_runtime / name, runtime / name, hashes[name])
         for name, digest in _FILES.items():
-            target = runtime / name
-            shutil.copyfile(root / name, target)
-            if _digest(target) != digest:
-                raise OSError("Staged Whisper executable or library changed")
-    except OSError as error:
+            _copy_verified_part(root / name, runtime / name, digest)
+    except (OSError, KeyError, ValueError) as error:
         raise EngineUnavailableError(
             "Windows dictation files are incomplete. Update or reinstall TTSNative, then try again.",
             code="dictation_runtime_incomplete",
@@ -326,9 +358,11 @@ def _transcribe(root: Path, data: bytes, desktop_runtime: Path | None) -> Transc
         with tempfile.TemporaryDirectory(prefix="ttsnative-dictation-") as scratch:
             scratch_root = Path(scratch)
             workdir = root
+            environment = None
             if setup == "windows-package" and desktop_runtime is not None:
                 executable = _stage_windows_cli(root, scratch_root, desktop_runtime)
                 workdir = executable.parent
+                environment = {name: value for name, value in os.environ.items() if name.upper() != "PATH"}
             audio = scratch_root / "speech.wav"
             audio.write_bytes(data)
             command = [
@@ -352,6 +386,7 @@ def _transcribe(root: Path, data: bytes, desktop_runtime: Path | None) -> Transc
                 check=True,
                 creationflags=NO_CONSOLE_WINDOW if _managed_runtime() else 0,
                 cwd=workdir,
+                env=environment,
             )
             return Transcript(text=completed.stdout.decode("utf-8").strip())
     except (OSError, subprocess.SubprocessError, UnicodeError) as error:

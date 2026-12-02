@@ -15,7 +15,7 @@ export function usePassageSpeaker(
   textRoot: RefObject<HTMLElement | null>,
   onChanged: () => void,
 ) {
-  const [index, open] = useState<number | null>(null);
+  const [index, setIndex] = useState<number | null>(null);
   const { state, controller } = usePlayer();
   const returnFocus = (event: Event) => {
     const sentence = textRoot.current?.querySelector<HTMLElement>(
@@ -34,9 +34,9 @@ export function usePassageSpeaker(
         pace={state.pace}
         onChanged={onChanged}
         onPreview={() => controller.pause()}
-        onClose={() => open(null)}
+        onClose={() => setIndex(null)}
         onCloseAutoFocus={returnFocus}
       />
     );
-  return { open, dialog };
+  return { open: setIndex, dialog };
 }

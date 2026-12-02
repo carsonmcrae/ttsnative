@@ -24,14 +24,25 @@ release, and the latest results. Design: [desktop-and-releases.md](../architectu
 | UI: update notice, install progress and failures, remind later, automatic checks, release history one version at a time (Older / Newer, marks), What's new (mocked app)                                                                                          | `apps/web/src/features/updates`        |
 | Version, change-file and release-notes rules; concurrent branches never collide                                                                                                                                                                                  | `npm run test:scripts`                 |
 
-The direct installer and Store package use the same app-local x64 Visual C++ runtime. The Windows
-build finds the `Microsoft.VC*.CRT` and matching `Microsoft.VC*.OpenMP` folders from one Visual Studio
-redistributable release. Builders can set `TTSNATIVE_VC_REDIST_DIR` to the version directory, its
-`x64` directory, the CRT directory with its matching OpenMP sibling, or a flat directory containing
-`msvcp140.dll`, `msvcp140_1.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`, and `vcomp140.dll` from
-the same version. The build verifies the Microsoft Authenticode signature and architecture and
-records the staged files in `runtime-manifest.json`. Whisper uses the OpenMP DLL for offline
-dictation on a clean Windows installation. [Microsoft redistribution terms](https://learn.microsoft.com/visualstudio/releases/2026/redistribution)
+The direct installer and Store package use the same app-local x64 Visual C++ runtime. Build from a
+licensed Visual Studio or Build Tools installation and select an unmodified `Microsoft.VC*.CRT` and
+matching `Microsoft.VC*.OpenMP` pair under its `VC/Redist/MSVC` directory. Builders can set
+`TTSNATIVE_VC_REDIST_DIR` to choose an installed toolset, its `x64` folder, or its CRT folder with the
+matching OpenMP sibling. The build checks the canonical location, Microsoft Authenticode signature,
+x64 architecture, matching file version, and the SHA-256 of the final staged copies. Both distribution
+channels carry `msvcp140.dll`, `msvcp140_1.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`, and
+`vcomp140.dll` with those hashes in `runtime-manifest.json`. Whisper checks them again in its
+temporary execution folder, together with the pinned Whisper executables and libraries.
+[Visual Studio 2026 redistribution terms](https://learn.microsoft.com/visualstudio/releases/2026/redistribution)
+· [Visual Studio 2022 redistribution terms](https://learn.microsoft.com/visualstudio/releases/2022/redistribution)
+
+An app-local runtime allows direct and MSIX installations to dictate offline without a system-wide
+dependency. New app builds must refresh the licensed toolset, rebuild both packages, and repeat the
+signature, hash, clean Windows and upgrade checks when Microsoft ships runtime security fixes. A
+central Visual C++ Redistributable lets Microsoft service the libraries independently, but installs
+shared system components and does not replace app-local lookup in the Store package. A Windows
+source installation can use the official x64 Redistributable when a required DLL is missing.
+[Microsoft runtime deployment options](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files)
 
 ## What the automated checks prove, and what still needs a person
 

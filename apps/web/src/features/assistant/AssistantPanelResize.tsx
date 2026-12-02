@@ -18,7 +18,7 @@ const KEY_STEPS = {
   ArrowDown: [0, -1],
 } as const;
 
-export function useAssistantPanelSize(panel: RefObject<HTMLDivElement | null>) {
+export function useAssistantPanelSize(panel: RefObject<HTMLDialogElement | null>) {
   const drag = useRef<{ x: number; y: number; width: number; height: number }>(null);
   const [width, setWidth] = useState(DEFAULT_WIDTH);
   const [height, setHeight] = useState<number>();

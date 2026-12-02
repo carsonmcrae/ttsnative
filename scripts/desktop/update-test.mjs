@@ -31,6 +31,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { repoRoot } from '../lib/paths.mjs';
+import { restoreUpdateBackup, seedUpdateLibrary, verifyUpdateLibrary } from './update-fixtures.mjs';
 import {
   appPage,
   endApp,
@@ -232,7 +233,7 @@ async function saveUpdateBackup(page, origin, destination) {
   const bytes = Buffer.from(await archive.arrayBuffer());
   check(bytes.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])), 'download is a ZIP');
   writeFileSync(destination, bytes);
-  return createHash('sha256').update(bytes).digest('hex');
+  return { id: backup.id, digest: createHash('sha256').update(bytes).digest('hex') };
 }
 
 /**
@@ -249,18 +250,7 @@ async function verify(/** @type {string} */ older, /** @type {string} */ newer) 
   try {
     check(spawnSync(older, ['/S'], { stdio: 'inherit' }).status === 0, `installed ${OLD}`);
     const origin = await launchForDebugging(path.join(installDir, 'TTSNative.exe'), DEBUG_PORT);
-    const document = /** @type {{ id: string }} */ (
-      await (
-        await fetch(`${origin}/api/documents/text`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'x-ltts-client': 'update-test' },
-          body: JSON.stringify({
-            title: 'Kept across updates',
-            text: 'This document must survive the update.',
-          }),
-        })
-      ).json()
-    );
+    const library = await seedUpdateLibrary(origin);
     const page = await appPage(DEBUG_PORT, origin);
     const notice = page.getByRole('region', { name: 'Update available' });
     await notice.getByText(`TTSNative ${NEW} is available`).waitFor({ timeout: 60_000 });
@@ -275,7 +265,7 @@ async function verify(/** @type {string} */ older, /** @type {string} */ newer) 
       'installation waits for a backup decision',
     );
     await dialog.getByRole('link', { name: 'Back up first' }).click();
-    const backupDigest = await saveUpdateBackup(page, origin, backupPath);
+    const backup = await saveUpdateBackup(page, origin, backupPath);
     await notice.getByRole('button', { name: 'Update now' }).click();
     await dialog.getByRole('button', { name: 'I saved a backup' }).click();
     await dialog.getByRole('button', { name: 'Install and restart' }).click();
@@ -306,11 +296,15 @@ async function verify(/** @type {string} */ older, /** @type {string} */ newer) 
     check(installedVersion() === NEW, `the verified update installed ${NEW}`);
     const reopened = await serverOrigin(240_000, origin);
     check(isRunning(), 'TTSNative reopened after the update');
-    const documents = await (await fetch(`${reopened}/api/documents`)).text();
-    check(documents.includes(document.id), 'the document is still there after the update');
+    await verifyUpdateLibrary(reopened, library);
+    console.log('✓ the reader and Writing Desk data and preferences still match after the update');
     check(
-      createHash('sha256').update(readFileSync(backupPath)).digest('hex') === backupDigest,
+      createHash('sha256').update(readFileSync(backupPath)).digest('hex') === backup.digest,
       'the saved backup is byte-identical after the update',
+    );
+    await restoreUpdateBackup(reopened, backup.id, backupPath);
+    console.log(
+      '✓ the externally saved pre-update ZIP restored a separate library after the update',
     );
   } finally {
     server.close();

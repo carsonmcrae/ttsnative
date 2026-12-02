@@ -75,7 +75,7 @@ export function useDocumentIntake() {
   const { mutateAsync: upload } = useUploadDocument();
   const navigate = useNavigate();
   const [state, setState] = useState<UploadState | null>(null);
-  const [markdownFile, reviewMarkdown] = useState<File | null>(null);
+  const [markdownFile, setMarkdownFile] = useState<File | null>(null);
   const busy = useRef(false);
   const active = useRef(false);
   useLayoutEffect(() => {
@@ -97,7 +97,7 @@ export function useDocumentIntake() {
         onThisComputer()
       ) {
         setState(null);
-        reviewMarkdown(first);
+        setMarkdownFile(first);
         return;
       }
       busy.current = true;
@@ -127,7 +127,7 @@ export function useDocumentIntake() {
     submit,
     state,
     markdownFile,
-    closeMarkdown: () => reviewMarkdown(null),
+    closeMarkdown: () => setMarkdownFile(null),
     dismiss: () => setState(null),
   };
 }

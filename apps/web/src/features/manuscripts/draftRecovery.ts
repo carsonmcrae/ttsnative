@@ -69,7 +69,7 @@ export function newestRecovery(id: string): RecoveredDraft | null {
         // Ignore a damaged recovery entry without touching the other editing windows.
       }
     }
-    return candidates.sort((a, b) => b.updated - a.updated)[0] ?? null;
+    return candidates.toSorted((a, b) => b.updated - a.updated)[0] ?? null;
   } catch {
     return null;
   }

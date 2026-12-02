@@ -17,6 +17,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../lib/paths.mjs';
 
+const RELEASE_TAR =
+  process.platform === 'win32' ? String.raw`C:\Windows\System32\tar.exe` : '/usr/bin/tar';
+
 /**
  * @typedef {{ component: string, version: string, licence: string, url: string, sha256: string,
  *   size: number, for: string, why: string }} Source
@@ -37,11 +40,14 @@ export function readSources() {
  */
 export function archiveName(source) {
   const file = path.posix.basename(new URL(source.url).pathname);
-  const slug = source.component
-    .toLowerCase()
-    .replace(/\(.*\)/, '')
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-');
+  const component = source.component.toLowerCase();
+  const opening = component.indexOf('(');
+  const closing = component.lastIndexOf(')');
+  const name =
+    opening >= 0 && closing > opening
+      ? component.slice(0, opening) + component.slice(closing + 1)
+      : component;
+  const slug = name.trim().replace(/[^a-z0-9]+/g, '-');
   return file.toLowerCase().startsWith(slug) ? file : `${slug}-${file}`;
 }
 
@@ -83,10 +89,14 @@ async function main() {
   );
   mkdirSync(outDir, { recursive: true });
   const archive = path.resolve(outDir, `${name}.tar.gz`);
-  const tar = spawnSync('tar', ['-czf', path.relative(path.dirname(staging), archive), name], {
-    cwd: path.dirname(staging),
-    stdio: 'inherit',
-  });
+  const tar = spawnSync(
+    RELEASE_TAR,
+    ['-czf', path.relative(path.dirname(staging), archive), name],
+    {
+      cwd: path.dirname(staging),
+      stdio: 'inherit',
+    },
+  );
   if (tar.status !== 0) throw new Error('tar failed');
   console.log(`Wrote ${archive}`);
 }

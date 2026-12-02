@@ -38,6 +38,15 @@ export function useChapterInsertion() {
   return useContext(Target);
 }
 
+function replaceChapterText(draft: ManuscriptWrite, chapterId: string, text: string) {
+  return {
+    ...draft,
+    chapters: draft.chapters.map((chapter) =>
+      chapter.id === chapterId ? { ...chapter, text } : chapter,
+    ),
+  };
+}
+
 export function useEditableChapter(
   manuscriptId: string,
   chapter: ManuscriptChapter,
@@ -53,12 +62,7 @@ export function useEditableChapter(
       append: (reply) => {
         const newText = chapter.text + (chapter.text ? '\n\n' : '') + reply;
         if (newText.length > CHAPTER_TEXT_LIMIT) return false;
-        setDraft((draft) => ({
-          ...draft,
-          chapters: draft.chapters.map((entry) =>
-            entry.id === chapter.id ? { ...entry, text: newText } : entry,
-          ),
-        }));
+        setDraft((draft) => replaceChapterText(draft, chapter.id, newText));
         return true;
       },
     });

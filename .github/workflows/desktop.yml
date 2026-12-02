@@ -183,6 +183,7 @@ jobs:
           path: |
             dist/desktop/*.msix
             dist/desktop/*.msix.sha256
+            dist/desktop/desktop-runtime-manifest.json
           if-no-files-found: ignore
           retention-days: 14
 

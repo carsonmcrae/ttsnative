@@ -130,7 +130,7 @@ function EditForm({
             {stale
               ? 'The document changed. Copy any unsaved text and reopen this paragraph.'
               : describeError(error)}
-            {text !== passage.text ? (
+            {text === passage.text ? null : (
               <div className="mt-2">
                 <Button
                   size="sm"
@@ -146,9 +146,9 @@ function EditForm({
                 >
                   Copy unsaved edit
                 </Button>
-                <span role="status">{copyStatus}</span>
+                <output>{copyStatus}</output>
               </div>
-            ) : null}
+            )}
           </Banner>
         ) : null}
         <PassagePicker

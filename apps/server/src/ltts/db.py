@@ -20,6 +20,8 @@ from ltts.manuscript_history_schema import MANUSCRIPT_HISTORY_SCHEMA
 from ltts.media_schema import MEDIA_SCHEMA
 from ltts.recovery_sqlite import migrate
 
+BEGIN_IMMEDIATE = "BEGIN IMMEDIATE"
+
 MIGRATIONS: tuple[str, ...] = (
     # 1: initial schema
     """

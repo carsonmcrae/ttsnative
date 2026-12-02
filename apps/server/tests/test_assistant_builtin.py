@@ -67,6 +67,10 @@ def test_create_confirm_and_replay_without_a_model(services: Services) -> None:
     [
         ("Create a new manuscript about my life", "My Life"),
         ("I’d like to begin a novel on the New York ferry, please.", "The New York ferry"),
+        ("Start my manuscript named AsYouPlease", "AsYouPlease"),
+        ("Create a manuscript named Lanterns, , PlEaſE.", "Lanterns"),
+        ("Create a manuscript named Lanterns in the Writing Desk", "Lanterns"),
+        ("Create a manuscript named in the Writing Desk", "in the Writing Desk"),
     ],
 )
 def test_create_from_a_topic_uses_literal_words_without_generating_prose(

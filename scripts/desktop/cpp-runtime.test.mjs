@@ -8,11 +8,16 @@
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { copyCppRuntime, redistributableFiles } from './cpp-runtime.mjs';
+import {
+  copyCppRuntime,
+  licensedRedistributableFiles,
+  redistributableFiles,
+  verifyBundledCppRuntime,
+} from './cpp-runtime.mjs';
 
 const CRT = ['msvcp140.dll', 'msvcp140_1.dll', 'vcruntime140.dll', 'vcruntime140_1.dll'];
 const OPENMP = 'vcomp140.dll';
@@ -73,29 +78,45 @@ test('Visual Studio discovery selects the OpenMP sibling from the same toolset f
   assert.deepEqual(redistributableFiles(x64), files);
 });
 
-test('the manifest records every final signed x64 DLL, preserving a newer verified CRT', (t) => {
+test('the build only uses files inside a discovered Visual Studio redistributable root', (t) => {
+  const root = scratch(t);
+  const licensed = path.join(root, 'Studio', 'VC', 'Redist', 'MSVC');
+  const available = path.join(licensed, '14.52.37029', 'x64');
+  const files = [...CRT, OPENMP].map((name) => dll(available, name));
+  const unrelated = path.join(root, 'System32');
+  for (const name of [...CRT, OPENMP]) dll(unrelated, name);
+  const roots = [realpathSync(licensed)];
+  assert.deepEqual(
+    licensedRedistributableFiles(available, roots),
+    files.map((file) => realpathSync(file)),
+  );
+  assert.equal(licensedRedistributableFiles(unrelated, roots), null);
+  assert.equal(licensedRedistributableFiles(path.join(root, 'absent'), roots), null);
+});
+
+test('the manifest records each final signed x64 DLL from the selected toolset', (t) => {
   const root = scratch(t);
   const source = path.join(root, 'source');
   const python = path.join(root, 'python');
   const names = [...CRT, OPENMP];
   const files = names.map((name) => dll(source, name));
-  const retained = '14.53.38124.0';
-  const newer = dll(python, 'vcruntime140.dll', { version: retained });
-  const bytes = readFileSync(newer);
+  dll(python, 'vcruntime140.dll', { version: '14.51.36247.0' });
   const shipped = copyCppRuntime(python, files, inspect);
   assert.deepEqual(
     shipped.map((part) => part.name),
     names,
   );
-  assert.deepEqual(readFileSync(newer), bytes);
   for (const entry of shipped) {
     const installed = readFileSync(path.join(python, entry.name));
     assert.equal(entry.sha256, createHash('sha256').update(installed).digest('hex'));
-    assert.equal(entry.version, entry.name === 'vcruntime140.dll' ? retained : VERSION);
-    if (entry.name !== 'vcruntime140.dll') {
-      assert.deepEqual(installed, readFileSync(path.join(source, entry.name)));
-    }
+    assert.equal(entry.version, VERSION);
+    assert.deepEqual(installed, readFileSync(path.join(source, entry.name)));
   }
+  const manifest = path.join(root, 'runtime-manifest.json');
+  writeFileSync(manifest, JSON.stringify({ cppRuntime: { files: shipped } }));
+  assert.doesNotThrow(() => verifyBundledCppRuntime(root));
+  dll(python, OPENMP, { version: '14.53.0.0' });
+  assert.throws(() => verifyBundledCppRuntime(root), /packaged.+vcomp140/i);
 });
 
 test('OpenMP must be from the same release, signed by Microsoft, and built for x64', (t) => {
@@ -116,13 +137,15 @@ test('OpenMP must be from the same release, signed by Microsoft, and built for x
   }
 });
 
-test('a retained newer file and the final staged files still pass signature verification', (t) => {
+test('staging refuses a downgrade and checks the final files again for signature validity', (t) => {
   const root = scratch(t);
   const source = path.join(root, 'source');
   const python = path.join(root, 'python');
   const files = [...CRT, OPENMP].map((name) => dll(source, name));
-  const existing = dll(python, 'vcruntime140.dll', { version: '14.60.0.0', valid: false });
-  assert.throws(() => copyCppRuntime(python, files, inspect), /not signed by Microsoft/);
+  const existing = dll(python, 'vcruntime140.dll', { version: '14.60.0.0' });
+  const newer = readFileSync(existing);
+  assert.throws(() => copyCppRuntime(python, files, inspect), /has a newer vcruntime140\.dll/);
+  assert.deepEqual(readFileSync(existing), newer);
   rmSync(existing);
   assert.throws(
     () =>

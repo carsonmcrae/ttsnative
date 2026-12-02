@@ -29,6 +29,7 @@ import path from 'node:path';
 import { BootstrapError, ok, step, warn } from '../lib/log.mjs';
 import { repoRoot } from '../lib/paths.mjs';
 import { clearDanglingCertificateTable } from '../lib/pe-certificates.mjs';
+import { verifyBundledCppRuntime } from './cpp-runtime.mjs';
 
 const desktopDir = path.join(repoRoot, 'apps', 'desktop');
 /** Windows 11 21H2: the first version with excluded directories, and the app's own minimum. */
@@ -266,6 +267,7 @@ export function packMsix({ exe, runtime, version, out }) {
     );
   }
   const cleared = clearDanglingSignatures(layout);
+  verifyBundledCppRuntime(path.join(layout, 'runtime'));
   if (cleared.length) {
     ok(`Cleared a pointer to a removed signature in ${cleared.join(', ')}`);
   }

@@ -32,6 +32,7 @@ docs: changed
 - Windows desktop dictation loads the libraries it needs from the app so it can run on a clean PC without a separate system installation.
 - Markdown line breaks now stay within their paragraphs and are respected in both reading and playback.
 - Keep wrapped Markdown titles as a single heading when importing and exporting. Deliberate line breaks still work in headings and poetry.
+- Let visitors start the Windows installer download with a button on the download page.
 
 ## Technical
 

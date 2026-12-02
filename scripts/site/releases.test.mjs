@@ -136,6 +136,27 @@ test('no installer is advertised before one is published, and a broken link fail
   );
 });
 
+test('the permanent Windows download page lets the visitor choose when to download', () => {
+  const page = readFileSync(new URL('../../site/download/index.html', import.meta.url), 'utf8');
+  const installer = {
+    version: '2.1.0',
+    url: 'https://x/a.exe',
+    size: 310 * 1_048_576,
+    date: '2026-11-02',
+    checksums: 'https://x/SHA256SUMS.txt',
+  };
+  const published = fillDownload(page, installer);
+  assert.doesNotMatch(published, /http-equiv="refresh"/i);
+  assert.match(
+    published,
+    /<a class="btn primary" href="https:\/\/x\/a\.exe">Download TTSNative-Setup-2\.1\.0\.exe<\/a>/,
+  );
+  assert.match(published, /TTSNative 2\.1\.0 for Windows \(310 MB\)/);
+  const unpublished = fillDownload(page, null);
+  assert.match(unpublished, /Run TTSNative from its source code/);
+  assert.doesNotMatch(unpublished, /\.exe|%WIN_/);
+});
+
 test('the download section is filled in, or replaced by the source install', () => {
   const page =
     '<!-- if:download --><a href="%WIN_URL%">%WIN_VERSION% · %WIN_SIZE% · %WIN_DATE% · %WIN_SUMS%</a><!-- /if:download -->\n<!-- if:no-download --><a href="#install">Install</a><!-- /if:no-download -->\n';

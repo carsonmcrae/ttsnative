@@ -32,7 +32,7 @@ function OllamaInstaller({
           ? 'Ollama is installed. Open it from the Start menu. Setup will continue when it is ready.'
           : 'Install or update Ollama using its official Windows installer. Return here after setup. TTSNative will detect it automatically.'}
       </p>
-      {!stopped ? (
+      {stopped ? null : (
         <a
           className={buttonClasses('primary', 'sm') + ' gap-2 justify-self-start'}
           href={installerUrl}
@@ -42,7 +42,7 @@ function OllamaInstaller({
           {state === 'needs_update' ? 'Update Ollama' : 'Install Ollama'}
           <ExternalLink size={14} aria-hidden="true" />
         </a>
-      ) : null}
+      )}
     </section>
   );
 }

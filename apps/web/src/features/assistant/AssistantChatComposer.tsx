@@ -138,9 +138,9 @@ export function AssistantChatComposer({
           <Switch label="Include current screen" checked={context} onCheckedChange={shareContext} />
           <p className="text-xs text-muted">
             {context ? screenLabel : 'Screen context is off.'}
-            {!commands ? ' Add only the text you want to share.' : null}
+            {commands ? null : ' Add only the text you want to share.'}
           </p>
-          {!commands ? (
+          {commands ? null : (
             <Field label="Manuscript excerpt">
               {({ id }) => (
                 <Textarea
@@ -153,7 +153,7 @@ export function AssistantChatComposer({
                 />
               )}
             </Field>
-          ) : null}
+          )}
         </div>
       </details>
       <div className="flex flex-wrap gap-2">

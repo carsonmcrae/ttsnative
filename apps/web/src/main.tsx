@@ -22,10 +22,10 @@ if (root) {
   );
 }
 
-window.addEventListener('load', () => void registerServiceWorker());
-window.addEventListener('error', (event) => {
+globalThis.addEventListener('load', () => void registerServiceWorker());
+globalThis.addEventListener('error', (event) => {
   reportError(event.error, 'runtime', 'uncaught_error');
 });
-window.addEventListener('unhandledrejection', (event) => {
+globalThis.addEventListener('unhandledrejection', (event) => {
   reportError(event.reason, 'runtime', 'unhandled_rejection');
 });

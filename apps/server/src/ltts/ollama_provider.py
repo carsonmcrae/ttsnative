@@ -25,6 +25,7 @@ from ltts.errors import AppError, EngineUnavailableError
 from ltts.local_model import LocalModel, LocalRuntime, ModelCanceledError, ModelReply, ModelRequest, ModelToolCall
 
 OLLAMA_ORIGIN = "http://127.0.0.1:11434"
+_CHAT_PATH = "/api/chat"
 _MAX_RESPONSE = 2 * 1024 * 1024
 _MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_./-]*(?::[A-Za-z0-9][A-Za-z0-9_.-]*)?")
 
@@ -87,7 +88,7 @@ def _dict(data: bytes | bytearray) -> dict[str, Any]:
 
 
 def _request(client: httpx.Client, method: str, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
-    with _response(client, method, path, payload, 120.0 if path == "/api/chat" else 5.0) as response:
+    with _response(client, method, path, payload, 120.0 if path == _CHAT_PATH else 5.0) as response:
         raw = bytearray()
         for chunk in response.iter_bytes(chunk_size=16_384):
             raw.extend(chunk)
@@ -280,12 +281,12 @@ class OllamaProvider:
             if info.thinking:
                 payload["think"] = False
             if on_token is None:
-                message = _reply_message(_request(client, "POST", "/api/chat", payload))
+                message = _reply_message(_request(client, "POST", _CHAT_PATH, payload))
                 return self._finish(message.get("content"), _tool_calls(message))
             chunks: list[str] = []
             calls: list[ModelToolCall] = []
             length = 0
-            for event in _events(client, "/api/chat", payload, 120.0):
+            for event in _events(client, _CHAT_PATH, payload, 120.0):
                 if request.cancel and request.cancel.is_set():
                     raise ModelCanceledError()
                 if event.get("done") is True and "message" not in event:
@@ -323,4 +324,4 @@ class OllamaProvider:
         with self._local() as client:
             _inspect(client, model)
             with _response(client, "DELETE", "/api/delete", {"model": model}, 5.0):
-                pass
+                return

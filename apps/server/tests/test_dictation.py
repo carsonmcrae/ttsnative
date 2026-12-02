@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import shutil
 import subprocess
 import wave
@@ -312,7 +313,19 @@ def test_transcribe_uses_local_arguments_and_removes_temporary_audio(
     )
 
 
-@pytest.mark.parametrize("condition", ["ready", "missing DLL", "changed Whisper copy"])
+@pytest.mark.parametrize(
+    "condition",
+    [
+        "ready",
+        "missing DLL",
+        "replaced DLL",
+        "linked DLL",
+        "changed Whisper copy",
+        "duplicate manifest entry",
+        "missing manifest entry",
+        "linked manifest",
+    ],
+)
 def test_windows_desktop_stages_verified_whisper_with_app_local_libraries(
     condition: str,
     client: TestClient,
@@ -328,6 +341,13 @@ def test_windows_desktop_stages_verified_whisper_with_app_local_libraries(
     libraries = {name: f"bundled {name}".encode() for name in dictation._WINDOWS_RUNTIME_DLLS}
     for name, data in libraries.items():
         (runtime / name).write_bytes(data)
+    manifest = runtime.parent / "runtime-manifest.json"
+    manifest_files = [{"name": name, "sha256": hashlib.sha256(data).hexdigest()} for name, data in libraries.items()]
+    if condition == "duplicate manifest entry":
+        manifest_files.append(manifest_files[0])
+    if condition == "missing manifest entry":
+        manifest_files.pop()
+    manifest.write_text(json.dumps({"cppRuntime": {"files": manifest_files}}), encoding="utf-8")
     root = dictation._root(services)
     root.mkdir(parents=True)
     for name, data in expected_files.items():
@@ -344,8 +364,21 @@ def test_windows_desktop_stages_verified_whisper_with_app_local_libraries(
         return result
 
     monkeypatch.setattr(dictation.shutil, "copyfile", copy)
+    openmp = runtime / "vcomp140.dll"
     if condition == "missing DLL":
-        (runtime / "vcomp140.dll").unlink()
+        openmp.unlink()
+    if condition == "replaced DLL":
+        openmp.write_bytes(b"replacement")
+    original_is_symlink = Path.is_symlink
+
+    def is_symlink(path: Path) -> bool:
+        return (
+            (path == manifest and condition == "linked manifest")
+            or (path == openmp and condition == "linked DLL")
+            or original_is_symlink(path)
+        )
+
+    monkeypatch.setattr(Path, "is_symlink", is_symlink)
     launched: list[Path] = []
 
     def run(command: list[str], **options: object) -> subprocess.CompletedProcess[bytes]:
@@ -353,6 +386,8 @@ def test_windows_desktop_stages_verified_whisper_with_app_local_libraries(
         launched.append(program)
         assert program.parent == options["cwd"] == staged[0]
         assert program != root / program.name
+        assert isinstance(options["env"], dict)
+        assert all(name.upper() != "PATH" for name in options["env"])
         assert {p.name: p.read_bytes() for p in program.parent.iterdir()} == {
             **libraries,
             **{name: expected_files[name] for name in dictation._FILES},
@@ -369,7 +404,7 @@ def test_windows_desktop_stages_verified_whisper_with_app_local_libraries(
     else:
         assert result.json()["error"]["code"] == "dictation_runtime_incomplete"
         assert not launched
-    assert staged and not staged[0].parent.exists()
+    assert all(not destination.parent.exists() for destination in staged)
     assert {p.name: p.read_bytes() for p in root.iterdir()} == expected_files
 
 

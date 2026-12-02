@@ -63,7 +63,9 @@ function dictateIntoChapter(editor: Editor | null, passage: string) {
   const { $from, $to } = editor.state.selection;
   const before = $from.nodeBefore?.text?.slice(-1) ?? '';
   const after = $to.nodeAfter?.text ?? '';
-  const words = appendDictation(before, passage.replace(/\s*[\r\n]\s*/g, ' ')).slice(before.length);
+  // Visit each whole whitespace run once, retaining runs that contain no line endings.
+  const inline = passage.replace(/\s+/g, (run) => (/[\r\n]/.test(run) ? ' ' : run));
+  const words = appendDictation(before, inline).slice(before.length);
   const space = /^[\p{L}\p{N}]/u.test(after) ? ' ' : '';
   const change = closeHistory(editor.state.tr).insertText(words + space);
   editor.view.dispatch(change);
@@ -164,7 +166,7 @@ export function VisualChapter({
 
   return (
     <div className="flex flex-col gap-2">
-      <div role="group" aria-label="Chapter formatting" className="flex flex-wrap gap-1">
+      <fieldset aria-label="Chapter formatting" className="flex min-w-0 flex-wrap gap-1">
         {[...formatActions, ...historyActions].map(({ label, Icon, mark, run }) => (
           <Button
             key={label}
@@ -183,18 +185,18 @@ export function VisualChapter({
             {label}
           </Button>
         ))}
-      </div>
-      {!disabled ? (
+      </fieldset>
+      {disabled ? null : (
         <DictationButton
           controls={fieldId}
           onText={(passage) => dictateIntoChapter(view.current, passage)}
         />
-      ) : null}
+      )}
       <div ref={mount} />
       {limited ? (
-        <p role="status" aria-label="Chapter length status" className="text-sm text-muted">
+        <output aria-label="Chapter length status" className="text-sm text-muted">
           This change would exceed the chapter length limit.
-        </p>
+        </output>
       ) : null}
     </div>
   );

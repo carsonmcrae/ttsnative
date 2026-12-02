@@ -29,6 +29,12 @@ from ltts.manuscripts import list_manuscripts
 _COMMAND = re.compile(r"/([a-z][a-z0-9-]{0,47})(?:\s+(.*))?", re.ASCII | re.IGNORECASE | re.DOTALL)
 _MAX_ARGUMENT_JSON = 8_000
 _UNKNOWN = "Unknown slash command. Type / to browse the available commands."
+_WRITING_DESK = "Writing Desk"
+_READING_GROUP = "Reading & library"
+_VOICE_GROUP = "Voices & casting"
+_SEARCH_TEXT = "[search text]"
+_TITLE = "[title]"
+_JSON_ARGUMENTS = "[JSON arguments]"
 
 
 class AssistantCommandEntry(ApiModel):
@@ -58,7 +64,7 @@ _NAVIGATION_LABELS = {
     "explore": "Explore included books",
     "simple-tts": "Simple TTS",
     "studio": "Voice Studio",
-    "write": "Writing Desk",
+    "write": _WRITING_DESK,
     "help": "Help & Tutorials",
     "settings-dialogue": "Dialogue recognition",
     "settings-engines": "Engines & models",
@@ -90,23 +96,23 @@ _NAVIGATION_ALIASES = {
 _TOOL_DETAILS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "app_capabilities": ("App actions", "", ("commands",)),
     "navigate": ("Navigation", "[section]", ("go",)),
-    "find_books": ("Reading & library", "[search text]", ("find", "search-books")),
-    "open_book": ("Reading & library", "[title]", ("open", "reader")),
-    "open_included_book": ("Reading & library", "[work ID]", ()),
-    "resume_book": ("Reading & library", "[title]", ("resume", "play")),
-    "book_outline": ("Reading & library", "[JSON arguments]", ("book-chapters",)),
-    "save_bookmark": ("Reading & library", "[note]", ("bookmark",)),
-    "find_manuscripts": ("Writing Desk", "[search text]", ("search-manuscripts",)),
-    "manuscript_outline": ("Writing Desk", "[JSON arguments]", ("manuscript-chapters",)),
-    "open_manuscript": ("Writing Desk", "[title]", ("open-draft",)),
-    "create_manuscript": ("Writing Desk", "[title]", ("new-manuscript", "new-book")),
-    "edit_chapter": ("Writing Desk", "[JSON arguments]", ()),
-    "find_voices": ("Voices & casting", "[search text]", ("search-voices",)),
-    "list_characters": ("Voices & casting", "[JSON arguments]", ("cast",)),
-    "assign_character_voice": ("Voices & casting", "[JSON arguments]", ()),
-    "correct_speaker": ("Voices & casting", "[speaker]", ()),
-    "set_chapter_voice": ("Voices & casting", "[JSON arguments]", ("chapter-voice",)),
-    "set_reading_preference": ("Settings", "[JSON arguments]", ("reading-preference",)),
+    "find_books": (_READING_GROUP, _SEARCH_TEXT, ("find", "search-books")),
+    "open_book": (_READING_GROUP, _TITLE, ("open", "reader")),
+    "open_included_book": (_READING_GROUP, "[work ID]", ()),
+    "resume_book": (_READING_GROUP, _TITLE, ("resume", "play")),
+    "book_outline": (_READING_GROUP, _JSON_ARGUMENTS, ("book-chapters",)),
+    "save_bookmark": (_READING_GROUP, "[note]", ("bookmark",)),
+    "find_manuscripts": (_WRITING_DESK, _SEARCH_TEXT, ("search-manuscripts",)),
+    "manuscript_outline": (_WRITING_DESK, _JSON_ARGUMENTS, ("manuscript-chapters",)),
+    "open_manuscript": (_WRITING_DESK, _TITLE, ("open-draft",)),
+    "create_manuscript": (_WRITING_DESK, _TITLE, ("new-manuscript", "new-book")),
+    "edit_chapter": (_WRITING_DESK, _JSON_ARGUMENTS, ()),
+    "find_voices": (_VOICE_GROUP, _SEARCH_TEXT, ("search-voices",)),
+    "list_characters": (_VOICE_GROUP, _JSON_ARGUMENTS, ("cast",)),
+    "assign_character_voice": (_VOICE_GROUP, _JSON_ARGUMENTS, ()),
+    "correct_speaker": (_VOICE_GROUP, "[speaker]", ()),
+    "set_chapter_voice": (_VOICE_GROUP, _JSON_ARGUMENTS, ("chapter-voice",)),
+    "set_reading_preference": ("Settings", _JSON_ARGUMENTS, ("reading-preference",)),
 }
 _FRIENDLY_USAGE = {
     "navigate": "Enter a section name such as library or settings-playback.",
@@ -143,7 +149,7 @@ def _usage(tool: Tool) -> str | None:
 
 def _tool_action(tool: Tool) -> _Action:
     slug = tool.name.replace("_", "-")
-    group, placeholder, aliases = _TOOL_DETAILS.get(tool.name, ("App actions", "[JSON arguments]", ()))
+    group, placeholder, aliases = _TOOL_DETAILS.get(tool.name, ("App actions", _JSON_ARGUMENTS, ()))
     label = tool.name.replace("_", " ").capitalize()
     return _Action(
         AssistantCommandEntry(

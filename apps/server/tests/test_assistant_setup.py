@@ -161,7 +161,11 @@ def test_setup_operations_enforce_explicit_consent_and_reuse_provider(
 
 
 def test_stream_enforces_model_context_and_hides_unexpected_error_details(
-    client: TestClient, services: Services, provider: Provider, monkeypatch: pytest.MonkeyPatch
+    client: TestClient,
+    services: Services,
+    provider: Provider,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     assert client.put(PATH + "/settings", json={"enabled": True}).status_code == 200
     services.preferences.save_assistant_verification(
@@ -172,14 +176,18 @@ def test_stream_enforces_model_context_and_hides_unexpected_error_details(
     assert limit[-1]["code"] == "assistant_context_limit"
     provider.info = provider.info.model_copy(update={"context_tokens": 4096})
 
+    private_details = "private details must not cross the API"
+
     def slow_failure(_: ModelRequest) -> ModelReply:
         time.sleep(0.32)
-        raise RuntimeError("private details must not cross the API")
+        raise RuntimeError(private_details)
 
     monkeypatch.setattr(provider, "reply", slow_failure)
     error = _stream(client)[-1]
     assert error["type"] == "error" and error["code"] == "assistant_unavailable"
-    assert "private details" not in error["message"]
+    assert private_details not in error["message"]
+    assert "Local assistant failed" in caplog.text
+    assert private_details not in caplog.text
 
     def stopped(_: ModelRequest) -> ModelReply:
         raise ModelCanceledError()

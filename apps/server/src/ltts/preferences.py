@@ -21,7 +21,7 @@ from pydantic import AfterValidator, ConfigDict, Field, field_validator
 
 from ltts.common import ApiModel
 from ltts.container import ServicesDep
-from ltts.db import Database
+from ltts.db import BEGIN_IMMEDIATE, Database
 from ltts.errors import ConflictError
 from ltts.local_model import LocalProviderName
 
@@ -168,7 +168,7 @@ class PreferenceStore:
     def reset(self, body: ResetPreferences) -> Preferences:
         with self._db.connect() as conn:
             # Read and update one snapshot even if another device is saving preferences.
-            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(BEGIN_IMMEDIATE)
             current = self._decode(self._read_value(conn, _KEY))
             defaults = Preferences().model_dump(by_alias=False)
             updated = current.model_copy(update={key: defaults[key] for key in _RESET_FIELDS[body.scope]})
@@ -188,7 +188,7 @@ class PreferenceStore:
 
     def set_local_assistant(self, config: LocalAssistantConfig) -> LocalAssistantConfig:
         with self._db.connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(BEGIN_IMMEDIATE)
             self._save_value(conn, _LOCAL_ASSISTANT, config)
             if not config.remember_chat:
                 conn.execute("DELETE FROM preferences WHERE key=?", (_LOCAL_ASSISTANT_CHAT,))
@@ -205,7 +205,7 @@ class PreferenceStore:
 
     def _update_model_verifications(self, provider: str, model: str, entry: AssistantVerification | None) -> None:
         with self._db.connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(BEGIN_IMMEDIATE)
             entries = AssistantVerifications.model_validate(
                 self._read_value(conn, _LOCAL_ASSISTANT_VERIFICATION)
             ).entries
@@ -219,7 +219,7 @@ class PreferenceStore:
 
     def save_assistant_chat(self, chat: SavedAssistantChat) -> SavedAssistantChat:
         with self._db.connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(BEGIN_IMMEDIATE)
             config = LocalAssistantConfig.model_validate(self._read_value(conn, _LOCAL_ASSISTANT))
             if config.remember_chat and chat.turns:
                 self._save_value(conn, _LOCAL_ASSISTANT_CHAT, chat)

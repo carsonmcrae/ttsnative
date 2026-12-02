@@ -124,6 +124,16 @@ it('offers discovery on empty chat, wraps the active item and keeps Escape withi
   expect(calls.some(({ method }) => method === 'POST')).toBe(false);
 });
 
+it('selects the first nonempty placeholder within a single template line', async () => {
+  const insertText = '/search-library [] [ignored\rremainder] [ignored\nremainder] [search [text]';
+  const { input, list, user } = await openCommands({
+    ['GET ' + CATALOG]: { commands: [{ ...commands[2], insertText }] },
+  });
+  await user.type(input, '/books');
+  await user.click((await list()).getByRole('option', { name: /Find a book/ }));
+  expect(input.value.slice(input.selectionStart, input.selectionEnd)).toBe('[search [text]');
+});
+
 it('recovers from catalog failure and keeps long slash arguments outside the optional model context', async () => {
   let complete!: (response: Response) => void;
   const waiting = new Promise<Response>((resolve) => {

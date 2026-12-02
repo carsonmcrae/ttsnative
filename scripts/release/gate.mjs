@@ -33,6 +33,7 @@ import { color, ok } from '../lib/log.mjs';
 import { repoRoot } from '../lib/paths.mjs';
 import { readReleases } from '../lib/releases.mjs';
 import { compareVersions } from '../lib/semver.mjs';
+import { RELEASE_GITHUB_CLI } from './artifact-certification.mjs';
 import { dataPreservationVerdict } from './data-preservation.mjs';
 import { directSourceDigest } from './published-windows.mjs';
 
@@ -64,7 +65,7 @@ function scriptVerdict(item, script) {
 
 function workflowRuns() {
   const out = execFileSync(
-    'gh',
+    RELEASE_GITHUB_CLI,
     [
       'api',
       '-X',
@@ -90,7 +91,7 @@ function workflowRuns() {
  */
 function gitHub(endpoint, fields = []) {
   const result = spawnSync(
-    'gh',
+    RELEASE_GITHUB_CLI,
     ['api', '-X', 'GET', endpoint, ...fields.flatMap((f) => ['-f', f])],
     {
       encoding: 'utf8',

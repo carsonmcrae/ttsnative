@@ -2,7 +2,7 @@
 <!--
   Purpose: A permanent download address for the Windows app: https://ttsnative.com/download/.
   Scope: When the latest published release has a verified installer, the build fills in its version and
-    address and this page starts the download (with a link in case it doesn't); otherwise it says plainly
+    address and this page links to the installer; otherwise it says plainly
     that the installer isn't published yet and points to running from source. Used by the README, the
     wiki and GitHub so their links never need a version number.
   Does NOT belong: The home page's download section (index.html) or the release notes (releases.html).
@@ -25,9 +25,6 @@
       content="The free, private text-to-speech reader, installed on Windows 11 like any other app."
     />
     <meta property="og:url" content="%BASE_URL%/download/" />
-    <!-- if:download -->
-    <meta http-equiv="refresh" content="1; url=%WIN_URL%" />
-    <!-- /if:download -->
     <meta name="robots" content="noindex, follow" />
     <!-- head:shared -->
   </head>
@@ -36,9 +33,7 @@
       <p class="eyebrow"><a href="%BASE_URL%/">TTSNative</a></p>
       <h1>Download TTSNative for Windows</h1>
       <!-- if:download -->
-      <p class="lead">
-        Your download of TTSNative %WIN_VERSION% (%WIN_SIZE%) should start in a moment.
-      </p>
+      <p class="lead">TTSNative %WIN_VERSION% for Windows (%WIN_SIZE%).</p>
       <p class="actions">
         <a class="btn primary" href="%WIN_URL%">Download TTSNative-Setup-%WIN_VERSION%.exe</a>
         <a class="btn" href="%BASE_URL%/install/">Installation steps</a>

@@ -30,6 +30,24 @@ type RecognitionClass = {
   install?: (options: Options) => Promise<boolean>;
 };
 type SupportedRecognition = RecognitionClass & Required<Pick<RecognitionClass, 'available'>>;
+type Phase = 'idle' | 'checking' | 'install' | 'listening';
+
+const dictationLabels: Record<Phase, string> = {
+  idle: 'Dictate',
+  checking: 'Dictate',
+  install: 'Install dictation language',
+  listening: 'Stop dictation',
+};
+
+async function recognitionStatus(
+  Recognition: SupportedRecognition,
+  options: Options,
+  phase: Phase,
+) {
+  if (phase === 'install')
+    return (await Recognition.install?.(options)) ? 'available' : 'unavailable';
+  return Recognition.available(options);
+}
 
 export function appendDictation(text: string, passage: string) {
   return text + (text && !/\s$/.test(text) ? ' ' : '') + passage;
@@ -56,16 +74,17 @@ function BrowserDictation({
   onText,
   useInstalled,
 }: DictationProps & Readonly<{ useInstalled: () => void }>) {
-  const runtime = (window as Window & { SpeechRecognition?: RecognitionClass }).SpeechRecognition;
+  const runtime = (globalThis as typeof globalThis & { SpeechRecognition?: RecognitionClass })
+    .SpeechRecognition;
   const Recognition = runtime?.available ? (runtime as SupportedRecognition) : undefined;
   const session = useRef<LocalRecognition | null>(null);
   const receive = useRef(onText);
-  const [phase, setPhase] = useState<'idle' | 'checking' | 'install' | 'listening'>('idle');
+  const [phase, setPhase] = useState<Phase>('idle');
   const [message, setMessage] = useState('');
   const [failure, setFailure] = useState<{ report: ErrorReport; message: string }>();
   const [language, setLanguage] = useState(() => navigator.language);
   function fail(code: string, message: string) {
-    setFailure({ report: reportError(new Error(), 'dictation', code), message });
+    setFailure({ report: reportError(new Error(message), 'dictation', code), message });
   }
   useEffect(() => {
     receive.current = onText;
@@ -78,6 +97,18 @@ function BrowserDictation({
     },
     [],
   );
+
+  function offerLanguagePack(status: string, Recognition: SupportedRecognition) {
+    session.current = null;
+    const needsPack = status === 'downloadable' || status === 'downloading';
+    if (needsPack && Recognition.install) {
+      setPhase('install');
+      setMessage('Dictation needs a browser language pack.');
+    } else {
+      setPhase('idle');
+      fail('local_language_unavailable', 'On-device dictation is unavailable for this language.');
+    }
+  }
 
   async function dictate(Recognition: SupportedRecognition) {
     setFailure(undefined);
@@ -97,25 +128,10 @@ function BrowserDictation({
     setPhase('checking');
     setMessage('');
     try {
-      const status =
-        phase === 'install'
-          ? (await Recognition.install?.(options))
-            ? 'available'
-            : 'unavailable'
-          : await Recognition.available(options);
+      const status = await recognitionStatus(Recognition, options, phase);
       if (session.current !== recognition) return;
       if (status !== 'available') {
-        session.current = null;
-        const needsPack = status === 'downloadable' || status === 'downloading';
-        setPhase(needsPack && Recognition.install ? 'install' : 'idle');
-        if (needsPack && Recognition.install) {
-          setMessage('Dictation needs a browser language pack.');
-        } else {
-          fail(
-            'local_language_unavailable',
-            'On-device dictation is unavailable for this language.',
-          );
-        }
+        offerLanguagePack(status, Recognition);
         return;
       }
       recognition.processLocally = true;
@@ -160,6 +176,7 @@ function BrowserDictation({
     }
   }
 
+  const phaseMessage = phase === 'listening' ? 'Listening on this device…' : '';
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button
@@ -173,17 +190,11 @@ function BrowserDictation({
           else fail('local_unsupported', 'On-device dictation is unavailable here.');
         }}
       >
-        {phase === 'listening'
-          ? 'Stop dictation'
-          : phase === 'install'
-            ? 'Install dictation language'
-            : 'Dictate'}
+        {dictationLabels[phase]}
       </Button>
-      <span role="status" className="text-sm text-muted">
-        {!Recognition
-          ? 'On-device dictation is unavailable here.'
-          : message || (phase === 'listening' ? 'Listening on this device…' : '')}
-      </span>
+      <output className="text-sm text-muted">
+        {Recognition ? message || phaseMessage : 'On-device dictation is unavailable here.'}
+      </output>
       {failure ? (
         <div className="w-full">
           <RecoverableError report={failure.report}>

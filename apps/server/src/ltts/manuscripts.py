@@ -20,6 +20,7 @@ from pydantic import TypeAdapter
 
 from ltts.common import ensure_free_space, new_id, utc_now
 from ltts.container import ServicesDep
+from ltts.db import BEGIN_IMMEDIATE
 from ltts.documents.schemas import DocumentDetail
 from ltts.errors import AppError, ConflictError, ForbiddenError, NotFoundError
 from ltts.manuscript_export import DOWNLOAD_TYPES, ManuscriptDownload, markdown_manuscript, render_manuscript
@@ -86,7 +87,7 @@ def start_manuscript(body: ManuscriptStart, services: ServicesDep) -> Manuscript
         chapters=[ManuscriptChapter(id=new_id(), title="Chapter 1", text="")],
     )
     with services.db.connect() as conn:
-        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(BEGIN_IMMEDIATE)
         if conn.execute("SELECT COUNT(*) FROM manuscripts").fetchone()[0] >= _TABLE_LIMIT:
             raise ConflictError("Your writing desk already has 100 manuscripts.", code="manuscript_limit")
         conn.execute(
@@ -128,7 +129,7 @@ def save_manuscript(manuscript_id: ManuscriptId, body: ManuscriptWrite, services
         raise AppError("The manuscript exceeds this library’s text limit.", code="manuscript_text_limit")
     words = count_manuscript_words(body.chapters)
     with services.db.connect() as conn:
-        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(BEGIN_IMMEDIATE)
         current, reason = _current(conn, manuscript_id)
         _check_revision(current, body.revision)
         author = " ".join(body.author.split())
@@ -198,7 +199,7 @@ def restore_manuscript_revision(
     manuscript_id: ManuscriptId, revision: RevisionNumber, body: RestoreManuscriptRevision, services: ServicesDep
 ) -> Manuscript:
     with services.db.connect() as conn:
-        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(BEGIN_IMMEDIATE)
         current, reason = _current(conn, manuscript_id)
         _check_revision(current, body.expected_revision)
         if revision == current.revision:

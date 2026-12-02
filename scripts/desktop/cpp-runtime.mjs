@@ -5,8 +5,8 @@
  * Purpose: Ship the Microsoft Visual C++ runtime with the bundled Python, and prove that nothing in the
  *   runtime needs a DLL a clean Windows PC lacks.
  * Scope: Copies the Microsoft-signed x64 CRT and OpenMP libraries next to python.exe from one
- *   Visual Studio redistributable release (found with vswhere or TTSNATIVE_VC_REDIST_DIR), keeping newer
- *   verified libraries already there. Records the shipped versions and SHA-256. Then reads every
+ *   installed Visual Studio redistributable release found with vswhere. TTSNATIVE_VC_REDIST_DIR can
+ *   select a toolset within those installations. Records the shipped versions and SHA-256. Then reads every
  *   .dll, .pyd and .exe in the runtime and fails on
  *   any import that is neither shipped nor part of Windows. Build machines have the C++ runtime
  *   installed system-wide, so a missing copy only shows on a clean PC: ONNX Runtime fails to load and
@@ -16,7 +16,14 @@
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { BootstrapError, ok, printFailure, step } from '../lib/log.mjs';
@@ -71,35 +78,65 @@ function complete(files) {
   return files.every((file) => statSync(file, { throwIfNoEntry: false })?.isFile());
 }
 
-/** The redistributable files of the newest Visual Studio, or the path named in the environment. */
-function redistSource() {
-  const named = process.env.TTSNATIVE_VC_REDIST_DIR;
-  if (named) {
-    const folder = path.resolve(named);
-    const files = redistributableFiles(folder) ?? redistributableFiles(path.join(folder, 'x64'));
-    if (files) return { files, source: 'TTSNATIVE_VC_REDIST_DIR' };
-    throw new BootstrapError('TTSNATIVE_VC_REDIST_DIR is missing the x64 CRT or OpenMP files.', [
-      `Use a flat folder with ${FILES.join(', ')}, or a Visual Studio redistributable with matched CRT and OpenMP folders.`,
-    ]);
-  }
+/** Use the registered Visual Studio installations, including Build Tools. */
+function installedRedistRoots() {
   const programs = process.env['ProgramFiles(x86)'] ?? String.raw`C:\Program Files (x86)`;
   const vswhere = path.join(programs, 'Microsoft Visual Studio', 'Installer', 'vswhere.exe');
-  const studio = existsSync(vswhere)
-    ? spawnSync(vswhere, ['-latest', '-products', '*', '-property', 'installationPath'], {
-        encoding: 'utf8',
-        windowsHide: true,
-      }).stdout.trim()
-    : '';
-  const root = studio && path.join(studio, 'VC', 'Redist', 'MSVC');
-  const versions =
-    root && existsSync(root) ? readdirSync(root).filter((n) => /^\d+(\.\d+)+$/.test(n)) : [];
-  for (const version of versions.toSorted((a, b) => compareDotted(b, a))) {
-    const files = redistributableFiles(path.join(root, version, 'x64'));
-    if (files) return { files, source: `Visual Studio redistributable ${version}` };
+  if (!existsSync(vswhere)) return [];
+  const result = spawnSync(vswhere, ['-products', '*', '-property', 'installationPath'], {
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  if (result.status !== 0)
+    throw new BootstrapError('Could not discover installed Visual Studio toolsets.');
+  return result.stdout
+    .split(/\r?\n/)
+    .map((studio) => studio.trim())
+    .filter(Boolean)
+    .map((studio) => path.join(realpathSync(studio), 'VC', 'Redist', 'MSVC'))
+    .filter((root) => existsSync(root) && path.relative(root, realpathSync(root)) === '');
+}
+
+/** @param {string} directory @param {string[]} roots */
+export function licensedRedistributableFiles(directory, roots) {
+  const files =
+    redistributableFiles(directory) ?? redistributableFiles(path.join(directory, 'x64'));
+  if (!files) return null;
+  const paths = files.map((file) => realpathSync(file));
+  const under = (/** @type {string} */ root) =>
+    paths.every((file) => {
+      const relative = path.relative(root, file);
+      return !path.isAbsolute(relative) && !relative.split(path.sep).includes('..');
+    });
+  return roots.some(under) ? paths : null;
+}
+
+/** The redistributable files of the newest installed toolset, or its explicit directory. */
+function redistSource() {
+  const roots = installedRedistRoots();
+  const named = process.env.TTSNATIVE_VC_REDIST_DIR;
+  if (named) {
+    const files = licensedRedistributableFiles(path.resolve(named), roots);
+    if (files)
+      return { files, source: 'Installed Visual Studio redistributable (explicit toolset)' };
+    throw new BootstrapError(
+      'Select a licensed x64 CRT and OpenMP toolset under Visual Studio VC/Redist/MSVC.',
+    );
+  }
+  const toolsets = roots.flatMap((root) =>
+    readdirSync(root)
+      .filter((name) => /^\d+(\.\d+)+$/.test(name))
+      .map((version) => ({ root, version })),
+  );
+  for (const { root, version } of toolsets.toSorted((a, b) =>
+    compareDotted(b.version, a.version),
+  )) {
+    const files = licensedRedistributableFiles(path.join(root, version, 'x64'), [root]);
+    if (files) return { files, source: `Installed Visual Studio redistributable ${version}` };
   }
   throw new BootstrapError('The Microsoft Visual C++ redistributable files were not found.', [
     'Install Visual Studio or its Build Tools with the C++ workload, or set TTSNATIVE_VC_REDIST_DIR',
-    'to a trusted x64 redistributable containing the matching CRT and OpenMP libraries.',
+    'to an installed Visual Studio x64 redistributable containing the matching CRT and OpenMP libraries.',
   ]);
 }
 
@@ -180,11 +217,13 @@ export function copyCppRuntime(pythonDir, files, inspect = describe) {
     const name = path.basename(file.file).toLowerCase();
     const installed = current.get(name);
     if (installed && compareDotted(installed.version, file.version) > 0) {
-      verifiedRuntime(installed);
-    } else {
-      copyFileSync(file.file, path.join(pythonDir, name));
+      throw new BootstrapError(
+        `The bundled Python has a newer ${name} than the chosen redistributable. Update Visual Studio Build Tools.`,
+      );
     }
   }
+  for (const file of offered)
+    copyFileSync(file.file, path.join(pythonDir, path.basename(file.file)));
   return inspect(targets).map((file) => ({
     name: path.basename(file.file).toLowerCase(),
     version: file.version,
@@ -197,6 +236,24 @@ export function bundleCppRuntime(pythonDir) {
   const { files, source } = redistSource();
   step(`Microsoft Visual C++ runtime (${source})…`);
   return { source, files: copyCppRuntime(pythonDir, files) };
+}
+
+/** Bind the DLLs at the distribution boundary to the manifest made during staging. @param {string} runtime */
+export function verifyBundledCppRuntime(runtime) {
+  const manifest = /** @type {{ cppRuntime?: { files?: { name: string, sha256: string }[] } }} */ (
+    JSON.parse(readFileSync(path.join(runtime, 'runtime-manifest.json'), 'utf8'))
+  );
+  const entries = manifest.cppRuntime?.files;
+  if (!Array.isArray(entries) || entries.length !== FILES.length) {
+    throw new BootstrapError('The packaged Microsoft runtime manifest is incomplete.');
+  }
+  const expected = new Map(entries.map(({ name, sha256 }) => [name, sha256]));
+  for (const name of FILES) {
+    const bytes = readFileSync(path.join(runtime, 'python', name));
+    if (!isX64(bytes) || createHash('sha256').update(bytes).digest('hex') !== expected.get(name)) {
+      throw new BootstrapError(`Packaged Microsoft runtime verification failed for ${name}.`);
+    }
+  }
 }
 
 /**

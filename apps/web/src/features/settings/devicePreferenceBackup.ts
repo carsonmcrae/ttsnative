@@ -19,7 +19,8 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 function choices(...values: readonly (string | number)[]): Check {
-  return (value) => values.some((candidate) => candidate === value);
+  const allowed: readonly unknown[] = values;
+  return (value) => allowed.includes(value);
 }
 
 function range(min: number, max: number): Check {
@@ -238,7 +239,7 @@ export function restoreDevicePreferences(
       applied.push(change);
     }
   } catch {
-    const reset = applied.reverse().map((change) => undo(storage, change));
+    const reset = applied.toReversed().map((change) => undo(storage, change));
     throw new Error(
       reset.every(Boolean)
         ? 'Browser storage could not save the restore. Your preferences are unchanged.'

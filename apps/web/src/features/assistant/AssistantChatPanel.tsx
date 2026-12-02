@@ -15,6 +15,7 @@ import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { Switch } from '@/components/ui/Field';
 import { useChapterInsertion } from '@/features/manuscripts/ChapterInsertion';
 import { usePlayer } from '@/features/player/PlayerProvider';
+import { keyedItems } from '@/lib/keyedItems';
 import { AssistantChatComposer } from './AssistantChatComposer';
 import { AssistantChatMode, CommandWelcome, type LocalChatModel } from './AssistantChatMode';
 import { commandTextLimit } from './AssistantSlashCommands';
@@ -143,8 +144,8 @@ export function AssistantChatPanel({
   const save = usePasteText();
   const [draft, setDraft] = useState('');
   const [excerpt, setExcerpt] = useState('');
-  const [context, shareContext] = useState(true);
-  const [appTools, useAppTools] = useState(false);
+  const [context, setContext] = useState(true);
+  const [appTools, setAppTools] = useState(false);
   const [pendingMode, setPendingMode] = useState<AssistantMode | null>(null);
   const [deciding, setDeciding] = useState(false);
   const [partial, setPartial] = useState('');
@@ -199,8 +200,8 @@ export function AssistantChatPanel({
       store([...turns, question, { role: 'assistant', content: result.content }], id);
       setReply({ mode, value: result });
       setDraft('');
-    } catch (failure) {
-      if (!request.signal.aborted) setError(failure);
+    } catch (error_) {
+      if (!request.signal.aborted) setError(error_);
     } finally {
       setPendingMode(null);
       setPartial('');
@@ -227,14 +228,14 @@ export function AssistantChatPanel({
         onCommands={onCommands}
       />
       {model ? (
-        <AppToolsPermission writingOnly={writingOnly} enabled={appTools} change={useAppTools} />
+        <AppToolsPermission writingOnly={writingOnly} enabled={appTools} change={setAppTools} />
       ) : null}
       {!model && !turns.length && !pending && !restoringChat ? (
         <CommandWelcome choose={setDraft} />
       ) : null}
       <div role="log" aria-label="Conversation" className="grid max-h-80 gap-2 overflow-y-auto">
-        {turns.map((turn, index) => (
-          <div key={index} className="rounded-lg bg-surface-2 p-2 text-sm">
+        {keyedItems(turns, (turn) => turn.role + ':' + turn.content).map(({ key, item: turn }) => (
+          <div key={key} className="rounded-lg bg-surface-2 p-2 text-sm">
             <span className="font-medium">{turn.role === 'user' ? 'You' : 'Assistant'}</span>
             <p className="mt-1 break-words whitespace-pre-wrap">{turn.content}</p>
           </div>
@@ -275,7 +276,7 @@ export function AssistantChatPanel({
           excerpt={excerpt}
           setExcerpt={setExcerpt}
           context={context}
-          shareContext={shareContext}
+          shareContext={setContext}
           screenLabel={screenLabel}
           pending={pending}
           actionPending={deciding || settingsPending}

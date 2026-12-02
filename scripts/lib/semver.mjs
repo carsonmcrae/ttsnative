@@ -10,9 +10,16 @@
  */
 import { compareCodeUnits } from './code-unit-order.mjs';
 
-/** The regular expression the SemVer 2.0.0 specification suggests, unchanged (semver.org, FAQ). */
-const PATTERN =
-  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
+const CORE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+const IDENTIFIER = /^[0-9a-zA-Z-]+$/;
+const PADDED_NUMBER = /^0\d+$/;
+
+/** @param {string} value @param {string} delimiter @returns {[string, string[]]} */
+function splitIdentifiers(value, delimiter) {
+  const index = value.indexOf(delimiter);
+  if (index === -1) return [value, []];
+  return [value.slice(0, index), value.slice(index + 1).split('.')];
+}
 
 /**
  * @typedef {{ major: number, minor: number, patch: number, prerelease: string[], build: string[] }} SemVer
@@ -27,14 +34,18 @@ export const BUMPS = /** @type {const} */ (['major', 'minor', 'patch', 'none']);
  * @returns {SemVer | null}
  */
 export function parseVersion(text) {
-  const match = PATTERN.exec(text.trim());
+  const [version, build] = splitIdentifiers(text.trim(), '+');
+  const [core, prerelease] = splitIdentifiers(version, '-');
+  const match = CORE.exec(core);
   if (!match) return null;
+  if (!build.every((id) => IDENTIFIER.test(id))) return null;
+  if (!prerelease.every((id) => IDENTIFIER.test(id) && !PADDED_NUMBER.test(id))) return null;
   return {
     major: Number(match[1]),
     minor: Number(match[2]),
     patch: Number(match[3]),
-    prerelease: match[4] ? match[4].split('.') : [],
-    build: match[5] ? match[5].split('.') : [],
+    prerelease,
+    build,
   };
 }
 

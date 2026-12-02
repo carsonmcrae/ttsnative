@@ -28,6 +28,19 @@ function hasArguments(draft: string, commands: AssistantSlashCommand[]) {
   return commands.some(({ id, aliases }) => name === id || aliases?.includes(name));
 }
 
+function commandPlaceholder(text: string) {
+  let start = -1;
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (character === '[' && start === -1) start = index;
+    if (character === ']' && start !== -1 && index > start + 1) {
+      return { start, text: text.slice(start, index + 1) };
+    }
+    if (character === ']' || character === '\r' || character === '\n') start = -1;
+  }
+  return undefined;
+}
+
 function matchingGroups(commands: AssistantSlashCommand[], query: string) {
   const words = query.toLowerCase().trim().split(/\s+/u).filter(Boolean);
   const groups = new Map<string, AssistantSlashCommand[]>();
@@ -101,10 +114,10 @@ export function useAssistantSlashCommands(
 
   function choose(item: AssistantSlashCommand) {
     const text = item.insertText;
-    const argument = /\[[^\]\r\n]+\]/u.exec(text);
-    const start = argument?.index ?? text.length;
-    selection.current = { start, end: start + (argument?.[0].length ?? 0) };
-    setChosen({ slug: slug(text), placeholder: argument?.[0], usage: item.usage });
+    const argument = commandPlaceholder(text);
+    const start = argument?.start ?? text.length;
+    selection.current = { start, end: start + (argument?.text.length ?? 0) };
+    setChosen({ slug: slug(text), placeholder: argument?.text, usage: item.usage });
     setDraft(text);
   }
 
@@ -148,72 +161,83 @@ export function useAssistantSlashCommands(
   };
 }
 
-export function AssistantSlashMenu({
-  menu,
-}: Readonly<{ menu: ReturnType<typeof useAssistantSlashCommands> }>) {
+type MenuProps = Readonly<{ menu: ReturnType<typeof useAssistantSlashCommands> }>;
+
+function SlashMenuContent({ menu }: MenuProps) {
+  if (menu.catalog.isFetching) {
+    return (
+      <StatusRegion className="px-2 py-1.5 text-sm text-muted">Loading commands…</StatusRegion>
+    );
+  }
+  if (menu.catalog.isError) {
+    return (
+      <div className="grid gap-1 px-2 py-1.5">
+        <StatusRegion className="text-sm text-muted">Couldn’t load commands.</StatusRegion>
+        <Button
+          size="sm"
+          className="justify-self-start"
+          onClick={() => {
+            menu.input.current?.focus({ preventScroll: true });
+            void menu.catalog.refetch();
+          }}
+        >
+          Retry commands
+        </Button>
+      </div>
+    );
+  }
+  if (!menu.active) {
+    return (
+      <StatusRegion className="px-2 py-1.5 text-sm text-muted">No matching commands.</StatusRegion>
+    );
+  }
+  return (
+    <div
+      id={menu.listId}
+      role="listbox"
+      aria-label="Slash commands"
+      className="max-h-52 overflow-y-auto overscroll-contain"
+    >
+      {menu.groups.map(({ label, options }) => (
+        <fieldset key={label} aria-label={label} className="min-w-0 p-1">
+          <p aria-hidden="true" className="px-2 pt-1 text-xs font-medium text-muted">
+            {label}
+          </p>
+          {options.map((item) => (
+            <button
+              key={item.id}
+              id={menu.optionId(item)}
+              type="button"
+              role="option"
+              tabIndex={-1}
+              aria-selected={item === menu.active}
+              className={cn(
+                'grid w-full gap-0.5 rounded-md px-2 py-1.5 text-left hover:bg-surface-2',
+                item === menu.active && 'bg-accent-soft text-accent-text',
+              )}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => menu.choose(item)}
+            >
+              <span className="flex flex-wrap items-baseline gap-x-2">
+                <span className="text-sm font-semibold">{item.label}</span>
+                <span className="font-mono text-xs text-muted">/{item.id}</span>
+                {item.requiresApproval ? (
+                  <span className="text-xs text-muted">Review required</span>
+                ) : null}
+              </span>
+              <span className="text-xs text-muted">{item.description}</span>
+            </button>
+          ))}
+        </fieldset>
+      ))}
+    </div>
+  );
+}
+
+export function AssistantSlashMenu({ menu }: MenuProps) {
   return (
     <div className="min-w-0 rounded-lg border border-line bg-surface p-1 shadow-soft">
-      {menu.catalog.isFetching ? (
-        <StatusRegion className="px-2 py-1.5 text-sm text-muted">Loading commands…</StatusRegion>
-      ) : menu.catalog.isError ? (
-        <div className="grid gap-1 px-2 py-1.5">
-          <StatusRegion className="text-sm text-muted">Couldn’t load commands.</StatusRegion>
-          <Button
-            size="sm"
-            className="justify-self-start"
-            onClick={() => {
-              menu.input.current?.focus({ preventScroll: true });
-              void menu.catalog.refetch();
-            }}
-          >
-            Retry commands
-          </Button>
-        </div>
-      ) : menu.active ? (
-        <div
-          id={menu.listId}
-          role="listbox"
-          aria-label="Slash commands"
-          className="max-h-52 overflow-y-auto overscroll-contain"
-        >
-          {menu.groups.map(({ label, options }) => (
-            <div key={label} role="group" aria-label={label} className="p-1">
-              <p aria-hidden="true" className="px-2 pt-1 text-xs font-medium text-muted">
-                {label}
-              </p>
-              {options.map((item) => (
-                <button
-                  key={item.id}
-                  id={menu.optionId(item)}
-                  type="button"
-                  role="option"
-                  tabIndex={-1}
-                  aria-selected={item === menu.active}
-                  className={cn(
-                    'grid w-full gap-0.5 rounded-md px-2 py-1.5 text-left hover:bg-surface-2',
-                    item === menu.active && 'bg-accent-soft text-accent-text',
-                  )}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => menu.choose(item)}
-                >
-                  <span className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="text-sm font-semibold">{item.label}</span>
-                    <span className="font-mono text-xs text-muted">/{item.id}</span>
-                    {item.requiresApproval ? (
-                      <span className="text-xs text-muted">Review required</span>
-                    ) : null}
-                  </span>
-                  <span className="text-xs text-muted">{item.description}</span>
-                </button>
-              ))}
-            </div>
-          ))}
-        </div>
-      ) : (
-        <StatusRegion className="px-2 py-1.5 text-sm text-muted">
-          No matching commands.
-        </StatusRegion>
-      )}
+      <SlashMenuContent menu={menu} />
     </div>
   );
 }
