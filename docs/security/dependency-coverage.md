@@ -55,7 +55,8 @@ reviewed path.
 A stale Voice Designer revision or a Chatterbox environment recorded under a different lock is
 inactive in a current build. Voice Designer stages a new pack before activating it. Chatterbox
 blocks normal worker calls during a frozen sync and records the new fingerprint only after a
-verified load. An interrupted or failed update can be retried through Settings. These checks
+verified load. Voice Designer accepts earlier fingerprints of the exact current pins with either
+LF or CRLF line endings. An interrupted or failed update can be retried through Settings. These checks
 cover older runtime records restored under the current executable, including legacy records with
 no fingerprint. An older executable still applies its own policy. Saved voices are stored
 separately. Avoid deleting shared uv caches. A future cleanup control could limit itself to

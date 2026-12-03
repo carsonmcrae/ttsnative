@@ -337,6 +337,26 @@ def test_same_size_change_is_rehashed_before_a_new_model_load(pack: SimpleNamesp
         assert engine.runtime() is None
 
 
+def test_pack_recognizes_only_current_pin_fingerprints_across_checkout_line_endings(pack: SimpleNamespace) -> None:
+    engine = pack.engine
+    engine.install(Job())
+    active = engine.runtime()
+    marker = json.loads(engine._marker.read_bytes())
+    models = (pins.ASSETS / "models.json").read_bytes().replace(b"\r\n", b"\n")
+    runtime = (pins.ASSETS / "windows-runtime.json").read_bytes().replace(b"\r\n", b"\n")
+    python = pins.PYTHON_VERSION.encode()
+    assert marker["revision"] == hashlib.sha256(python + models + runtime).hexdigest()
+    for model_eol, runtime_eol in [(b"\n", b"\r\n"), (b"\r\n", b"\n"), (b"\r\n", b"\r\n")]:
+        revision = hashlib.sha256(python + models.replace(b"\n", model_eol) + runtime.replace(b"\n", runtime_eol))
+        engine._marker.write_text(json.dumps({**marker, "revision": revision.hexdigest()}), encoding="utf-8")
+        assert engine.runtime() == active and not engine.update_available()
+    different_pins = runtime.replace(b'"torch"', b'"fixture-torch"', 1)
+    stale = hashlib.sha256(python + models + different_pins).hexdigest()
+    for revision in (stale, None, [marker["revision"]], {"digest": marker["revision"]}):
+        engine._marker.write_text(json.dumps({**marker, "revision": revision}), encoding="utf-8")
+        assert engine.runtime() is None and engine.update_available()
+
+
 @pytest.mark.parametrize("relative", ["models/Base/speech_tokenizer", "runtime/Scripts/python.exe"])
 def test_pack_refuses_incomplete_runtime_layout(pack: SimpleNamespace, relative: str) -> None:
     engine = pack.engine

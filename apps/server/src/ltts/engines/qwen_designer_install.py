@@ -32,6 +32,7 @@ from ltts.engines.qwen_designer_artifacts import (
     MODEL_HOSTS,
     MODELS,
     PACK_REVISION,
+    PACK_REVISION_ALIASES,
     PYTHON_VERSION,
     REQUIREMENTS,
     STAGING_BYTES,
@@ -158,8 +159,10 @@ class QwenDesignerPack:
         if _linked(self.root) or _linked(self._marker):
             return None
         record = read_marker(self._marker)
-        if current and record.get("revision") != PACK_REVISION:
-            return None
+        if current:
+            revision = record.get("revision")
+            if not isinstance(revision, str) or (revision != PACK_REVISION and revision not in PACK_REVISION_ALIASES):
+                return None
         name = record.get("folder")
         if not isinstance(name, str) or not _FOLDER.fullmatch(name):
             return None

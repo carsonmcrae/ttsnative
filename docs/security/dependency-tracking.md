@@ -132,7 +132,9 @@ The maintainer owns interpreter qualification and reviews all rows on **December
 Resolve each affected shipping path by testing the newer interpreter, verifying the bundled
 build tag and digest, and rerunning the advisory audit and relevant packaged checks.
 The current uv 0.13.4 catalog cannot select 3.12.16. Qualify the aged uv 0.13.8 pin and its Windows
-build metadata with the frozen dependency locks. [CPython releases](https://www.python.org/doc/versions/) ·
+build metadata with the frozen dependency locks. The isolated Windows 3.12.16 candidate passed
+62 document-format and security tests with the unchanged server lock. Packaged qualification
+remains pending. [CPython releases](https://www.python.org/doc/versions/) ·
 [Windows build release](https://github.com/astral-sh/python-build-standalone/releases/tag/20261110) ·
 [uv Python catalog](https://github.com/astral-sh/uv/blob/0.13.8/crates/uv-python-managed/download-metadata.json#L78422-L78438)
 
