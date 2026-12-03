@@ -4,7 +4,8 @@
  * Purpose: Settings → About: this version, updates and the release history.
  * Scope: Whether this is a stable release or a development build; in the desktop app the update
  *   status, Check for updates, turning automatic checks on or off (a Microsoft Store copy says the
- *   Store updates it instead), opening the data and log folders and deleting the user's data;
+ *   Store updates it instead), finding earlier direct installers, opening the data and log folders,
+ *   and deleting the user's data;
  *   elsewhere, how updates arrive when running from the source code. What's new and Release history
  *   work offline from the notes built into the app.
  * Does NOT belong: The rest of About (SystemSections) or update state (UpdatesProvider).
@@ -104,15 +105,22 @@ function DesktopControls() {
         <DeleteMyData store={store} />
       </div>
       {store ? null : (
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="size-4 accent-[var(--color-accent)]"
-            checked={updates.info?.autoCheck ?? true}
-            onChange={(event) => void updates.setAutoCheck(event.target.checked)}
-          />
-          <span>Check for updates automatically (asks GitHub at most twice a day)</span>
-        </label>
+        <>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="size-4 accent-[var(--color-accent)]"
+              checked={updates.info?.autoCheck ?? true}
+              onChange={(event) => void updates.setAutoCheck(event.target.checked)}
+            />
+            <span>Check for updates automatically (asks GitHub at most twice a day)</span>
+          </label>
+          <p className="text-sm">
+            <WebLink href="https://ttsnative.com/download/#previous-versions">
+              Previous versions and rollback
+            </WebLink>
+          </p>
+        </>
       )}
       {!store && updates.available ? (
         <UpdateDialog

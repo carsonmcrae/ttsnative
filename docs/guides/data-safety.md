@@ -61,7 +61,33 @@ If an update fails, keep the complete library and its recovery folder. Free spac
 
 If the app opens, verify the checkpoint and stage a separate restored copy in Backup & recovery. Compare the current and recovered libraries before replacing anything. For an isolated recovery with the app closed, duplicate the full library folder, move its database and any matching WAL/SHM files together into a separate retained folder, then place the verified checkpoint database in the duplicate. Use a separate test profile or source installation pointed at that duplicate. Keep newer exports and voices even when an older checkpoint lacks their metadata. For a desktop installation that still cannot start, preserve both copies and request help with the version and error shown. Never send private documents, recordings, databases, manifests containing private file names, credentials or keys in a public support request.
 
-Current builds reject newer schema versions. Previously published binaries cannot gain that protection retroactively. A binary downgrade requires a separate library restored to the corresponding older schema. Updater rollback, successful schema migration and recovery from lost external files are distinct operations. An application checkpoint on the same drive cannot protect against losing that drive.
+Current builds reject newer schema versions. An application checkpoint on the same drive cannot protect against losing that drive.
+
+## Return to an earlier version
+
+Follow the [Windows app instructions](https://github.com/carsonmcrae/ttsnative/wiki/Windows-App#return-to-an-earlier-version)
+to install an official older version in a separate Windows account or Windows 11 virtual machine. Keep
+a verified backup of the current library on another drive and leave the current installation and
+library in their original account. An older release may lack current schema checks. The 2.5.0
+acceptance trials found that the historical 2.1.0 installer could replace newer app files in silent mode.
+
+Choose a pre-upgrade library backup made by the version you are returning to. If you have a portable
+backup with a library schema that version supports, verify it and restore it to a separate folder
+with a compatible recovery tool. Copy the restored library into the isolated installation while it is
+closed. Keep the backup unchanged, including any matching SQLite `-wal` and `-shm` files in a
+closed-folder copy. Reinstall optional engines in the isolated account as needed, and reconnect
+integrations that need credentials from that account.
+
+A portable ZIP or a checkpoint preserves its database schema. With only a newer library backup,
+start the older version with an empty library. A schema checkpoint covers the database, so missing
+recordings, originals and exports must come from a separate file backup. A restored copy contains
+only the work saved as of that backup. Keep newer work in the current library and export or reimport
+files where the older version supports their format.
+
+The [2.5.0 Windows acceptance trials](../readiness/2.5.0/acceptance.md) tested upgrades from published
+2.1.0, 2.2.0 and 2.4.0, and separately opened a compatible schema-16 copy in 2.1.0 while retaining the
+schema-25 profile. Use that same separation for older releases. Installed forward-upgrade trials
+verify specific source and candidate pairs.
 
 ## Migration and support map
 
@@ -77,6 +103,7 @@ Current builds reject newer schema versions. Previously published binaries canno
 | 18–20               | Cached word timing, character aliases, full-text discovery index with backfill and triggers. Published 2.4.0 uses 20. |
 | 21                  | Editing, archival source content and comments in SQLite.                                                              |
 | 22                  | Imported sound and music records and their document or section assignments.                                           |
+| 23–25               | Writing Desk manuscripts, edited Markdown and chapter revision history. Published 2.5.0 uses 25.                      |
 
 Version 1.0.0 predates SQLite. Preserve its prompt files, `outputs` and other user-selected files in
 their legacy locations. Desktop installers start with 2.1.0, the first installed SQLite upgrade

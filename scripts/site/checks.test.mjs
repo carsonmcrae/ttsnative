@@ -153,8 +153,26 @@ test('the production-mode build keeps new claims gated and advertises the two ve
   const setup = path.join(out, 'github-fixture.mjs');
   const build = fileURLToPath(new URL('./build-site.mjs', import.meta.url));
   const output = path.join(out, 'site');
-  const asset =
-    'https://github.com/carsonmcrae/ttsnative/releases/download/v2.3.0/TTSNative-Setup-2.3.0.exe';
+  const installerBase = 'https://github.com/carsonmcrae/ttsnative/releases/download';
+  const installers = ['2.3.0', '2.2.0', '2.1.0'].map((version) => {
+    const name = `TTSNative-Setup-${version}.exe`;
+    const url = `${installerBase}/v${version}`;
+    return {
+      tag_name: `v${version}`,
+      draft: false,
+      prerelease: false,
+      published_at: `2026-11-${version.split('.')[1]}0`,
+      assets: [
+        {
+          name,
+          size: 100_000_000,
+          browser_download_url: `${url}/${name}`,
+          digest: `sha256:${'a'.repeat(64)}`,
+        },
+        { name: 'SHA256SUMS.txt', browser_download_url: `${url}/SHA256SUMS.txt` },
+      ],
+    };
+  });
   writeFileSync(
     setup,
     'globalThis.fetch = async (url, options) => options?.method === "HEAD" ? ' +
@@ -167,15 +185,7 @@ test('the production-mode build keeps new claims gated and advertises the two ve
           published_at: '2026-11-30',
           assets: [],
         },
-        {
-          tag_name: 'v2.3.0',
-          draft: false,
-          prerelease: false,
-          published_at: '2026-11-17',
-          assets: [
-            { name: 'TTSNative-Setup-2.3.0.exe', size: 100_000_000, browser_download_url: asset },
-          ],
-        },
+        ...installers,
       ]) +
       ');',
   );
@@ -194,6 +204,7 @@ test('the production-mode build keeps new claims gated and advertises the two ve
   ]);
   const home = readFileSync(path.join(output, 'index.html'), 'utf8');
   const install = readFileSync(path.join(output, 'install', 'index.html'), 'utf8');
+  const download = readFileSync(path.join(output, 'download', 'index.html'), 'utf8');
   const features = readFileSync(path.join(output, 'features', 'index.html'), 'utf8');
   const sitemapXml = readFileSync(path.join(output, 'sitemap.xml'), 'utf8');
   const blog = readFileSync(path.join(output, 'blog', 'index.html'), 'utf8');
@@ -207,9 +218,18 @@ test('the production-mode build keeps new claims gated and advertises the two ve
   const destinations = new Set(
     [...install.matchAll(/<a\b[^>]*\shref="([^"]+)"/gi)].map((match) => match[1]),
   );
-  assert.ok(destinations.has(asset));
+  assert.ok(destinations.has(`${installerBase}/v2.3.0/TTSNative-Setup-2.3.0.exe`));
   assert.ok(destinations.has('https://apps.microsoft.com/detail/9PP3BKBDJP9R'));
   assert.ok(destinations.has('#download'));
+  assert.ok(destinations.has(`${base}/download/#previous-versions`));
+  assert.match(install, /git clone/);
+  assert.match(download, /id="previous-versions"/);
+  assert.match(download, /Windows-App#return-to-an-earlier-version/);
+  for (const version of ['2.3.0', '2.2.0', '2.1.0']) {
+    assert.ok(download.includes(`${installerBase}/v${version}/TTSNative-Setup-${version}.exe`));
+    assert.ok(download.includes(`${installerBase}/v${version}/SHA256SUMS.txt`));
+  }
+  assert.doesNotMatch(download, /Open the public download page|TTSNative-Setup-2\.4\.0/);
   assert.ok(home.includes('"softwareVersion": "2.3.0"'));
   assert.match(home, /id="speech"/);
   const samples = [...home.matchAll(/<audio\b[^>]+>/gi)].map(([tag]) => tag);
@@ -247,6 +267,42 @@ test('the production-mode build keeps new claims gated and advertises the two ve
   assert.doesNotMatch(guide, /Available in TTSNative 2\.4\.0 and later|released-2\.4\.0/);
   assert.match(guide, /"@type": "TechArticle"/);
   assert.match(guide, /Get TTSNative for Windows/);
+});
+
+test('the offline preview shows the Store, public installer, and source options', (context) => {
+  const out = mkdtempSync(path.join(os.tmpdir(), 'ttsn-site-preview-'));
+  context.after(() => rmSync(out, { recursive: true, force: true }));
+  const build = fileURLToPath(new URL('./build-site.mjs', import.meta.url));
+  const setup = path.join(out, 'offline.mjs');
+  const output = path.join(out, 'site');
+  writeFileSync(
+    setup,
+    'globalThis.fetch = () => { throw new Error("Preview must work offline"); };',
+  );
+  execFileSync(process.execPath, [
+    '--import',
+    pathToFileURL(setup).href,
+    build,
+    '--out',
+    output,
+    '--base-url',
+    base,
+  ]);
+  const install = readFileSync(path.join(output, 'install', 'index.html'), 'utf8');
+  const download = readFileSync(path.join(output, 'download', 'index.html'), 'utf8');
+  assert.match(install, /href="https:\/\/apps\.microsoft\.com\/detail\/9PP3BKBDJP9R"/);
+  assert.match(
+    install,
+    /href="https:\/\/ttsnative\.com\/download\/">Download the installer instead/,
+  );
+  assert.match(install, /href="#install">Run from source/);
+  assert.match(install, /git clone/);
+  assert.doesNotMatch(install, /there's no installer|TTSNative-Setup-.*\.exe/);
+  assert.match(download, /href="https:\/\/ttsnative\.com\/download\/#previous-versions"/);
+  assert.doesNotMatch(
+    download,
+    /The latest release has no Windows installer|TTSNative-Setup-.*\.exe/,
+  );
 });
 
 test('allows normal media and rejects unreviewed asset growth or inference files', () => {

@@ -20,6 +20,7 @@ on:
         'docs/images/**',
         'scripts/site/**',
         'scripts/lib/releases.mjs',
+        'scripts/release/published-windows.mjs',
         'docs/releases/**',
         '.github/workflows/pages.yml',
       ]

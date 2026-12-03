@@ -1,10 +1,8 @@
 <!doctype html>
 <!--
   Purpose: A permanent download address for the Windows app: https://ttsnative.com/download/.
-  Scope: When the latest published release has a verified installer, the build fills in its version and
-    address and this page links to the installer; otherwise it says plainly
-    that the installer isn't published yet and points to running from source. Used by the README, the
-    wiki and GitHub so their links never need a version number.
+  Scope: Offers verified current and previous installers with recovery instructions. Local previews
+    link to the public downloads. Used by the app, README, wiki and GitHub so their links stay stable.
   Does NOT belong: The home page's download section (index.html) or the release notes (releases.html).
 -->
 <html lang="en">
@@ -61,11 +59,16 @@
         </li>
       </ul>
       <!-- /if:download -->
-      <!-- if:no-download -->
-      <p class="lead">
-        The Windows installer hasn't been published yet. It will be available here as soon as the
-        first release that includes it is out.
+      <!-- if:preview-download -->
+      <p class="lead">Download a published installer from the public website.</p>
+      <p class="actions">
+        <a class="btn primary" href="%WIN_URL%">Open the public download page</a>
+        <a class="btn" href="%BASE_URL%/install/">Installation steps</a>
       </p>
+      <!-- /if:preview-download -->
+      <!-- if:no-preview-download -->
+      <!-- if:no-download -->
+      <p class="lead">The latest release has no Windows installer.</p>
       <p class="actions">
         <a class="btn primary" href="%BASE_URL%/install/#install"
           >Run TTSNative from its source code</a
@@ -73,6 +76,35 @@
         <a class="btn" href="%BASE_URL%/releases.html">Release history</a>
       </p>
       <!-- /if:no-download -->
+      <!-- /if:no-preview-download -->
+
+      <section id="previous-versions" aria-labelledby="previous-versions-title">
+        <h2 id="previous-versions-title">Previous Windows installers</h2>
+        <p>
+          To return to an earlier release, back up your current library and use a separate Windows
+          account or virtual machine. Use a copy of a backup made with the earlier version or start
+          with an empty library. Changes made after the backup and features added in newer releases
+          will be unavailable in the older copy. Your current library stays available when you
+          return to the newer version.
+        </p>
+        <p>
+          <a
+            href="https://github.com/carsonmcrae/ttsnative/wiki/Windows-App#return-to-an-earlier-version"
+            >Return to an earlier version safely</a
+          >
+        </p>
+        <!-- if:older-installers -->
+        <ul>
+          %OLDER_INSTALLERS%
+        </ul>
+        <!-- /if:older-installers -->
+        <!-- if:preview-download -->
+        <p><a href="%WIN_URL%#previous-versions">View previous installers on ttsnative.com</a></p>
+        <!-- /if:preview-download -->
+        <p>
+          <a href="https://github.com/carsonmcrae/ttsnative/releases">All releases on GitHub</a>
+        </p>
+      </section>
     </main>
   </body>
 </html>

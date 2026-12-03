@@ -357,7 +357,7 @@ test.describe('website @site @cross-browser', () => {
     await expect(page.getByRole('heading', { level: 2, name: nameOf(LATEST) })).toBeVisible();
   });
 
-  test('the permanent download address says plainly when no installer is published', async ({
+  test('the local download page links to public installers and the three install options', async ({
     page,
   }) => {
     await page.goto(`${BASE}/download/`);
@@ -365,10 +365,20 @@ test.describe('website @site @cross-browser', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       'Download TTSNative for Windows',
     );
-    await expect(page.getByText("The Windows installer hasn't been published yet.")).toBeVisible();
-    const source = page.getByRole('link', { name: 'Run TTSNative from its source code' });
-    await expect(source).toHaveAttribute('href', `${BASE}/install/#install`);
+    await expect(page.getByRole('link', { name: 'Open the public download page' })).toHaveAttribute(
+      'href',
+      'https://ttsnative.com/download/',
+    );
+    await expect(page.getByRole('heading', { name: 'Previous Windows installers' })).toBeVisible();
     expect(await seriousViolations(page)).toEqual([]);
+    await page.getByRole('link', { name: 'Installation steps' }).click();
+    await expect(
+      page.getByRole('link', { name: 'Get TTSNative from the Microsoft Store' }),
+    ).toHaveAttribute('href', 'https://apps.microsoft.com/detail/9PP3BKBDJP9R');
+    await expect(
+      page.getByRole('link', { name: 'Download the installer instead' }),
+    ).toHaveAttribute('href', 'https://ttsnative.com/download/');
+    const source = page.getByRole('link', { name: 'Run from source', exact: true });
     await source.click();
     await expect(page).toHaveURL(`${BASE}/install/#install`);
     await expect(page.getByRole('region', { name: 'Install commands' })).toBeVisible();

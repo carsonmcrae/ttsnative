@@ -35,6 +35,9 @@ the interface. Never weaken LAN authentication to make a phone behave like the c
   is closed, citing it.
 - Only the maintainer merges, tags, publishes releases, deploys the website or changes repository
   settings and credentials.
+- Keep at least three eligible Windows installers available from the website and keep their original
+  release assets. Follow the [Windows installer retention rules](docs/guides/release-process.md#windows-installer-retention)
+  and document what an earlier version can reopen when library formats or features change.
 - Every pull request adds a change file (`npm run change -- <bump>`). Never edit version numbers or
   `CHANGELOG.md` by hand; `npm run release:prepare` and `npm run release:amend` write them.
 

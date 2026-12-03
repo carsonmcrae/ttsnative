@@ -28,7 +28,19 @@ The website's installation steps describe both screens.
 
 Both packages hold the same program and runtime from the same build. Both keep the user's files in
 `%LOCALAPPDATA%\com.ttsnative.desktop`, so someone can switch from one to the other without losing
-their library.
+their library. Switch channels with a version that supports the library's schema.
+
+## Earlier Windows versions
+
+The [Windows download page](https://ttsnative.com/download/#previous-versions) provides earlier
+eligible direct installers with links to their checksums and release notes. The Microsoft Store
+delivers its current version. Use a separate Windows account or virtual machine for an earlier direct
+installer because both channels share the library within the same Windows account.
+
+The direct updater selects a newer official release. To use an older release, follow the
+[Windows app guide](https://github.com/carsonmcrae/ttsnative/wiki/Windows-App#return-to-an-earlier-version)
+and use a fresh library or an isolated copy from a compatible backup. See the
+[release retention policy](release-process.md#windows-installer-retention) for the published assets.
 
 ## Signing the direct download
 

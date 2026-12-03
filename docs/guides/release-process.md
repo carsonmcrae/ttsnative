@@ -76,7 +76,9 @@ the [security policy](../../SECURITY.md) for reports that are still private.
    the release description.
 10. ttsnative.com rebuilds with the new installer and release notes. Verify the public direct
     download and the in-app signed update from the previous published Windows installer. Confirm
-    that the update reopens TTSNative and preserves the trial library.
+    that the update reopens TTSNative and preserves the trial library. Verify the earlier installers,
+    checksums and notes shown by the [Windows download page](https://ttsnative.com/download/) against
+    the [retention policy](#windows-installer-retention).
 11. Once the direct release and website are verified, the maintainer can submit the unchanged MSIX
     from `ttsnative-store-package-<attempt>` to Partner Center. Microsoft certifies and signs the
     package for Store delivery. Record Microsoft certification and verify the delivered Store build
@@ -253,6 +255,29 @@ Everything merged after 2.0.0 and before change files existed is described for d
 `[Unreleased]` in `CHANGELOG.md` and for users in `.changes/merged-since-2.0.0.md`; the next
 `release:prepare` folds both into that release. Branches started before change files existed should
 move any lines they added under `[Unreleased]` into a change file (user entries plus Technical).
+
+## Windows installer retention
+
+Keep the exact certified `TTSNative-Setup-<version>.exe`, `SHA256SUMS.txt`, updater signature and
+release notes on each version's tagged GitHub Release. The Windows download page lists the newest
+three eligible Windows releases. When the current release has an installer, it leads the page.
+An eligible release is published as stable and has a reachable official direct installer with a
+GitHub SHA-256 digest on the matching version tag. Keep older releases and assets on
+their own tags when they rotate off the page. GitHub Actions artifacts are temporary build records.
+
+When a release changes the library schema, backup format or an existing feature, update the
+[compatibility guide](data-safety.md#migration-and-support-map) and the release notes. Name the data
+or features an older app can no longer open, which backup it can use, and any export or transfer
+steps that preserve newer work. Verify the supported forward upgrade and any claimed rollback with
+separate library copies using the [Windows trial procedure](windows-preservation-trial.md).
+
+Protect the original installer bytes, checksums and signatures for every published tag. Release
+fixes in a new version. When an installer must be withdrawn for a security issue, the maintainer
+marks the affected release as a pre-release, records the withdrawal and any public advisory in the
+release notes, and rebuilds the website. Review the affected download and updater links. If the
+security response requires disabling access to the installer itself, preserve the tag, notes and
+corresponding source and retire the affected binary through GitHub's release controls. Consult the
+[security policy](../../SECURITY.md) for the report and disclosure process.
 
 ## Historical releases
 

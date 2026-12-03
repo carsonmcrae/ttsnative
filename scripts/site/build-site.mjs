@@ -7,8 +7,8 @@
  *   drops sections whose files are missing (`<!-- requires: … -->` … `<!-- /requires -->`); fills in
  *   %BASE_URL% (the address Pages reports, so a custom domain is picked up automatically); adds the
  *   Windows download, the latest version and the release history, one page per version plus the index
- *   (releases.mjs; with `--releases github` only published releases and a verified installer,
- *   otherwise no installer is advertised) and the Microsoft Store listing once it is live (store.mjs);
+ *   (releases.mjs; with `--releases github` only published releases and verified installers,
+ *   otherwise the Windows link leads to the public download page) and the live Store listing;
  *   builds the public guides and verifies canonical pages before writing sitemap.xml and robots.txt.  Usage: `node scripts/site/build-site.mjs --out _site --base-url https://example.com [--releases github]
  *   [--expect-installer X.Y.Z]` (the last fails the build unless that version's installer is advertised).
  * Does NOT belong: The page content (site/) or deployment (.github/workflows/pages.yml).
@@ -32,6 +32,7 @@ import {
   fillDownload,
   fillHead,
   fillLatest,
+  fillOlderInstallers,
   fillReleasePage,
   githubReleases,
   releasePages,
@@ -89,17 +90,20 @@ function installerAsExpected(installer) {
   return false;
 }
 
-/** Published release notes (drafts never) and the installer to advertise, if any. */
+/** Release notes and installer links for the selected build mode. */
 async function releaseInfo() {
   const finished = readReleases().releases.filter((release) => !release.draft);
   const known = finished.map((release) => release.version);
   const mode = process.argv.includes('--releases') ? option('--releases') : 'local';
-  if (mode === 'local') return { releases: finished, installer: null, known, github: false };
+  if (mode === 'local') {
+    return { releases: finished, installer: null, olderInstallers: [], known, github: false };
+  }
   if (mode !== 'github') throw new Error('Unknown --releases mode: ' + mode);
-  const { published, installer } = await githubReleases();
+  const { published, installer, installers } = await githubReleases();
   return {
     releases: finished.filter((release) => published.has(release.version)),
     installer,
+    olderInstallers: installer ? installers.slice(1) : installers,
     known,
     github: true,
   };
@@ -291,7 +295,7 @@ async function main() {
   const guides = renderPublicGuides();
   copyMedia(out, guides);
 
-  const { releases, installer, known, github } = await releaseInfo();
+  const { releases, installer, olderInstallers, known, github } = await releaseInfo();
   if (!installerAsExpected(installer)) {
     process.exitCode = 1;
     return;
@@ -318,18 +322,14 @@ async function main() {
   // The store blocks sit inside the download section, so they are decided once that section is.
   const fill = (/** @type {string} */ html, /** @type {string} */ page) => {
     checkReleaseFlags(html);
-    return fillLatest(
-      fillStore(
-        fillDownload(
-          undecided(
-            applyConditions(applyRequirements(fillHead(html, shared, page), out), released),
-          ),
-          installer,
-        ),
-        listing,
-      ),
-      latest,
-    ).replaceAll('%BASE_URL%', () => base);
+    const content = undecided(
+      applyConditions(applyRequirements(fillHead(html, shared, page), out), released),
+    );
+    const download = fillOlderInstallers(
+      fillDownload(content, installer, !github),
+      olderInstallers,
+    );
+    return fillLatest(fillStore(download, listing), latest).replaceAll('%BASE_URL%', () => base);
   };
   const pages = renderBasePages(out, base, fill, installer, listing);
   const template = readFileSync(path.join(out, 'releases.html'), 'utf8');
@@ -365,7 +365,11 @@ async function main() {
     return stat.isFile() ? [{ file, size: stat.size }] : [];
   });
   checkPublicAssets(publicAssets);
-  const offered = installer ? `Windows installer ${installer.version}` : 'no Windows installer';
+  const offered = installer
+    ? `Windows installer ${installer.version}`
+    : github
+      ? 'no current Windows installer'
+      : 'Windows links to public downloads';
   console.log(
     `Site built in ${path.relative(repoRoot, out) || out} for ${base} (${releases.length} releases, ${offered})`,
   );

@@ -79,9 +79,35 @@ If an update can't be downloaded or its signature doesn't match, nothing changes
 or download the installer from the website. If the drive is too full for the new version, the
 installer says so before it changes anything, and an update started from the app reopens the version
 you have. You can
-check now, or turn automatic checks off, in **Settings → About**; it says **No update is available
-right now** when GitHub has no update to offer. Installing an older version over a newer one isn't
-allowed.
+check now, or turn automatic checks off, in **Settings → About**. It says **No update is available
+right now** when GitHub has no update to offer.
+
+## Return to an earlier version
+
+Use an earlier direct installer in a **separate Windows account or Windows 11 virtual machine**.
+Keep the app and library you use now in their original account. The direct and Microsoft Store
+editions use the same library folder within a Windows account, and the Store offers its current
+version.
+
+1. Back up your current library first. In **Settings → Backup & recovery**, create and verify a
+   **Complete with exports** backup, then save the ZIP to another drive. If the app won't open or your
+   version lacks portable backups, close TTSNative and follow the [data folder backup steps](#backing-up-or-moving-your-data).
+2. Choose a version from the [Windows download page](https://ttsnative.com/download/#previous-versions).
+   In direct installations that show **Previous versions and rollback** under **Settings → About**,
+   that link opens the same list. Read the release notes for your chosen version and compare the EXE
+   with `SHA256SUMS.txt` from the same tagged GitHub release.
+   Run that installer from inside the separate account or virtual machine.
+3. Start with an empty library, or use a copy of a full library backup made before upgrading from the
+   version you chose. In the separate account or virtual machine, open the earlier app once to create
+   its folders, then close it. Move its new `data` folder aside and copy the compatible backup into the
+   same location, leaving out `engines`. Keep the original backup. See
+   [backup compatibility and recovery](https://github.com/carsonmcrae/ttsnative/blob/main/docs/guides/data-safety.md#return-to-an-earlier-version).
+4. Reopen the earlier app to check the copy. Work saved after the backup stays with your newer
+   library. To stay on the earlier version, turn off automatic update checks in **Settings → About**.
+   To return to your newer library, open the current app in your original account.
+
+An older app can run with an empty library even if you have only a newer backup. In that case, import
+the original documents you need into the older app and open newer work in your current installation.
 
 ## What's new and release history
 

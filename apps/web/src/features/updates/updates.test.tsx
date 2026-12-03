@@ -208,6 +208,9 @@ describe('in the desktop app', () => {
     ).toBeVisible();
     expect(screen.queryByRole('region', { name: 'Update available' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Update to 2.1.0' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Previous versions and rollback' }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back up first' })).toBeVisible();
   });
 
@@ -219,6 +222,10 @@ describe('in the desktop app', () => {
     });
     const { user } = renderDesktop(<span />);
     expect(await screen.findByText('TTSNative is up to date.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Previous versions and rollback' })).toHaveAttribute(
+      'href',
+      'https://ttsnative.com/download/#previous-versions',
+    );
     tauri.invoke.mockImplementation(async (command: string) =>
       command === 'update_check'
         ? { status: 'available', update: { ...UPDATE, notes: null } }
