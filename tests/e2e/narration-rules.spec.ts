@@ -44,7 +44,7 @@ test('book rules and a long indented passage fit and survive reload @mobile', as
   await expect(paragraph).not.toHaveCSS('text-indent', '0px');
 });
 
-test('word emphasis previews and survives reopening the book @mobile', async ({
+test('sentence pace previews and survives reopening the book @mobile', async ({
   page,
   request,
 }) => {
@@ -58,27 +58,23 @@ test('word emphasis previews and survives reopening the book @mobile', async ({
   await page.goto(`/read/${book.id}`);
   const { rules, editor } = await addRule(page);
   await editor.getByLabel('Trigger').selectOption('italic');
-  await editor.getByLabel('Speaking pace (×)').fill('1');
-  await editor.getByLabel('Emphasis').selectOption('moderate');
+  await editor.getByLabel('Speaking pace (×)').fill('0.75');
 
-  const previews = [];
-  for (const name of ['Preview ordinary', 'Preview rule']) {
+  async function previewDuration(name: string) {
     const audio = page.waitForResponse((response) =>
       response.url().endsWith('/narration-rules/preview'),
     );
     await editor.getByRole('button', { name }).click();
     const response = await audio;
     expectNarrationAudio(response);
-    const audioUrl = response.headers()['x-audio-url'];
-    expect(audioUrl).toMatch(/^\/api\/audio\//);
-    previews.push(audioUrl);
+    return Number(response.headers()['x-audio-duration']);
   }
-  expect(previews[0]).not.toBe(previews[1]);
+  const ordinary = await previewDuration('Preview ordinary');
+  expect(await previewDuration('Preview rule')).toBeGreaterThan(ordinary);
   await editor.getByRole('button', { name: 'Save rule' }).click();
-  await expect(rules.getByText('1× pace · Moderate emphasis · Active')).toBeVisible();
+  await expect(rules.getByText('0.75× pace · Active')).toBeVisible();
   await page.reload();
   await rules.getByRole('button', { name: 'Edit Italic text rule' }).click();
   const saved = page.getByRole('dialog', { name: 'Edit narration rule' });
-  await expect(saved.getByLabel('Emphasis')).toHaveValue('moderate');
-  await expect(saved.getByLabel('Speaking pace (×)')).toHaveValue('1');
+  await expect(saved.getByLabel('Speaking pace (×)')).toHaveValue('0.75');
 });

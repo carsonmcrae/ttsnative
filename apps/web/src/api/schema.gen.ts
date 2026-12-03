@@ -5727,7 +5727,11 @@ export type components = {
     Name: string;
     /** NarrationRule */
     NarrationRule: {
-      /** Emphasis */
+      /**
+       * Emphasis
+       * @deprecated
+       * @description Legacy gain setting retained for compatibility with saved rules. It has no effect on narration.
+       */
       emphasis?: ('subtle' | 'moderate') | null;
       /** Enabled */
       enabled: boolean;

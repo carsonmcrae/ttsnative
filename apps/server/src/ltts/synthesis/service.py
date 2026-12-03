@@ -16,7 +16,6 @@ Does NOT belong: HTTP routing, export assembly or how a job is rendered (``rende
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import re
 import sqlite3
@@ -25,19 +24,18 @@ import time
 from collections.abc import Awaitable, Callable
 from concurrent.futures import Future
 from contextlib import suppress
-from dataclasses import dataclass, fields, replace
+from dataclasses import dataclass, fields
 
 from ltts.audio import PAUSE_SECONDS, Float32Array, encode_wav, read_audio
 from ltts.documents.casting import CastingStore
-from ltts.documents.narration_exclusions import Ranges, has_speech, within
+from ltts.documents.narration_exclusions import Ranges, exclude, has_speech, within
 from ltts.documents.narration_rules import ActiveRules
 from ltts.documents.normalize import speech_text
 from ltts.documents.repository import DocumentRepository
 from ltts.documents.styling import SegmentPlan, Sound, StylingStore
-from ltts.engines.base import AudioClip, Engine, EngineControl
+from ltts.engines.base import Engine, EngineControl
 from ltts.engines.registry import EngineRegistry, ResolvedVoice
 from ltts.errors import AppError, SynthesisError
-from ltts.synthesis import emphasis
 from ltts.synthesis.cache import AudioCache, CachedAudio, encode_word_timing
 from ltts.synthesis.english import english_speech
 from ltts.synthesis.render import TAKE_ENGINES, Piece, RenderJob, render, tuned
@@ -73,27 +71,21 @@ def _replace(text: str, replacements: tuple[tuple[str, str], ...]) -> str:
     return text
 
 
-def _reading_parts(plan: SegmentPlan, text: str) -> list[tuple[str, str, emphasis.WordFocus]]:
+def _reading_parts(plan: SegmentPlan, text: str) -> list[tuple[str, str]]:
     sources = [(part.text, part.voice_id, part.start) for part in plan.parts] or [(text, plan.voice_id, 0)]
-    ignored = plan.ignored if isinstance(plan, SpokenPlan) else ()
-    if not ignored and not plan.rules.emphasis:
-        return [(part, voice, ()) for part, voice, _ in sources]
-    result: list[tuple[str, str, emphasis.WordFocus]] = []
+    if not isinstance(plan, SpokenPlan) or not plan.ignored:
+        return [(part, voice) for part, voice, _ in sources]
+    result: list[tuple[str, str]] = []
     omitted_part = False
     for part, voice, start in sources:
-        spoken, focus = emphasis.reading_source(
-            part, start, plan.rules.emphasis, within(ignored, start, start + len(part))
-        )
-        if ignored and not has_speech(spoken):
+        spoken = exclude(part, within(plan.ignored, start, start + len(part)))
+        if not has_speech(spoken):
             omitted_part = True
             continue
         if omitted_part and result and result[-1][1] == voice:
-            previous, _, earlier = result[-1]
-            offset = emphasis.word_count(previous) if focus else 0
-            together = earlier + tuple((index + offset, level) for index, level in focus)
-            result[-1] = (f"{previous} {spoken}", voice, together)
+            result[-1] = (f"{result[-1][0]} {spoken}", voice)
         else:
-            result.append((spoken, voice, focus))
+            result.append((spoken, voice))
         omitted_part = False
     return result
 
@@ -183,14 +175,13 @@ class SynthesisService:
     def job(self, voice: str | SegmentPlan, text: str, boundary: str, pace: float) -> RenderJob:
         plan = voice if isinstance(voice, SegmentPlan) else SegmentPlan(voice)
         pieces: list[Piece] = []
-        for part_text, part_voice, focus in _reading_parts(plan, text):
+        for part_text, part_voice in _reading_parts(plan, text):
             resolved = self._registry.resolve(part_voice)
             spoken = self._spoken(part_text, resolved, plan.sound if not pieces else None, plan)
             if spoken:
                 spec = tuned(resolved, plan.style, plan.take, plan.steady)
                 adjusted = self._adjust_pace(resolved.engine, pace, plan.rules.pace_scale)
-                applied = emphasis.spoken_focus(part_text, spoken, focus) if emphasis.supported(resolved) else ()
-                pieces.append(Piece(resolved, spec, spoken, adjusted, applied))
+                pieces.append(Piece(resolved, spec, spoken, adjusted))
         if not pieces:
             # A stale playback or prefetch request can still arrive for a newly omitted sentence.
             # Return a brief silent clip to advance the player without calling an engine.
@@ -210,9 +201,6 @@ class SynthesisService:
     def supports_pace(self, voice_id: str) -> bool:
         return self._pace_control(self._registry.resolve(voice_id).engine) is not None
 
-    def supports_emphasis(self, voice_id: str) -> bool:
-        return emphasis.supported(self._registry.resolve(voice_id))
-
     def _adjust_pace(self, engine: Engine, pace: float, scale: float) -> float | None:
         """The supported pace for one voice, or None to keep the reader's pace."""
         if scale == 1 or (control := self._pace_control(engine)) is None:
@@ -230,28 +218,12 @@ class SynthesisService:
         return any(self._registry.resolve(voice).engine.id in TAKE_ENGINES for voice in voices)
 
     # -- rendering -------------------------------------------------------------
-    def _render_clip(self, job: RenderJob) -> AudioClip:
-        if len(job.pieces) != 1 or job.effect or not job.pieces[0].focus:
-            return render(job)
-        piece = job.pieces[0]
-        ordinary = replace(job, pieces=(replace(piece, focus=()),))
-        ordinary_key = ordinary.key()
-        # Reuse the matching voice, pace and boundaries so an A/B preview differs only in
-        # emphasis, even when another call to the native engine would sound slightly different.
-        with self._cache.reserve(ordinary_key):
-            previous = self._render(ordinary, ordinary_key)
-            samples, rate = self.read(previous)
-        intervals = previous.words_for(piece.spoken)
-        times = tuple((start, end) for start, end in json.loads(intervals)) if intervals else ()
-        adjusted = emphasis.apply(samples, rate, times, piece.focus, expected_words=emphasis.word_count(piece.spoken))
-        return AudioClip(adjusted, rate, times)
-
     def _render(self, job: RenderJob, key: str) -> CachedAudio:
         cached = self._cache.get(key)
         if cached is not None:
             return cached
         started = time.perf_counter()
-        clip = self._render_clip(job)
+        clip = render(job)
         duration = len(clip.samples) / clip.sample_rate
         log.debug(
             "synthesised",

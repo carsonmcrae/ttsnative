@@ -11,7 +11,6 @@ docs: changed
 
 - Indent the first line of each paragraph from a book's Reading settings.
 - Preview and save narration rules for each book to adjust the pace of sentences with bold or italic text and add pauses after paragraphs or headings in playback and audio exports.
-- Add subtle or moderate emphasis to bold and italic words with supported English Kokoro voices.
 
 ## Fixed
 

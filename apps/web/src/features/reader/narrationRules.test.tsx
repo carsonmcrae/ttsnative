@@ -86,7 +86,6 @@ it('creates, edits, enables, disables and deletes rules independently', async ()
   const second = within(screen.getByRole('dialog', { name: 'Add narration rule' }));
   expect(second.getByRole('option', { name: 'Bold text' })).toBeDisabled();
   await user.selectOptions(second.getByRole('combobox', { name: 'Trigger' }), 'paragraph');
-  expect(second.queryByRole('combobox', { name: 'Emphasis' })).not.toBeInTheDocument();
   const pause = second.getByRole('spinbutton', { name: 'Extra pause (seconds)' });
   await user.clear(pause);
   await user.type(pause, '11');
@@ -153,55 +152,19 @@ it('compares an inactive rule against ordinary narration in the selected voice',
   expect(updates).toHaveLength(0);
 });
 
-it('previews, saves and clears emphasis independently from speaking pace', async () => {
-  const { user, calls, updates } = fixture([bold, italic], {
-    [`POST ${path}/preview`]: (_url: URL, init: RequestInit) => {
-      const { rule } = JSON.parse(String(init.body)) as { rule: NarrationRule };
-      return new Response(new Blob(['wav']), {
-        headers: { 'X-Audio-Url': `/api/audio/${rule.emphasis}` },
-      });
-    },
-  });
-  const editor = async () => {
-    await user.click(await screen.findByRole('button', { name: 'Edit Bold text rule' }));
-    return screen.getByRole('combobox', { name: 'Emphasis' });
-  };
-  const emphasis = await editor();
-  expect(emphasis).toHaveValue('');
-  await user.selectOptions(emphasis, 'subtle');
-  await user.click(button('Preview rule'));
-  expect(await screen.findByRole('button', { name: 'Stop preview' })).toBeVisible();
-  await user.selectOptions(emphasis, 'moderate');
-  await user.click(button('Preview rule'));
-  expect(await screen.findByRole('button', { name: 'Stop preview' })).toBeVisible();
-  expect(
-    calls
-      .filter((call) => call.method === 'POST')
-      .map((call) => JSON.parse(String(call.body)) as unknown),
-  ).toEqual([
-    { rule: { ...bold, emphasis: 'subtle' }, voiceId, pace: 1.1, original: false },
-    { rule: { ...bold, emphasis: 'moderate' }, voiceId, pace: 1.1, original: false },
-  ]);
-  await user.click(button('Save rule'));
-  expect(await screen.findByText('0.85× pace · Moderate emphasis · Active')).toBeVisible();
-  expect(updates.at(-1)?.rules).toEqual([italic, { ...bold, emphasis: 'moderate' }]);
-  const saved = await editor();
-  expect(saved).toHaveValue('moderate');
-  await user.selectOptions(saved, '');
-  await user.click(button('Save rule'));
+it('keeps a saved pace editable when the rule includes a legacy gain setting', async () => {
+  const { user, updates } = fixture([{ ...bold, emphasis: 'moderate' }, italic]);
   expect(await screen.findByText('0.85× pace · Active')).toBeVisible();
-  expect(updates.at(-1)?.rules).toEqual([italic, { ...bold, emphasis: null }]);
-});
-
-it('keeps pace preview available when the chosen voice cannot emphasize words', async () => {
-  const { user } = fixture([{ ...bold, emphasis: 'subtle' }], {
-    'GET /api/voices': [voice({ languageCode: 'ja' })],
-  });
-  await user.click(await screen.findByRole('button', { name: 'Preview Bold text rule' }));
-  expect(
-    await screen.findByText(/Choose an English Kokoro voice to preview emphasis/),
-  ).toBeVisible();
+  await user.click(button('Edit Bold text rule'));
+  expect(screen.queryByLabelText('Emphasis')).not.toBeInTheDocument();
+  const pace = screen.getByRole('spinbutton', { name: 'Speaking pace (×)' });
+  expect(pace).toHaveValue(0.85);
+  await user.clear(pace);
+  await user.type(pace, '0.75');
   expect(button('Preview rule')).toBeEnabled();
+  await user.click(button('Save rule'));
+  expect(await screen.findByText('0.75× pace · Active')).toBeVisible();
+  expect(updates.at(-1)?.rules).toEqual([italic, { ...bold, value: 0.75 }]);
 });
 
 it('keeps a draft on its original revision even when book rules refetch behind the dialog', async () => {

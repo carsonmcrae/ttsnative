@@ -231,36 +231,13 @@ def piper(real: TestClient) -> TestClient:
     return real
 
 
-def _measure_emphasis(before, after, words: tuple[tuple[int, int], ...]) -> list[float]:  # type: ignore[no-untyped-def]
-    ordinary, rate = decode(before)
-    emphasized, after_rate = decode(after)
-    assert rate == after_rate and len(ordinary) == len(emphasized)
-    timings = json.loads(before.headers["X-Word-Timings"])
-    assert before.headers["X-Word-Timings"] == after.headers["X-Word-Timings"]
-    outside = np.ones(len(ordinary), dtype=bool)
-    differences = []
-    for first, last in words:
-        start = round(timings[first][0] * rate / 1000)
-        end = round(timings[last][1] * rate / 1000)
-        outside[start:end] = False
-        normal_rms = np.sqrt(np.mean(ordinary[start:end] ** 2))
-        focus_rms = np.sqrt(np.mean(emphasized[start:end] ** 2))
-        differences.append(round(float(20 * np.log10(focus_rms / normal_rms)), 3))
-    np.testing.assert_array_equal(emphasized[outside], ordinary[outside])
-    assert min(differences) > 0.5 and max(differences) <= 3.01
-    return differences
-
-
 @pytest.mark.parametrize("voice", ["kokoro:bm_george", "kokoro:af_heart"])
-def test_kokoro_word_emphasis_is_local_in_playback_preview_and_export(
-    real: TestClient, tmp_path: Path, voice: str
-) -> None:
-    source = (
-        "She **never** said she wanted to leave.\n\n"
-        "Are you sure the *other* door was open?\n\n"
-        "Please **never shut** the *main entrance*!"
+def test_legacy_gain_preserves_playback_preview_and_export(real: TestClient, voice: str) -> None:
+    added = real.post(
+        "/api/documents/upload",
+        params={"filename": "Formatting.md"},
+        content=b"She **never** said she wanted to leave.\n\nAre you sure the *other* door was open?",
     )
-    added = real.post("/api/documents/upload", params={"filename": "Emphasis.md"}, content=source.encode())
     assert added.status_code == 201, added.text
     document = added.json()["id"]
     base = f"/api/documents/{document}"
@@ -268,37 +245,31 @@ def test_kokoro_word_emphasis_is_local_in_playback_preview_and_export(
         {"trigger": "bold", "enabled": True, "value": 1, "emphasis": "moderate"},
         {"trigger": "italic", "enabled": True, "value": 1, "emphasis": "subtle"},
     ]
-    responses = [real.get(base + f"/segments/{index}/audio", params={"voice": voice}) for index in range(3)]
+    segments = [base + f"/segments/{index}/audio" for index in range(2)]
+    ordinary = [real.get(path, params={"voice": voice}) for path in segments]
     rule_url = base + "/narration-rules"
     revision = real.get(rule_url).json()["revision"]
     saved = real.put(rule_url, json={"expectedRevision": revision, "rules": rules})
     assert saved.status_code == 200, saved.text
-    rendered = [real.get(base + f"/segments/{index}/audio", params={"voice": voice}) for index in range(3)]
-    metrics = []
-    for index, (before, after, focus) in enumerate(
-        zip(responses, rendered, (((1, 1),), ((4, 4),), ((1, 2), (4, 5))), strict=True), 1
-    ):
-        assert before.headers["X-Audio-Url"] != after.headers["X-Audio-Url"]
-        metrics.append(_measure_emphasis(before, after, focus))
-        (tmp_path / f"ordinary-{index}.wav").write_bytes(before.content)
-        (tmp_path / f"emphasis-{index}.wav").write_bytes(after.content)
-    assert metrics[0][0] > metrics[1][0]
+    assert real.get(rule_url).json()["rules"] == rules
+    for path, before in zip(segments, ordinary, strict=True):
+        after = real.get(path, params={"voice": voice})
+        assert before.status_code == after.status_code == 200
+        assert before.headers["X-Audio-Url"] == after.headers["X-Audio-Url"]
+        assert before.headers["X-Word-Timings"] == after.headers["X-Word-Timings"]
+        assert before.content == after.content
 
     for rule in rules:
-        params = {"rule": rule, "voiceId": voice, "pace": 1}
-        before = real.post(rule_url + "/preview", json={**params, "original": True})
-        after = real.post(rule_url + "/preview", json={**params, "original": False})
-        plain, rate = decode(before)
-        adjusted, after_rate = decode(after)
-        assert rate == after_rate and len(plain) == len(adjusted) and not np.array_equal(plain, adjusted)
-        (tmp_path / f"preview-{rule['trigger']}-ordinary.wav").write_bytes(before.content)
-        (tmp_path / f"preview-{rule['trigger']}-emphasis.wav").write_bytes(after.content)
+        params = {"voiceId": voice, "pace": 1}
+        pace_rule = {key: value for key, value in rule.items() if key != "emphasis"}
+        before = real.post(rule_url + "/preview", json={**params, "rule": pace_rule})
+        after = real.post(rule_url + "/preview", json={**params, "rule": rule})
+        assert before.status_code == after.status_code == 200
+        assert before.headers["X-Audio-Url"] == after.headers["X-Audio-Url"]
+        assert before.content == after.content
 
     export, _ = decode(wav_export(real, document, voice))
-    np.testing.assert_array_equal(export, np.concatenate([decode(response)[0] for response in rendered]))
-    (tmp_path / "measurements.json").write_text(
-        json.dumps({"voice": voice, "source": source, "gainDb": metrics}, indent=2) + "\n", encoding="utf-8"
-    )
+    np.testing.assert_array_equal(export, np.concatenate([decode(response)[0] for response in ordinary]))
 
 
 def test_piper_voices_and_pace(piper: TestClient) -> None:

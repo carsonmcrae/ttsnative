@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Edit and audition one automatic narration rule.
- * Scope: Trigger choices, emphasis, bounded pace and pause controls, and ordinary narration previews.
+ * Scope: Trigger choices, bounded pace and pause controls, and comparison with ordinary narration.
  * Does NOT belong: Saving the book's rules or applying them to narration.
  */
 import { useMutation } from '@tanstack/react-query';
@@ -28,15 +28,6 @@ export const TRIGGER_NAMES = {
 
 export const TRIGGERS = Object.keys(TRIGGER_NAMES) as NarrationTrigger[];
 
-type Emphasis = NonNullable<NarrationRule['emphasis']>;
-
-export const EMPHASIS_NAMES = {
-  subtle: 'Subtle',
-  moderate: 'Moderate',
-} satisfies Record<Emphasis, string>;
-
-const EMPHASIS_LEVELS = Object.keys(EMPHASIS_NAMES) as Emphasis[];
-
 export function usesPace(trigger: NarrationTrigger): boolean {
   return trigger === 'bold' || trigger === 'italic';
 }
@@ -52,21 +43,16 @@ export interface RulePreviewProps {
   onPreview: () => void;
 }
 
-function usePreviewSupport(voiceId: string, rule: NarrationRule) {
+function useUnsupportedPace(voiceId: string, trigger: NarrationTrigger) {
   const voices = useVoices();
   const engines = useEngines();
-  const voice = voices.data?.find((candidate) => candidate.id === voiceId);
-  const engine = engines.data?.find((candidate) => candidate.id === voice?.engineId);
-  return {
-    unsupportedPace:
-      usesPace(rule.trigger) &&
-      engine !== undefined &&
-      !engine.controls.some(({ name }) => name === 'pace'),
-    unsupportedEmphasis:
-      Boolean(rule.emphasis) &&
-      voice !== undefined &&
-      (voice.engineId !== 'kokoro' || !/^en(?:-|$)/i.test(voice.languageCode)),
-  };
+  const engineId = voices.data?.find((voice) => voice.id === voiceId)?.engineId;
+  const engine = engines.data?.find((candidate) => candidate.id === engineId);
+  return (
+    usesPace(trigger) &&
+    engine !== undefined &&
+    !engine.controls.some(({ name }) => name === 'pace')
+  );
 }
 
 function PreviewClips({
@@ -77,7 +63,7 @@ function PreviewClips({
   onPreview,
 }: Readonly<RulePreviewProps & { rule: NarrationRule }>) {
   const player = useClipPlayer();
-  const { unsupportedPace, unsupportedEmphasis } = usePreviewSupport(voiceId, rule);
+  const unsupportedPace = useUnsupportedPace(voiceId, rule.trigger);
   const request = useRef<AbortController | null>(null);
   const [clips, setClips] = useState<Partial<Record<'ordinary' | 'rule', string>>>({});
   useEffect(() => () => request.current?.abort(), []);
@@ -134,12 +120,6 @@ function PreviewClips({
           rule.
         </p>
       ) : null}
-      {unsupportedEmphasis ? (
-        <p className="text-muted">
-          Choose an English Kokoro voice to preview emphasis. Your current voice can still use the
-          rule’s pace if it supports pace control.
-        </p>
-      ) : null}
       {preview.error ? <FailureBanner error={preview.error} /> : null}
       {player.failed ? <Banner tone="error">The preview could not play. Try again.</Banner> : null}
     </div>
@@ -149,55 +129,9 @@ function PreviewClips({
 export function RulePreview(props: Readonly<RulePreviewProps & { rule: NarrationRule }>) {
   return (
     <PreviewClips
-      key={JSON.stringify([
-        props.rule.trigger,
-        props.rule.value,
-        props.rule.emphasis,
-        props.voiceId,
-        props.pace,
-      ])}
+      key={JSON.stringify([props.rule.trigger, props.rule.value, props.voiceId, props.pace])}
       {...props}
     />
-  );
-}
-
-function EmphasisField({
-  trigger,
-  value,
-  disabled,
-  onChange,
-}: Readonly<{
-  trigger: NarrationTrigger;
-  value: NarrationRule['emphasis'];
-  disabled: boolean;
-  onChange: (emphasis: Emphasis | null) => void;
-}>) {
-  if (!usesPace(trigger)) return null;
-  return (
-    <Field
-      label="Emphasis"
-      hint="Makes the marked words louder when an English Kokoro voice can time them reliably."
-    >
-      {({ id, describedBy }) => (
-        <Select
-          id={id}
-          aria-describedby={describedBy}
-          value={value ?? ''}
-          disabled={disabled}
-          onChange={(event) => {
-            const selected = event.currentTarget.value;
-            onChange(EMPHASIS_LEVELS.find((level) => level === selected) ?? null);
-          }}
-        >
-          <option value="">None</option>
-          {EMPHASIS_LEVELS.map((level) => (
-            <option key={level} value={level}>
-              {EMPHASIS_NAMES[level]}
-            </option>
-          ))}
-        </Select>
-      )}
-    </Field>
   );
 }
 
@@ -226,7 +160,6 @@ export function NarrationRuleEditor({
 }: Readonly<EditorProps>) {
   const [trigger, setTrigger] = useState(initial.trigger);
   const [input, setInput] = useState(() => displayValue(initial));
-  const [emphasis, setEmphasis] = useState(initial.emphasis);
   const pace = usesPace(trigger);
   const amount = Number(input);
   const scaled = amount * (pace ? 20 : 1000);
@@ -239,7 +172,6 @@ export function NarrationRuleEditor({
     trigger,
     enabled: initial.enabled,
     value: Math.round(scaled) / (pace ? 20 : 1),
-    ...(pace && emphasis !== undefined ? { emphasis } : {}),
   };
   const canSave = valid && available.includes(trigger);
 
@@ -322,7 +254,6 @@ export function NarrationRuleEditor({
             />
           )}
         </Field>
-        <EmphasisField trigger={trigger} value={emphasis} disabled={busy} onChange={setEmphasis} />
         {valid && !busy ? <RulePreview {...preview} rule={rule} /> : null}
       </div>
     </Dialog>

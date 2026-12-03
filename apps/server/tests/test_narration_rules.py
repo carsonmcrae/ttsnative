@@ -252,17 +252,13 @@ def test_preview_compares_draft_rule_to_original_and_rejects_unsupported_pace(
     assert not open_to_unpaired("POST", url) and brief("POST", url)
 
 
-def test_preview_keeps_supported_pace_when_voice_has_no_word_emphasis(
-    client: TestClient, pace_voice: FakeEngine, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    french = pace_voice.voices()[0].model_copy(update={"language_code": "fr-fr"})
-    monkeypatch.setattr(pace_voice, "voices", lambda: [french])
+def test_preview_keeps_supported_pace_when_rule_has_legacy_gain(client: TestClient, pace_voice: FakeEngine) -> None:
     doc = upload(client)
     preview = f"/api/documents/{doc}/narration-rules/preview"
     body = {"rule": {**rule("italic", 1.25), "emphasis": "subtle"}, "voiceId": VOICE, "pace": 1}
-    emphasized = client.post(preview, json=body)
+    paced = client.post(preview, json=body)
     ordinary = client.post(preview, json={**body, "original": True})
-    assert emphasized.status_code == ordinary.status_code == 200
+    assert paced.status_code == ordinary.status_code == 200
     assert pace_voice.calls[0][0] == pace_voice.calls[1][0]
     assert [call[2] for call in pace_voice.calls] == [1.25, 1.0]
 

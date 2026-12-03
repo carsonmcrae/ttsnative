@@ -82,6 +82,12 @@ record. GitHub reported no open repository issues during the review.
   beyond the existing quote speaker correction. Evaluate a local model for ambiguous casting and
   review accessible focus masks, highlight palettes, line rulers, paragraph looping, finer pause
   controls, and adjustable margins. [Architecture decisions](architecture/decisions.md) · [Feature review](readiness/2.4.0/voices-and-feature-review.md)
+- **Expressive word emphasis.** A 16-clip blind review with George and Heart yielded one tentative
+  target match in ten modified clips. The review covered phoneme stress, waveform pitch and duration,
+  and pitch and duration inside an experimental Kokoro graph. All clips received 4 or 5 out of 5
+  for naturalness. Word emphasis remains deferred. Evaluate target identification against ordinary
+  narration before adding a control, alongside pronunciation, continuity, and synthesis cost.
+  [Narration rules](wiki/Narration-Rules.md) · [Kokoro model implementation](https://github.com/hexgrad/kokoro/blob/main/kokoro/model.py)
 - **Pronunciation and voice quality.** Score the misaki blind listening pack with a second listener.
   Evaluate optional local recording-to-phoneme conversion and locale or character scopes. Research
   a validated local check for incomplete Studio takes and pronunciation or audio artifacts in

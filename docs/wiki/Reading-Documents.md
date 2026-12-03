@@ -246,9 +246,9 @@ custom voice hands its sentences back to the reading voice.
 
 ## Narration rules
 
-Open **Reading settings → Narration rules → Add rule** to set pace or emphasis for bold and italic
-text, or add pauses after paragraphs and headings. See [Narration rules](Narration-Rules) for
-previews, supported voices and formats, and how rules apply to exports and backups.
+Open **Reading settings → Narration rules → Add rule** to adjust the pace of sentences containing
+bold or italic text, or add pauses after paragraphs and headings. See [Narration rules](Narration-Rules)
+for previews, supported voices and formats, and how rules apply to exports and backups.
 
 ## Ignore part of a sentence in narration
 

@@ -27,7 +27,6 @@ from ltts.engines.base import AudioClip, VoiceSpec
 from ltts.engines.registry import ResolvedVoice
 from ltts.errors import SynthesisError
 from ltts.room_tone import room_tone
-from ltts.synthesis import emphasis
 from ltts.synthesis.cache import cache_key
 
 TAKE_ENGINES = frozenset({"chatterbox"})  # engines whose output varies with the seed, so a new take differs
@@ -40,7 +39,6 @@ class Piece:
     spec: VoiceSpec
     spoken: str
     pace: float | None = None
-    focus: emphasis.WordFocus = ()
 
     def extras(self) -> dict[str, Any]:
         """What besides text and voice changes this piece's sound (only what applies to its engine)."""
@@ -51,8 +49,6 @@ class Piece:
             found["take"] = self.spec.take
         if self.spec.steady and self.voice.engine.id in TAKE_ENGINES:
             found["steady"] = True
-        if self.focus:
-            found["emphasis_v1"] = self.focus
         return found
 
 
@@ -122,19 +118,10 @@ def render(job: RenderJob) -> AudioClip:
         raise SynthesisError("The engine returned no audio for this passage.", code="empty_audio")
     rate = clips[0].sample_rate
     joined: list[Float32Array] = []
-    for position, (piece, clip) in enumerate(zip(job.pieces, clips, strict=True)):
+    for position, clip in enumerate(clips):
         if position:  # the gap between narration and quoted speech keeps the last piece's background
             joined.append(room_tone(joined[-1], rate, PIECE_GAP_S))
-        samples = clip.samples
-        if piece.focus:
-            samples = emphasis.apply(
-                samples,
-                clip.sample_rate,
-                clip.word_times,
-                piece.focus,
-                expected_words=emphasis.word_count(piece.spoken),
-            )
-        joined.append(resample(samples, clip.sample_rate, rate))
+        joined.append(resample(clip.samples, clip.sample_rate, rate))
     samples = np.concatenate(joined).astype(np.float32)
     raw = apply_effect(job.effect, samples, rate) if job.effect else samples
     words = clips[0].word_times if len(clips) == 1 and not job.effect else ()
