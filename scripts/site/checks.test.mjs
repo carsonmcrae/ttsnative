@@ -202,6 +202,7 @@ test('the production-mode build keeps new claims gated and advertises the two ve
   );
   assert.ok(destinations.has(asset));
   assert.ok(destinations.has('https://apps.microsoft.com/detail/9PP3BKBDJP9R'));
+  assert.ok(destinations.has('#download'));
   assert.ok(home.includes('"softwareVersion": "2.3.0"'));
   assert.match(home, /id="speech"/);
   assert.match(home, /aria-current="page">Home/);
@@ -218,6 +219,7 @@ test('the production-mode build keeps new claims gated and advertises the two ve
     assert.ok(sitemapXml.includes('<loc>' + url + '</loc>'), 'Included in the sitemap: ' + url);
   }
   assert.match(features, /"@type":"VideoObject"/);
+  assert.match(features, /Choose how to use TTSNative/);
   assert.match(features, /<a class="skip" href="#main">Skip to content<\/a>\s*<header/);
   assert.doesNotMatch(features, /Simple TTS for a quick listen|Harbor Narrator/);
   for (const route of ['/features/', '/install/', '/about/']) {

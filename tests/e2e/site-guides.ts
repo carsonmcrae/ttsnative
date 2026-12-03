@@ -44,11 +44,47 @@ export function guideTests(siteUrl: () => string) {
       await page.locator(`main a[href="${url}"]`).click();
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', url);
       await expect(page.getByRole('heading', { name: workflow })).toBeVisible();
+      if (slug === 'convert-epub-pdf-to-audiobook') {
+        await expect(
+          page.getByRole('heading', { name: 'Convert an EPUB into a chaptered M4B' }),
+        ).toBeVisible();
+        await expect(page.getByText('With FFmpeg installed', { exact: false })).toBeVisible();
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         390,
       );
       expect(await seriousViolations(page)).toEqual([]);
       await page.getByRole('link', { name: 'All guides' }).click();
     }
+  });
+
+  test('the comparison explains the three ways to use TTSNative and routes readers', async ({
+    page,
+  }) => {
+    const base = siteUrl();
+    await page.setViewportSize({ width: 390, height: 780 });
+    await page.goto(base + '/features/');
+    await page.getByRole('link', { name: 'Choose how to use it' }).click();
+    const comparison = page.getByRole('region', { name: 'Choose how to use TTSNative' });
+    for (const [label, destination] of [
+      ['Public browser reader', '/#try'],
+      ['Windows app', '/install/'],
+      ['Run from source', '/install/#install'],
+    ] as const) {
+      await expect(comparison.getByRole('link', { name: label, exact: true })).toHaveAttribute(
+        'href',
+        base + destination,
+      );
+    }
+    await expect(
+      comparison.getByRole('heading', { name: 'Check offline reading with your own file' }),
+    ).toBeVisible();
+    await expect(comparison.getByRole('table')).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+    expect(await seriousViolations(page)).toEqual([]);
+    await comparison.getByRole('link', { name: 'Windows app', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Install TTSNative' })).toBeVisible();
   });
 }

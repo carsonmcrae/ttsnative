@@ -167,6 +167,30 @@ device identifiers, cross-site scripts, or cookies. The current site adds no ins
 
 [Google Search AI reporting](https://developers.google.com/search/blog/2026/12/search-generative-ai-insights) · [Bing AI Performance](https://www.bing.com/webmasters/help/ai-performance-9f8e7d6c)
 
+### December 3, 2026 discovery baseline
+
+Keep the finalized search window separate from newer provisional data. The source for the counts is
+the recorded owner-dashboard review, except where the table identifies a public check.
+
+| Measure                              | Verified baseline and coverage                                                                                                                                                                                                                                                                                   |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Google web search, Nov 30–Dec 1      | 22 clicks and 67 impressions. Visible branded queries account for 18 clicks, and the remaining four are unclassified. The homepage received 21 of the 22 clicks.                                                                                                                                                 |
+| Priority URL inspections             | Google reported the homepage and offline guide indexed. Google had discovered the PDF and audiobook guides. Bing reported the homepage indexed and all three guides discovered and awaiting crawl. Both dashboards processed the Dec 1 sitemap with 17 discovered URLs. The Dec 3 public sitemap served 23 URLs. |
+| AI search                            | Google's Generative AI report showed 3 clicks and 39 impressions within the same Google Search totals. Bing reported zero citations through Dec 1. ChatGPT and Perplexity citations or referrals have no verified counts.                                                                                        |
+| GitHub traffic and release downloads | GitHub's 14-day traffic report on Dec 3 showed 60 repository views (32 unique) referred from ttsnative.com and 11 views (10 unique) from Bing. The public v2.5.0 release API counted 10 direct Windows EXE downloads on Dec 3. Store downloads and successful installs are unmeasured here.                      |
+| External references                  | The AlternativeTo submission was reported in moderation. A live entry and attributable traffic are unverified. Record public editorial links and listings individually as they appear.                                                                                                                           |
+
+[Google Search Console](https://search.google.com/search-console/performance/search-analytics?resource_id=sc-domain%3Attsnative.com) · [Bing Webmaster Tools](https://www.bing.com/webmasters/) · [GitHub release asset counts](https://api.github.com/repos/carsonmcrae/ttsnative/releases/tags/v2.5.0) · [GitHub Traffic](https://github.com/carsonmcrae/ttsnative/graphs/traffic)
+
+For the next 28-day comparison, capture a dated baseline for each source on the day the website goes
+live. Count only visible, classified queries when reporting nonbranded impressions and clicks.
+Classify them by the workflow the visitor searched for, including offline Windows reading, PDF
+narration and EPUB-to-audiobook export. Record each guide's index status and entrance clicks. Record
+the change in the exact EXE asset count and, if available, website referrals into GitHub over their
+own reporting window. Keep unmatched queries, browser play, internal link clicks and completed
+installs unmeasured. Compare guide indexing and nonbranded impressions before interpreting click
+changes. The baseline is too short and branded to estimate a conversion rate.
+
 ```powershell
 node scripts/site/build-site.mjs --out .tools/site-candidate --base-url https://ttsnative.com --releases github --expect-installer 2.3.0
 node scripts/site/indexnow.mjs .tools/site-before .tools/site-candidate

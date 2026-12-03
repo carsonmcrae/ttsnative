@@ -1,5 +1,5 @@
 TTSNative review kit
-Published release baseline: 2.4.0 · December 1, 2026
+Published GitHub release baseline: 2.5.0 · December 3, 2026
 
 About TTSNative
 
@@ -11,7 +11,7 @@ Microsoft Store: https://apps.microsoft.com/detail/9PP3BKBDJP9R
 Official site: https://ttsnative.com/
 Direct Windows installer: https://ttsnative.com/download/
 Source and license: https://github.com/carsonmcrae/ttsnative
-Release notes: https://github.com/carsonmcrae/ttsnative/releases/tag/v2.4.0
+Release notes: https://github.com/carsonmcrae/ttsnative/releases/tag/v2.5.0
 Help and feedback: https://github.com/carsonmcrae/ttsnative/discussions
 
 Suggested review workflow

@@ -79,6 +79,10 @@
       "later": "Batch export can queue multiple selected books from Library. Each document can keep its saved reading voice and chapter range or use an override in the batch.",
       "detail": [
         {
+          "heading": "Convert an EPUB into a chaptered M4B",
+          "text": "Import a DRM-free EPUB and check its chapter list in Contents. With FFmpeg installed on the same computer, open Export audio and choose M4B audiobook and Current section only. Start the export, download the result from Exports, and play it in an app that supports M4B. Once the voice and chapter names sound right, use Whole document. Choose MP3 if you need broad player compatibility or do not have FFmpeg."
+        },
+        {
           "heading": "Convert a PDF to MP3",
           "text": "Import a PDF with selectable text and listen to one page to check the reading order. In the player, open Export audio, choose MP3 and Current section only for a test, then start the job. In Exports, download the finished MP3 and listen in your usual player. When it sounds right, export the whole document. For an image-only scan, prepare the text before exporting.",
           "source": {

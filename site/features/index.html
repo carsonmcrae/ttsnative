@@ -29,6 +29,7 @@
           Read documents aloud, follow along with highlighting, and save narration as audio.
         </p>
         <nav aria-label="On this page" class="actions">
+          <a class="btn" href="#choose">Choose how to use it</a>
           <a class="btn" href="#features">Features</a>
           <a class="btn" href="#watch">Walkthroughs</a>
           <a class="btn" href="#voices">Voice samples</a>
@@ -42,6 +43,69 @@
           alt="TTSNative highlighting the current sentence in a document"
         />
       </figure>
+      <section id="choose" class="wrap" aria-labelledby="choose-title">
+        <h2 id="choose-title">Choose how to use TTSNative</h2>
+        <p>
+          Both the public reader and the app are free. TTSNative's application code uses the
+          <a href="https://github.com/carsonmcrae/ttsnative/blob/main/LICENSE">MIT license</a>.
+          TTSNative requires no account or subscription.
+        </p>
+        <table aria-labelledby="choose-title">
+          <thead>
+            <tr>
+              <th scope="col">Option</th>
+              <th scope="col">What you can do</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row"><a href="%BASE_URL%/#try">Public browser reader</a></th>
+              <td>
+                Paste a passage and use a voice from your device or browser. Online voices require
+                your approval before playback. Use the app for document import and audio export.
+              </td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="%BASE_URL%/install/">Windows app</a></th>
+              <td>
+                On 64-bit Windows 11, import PDFs, DRM-free EPUBs, Word documents, Markdown and
+                text. Installed voices generate speech on your computer. Follow the highlights,
+                resume from your last position, or export a book as audio.
+              </td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="%BASE_URL%/install/#install">Run from source</a></th>
+              <td>
+                Run the app in a local browser on Windows, Apple Silicon Macs, or Linux. Setup needs
+                Git, Node.js and internet access for its first downloads. Check the
+                <a href="%BASE_URL%/install/#requirements">tested platforms and requirements</a>
+                before choosing this route.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <h3>Check offline reading with your own file</h3>
+        <p>
+          With a voice installed in the app, disconnect from the internet, then import a new local
+          text PDF or EPUB. Start playback and export a short section as MP3. A new file lets you
+          check that the app can generate speech offline without previously cached narration.
+          Reconnect to fetch optional models or updates. See how
+          <a href="%BASE_URL%/about/#privacy">the app handles files and network access</a>.
+        </p>
+        <h3>Other readers to consider</h3>
+        <p>
+          <a href="https://www.cross-plus-a.com/balabolka.htm">Balabolka</a> is a free Windows
+          reader with a portable build. It reads PDF and EPUB, uses compatible voices installed in
+          Windows, and can save speech as audio. TTSNative includes Kokoro voices and a library that
+          remembers your place in each book.
+        </p>
+        <p>
+          <a href="https://speechify.com/pricing/">Speechify</a> offers free and paid plans across
+          phones, computers and browser extensions. Check its supported devices if you need a native
+          mobile app. TTSNative's packaged app is for Windows 11, with optional browser pairing for
+          phones and tablets on the same network.
+        </p>
+      </section>
       <section id="features" class="band" aria-labelledby="features-title">
         <div class="wrap">
           <h2 id="features-title">What you can do with TTSNative</h2>

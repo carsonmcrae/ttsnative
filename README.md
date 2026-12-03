@@ -6,13 +6,27 @@
 </p>
 
 <p align="center">
-  <a href="https://ttsnative.com/"><strong>Website</strong></a> ·
   <a href="https://ttsnative.com/install/"><strong>Get TTSNative for Windows</strong></a> ·
+  <a href="https://ttsnative.com/#try"><strong>Try the browser reader</strong></a> ·
+  <a href="https://ttsnative.com/features/#demo"><strong>Watch the app demo</strong></a> ·
   <a href="#quick-start"><strong>Install from source</strong></a> ·
   <a href="https://github.com/carsonmcrae/ttsnative/wiki"><strong>User guide</strong></a> ·
-  <a href="https://github.com/carsonmcrae/ttsnative/releases/latest"><strong>Latest release</strong></a> ·
-  <a href="https://ttsnative.com/releases.html"><strong>Release history</strong></a>
+  <a href="https://github.com/carsonmcrae/ttsnative/releases/latest"><strong>Latest release</strong></a>
 </p>
+
+# TTSNative
+
+TTSNative is a free, MIT-licensed document reader for Windows 11. It reads PDFs, EPUBs, Word documents,
+Markdown and plain text aloud on your own computer. Follow the highlighted sentence, pick up where
+you stopped, or export an audiobook. The app generates speech with installed voices and requires no
+TTSNative account or subscription. The website also has a quick reader for pasted text.
+[Compare the browser reader, Windows app, and source setup](https://ttsnative.com/features/#choose).
+
+**Which version has what.** The badge above names the newest published release, which you can
+[download for Windows 11](https://ttsnative.com/install/). The Windows installer first came with
+[2.1.0](docs/releases/2.1.0.md) and sound effects with [2.2.0](docs/releases/2.2.0.md). This page
+describes the code on `main`, which a source install runs, so it can be ahead of the newest release.
+Each version's [release notes](docs/releases/) say exactly what it has.
 
 <p align="center">
   <a href="https://github.com/carsonmcrae/ttsnative/actions/workflows/ci.yml"><img src="https://github.com/carsonmcrae/ttsnative/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
@@ -21,23 +35,6 @@
   <a href="https://github.com/carsonmcrae/ttsnative/releases/latest"><img src="https://img.shields.io/github/v/release/carsonmcrae/ttsnative" alt="Latest release" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
 </p>
-
-# TTSNative
-
-**Natural text-to-speech. Private, powerful, and local.**
-
-TTSNative reads your documents aloud with natural voices, on your own computer. Open a PDF, Word document,
-EPUB, Markdown or text file, press Play, and follow along as each sentence is highlighted. Speech is
-generated locally: no accounts, no subscriptions, no telemetry and no cloud inference. Optionally, create
-a narration voice from a recording of yourself, with your consent built in.
-
-TTSNative is free and open source (MIT). It was called **Local TTS** until version 2.0.
-
-**Which version has what.** The badge above names the newest published release, which you can
-[download for Windows 11](https://ttsnative.com/install/). The Windows installer first came with
-[2.1.0](docs/releases/2.1.0.md) and sound effects with [2.2.0](docs/releases/2.2.0.md). This page
-describes the code on `main`, which a source install runs, so it can be ahead of the newest release.
-Each version's [release notes](docs/releases/) say exactly what it has.
 
 <p align="center">
   <a href="https://ttsnative.com/features/#overview"><img src="docs/media/ttsnative-promo-poster.webp" alt="TTSNative showcase video: any document, read aloud" width="860" /></a>
@@ -73,8 +70,9 @@ Each version's [release notes](docs/releases/) say exactly what it has.
   language model.
 - **Pronunciation dictionary** — teach every voice how to say character names and unusual words; only the
   sentences that contain a changed word are regenerated.
-- **Starts instantly, even for whole books** — sentences are generated just ahead of you and cached, so
-  playback begins in about a second and long documents never need to be rendered up front.
+- **Reads while it generates audio** — TTSNative generates and caches the next few sentences as you
+  listen, so you can start a long book without rendering the whole file first.
+  See the [measured timings and test hardware](docs/guides/performance.md).
 - **54 natural voices** (Kokoro-82M) across English (US/UK), Spanish, French, Hindi, Italian, Portuguese,
   Japanese and Mandarin, with quality grades and side-by-side comparison on your own passage.
   Star favorites on this device. The optional Piper pack adds Kristin and Norman for US English.
@@ -150,7 +148,9 @@ See the [engine performance guide](docs/guides/engine-performance.md) for driver
 | FB2           | FictionBook, also zipped (`.fb2.zip`); sections, authors and footnotes.                                                                                                                         |
 | HTML, web     | Saved pages, or a public page by its address: the main text only, without menus, scripts or hidden parts.                                                                                       |
 
-Limits (configurable): 25 MB per file, 2 million characters, 2,000 PDF pages.
+The app warns when a file exceeds 25 MB and lets you continue. See the
+[processing limits and settings](docs/wiki/Reading-Documents.md#limits) for extracted text, PDF pages,
+and other restrictions.
 
 ## Platforms
 
