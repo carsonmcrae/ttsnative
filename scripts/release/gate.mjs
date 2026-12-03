@@ -34,7 +34,7 @@ import { repoRoot } from '../lib/paths.mjs';
 import { readReleases } from '../lib/releases.mjs';
 import { compareVersions } from '../lib/semver.mjs';
 import { dataPreservationVerdict } from './data-preservation.mjs';
-import { directSourceDigest, latestStorePackage, storeCatalogUrl } from './published-windows.mjs';
+import { directSourceDigest } from './published-windows.mjs';
 
 const version = (process.argv[2] ?? '').replace(/^v/, '');
 const commitIndex = process.argv.indexOf('--commit');
@@ -158,10 +158,10 @@ function committedEvidence(relative) {
   return result.status === 0 ? result.stdout : null;
 }
 
-/** Compare committed observations to each channel immediately before publication.
- * @param {string|null} previous @returns {Promise<import('./published-windows.mjs').PublishedPackages|null>}
+/** Check the published direct-download baselines immediately before publication.
+ * @param {string|null} previous @returns {import('./published-windows.mjs').PublishedDirectPackages|null}
  */
-async function publishedWindows(previous) {
+function publishedDirect(previous) {
   if (!previous) return null;
   try {
     const latest = gitHub('repos/carsonmcrae/ttsnative/releases/latest');
@@ -177,25 +177,20 @@ async function publishedWindows(previous) {
       if (!sha) return null;
       installers[version] = sha;
     }
-    const response = await fetch(storeCatalogUrl, {
-      signal: AbortSignal.timeout(20000),
-      redirect: 'error',
-    });
-    const store = response.ok ? latestStorePackage(await response.json()) : null;
-    return store ? { latestDirect: previous, installers, store } : null;
+    return { latestDirect: previous, installers };
   } catch {
     return null;
   }
 }
 
 /** @param {string} dir */
-async function dataPreservation(dir) {
+function dataPreservation(dir) {
   const report = committedEvidence(dir + '/data-preservation.json');
   const previous = previousVersion();
   return dataPreservationVerdict({
     version,
     previous,
-    published: report ? await publishedWindows(previous) : null,
+    published: report ? publishedDirect(previous) : null,
     reportText: report?.toString('utf8') ?? null,
     candidateMatches(candidate) {
       if (git(['merge-base', '--is-ancestor', candidate, commit]) === null) return false;
@@ -212,7 +207,7 @@ async function dataPreservation(dir) {
   });
 }
 
-async function main() {
+function main() {
   if (!/^\d+\.\d+\.\d+$/.test(version) || !/^[0-9a-f]{40}$/.test(commit)) {
     console.error('Usage: npm run release:gate -- <X.Y.Z> [--commit <sha>]');
     process.exit(2);
@@ -236,7 +231,7 @@ async function main() {
     previousRelease(),
     previousAcceptanceVerdict(previousGated()),
     ...acceptanceVerdicts(read(`${dir}/acceptance.md`), version),
-    ...(compareVersions(version, '2.4.0') > 0 ? [await dataPreservation(dir)] : []),
+    ...(compareVersions(version, '2.4.0') > 0 ? [dataPreservation(dir)] : []),
   ];
   console.log(`Release-readiness gate for ${version} at ${commit.slice(0, 7)}:`);
   for (const verdict of verdicts) {
@@ -255,4 +250,4 @@ async function main() {
   ok(`${version} at ${commit.slice(0, 7)} passed the release-readiness gate`);
 }
 
-await main();
+main();

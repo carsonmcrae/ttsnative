@@ -1,12 +1,19 @@
 # Installed Windows library-preservation trial
 
-Run one trial for each source package and channel in the [data safety guide](data-safety.md#recording-an-installed-upgrade-trial). Keep the package bytes, Windows build, account, candidate build provenance and all raw results in a private evidence directory per trial. All documents and recordings in this procedure are synthetic.
+Run three direct Windows trials using the exact prepared installer and its updater signature. Use the
+latest public GitHub installer, 2.1.0 and 2.2.0 as separate sources. Keep the package bytes, Windows
+build, account, candidate build provenance and raw results in a private evidence directory per
+trial. Use synthetic documents and recordings throughout. See the
+[data safety guide](data-safety.md#recording-an-installed-upgrade-trial) for the evidence fields.
 
 ## Set up the published app
 
-Use a fresh Windows VirtualBox test profile and its normal per-user application folder. Attach the exact source and candidate packages as read-only media or acquire the public Store source through the Store. A Partner Center submission without an AppxSignature is build provenance. Record the package family and signed Store version actually installed. Hash both package files used in a sideload and retain the signing provenance. For an online Store installation, save the output of `Get-AppxPackage -Name CarsonMcRae.TTSNative | Select-Object PackageFullName, SignatureKind` from the source guest before updating. Record those exact values as `sourcePackageFullName` and `sourceSignatureKind`. Require the expected public package identity and `Store` signature. Save the acquisition record and the current official catalog response for that full name. Set `sourceAcquisition` to `microsoft-store` and `sourceCatalogSha256` to the catalog’s package digest. If the source archive was retained, independently hash its bytes for `sourcePackageSha256`. Omit that field when the Store installed the package without leaving a readable archive. Record NSIS DisplayVersion for both direct-install endpoints.
+Use a fresh Windows VirtualBox test profile and its normal per-user application folder for each
+source. Attach the verified source installer and the exact prepared candidate installer as
+read-only media. Record both hashes and the source installer version. After installation, record
+the source installer's `DisplayVersion` from Windows and retain its installation record.
 
-Stage Python 3.12, the two `scripts/desktop/preservation_*.py` files, and the repository's synthetic sample PDF, DOCX and EPUB under `samples`. Open the published Windows app and verify the local port in the app. Run the following inside the disposable guest from a fresh results folder. Substitute the correct port and published schema (16, 17 or 20). Avoid touching Library during the captures, and retain each failed trial separately.
+Stage Python 3.12, the two `scripts/desktop/preservation_*.py` files, and the repository's synthetic sample PDF, DOCX and EPUB under `samples`. Open the published Windows app and verify the local port in the app. Run the following inside the disposable guest from a fresh results folder. Substitute the correct port and the schema for the published source version. Avoid touching Library during the captures, and retain each failed trial separately.
 
 ```powershell
 $tool = 'D:\trial'
@@ -24,12 +31,10 @@ python "$tool\preservation_inventory.py" capture $data before.json
 
 ## Update and restore
 
-Apply the candidate using the supported channel without uninstalling. For a signed public in-app update, record the offer and consent before installation, then observe automatic reopening. For a direct installer, install over the existing app. For MSIX use the same package family and a higher version. Record the actual acquisition and update mechanisms, source evidence, candidate package hash, versions, candidate commit and intermediate schema checkpoint. Restart the candidate, read the original fixture, and create, verify and restore a **complete** portable backup. The restore command returns a fresh directory. Stop the app before file inventories.
-
-The Store signing receipt binds the trusted signed archive to its actual installed package. The
-verifier reads the installed manifest, block map, signature, and mapped payload. A missing or
-unreadable file blocks certification. Use a disposable test environment with existing read access.
-Leave WindowsApps ownership, permissions, and signing trust intact.
+Run the exact prepared direct installer over the existing app. Record the installed candidate
+`DisplayVersion`, the installer hash, candidate commit and intermediate schema checkpoint. Restart
+the candidate, read the original fixture, and create, verify and restore a **complete** portable
+backup. Restore returns a fresh directory. Stop the app before file inventories.
 
 ```powershell
 python "$tool\preservation_fixture.py" exercise --port $port --fixture fixture.json --output after-open.json
@@ -49,3 +54,41 @@ The legacy projection uses the source's columns. Later default columns are outsi
 Return to the first candidate guest. Run `extend --port $port --fixture fixture.json --output modern.json`. It imports an original text, edits it, anchors a private comment, uploads two different WAVs, assigns music and an effect, and selects CPU for Chatterbox where available. Run `exercise` with `--modern modern.json` to verify the modern fixture and prepare its original file for download. Capture the closed candidate as `modern-before.json` using `--modern`. Repeat the backup and restore with `--modern modern.json`, and compare the two candidate inventories with the restored one using `--modern --baseline modern-before.json` for the later captures. All source bytes, edit history, comment anchors, document download history, media metadata, assignments and audio bytes must agree. Run `exercise-restored` after the comparison. Its source download adds a new history entry to the restored library.
 
 Run the migration-interruption, failed-launch, insufficient-space and installer-rollback scenarios in separate disposable copies of the populated source. Keep the pre-failure snapshots and post-recovery inventory and actual installed-app observations for each. The fixture commands report data observations. Complete the release report only after the install, restart, restored activation, usability and fault-recovery checks have their own matching evidence.
+
+## Check the packaged app offline
+
+Use offline sideloading to check the installed Store-format app in a separate disposable VM.
+Take the candidate MSIX from the same successful preparation run as the direct installer.
+Retain the unsigned Partner Center upload unchanged. Sign a copy with a temporary test
+certificate that matches the package publisher, and trust only its public certificate inside
+the guest. Keep the signed copy, its SHA-256 and the unsigned upload's SHA-256 with the test
+results. Compare the package identity, version and payload against the upload. The only changes
+should be signing metadata. [Microsoft's MSIX test-signing guide](https://learn.microsoft.com/en-us/windows/msix/package/sign-msix-package-guide)
+
+Install the test-signed copy from read-only media with networking disconnected. Run the scenario
+under the guest's local Windows account. Record whether you tested a fresh install or an upgrade,
+which package was already present, the installed full package name and signature kind, and what
+worked after restart. For an upgrade use the same package family and a higher version. Record
+these as packaged-app checks. Keep test trust confined to the disposable guest and leave
+WindowsApps ownership and permissions intact.
+
+## Check Microsoft Store delivery after GitHub publication
+
+After the GitHub release, public download and direct updater checks pass, use the unchanged
+promoted MSIX for the maintainer's Partner Center submission. Record certification separately.
+Verify the Store-delivered build after Microsoft certifies it. When an authorized limited flight
+can deliver the build, test it before the public rollout. Record the installed full package name,
+version and `SignatureKind=Store` in the Store evidence, together with the acquisition method
+and functional checks. [Microsoft Store package signing](https://learn.microsoft.com/en-us/windows/apps/publish/get-started)
+
+If the supported Store route provides a signed MSIX archive, retain it with its acquisition
+record and check it against the exact unsigned upload. After installing the Store-signed build,
+run the standalone verifier on Windows 11 with the Windows SDK and PowerShell 7:
+
+```powershell
+node scripts/release/store-artifact.mjs 'D:\Candidate\TTSNative-X.Y.Z.msix' 'D:\Candidate\Store-signed.msix' > store-signing.json
+```
+
+This receipt records signature verification, installed package identity, and matching manifest,
+block map, signing files and application payload. Keep it with the Store trial. Record the
+observed installed version and signing provenance for Store installs that lack a retained archive.

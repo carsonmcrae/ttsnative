@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Verify promotion fails closed on uncertified Windows artifact identities.
- * Scope: Source/run provenance, Microsoft signing equivalence, pinned assets and exact bytes.
+ * Scope: Source/run provenance, the original Partner Center upload and exact bytes.
  * Does NOT belong: Real installer, Store or publish operations.
  */
 import assert from 'node:assert/strict';
@@ -23,108 +23,46 @@ import {
 } from './artifact-certification.mjs';
 
 const version = '2.5.0';
-const previousVersion = '2.4.0';
 const files = windowsFiles(version);
 /** @param {string|Buffer} value */
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const hashes = Object.fromEntries(Object.entries(files).map(([key, name]) => [key, sha(name)]));
-const signed = sha('granted by Microsoft Store');
 const repo = 'carsonmcrae/ttsnative';
-const stamp = {
-  blockMapSha256: sha('map'),
-  blockCoverageSha256: sha('blocks'),
-  manifestSha256: sha('manifest'),
-  contentTypesSha256: sha('content types'),
-  payloadSha256: sha('executable and all payload'),
-  packageName: 'CarsonMcRae.TTSNative',
-  version: `${version}.0`,
-};
-const installedContents = {
-  blockMapSha256: stamp.blockMapSha256,
-  manifestSha256: stamp.manifestSha256,
-  payloadSha256: stamp.payloadSha256,
-  signatureFootprintSha256: sha('Store signing footprints'),
-};
 
-/** @param {Record<string,unknown>} [changed] */
-function fixture(changed = {}) {
-  const receipt = Buffer.from(
-    JSON.stringify({
-      method: 'windows-signtool',
-      upload: { ...stamp, sha256: hashes.storeSubmission },
-      qualification: {
-        ...stamp,
-        sha256: signed,
-        installedFullName: 'CarsonMcRae.TTSNative_2.5.0.0_x64__ecs8pz4eqe1py',
-        signatureKind: 'Store',
-        signatureFootprintSha256: installedContents.signatureFootprintSha256,
-        installedContents,
-        ...changed,
-      },
-    }),
-  );
+function fixture() {
   return {
-    report: {
-      format: 3,
-      candidateCommit: 'c'.repeat(40),
-      candidatePackages: { nsis: hashes.nsis, msix: signed },
-      channelBaselines: { msix: { fullName: 'CarsonMcRae.TTSNative_2.3.0.0_x64__ecs8pz4eqe1py' } },
-      artifactCertification: {
-        runId: 123,
-        runAttempt: 2,
-        tag: 'v2.5.0-candidate.3',
-        files: { ...hashes },
-        storeReceiptSha256: sha(receipt),
-      },
+    format: 3,
+    candidateCommit: 'c'.repeat(40),
+    candidatePackages: { nsis: hashes.nsis },
+    artifactCertification: {
+      runId: 123,
+      runAttempt: 2,
+      tag: 'v2.5.0-candidate.3',
+      files: { ...hashes },
     },
-    /** @param {string} name */
-    read: (name) => (name === 'store-signing.json' ? receipt : null),
   };
 }
 
-test('requires a separately signed installed Store package with identical application content', () => {
-  const { report, read } = fixture();
-  assert.ok(certifiedArtifacts(report, version, read));
-  const blockMapSha256 = sha('same blocks in a different container');
-  const recompressed = fixture({
-    blockMapSha256,
-    installedContents: { ...installedContents, blockMapSha256 },
-  });
-  assert.ok(certifiedArtifacts(recompressed.report, version, recompressed.read));
-  assert.equal(
-    certifiedArtifacts(report, version, () => null),
-    null,
-  );
-  assert.equal(
-    certifiedArtifacts(report, version, () => Buffer.from('{}')),
-    null,
-  );
-  const other = {
-    ...report,
-    candidatePackages: { ...report.candidatePackages, msix: hashes.storeSubmission },
-  };
-  assert.equal(certifiedArtifacts(other, version, read), null);
+test('pins the direct installer and unsigned Store upload before Microsoft certification', () => {
+  const report = fixture();
+  const certification = certifiedArtifacts(report, version);
+  assert.ok(certification);
+  assert.deepEqual(certification.files, hashes);
   for (const tag of ['v2.5.0', 'v2.4.0-candidate.1', 'v2.5.0-candidate.latest']) {
     const artifactCertification = { ...report.artifactCertification, tag };
-    assert.equal(certifiedArtifacts({ ...report, artifactCertification }, version, read), null);
+    assert.equal(certifiedArtifacts({ ...report, artifactCertification }, version), null);
   }
-  for (const changed of [
-    { signatureKind: 'Developer' },
-    { installedFullName: 'Alternative_2.5.0.0_x64__ecs8pz4eqe1py' },
-    { version: `${previousVersion}.0` },
-    { manifestSha256: sha('different manifest') },
-    { blockCoverageSha256: sha('different blocks') },
-    { contentTypesSha256: sha('different types') },
-    { payloadSha256: sha('different executable') },
-    { sha256: sha('different signed bytes') },
-    { signatureFootprintSha256: null },
-    { installedContents: null },
-    ...Object.keys(installedContents).map((key) => ({
-      installedContents: { ...installedContents, [key]: sha(`unmatched installed ${key}`) },
-    })),
+  for (const fileChanges of [
+    { storeSubmission: undefined },
+    { storeSubmission: hashes.nsis },
+    { nsis: sha('other direct installer') },
+    { updaterSignature: 'invalid' },
   ]) {
-    const { report: details, read: evidence } = fixture(changed);
-    assert.equal(certifiedArtifacts(details, version, evidence), null);
+    const artifactCertification = {
+      ...report.artifactCertification,
+      files: { ...hashes, ...fileChanges },
+    };
+    assert.equal(certifiedArtifacts({ ...report, artifactCertification }, version), null);
   }
 });
 
@@ -146,8 +84,7 @@ test(
 );
 
 test('requires the same completed run, attempt, workflow, repository, branch and immutable source', () => {
-  const { report, read } = fixture();
-  const cert = certifiedArtifacts(report, version, read);
+  const cert = certifiedArtifacts(fixture(), version);
   assert.ok(cert);
   const run = {
     id: 123,
@@ -182,8 +119,7 @@ test('requires the same completed run, attempt, workflow, repository, branch and
 test('refuses to forward missing, unexpected or altered Windows artifacts', async (t) => {
   const folder = await mkdtemp(path.join(tmpdir(), 'ttsnative-artifact-certification-'));
   t.after(() => rm(folder, { recursive: true }));
-  const { report, read } = fixture();
-  const cert = certifiedArtifacts(report, version, read);
+  const cert = certifiedArtifacts(fixture(), version);
   assert.ok(cert);
   await assert.rejects(verifyArtifacts(cert, version, folder), { code: 'ENOENT' });
   for (const name of Object.values(files)) await writeFile(path.join(folder, name), name);

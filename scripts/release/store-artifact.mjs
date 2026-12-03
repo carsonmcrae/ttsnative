@@ -220,6 +220,14 @@ export function inspectMsix(file, installed = false) {
   return inspectPackageFile(file, installed);
 }
 
+/** @param {string} file @param {string} version */
+export function inspectStoreSubmission(file, version) {
+  const submission = inspectMsix(file);
+  if (submission.version !== `${version}.0` || submission.signatureFootprintSha256 !== null)
+    throw new Error('Expected the original unsigned MSIX for this version.');
+  return submission;
+}
+
 /** Compare a directory without asserting installation or Store acquisition.
  * @param {string} file @param {string} directory
  */

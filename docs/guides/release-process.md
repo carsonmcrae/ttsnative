@@ -36,10 +36,11 @@ the [security policy](../../SECURITY.md) for reports that are still private.
 
 6. Merge the release pull request. With the maintainer's approval, create and push a lightweight
    `vX.Y.Z-candidate.N` tag on its main commit. Dispatch preparation by that protected tag, then
-   approve the required `release` environment review. The run checks out that exact commit and builds
-   the release-version installer and Partner Center MSIX once. Download `candidate-direct-<attempt>`
-   and `candidate-store-<attempt>` from the completed run. This step creates workflow artifacts and
-   build attestations. It creates no release, Store submission or website deployment.
+   approve the required `release` environment review. From that exact commit the run builds the
+   direct Windows installer and its updater signature, and the unsigned MSIX for Partner Center.
+   Download `candidate-direct-<attempt>` and `candidate-store-<attempt>` from the same successful
+   run. Preparation hashes and attests the packages. It leaves publication and Store submission
+   for later steps.
 
    If either Windows job fails, rerun all jobs or start a fresh preparation. Record both packages
    from the same successful attempt.
@@ -50,12 +51,14 @@ the [security policy](../../SECURITY.md) for reports that are still private.
    gh workflow run release.yml --ref vX.Y.Z-candidate.1 -f prepare_only=true
    ```
 
-7. Run the [installed Windows trials](windows-preservation-trial.md) on those artifacts. Record the
-   candidate commit, tag, run ID, attempt and artifact hashes in `docs/readiness/X.Y.Z/`, following the
-   [data safety evidence format](data-safety.md#recording-an-installed-upgrade-trial). Store signing
-   and acquisition require a separate authorized route. If a signed package is unavailable, hold
-   the release. Merge the evidence by itself, with every change after the candidate under
-   `docs/readiness/X.Y.Z/`. A change to the code, release notes or build inputs requires a new candidate.
+7. Run the [installed Windows trials](windows-preservation-trial.md) with the exact prepared direct
+   installer. Upgrade from the latest public GitHub installer and separately from 2.1.0 and 2.2.0.
+   In each trial, reopen the installed app and a restored backup, and verify the preservation and
+   fault-recovery checks. Record the candidate commit, tag, run ID, attempt and artifact hashes in
+   `docs/readiness/X.Y.Z/` using the [data safety evidence format](data-safety.md#recording-an-installed-upgrade-trial).
+   Keep any offline MSIX sideload results in the packaged-app test record. Merge the readiness
+   evidence by itself, with every change after the candidate under `docs/readiness/X.Y.Z/`. A change
+   to the code, release notes or build inputs requires a new candidate.
 8. **Publishing** requires the maintainer's explicit approval. Tag the commit with the reviewed
    evidence, then push the tag.
 
@@ -65,19 +68,22 @@ the [security policy](../../SECURITY.md) for reports that are still private.
    git push origin vX.Y.Z
    ```
 
-9. The [Release workflow](../../.github/workflows/release.yml) verifies the tag and readiness checks,
-   confirms both Windows artifacts came from the approved run at the candidate commit, then compares
-   their SHA-256 hashes and verifies the installer update signature and Store package contents. It
-   promotes the certified Windows files without rebuilding them. It builds the public source and
-   web archives, attaches the release files to a draft, verifies every draft asset against its
-   expected digest, and publishes the complete release. The notes become the release description.
-10. The promoted MSIX appears as `ttsnative-store-package-<attempt>`. Only use those verified upload
-    bytes for an authorized Partner Center submission. That action remains separate from the GitHub
-    release workflow.
-11. ttsnative.com rebuilds with the new installer and release notes. Installed copies of the Windows
-    app find the update at their next check.
+9. The [Release workflow](../../.github/workflows/release.yml) verifies the tag and readiness,
+   including all three direct Windows trials. It checks the candidate run's provenance, both
+   packages' hashes, the direct installer update signature, and the unsigned MSIX's production Store
+   identity. It promotes the exact Windows artifacts without rebuilding them, builds the source and
+   web archives, verifies the attached files, and publishes the GitHub release. The notes become
+   the release description.
+10. ttsnative.com rebuilds with the new installer and release notes. Verify the public direct
+    download and the in-app signed update from the previous published Windows installer. Confirm
+    that the update reopens TTSNative and preserves the trial library.
+11. Once the direct release and website are verified, the maintainer can submit the unchanged MSIX
+    from `ttsnative-store-package-<attempt>` to Partner Center. Microsoft certifies and signs the
+    package for Store delivery. Record Microsoft certification and verify the delivered Store build
+    separately. When a limited Store flight is approved and available, use it to test delivery
+    before a broad rollout. See the [Store checks](windows-preservation-trial.md#check-microsoft-store-delivery-after-github-publication).
 
-If artifact checks or upload fail, the public release is held. Fix the cause and dispatch Release
+If a GitHub artifact or upload check fails, the public release is held. Fix the cause and dispatch Release
 again for the same tag to resume the draft. Leave the prepare option off. If the certified Actions
 artifacts expired before tagging, repeat preparation and certification. Once a final tag exists,
 expired evidence requires a new version rather than moving the tag. If publication succeeded and
@@ -98,7 +104,7 @@ same result locally before you tag):
 | The installer is built from these assets and works once installed                | The **Desktop** workflow passed on the commit: smoke test (the same web build at every page), persistence, update path                                                                                                                                                                                                                                                                                                                                                                                              |
 | Static analysis                                                                  | The **CodeQL** workflow passed on the commit                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Real voices and the browser journeys (desktop and phone sizes)                   | The **Inference & E2E** workflow passed on the commit: run it by hand (**Actions → Inference & E2E → Run workflow** on `main`)                                                                                                                                                                                                                                                                                                                                                                                      |
-| Data Preservation & Recovery (after 2.4.0)                                       | Hash-verified direct installer and MSIX upgrade and restore trials on the exact candidate, including earlier supported installer boundaries. See the [preservation evidence format](data-safety.md#recording-an-installed-upgrade-trial).                                                                                                                                                                                                                                                                           |
+| Data Preservation & Recovery (after 2.4.0)                                       | Three hash-verified direct installer trials use the exact candidate with its updater signature: the latest published GitHub release, 2.1.0, and 2.2.0. Both prepared Windows artifacts must match their recorded hashes and provenance. See the [preservation evidence format](data-safety.md#recording-an-installed-upgrade-trial).                                                                                                                                                                                |
 | SonarQube's quality gate, at the project's policy (optional)                     | Not required: run SonarQube when you choose. When `docs/readiness/X.Y.Z/quality.json` exists (written by `npm run sonar:evidence` after a local scan of that commit), the gate shows whether it passed and meets the project's policy (100 % line and branch coverage, no duplication, no bug, vulnerability or code smell and no unreviewed hotspot, whatever the server's gate allows; `npm run sonar:gate` sets the server's gate to the same policy), marked `!` when it doesn't, and never fails because of it |
 | The previous release is published from its release commit                        | GitHub: `vP` (the previous version in `docs/releases/`) is a published, non-draft release whose tag's commit has version P in its version files and no pending change file, so a tag on `main` by mistake is caught                                                                                                                                                                                                                                                                                                 |
 | The previous gated release was checked after publishing                          | The previous version's `acceptance.md`: every item under **After publishing** ticked with "verified:" (or, if not required, waived with a reason)                                                                                                                                                                                                                                                                                                                                                                   |
@@ -115,6 +121,9 @@ unmarked when it judges the tag, so they can't be ticked early, and the next ver
 done, so they can't be skipped. Do them within an hour of publishing. If a required one fails, mark the
 GitHub release as a pre-release (`releases/latest` then points back at the previous version, so no app is
 offered it) and fix forward with a patch version; never move or reuse a tag.
+
+Record packaged-app checks and Microsoft certification in the Store trial record. Use **After
+publishing** for the GitHub download, direct updater and website checks.
 
 ### A pull request lands after the release branch was cut
 
