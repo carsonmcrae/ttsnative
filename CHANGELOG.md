@@ -17,6 +17,12 @@ All notable changes to this project are documented here. The format follows
 - Install optional Kokoro acceleration on compatible Windows PCs with NVIDIA graphics. TTSNative checks for known card and driver incompatibilities before downloading the runtime.
 - Describe an original voice, compare previews, and save it for reading, character casting, and audiobook export. The optional local Voice Designer pack also enables the included Harbor Narrator voice.
 - Change the speaker for an individual quote in Review dialogue, keeping the narration and any other speakers in the sentence.
+- Download Denis to preview and read Russian documents aloud offline without installing the US English Piper voices.
+- Start with an editable prompt in Voice Designer to audition English speech with a Russian accent.
+- Write and format a manuscript chapter by chapter, recover earlier drafts, and download the saved work in a choice of formats.
+- Open the assistant to create manuscripts, find books, and use app commands immediately. Add an optional Ollama or llama.cpp model for writing help.
+- Choose optional voice and writing tools to review in Settings after Windows setup.
+- Dictate into Simple TTS or a manuscript chapter with the optional offline English transcription component. Windows x64 uses a verified prebuilt runtime. The macOS and Linux host browsers can build the pinned source with compatible development tools already installed.
 
 ### Changed
 
@@ -32,6 +38,14 @@ All notable changes to this project are documented here. The format follows
 - Browse the redesigned Library with a compact Resume section, clearer document cards, and one menu for web and scanned PDF imports.
 - Open the TTSNative website from a globe beside the app version, or from the top bar on a narrow screen.
 - View recent model downloads, voice jobs and audiobook exports in the activity log under Settings → About. Voice Designer setup links to the same log.
+- Review and edit Markdown before import, then reopen its saved source to make a revised Library copy.
+- Correct a speaker at the highlighted sentence and change the pause after a passage from the reader.
+- Use everyday phrasing and partial titles in App commands, or type a slash to search and fill in supported commands.
+- Back up before a Windows update with a verified library ZIP that keeps comments, drafts, recordings and export work on a separate drive. Save device preferences, including voice favorites and reader layout, alongside the ZIP.
+- Enter a custom post-sentence pause up to 10 seconds, and save a draft directly from the unsaved-changes prompt before leaving.
+- Keep document edit errors visible at the top of the edit dialog.
+- Label new manuscript reading copies with the saved draft revision.
+- Import larger books, covers, recordings, and backups. The app warns about large files and explains if disk space or a document's contents prevent processing.
 
 ### Fixed
 
@@ -43,6 +57,20 @@ All notable changes to this project are documented here. The format follows
 - The page title and transport share a centerline. Player resize and close controls appear on hover or keyboard focus and stay available on touch screens.
 - Kokoro's CPU runtime reduces stalls on machines with fewer available cores, and Chatterbox can recover from recognized CUDA driver and kernel incompatibilities when CPU fallback is allowed.
 - Voice Designer downloads can follow Hugging Face's documented CDN redirects while still verifying every file against its pinned checksum.
+- Show recovery instructions and a GitHub issue draft with a matching error ID when dictation fails.
+- Choose and test your dictation microphone in the editor. Device preference backups include the selected input.
+- See which microphone is open, check its signal, and start or finish dictation with Alt+Shift+D in the editor.
+- Windows desktop dictation loads the libraries it needs from the app so it can run on a clean PC without a separate system installation.
+- Markdown line breaks now stay within their paragraphs and are respected in both reading and playback.
+- Keep wrapped Markdown titles as a single heading when importing and exporting. Deliberate line breaks still work in headings and poetry.
+- Let visitors start the Windows installer download with a button on the download page.
+- The reading position follows narration again after using the keyboard to jump to another sentence.
+- Release the current narration audio when you close the reader. Pausing still lets you resume in place.
+- Show the full development build identifier in About so it is distinguishable from the server version.
+
+### Security
+
+- Update two libraries used by the desktop app to address published security advisories.
 
 ### Technical
 
@@ -54,6 +82,15 @@ All notable changes to this project are documented here. The format follows
 - Organize the public site into standalone pages, add a maintainer blog and a theme toggle, and refresh the walkthrough screenshots.
 - Add a Support TTSNative section with links to report problems, contribute, and support development through PayPal.
 - Display the OpenSSF Best Practices Passing badge on the website and in the repository README.
+- Store bounded manuscript history separately from shared chapter text and preserve it in database and portable backups.
+- Separate local model adapters from the permission-aware application tools and verify local-only behavior before inference.
+- Include the publication time and timezone in the website videos’ structured upload dates.
+- Stream local file uploads to disk with free-space checks. Windows file associations use the same importer without buffering the file in the webview.
+- Publish the verified direct release and website before submitting the unchanged Store package for separate Microsoft certification.
+- Exercise Library address parsing with generated valid and invalid shelf identifiers in the web test suite.
+- Update rustix from 1.1.5 to 1.1.6 ([RUSTSEC-2026-0486](https://rustsec.org/advisories/RUSTSEC-2026-0486.html)). The 2.4.0 source lockfile used 1.1.5.
+- Update Tokio from 1.53.2 to 1.53.3 ([RUSTSEC-2026-0386](https://rustsec.org/advisories/RUSTSEC-2026-0386.html)). The 2.4.0 source lockfile used 1.53.2.
+- Add a regression test for image-only lines in Markdown.
 
 ## [2.4.0] - 2026-11-30
 

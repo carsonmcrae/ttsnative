@@ -248,15 +248,19 @@ test('2.4 features appear on public pages only after their release is published'
   }
 });
 
-test('the Writing desk is only advertised after its release', () => {
+test('Writing Desk and the Russian voice only appear after their release', () => {
   const features = readFileSync(new URL('../../site/features/index.html', import.meta.url), 'utf8');
-  const current = ['2.5.0'];
-  const next = [...current, '2.6.0'];
+  const current = ['2.4.0'];
+  const next = [...current, '2.5.0'];
   const pending = dropUnreleased(applyConditions(features, releasedFlags(next, current)));
   const published = dropUnreleased(applyConditions(features, releasedFlags(next, next)));
-  assert.doesNotMatch(pending, /Write and listen to your manuscript|Ollama or llama\.cpp/);
+  assert.doesNotMatch(
+    pending,
+    /Write and listen to your manuscript|Ollama or llama\.cpp|Piper Russian pack/,
+  );
   assert.match(published, /Write and listen to your manuscript/);
   assert.match(published, /Ollama or llama\.cpp/);
+  assert.match(published, /Piper Russian pack/);
 });
 
 test('nested flags are decided inside unknown wrappers without leaking hidden content', () => {
