@@ -84,8 +84,16 @@ fn erases_both_directories_and_is_idempotent_without_touching_the_external_senti
     fs::create_dir(&nested).unwrap();
     fs::write(nested.join("sample.txt"), b"local fixture").unwrap();
     fs::write(fixture.roaming.join(ID).join("window.json"), b"roaming fixture").unwrap();
+    let journal = fixture.local.join(ID).join("logs/error-references.log");
+    let webview_storage = fixture.local.join(ID).join("EBWebView/Default/Local Storage/queue");
+    for path in [&journal, &webview_storage] {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, b"synthetic error reference").unwrap();
+    }
 
     assert!(fixture.plan().erase(Duration::ZERO).is_empty());
+    assert!(!journal.exists());
+    assert!(!webview_storage.exists());
     assert!(!fixture.local.join(ID).exists());
     assert!(!fixture.roaming.join(ID).exists());
     assert!(fixture.plan().erase(Duration::ZERO).is_empty());

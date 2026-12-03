@@ -25,11 +25,11 @@ mod updates;
 use serde::Serialize;
 use std::sync::Mutex;
 use tauri::webview::NewWindowResponse;
-use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_window_state::StateFlags;
 
-use crate::backend::{Backend, Status};
+use crate::backend::{Backend, StartupRetry, StartupStatus, Status};
 use crate::open_document::PendingDocument;
 use crate::paths::Paths;
 
@@ -179,13 +179,20 @@ fn desktop_info(app: AppHandle) -> DesktopInfo {
 }
 
 #[tauri::command]
-fn backend_status(app: AppHandle) -> Status {
-    app.state::<AppState>().backend.status()
+fn backend_status(app: AppHandle) -> StartupStatus {
+    app.state::<AppState>().backend.startup_status()
 }
 
 #[tauri::command]
-fn backend_retry(app: AppHandle) {
-    launch(app);
+fn backend_retry(
+    app: AppHandle,
+    window: WebviewWindow,
+    observed_attempt: Option<u32>,
+    replace_ready: bool,
+) {
+    if window.url().is_ok_and(|url| is_start_screen(&url)) {
+        start_backend(app, Some(StartupRetry { observed_attempt, replace_ready }));
+    }
 }
 
 #[tauri::command]
@@ -210,9 +217,13 @@ fn app_quit(app: AppHandle) {
 
 /// Starts the server in the background and shows the app once it answers.
 pub fn launch(app: AppHandle) {
-    if !app.state::<AppState>().backend.begin_start() {
+    start_backend(app, None);
+}
+
+fn start_backend(app: AppHandle, retry: Option<StartupRetry>) {
+    let Some(attempt) = app.state::<AppState>().backend.begin_start(retry) else {
         return;
-    }
+    };
     if let Ok(mut navigation) = app.state::<Mutex<AgentNavigation>>().lock() {
         navigation.ready = false;
     }
@@ -225,23 +236,27 @@ pub fn launch(app: AppHandle) {
             // Select readiness and navigate on the same UI thread so a queued home cannot replace
             // a newer ticket navigation. Until this task runs, incoming tickets remain pending.
             let _ = app.run_on_main_thread(move || {
-                let navigation = main_thread.state::<Mutex<AgentNavigation>>();
-                let target = {
-                    let Ok(mut navigation) = navigation.lock() else { return };
-                    let ticket = navigation.started();
-                    if main_thread.state::<PendingDocument>().available() {
-                        local_target(&origin, "/desktop-open")
-                    } else {
-                        ticket
-                            .and_then(|ticket| agent_target(&origin, &ticket))
-                            .or_else(|| url.parse::<Url>().ok())
+                main_thread.state::<AppState>().backend.with_current_start(attempt, || {
+                    let navigation = main_thread.state::<Mutex<AgentNavigation>>();
+                    let target = {
+                        let Ok(mut navigation) = navigation.lock() else { return };
+                        let ticket = navigation.started();
+                        if main_thread.state::<PendingDocument>().available() {
+                            local_target(&origin, "/desktop-open")
+                        } else {
+                            ticket
+                                .and_then(|ticket| agent_target(&origin, &ticket))
+                                .or_else(|| url.parse::<Url>().ok())
+                        }
+                    };
+                    if let (Some(window), Some(target)) =
+                        (main_thread.get_webview_window("main"), target)
+                    {
+                        if window.navigate(target).is_err() {
+                            main_thread.state::<PendingDocument>().retry_route();
+                        }
                     }
-                };
-                if let (Some(window), Some(target)) = (main_thread.get_webview_window("main"), target) {
-                    if window.navigate(target).is_err() {
-                        main_thread.state::<PendingDocument>().retry_route();
-                    }
-                }
+                });
             });
         }
     });
@@ -402,7 +417,7 @@ fn main() {
         .expect("TTSNative could not start its window");
     app.run(|app, event| {
         if let RunEvent::Exit = event {
-            app.state::<AppState>().backend.stop();
+            app.state::<AppState>().backend.shutdown();
             // Tauri still holds the single-instance lock through this exit callback.
             erase::finish(app);
         }

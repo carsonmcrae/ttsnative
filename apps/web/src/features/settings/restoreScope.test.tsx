@@ -20,6 +20,7 @@ afterEach(() => {
 function api() {
   return mockApi({
     'GET /api/preferences': preferences,
+    'PUT /api/preferences': preferences,
     'POST /api/preferences/reset': preferences,
     'GET /api/integrations/audiobookshelf': { configured: false, hasKey: false },
   });
@@ -55,6 +56,22 @@ it.each([
   expect(mutations).toEqual(
     scope === 'appearance' ? [] : [['/api/preferences/reset', JSON.stringify({ scope })]],
   );
+});
+
+it('keeps pending error references when restoring all preferences', async () => {
+  api();
+  const { user } = renderSettings();
+  const id = 'TTS-0123456789abcdef';
+  const key = 'ltts.pendingErrorReference.v2.' + id;
+  const pending = JSON.stringify({ report: { id, source: 'runtime', code: 'unexpected' }, at: 1 });
+  localStorage.setItem(key, pending);
+
+  await user.click(screen.getByRole('button', { name: 'Restore defaults…' }));
+  const dialog = screen.getByRole('dialog', { name: 'Restore app and reading defaults?' });
+  await user.click(within(dialog).getByRole('button', { name: 'Restore defaults' }));
+
+  expect(await screen.findByText('Appearance and playback defaults restored.')).toBeVisible();
+  expect(localStorage.getItem(key)).toBe(pending);
 });
 
 it('opens the separate auditable connections controls from reset', async () => {

@@ -17,6 +17,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from anyio import CapacityLimiter
 from fastapi import FastAPI
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -107,6 +108,7 @@ def create_app(
     )
     app.state.services = services
     app.state.agent = agent
+    app.state.error_reference_io = CapacityLimiter(1)
     install_error_handlers(app)
 
     _register_routes(app)

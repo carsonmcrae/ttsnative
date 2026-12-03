@@ -22,6 +22,7 @@ const script = readFileSync(
 
 const nativeFailure = {
   state: 'failed',
+  attempt: 1,
   message: 'Could not open this local library.',
   detail: 'Private path: C:/Users/Synthetic Owner/novel.sqlite3',
   errorId: 'TTS-0123456789abcdef',
@@ -202,6 +203,35 @@ it('returns recovery after a stalled restart and ignores its eventual acknowledg
   expect(invoke.mock.calls.filter(([action]) => action === 'backend_status')).toHaveLength(1);
 });
 
+it('keeps newer recovery in control if a second Retry happens before the first command settles', async () => {
+  const previous = pending<void>();
+  const retryCommands = [previous.promise, Promise.resolve()];
+  let status = nativeFailure;
+  const { invoke } = startSplash((command) => {
+    if (command === 'backend_status') return status;
+    if (command === 'backend_retry') return retryCommands.shift();
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  fireEvent.click(recovery().retry);
+  await vi.advanceTimersByTimeAsync(10_000);
+  expectUsableRecovery('backend_retry_failed');
+
+  status = { ...nativeFailure, attempt: 2, errorId: 'TTS-fedcba9876543210' };
+  fireEvent.click(recovery().retry);
+  await vi.advanceTimersByTimeAsync(0);
+  expectUsableRecovery('backend_start_failed', status.errorId);
+  expect(invoke.mock.calls.filter(([command]) => command === 'backend_retry')).toEqual([
+    ['backend_retry', { observedAttempt: 1, replaceReady: false }],
+    ['backend_retry', { observedAttempt: 1, replaceReady: false }],
+  ]);
+  expect(invoke.mock.calls.filter(([command]) => command === 'backend_status')).toHaveLength(2);
+
+  previous.resolve();
+  await vi.advanceTimersByTimeAsync(20_000);
+  expectUsableRecovery('backend_start_failed', status.errorId);
+  expect(invoke.mock.calls.filter(([command]) => command === 'backend_status')).toHaveLength(2);
+});
+
 it.each(['rejected', 'stalled', 'invalid'])(
   'restores recovery when a status call is %s',
   async (mode) => {
@@ -243,7 +273,14 @@ it('stops waiting after a bounded startup period if the engine never becomes rea
 });
 
 it('restores recovery if the native app reports ready but never navigates', async () => {
-  startSplash((action) => (action === 'backend_status' ? { state: 'ready' } : undefined));
+  const { invoke } = startSplash((action) =>
+    action === 'backend_status' ? { state: 'ready', attempt: 19 } : undefined,
+  );
   await vi.advanceTimersByTimeAsync(15_000);
   expectUsableRecovery('backend_window_unavailable');
+  fireEvent.click(recovery().retry);
+  expect(invoke).toHaveBeenCalledWith('backend_retry', {
+    observedAttempt: 19,
+    replaceReady: true,
+  });
 });

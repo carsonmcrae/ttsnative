@@ -19,6 +19,8 @@ const OPEN_TIMEOUT_MS = 15_000;
 const retry = element('retry');
 let appVersion;
 let report;
+let observedAttempt;
+let replaceReady = false;
 
 async function invokeWithTimeout(command, args) {
   let timer;
@@ -108,6 +110,8 @@ async function poll(started) {
     );
     return;
   }
+  observedAttempt = Number.isSafeInteger(status.attempt) ? status.attempt : undefined;
+  replaceReady = status.state === 'ready';
   if (status.state === 'failed') {
     showFailure(status, 'backend_start_failed');
     return;
@@ -137,7 +141,7 @@ async function startAgain() {
   element('status').textContent = 'Starting the reading engine…';
   const started = Date.now();
   try {
-    await invokeWithTimeout('backend_retry');
+    await invokeWithTimeout('backend_retry', { observedAttempt, replaceReady });
   } catch {
     showFailure(
       { message: "TTSNative couldn't restart the reading engine." },

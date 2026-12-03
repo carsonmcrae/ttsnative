@@ -23,6 +23,7 @@ import time
 from collections.abc import Callable
 
 from ltts.common import VOICE_ID_SEGMENT
+from ltts.error_log import CLIENT_REFERENCE_ROUTE
 
 PAIR_PATH = "/api/lan/pair"
 PAIRING = {("POST", PAIR_PATH), ("GET", "/api/lan/device")}
@@ -49,7 +50,7 @@ _ROUTES: dict[str, dict[str, tuple[str, ...]]] = {
             "/voice-profiles", "/voice-profiles/blends", "/voice-profiles/consent", "/cast-presets",
             "/sound-effects/library", "/discovery/search",
         ),
-        "POST": ("/voices/{voice}/preview", "/system/error-references"),
+        "POST": ("/voices/{voice}/preview", CLIENT_REFERENCE_ROUTE),
     },
     "/api/preferences": {
         "GET": ("", _DIALOGUE_TAGS),
@@ -169,10 +170,17 @@ def brief(method: str, path: str) -> bool:
 
 
 class WorkBudget:
-    """At most ``limit`` requests per device in any ``COSTLY_WINDOW_S`` seconds (``COSTLY_PER_WINDOW`` by default)."""
+    """Limit requests per device, and optionally across devices, over a sliding window."""
 
-    def __init__(self, limit: int = COSTLY_PER_WINDOW, clock: Callable[[], float] = time.monotonic):
+    def __init__(
+        self,
+        limit: int = COSTLY_PER_WINDOW,
+        clock: Callable[[], float] = time.monotonic,
+        *,
+        total_limit: int | None = None,
+    ):
         self._limit = limit
+        self._total_limit = total_limit
         self._clock = clock
         self._used: dict[str, list[float]] = {}
         self._lock = threading.Lock()
@@ -183,6 +191,8 @@ class WorkBudget:
             self._used = {key: kept for key, used in self._used.items() if (kept := self._recent(used, now))}
             recent = self._used.get(device_id, [])
             if len(recent) >= self._limit:
+                return False
+            if self._total_limit is not None and sum(map(len, self._used.values())) >= self._total_limit:
                 return False
             self._used[device_id] = [*recent, now]
             return True

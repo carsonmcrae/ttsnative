@@ -33,12 +33,33 @@ const LOG_TAIL_BYTES: u64 = 4096;
 #[serde(rename_all = "camelCase", rename_all_fields = "camelCase", tag = "state")]
 pub enum Status {
     Starting,
-    Ready { url: String, origin: String },
+    Ready {
+        url: String,
+        origin: String,
+    },
     Failed {
         message: String,
         detail: Option<String>,
         error_id: String,
     },
+}
+
+#[derive(Serialize)]
+pub struct StartupStatus {
+    #[serde(flatten)]
+    status: Status,
+    attempt: u32,
+}
+
+pub struct StartupRetry {
+    pub observed_attempt: Option<u32>,
+    pub replace_ready: bool,
+}
+
+#[derive(Default)]
+struct LaunchState {
+    attempt: u32,
+    launching: bool,
 }
 
 struct Running {
@@ -64,7 +85,8 @@ impl StartError {
 pub struct Backend {
     /// This build's version, so the server reports the same one the app shows.
     version: String,
-    launching: AtomicBool,
+    launch: Mutex<LaunchState>,
+    closing: AtomicBool,
     status: Mutex<Status>,
     running: Mutex<Option<Running>>,
 }
@@ -73,7 +95,8 @@ impl Backend {
     pub fn new(version: String) -> Self {
         Self {
             version,
-            launching: AtomicBool::new(false),
+            launch: Mutex::new(LaunchState::default()),
+            closing: AtomicBool::new(false),
             status: Mutex::new(Status::Starting),
             running: Mutex::new(None),
         }
@@ -84,6 +107,14 @@ impl Backend {
             .lock()
             .map(|status| status.clone())
             .unwrap_or(Status::Starting)
+    }
+
+    pub fn startup_status(&self) -> StartupStatus {
+        let launch = self.launch.lock().unwrap_or_else(|err| err.into_inner());
+        StartupStatus {
+            status: self.status(),
+            attempt: launch.attempt,
+        }
     }
 
     /// The window's allowed origin while the server runs, e.g. `http://127.0.0.1:8770`.
@@ -101,21 +132,52 @@ impl Backend {
     }
 
     /// Reserve startup before the worker is scheduled, including while a stalled caller retries.
-    pub fn begin_start(&self) -> bool {
-        if self.launching.swap(true, Ordering::AcqRel) {
-            return false;
+    pub fn begin_start(&self, retry: Option<StartupRetry>) -> Option<u32> {
+        let mut launch = self.launch.lock().ok()?;
+        if launch.launching || self.is_closing() {
+            return None;
         }
+        if let Some(retry) = retry {
+            let current = Some(launch.attempt);
+            if retry.observed_attempt.is_some() && retry.observed_attempt != current {
+                return None;
+            }
+            if matches!(self.status(), Status::Ready { .. })
+                && (!retry.replace_ready || retry.observed_attempt != current)
+            {
+                return None;
+            }
+        }
+        launch.attempt = launch.attempt.wrapping_add(1);
+        launch.launching = true;
         self.set(Status::Starting);
-        true
+        Some(launch.attempt)
+    }
+
+    /// A queued UI completion can no longer publish its navigation once a new attempt is reserved.
+    pub fn with_current_start(&self, attempt: u32, callback: impl FnOnce()) {
+        if let Ok(launch) = self.launch.lock() {
+            if launch.attempt == attempt && !launch.launching && !self.is_closing() {
+                callback();
+            }
+        }
     }
 
     fn finish_start(&self, status: Status) -> Status {
+        let mut launch = self.launch.lock().unwrap_or_else(|err| err.into_inner());
         self.set(status.clone());
-        self.launching.store(false, Ordering::Release);
+        launch.launching = false;
         status
     }
 
+    fn is_closing(&self) -> bool {
+        self.closing.load(Ordering::Acquire)
+    }
+
     fn fail_start(&self, paths: &Paths, error: StartError) -> Status {
+        if self.is_closing() {
+            return self.finish_start(Status::Starting);
+        }
         let error_id = startup_report::new_id();
         let _ = startup_report::record(paths, &error_id, StartupCode::BackendStartFailed);
         note(paths, &format!("server did not start: {}", error.message));
@@ -169,14 +231,25 @@ impl Backend {
         let log_path = paths.logs().join("server.log");
         let log = open_log(&log_path)
             .map_err(|error| StartError::new("TTSNative couldn't write its log file.", Some(error.to_string())))?;
-        let mut child = self.command(paths, &python, port, log)?;
-        contain(&child);
-        let stdin = child.stdin.take();
-        if let Ok(mut slot) = self.running.lock() {
-            *slot = Some(Running { child, stdin });
-        }
+        self.spawn_child(|| self.command(paths, &python, port, log))?;
         note(paths, &format!("server starting on port {port}"));
         self.wait_until_healthy(port, &log_path)
+    }
+
+    fn spawn_child(&self, spawn: impl FnOnce() -> Result<Child, StartError>) -> Result<(), StartError> {
+        // Shutdown either closes this gate before spawn or takes ownership of the published child.
+        let mut slot = self
+            .running
+            .lock()
+            .map_err(|_| StartError::new("TTSNative couldn't prepare its reading engine.", None))?;
+        if self.is_closing() {
+            return Err(closing_error());
+        }
+        let mut child = spawn()?;
+        contain(&child);
+        let stdin = child.stdin.take();
+        *slot = Some(Running { child, stdin });
+        Ok(())
     }
 
     fn command(&self, paths: &Paths, python: &Path, port: u16, log: File) -> Result<Child, StartError> {
@@ -226,6 +299,9 @@ impl Backend {
     fn wait_until_healthy(&self, port: u16, log_path: &Path) -> Result<u16, StartError> {
         let deadline = Instant::now() + START_TIMEOUT;
         loop {
+            if self.is_closing() {
+                return Err(closing_error());
+            }
             let exited = self.running.lock().ok().and_then(|mut slot| {
                 slot.as_mut()
                     .and_then(|running| running.child.try_wait().ok().flatten())
@@ -251,8 +327,9 @@ impl Backend {
 
     /// Asks the server to finish cleanly, then ends it if it hasn't within the grace period.
     pub fn stop(&self) {
-        let running = self.running.lock().ok().and_then(|mut slot| slot.take());
-        let Some(mut running) = running else { return };
+        // A simultaneous shutdown must wait until a worker's earlier stop has reaped the child.
+        let Ok(mut slot) = self.running.lock() else { return };
+        let Some(mut running) = slot.take() else { return };
         drop(running.stdin.take());
         let deadline = Instant::now() + STOP_GRACE;
         while Instant::now() < deadline {
@@ -264,6 +341,15 @@ impl Backend {
         let _ = running.child.kill();
         let _ = running.child.wait();
     }
+
+    pub fn shutdown(&self) {
+        self.closing.store(true, Ordering::Release);
+        self.stop();
+    }
+}
+
+fn closing_error() -> StartError {
+    StartError::new("TTSNative is closing.", None)
 }
 
 fn free_port() -> Option<u16> {
@@ -368,106 +454,5 @@ pub(crate) fn append_note(paths: &Paths, message: &str) -> std::io::Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::collections::BTreeMap;
-    use std::ffi::OsString;
-    use std::path::PathBuf;
-
-    use super::*;
-
-    #[test]
-    fn failed_starts_keep_their_reference_in_the_log_across_backend_instances() {
-        let root = std::env::temp_dir().join(startup_report::new_id());
-        let paths = Paths {
-            runtime: root.join("missing-runtime"),
-            root,
-        };
-        paths.ensure().unwrap();
-        let attempt = || {
-            let backend = Backend::new("2.5.0".into());
-            assert!(backend.begin_start());
-            assert!(!backend.begin_start());
-            let Status::Failed { error_id, .. } = backend.start(&paths) else {
-                panic!("the fixture has no installed runtime");
-            };
-            let status = serde_json::to_value(backend.status()).unwrap();
-            assert_eq!(status["errorId"], error_id);
-            assert!(backend.begin_start());
-            error_id
-        };
-        let first = attempt();
-        let second = attempt();
-        let log = std::fs::read_to_string(paths.logs().join("desktop.log")).unwrap();
-        std::fs::remove_dir_all(paths.root).unwrap();
-        assert_ne!(first, second);
-        for id in [first, second] {
-            assert_eq!(
-                log.matches(&format!("error_id={id} code=backend_start_failed"))
-                    .count(),
-                1
-            );
-        }
-        assert!(!log.contains("missing-runtime"));
-    }
-
-    #[test]
-    fn only_the_explicit_lan_tls_settings_pass_through() {
-        for key in ["LTTS_LAN_CERTFILE", "ltts_lan_keyfile", "UNRELATED_SETTING"] {
-            assert!(!remove_backend_setting(key), "{key}");
-        }
-        for key in ["LTTS_ALLOW_NETWORK", "LTTS_ACCESS_TOKEN", "ltts_data_dir"] {
-            assert!(remove_backend_setting(key), "{key}");
-        }
-    }
-
-    #[test]
-    fn uv_cache_stays_with_the_apps_unvirtualized_tools() {
-        let paths = Paths {
-            root: PathBuf::from("user data"),
-            runtime: PathBuf::from("installed runtime"),
-        };
-        let mut command = Command::new("not-executed");
-        command
-            .env("UV_CACHE_DIR", "redirected cache")
-            .env("UNRELATED_SETTING", "kept");
-        configure_environment(&mut command, &paths, "2.3.0", 8773);
-        let environment: BTreeMap<OsString, Option<OsString>> = command
-            .get_envs()
-            .map(|(key, value)| (key.to_os_string(), value.map(OsString::from)))
-            .collect();
-        assert_eq!(
-            environment.get(&OsString::from("UV_CACHE_DIR")),
-            Some(&Some(paths.tools().join("uv-cache").into_os_string()))
-        );
-        assert_eq!(
-            environment.get(&OsString::from("LTTS_UV_PYTHON_DIR")),
-            Some(&Some(paths.tools().join("python").into_os_string()))
-        );
-        assert_eq!(
-            environment.get(&OsString::from("LTTS_DATA_DIR")),
-            Some(&Some(paths.data().into_os_string()))
-        );
-        assert_eq!(
-            environment.get(&OsString::from("LTTS_ERROR_LOG_DIR")),
-            Some(&Some(paths.logs().into_os_string()))
-        );
-        assert_eq!(
-            environment.get(&OsString::from("UNRELATED_SETTING")),
-            Some(&Some(OsString::from("kept")))
-        );
-        for (key, value) in [
-            ("LTTS_AGENT_KIND", "desktop"),
-            ("LTTS_AGENT_PORT", "8773"),
-            ("LTTS_AGENT_UI_URL", "http://127.0.0.1:8773"),
-        ] {
-            assert_eq!(
-                environment.get(&OsString::from(key)),
-                Some(&Some(OsString::from(value)))
-            );
-        }
-        assert_eq!(
-            environment.get(&OsString::from("LTTS_AGENT_LAUNCHER")),
-            Some(&Some(std::env::current_exe().unwrap().into_os_string()))
-        );
-    }
-}
+#[path = "backend_tests.rs"]
+mod tests;

@@ -28,12 +28,15 @@ from starlette.responses import RedirectResponse
 
 from ltts.agent.operation_map import UPLOAD_SOURCES
 from ltts.config import LOOPBACK_HOSTS, Settings
+from ltts.error_log import CLIENT_REFERENCE_ROUTE, MAX_REFERENCE_BODY
 from ltts.errors import BODY_TOO_LARGE
 from ltts.lan.devices import Recognised
 from ltts.lan.policy import (
+    COSTLY_WINDOW_S,
     LOCAL_ONLY,
     PAIR_PATH,
     SHARE_PATH,
+    WorkBudget,
     brief,
     costly,
     lan_administration,
@@ -210,6 +213,7 @@ class SecurityMiddleware:
         self.app = app
         self.settings = settings
         self.lan = lan
+        self.error_reference_budget = WorkBudget(16, total_limit=64)
         # This computer's own names: a loopback address under any other name is a proxy or tunnel.
         self.own_names = {*LOOPBACK_HOSTS, *([TEST_HOST] if settings.env == "test" else [])}
         allowed = {*LOOPBACK_HOSTS, *settings.extra_allowed_hosts}
@@ -235,7 +239,19 @@ class SecurityMiddleware:
         state = scope.setdefault("state", {})
         unpaired = "lan_device" in state and state["lan_device"] is None
         wrapped = _with_headers(send, scope["path"], self._login_cookie(scope))
-        if unpaired or scope["path"].removesuffix("/") == PAIR_PATH:
+        path = scope["path"].removesuffix("/")
+        if scope["method"] == "POST" and path == f"/api{CLIENT_REFERENCE_ROUTE}":
+            max_body = MAX_REFERENCE_BODY
+            if _content_length(headers) > max_body:
+                await _reject(send, 413, "payload_too_large", f"Error references may be at most {max_body} bytes.")
+                return
+            device = state.get("lan_device")
+            if not self.error_reference_budget.allow(device.id if device is not None else "main"):
+                await _reject(
+                    send, 429, "error_reference_busy", "The local error log is busy.", retry_after=int(COSTLY_WINDOW_S)
+                )
+                return
+        elif unpaired or path == PAIR_PATH:
             max_body = UNPAIRED_MAX_BODY
             if _content_length(headers) > max_body:
                 await _reject(send, 413, "payload_too_large", "Pairing requests may be at most 4 KB.")
@@ -369,13 +385,16 @@ class SecurityMiddleware:
         return None
 
 
-async def _reject(send: Send, status: int, code: str, message: str) -> None:
+async def _reject(send: Send, status: int, code: str, message: str, *, retry_after: int | None = None) -> None:
     body = json.dumps({"error": {"code": code, "message": message, "details": {}}}).encode()
+    headers = [(b"content-type", b"application/json"), *SECURITY_HEADERS]
+    if retry_after is not None:
+        headers.append((b"retry-after", str(retry_after).encode()))
     await send(
         {
             "type": "http.response.start",
             "status": status,
-            "headers": [(b"content-type", b"application/json"), *SECURITY_HEADERS],
+            "headers": headers,
         }
     )
     await send({"type": "http.response.body", "body": body})

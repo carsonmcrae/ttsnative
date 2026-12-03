@@ -19,10 +19,9 @@ from uuid import uuid4
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ltts.error_log import append_reference
+from ltts.error_log import store_reference
 
 log = logging.getLogger("ltts.errors")
 
@@ -116,7 +115,7 @@ def _failure_headers(code: str, status: int, headers: Mapping[str, str] | None =
 
 async def _record_server_failure(request: Request, reference: str, code: str) -> None:
     settings = request.app.state.services.settings
-    await run_in_threadpool(append_reference, settings, reference, "server", code)
+    await store_reference(request, settings, reference, "server", code)
 
 
 def _cut_off(request: Request) -> int:
@@ -127,8 +126,9 @@ def _cut_off(request: Request) -> int:
 def _too_large(cut_at: int) -> JSONResponse:
     """A 413 that says so, rather than "something went wrong" or "couldn't parse the body"."""
     limit = cut_at // (1024 * 1024)
+    size = f"{limit} MB" if limit else f"{cut_at} bytes"
     return JSONResponse(
-        _body("payload_too_large", f"The request is larger than the {limit} MB limit.", {"limitBytes": cut_at}),
+        _body("payload_too_large", f"The request is larger than the {size} limit.", {"limitBytes": cut_at}),
         status_code=413,
         headers=_failure_headers("payload_too_large", 413),
     )
