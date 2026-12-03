@@ -420,6 +420,55 @@ summary {
     padding: 22px 20px;
   }
 }
+@supports (appearance: base-select) and selector(::picker(select)) {
+  #speech-voice,
+  #speech-voice::picker(select) {
+    appearance: base-select;
+  }
+
+  #speech-voice {
+    min-inline-size: 0;
+    align-items: center;
+  }
+
+  #speech-voice::picker(select) {
+    box-sizing: border-box;
+    inline-size: anchor-size(width);
+    min-inline-size: 0;
+    max-inline-size: calc(100vw - 2rem);
+    max-block-size: min(16rem, 40dvh);
+    overflow: auto;
+    overscroll-behavior: contain;
+    margin-block: 0.25rem;
+    padding: 0.25rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  #speech-voice optgroup {
+    padding: 0.35rem;
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+
+  #speech-voice option {
+    min-block-size: 2rem;
+    padding: 0.35rem 0.5rem;
+    border-radius: 0.35rem;
+    color: var(--text);
+    font-size: 0.9rem;
+    font-weight: 400;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  #speech-voice option:is(:hover, :focus-visible, :checked) {
+    background: var(--band);
+  }
+}
+
 .reader-text-label {
   display: flex;
   flex-wrap: wrap;

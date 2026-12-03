@@ -79,8 +79,9 @@ test.afterAll(() => {
  * A scripted SpeechSynthesis: one voice on the device, one online; records what it was asked and
  * queues utterances like a browser (window.finishUtterance() ends the one being spoken).
  */
-async function fakeSpeech(page: Page, hasDeviceVoice = true) {
-  await page.addInitScript((includeDeviceVoice) => {
+async function fakeSpeech(page: Page, hasDeviceVoice = true, extraVoices = 0) {
+  const options = { includeDeviceVoice: hasDeviceVoice, extra: extraVoices };
+  await page.addInitScript(({ includeDeviceVoice, extra }) => {
     const spoken: { text: string; rate: number; voice: string }[] = [];
     const voices = [
       {
@@ -98,6 +99,13 @@ async function fakeSpeech(page: Page, hasDeviceVoice = true) {
         default: true,
       },
     ];
+    for (let index = 0; index < extra; index++) {
+      voices.push({
+        ...voices[0],
+        name: 'Online voice with a long descriptive name ' + index,
+        voiceURI: 'extra-' + index,
+      });
+    }
     class Utterance {
       text: string;
       rate = 1;
@@ -151,7 +159,7 @@ async function fakeSpeech(page: Page, hasDeviceVoice = true) {
         },
       },
     });
-  }, hasDeviceVoice);
+  }, options);
 }
 
 test.describe('website @site @cross-browser', () => {
@@ -221,6 +229,28 @@ test.describe('website @site @cross-browser', () => {
 
   guideTests(() => BASE);
   blogTests(() => BASE);
+
+  test('the voice picker stays compact with a long list', async ({ page }) => {
+    await fakeSpeech(page, true, 40);
+    await page.setViewportSize({ width: 390, height: 780 });
+    await page.goto(BASE + '/#try');
+    const picker = page.getByLabel('Browser voice');
+    test.skip(
+      !(await page.evaluate(
+        () =>
+          CSS.supports('appearance', 'base-select') && CSS.supports('selector(::picker(select))'),
+      )),
+      'The browser uses its native menu fallback.',
+    );
+    await picker.press('Space');
+    const height = await picker.evaluate(
+      (node) => getComputedStyle(node, '::picker(select)').maxBlockSize,
+    );
+    expect(height).toBe('256px');
+    await expect(page.locator('#speech-voice:open')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#speech-voice:open')).toHaveCount(0);
+  });
 
   test('online voice playback requires confirmation', async ({ page }) => {
     await fakeSpeech(page, false);
