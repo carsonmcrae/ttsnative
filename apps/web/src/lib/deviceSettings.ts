@@ -9,6 +9,8 @@
  *   shared by every device (server preferences).
  */
 
+export const DICTATION_INPUT_KEY = 'ltts.dictationInput';
+
 /** The saved value for `key`, or undefined when there is none or it can't be read. */
 export function readDeviceSetting(key: string): unknown {
   try {

@@ -79,7 +79,7 @@ function OptionalVoicesNotice() {
       <Banner title="Optional Piper voices" tone="info">
         {onThisComputer() ? (
           <>
-            Install the optional Piper voice pack to preview and use its voices.
+            Install a Piper voice pack in Engines &amp; models to preview and use its voices.
             <div className="mt-2">
               <Link to="/settings#engines" className={buttonClasses('secondary', 'sm')}>
                 Open Engines &amp; models
@@ -87,7 +87,7 @@ function OptionalVoicesNotice() {
             </div>
           </>
         ) : (
-          'Install the optional Piper voice pack on the computer running TTSNative to use its voices here.'
+          'Install a Piper voice pack on the computer running TTSNative to use its voices here.'
         )}
       </Banner>
     </div>
@@ -96,13 +96,20 @@ function OptionalVoicesNotice() {
 
 export default function VoiceLibraryPage() {
   const [params] = useSearchParams();
-  const focused = params.get('voice');
+  const language = params.get('language') ?? DEFAULT_VOICE_FILTERS.language;
+  return <VoiceLibraryContent key={language} language={language} focused={params.get('voice')} />;
+}
+
+function VoiceLibraryContent({
+  language,
+  focused,
+}: Readonly<{ language: string; focused: string | null }>) {
   const voices = useVoices();
   const preferences = usePreferences();
   const reading = useReadingVoice();
   const preview = useVoicePreview();
   const toast = useToast();
-  const [filters, setFilters] = useState(DEFAULT_VOICE_FILTERS);
+  const [filters, setFilters] = useState({ ...DEFAULT_VOICE_FILTERS, language });
   const [favorites, setFavorites] = useState(readVoiceFavorites);
   const [sort, setSort] = useState<VoiceSort>('catalog');
   const [passage, setPassage] = useState('');
@@ -132,7 +139,7 @@ export default function VoiceLibraryPage() {
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-10">
       <PageHeader
         title="Voices"
-        description="Preview and compare voices on the same passage. Everything is generated on this computer."
+        description="Preview voices and compare them using your own passage. Everything is generated on this computer."
         actions={
           <div className="flex flex-wrap items-start gap-2">
             <BlendVoices voices={all} />

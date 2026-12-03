@@ -9,6 +9,7 @@
  * Does NOT belong: Generating takes (the server) or the rest of the styling dialog.
  */
 import { Check, Play, RotateCcw, Shuffle, Square } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useState } from 'react';
 import { ApiError, describeError } from '@/api/client';
 import { useMakeTake, useStyleSentences } from '@/api/stylingQueries';
@@ -100,7 +101,7 @@ export function TakePicker({
       {make.isError ? (
         <Banner tone={notSupported ? 'info' : 'error'}>{describeError(make.error)}</Banner>
       ) : null}
-      {save.isError ? <Banner tone="error">{describeError(save.error)}</Banner> : null}
+      {save.isError ? <FailureBanner error={save.error} /> : null}
     </section>
   );
 }

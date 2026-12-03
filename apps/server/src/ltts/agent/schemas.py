@@ -65,9 +65,11 @@ class NavigationRequest(ApiModel):
     section: Literal[
         "library",
         "explore",
+        "simple-tts",
         "voices",
         "studio",
         "exports",
+        "write",
         "help",
         "settings",
         "settings-appearance",
@@ -77,11 +79,15 @@ class NavigationRequest(ApiModel):
         "settings-engines",
         "settings-storage",
         "settings-included-books",
+        "settings-music-effects",
+        "settings-backup-recovery",
         "settings-lan",
         "settings-audiobookshelf",
         "settings-speech-api",
         "settings-privacy",
         "settings-about",
+        "settings-local-assistant",
+        "settings-optional-components",
     ]
 
 

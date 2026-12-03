@@ -27,7 +27,7 @@ from ltts.config import Settings
 from ltts.container import build_services
 from ltts.db import MIGRATIONS, Database
 
-CURRENT = 22
+CURRENT = 25
 OWNED = {
     14: {"folders", "document_shelf", "document_genres", "document_tags", "collections", "collection_documents"},
     15: {"bundled_documents", "hidden_works"},
@@ -37,6 +37,8 @@ OWNED = {
     20: {"discovery_segment_refs"},
     21: {"document_sources", "paragraph_edits", "paragraph_origins", "document_comments"},
     22: {"imported_media", "media_assignments"},
+    23: {"manuscripts"},
+    25: {"manuscript_revisions", "manuscript_chapter_bodies", "manuscript_revision_chapters"},
 }
 ADDED = set().union(*OWNED.values())
 DOC = "d" * 32
@@ -171,4 +173,38 @@ def test_a_fresh_database_is_at_the_current_version(tmp_path: Path) -> None:
         assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
         assert "word_timing" in {row[1] for row in conn.execute("PRAGMA table_info(audio_cache)")}
+        assert "edited_markdown" in {row[1] for row in conn.execute("PRAGMA table_info(document_sources)")}
     assert tables >= ADDED
+
+
+def test_markdown_migration_keeps_an_existing_source_byte_for_byte(tmp_path: Path) -> None:
+    database = Database(tmp_path / "existing.sqlite3")
+    _at_version(database.path, 23)
+    source = b"\xef\xbb\xbf# A note\r\n\r\nPrivate.  \r\nA second line."
+    with database.connect() as conn:
+        conn.execute("UPDATE documents SET file_type='md', filename='Old.MARKDOWN' WHERE id=?", (DOC,))
+        conn.execute("INSERT INTO document_sources VALUES (?, ?, '{}')", (DOC, source))
+    database.migrate()
+    with database.connect() as conn:
+        saved = conn.execute("SELECT * FROM document_sources WHERE document_id=?", (DOC,)).fetchone()
+        assert tuple(saved) == (DOC, source, "{}", None)
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == CURRENT
+        assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_existing_manuscript_keeps_last_save_as_earliest_known_date(tmp_path: Path) -> None:
+    database = Database(tmp_path / "existing.sqlite3")
+    _at_version(database.path, 24)
+    draft = "f" * 32
+    chapters = json.dumps([{"id": "a" * 32, "title": "Café", "text": "One line.  \n另一行"}])
+    with database.connect() as conn:
+        conn.execute("INSERT INTO manuscripts VALUES (?, 'Original', 'Nia', 4, ?, ?)", (draft, NOW, chapters))
+        conn.execute("INSERT INTO manuscripts VALUES (?, 'First draft', '', 1, ?, ?)", ("1" * 32, NOW, chapters))
+    database.migrate()
+    with database.connect() as conn:
+        row = conn.execute("SELECT * FROM manuscripts WHERE id=?", (draft,)).fetchone()
+        assert (row["revision"], row["chapters"], row["updated_at"], row["created_at"]) == (4, chapters, NOW, NOW)
+        assert (row["created_at_inferred"], row["revision_reason"], row["word_count"]) == (1, "saved", None)
+        early = conn.execute("SELECT * FROM manuscripts WHERE revision=1").fetchone()
+        assert (early["created_at_inferred"], early["revision_reason"]) == (0, "created")
+        assert conn.execute("PRAGMA foreign_key_check").fetchall() == []

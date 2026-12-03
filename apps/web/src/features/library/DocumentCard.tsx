@@ -10,12 +10,14 @@
  */
 import { BookText, FileText, FileType2, Globe, Hash, MoreHorizontal, Star } from 'lucide-react';
 import type { DragEvent } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { useUpdateShelf } from '@/api/libraryQueries';
 import type { DocumentSummary } from '@/api/types';
 import { IconButton } from '@/components/ui/Button';
 import { Badge, ProgressBar } from '@/components/ui/Feedback';
 import { Popover } from '@/components/ui/Menu';
+import { onThisComputer } from '@/features/lan/LanIndicator';
 import { cn } from '@/lib/cn';
 import {
   fileTypeLabel,
@@ -24,6 +26,7 @@ import {
   formatRelativeDate,
   pluralize,
 } from '@/lib/format';
+import { MarkdownReviewDialog } from './MarkdownReviewDialog';
 import type { OrganizeAction } from './OrganizeDialogs';
 import { DOCUMENT_DRAG_TYPE } from './views';
 import { typeLabel } from './vocabulary';
@@ -91,6 +94,9 @@ function CardMenu({
   doc,
   onAction,
 }: Readonly<{ doc: DocumentSummary; onAction: (action: OrganizeAction) => void }>) {
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const editableMarkdown = doc.fileType === 'md' && onThisComputer();
   const items: readonly { action: OrganizeAction; label: string; danger?: boolean }[] = [
     { action: 'move', label: 'Move to folder…' },
     { action: 'collect', label: 'Collections…' },
@@ -98,32 +104,51 @@ function CardMenu({
     { action: 'delete', label: 'Delete…', danger: true },
   ];
   return (
-    <Popover
-      label={`Options for ${doc.title}`}
-      side="bottom"
-      align="end"
-      trigger={
-        <IconButton
-          label={`Options for ${doc.title}`}
-          icon={<MoreHorizontal size={16} />}
-          size="sm"
-          className="relative z-10 max-sm:size-11"
-        />
-      }
-    >
-      <div className="flex min-w-44 flex-col">
-        {items.map((item) => (
-          <button
-            key={item.action}
-            type="button"
-            className={cn(menuItem, item.danger && 'text-danger')}
-            onClick={() => onAction(item.action)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-    </Popover>
+    <>
+      <Popover
+        label={`Options for ${doc.title}`}
+        side="bottom"
+        align="end"
+        open={open}
+        onOpenChange={setOpen}
+        trigger={
+          <IconButton
+            label={`Options for ${doc.title}`}
+            icon={<MoreHorizontal size={16} />}
+            size="sm"
+            className="relative z-10 max-sm:size-11"
+          />
+        }
+      >
+        <div className="flex min-w-44 flex-col">
+          {items.map((item) => (
+            <button
+              key={item.action}
+              type="button"
+              className={cn(menuItem, item.danger && 'text-danger')}
+              onClick={() => onAction(item.action)}
+            >
+              {item.label}
+            </button>
+          ))}
+          {editableMarkdown ? (
+            <button
+              type="button"
+              className={menuItem}
+              onClick={() => {
+                setOpen(false);
+                setEditing(true);
+              }}
+            >
+              Edit Markdown source…
+            </button>
+          ) : null}
+        </div>
+      </Popover>
+      {editing ? (
+        <MarkdownReviewDialog source={{ document: doc }} close={() => setEditing(false)} />
+      ) : null}
+    </>
   );
 }
 

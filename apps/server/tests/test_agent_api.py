@@ -25,6 +25,7 @@ from ltts.agent.operations import _input_schema
 from ltts.app import create_app
 from ltts.config import Settings
 from ltts.container import Services
+from ltts.discovery import search as discovery_search
 from ltts.errors import ConflictError, ForbiddenError
 from ltts.exports.models import ExportRequest
 from ltts.jobs import JobOut
@@ -286,12 +287,16 @@ def test_m4b_missing_ffmpeg_is_refused_before_synthesis(
     assert len(attempted) == 1 and attempted[0].format == "m4b"
 
 
-def test_operation_catalog_uses_existing_validation_and_requires_native_access(agent_client: TestClient) -> None:
+def test_operation_catalog_uses_existing_validation_and_requires_native_access(
+    agent_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(discovery_search, "monotonic", lambda: 0.0)
     response = agent_client.get(f"{PREFIX}/operations")
     assert response.status_code == 200
     assert response.json()["catalogVersion"] == 1
     operations = {item["name"]: item for item in response.json()["operations"]}
-    assert len(operations) == 173
+    assert len(operations) == 190
+    assert operations["manuscripts_restore"]["access"] == "confirm"
     assert operations["exports_document_history"]["access"] == "read"
     export_query = operations["documents_export_text"]["inputSchema"]["properties"]["query"]
     assert export_query["properties"]["preview"]["type"] == "boolean"
@@ -409,9 +414,11 @@ def test_named_navigation_is_restricted_to_local_app_sections(agent_client: Test
     navigation = f"{PREFIX}/actions/navigation_open"
     targets = (
         ("library", "/library"),
+        ("simple-tts", "/simple-tts"),
         ("studio", "/studio"),
         ("help", "/help"),
         ("settings-dialogue", "/settings#dialogue"),
+        ("settings-backup-recovery", "/settings#backup-recovery"),
     )
     for section, path in targets:
         result = agent_client.post(navigation, json={"section": section})

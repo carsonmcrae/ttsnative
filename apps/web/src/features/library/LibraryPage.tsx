@@ -8,7 +8,7 @@
  *   loading/empty/error states.
  * Does NOT belong: Reading view (ReaderPage) or the list's filters and actions (LibraryList).
  */
-import { BookMarked, BookOpen, Folders, PlayCircle, Sparkles } from 'lucide-react';
+import { BookMarked, BookOpen, Folders, PenLine, PlayCircle, Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -23,10 +23,12 @@ import { Dialog } from '@/components/ui/Dialog';
 import { Banner, EmptyState, ProgressBar, Skeleton, StatusRegion } from '@/components/ui/Feedback';
 import { PageHeader } from '@/components/ui/Layout';
 import { DefaultVoicesBanner } from '@/features/engines/EngineSetup';
+import { onThisComputer } from '@/features/lan/LanIndicator';
 import { DocumentCover, documentFacts } from './DocumentCard';
 import { LibraryList } from './LibraryList';
 import { LibraryRail, RailSelect } from './LibraryRail';
 import { LibraryTabs } from './LibraryTabs';
+import { MarkdownReviewDialog } from './MarkdownReviewDialog';
 import { PdfReviewDialog } from './PdfReviewDialog';
 import { SAMPLE_TEXT, SAMPLE_TITLE } from './sample';
 import {
@@ -123,10 +125,9 @@ function LibraryContent({
           title="Drop a document here to start listening"
           actions={emptyActions}
         >
-          PDF, Word (DOCX), EPUB, Kindle (MOBI), FB2, HTML, Markdown and plain text, up to 25 MB
-          each, or a web page by its address. Scanned PDFs use optional text recognition on the
-          computer running TTSNative.{' '}
-          {showBooks ? 'Or start with one of the included books.' : null}
+          PDF, Word (DOCX), EPUB, Kindle (MOBI), FB2, HTML, Markdown and plain text, or a web page
+          by its address. Scanned PDFs use optional text recognition on the computer running
+          TTSNative. {showBooks ? 'Or start with one of the included books.' : null}
         </EmptyState>
       </div>
     );
@@ -228,13 +229,20 @@ export default function LibraryPage() {
         title="Library"
         description="Documents stay on your computer."
         actions={
-          <UploadButtons
-            onFiles={intake.submit}
-            onPaste={() => setPasteOpen(true)}
-            onWebPage={() => setWebOpen(true)}
-            onReviewPdf={() => setReviewOpen(true)}
-            busy={uploading}
-          />
+          <>
+            {onThisComputer() ? (
+              <Link to="/write" className={buttonClasses('ghost')}>
+                <PenLine size={16} aria-hidden="true" /> Writing desk
+              </Link>
+            ) : null}
+            <UploadButtons
+              onFiles={intake.submit}
+              onPaste={() => setPasteOpen(true)}
+              onWebPage={() => setWebOpen(true)}
+              onReviewPdf={() => setReviewOpen(true)}
+              busy={uploading}
+            />
+          </>
         }
       />
       <LibraryTabs current="library" />
@@ -289,6 +297,9 @@ export default function LibraryPage() {
             if (entry === 'pdf') clearEntry();
           }}
         />
+      ) : null}
+      {intake.markdownFile ? (
+        <MarkdownReviewDialog source={{ file: intake.markdownFile }} close={intake.closeMarkdown} />
       ) : null}
     </DropTarget>
   );

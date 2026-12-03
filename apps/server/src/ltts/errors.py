@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import logging
 import traceback
+from collections.abc import Mapping
 from typing import Any
+from uuid import uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -103,6 +105,12 @@ def _body(code: str, message: str, details: dict[str, Any] | None = None) -> dic
     return {"error": {"code": code, "message": message, "details": details or {}}}
 
 
+def _failure_headers(code: str, status: int, headers: Mapping[str, str] | None = None) -> dict[str, str]:
+    reference = f"TTS-{uuid4().hex[:16]}"
+    log.warning("request failed id=%s code=%s status=%s", reference, code, status)
+    return {**(headers or {}), "X-Error-ID": reference}
+
+
 def _cut_off(request: Request) -> int:
     """How many bytes the security middleware allowed before it stopped reading this body, or 0."""
     return int(request.scope.get("state", {}).get(BODY_TOO_LARGE) or 0)
@@ -114,6 +122,7 @@ def _too_large(cut_at: int) -> JSONResponse:
     return JSONResponse(
         _body("payload_too_large", f"The request is larger than the {limit} MB limit.", {"limitBytes": cut_at}),
         status_code=413,
+        headers=_failure_headers("payload_too_large", 413),
     )
 
 
@@ -122,7 +131,11 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(AppError)
     async def _app_error(_: Request, exc: AppError) -> JSONResponse:
-        return JSONResponse(_body(exc.code, exc.message, exc.details), status_code=exc.status_code, headers=exc.headers)
+        return JSONResponse(
+            _body(exc.code, exc.message, exc.details),
+            status_code=exc.status_code,
+            headers=_failure_headers(exc.code, exc.status_code, exc.headers),
+        )
 
     @app.exception_handler(RequestValidationError)
     async def _validation(_: Request, exc: RequestValidationError) -> JSONResponse:
@@ -130,6 +143,7 @@ def install_error_handlers(app: FastAPI) -> None:
         return JSONResponse(
             _body("invalid_request", "Some request fields were missing or invalid.", {"fields": fields}),
             status_code=422,
+            headers=_failure_headers("invalid_request", 422),
         )
 
     @app.exception_handler(StarletteHTTPException)
@@ -137,19 +151,26 @@ def install_error_handlers(app: FastAPI) -> None:
         if cut_at := _cut_off(request):  # FastAPI reports a body it couldn't read as a plain 400
             return _too_large(cut_at)
         message = exc.detail if isinstance(exc.detail, str) else "Request failed."
-        return JSONResponse(_body("http_error", message), status_code=exc.status_code)
+        return JSONResponse(
+            _body("http_error", message),
+            status_code=exc.status_code,
+            headers=_failure_headers("http_error", exc.status_code, exc.headers),
+        )
 
     @app.exception_handler(Exception)
     async def _unexpected(request: Request, exc: Exception) -> JSONResponse:
+        reference = f"TTS-{uuid4().hex[:16]}"
         # Where it failed, without the exception's message, which can quote document text.
         where = "".join(traceback.format_tb(exc.__traceback__)).rstrip()
         log.error(
-            "unhandled error %s\n%s",
+            "unhandled error %s id=%s\n%s",
             type(exc).__name__,
+            reference,
             where,
             extra={"path": request.url.path, "error_type": type(exc).__name__},
         )
         return JSONResponse(
             _body("internal_error", "Something went wrong on the local server. Check the terminal log."),
             status_code=500,
+            headers={"X-Error-ID": reference},
         )

@@ -1,20 +1,25 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 //! Purpose: One-shot delivery of a document selected with Windows Open with.
-//! Scope: Validate a native path argument and return only that file's name and bounded bytes.
-//! Does NOT belong: Browser-supplied paths, importing a document, or choosing the reader route.
+//! Scope: Validate a native path argument and stream that file to the bundled loopback importer.
+//! Does NOT belong: Browser-supplied paths, validating document contents, or choosing the reader route.
 
 use std::ffi::OsStr;
 use std::fs::{self, File};
-use std::io::Read;
 use std::path::{Component, Path, PathBuf, Prefix};
 use std::sync::Mutex;
-use tauri::ipc::Response;
+use std::time::Duration;
+
+use reqwest::{header::CONTENT_LENGTH, redirect::Policy, Body, Client, Url};
+use serde::{Deserialize, Serialize};
 use tauri::State;
 
-const MAX_BYTES: u64 = 25 * 1024 * 1024;
+use crate::AppState;
+
 const FORMATS: &[&str] = &["pdf", "docx", "epub", "txt", "md", "mobi", "fb2"];
 const UNREADABLE: &str = "The selected document is no longer readable.";
+const NO_FILE: &str = "No document was selected.";
+const CONNECTION_LOST: &str = "The selected file could not be sent to TTSNative. Make sure the app is running and the file is still available, then try again.";
 
 #[derive(Default)]
 pub struct PendingDocument(Mutex<Option<PathBuf>>);
@@ -43,7 +48,28 @@ pub fn argument(args: impl Iterator<Item = impl AsRef<OsStr>>) -> Option<PathBuf
     })
 }
 
-fn read_document(path: &Path) -> Result<Vec<u8>, String> {
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SelectionInfo {
+    size_bytes: u64,
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct ImportedDocument {
+    id: String,
+}
+
+#[derive(Deserialize)]
+struct ImportRejection {
+    error: ImportProblem,
+}
+
+#[derive(Deserialize)]
+struct ImportProblem {
+    message: String,
+}
+
+fn open_selected(path: &Path) -> Result<(&str, File, u64), String> {
     let name = path.file_name().and_then(OsStr::to_str).ok_or(UNREADABLE)?;
     let file_type = fs::symlink_metadata(path).map_err(|_| UNREADABLE)?.file_type();
     if !file_type.is_file() {
@@ -51,31 +77,61 @@ fn read_document(path: &Path) -> Result<Vec<u8>, String> {
     }
 
     let file = File::open(path).map_err(|_| UNREADABLE)?;
-    let mut bytes = name.as_bytes().to_vec();
-    bytes.push(0);
-    let header = bytes.len();
-    file.take(MAX_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|_| UNREADABLE)?;
-    if bytes.len() - header > MAX_BYTES as usize {
-        return Err("The selected document is larger than 25 MB.".into());
+    let metadata = file.metadata().map_err(|_| UNREADABLE)?;
+    if !metadata.is_file() {
+        return Err(UNREADABLE.into());
     }
-    Ok(bytes)
+    Ok((name, file, metadata.len()))
 }
 
-/// No path argument is accepted from the webview. Names and bytes never go in a URL.
-#[tauri::command]
-pub async fn take_open_document(pending: State<'_, PendingDocument>) -> Result<Response, String> {
-    let path = pending
-        .0
-        .lock()
-        .map_err(|_| UNREADABLE)?
-        .take()
-        .ok_or("No document was selected.")?;
-    let bytes = tauri::async_runtime::spawn_blocking(move || read_document(&path))
+async fn upload_document(path: &Path, origin: &str) -> Result<ImportedDocument, String> {
+    let (name, file, len) = open_selected(path)?;
+    let mut url = Url::parse(&format!("{origin}/api/documents/upload")).map_err(|_| CONNECTION_LOST)?;
+    url.query_pairs_mut().append_pair("filename", name);
+    let client = Client::builder()
+        .no_proxy()
+        .redirect(Policy::none())
+        .connect_timeout(Duration::from_secs(5))
+        .build()
+        .map_err(|_| CONNECTION_LOST)?;
+    let response = client
+        .post(url)
+        .header("X-LTTS-Client", "web")
+        .header("Origin", origin)
+        .header("Content-Type", "application/octet-stream")
+        .header(CONTENT_LENGTH, len.to_string())
+        .body(Body::from(tokio::fs::File::from_std(file)))
+        .send()
         .await
-        .map_err(|_| UNREADABLE)??;
-    Ok(Response::new(bytes))
+        .map_err(|_| CONNECTION_LOST)?;
+    let imported = response.status().is_success();
+    let result = response.bytes().await.map_err(|_| CONNECTION_LOST)?;
+    if imported {
+        return serde_json::from_slice(&result).map_err(|_| "TTSNative could not read the import result.".into());
+    }
+    Err(serde_json::from_slice::<ImportRejection>(&result).map_or_else(
+        |_| "TTSNative could not import the selected file.".into(),
+        |rejection| rejection.error.message,
+    ))
+}
+
+/// Only file size goes to the webview to show a warning while the native import runs.
+#[tauri::command]
+pub fn open_document_info(pending: State<'_, PendingDocument>) -> Result<SelectionInfo, String> {
+    let pending = pending.0.lock().map_err(|_| UNREADABLE)?;
+    let (_, _, size_bytes) = open_selected(pending.as_deref().ok_or(NO_FILE)?)?;
+    Ok(SelectionInfo { size_bytes })
+}
+
+/// No path or destination argument is accepted from the webview.
+#[tauri::command]
+pub async fn take_open_document(
+    pending: State<'_, PendingDocument>,
+    state: State<'_, AppState>,
+) -> Result<ImportedDocument, String> {
+    let origin = state.backend.origin().ok_or(CONNECTION_LOST)?;
+    let path = pending.0.lock().map_err(|_| UNREADABLE)?.take().ok_or(NO_FILE)?;
+    upload_document(&path, &origin).await
 }
 
 #[cfg(test)]
@@ -102,15 +158,15 @@ mod tests {
     }
 
     #[test]
-    fn reader_prefixes_only_the_basename() {
-        let path = std::env::temp_dir().join(format!("ttsnative-open-document-{}.txt", std::process::id()));
-        fs::write(&path, "Selected content.").unwrap();
-        let bytes = read_document(&path).unwrap();
-        let name = path.file_name().unwrap().to_str().unwrap().as_bytes();
-        assert_eq!(bytes.get(..name.len()), Some(name));
-        assert_eq!(bytes[name.len()], 0);
-        assert_eq!(&bytes[name.len() + 1..], b"Selected content.");
+    fn reader_opens_a_large_file_and_reports_only_its_basename() {
+        let path = std::env::temp_dir().join(format!("ttsnative-open-document-{}.pdf", std::process::id()));
+        let length = 120 * 1024 * 1024;
+        File::create(&path).unwrap().set_len(length).unwrap();
+        let (name, file, size) = open_selected(&path).unwrap();
+        assert_eq!(name, path.file_name().unwrap().to_str().unwrap());
+        assert_eq!(size, length);
+        assert!(Body::from(tokio::fs::File::from_std(file)).as_bytes().is_none());
         fs::remove_file(&path).unwrap();
-        assert!(!read_document(path.parent().unwrap()).unwrap_err().is_empty());
+        assert!(open_selected(path.parent().unwrap()).is_err());
     }
 }

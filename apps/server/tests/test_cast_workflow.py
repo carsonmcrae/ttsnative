@@ -115,6 +115,32 @@ def test_shared_voice_does_not_merge_speakers_and_explicit_aliases_ground_an_exc
     assert (after[2]["index"], after[2]["text"]) == (before[2]["index"], before[2]["text"])
 
 
+def test_review_at_sentence_index_corrects_only_that_occurrence(client: TestClient) -> None:
+    line = "Mira says, “Meet me at the dock.”"
+    text = f"{line}\n\nRain taps the tin roof.\n\n{line}"
+    route = f"/api/documents/{manuscript(client, text)}/cast/review"
+    first, second = client.get(route).json()["lines"]
+    assert first["text"] == second["text"]
+    assert (first["index"], second["index"]) == (0, 2)
+    scoped = client.get(route, params={"index": second["index"]}).json()
+    assert (scoped["lines"], scoped["total"]) == ([second], 1)
+    assert client.get(route, params={"index": 0}).json()["lines"] == [first]
+    for index in (1, 99):
+        result = client.get(route, params={"index": index}).json()
+        assert (result["lines"], result["total"]) == ([], 0)
+    assert client.get(route, params={"index": -1}).status_code == 422
+
+    target = {key: second["quotes"][0][key] for key in ("start", "end", "text")}
+    correction = f"{route}/{second['index']}"
+    change = {"quote": target, "speaker": "Niko", "expectedSpeaker": None}
+    assert client.put(correction, json=change).status_code == 204
+    assert client.get(route, params={"index": 0}).json()["lines"] == [first]
+    updated = client.get(route, params={"index": 2}).json()["lines"][0]
+    assert updated["quotes"][0]["manualSpeaker"] == "Niko"
+    assert client.put(correction, json={**change, "speaker": None, "expectedSpeaker": "Niko"}).status_code == 204
+    assert client.get(route, params={"index": 2}).json()["lines"] == [second]
+
+
 def test_conflicting_aliases_are_rejected_and_presets_preserve_existing_ones(
     client: TestClient, services: Services
 ) -> None:

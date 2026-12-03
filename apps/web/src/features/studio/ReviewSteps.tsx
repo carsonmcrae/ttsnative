@@ -8,9 +8,10 @@
  * Does NOT belong: Capture (CaptureStep) or creation/testing (CreateVoiceWizard).
  */
 import { CheckCircle2, CircleAlert, RotateCcw, XCircle } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
-import { api, describeError } from '@/api/client';
+import { api } from '@/api/client';
 import { analyzeRecording } from '@/api/queries';
 import type { Cleanup } from '@/api/types';
 import { Button } from '@/components/ui/Button';
@@ -100,7 +101,7 @@ export function ReviewStep({
           )}
         </ul>
       </div>
-      {server.error ? <Banner tone="error">{describeError(server.error)}</Banner> : null}
+      {server.error ? <FailureBanner error={server.error} /> : null}
       {server.data ? (
         <CleanupPanel
           recording={wav}

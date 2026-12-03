@@ -33,8 +33,11 @@ export async function automation(args, hooks) {
         return value === undefined ? [] : ['--' + name, value];
       },
     );
-    const { descriptor } = await connect(argumentsFor(selection));
-    return await cliOperations(descriptor, parsed, hooks?.launch);
+    const { descriptor, status } = await connect(argumentsFor(selection));
+    return await cliOperations(descriptor, parsed, hooks?.launch, {
+      bytes: status.maxUploadBytes,
+      progress: hooks?.progress ?? ((event) => process.stderr.write(JSON.stringify(event) + '\n')),
+    });
   } catch (failure) {
     if (failure instanceof ClientError) return { status: failure.status, code: failure.code };
     return { status: 'error', code: 'operation_failed' };

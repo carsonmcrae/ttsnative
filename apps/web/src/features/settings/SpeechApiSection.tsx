@@ -9,9 +9,10 @@
  * Does NOT belong: The pieces themselves (SpeechApiParts.tsx) or the server's checks.
  */
 import { describeError } from '@/api/client';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useSaveSpeechApi, useSpeechApi } from '@/api/speechApiQueries';
 import type { SpeechApiSettingsInput, SpeechApiStatus } from '@/api/types';
-import { Badge, Banner, Skeleton } from '@/components/ui/Feedback';
+import { Badge, Skeleton } from '@/components/ui/Feedback';
 import { Switch } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import { HOMEPAGE } from '@/lib/provenance';
@@ -100,7 +101,7 @@ export function SpeechApiSection() {
       onOpenChange={setOpen}
     >
       {status.isPending ? <Skeleton className="h-40" /> : null}
-      {status.isError ? <Banner tone="error">{describeError(status.error)}</Banner> : null}
+      {status.isError ? <FailureBanner error={status.error} /> : null}
       {status.data ? <SpeechApiPanel status={status.data} now={status.dataUpdatedAt} /> : null}
     </CollapsibleSection>
   );

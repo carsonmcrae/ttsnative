@@ -83,6 +83,23 @@
   margin-block-start: 2rem;
 }
 
+.post-screenshot {
+  margin-block: 1.75rem;
+}
+
+.post-screenshot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+.post-screenshot figcaption {
+  margin-block-start: 0.5rem;
+  font-size: 0.9rem;
+}
+
 .post-use-cases li + li {
   margin-block-start: 0.8rem;
 }

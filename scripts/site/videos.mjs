@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Make the homepage’s published videos and captions discoverable in static HTML.
+ * Purpose: Make the Features page’s published videos and captions discoverable in static HTML.
  * Scope: Build VideoObject metadata from the shipped media and render its WebVTT text once.
  * Does NOT belong: Recording, playback, hosting, or publishing media.
  */
@@ -75,7 +75,7 @@ export function fillPublicVideos(html, out, base) {
       name: video.name,
       description: video.description,
       duration: video.duration,
-      uploadDate: '2026-10-20', // Date the two media files first appeared in the public repository.
+      uploadDate: '2026-10-20T09:30:10-05:00', // Commit that first published both videos (6c812a4).
       thumbnailUrl: base + '/' + thumbnail,
       contentUrl: base + '/' + media,
     });

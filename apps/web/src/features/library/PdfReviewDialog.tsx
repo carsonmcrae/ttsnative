@@ -16,6 +16,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Input, Select, Textarea } from '@/components/ui/Field';
 import { FilePicker } from '@/components/ui/FilePicker';
+import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { pluralize } from '@/lib/format';
 import { precheck } from './UploadArea';
@@ -440,6 +441,7 @@ export function PdfReviewDialog({ close }: Readonly<{ close: () => void }>) {
             setFirst={setFirst}
             setLast={setLast}
           />
+          {selecting ? <LargeFileWarning bytes={file?.size} /> : null}
           {problem ? <Banner tone="error">{problem}</Banner> : null}
           {preview.isError || commit.isError ? (
             <Banner tone="error">{describeError(preview.error ?? commit.error)}</Banner>

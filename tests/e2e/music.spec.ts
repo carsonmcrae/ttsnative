@@ -87,7 +87,12 @@ test.describe('background music', () => {
     page,
     browserName,
   }) => {
-    test.skip(browserName === 'webkit', "Playwright's WebKit on Windows has no Web Audio");
+    const hasWebAudio = await page.evaluate(() => typeof globalThis.AudioContext === 'function');
+    test.skip(
+      browserName === 'webkit' && !hasWebAudio,
+      `Playwright WebKit on ${process.platform} does not expose AudioContext`,
+    );
+    expect(hasWebAudio).toBe(true);
     test.setTimeout(5 * 60_000);
     const music = await watchMusic(page);
     await pasteText(page, 'A short page to open the player.', 'Music joins');
@@ -119,6 +124,7 @@ test.describe('background music', () => {
             .toBeGreaterThanOrEqual(required);
         }
       }
+      await library.getByRole('button', { name: `Stop the preview of ${track.title}` }).click();
     }
     expect(joins).toHaveLength(LIBRARY.tracks.reduce((sum, track) => sum + track.chunks.length, 0));
     for (const track of LIBRARY.tracks) {

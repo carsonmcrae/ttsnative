@@ -14,25 +14,30 @@
 A file's contents must match its extension: a text file renamed to `.pdf`, for example, is refused.
 Password-protected PDFs are refused too; remove the password and upload the file again.
 
-TTSNative doesn't keep the uploaded file. It extracts the text on your computer, stores that in its
-library, and deletes the upload.
+TTSNative processes files on your computer and keeps the imported source with the library document so you can download it later.
+
+Markdown line breaks stay inside a paragraph. Blank lines start another paragraph. See [Writing desk and Markdown review](../guides/writing-desk.md) to create a new manuscript or review a file before adding it.
 
 ## Limits
 
+When you choose a file larger than 25 MB in the app, TTSNative warns that it may take longer to
+process and need more disk space or memory. The upload can continue. If the disk is low on space, free
+up space and try again. TTSNative extracts a PDF page by page and imports it as one Library item.
+Plain text is read line by line. For scanned PDFs, review small ranges through **More import options
+→ Review a scanned PDF**, then add the reviewed ranges as one item.
+
 | Limit                    | Default                                    | Environment variable        |
 | ------------------------ | ------------------------------------------ | --------------------------- |
-| File size                | 25 MB                                      | `LTTS_MAX_UPLOAD_MB`        |
 | Extracted text           | 2,000,000 characters (about 330,000 words) | `LTTS_MAX_TEXT_CHARS`       |
 | PDF pages                | 2,000                                      | `LTTS_MAX_PDF_PAGES`        |
 | Documents in the library | 500                                        | `LTTS_MAX_DOCUMENTS`        |
 | Time to process a file   | 90 seconds                                 | `LTTS_EXTRACTION_TIMEOUT_S` |
 
-The server enforces these limits; see [Settings and Models](Settings-and-Models#configuration) for how
-to change them. The web app also checks for 25 MB itself before uploading, so a higher
-`LTTS_MAX_UPLOAD_MB` doesn't currently let larger files through the upload button.
-
-Text-based books are small: a 400-page novel PDF is typically 1–5 MB. Files over 25 MB are almost
-always scanned images or image-heavy layouts.
+These limits apply during processing. Markdown, HTML and FB2 need a source size the parser can
+handle in one pass, and archives are checked as they expand. Extremely large originals can also exceed
+the library database's capacity for one file. See [Settings and
+Models](Settings-and-Models#configuration) for how to change the processing settings. Web page imports
+also have a separate download limit.
 
 ## Chapters, sections and pages
 
@@ -189,13 +194,17 @@ Give characters their own voices, and announcements, calls or broadcasts the sou
   **Large hall**, **Far away** or **Robot**) and, for custom voices, a **Sound before it** (a laugh,
   a sigh, a gasp…; experimental). When the sentences differ, **Keep as they are** leaves that choice
   alone. **Clear styling** returns them to the reading voice.
-- **Voices & effects** (above the text) chooses a **Dialogue voice** for quoted speech, styles the
-  sentence being read (handy on a phone or with the keyboard), and clears all styling.
+- **Pause after it** changes the gap after each selected sentence, including **No added pause**.
+  Choose **The usual pause** to restore the default for those sentences.
+- **Voices & effects** (above the text) chooses a **Dialogue voice** for quoted speech, styles or
+  corrects the speaker for the sentence being read, and clears all styling.
 - **Characters** in that same dialog lists speakers identified around English quoted
   speech. Tags can come before the quote, as in `Nicole asks, “Ready?”`, or after it, as in
   `“Ready?” asked Nicole.` Choose a voice for each character you want to cast. **Narrator reads
   the narration** keeps the surrounding text in your reading voice.
-- **Review dialogue** shows who the app detected and nearby clues for uncertain quotes. Choose a
+- Select text in one sentence and choose **Correct speaker** to open its quotes directly. Use
+  **Review dialogue** in **Voices & effects** to review a chapter or the whole document. Both show
+  who the app detected and nearby clues for uncertain quotes. Choose a
   character for the quote you want to correct, use the fallback **Dialogue voice**, or clear your
   override to use attribution again. Other quotes in the same sentence keep their speakers. The
   surrounding prose keeps the narrator when split dialogue is enabled or a quote is corrected

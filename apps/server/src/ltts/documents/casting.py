@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections import Counter
+from collections.abc import Iterator
 from typing import Literal
 
 from pydantic import Field
@@ -150,34 +151,36 @@ class CastingStore:
         ]
 
     def review(
-        self, document_id: str, offset: int, unassigned: bool, *, query: str = "", section: int | None = None
+        self,
+        document_id: str,
+        offset: int,
+        unassigned: bool,
+        *,
+        query: str = "",
+        section: int | None = None,
+        target_index: int | None = None,
     ) -> CastReviewPage:
-        document = self._documents.get(document_id)
+        document = self._documents.get(document_id, opened=False)
         chapters = {chapter.index: chapter.title for chapter in document.sections}
         segments = {segment.index: segment for segment in self._documents.segments_detail(document_id)}
         choices = self._styling.speaker_choices(document_id)
         needle = " ".join(query.split()).casefold()
         page = []
         total = 0
-        for index, line in self._styling.lines(document_id).items():
-            kinds = choices.get(index, {})
-            segment = segments[index]
-            if not _reviewable(line, kinds, segment, section):
-                continue
+        for segment, line, kinds in self._review_candidates(document_id, segments, choices, section, target_index):
             speaker = self._styling.speaker_for(kinds, line.speaker)
             source = _source(kinds, line)
             suggestion = line.suggestion if source == "unassigned" else None
             quotes = _review_quotes(kinds, line) if QUOTE_SPEAKERS in kinds else None
-            missing = any(quote.source == "unassigned" for quote in quotes) if quotes else source == "unassigned"
-            if unassigned and not missing:
+            if unassigned and not _has_unassigned(source, quotes):
                 continue
             names = sorted(_speakers(kinds, line, quotes=quotes))
-            if needle and not any(needle in value.casefold() for value in (segment.text, *names, suggestion or "")):
+            if not _matches_review_query(needle, segment.text, names, suggestion):
                 continue
             if offset <= total < offset + REVIEW_PAGE_SIZE:
                 page.append(
                     CastReviewLine(
-                        index=index,
+                        index=segment.index,
                         text=segment.text,
                         speaker=speaker,
                         suggested_speaker=suggestion,
@@ -193,6 +196,22 @@ class CastingStore:
                 )
             total += 1
         return CastReviewPage(lines=page, total=total, page_size=REVIEW_PAGE_SIZE)
+
+    def _review_candidates(
+        self,
+        document_id: str,
+        segments: dict[int, SegmentOut],
+        choices: dict[int, dict[str, str]],
+        section: int | None,
+        target_index: int | None,
+    ) -> Iterator[tuple[SegmentOut, Line, dict[str, str]]]:
+        for index, line in self._styling.lines(document_id).items():
+            if target_index is not None and index != target_index:
+                continue
+            segment = segments[index]
+            kinds = choices.get(index, {})
+            if _reviewable(line, kinds, segment, section):
+                yield segment, line, kinds
 
     def correct_speaker(self, document_id: str, index: int, body: CastLineUpdate) -> None:
         line = self._styling.lines(document_id)[index]
@@ -325,6 +344,14 @@ def _selection_source(kinds: dict[str, str], detected: bool) -> CastSource:
 def _source(kinds: dict[str, str], line: Line) -> CastSource:
     named_parts = bool(line.parts) and line.dialogue and all(part.speaker for part in line.parts if part.quoted)
     return _selection_source(kinds, bool(line.speaker) or named_parts)
+
+
+def _has_unassigned(source: CastSource, quotes: list[CastReviewQuote] | None) -> bool:
+    return any(quote.source == "unassigned" for quote in quotes) if quotes else source == "unassigned"
+
+
+def _matches_review_query(needle: str, text: str, names: list[str], suggestion: str | None) -> bool:
+    return not needle or any(needle in value.casefold() for value in (text, *names, suggestion or ""))
 
 
 def _review_quotes(kinds: dict[str, str], line: Line) -> list[CastReviewQuote]:

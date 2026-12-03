@@ -6,6 +6,7 @@
  * Does NOT belong: Narration, document formatting or durable comment anchoring.
  */
 import { useEffect, useRef, useState } from 'react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { describeError } from '@/api/client';
 import { useDocumentCommentChange } from '@/api/documentEditorQueries';
 import type { CommentOut, SectionOut } from '@/api/types';
@@ -390,7 +391,7 @@ export function DocumentCommentsDialog({
             setSearchable={setSearchable}
           />
         )}
-        {change.isError ? <Banner tone="error">{describeError(change.error)}</Banner> : null}
+        {change.isError ? <FailureBanner error={change.error} /> : null}
         {quoteTooLong ? (
           <Banner tone="warning">
             Select a shorter passage or comment on the whole paragraph.

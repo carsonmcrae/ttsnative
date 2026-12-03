@@ -6,13 +6,13 @@
  * Does NOT belong: Starting an export or changing a job's state (the dialog and ExportStatus).
  */
 import { BookHeadphones, CircleHelp, Search } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { Link, useSearchParams } from 'react-router';
-import { describeError } from '@/api/client';
 import { useExportQueue, useExports } from '@/api/exportQueries';
 import { isJobActive } from '@/api/queries';
 import type { ExportOut } from '@/api/types';
 import { buttonClasses } from '@/components/ui/Button';
-import { Badge, Banner, EmptyState, Skeleton } from '@/components/ui/Feedback';
+import { Badge, EmptyState, Skeleton } from '@/components/ui/Feedback';
 import { Field, Input } from '@/components/ui/Field';
 import { PageHeader } from '@/components/ui/Layout';
 import { onThisComputer } from '@/features/lan/LanIndicator';
@@ -179,7 +179,7 @@ function AudioExports() {
   const slower = running.length > 0 && queue.data?.voiceJobRunning;
   return (
     <>
-      {problem ? <Banner tone="error">{describeError(problem)}</Banner> : null}
+      {problem ? <FailureBanner error={problem} /> : null}
       <QueueNotice queue={queue.data} />
       {showSearch ? (
         <Field className="mb-6 max-w-md" label="Search exports">

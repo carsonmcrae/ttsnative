@@ -6,8 +6,8 @@
  * Does NOT belong: Configuring the OS or installing a GPU driver.
  */
 import { useQueryClient } from '@tanstack/react-query';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useEffect, useState } from 'react';
-import { describeError } from '@/api/client';
 import {
   isJobActive,
   keys,
@@ -66,7 +66,7 @@ function RuntimeActivity({ job, error }: Readonly<{ job: JobOut | undefined; err
         <JobProgress job={job} label="Installing the optional NVIDIA runtime" />
       ) : null}
       {job?.status === 'failed' ? <Banner tone="error">{job.message}</Banner> : null}
-      {error ? <Banner tone="error">{describeError(error)}</Banner> : null}
+      {error ? <FailureBanner error={error} /> : null}
     </>
   );
 }

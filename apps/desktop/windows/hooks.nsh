@@ -7,7 +7,8 @@
 ;   replace the bundled runtime as a whole (files a newer version no longer ships don't linger); and
 ;   removing personal data at uninstall needs a second, explicit confirmation that names everything that
 ;   will be deleted. Data is kept by default and is never touched during updates. Register the
-;   current user's Open with handler for common supported document formats.
+;   current user's Open with handler for common supported document formats and remember optional
+;   engine choices made in direct interactive setup.
 ; Does NOT belong: The installer itself (Tauri's template, configured in src-tauri/tauri.conf.json) or
 ;   anything about the user's files beyond this confirmation.
 
@@ -17,6 +18,7 @@
 ; difference.
 !define TTSNATIVE_SPACE_MARGIN_MB 200
 !define TTSNATIVE_PROGID "TTSNative.Document"
+!include "${__FILEDIR__}\setup-components.nsh"
 
 !macro TTSNATIVE_OPEN_WITH EXT
   WriteRegStr HKCU "Software\Classes\.${EXT}\OpenWithProgids" "${TTSNATIVE_PROGID}" ""
@@ -66,6 +68,7 @@
   !insertmacro TTSNATIVE_OPEN_WITH "mobi"
   !insertmacro TTSNATIVE_OPEN_WITH "fb2"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+  !insertmacro TTSNATIVE_RECORD_SETUP_COMPONENTS
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL

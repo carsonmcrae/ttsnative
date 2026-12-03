@@ -6,13 +6,13 @@
  * Does NOT belong: Parsing dialogue or assigning a character to a sentence.
  */
 import { Pencil, Trash2 } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { describeError } from '@/api/client';
 import { type DialogueTagChange, useDialogueTags, useSaveDialogueTags } from '@/api/stylingQueries';
 import { Button, IconButton } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Dialog';
-import { Banner, StatusRegion } from '@/components/ui/Feedback';
+import { StatusRegion } from '@/components/ui/Feedback';
 import { Field, Textarea } from '@/components/ui/Field';
 import { Section } from '@/components/ui/Layout';
 import { SearchableRuleList } from '@/components/ui/SearchableRuleList';
@@ -132,7 +132,7 @@ function TagEditor({ tags, selectedTag }: Readonly<{ tags: string[]; selectedTag
           ) : null}
         </div>
         {save.isSuccess ? <StatusRegion>Dialogue tags saved.</StatusRegion> : null}
-        {save.isError ? <Banner tone="error">{describeError(save.error)}</Banner> : null}
+        {save.isError ? <FailureBanner error={save.error} /> : null}
       </form>
       <SearchableRuleList
         title="Saved dialogue tags"
@@ -196,7 +196,7 @@ export function DialogueSection() {
       }
     >
       {query.isPending ? <StatusRegion>Loading dialogue tags…</StatusRegion> : null}
-      {query.isError ? <Banner tone="error">{describeError(query.error)}</Banner> : null}
+      {query.isError ? <FailureBanner error={query.error} /> : null}
       {query.isSuccess ? (
         <TagEditor key={selectedTag} tags={query.data.tags ?? []} selectedTag={selectedTag} />
       ) : null}

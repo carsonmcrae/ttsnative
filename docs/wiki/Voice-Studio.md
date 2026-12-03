@@ -11,7 +11,9 @@ a longer guided session. The reader and default voices are available without Voi
    NVIDIA driver at version 560 or newer, and at least 5 GB of video memory. The app displays the
    download size and disk space needed before installation.
 2. Describe the voice and how it should speak. For example, ask for a mature, warm, low narrator
-   with a measured cadence. Enter a short passage that sounds like what you want the voice to read.
+   with a measured cadence. **Fill Russian-accented English prompt** gives you an editable starting
+   description for English narration. Enter a short passage that sounds like what you want the
+   voice to read.
 3. Generate candidates and listen to each using the same passage. Give the one you want to keep a
    name and save it.
 4. Use the saved voice in **Voices**, select it in the reader or **Simple TTS**, or assign it to a
@@ -122,8 +124,8 @@ About two minutes. A wizard guides you through five steps.
 2. **Record.** Read the passage on screen aloud (about 20 seconds); **Different passage** offers
    another. **Start recording** shows a level meter and a timer; aim for about 20 seconds, then press
    **Stop recording**. Recording stops by itself at 45 seconds. Alternatively, **Import a recording**:
-   an audio file of up to 20 MB that your browser can decode, such as WAV, MP3, M4A or FLAC. Only
-   the first 45 seconds are kept.
+   an audio file that your browser can decode, such as WAV, MP3, M4A or FLAC. Large files display a
+   processing warning. Only the first 45 seconds are kept.
 3. **Check.** Listen back and read the quality checks. Errors must be fixed with **Record again**;
    warnings don't stop you. **Clean up the recording** lets you reduce background noise, filter out
    low rumble and adjust the tone by ear (see [Cleaning up a recording](#cleaning-up-a-recording));

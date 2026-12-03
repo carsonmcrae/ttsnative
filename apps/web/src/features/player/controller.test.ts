@@ -23,6 +23,10 @@ class FakeMedia implements MediaLike {
     if (this.playError) throw this.playError;
   });
   pause = vi.fn();
+  removeAttribute = vi.fn(() => {
+    this.src = '';
+  });
+  load = vi.fn();
   addEventListener(type: string, listener: () => void) {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
   }
@@ -216,10 +220,15 @@ describe('PlaybackController', () => {
     await controller.toggle();
     expect(controller.getState().status).toBe('paused');
     expect(media.pause).toHaveBeenCalled();
+    expect(media.src).not.toBe('');
+    expect(media.load).not.toHaveBeenCalled();
     await controller.toggle();
     expect(controller.getState().status).toBe('playing');
     controller.unload();
     expect(controller.getState()).toMatchObject({ document: null, status: 'idle' });
+    expect(media.removeAttribute).toHaveBeenCalledWith('src');
+    expect(media.src).toBe('');
+    expect(media.load).toHaveBeenCalledOnce();
     expect(deps.saveProgress).toHaveBeenCalled();
   });
 

@@ -8,8 +8,8 @@ from a loopback address under a loopback name (and with a loopback ``Origin`` fo
 cross-site requests and changes without the app's header (CSRF; no CORS ever); requires the access
 token from other addresses in network mode (``/v1`` checks its own token and network permission);
 in LAN mode, applies the LAN listener's Host, Origin and pairing rules, ``lan/policy.py`` and the
-per-device limits; caps request bodies (a few kilobytes before pairing; a route's own larger cap only
-where it takes recordings, voice files, WAV audio or portable backups); and adds security headers
+per-device limits; caps non-file request bodies (a few kilobytes before pairing) and lets explicit
+file routes stream to disk under their own resource protections; and adds security headers
 with a strict Content-Security-Policy. Proxies are unsupported (docs/guides/lan-access.md).
 Does NOT belong: Upload content validation (documents/voices) or authentication of local users —
 on loopback the machine's user is trusted.
@@ -27,12 +27,6 @@ from urllib.parse import parse_qs
 from starlette.responses import RedirectResponse
 
 from ltts.agent.operation_map import UPLOAD_SOURCES
-from ltts.common import (
-    MAX_PORTABLE_ARCHIVE_BYTES,
-    MAX_RECORDING_IMPORT_BYTES,
-    MAX_RIFF_WAVE_BYTES,
-    MAX_VOICE_PACKAGE_BYTES,
-)
 from ltts.config import LOOPBACK_HOSTS, Settings
 from ltts.errors import BODY_TOO_LARGE
 from ltts.lan.devices import Recognised
@@ -62,12 +56,31 @@ DICTIONARY_PATH = "/api/pronunciation-dictionary"
 SPEECH_API_PREFIX = "/v1/"  # speech_api/router.py: its own bearer token and network permission
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 UNPAIRED_MAX_BODY = 4096  # a pairing request is a few dozen bytes
-# Routes that take bigger bodies than the general upload limit (each also enforces its own cap).
-ROUTE_BODY_CAPS: tuple[tuple[str, int], ...] = (
-    ("/api/voice-sessions/", MAX_RECORDING_IMPORT_BYTES),
-    ("/api/voice-profiles/", MAX_VOICE_PACKAGE_BYTES),
-    ("/api/recovery/archives/restore-upload", MAX_PORTABLE_ARCHIVE_BYTES),
+# Only exact operations that consume a file stream opt out of the JSON/body budget.
+FILE_POST_PATHS = frozenset(
+    {
+        SHARE_PATH,
+        "/api/documents/upload",
+        "/api/documents/ocr-preview",
+        "/api/documents/markdown-preview",
+        "/api/simple-tts/open",
+        "/api/agent/v1/documents/upload",
+        "/api/media",
+        "/api/recovery/archives/restore-upload",
+        "/api/voice-profiles",
+        "/api/voice-profiles/analyze",
+        "/api/voice-profiles/cleanup-preview",
+        "/api/voice-profiles/import",
+        "/api/voice-profiles/import/preview",
+        "/api/voice-sessions/microphone-check",
+    }
 )
+_FILE_POST = re.compile(r"/api/voice-sessions/[0-9a-f]{32}/import")
+_FILE_PUT = re.compile(
+    r"/api/(?:documents/[0-9a-f]{32}/cover|media/[0-9a-f]{32}/audio|voice-sessions/[0-9a-f]{32}/takes/[0-9]+)"
+)
+_AGENT_ACTION = "/api/agent/v1/actions/"
+_PARAM = re.compile(r"\{[a-z][a-z0-9_]*\}")
 TEST_HOST = "testserver"  # Starlette's TestClient: stands for this computer only when LTTS_ENV=test
 TEST_CLIENT = "testclient"  # its client address, likewise
 # What proxies, tunnels and CDNs add to a request they pass on. Browsers never send these themselves.
@@ -165,6 +178,20 @@ def _sharing(scope: Scope) -> bool:
     return (scope["method"], scope["path"]) == ("POST", SHARE_PATH)
 
 
+def _file_upload(method: str, path: str) -> bool:
+    path = path.removesuffix("/")
+    if path.startswith(_AGENT_ACTION):
+        name, *values = path.removeprefix(_AGENT_ACTION).split("/")
+        source = UPLOAD_SOURCES.get(name, "")
+        if len(values) != len(_PARAM.findall(source)):
+            return False
+        parameters = iter(values)
+        path = _PARAM.sub(lambda _: next(parameters), source)
+    if method == "POST":
+        return path in FILE_POST_PATHS or _FILE_POST.fullmatch(path) is not None
+    return method == "PUT" and _FILE_PUT.fullmatch(path) is not None
+
+
 def _trusted_share(scope: Scope, headers: dict[bytes, bytes]) -> bool:
     # Browse or app-share navigations can have no Origin under Referrer-Policy: no-referrer.
     # Validate the browser-generated network metadata before accepting that opaque origin.
@@ -206,26 +233,19 @@ class SecurityMiddleware:
                 await _reject(send, *problem)
             return
         state = scope.setdefault("state", {})
-        max_body = self._body_cap(scope["path"])
         unpaired = "lan_device" in state and state["lan_device"] is None
+        wrapped = _with_headers(send, scope["path"], self._login_cookie(scope))
         if unpaired or scope["path"].removesuffix("/") == PAIR_PATH:
             max_body = UNPAIRED_MAX_BODY
             if _content_length(headers) > max_body:
                 await _reject(send, 413, "payload_too_large", "Pairing requests may be at most 4 KB.")
                 return
-        wrapped = _with_headers(send, scope["path"], self._login_cookie(scope))
+        elif _file_upload(scope["method"], scope["path"]):
+            await self.app(scope, receive, wrapped)
+            return
+        else:
+            max_body = self.settings.max_upload_bytes + 64 * 1024
         await self.app(scope, _limited(receive, max_body, state), wrapped)
-
-    def _body_cap(self, path: str) -> int:
-        """The general upload limit, or a route's own larger one, with room for headers and framing."""
-        agent_prefix = "/api/agent/v1/actions/"
-        if path.startswith(agent_prefix):
-            action = path.removeprefix(agent_prefix).split("/", 1)[0]
-            path = UPLOAD_SOURCES.get(action, path)
-        caps = [cap for prefix, cap in ROUTE_BODY_CAPS if path.startswith(prefix)]
-        if re.fullmatch(r"/api/media(?:/[^/]+/audio)?", path):
-            caps.append(MAX_RIFF_WAVE_BYTES)
-        return max([self.settings.max_upload_bytes, *caps]) + 64 * 1024
 
     def _login_cookie(self, scope: Scope) -> bytes | None:
         """Turn a valid ``?token=`` on a network client's first visit into an HttpOnly cookie."""

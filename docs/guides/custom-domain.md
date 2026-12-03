@@ -110,7 +110,7 @@ gh api -X PUT repos/carsonmcrae/ttsnative/pages -F https_enforced=true
    [sitemap.xml](https://ttsnative.com/sitemap.xml). Check that the homepage's canonical address
    and WebSite/SoftwareApplication metadata use the live domain and only published download details.
    The sitemap lists the homepage, published release notes and the code signing policy.
-   The automatic EXE download route stays available at `/download/`. The homepage is the link to
+   The direct EXE download link stays available at `/download/`. The homepage is the link to
    share when people need to choose the Microsoft Store, the direct installer or source setup.
 2. In the verified domain property in [Google Search Console](https://search.google.com/search-console),
    submit `sitemap.xml` and inspect the homepage URL. Check the indexed URL, selected canonical and

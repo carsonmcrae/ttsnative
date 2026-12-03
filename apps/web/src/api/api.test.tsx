@@ -44,6 +44,21 @@ describe('api client edge cases', () => {
     await expect(api('/api/x')).rejects.toBe(abort);
   });
 
+  it('reports malformed successful responses without logging the body', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      mockApi({ 'GET /api/x': new Response('Private malformed value') });
+      await expect(api('/api/x')).rejects.toThrow();
+      expect(log).toHaveBeenCalledExactlyOnceWith(
+        '[TTSNative] Operation failed',
+        expect.objectContaining({ source: 'http', code: 'invalid_response' }),
+      );
+      expect(JSON.stringify(log.mock.calls)).not.toContain('Private malformed value');
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it('treats an unreadable duration as zero and tolerates a failed body cancel', async () => {
     const response = {
       ok: true,

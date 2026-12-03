@@ -19,7 +19,7 @@ from fastapi import APIRouter, Body, Path, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 
-from ltts.common import MAX_RECORDING_IMPORT_BYTES, MB, ApiModel
+from ltts.common import ApiModel
 from ltts.container import ServicesDep
 from ltts.jobs import JobOut
 from ltts.voices.cleanup import Cleanup, RecordingCheck
@@ -31,9 +31,7 @@ from ltts.voices.studio import FinishRequest
 router = APIRouter(prefix="/api/voice-sessions", tags=["voice studio"])
 SessionId = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")]
 TakeNumber = Annotated[int, Path(ge=1, le=999)]
-MAX_TAKE_BYTES = 20 * MB
 MAX_PASSAGE_CHARS = 1_200
-MAX_IMPORT_BYTES = MAX_RECORDING_IMPORT_BYTES  # the security middleware allows this much on these routes only
 
 
 class SessionCreate(ApiModel):
@@ -42,7 +40,7 @@ class SessionCreate(ApiModel):
 
 @router.post("/microphone-check")
 async def check_microphone(request: Request, services: ServicesDep) -> RecordingCheck:
-    target = await receive_upload(request, services, MAX_TAKE_BYTES)
+    target = await receive_upload(request, services)
     try:
         return await run_in_threadpool(services.voice_sessions.check_microphone, target)
     finally:
@@ -79,7 +77,7 @@ async def save_take(
     prompt_id: Annotated[str | None, Query(alias="promptId", pattern=r"^[a-z0-9-]{1,40}$")] = None,
     text: Annotated[str | None, Query(max_length=MAX_PASSAGE_CHARS)] = None,
 ) -> TakeOut:
-    target = await receive_upload(request, services, MAX_TAKE_BYTES)
+    target = await receive_upload(request, services)
     try:
         return await run_in_threadpool(services.voice_sessions.put_take, session_id, number, target, prompt_id, text)
     finally:
@@ -118,7 +116,7 @@ def delete_take(session_id: SessionId, number: TakeNumber, services: ServicesDep
 @router.post("/{session_id}/import")
 async def import_recording(session_id: SessionId, request: Request, services: ServicesDep) -> VoiceSessionOut:
     services.voice_sessions.get(session_id)
-    target = await receive_upload(request, services, MAX_IMPORT_BYTES)
+    target = await receive_upload(request, services)
     try:
         return await run_in_threadpool(services.voice_sessions.import_recording, session_id, target)
     finally:

@@ -23,7 +23,7 @@ from xml.etree.ElementTree import Element
 from defusedxml import DefusedXmlException
 from defusedxml import ElementTree as SafeET
 
-from ltts.documents.extract_text import decode_bytes
+from ltts.documents.extract_text import decode_bytes, read_structured_source
 from ltts.documents.normalize import clean_inline
 from ltts.documents.safezip import SafeZip
 from ltts.documents.structures import Block, ExtractedSection, Extraction, ExtractionLimits
@@ -68,7 +68,7 @@ def _read_book(path: Path, limits: ExtractionLimits) -> bytes:
     with path.open("rb") as handle:
         is_zip = handle.read(4) == b"PK\x03\x04"
     if not is_zip:
-        return path.read_bytes()
+        return read_structured_source(path, limits, "FB2 book")
     with SafeZip(path, limits) as archive:
         name = next((n for n in archive.names() if n.lower().endswith(".fb2")), None)
         if name is None:

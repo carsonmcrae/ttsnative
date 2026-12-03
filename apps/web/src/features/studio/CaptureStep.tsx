@@ -11,6 +11,8 @@ import { FileAudio, Mic, RotateCcw, Square } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Banner, ProgressBar } from '@/components/ui/Feedback';
+import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
+import { decodeFilePrefix, FileClipError } from '@/lib/audio/fileClip';
 import { formatClock } from '@/lib/format';
 import { describeMicrophoneError, MicRecorder } from '@/lib/audio/recorder';
 import { decodeToClip } from '@/lib/audio/wav';
@@ -26,7 +28,13 @@ export interface CapturedClip {
 
 const MAX_RECORD_S = 45;
 const TARGET_S = 20;
-const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
+const IMPORT_WARNING_BYTES = 20 * 1024 * 1024;
+
+function describeImportError(error: unknown): string {
+  return error instanceof FileClipError
+    ? error.message
+    : 'This browser couldn’t decode that file. Try WAV, MP3, M4A or FLAC.';
+}
 
 export function CaptureStep({
   onCaptured,
@@ -37,9 +45,13 @@ export function CaptureStep({
   const [elapsed, setElapsed] = useState(0);
   const [level, setLevel] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [importBytes, setImportBytes] = useState<number>();
+  const [largeFile, setLargeFile] = useState<File>();
+  const [importProgress, setImportProgress] = useState<number>();
   const [busy, setBusy] = useState(false);
   // Mirrors `active` for the unmount cleanup, which must release the microphone.
   const recorder = useRef<MicRecorder | null>(null);
+  const importController = useRef<AbortController | null>(null);
   const frame = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const recording = active !== null;
@@ -49,6 +61,8 @@ export function CaptureStep({
     () => () => {
       cancelAnimationFrame(frame.current);
       recorder.current?.release();
+      importController.current?.abort();
+      importController.current = null;
     },
     [],
   );
@@ -71,6 +85,7 @@ export function CaptureStep({
 
   const start = async () => {
     setErrorMessage(null);
+    setImportBytes(undefined);
     const next = new MicRecorder();
     try {
       await next.start();
@@ -93,25 +108,45 @@ export function CaptureStep({
   };
 
   const importFile = async (file: File) => {
-    setErrorMessage(null);
-    if (file.size > MAX_IMPORT_BYTES) {
-      setErrorMessage('That file is larger than 20 MB. Trim it to under a minute and try again.');
-      return;
-    }
+    const controller = new AbortController();
+    importController.current = controller;
+    setLargeFile(undefined);
+    const streamed = file.size > IMPORT_WARNING_BYTES;
+    if (streamed) setImportProgress(0);
     setBusy(true);
     try {
-      const clip = await decodeToClip(await file.arrayBuffer(), 45);
+      const clip = streamed
+        ? await decodeFilePrefix(file, MAX_RECORD_S, controller.signal, setImportProgress)
+        : await decodeToClip(await file.arrayBuffer(), MAX_RECORD_S);
+      if (controller.signal.aborted) return;
       onCaptured({
         samples: clip.samples,
         sampleRate: clip.sampleRate,
         source: 'import',
         ...(clip.trimmed ? { note: 'Only the first 45 seconds were kept.' } : {}),
       });
-    } catch {
-      setErrorMessage('This browser couldn’t decode that file. Try WAV, MP3, M4A or FLAC.');
+    } catch (error) {
+      if (!controller.signal.aborted) setErrorMessage(describeImportError(error));
     } finally {
-      setBusy(false);
+      if (importController.current === controller) {
+        importController.current = null;
+        setImportProgress(undefined);
+        setBusy(false);
+      }
     }
+  };
+
+  const pickFile = (file: File) => {
+    setErrorMessage(null);
+    setImportBytes(file.size);
+    if (file.size > IMPORT_WARNING_BYTES) setLargeFile(file);
+    else void importFile(file);
+  };
+
+  const cancelImport = () => {
+    importController.current?.abort();
+    setLargeFile(undefined);
+    setImportBytes(undefined);
   };
 
   return (
@@ -156,6 +191,13 @@ export function CaptureStep({
               Stop recording
             </Button>
           </>
+        ) : largeFile || importProgress !== undefined ? (
+          <LargeRecordingImport
+            file={largeFile}
+            progress={importProgress ?? 0}
+            onImport={(file) => void importFile(file)}
+            onCancel={cancelImport}
+          />
         ) : (
           <>
             <p className="text-center text-sm text-muted">
@@ -190,7 +232,7 @@ export function CaptureStep({
                 data-testid="voice-file-input"
                 onChange={(event) => {
                   const file = event.target.files?.[0];
-                  if (file) void importFile(file);
+                  if (file) pickFile(file);
                   event.target.value = '';
                 }}
               />
@@ -198,7 +240,48 @@ export function CaptureStep({
           </>
         )}
       </div>
+      <LargeFileWarning bytes={importBytes} threshold={IMPORT_WARNING_BYTES} />
       {errorMessage ? <Banner tone="error">{errorMessage}</Banner> : null}
     </div>
+  );
+}
+
+function LargeRecordingImport({
+  file,
+  progress,
+  onImport,
+  onCancel,
+}: Readonly<{
+  file: File | undefined;
+  progress: number;
+  onImport: (file: File) => void;
+  onCancel: () => void;
+}>) {
+  if (file) {
+    return (
+      <>
+        <p className="text-sm font-medium break-all">{file.name}</p>
+        <p className="text-center text-sm text-muted">
+          Voice Studio will read up to the first 45 seconds of this recording.
+        </p>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button variant="primary" onClick={() => onImport(file)}>
+            Import first 45 seconds
+          </Button>
+          <Button onClick={onCancel}>Cancel</Button>
+        </div>
+      </>
+    );
+  }
+  return (
+    <>
+      <p className="text-sm text-muted">Reading the start of the recording…</p>
+      <ProgressBar
+        value={progress / MAX_RECORD_S}
+        label="Recording import progress"
+        className="max-w-xs"
+      />
+      <Button onClick={onCancel}>Cancel import</Button>
+    </>
   );
 }

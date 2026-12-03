@@ -18,7 +18,16 @@ from ltts.db import Database
 from ltts.documents import edit_cleanup
 from ltts.documents.comments import changes, move_comments
 from ltts.documents.edit_anchors import remap
-from ltts.documents.edit_blocks import Location, get_rows, insertion_point, origin, paragraph_span, pieces, text_of
+from ltts.documents.edit_blocks import (
+    Location,
+    get_rows,
+    heading_title,
+    insertion_point,
+    origin,
+    paragraph_span,
+    pieces,
+    text_of,
+)
 from ltts.documents.edit_models import EditorState, EditOut, EditRequest, RestoreRequest
 from ltts.documents.normalize import clean_text, word_count
 from ltts.documents.structures import BlockKind
@@ -113,8 +122,8 @@ def _apply(conn: sqlite3.Connection, loc: Location, text: str, limit: int | None
         conn.execute(
             "UPDATE segments SET boundary='paragraph' WHERE document_id=? AND idx=?", (loc.document, start - 1)
         )
-    if kind == "heading" and before == section["title"] and after:
-        section["title"] = after.splitlines()[0]
+    if kind == "heading" and heading_title(before) == section["title"] and after:
+        section["title"] = heading_title(after)
     section["segment_count"] = count
     for later in sections[loc.section + 1 :]:
         later["start_segment"] += delta

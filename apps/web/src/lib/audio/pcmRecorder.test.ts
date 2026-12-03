@@ -45,8 +45,16 @@ function connectable() {
 
 function installAudio({ secure = true, worklet = true } = {}) {
   const stopTrack = vi.fn();
-  const track: { stop: () => void; onended?: (() => void) | null } = { stop: stopTrack };
-  const getUserMedia = vi.fn(async () => ({ getTracks: () => [track] }));
+  const track: { stop: () => void; onended?: (() => void) | null; label: string; muted: boolean } =
+    {
+      stop: stopTrack,
+      label: 'USB Mic',
+      muted: false,
+    };
+  const getUserMedia = vi.fn(async () => ({
+    getTracks: () => [track],
+    getAudioTracks: () => [track],
+  }));
   vi.stubGlobal('isSecureContext', secure);
   vi.stubGlobal('navigator', {
     mediaDevices: {
@@ -136,7 +144,9 @@ describe('PcmRecorder', () => {
     const { getUserMedia, stopTrack } = installAudio();
     const recorder = new PcmRecorder();
     expect(recorder.level()).toBe(0);
+    expect(recorder.activeInput()).toBeUndefined();
     await recorder.start('usb');
+    expect(recorder.activeInput()).toEqual({ label: 'USB Mic', muted: false });
     expect(getUserMedia).toHaveBeenCalledWith({
       audio: {
         deviceId: { exact: 'usb' },

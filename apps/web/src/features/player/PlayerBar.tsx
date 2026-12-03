@@ -168,8 +168,9 @@ export function PlayerBar() {
                 totalSeconds={document.estimatedSeconds / rate}
                 onScrub={setScrub}
                 onCommit={(value) => {
-                  setScrub(null);
                   void controller.seek(value);
+                  // The slider reports a keyboard commit before its matching preview update.
+                  queueMicrotask(() => setScrub(null));
                 }}
               />
               <div className="ml-auto flex items-center @min-[56rem]:hidden">

@@ -6,6 +6,7 @@
  * Does NOT belong: Measuring actual file usage or enforcing host privileges.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useState } from 'react';
 import { FolderClosed, HardDrive } from 'lucide-react';
 import { api, describeError } from '@/api/client';
@@ -205,7 +206,7 @@ export function StoragePanel() {
       {change.isPending ? <StatusRegion>Updating storage…</StatusRegion> : null}
       {typeof result === 'string' ? <StatusRegion>{result}</StatusRegion> : null}
       {result && typeof result !== 'string' ? <StorageResult result={result} /> : null}
-      {change.isError ? <Banner tone="error">{describeError(change.error)}</Banner> : null}
+      {change.isError ? <FailureBanner error={change.error} /> : null}
       <StorageCategories data={data} request={request} busy={change.isPending} />
       {pending ? (
         <ConfirmDialog

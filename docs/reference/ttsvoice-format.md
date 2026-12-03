@@ -63,7 +63,7 @@ limit means the whole package is refused.
 An import treats the file as hostile until every check passes, and the preview runs the very same
 checks (`POST /api/voice-profiles/import/preview`) without saving anything:
 
-1. The upload is at most 40 MB and is a ZIP.
+1. The upload is a ZIP, and the computer has enough disk space for the upload and validation.
 2. Every entry is on the list above, appears once, isn't encrypted and is within its limit. Files are
    written to a private staging folder **by their listed names**, never by paths from the archive, so
    an archive can't write anywhere else; at most the limit (plus one byte) is ever decompressed.

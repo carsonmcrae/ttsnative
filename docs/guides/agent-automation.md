@@ -16,6 +16,8 @@ Use a build that offers the native operation catalog and Node.js 22.22 or newer.
 the local machine and must support stdio. Pick an MCP client you trust with the library content you
 ask it to read.
 
+The built-in [local assistant](local-assistant-tools.md) uses a smaller, documented set of app tools.
+
 ## Connect a local MCP client
 
 Add a stdio server to your client's MCP settings. Use an absolute script path on the same computer

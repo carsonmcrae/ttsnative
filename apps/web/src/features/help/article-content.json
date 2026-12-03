@@ -5,11 +5,15 @@
       "id": "importing-documents",
       "title": "Add a document to the Library",
       "summary": "Upload, drag in, paste or import a document and keep your place between sessions.",
-      "terms": "upload file book import drag drop multi batch text clipboard PDF Word EPUB Markdown MOBI FB2 HTML webpage Open with simple tts quick read",
+      "terms": "upload file book import drag drop multi batch text clipboard PDF Word EPUB Markdown MOBI FB2 HTML webpage Open with simple tts quick read manuscript chapters draft Ollama assistant optional components",
       "target": "uploads",
       "steps": [
         "For a quick listen, open Simple TTS under Documents. Paste text or open a file, then search the voice picker, which includes imported voices and Voice Studio profiles. Unavailable voices appear disabled. Try a sample with Preview voice, or press Play to read your draft. The passage stays outside your Library.",
         "In Library, choose Upload documents or drag files onto the page. You can select several files together.",
+        "On the host computer, add a single Markdown file to review and edit its source before saving. A single newline and a Markdown hard break start a new line. Blank lines start a new paragraph and pause longer. The original stays available for download even if you edit the library copy.",
+        "After import, choose Edit Markdown source in the document’s Library menu to review the saved markup and make a revised copy.",
+        "Open Writing desk to write and format chapters in Visual or Markdown. Chapters save as you work. Use Version history to review an earlier revision, Open reading copy to listen, or Download to choose Word, Markdown, EPUB, HTML, or plain text.",
+        "On the host computer, open the TTSNative Assistant bubble and type / to browse commands, or try Create a new manuscript about my life or Resume reading Sherlock Holmes. App commands are available immediately. Add a local model from the assistant for writing and revision help.",
         "Use Paste text for a short passage. On the host computer, open More import options to import a public web page.",
         "Open a document to read it. Find it again with Library search, Filters & sort, or the views on the left.",
         "Use the menus beside Collections and Folders to organize documents. In a narrow window, open Organize to find those actions."
@@ -112,6 +116,7 @@
       "steps": [
         "In a document’s Voices & effects panel, assign a voice to each character and choose a fallback dialogue voice.",
         "In Characters, add each title or alternate name as an alias of the same character. A shared voice alone does not link two character names. Keep titles distinct when they can refer to several people.",
+        "Select text in one sentence and choose Correct speaker. To correct the current playback sentence, open Voices & effects and choose Correct speaker for the sentence being read.",
         "In Review dialogue, check the chapter and neighboring sentences. Pick a speaker for the quote you want to correct. Choose Automatic attribution to clear your correction. Undo correction and Redo correction apply to the open review.",
         "Save a cast preset for a later book. Check matches and suggested speakers before exporting, especially around scene breaks."
       ],
@@ -456,8 +461,9 @@
       "steps": [
         "Open Settings → Backup & recovery. Storage also links to this page.",
         "Choose Create database checkpoint for reading text, notes, casts, library organization and server settings. Choose Verify to check it, or Restore to a new folder to inspect a separate copy.",
-        "For an archive you can move to another drive, choose a Backup scope and select Create portable backup. Essential includes the library and its recordings, voices, covers and imported media. Complete also includes finished and unfinished audiobook exports.",
-        "Choose Verify backup and review the contents summary before downloading. Restore separate library creates a separate folder for inspection. Keep backups private and store a copy separately from the host."
+        "Before an app update, save open drafts and pause exports. Open Settings → About and choose the backup option, then create a complete backup. It includes documents, manuscripts, revisions, comments, voice recordings, imported media and both finished and unfinished exports.",
+        "Choose Verify backup, then Download to keep the ZIP on a separate drive. Save a Device preferences file alongside it to keep this app window or browser’s voice favorites, layout and audio choices.",
+        "Restore separate library or restore a saved ZIP into a separate folder. Keep the current library until you have inspected the restored copy."
       ],
       "troubleshooting": [
         "If verification fails, keep the active library and choose a different known-good copy.",

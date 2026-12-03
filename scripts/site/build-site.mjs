@@ -140,8 +140,8 @@ function copyMedia(out, guides) {
   }
 }
 
-/** @param {string} out @param {string} base @param {(html: string, page: string) => string} fill */
-function renderSections(out, base, fill) {
+/** @param {string} out @param {string} base @param {(html: string, page: string) => string} fill @param {boolean} writersPublished */
+function renderSections(out, base, fill, writersPublished) {
   const sections = [
     {
       page: 'features/index.html',
@@ -174,6 +174,19 @@ function renderSections(out, base, fill) {
       kind: /** @type {const} */ ('blog'),
     },
   ];
+  const writersPost = 'blog/tts-for-writers/index.html';
+  if (writersPublished) {
+    sections.push({
+      page: writersPost,
+      title: 'How I use TTSNative to write, revise and hear a draft',
+      description:
+        'Draft chapters, proofread aloud, cast dialogue and export a manuscript or audiobook.',
+      kind: 'blog',
+    });
+  } else {
+    rmSync(path.join(out, writersPost));
+    rmSync(path.join(out, 'blog/tts-for-writers/writing-desk.png'));
+  }
   return sections.map((post) => {
     const html = fill(readFileSync(path.join(out, post.page), 'utf8'), post.page);
     const discovered = fillPageDiscovery(html, base, post);
@@ -333,7 +346,7 @@ async function main() {
       indexing: 'index',
     });
   }
-  pages.push(...renderSections(out, base, fill));
+  pages.push(...renderSections(out, base, fill, !github || Boolean(released['released-2.6.0'])));
   addNavigation(pages, base, navigation);
   writeVerifiedPages(pages, out, base);
   writeFileSync(path.join(out, 'sitemap.xml'), sitemap(pages, base));

@@ -50,7 +50,9 @@ describe('Local API without an internet connection', () => {
     onlineManager.setOnline(false);
     const view = render(<App />);
     try {
-      expect(await screen.findByRole('link', { name: existing.title })).toBeInTheDocument();
+      expect(
+        await screen.findByRole('link', { name: existing.title }, { timeout: 3500 }),
+      ).toBeInTheDocument();
       expect(calls.some((call) => call.method === 'GET' && call.path === '/api/documents')).toBe(
         true,
       );

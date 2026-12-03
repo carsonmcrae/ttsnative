@@ -11,9 +11,10 @@
  *   playback.
  */
 import { FileAudio } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { ApiError, describeError } from '@/api/client';
+import { ApiError } from '@/api/client';
 import { useExportDetail, useStartExport } from '@/api/exportQueries';
 import { isJobActive, useJob, usePreferences } from '@/api/queries';
 import type { ExportFormat, SectionOut } from '@/api/types';
@@ -46,7 +47,7 @@ function StartProblem({ error }: Readonly<{ error: unknown }>) {
       </Banner>
     );
   }
-  return <Banner tone="error">{describeError(error)}</Banner>;
+  return <FailureBanner error={error} />;
 }
 
 export function ExportDialog({

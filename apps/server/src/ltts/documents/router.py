@@ -13,15 +13,18 @@ Does NOT belong: Ingestion rules (``service.py``) or audio (``synthesis``).
 from __future__ import annotations
 
 import ipaddress
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path as FilePath
 from typing import Annotated
 
 from fastapi import APIRouter, Path, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 
-from ltts.common import ensure_free_space, new_id, save_request_body
+from ltts.common import new_id, save_request_body
 from ltts.container import Services, ServicesDep
 from ltts.documents.bookmarks import BookmarkIn, BookmarkOut, NoteUpdate
+from ltts.documents.markdown_review import MarkdownPreview, MarkdownPreviewInput, MarkdownReadingPreview
 from ltts.documents.schemas import (
     DocumentDetail,
     DocumentSummary,
@@ -43,6 +46,7 @@ DocumentId = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")]
 BookmarkId = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")]
 MAX_SEARCH_HITS = 200
 _PREVIEW_LOCAL_ONLY = "PDF previews can only be reviewed on the computer running TTSNative."
+_MARKDOWN_LOCAL_ONLY = "Markdown previews can only be reviewed on the computer running TTSNative."
 
 
 @router.get("")
@@ -56,8 +60,8 @@ async def upload_document(
     services: ServicesDep,
     filename: Annotated[str, Query(min_length=1, max_length=255)],
 ) -> DocumentDetail:
-    target, size, digest = await _receive_upload(request, services)
-    return await run_in_threadpool(services.document_service.ingest_file, target, filename, size, digest)
+    async with _receive_upload(request, services) as (target, size, digest):
+        return await run_in_threadpool(services.document_service.ingest_file, target, filename, size, digest)
 
 
 @simple_tts_router.post("/open")
@@ -67,22 +71,23 @@ async def open_simple_tts_file(
     filename: Annotated[str, Query(min_length=1, max_length=255)],
 ) -> SimpleTtsText:
     """Return editable text for Simple TTS without creating a library entry."""
-    target, _, _ = await _receive_upload(request, services)
-    text = await run_in_threadpool(services.document_service.extract_simple_tts, target, filename)
+    async with _receive_upload(request, services) as (target, _, _):
+        text = await run_in_threadpool(services.document_service.extract_simple_tts, target, filename)
     return SimpleTtsText(text=text)
 
 
-async def _receive_upload(request: Request, services: ServicesDep) -> tuple[FilePath, int, str]:
+@asynccontextmanager
+async def _receive_upload(request: Request, services: Services) -> AsyncIterator[tuple[FilePath, int, str]]:
     target = upload_target(services)
-    size, digest = await save_request_body(request, target, services.settings.max_upload_bytes)
-    return target, size, digest
+    try:
+        size, digest = await save_request_body(request, target, reserve_mb=services.settings.min_free_disk_mb)
+        yield target, size, digest
+    finally:
+        target.unlink(missing_ok=True)
 
 
 def upload_target(services: Services) -> FilePath:
-    settings = services.settings
-    tmp_dir = settings.path("tmp")
-    ensure_free_space(tmp_dir, settings.max_upload_bytes, settings.min_free_disk_mb)
-    return tmp_dir / f"{new_id()}.upload"
+    return services.settings.path("tmp") / f"{new_id()}.upload"
 
 
 @router.post("/ocr-preview")
@@ -94,16 +99,45 @@ async def preview_pdf(
     last_page: Annotated[int | None, Query(alias="lastPage", ge=1)] = None,
 ) -> PdfPreview:
     require_local_client(request, _PREVIEW_LOCAL_ONLY)
-    target, size, digest = await _receive_upload(request, services)
-    return await run_in_threadpool(
-        services.document_service.preview_pdf, target, filename, size, digest, first_page, last_page
-    )
+    async with _receive_upload(request, services) as (target, size, digest):
+        return await run_in_threadpool(
+            services.document_service.preview_pdf, target, filename, size, digest, first_page, last_page
+        )
 
 
 @router.post("/ocr-preview/commit", status_code=201)
 def import_preview(body: PdfPreviewCommit, request: Request, services: ServicesDep) -> DocumentDetail:
     require_local_client(request, _PREVIEW_LOCAL_ONLY)
     return services.document_service.import_preview(body)
+
+
+@router.post("/markdown-preview")
+async def preview_markdown(
+    request: Request,
+    services: ServicesDep,
+    filename: Annotated[str, Query(min_length=1, max_length=255)],
+) -> MarkdownPreview:
+    require_local_client(request, _MARKDOWN_LOCAL_ONLY)
+    async with _receive_upload(request, services) as (target, size, digest):
+        return await run_in_threadpool(services.document_service.preview_markdown, target, filename, size, digest)
+
+
+@router.post("/markdown-preview/refresh")
+def refresh_markdown(body: MarkdownPreviewInput, request: Request, services: ServicesDep) -> MarkdownReadingPreview:
+    require_local_client(request, _MARKDOWN_LOCAL_ONLY)
+    return services.document_service.refresh_markdown(body)
+
+
+@router.post("/{document_id}/markdown-preview")
+def preview_saved_markdown(document_id: DocumentId, request: Request, services: ServicesDep) -> MarkdownPreview:
+    require_local_client(request, _MARKDOWN_LOCAL_ONLY)
+    return services.document_service.preview_saved_markdown(document_id)
+
+
+@router.post("/markdown-preview/commit", status_code=201)
+def import_markdown(body: MarkdownPreviewInput, request: Request, services: ServicesDep) -> DocumentDetail:
+    require_local_client(request, _MARKDOWN_LOCAL_ONLY)
+    return services.document_service.import_markdown(body)
 
 
 @router.post("/text", status_code=201)

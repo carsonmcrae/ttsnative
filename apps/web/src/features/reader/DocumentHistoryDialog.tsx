@@ -6,6 +6,7 @@
  * Does NOT belong: Replaying journal entries or rewriting imported files.
  */
 import { ChevronDown } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useState } from 'react';
 import { describeError } from '@/api/client';
 import type { EditorState, EditOut, RestoreRequest, SectionOut } from '@/api/types';
@@ -219,7 +220,7 @@ export function DocumentHistoryDialog({
       }
     >
       <div className="flex flex-col gap-3">
-        {error ? <Banner tone="error">{describeError(error)}</Banner> : null}
+        {error ? <FailureBanner error={error} /> : null}
         {restore ? (
           <p className="text-sm">
             Restore {restore === 'section' ? sectionTitle : 'every section'} to its original reading

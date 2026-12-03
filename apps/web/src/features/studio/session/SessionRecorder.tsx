@@ -11,8 +11,8 @@
  * Does NOT belong: The microphone check or building the voice.
  */
 import { ChevronLeft, ChevronRight, Mic, Square } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useState } from 'react';
-import { describeError } from '@/api/client';
 import { useSaveTake } from '@/api/queries';
 import type { VoiceSession } from '@/api/types';
 import { Button, IconButton } from '@/components/ui/Button';
@@ -114,7 +114,7 @@ export function SessionRecorder({
           {recorder.error.hint}
         </Banner>
       ) : null}
-      {save.isError ? <Banner tone="error">{describeError(save.error)}</Banner> : null}
+      {save.isError ? <FailureBanner error={save.error} /> : null}
       <PassageStrip session={session} index={index} disabled={busy} onJump={setIndex} />
       {session.takes.some((item) => item.source === 'import') ? (
         <p className="text-[13px] text-muted">Imported takes count towards your speech too.</p>

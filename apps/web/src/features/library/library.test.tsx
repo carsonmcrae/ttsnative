@@ -94,7 +94,7 @@ describe('Adding documents', () => {
     expect(calls.some((call) => call.method === 'POST')).toBe(false);
   });
 
-  it('shows progress while a document is read, then opens it', async () => {
+  it('warns while importing a large document, then opens it', async () => {
     let finish: () => void = () => undefined;
     mockApi({
       ...base,
@@ -112,8 +112,13 @@ describe('Adding documents', () => {
     expect(click).toHaveBeenCalled();
     const [input] = screen.getAllByTestId('file-input');
     fireEvent.change(input as HTMLInputElement, { target: { files: [] } }); // picker cancelled
-    await user.upload(input as HTMLInputElement, pdf('Big Book.pdf'));
-    expect(await screen.findByRole('status')).toHaveTextContent('Reading Big Book.pdf…');
+    const book = pdf('Big Book.pdf');
+    Object.defineProperty(book, 'size', { value: 120 * 1024 * 1024 });
+    await user.upload(input as HTMLInputElement, book);
+    expect(await screen.findByText('Large file')).toBeVisible();
+    expect(screen.getByRole('status', { name: 'Document import progress' })).toHaveTextContent(
+      'Reading Big Book.pdf…',
+    );
     act(() => finish());
     await waitFor(() => expect(router.state.location.pathname).toBe(`/read/${'b'.repeat(32)}`));
   });

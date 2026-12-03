@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Local reader client.
- * Scope: Local discovery, reading and exports.
+ * Scope: Discovery, reading, exports.
  * Does NOT belong: Installation or synthesis.
  */
 import { promises as fs, createWriteStream } from 'node:fs';
@@ -15,7 +15,6 @@ import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
 import { parseArgs } from 'node:util';
-import { pathToFileURL } from 'node:url';
 /** @typedef {{protocolVersion:number,instanceId:string,pid:number,origin:string,uiUrl:string,kind:string,token:string,launcher?:string,sourceRoot?:string}} D */
 /** @typedef {{protocolVersion:number,instanceId:string,version:string,uiUrl:string,maxUploadBytes:number,ffmpegAvailable:boolean,formats:string[],engines:object[]}} S */
 /** @typedef {{id:string,available:boolean}} V */
@@ -24,6 +23,8 @@ import { pathToFileURL } from 'node:url';
 /** @typedef {{job:J,format:string}} E */
 /** @typedef {(file:string,args:string[])=>Promise<boolean>} L */
 /** @typedef {{launch:L,sleep:(ms:number)=>Promise<void>,progress:(value:object)=>void}} H */
+/** @typedef {{path:string,stream:import('node:stream').Readable,length:number}} Upload */
+/** @typedef {import('node:http').IncomingMessage} Response */
 const ID = /^[0-9a-f]{32}$/;
 const FORMATS = ['pdf', 'epub', 'docx', 'md', 'markdown', 'txt'];
 const AUDIO = ['mp3', 'wav', 'm4b'];
@@ -63,7 +64,7 @@ export function loopback(value, ui = false) {
   try {
     url = new URL(value);
   } catch {
-    return fail('invalid_instance');
+    fail('invalid_instance');
   }
   const host = url.hostname.replace(/^\[|\]$/g, '');
   const ipv4 = net.isIP(host) === 4 && host.startsWith('127.');
@@ -78,17 +79,12 @@ export function loopback(value, ui = false) {
 }
 /** @param {NodeJS.ProcessEnv} [env] @param {NodeJS.Platform} [platform] */
 export function discoveryRoot(env = process.env, platform = process.platform) {
-  return platform === 'win32'
-    ? path.join(
-        env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'),
-        'com.ttsnative.desktop',
-        'agent',
-      )
-    : path.join(
-        env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'),
-        'ttsnative',
-        'agent',
-      );
+  if (platform === 'win32') {
+    const local = env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+    return path.join(local, 'com.ttsnative.desktop', 'agent');
+  }
+  const state = env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state');
+  return path.join(state, 'ttsnative', 'agent');
 }
 /** @param {string} file */
 export async function descriptor(file) {
@@ -115,32 +111,34 @@ export async function descriptor(file) {
   d.uiUrl = loopback(d.uiUrl, true);
   return d;
 }
-/** @param {D} d @param {string} route @param {string} [method] @param {object|Buffer} [body] */
-export async function request(d, route, method = 'GET', body) {
-  const bytes = body && (Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body)));
-  const res = await new Promise(
-    /** @param {(value:import('node:http').IncomingMessage)=>void} resolve */ (resolve, reject) => {
-      const req = http.request(
-        new URL(BASE + route, d.origin),
-        {
-          method,
-          agent: false,
-          headers: {
-            Authorization: `Bearer ${d.token}`,
-            'X-LTTS-Client': 'agent-skill',
-            'Content-Length': bytes ? bytes.length : 0,
-            'Content-Type': Buffer.isBuffer(body) ? 'application/octet-stream' : 'application/json',
-          },
+/** @param {D} d @param {string} route @param {string} [method] @param {object} [body] @param {Upload} [upload] */
+export async function request(d, route, method = 'GET', body, upload) {
+  const bytes = body && Buffer.from(JSON.stringify(body));
+  /** @type {Promise<Response>} */
+  const response = new Promise((resolve, reject) => {
+    const req = http.request(
+      new URL(BASE + route, d.origin),
+      {
+        method,
+        agent: false,
+        headers: {
+          Authorization: `Bearer ${d.token}`,
+          'X-LTTS-Client': 'agent-skill',
+          'Content-Length': upload?.length ?? bytes?.length ?? 0,
+          'Content-Type': upload ? 'application/octet-stream' : 'application/json',
         },
-        resolve,
-      );
-      req.setTimeout(30_000, () => req.destroy(new ClientError('request_timeout')));
-      req.on('error', () => reject(new ClientError('connection_failed')));
-      req.end(bytes);
-    },
-  );
+      },
+      resolve,
+    );
+    req.setTimeout(30_000, () => req.destroy(new ClientError('request_timeout')));
+    const failed = () => reject(new ClientError('connection_failed'));
+    req.on('error', failed);
+    if (upload) void pipeline(upload.stream, req).catch(failed);
+    else req.end(bytes);
+  });
+  const res = await response;
   const status = Number(res.statusCode);
-  if (Math.floor(status / 100) === 2) return res;
+  if (status >= 200 && status < 300) return res;
   if (status < 400) {
     res.resume();
     fail('redirect_refused');
@@ -163,7 +161,7 @@ export async function request(d, route, method = 'GET', body) {
     );
   fail(code, unsupported ? 'unsupported' : action ? ACTION : 'error');
 }
-/** @template T @param {import('node:http').IncomingMessage} res @param {number} [limit] @returns {Promise<T>} */
+/** @template T @param {Response} res @param {number} [limit] @returns {Promise<T>} */
 export async function readJson(res, limit = 2_000_000) {
   const parts = [];
   let size = 0;
@@ -178,15 +176,15 @@ export async function readJson(res, limit = 2_000_000) {
   try {
     return JSON.parse(Buffer.concat(parts).toString('utf8'));
   } catch {
-    return fail(BAD);
+    fail(BAD);
   }
 }
-/** @template T @param {D} d @param {string} route @param {string} [method] @param {object|Buffer} [body] @returns {Promise<T>} */
-async function json(d, route, method, body) {
-  return readJson(await request(d, route, method, body));
+/** @template T @param {Parameters<typeof request>} args @returns {Promise<T>} */
+async function json(...args) {
+  return readJson(await request(...args));
 }
 /** @param {string} root @param {string|undefined} instance @param {string|undefined} sourceRoot */
-export async function discover(root, instance, sourceRoot) {
+async function discover(root, instance, sourceRoot) {
   /** @type {{descriptor:D,status:S}[]} */ const found = [];
   const entries = await fs.readdir(root, { withFileTypes: true }).catch(() => []);
   for (const entry of entries) {
@@ -233,20 +231,21 @@ export async function connect(a) {
 }
 /** @param {string[]} args */
 export function argumentsFor(args) {
+  const text = /** @type {const} */ ({ type: 'string' });
   const a = parseArgs({
     args,
     allowPositionals: true,
     options: {
-      instance: { type: 'string' },
-      'discovery-dir': { type: 'string' },
-      'source-root': { type: 'string' },
-      voice: { type: 'string' },
-      pace: { type: 'string' },
-      format: { type: 'string' },
-      output: { type: 'string' },
+      instance: text,
+      'discovery-dir': text,
+      'source-root': text,
+      voice: text,
+      pace: text,
+      format: text,
+      output: text,
       overwrite: { type: 'boolean' },
       'confirm-cancel': { type: 'boolean' },
-      'wait-seconds': { type: 'string' },
+      'wait-seconds': text,
     },
   });
   if (a.values.instance && !ID.test(a.values.instance)) fail('invalid_instance');
@@ -256,17 +255,38 @@ export function argumentsFor(args) {
     fail(ARGS);
   return { ...a, pace, wait };
 }
-/** @param {string|undefined} file */
-export async function inputFile(file) {
-  if (!file) fail('file_required');
-  const resolved = await fs.realpath(localPath(file)).catch(() => fail('file_unavailable'));
-  localPath(resolved);
-  const stat = await fs.stat(resolved);
-  if (!stat.isFile()) fail('file_unavailable');
-  if (!FORMATS.includes(path.extname(resolved).slice(1).toLowerCase()))
+/** @param {string} [input] */
+export async function openUpload(input, document = false) {
+  if (!input) fail('file_required');
+  const target = localPath(
+    await fs.realpath(localPath(input)).catch(() => fail('file_unavailable')),
+  );
+  if (!(await fs.stat(target)).isFile()) fail('file_unavailable');
+  if (document && !FORMATS.includes(path.extname(target).slice(1).toLowerCase()))
     fail('unsupported_document', 'unsupported');
-  if (!stat.size || stat.size > 128 * 1024 * 1024) fail('invalid_file_size');
-  return { path: resolved, size: stat.size };
+  const handle = await fs.open(target, 'r');
+  try {
+    const stat = await handle.stat();
+    if (!stat.isFile() || !stat.size) fail('invalid_file_size');
+    return {
+      path: target,
+      length: stat.size,
+      stream: handle.createReadStream({ end: stat.size - 1 }),
+    };
+  } catch (error) {
+    await handle.close();
+    throw error;
+  }
+}
+/** @param {number} bytes @param {number} warningBytes @param {H['progress']} progress */
+export function adviseLargeUpload(bytes, warningBytes, progress) {
+  if (bytes > warningBytes)
+    progress({
+      code: 'large_upload',
+      bytes,
+      warningBytes,
+      message: 'This large file may take longer to process.',
+    });
 }
 /** @param {D} d @param {string|undefined} wanted */
 async function voice(d, wanted) {
@@ -308,16 +328,16 @@ async function outputPath(output, overwrite, format) {
   return target;
 }
 /** @param {D} d @param {string} id @param {string} target @param {boolean} overwrite @param {string} format */
-export async function download(d, id, target, overwrite, format) {
+async function download(d, id, target, overwrite, format) {
   const temp = `${target}.part-${randomBytes(8).toString('hex')}`;
   let handle;
   try {
-    const res = await request(d, `/exports/${encodeURIComponent(id)}/download`);
+    const res = await request(d, `/exports/${id}/download`);
     await pipeline(res, createWriteStream(temp, { flags: 'wx' }));
     handle = await fs.open(temp, 'r');
     const size = (await handle.stat()).size,
       head = Buffer.alloc(16);
-    await handle.read(head, 0, 16, 0);
+    await handle.read(head);
     const valid =
       format === 'wav'
         ? head.toString('ascii', 0, 4) === 'RIFF' && head.toString('ascii', 8, 12) === 'WAVE'
@@ -325,8 +345,8 @@ export async function download(d, id, target, overwrite, format) {
           ? head.toString('ascii', 4, 8) === 'ftyp'
           : head.toString('ascii', 0, 3) === 'ID3' ||
             (head[0] === 255 && ((head[1] || 0) & 224) === 224);
-    const length = Number(res.headers['content-length'] || size);
-    if (size < 16 || size !== length || !valid) fail('invalid_audio');
+    if (size < 16 || size !== Number(res.headers['content-length'] || size) || !valid)
+      fail('invalid_audio');
     await handle.close();
     handle = undefined;
     if (overwrite) await fs.rename(temp, target);
@@ -337,55 +357,50 @@ export async function download(d, id, target, overwrite, format) {
     await fs.unlink(temp).catch(() => {});
   }
 }
-/** @param {E} item */
-function jobSummary(item) {
-  const { id: jobId, status: jobStatus, progress } = item.job;
+/** @param {J} job */
+function jobSummary({ id: jobId, status: jobStatus, progress }) {
   return { jobId, jobStatus, progress };
 }
 /** @param {Args} a @param {D} d @param {H} hooks */
 async function jobCommand(a, d, hooks) {
-  const action = a.positionals[1],
+  const { output, overwrite = false } = a.values;
+  const action = a.positionals[1] || '',
     id = a.positionals[2];
-  if (
-    !id ||
-    !ID.test(id) ||
-    !['status', 'pause', 'resume', 'cancel', 'download'].includes(action || '')
-  )
-    fail(ARGS);
-  if (['pause', 'resume', 'cancel'].includes(action || '')) {
+  if (!id || !ID.test(id)) fail(ARGS);
+  if (['pause', 'resume', 'cancel'].includes(action)) {
     const job = /** @type {J} */ (await json(d, `/exports/${id}/${action}`, 'POST', {}));
-    return success('job_updated', jobSummary({ job, format: '' }));
+    return success('job_updated', jobSummary(job));
   }
-  const item = /** @type {E} */ (await json(d, `/exports/${id}`));
-  if (action === 'status') return success('job_status', jobSummary(item));
-  if (!AUDIO.includes(item.format)) fail('unsupported_export', 'unsupported');
-  const target = await outputPath(a.values.output, !!a.values.overwrite, item.format);
-  if (item.job.status !== 'succeeded') return needsUser('export_not_ready', jobSummary(item));
-  const bytes = await download(d, id, target, !!a.values.overwrite, item.format);
+  if (action !== 'status' && action !== 'download') fail(ARGS);
+  /** @type {E} */ const { job, format } = await json(d, `/exports/${id}`);
+  const summary = jobSummary(job);
+  if (action === 'status') return success('job_status', summary);
+  if (!AUDIO.includes(format)) fail('unsupported_export', 'unsupported');
+  const target = await outputPath(output, overwrite, format);
+  if (job.status !== 'succeeded') return needsUser('export_not_ready', summary);
+  const bytes = await download(d, id, target, overwrite, format);
   hooks.progress({ jobId: id, progress: 1 });
-  return success('export_downloaded', { output: target, bytes, ...jobSummary(item) });
+  return success('export_downloaded', { output: target, bytes, ...summary });
 }
 /** @param {Args} a @param {D} d @param {string} id @param {string} target @param {string} format @param {H} hooks */
 async function waitExport(a, d, id, target, format, hooks) {
   const deadline = Date.now() + a.wait * 1000;
   let previous = -1;
   for (;;) {
-    const item = /** @type {E} */ (await json(d, `/exports/${id}`));
-    if (previous !== item.job.progress) {
-      previous = item.job.progress;
+    /** @type {E} */ const { job } = await json(d, `/exports/${id}`);
+    if (previous !== job.progress) {
+      previous = job.progress;
       hooks.progress({ jobId: id, progress: previous });
     }
-    if (item.job.status === 'succeeded')
-      return {
-        status: 'success',
-        code: 'export_completed',
+    if (job.status === 'succeeded')
+      return success('export_completed', {
         jobId: id,
         output: target,
         bytes: await download(d, id, target, !!a.values.overwrite, format),
-      };
-    if (['failed', 'canceled', 'paused', 'interrupted'].includes(item.job.status))
-      return needsUser('export_stopped', jobSummary(item));
-    if (Date.now() >= deadline) return needsUser('export_running', jobSummary(item));
+      });
+    if (['failed', 'canceled', 'paused', 'interrupted'].includes(job.status))
+      return needsUser('export_stopped', jobSummary(job));
+    if (Date.now() >= deadline) return needsUser('export_running', jobSummary(job));
     await hooks.sleep(500);
   }
 }
@@ -393,102 +408,91 @@ async function waitExport(a, d, id, target, format, hooks) {
 async function waitReader(a, d, id, hooks) {
   const deadline = Date.now() + a.wait * 1000;
   for (;;) {
-    const result = /** @type {{status:string}} */ (await json(d, `/read-requests/${id}`));
-    if (result.status === 'playing') return success('playback_started');
-    if (a.positionals[0] === 'open' && result.status === 'opened') return success('reader_opened');
-    if (result.status === 'failed') fail('playback_failed');
-    if (result.status === ACTION || Date.now() >= deadline)
-      return needsUser('press_play_in_reader');
+    /** @type {{status:string}} */ const { status } = await json(d, `/read-requests/${id}`);
+    if (status === 'playing') return success('playback_started');
+    if (a.positionals[0] === 'open' && status === 'opened') return success('reader_opened');
+    if (status === 'failed') fail('playback_failed');
+    if (status === ACTION || Date.now() >= deadline) return needsUser('press_play_in_reader');
     await hooks.sleep(250);
   }
 }
-/** @param {Args} a @param {D} d @param {S} status @param {Awaited<ReturnType<typeof inputFile>>} file @param {H} hooks */
-async function documentCommand(a, d, status, file, hooks) {
-  const command = a.positionals[0],
-    voiceId = await voice(d, a.values.voice);
-  if (file.size > status.maxUploadBytes) fail('upload_too_large');
-  const format = a.values.format || 'mp3';
-  if (command === 'export' && (!AUDIO.includes(format) || !status.formats.includes(format)))
-    fail('unsupported_export', 'unsupported');
-  if (command === 'export' && format === 'm4b' && !status.ffmpegAvailable)
-    fail('ffmpeg_required', ACTION);
-  const target =
-    command === 'export' ? await outputPath(a.values.output, !!a.values.overwrite, format) : '';
-  /** @type {{id:string}} */ const document = await json(
+/** @param {Args} a @param {D} d @param {S} status @param {Upload} upload @param {H} hooks */
+async function documentCommand(a, d, status, upload, hooks) {
+  const voiceId = await voice(d, a.values.voice),
+    format = a.values.format || 'mp3';
+  let target;
+  if (a.positionals[0] === 'export') {
+    if (!AUDIO.includes(format) || !status.formats.includes(format))
+      fail('unsupported_export', 'unsupported');
+    if (format === 'm4b' && !status.ffmpegAvailable) fail('ffmpeg_required', ACTION);
+    target = await outputPath(a.values.output, !!a.values.overwrite, format);
+  }
+  adviseLargeUpload(upload.length, status.maxUploadBytes, hooks.progress);
+  const filename = encodeURIComponent(path.basename(upload.path));
+  /** @type {{id:string}} */
+  const { id: documentId } = await json(
     d,
-    `/documents/upload?filename=${encodeURIComponent(path.basename(file.path))}`,
+    `/documents/upload?filename=${filename}`,
     'POST',
-    await fs.readFile(file.path),
+    undefined,
+    upload,
   );
-  if (!ID.test(document.id)) fail(BAD);
-  if (command === 'export') {
-    /** @type {J} */ const started = await json(d, '/exports', 'POST', {
-      documentId: document.id,
-      voiceId,
-      pace: a.pace,
+  if (!ID.test(documentId)) fail(BAD);
+  const speech = { documentId, voiceId, pace: a.pace };
+  if (target) {
+    /** @type {J} */ const { id } = await json(d, '/exports', 'POST', {
+      ...speech,
       format,
       layout: 'single',
     });
-    if (!ID.test(started.id)) fail(BAD);
-    return {
-      documentId: document.id,
-      ...(await waitExport(a, d, started.id, target, format, hooks)),
-    };
+    if (!ID.test(id)) fail(BAD);
+    return { documentId, ...(await waitExport(a, d, id, target, format, hooks)) };
   }
-  /** @type {{requestId:string,ticket:string}} */ const opened = await json(
-    d,
-    '/read-requests',
-    'POST',
-    {
-      documentId: document.id,
-      voiceId,
-      pace: a.pace,
-      autoplay: command === 'read',
-    },
-  );
-  if (!ID.test(opened.requestId)) fail(BAD);
-  const result = (await reader(d, opened.ticket, hooks))
-    ? await waitReader(a, d, opened.requestId, hooks)
+  const read = { ...speech, autoplay: a.positionals[0] === 'read' };
+  /** @type {{requestId:string,ticket:string}} */
+  const { requestId, ticket } = await json(d, '/read-requests', 'POST', read);
+  if (!ID.test(requestId)) fail(BAD);
+  const result = (await reader(d, ticket, hooks))
+    ? await waitReader(a, d, requestId, hooks)
     : needsUser('open_reader');
-  return { ...result, documentId: document.id, requestId: opened.requestId };
+  return { ...result, documentId, requestId };
 }
 /** @param {string[]} args @param {Partial<H>} [overrides] */
 export async function main(args, overrides = {}) {
+  /** @type {H} */
   const hooks = {
     launch,
-    sleep: (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-    progress: (/** @type {object} */ event) => process.stderr.write(JSON.stringify(event) + '\n'),
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    progress: (event) => process.stderr.write(JSON.stringify(event) + '\n'),
     ...overrides,
   };
+  let file;
   try {
     const a = argumentsFor(args),
-      command = a.positionals[0] || '';
-    if (!['status', 'voices', 'open', 'read', 'export', 'job'].includes(command)) fail(ARGS);
-    const file = ['open', 'read', 'export'].includes(command)
-      ? await inputFile(a.positionals[1])
-      : undefined;
+      command = a.positionals[0] ?? '';
+    if (['open', 'read', 'export'].includes(command))
+      file = await openUpload(a.positionals[1], true);
+    else if (!['status', 'voices', 'job'].includes(command)) fail(ARGS);
     if (command === 'job' && a.positionals[1] === 'cancel' && !a.values['confirm-cancel'])
       fail('cancel_confirmation_required', ACTION);
     const { descriptor: d, status } = await connect(a);
-    if (command === 'status')
-      return success('ready', {
-        instanceId: d.instanceId,
-        version: status.version,
-        kind: d.kind,
-        formats: status.formats,
-        ffmpegAvailable: status.ffmpegAvailable,
-        engines: status.engines,
-      });
+    if (command === 'status') {
+      const { version, formats, ffmpegAvailable, engines } = status;
+      const info = { version, formats, ffmpegAvailable, engines };
+      return success('ready', { instanceId: d.instanceId, kind: d.kind, ...info });
+    }
     if (command === 'voices') return success('voices', { voices: await json(d, '/voices') });
     if (command === 'job') return await jobCommand(a, d, hooks);
     if (file) return await documentCommand(a, d, status, file, hooks);
-    return fail(ARGS);
+    fail(ARGS);
   } catch (error) {
     if (error instanceof ClientError) return { status: error.status, code: error.code };
     return { status: 'error', code: 'operation_failed' };
+  } finally {
+    file?.stream.destroy();
   }
 }
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+if (import.meta.main) {
   const result = await main(process.argv.slice(2));
   process.stdout.write(JSON.stringify(result) + '\n');
   process.exitCode = result.status === 'error' ? 1 : 0;

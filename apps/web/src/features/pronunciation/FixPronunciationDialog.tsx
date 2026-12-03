@@ -10,9 +10,9 @@
  * Does NOT belong: Finding the selection (reader/SentenceStyling) or the full list (PronunciationSection).
  */
 import { Check } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import type { SubmitEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { describeError } from '@/api/client';
 import {
   useDeletePronunciation,
   usePronunciations,
@@ -21,7 +21,7 @@ import {
 import type { Pronunciation } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { closeOnly, Dialog } from '@/components/ui/Dialog';
-import { Banner, Skeleton } from '@/components/ui/Feedback';
+import { Skeleton } from '@/components/ui/Feedback';
 import { OptionList } from '@/components/ui/Menu';
 import { usePlayer } from '@/features/player/PlayerProvider';
 import { PronunciationReference } from './PronunciationReference';
@@ -123,7 +123,7 @@ function FixForm({
         <OptionList label="Use it in" options={SCOPES} value={scope} onSelect={setScope} />
         {note ? <p className="text-[13px] text-muted">{note}</p> : null}
       </div>
-      {failed ? <Banner tone="error">{describeError(failed)}</Banner> : null}
+      {failed ? <FailureBanner error={failed} /> : null}
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={onClose}>
           Cancel
@@ -163,7 +163,7 @@ export function FixPronunciationDialog(props: Readonly<FixProps>) {
     >
       {rules.data ? <FixForm {...props} rules={rules.data} onClose={close} /> : null}
       {rules.isPending ? <Skeleton className="h-40" /> : null}
-      {rules.isError ? <Banner tone="error">{describeError(rules.error)}</Banner> : null}
+      {rules.isError ? <FailureBanner error={rules.error} /> : null}
     </Dialog>
   );
 }

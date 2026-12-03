@@ -6,11 +6,10 @@
  * Does NOT belong: Automatic detection or choosing the character's voice.
  */
 import { useState } from 'react';
-import { describeError } from '@/api/client';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useUpdateCharacterAliases } from '@/api/stylingQueries';
 import type { Character } from '@/api/types';
 import { Button } from '@/components/ui/Button';
-import { Banner } from '@/components/ui/Feedback';
 import { Field, Textarea } from '@/components/ui/Field';
 
 export function CharacterAliasEditor({
@@ -67,7 +66,7 @@ export function CharacterAliasEditor({
         <Button size="sm" type="submit" disabled={value === saved} loading={save.isPending}>
           Save aliases
         </Button>
-        {save.isError ? <Banner tone="error">{describeError(save.error)}</Banner> : null}
+        {save.isError ? <FailureBanner error={save.error} /> : null}
       </form>
     </details>
   );

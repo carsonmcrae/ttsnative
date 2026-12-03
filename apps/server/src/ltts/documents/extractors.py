@@ -30,6 +30,9 @@ _LIMITED: dict[DocumentType, Callable[[Path, str | None, ExtractionLimits], Extr
     DocumentType.HTML: extract_html_file,
     DocumentType.FB2: extract_fb2_file,
     DocumentType.MOBI: extract_mobi_file,
+    DocumentType.TEXT: extract_text_file,
+    DocumentType.PASTE: extract_text_file,
+    DocumentType.MARKDOWN: extract_markdown_file,
 }
 
 
@@ -46,10 +49,5 @@ def _check(extraction: Extraction, limits: ExtractionLimits) -> Extraction:
 
 
 def extract(path: Path, doc_type: DocumentType, title: str | None, limits: ExtractionLimits) -> Extraction:
-    if doc_type in (DocumentType.TEXT, DocumentType.PASTE):
-        result = extract_text_file(path, title)
-    elif doc_type is DocumentType.MARKDOWN:
-        result = extract_markdown_file(path, title)
-    else:
-        result = _LIMITED[doc_type](path, title, limits)
+    result = _LIMITED[doc_type](path, title, limits)
     return _check(result, limits)

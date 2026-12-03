@@ -12,6 +12,7 @@
  *   phone (features/lan/PairPage.tsx).
  */
 import { BookOpenCheck, ClipboardCopy, Lock, MicOff, ShieldAlert } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useEffect, useState } from 'react';
 import type { ApiError } from '@/api/client';
 import { describeError } from '@/api/client';
@@ -249,7 +250,7 @@ export function PairingCard({
           </Button>
         </div>
       )}
-      {newCode.isError ? <Banner tone="error">{describeError(newCode.error)}</Banner> : null}
+      {newCode.isError ? <FailureBanner error={newCode.error} /> : null}
     </div>
   );
 }
@@ -321,7 +322,7 @@ export function PairedDevices({
           Remove all
         </Button>
       ) : null}
-      {failure ? <Banner tone="error">{describeError(failure)}</Banner> : null}
+      {failure ? <FailureBanner error={failure} /> : null}
       <ConfirmDialog
         open={confirm !== null}
         onOpenChange={() => setConfirm(null)}

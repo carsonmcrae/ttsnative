@@ -72,8 +72,8 @@ and [supply chain](https://github.com/carsonmcrae/ttsnative/blob/main/docs/secur
 - **Other websites can't use it.** Requests from other sites, requests with an unexpected `Host`
   header, and state-changing requests without the app's own header are rejected. Responses carry a
   strict Content Security Policy.
-- **Untrusted documents are handled carefully.** Files are size-limited and checked against their real
-  type, then parsed in a separate process with a time limit. ZIP-based formats (DOCX and EPUB) are
+- **Untrusted documents are handled carefully.** Files are checked against their real type, and
+  parsing enforces disk space and processing limits. ZIP-based formats (DOCX and EPUB) are
   checked for archive bombs, encryption and unsafe names; XML entity declarations are refused; DOCX
   macros and EPUB scripts are never read.
 - **No AI language model in the pipeline.** Document text is only read aloud, never interpreted, so

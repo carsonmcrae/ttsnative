@@ -9,6 +9,7 @@ Does NOT belong: Replacing a live library, transmitting backups or taking a back
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import os
 import re
@@ -26,19 +27,18 @@ from zipfile import ZIP_STORED, BadZipFile, ZipFile
 
 from pydantic import ConfigDict, Field, ValidationError
 
-from ltts.common import MAX_PORTABLE_ARCHIVE_BYTES, ApiModel, ensure_free_space
+from ltts.common import ApiModel, ensure_free_space
 from ltts.db import MIGRATIONS
-from ltts.errors import ConflictError
+from ltts.errors import ConflictError, InsufficientStorageError
 from ltts.jobs import VOICE_DESIGN_JOB
 from ltts.recovery_sqlite import DATABASE, check_copy
 
 Scope = Literal["essential", "complete"]
 MANIFEST = "manifest.json"
-ROOTS = ("covers", "voices", "media/imports")
+ROOTS = ("covers", "voices", "media/imports", "included-books")
 MAX_ENTRIES = 100_000
 MAX_MANIFEST = 32 * 1024 * 1024
 BLOCK = 1024 * 1024
-MAX_UNPACK_BYTES = MAX_PORTABLE_ARCHIVE_BYTES
 _WINDOWS = os.name == "nt"
 _SAFE = re.compile(r"[A-Za-z0-9_. -]{1,180}")
 _RESERVED = re.compile(r"(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?")
@@ -47,7 +47,7 @@ _RESERVED = re.compile(r"(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?")
 class BackupFile(ApiModel):
     model_config = ConfigDict(extra="forbid")
     path: str = Field(max_length=600)
-    bytes: int = Field(ge=0, le=MAX_UNPACK_BYTES)
+    bytes: int = Field(ge=0)
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
@@ -233,7 +233,7 @@ def _read_manifest(zipped: ZipFile) -> PortableManifest:
             raise _invalid()
         names.add(folded)
     wanted = {item.path: item.bytes for item in manifest.files} | {MANIFEST: zipped.getinfo(MANIFEST).file_size}
-    if DATABASE not in wanted or len(wanted) != len(entries) or sum(wanted.values()) > MAX_UNPACK_BYTES:
+    if DATABASE not in wanted or len(wanted) != len(entries):
         raise _invalid()
     for archive_entry in entries:
         if (
@@ -319,6 +319,12 @@ def verify_archive(path: Path, staging: Path | None = None) -> PortableManifest:
                 _check_database(staging / DATABASE, manifest.schema_version)
             return manifest
     except (BadZipFile, OSError, sqlite3.DatabaseError, RuntimeError) as error:
+        if (isinstance(error, OSError) and error.errno in (errno.ENOSPC, errno.EDQUOT)) or (
+            isinstance(error, sqlite3.DatabaseError) and getattr(error, "sqlite_errorcode", None) == sqlite3.SQLITE_FULL
+        ):
+            raise InsufficientStorageError(
+                "The disk filled while checking or restoring this backup. Free up space and try again."
+            ) from error
         raise _invalid() from error
 
 

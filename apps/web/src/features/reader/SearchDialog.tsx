@@ -7,13 +7,12 @@
  * Does NOT belong: Matching (the server) or player coordination (ReaderPage).
  */
 import { Search } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
-import { describeError } from '@/api/client';
 import { useDocumentSearch } from '@/api/readingQueries';
 import type { SectionOut } from '@/api/types';
 import { Dialog } from '@/components/ui/Dialog';
-import { Banner } from '@/components/ui/Feedback';
 import { Input } from '@/components/ui/Field';
 import { Listbox, ListboxOption } from '@/components/ui/Listbox';
 import { cn } from '@/lib/cn';
@@ -116,9 +115,7 @@ export function SearchDialog({
         {wanted && (!current || results.isFetching) ? 'Searching the document…' : null}
         {data && !results.isFetching ? summary(data.total, hits.length) : null}
       </div>
-      {current && results.isError ? (
-        <Banner tone="error">{describeError(results.error)}</Banner>
-      ) : null}
+      {current && results.isError ? <FailureBanner error={results.error} /> : null}
       <Listbox
         id={resultsId}
         label="Matching sentences"

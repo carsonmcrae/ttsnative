@@ -123,6 +123,24 @@ def test_every_api_route_a_paired_device_can_reach_is_listed(client: TestClient)
     assert reachable == REACHABLE
 
 
+def test_paired_lan_client_cannot_request_or_approve_builtin_assistant_commands(
+    client: TestClient, lan: Services
+) -> None:
+    device = paired(client, lan)
+    path = "/api/local-assistant/commands"
+    command = {"conversationId": "a" * 32, "command": "Create a new book in the writing desk"}
+    host_proposal = client.post(path, json=command)
+    assert host_proposal.status_code == 200
+    [proposal] = host_proposal.json()["proposals"]
+    decision = {"conversationId": command["conversationId"], "ticket": proposal["ticket"], "approve": True}
+
+    for endpoint, body in ((path, command), (f"{path}/decision", decision)):
+        denied = device.post(endpoint, json=body)
+        assert (denied.status_code, denied.json()["error"]["code"]) == (403, "not_allowed_remotely")
+    assert client.get("/api/manuscripts").json() == []
+    assert client.post(f"{path}/decision", json=decision).json()["results"][0]["status"] == "completed"
+
+
 def test_dialogue_tag_edits_merge_with_the_latest_tags_across_devices(client: TestClient, lan: Services) -> None:
     device = paired(client, lan)
     route = "/api/preferences/dialogue"

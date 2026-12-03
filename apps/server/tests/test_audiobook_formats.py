@@ -28,8 +28,6 @@ from fastapi.testclient import TestClient
 
 from conftest import wait_job
 from ltts.container import Services
-from ltts.documents.details import MAX_COVER_BYTES
-from ltts.errors import UnsupportedDocumentError
 from ltts.exports import m4b
 from ltts.exports.assemble import Chapter, safe_filename
 
@@ -236,7 +234,7 @@ def test_a_read_along_epub_without_an_author_or_cover_leaves_them_out(client: Te
     assert not any(name.startswith("OEBPS/images/") for name in book.namelist())
 
 
-def test_details_and_cover_endpoints(client: TestClient, services: Services, tmp_path: Path) -> None:
+def test_details_and_cover_endpoints(client: TestClient, services: Services) -> None:
     doc_id = document(client)
     url = f"/api/documents/{doc_id}"
     assert client.get(f"{url}/details").json() == {"author": None, "narrator": None, "description": None,
@@ -244,14 +242,10 @@ def test_details_and_cover_endpoints(client: TestClient, services: Services, tmp
     saved = client.put(f"{url}/details", json={"author": "  A. Writer ", "description": ""}).json()
     assert saved["author"] == "A. Writer" and saved["description"] is None
     assert client.get(f"{url}/cover").json()["error"]["code"] == "cover_not_found"
-    big = tmp_path / "big.cover"
-    with big.open("wb") as handle:
-        handle.truncate(MAX_COVER_BYTES + 1)  # the store checks the size itself, whatever brought the file
-    with pytest.raises(UnsupportedDocumentError) as too_large:
-        services.details.set_cover(doc_id, big)
-    assert too_large.value.code == "cover_too_large"
     assert client.put(f"{url}/cover", content=b"GIF89a....").json()["error"]["code"] == "unsupported_cover"
-    assert client.put(f"{url}/cover", content=b"\xff\xd8\xff" + b"0" * (5 * 1024 * 1024 + 10)).status_code == 413
+    large_cover = PNG + b"\0" * (26 * 1024 * 1024)
+    assert client.put(f"{url}/cover", content=large_cover).json()["hasCover"] is True
+    assert client.get(f"{url}/cover").content == large_cover
     assert client.put(f"{url}/cover", content=PNG).json()["hasCover"] is True
     cover = client.get(f"{url}/cover")
     assert cover.headers["content-type"] == "image/png" and cover.content == PNG

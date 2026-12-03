@@ -64,11 +64,27 @@ describe('editing while the reader changes', () => {
     await waitFor(() => expect(field).toHaveFocus());
     expect([field.selectionStart, field.selectionEnd]).toEqual([2, 6]);
     expect(screen.getByRole('option', { name: /…$/ })).toBeInTheDocument();
+    view.rerender(<DocumentEditDialog {...props} error={new Error('Save problem')} />);
+    expect(screen.queryByRole('button', { name: 'Copy unsaved edit' })).not.toBeInTheDocument();
+    view.rerender(<DocumentEditDialog {...props} />);
     fireEvent.change(field, { target: { value: 'My draft' } });
     view.rerender(<DocumentEditDialog {...props} version={1} />);
     expect(screen.getByText(/Copy any unsaved text/)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Save edit' })).toBeDisabled();
     expect(field).toHaveValue('My draft');
+    const copy = screen.getByRole('button', { name: 'Copy unsaved edit' });
+    await user.click(copy);
+    expect(await screen.findByText('Edit copied.')).toBeVisible();
+    expect(await navigator.clipboard.readText()).toBe('My draft');
+    const denyClipboard = vi
+      .spyOn(navigator.clipboard, 'writeText')
+      .mockRejectedValueOnce(new Error('Clipboard blocked'));
+    await user.click(copy);
+    expect(
+      await screen.findByText('Copy the selected text with your copy shortcut.'),
+    ).toBeVisible();
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 'My draft'.length]);
+    denyClipboard.mockRestore();
     view.rerender(<DocumentEditDialog {...props} busy />);
     await user.keyboard('{Escape}');
     expect(props.onClose).not.toHaveBeenCalled();

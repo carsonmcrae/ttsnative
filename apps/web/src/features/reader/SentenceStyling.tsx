@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Act on what a reader selects in the text: style those sentences, add a sound effect to
- *   them, or fix how a word is said.
+ *   them, correct who speaks a quote, or fix how a word is said.
  * Scope: Watches the text selection in the reading view and, while sentences are selected, shows
  *   floating buttons beside it: "Voice & effect" opens the styling dialog for exactly those sentences
  *   (a selection that only touches a sentence's edge doesn't count), "Sound effect" opens the sound
@@ -11,7 +11,7 @@
  * Does NOT belong: The dialogs themselves (StyleSentencesDialog, SoundLibraryDialog,
  *   FixPronunciationDialog), the Sounds panel's own placement, or the cast dialog.
  */
-import { AudioLines, Sparkles, Volume2 } from 'lucide-react';
+import { AudioLines, Drama, Sparkles, Volume2 } from 'lucide-react';
 import { type ReactNode, type RefObject, useEffect, useState } from 'react';
 import type { SentenceStyle, SfxSound } from '@/api/types';
 import { Button } from '@/components/ui/Button';
@@ -131,6 +131,7 @@ export function SelectionStyler({
   styles,
   voiceId,
   onChanged,
+  onCorrectSpeaker,
   renderSelectionActions,
 }: Readonly<{
   documentId: string;
@@ -138,6 +139,7 @@ export function SelectionStyler({
   styles: ReadonlyMap<number, SentenceStyle>;
   voiceId: string;
   onChanged: () => void;
+  onCorrectSpeaker: (index: number) => void;
   renderSelectionActions?: (indexes: readonly number[]) => ReactNode;
 }>) {
   const selected = useSelectedSentences(root);
@@ -178,6 +180,16 @@ export function SelectionStyler({
             Voice & effect
             {selected.indexes.length > 1 ? ` (${selected.indexes.length})` : ''}
           </Button>
+          {selected.first === selected.last ? (
+            <Button
+              size="sm"
+              icon={<Drama size={14} />}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => onCorrectSpeaker(selected.first)}
+            >
+              Correct speaker
+            </Button>
+          ) : null}
           <Button
             size="sm"
             icon={<Volume2 size={14} />}

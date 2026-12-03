@@ -7,12 +7,14 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DatabaseBackup } from 'lucide-react';
+import { useLocation } from 'react-router';
 import { api, describeError } from '@/api/client';
 import type { components } from '@/api/schema.gen';
 import { Button } from '@/components/ui/Button';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { formatBytes } from '@/lib/format';
+import { DevicePreferenceBackups } from './DevicePreferenceBackups';
 import { PortableBackups } from './PortableBackups';
 
 const base = '/api/recovery';
@@ -106,11 +108,14 @@ function Checkpoints() {
 }
 
 export function BackupRecovery() {
+  const { search } = useLocation();
+  const beforeUpdate = new URLSearchParams(search).get('backup') === 'update';
   if (!onThisComputer())
     return <p className="text-sm text-muted">Manage backups on the computer running TTSNative.</p>;
   return (
     <div className="grid min-w-0 gap-5 text-sm">
-      <PortableBackups />
+      <PortableBackups key={String(beforeUpdate)} beforeUpdate={beforeUpdate} />
+      <DevicePreferenceBackups />
       <Checkpoints />
     </div>
   );

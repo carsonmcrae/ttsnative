@@ -3,7 +3,7 @@
 Every file the app can download is listed in
 [`manifest.json`](../../apps/server/src/ltts/modelstore/manifest.json) with an exact URL, size and
 SHA-256. Kokoro and Chatterbox hashes were confirmed against publisher metadata and a local
-download on 2026-10-19. The optional Piper pack's checksum sources are documented below.
+download on 2026-10-19. The optional Piper packs' checksum sources are documented below.
 
 ## Kokoro-82M v1.0 (default)
 
@@ -51,6 +51,19 @@ files against the manifest when it installs the pack. The two ONNX graphs carry 
 weights and the JSON files provide the voice configurations. TTSNative uses its existing ONNX
 Runtime and eSpeak NG dependencies to synthesize audio on the computer. The pack is a separate
 download from **Settings → Engines & models**.
+
+## Piper Russian (optional)
+
+The separate Russian pack contains **Denis**, a single-speaker 22,050 Hz Russian-language voice.
+It pins the late-2026 checkpoint fine-tuned from the CC0 Piper rdh voice using CC0 Russian recordings
+from the Open Home Foundation. The [pinned model card](https://huggingface.co/rhasspy/piper-voices/blob/cf910fb59f1d79ab3b625a63993a108751c6c25d/ru/ru_RU/denis/medium/MODEL_CARD)
+and [upstream training provenance](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md#voices-fine-tuned-from-rdh)
+identify this checkpoint and its base.
+
+The 63,221,984-byte ONNX file matched the SHA-256 published in the pinned Hugging Face LFS pointer.
+The 5,464-byte configuration was downloaded from that revision and hashed locally. Both files are
+verified before installation. The voice runs locally with the existing CPU ONNX Runtime and eSpeak
+NG dependencies.
 
 ## Qwen Voice Designer (optional)
 

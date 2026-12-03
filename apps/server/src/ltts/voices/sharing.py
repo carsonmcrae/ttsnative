@@ -28,7 +28,7 @@ from typing import Any, Literal, cast
 from pydantic import Field, ValidationError, field_validator
 
 from ltts import __version__
-from ltts.common import MAX_VOICE_PACKAGE_BYTES, MB, ApiModel, new_id, plain_text, utc_now
+from ltts.common import MB, ApiModel, new_id, plain_text, utc_now
 from ltts.config import Settings
 from ltts.engines.base import Delivery
 from ltts.errors import ConflictError, UnsupportedDocumentError
@@ -45,7 +45,6 @@ from ltts.voices.styles import STYLE_SOURCES
 
 log = logging.getLogger("ltts.voices.sharing")
 EXTENSION = ".ttsvoice"
-MAX_PACKAGE_BYTES = MAX_VOICE_PACKAGE_BYTES  # the security middleware allows this much on the import routes
 _MANIFEST = "manifest.json"
 _REFERENCE = "reference.wav"
 _VOICE = "voice.safetensors"

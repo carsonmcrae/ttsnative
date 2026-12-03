@@ -24,6 +24,29 @@ const example = {
   compatible: true,
 };
 
+it('opens the update backup path with Complete selected and sends that archive scope', async () => {
+  const user = userEvent.setup();
+  const { calls } = mockApi({
+    [`GET ${root}/archives`]: [],
+    [`GET ${root}`]: [],
+    [`POST ${root}/archives`]: {},
+  });
+  renderWithApp(<BackupRecovery />, {
+    path: '/settings',
+    route: '/settings?backup=update#backup-recovery',
+  });
+  expect(screen.getByLabelText('Backup scope')).toHaveValue('complete');
+  expect(screen.getByText(/save the ZIP to a separate drive/i)).toBeVisible();
+  expect(screen.getByText(/manuscripts, revisions, comments/)).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Return to About & updates' })).toHaveAttribute(
+    'href',
+    '/settings#about',
+  );
+  await user.click(screen.getByRole('button', { name: 'Create portable backup' }));
+  await screen.findByText(/Backup created/);
+  expect(calls.find(({ method }) => method === 'POST')?.body).toBe('{"scope":"complete"}');
+});
+
 it('creates, verifies and restores a separate copy', async () => {
   const user = userEvent.setup();
   const records: (typeof example)[] = [];

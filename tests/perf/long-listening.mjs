@@ -209,7 +209,7 @@ writeFileSync(
       'renderer_outside_heap',
       'nodes',
       'listeners',
-      ...types,
+      ...types.map((type) => `process_${type}`),
       'sentence',
     ].join(','),
     ...rows.map((row) =>

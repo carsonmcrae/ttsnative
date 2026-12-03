@@ -22,7 +22,7 @@ from typing import cast
 from ltts.common import utc_now
 from ltts.db import Database
 from ltts.documents.edit_blocks import move_section_anchors
-from ltts.documents.originals import Source, save_source
+from ltts.documents.originals import Source, StoredMarkdown, markdown_source, save_source
 from ltts.documents.schemas import (
     CHARS_PER_SECOND,
     DocumentDetail,
@@ -99,6 +99,9 @@ class DocumentRepository:
         with self._db.connect() as conn:
             return int(conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0])
 
+    def markdown_source(self, document_id: str, max_bytes: int) -> StoredMarkdown:
+        return markdown_source(self._db, document_id, max_bytes)
+
     def insert(
         self,
         meta: dict[str, object],
@@ -106,6 +109,8 @@ class DocumentRepository:
         segments: list[Segment],
         annotations: Sequence[tuple[int, str, str]] = (),
         source: Source | None = None,
+        *,
+        author: str | None = None,
     ) -> None:
         """Store a document with its sentences and their ``(sentence, kind, value)`` annotations (checked already)."""
         with self._db.connect() as conn:
@@ -117,7 +122,15 @@ class DocumentRepository:
                 {**meta, "sections_json": json.dumps([asdict(s) for s in sections]), "created_at": utc_now()},
             )
             if source is not None:
-                save_source(conn, cast(str, meta["id"]), source, str(meta.get("formatting", "{}")))
+                save_source(
+                    conn,
+                    cast(str, meta["id"]),
+                    source,
+                    str(meta.get("formatting", "{}")),
+                    cast(str | None, meta.get("edited_markdown")),
+                )
+            if author:
+                conn.execute("INSERT INTO document_details (document_id,author) VALUES (?,?)", (meta["id"], author))
             conn.executemany(
                 "INSERT INTO segments VALUES (?, ?, ?, ?, ?, ?, ?)",
                 [
@@ -157,8 +170,8 @@ class DocumentRepository:
         """One document's library summary, without counting as opening it."""
         return self._one(document_id, opened=False)[1]
 
-    def get(self, document_id: str) -> DocumentDetail:
-        row, summary = self._one(document_id, opened=True)
+    def get(self, document_id: str, *, opened: bool = True) -> DocumentDetail:
+        row, summary = self._one(document_id, opened=opened)
         return DocumentDetail(
             **summary.model_dump(),
             sections=[SectionOut(**s) for s in json.loads(row["sections_json"])],

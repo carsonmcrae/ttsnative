@@ -163,8 +163,17 @@ function main() {
   node(noticeArgs, { env });
   if (store) {
     storeBuild(version, env);
-    return;
+  } else {
+    directBuild(version, env);
   }
+  copyFileSync(
+    path.join(desktopDir, 'runtime', 'runtime-manifest.json'),
+    path.join(outDir, 'desktop-runtime-manifest.json'),
+  );
+}
+
+/** @param {string} version @param {NodeJS.ProcessEnv} env */
+function directBuild(version, env) {
   tauriBuild(version, env);
   const built = readdirSync(nsisDir).find((name) => name.endsWith('-setup.exe'));
   if (!built) throw new BootstrapError(`No installer was produced in ${nsisDir}.`);
@@ -178,10 +187,6 @@ function main() {
   const sha256 = createHash('sha256').update(readFileSync(target)).digest('hex');
   writeFileSync(`${target}.sha256`, `${sha256}  ${name}\n`);
   writeFileSync(path.join(outDir, 'version.txt'), version);
-  copyFileSync(
-    path.join(desktopDir, 'runtime', 'runtime-manifest.json'),
-    path.join(outDir, 'desktop-runtime-manifest.json'),
-  );
   ok(`${name}: ${(statSync(target).size / 1_048_576).toFixed(0)} MB, SHA-256 ${sha256}`);
 }
 

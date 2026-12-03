@@ -9,6 +9,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { PlaybackController } from '@/features/player/controller';
+import { stubDictation } from '@/test/dictation';
 import { json, mockApi, PlayerSpy, preferences, renderWithApp, voice } from '@/test/render';
 import SimpleTtsPage from './SimpleTtsPage';
 import { speechChunks } from './simplePlayback';
@@ -38,6 +39,26 @@ afterEach(() => {
 function setText(text: string) {
   fireEvent.change(screen.getByLabelText('Text to read'), { target: { value: text } });
 }
+
+it('keeps existing text and appends final local dictation', async () => {
+  stubDictation('A spoken line.');
+  mockApi(base);
+  renderWithApp(<SimpleTtsPage />);
+  setText('A typed line.\n\n');
+  const user = userEvent.setup();
+  const frame = vi.spyOn(globalThis, 'requestAnimationFrame').mockReturnValue(1);
+  await user.click(screen.getByRole('button', { name: 'Dictate' }));
+  const field = screen.getByLabelText<HTMLTextAreaElement>('Text to read');
+  expect(field).toHaveValue('A typed line.\n\nA spoken line.');
+  const positionAfterDictation = frame.mock.lastCall?.[0];
+  expect(positionAfterDictation).toBeTypeOf('function');
+  positionAfterDictation?.(1);
+  expect(field.selectionStart).toBe(field.value.length);
+  setText('Typed after dictation.');
+  field.setSelectionRange(2, 2);
+  positionAfterDictation?.(2);
+  expect(field.selectionStart).toBe(2);
+});
 
 function mediaElement() {
   const media = vi.mocked(HTMLMediaElement.prototype.play).mock.contexts.at(-1);
@@ -207,7 +228,9 @@ it('replaces the draft only after a file has been opened and lets its text be ed
   const field = screen.getByLabelText('Open file');
   fireEvent.change(field, { target: { files: [] } });
   const file = new File([PASSAGE], 'passage.txt', { type: 'text/plain' });
+  Object.defineProperty(file, 'size', { value: 26 * 1024 * 1024 });
   await user.upload(field, file);
+  expect(screen.getByText('Large file')).toBeVisible();
   expect(await screen.findByText('Opening file…')).toBeVisible();
   expect(screen.getByLabelText('Text to read')).toBeDisabled();
   expect(screen.getByLabelText('Text to read')).toHaveValue('Current draft');

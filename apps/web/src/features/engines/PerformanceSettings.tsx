@@ -6,6 +6,7 @@
  * Does NOT belong: Configuring the OS or installing a GPU driver.
  */
 import { Cpu, Gauge, MemoryStick, Monitor } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { describeError } from '@/api/client';
 import { useEngineDevice, useSystem } from '@/api/queries';
 import type { DevicePreference, EngineInfo, EnginePerformance, SystemInfo } from '@/api/types';
@@ -178,7 +179,7 @@ export function PerformanceSettings({ engines }: Readonly<{ engines: EngineInfo[
         Performance & hardware acceleration
       </h3>
       {system.isPending ? <Skeleton className="h-8" /> : null}
-      {system.isError ? <Banner tone="error">{describeError(system.error)}</Banner> : null}
+      {system.isError ? <FailureBanner error={system.error} /> : null}
       {system.data ? <HardwareInventory system={system.data} /> : null}
       {engines.flatMap((engine) =>
         engine.performance

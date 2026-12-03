@@ -66,8 +66,9 @@ class Settings(BaseSettings):
     agent_source_root: Path | None = None
     agent_discovery_dir: Path | None = None
 
-    # Upload and extraction limits (server-side; the browser's checks are only a convenience).
+    # CLI/MCP upload warning threshold and non-file request / remote page budget.
     max_upload_mb: int = Field(default=25, ge=1, le=500)
+    # Independent extraction limits enforced after a file is accepted.
     max_text_chars: int = Field(default=2_000_000, ge=1_000)
     max_pdf_pages: int = Field(default=2_000, ge=1)
     max_archive_entries: int = Field(default=5_000, ge=10)

@@ -12,15 +12,14 @@
  * Does NOT belong: Styling chosen sentences (StyleSentencesDialog) or synthesis.
  */
 import { Drama } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { describeError } from '@/api/client';
 import { useVoices } from '@/api/queries';
 import { useCast, useStyleSentences } from '@/api/stylingQueries';
 import type { DocumentStyles, SectionOut, SentenceStyle } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
-import { Banner } from '@/components/ui/Feedback';
 import { Field, Select, Switch } from '@/components/ui/Field';
 import { CharacterCast } from './CharacterCast';
 import { CastReview } from './CastReview';
@@ -37,6 +36,7 @@ export function CastButton({
   onChanged,
   onPreview,
   onJump,
+  onCorrectSpeaker,
 }: Readonly<{
   documentId: string;
   character?: string | null;
@@ -48,6 +48,7 @@ export function CastButton({
   onChanged: () => void;
   onPreview: () => void;
   onJump: (segment: number, section: number) => void;
+  onCorrectSpeaker: (index: number) => void;
 }>) {
   const [open, setOpen] = useState(Boolean(character));
   const [styleActive, setStyleActive] = useState(false);
@@ -106,7 +107,7 @@ export function CastButton({
             with a sound before them.
           </p>
           {activeIndex === null ? null : (
-            <div>
+            <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
                 onClick={() => {
@@ -115,6 +116,15 @@ export function CastButton({
                 }}
               >
                 Style the sentence being read
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setOpen(false);
+                  onCorrectSpeaker(activeIndex);
+                }}
+              >
+                Correct speaker for the sentence being read
               </Button>
             </div>
           )}
@@ -186,8 +196,8 @@ export function CastButton({
               </Button>
             </div>
           ) : null}
-          {cast.isError ? <Banner tone="error">{describeError(cast.error)}</Banner> : null}
-          {clear.isError ? <Banner tone="error">{describeError(clear.error)}</Banner> : null}
+          {cast.isError ? <FailureBanner error={cast.error} /> : null}
+          {clear.isError ? <FailureBanner error={clear.error} /> : null}
         </div>
       </Dialog>
       {styleActive && activeIndex !== null ? (

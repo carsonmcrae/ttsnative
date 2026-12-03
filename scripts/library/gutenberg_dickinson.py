@@ -92,91 +92,118 @@ def _section_heading(lines: list[str], i: int) -> tuple[str, int] | None:
     return None
 
 
-def parse(text: str) -> list[Section]:
-    lines = _body_lines(text)
-    sections: list[Section] = []
-    series = 0
-    current: Section | None = None
-    poem: Poem | None = None
-    stanza: list[str] = []
-    i = 0
+class _Parser:
+    def __init__(self, lines: list[str]) -> None:
+        self.lines = lines
+        self.sections: list[Section] = []
+        self.series = 0
+        self.section: Section | None = None
+        self.poem: Poem | None = None
+        self.stanza: list[str] = []
 
-    def flush_stanza() -> None:
-        nonlocal stanza
-        if stanza and poem is not None:
-            poem.stanzas.append(stanza)
-        stanza = []
+    def _flush_stanza(self) -> None:
+        if self.stanza and self.poem is not None:
+            self.poem.stanzas.append(self.stanza)
+        self.stanza = []
 
-    while i < len(lines):
-        line = lines[i]
-        if line.strip() == "POEMS" and i + 2 < len(lines) and lines[i + 2].strip() == "by EMILY DICKINSON":
-            flush_stanza()
-            series, poem = series + 1, None
-            current = None
-            i += 3
-            continue
-        if _PREFACE.match(line.strip()):
-            flush_stanza()
-            current, poem = Section(series, "Preface"), None
-            sections.append(current)
-            i += 1
-            continue
-        heading = _section_heading(lines, i)
-        if heading:
-            flush_stanza()
-            current, poem = Section(series, title_case(heading[0])), None
-            sections.append(current)
-            i = heading[1]
-            continue
-        if current is None:
-            i += 1  # the series title page
-            continue
-        if not line.strip():
-            flush_stanza()
-            i += 1
-            continue
-        if current.name != "Preface" and _NUMBER.match(line):
-            numeral = _NUMBER.match(line).group(1)  # type: ignore[union-attr]
-            if poem is not None and not poem.stanzas and not stanza:
-                poem.part = numeral  # a numbered part of the poem just announced, not a new poem
-            else:
-                flush_stanza()
-                poem = Poem(roman_to_int(numeral) or 0, None)
-                current.poems.append(poem)
-            i += 1
-            continue
-        if current.name == "Preface" and line.startswith("    "):
+    def _open_section(self, name: str) -> None:
+        self._flush_stanza()
+        self.section, self.poem = Section(self.series, name), None
+        self.sections.append(self.section)
+
+    def _open_poem(self, section: Section, numeral: str) -> None:
+        if self.poem is not None and not self.poem.stanzas and not self.stanza:
+            self.poem.part = numeral  # a numbered part of the poem just announced
+            return
+        self._flush_stanza()
+        self.poem = Poem(roman_to_int(numeral) or 0, None)
+        section.poems.append(self.poem)
+
+    def _read_note(self, poem: Poem, index: int) -> int:
+        start = index
+        while not self.lines[index].endswith("]"):
+            index += 1
+        note = " ".join(line.strip() for line in self.lines[start : index + 1])
+        poem.notes.append(note.strip("[]"))
+        return index + 1
+
+    def _read_paragraph(self, section: Section, index: int) -> int:
+        start = index
+        while (
+            index + 1 < len(self.lines)
+            and self.lines[index + 1].strip()
+            and not _section_heading(self.lines, index + 1)
+        ):
+            index += 1
+        section.prose.append(" ".join(line.strip() for line in self.lines[start : index + 1]))
+        return index + 1
+
+    def _read_content(self, section: Section, line: str, index: int) -> int:
+        preface = section.name == "Preface"
+        number = None if preface else _NUMBER.match(line)
+        if number:
+            self._open_poem(section, number.group(1))
+            return index + 1
+        poem = self.poem
+        if preface and line.startswith("    "):
             if poem is None:  # the series' epigraph, set as verse without a heading
-                poem = Poem(0, None)
-                current.poems.append(poem)
-            stanza.append(line)
-            i += 1
-            continue
-        if poem is not None and not poem.stanzas and not stanza and poem.title is None and _TITLE.match(line) and len(line) < 60:
+                self.poem = Poem(0, None)
+                section.poems.append(self.poem)
+            self.stanza.append(line)
+            return index + 1
+        if (
+            poem
+            and not poem.stanzas
+            and not self.stanza
+            and poem.title is None
+            and len(line) < 60
+            and _TITLE.match(line)
+        ):
             poem.title = title_case(line)
-            i += 1
-            continue
-        if poem is not None and not poem.stanzas and line.startswith("["):
-            note = [line]
-            while not note[-1].rstrip().endswith("]"):
-                i += 1
-                note.append(lines[i])
-            poem.notes.append(" ".join(part.strip() for part in note).strip("[]"))
-            i += 1
-            continue
-        if current.name == "Preface" or poem is None:
-            # Prose (the editors' prefaces, or a stray epigraph before the first section): paragraphs.
-            paragraph = [line.strip()]
-            while i + 1 < len(lines) and lines[i + 1].strip() and not _section_heading(lines, i + 1):
-                i += 1
-                paragraph.append(lines[i].strip())
-            current.prose.append(" ".join(paragraph))
-            i += 1
-            continue
-        stanza.append(line)
-        i += 1
-    flush_stanza()
-    return [s for s in sections if s.prose or s.poems]
+            return index + 1
+        if poem and not poem.stanzas and line.startswith("["):
+            return self._read_note(poem, index)
+        if preface or poem is None:
+            return self._read_paragraph(section, index)
+        self.stanza.append(line)
+        return index + 1
+
+    def _read_line(self, index: int) -> int:
+        line = self.lines[index]
+        stripped = line.strip()
+        if (
+            stripped == "POEMS"
+            and index + 2 < len(self.lines)
+            and self.lines[index + 2].strip() == "by EMILY DICKINSON"
+        ):
+            self._flush_stanza()
+            self.series += 1
+            self.section, self.poem = None, None
+            return index + 3
+        if _PREFACE.match(stripped):
+            self._open_section("Preface")
+            return index + 1
+        heading = _section_heading(self.lines, index)
+        if heading:
+            self._open_section(title_case(heading[0]))
+            return heading[1]
+        if self.section is None:
+            return index + 1  # the series title page
+        if not stripped:
+            self._flush_stanza()
+            return index + 1
+        return self._read_content(self.section, line, index)
+
+    def parse(self) -> list[Section]:
+        index = 0
+        while index < len(self.lines):
+            index = self._read_line(index)
+        self._flush_stanza()
+        return [section for section in self.sections if section.prose or section.poems]
+
+
+def parse(text: str) -> list[Section]:
+    return _Parser(_body_lines(text)).parse()
 
 
 def _verse(stanzas: list[list[str]]) -> str:
@@ -207,7 +234,8 @@ def _chapter(section: Section) -> Chapter:
         '<?xml version="1.0" encoding="utf-8"?>\n'
         f'<html xmlns="{XHTML}" xmlns:epub="{EPUB}" xml:lang="en-US" lang="en-US">'
         f"<head><title>{xml_text(section.title)}</title></head>"
-        f'<body epub:type="bodymatter"><section id="{section.stem}" epub:type="chapter">{"".join(parts)}</section></body></html>\n'
+        f'<body epub:type="bodymatter"><section id="{section.stem}" epub:type="chapter">'
+        f"{''.join(parts)}</section></body></html>\n"
     )
     return Chapter(stem=section.stem, title=section.title, xml=xml.encode("utf-8"))
 

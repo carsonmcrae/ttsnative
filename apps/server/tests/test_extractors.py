@@ -10,6 +10,7 @@ Does NOT belong: Hostile archive tests (test_document_security.py) or HTTP tests
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -77,8 +78,9 @@ def test_rejects_mismatched_or_unsupported(tmp_path: Path, name: str, data: byte
         b"Caf\xe9 \x96 ok",
     ],
 )
-def test_decodes_common_encodings(raw: bytes) -> None:
+def test_decodes_common_encodings(raw: bytes, tmp_path: Path) -> None:
     assert decode_bytes(raw) == "Café – ok"
+    assert texts(extract(write(tmp_path, "book.txt", raw), DocumentType.TEXT, None, LIMITS)) == ["Café – ok"]
 
 
 def test_text_chapters_become_sections() -> None:
@@ -89,6 +91,35 @@ def test_text_chapters_become_sections() -> None:
 
 def test_single_newline_text_is_one_paragraph_per_line() -> None:
     assert texts(text_to_extraction("one\ntwo\nthree", None)) == ["one", "two", "three"]
+
+
+def test_large_text_keeps_its_paragraphs_in_one_extraction(tmp_path: Path) -> None:
+    path = tmp_path / "book.txt"
+    with path.open("wb") as handle:
+        handle.write(b"First line.\r\nContinued.\r\n")
+        blank = b" " * 8192 + b"\r\n"
+        for _ in range(3300):
+            handle.write(blank)
+        handle.write(b"Second paragraph.\r\n")
+    assert path.stat().st_size > 25 * 1024 * 1024
+    result = extract(path, DocumentType.TEXT, None, LIMITS)
+    assert len(result.sections) == 1
+    assert texts(result) == ["First line. Continued.", "Second paragraph."]
+
+
+def test_text_reader_explains_an_overlong_line(tmp_path: Path) -> None:
+    path = write(tmp_path, "long-line.txt", b" " * 4500 + b"One word.")
+    with pytest.raises(DocumentExtractionError, match="Add line breaks") as error:
+        extract(path, DocumentType.TEXT, None, replace(LIMITS, max_text_chars=1000))
+    assert error.value.code == "document_limit"
+
+
+@pytest.mark.parametrize("kind", [DocumentType.MARKDOWN, DocumentType.HTML, DocumentType.FB2])
+def test_whole_source_parsers_explain_the_processing_budget(tmp_path: Path, kind: DocumentType) -> None:
+    path = write(tmp_path, "book", b"x" * 90)
+    with pytest.raises(DocumentExtractionError, match="too much source material") as error:
+        extract(path, kind, None, replace(LIMITS, max_archive_uncompressed_bytes=64))
+    assert error.value.code == "document_limit"
 
 
 def test_markdown_structure_links_images_and_code() -> None:
@@ -262,4 +293,12 @@ def test_text_limit(tmp_path: Path) -> None:
         extract(
             write(tmp_path, "t.txt", b"This is definitely longer than ten characters."), DocumentType.TEXT, "t", limits
         )
+    assert error.value.code == "text_limit"
+
+
+def test_markdown_text_limit_applies_to_readable_output(tmp_path: Path) -> None:
+    limits = replace(LIMITS, max_text_chars=12, max_archive_uncompressed_bytes=128)
+    path = write(tmp_path, "text-limit.md", b"**One paragraph.**\n\n_Another paragraph._")
+    with pytest.raises(DocumentExtractionError, match="characters of text; the limit is 12") as error:
+        extract(path, DocumentType.MARKDOWN, "t", limits)
     assert error.value.code == "text_limit"

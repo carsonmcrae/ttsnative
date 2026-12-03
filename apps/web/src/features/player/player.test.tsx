@@ -76,6 +76,25 @@ const savedPreferences = (calls: { method: string; path: string; body: unknown }
     .map((call) => JSON.parse(String(call.body)) as typeof preferences);
 
 describe('PlayerBar', () => {
+  it('follows playback after a keyboard seek', async () => {
+    api();
+    const { user, player, position, at } = await openPlayer();
+    position.focus();
+    await user.keyboard('{End}');
+    await at(4);
+    await user.keyboard('{Home}');
+    await at(1);
+    await user.click(within(player).getByRole('button', { name: 'Play' }));
+    await user.click(await within(player).findByRole('button', { name: 'Next sentence' }));
+    await waitFor(() =>
+      expect(document.querySelector('.reader-seg[aria-current="true"]')).toHaveAttribute(
+        'data-index',
+        '1',
+      ),
+    );
+    await at(2);
+  });
+
   it('plays, pauses and moves by sentence and by section', async () => {
     api();
     const { user, player, at } = await openPlayer();

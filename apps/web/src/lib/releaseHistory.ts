@@ -38,7 +38,7 @@ export function releaseName(release: Pick<ReleaseNotes, 'version' | 'publishedAs
 
 /** `2.1.0` for `2.1.0-dev.3+feat.abc`. */
 export function baseVersion(version: string): string {
-  return version.replace(/[-+].*$/, '');
+  return version.split(/[-+]/, 1)[0]!;
 }
 
 export function isDevelopmentBuild(version: string): boolean {
@@ -58,8 +58,9 @@ export function parseReleaseMarkdown(
   const sections: ReleaseSection[] = [];
   const summary: string[] = [];
   for (const line of markdown.replaceAll('\r\n', '\n').split('\n')) {
-    const heading = /^##\s+(.+)$/.exec(line);
-    const item = /^[-*]\s+(.+)$/.exec(line);
+    // The captured value is trimmed below, so the marker only has to consume one space.
+    const heading = /^##\s(.+)$/.exec(line);
+    const item = /^[-*]\s(.+)$/.exec(line);
     if (heading?.[1]) {
       const title = heading[1].trim();
       sections.push({ key: title.toLowerCase(), title, items: [] });

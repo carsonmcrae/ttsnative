@@ -35,9 +35,7 @@ const payload = {
 };
 
 function jsonFile(content: string) {
-  return Object.assign(new File([content], 'dictionary.json', { type: 'application/json' }), {
-    text: () => Promise.resolve(content),
-  });
+  return new File([content], 'dictionary.json', { type: 'application/json' });
 }
 
 afterEach(() => {
@@ -63,24 +61,21 @@ it('downloads versioned JSON on the host and imports missing rules from a select
   expect(chooseFile).toHaveBeenCalledOnce();
   fireEvent.change(file, { target: { files: [] } });
   expect(calls.some(({ method }) => method === 'POST')).toBe(false);
-  await user.upload(file, jsonFile(JSON.stringify(payload)));
+  const large = jsonFile(' '.repeat(3 * 1024 * 1024) + JSON.stringify(payload));
+  await user.upload(file, large);
+  expect(tools.getByText('Large file')).toBeVisible();
   expect(await tools.findByText('Added 1 · Skipped 0')).toBeVisible();
   expect(calls.find(({ method }) => method === 'POST')?.body).toBe(JSON.stringify(payload));
 });
 
-it.each([
-  ['malformed', '{oops', 'Choose a readable JSON pronunciation dictionary.'],
-  [
-    'oversized',
-    ' '.repeat(2 * 1024 * 1024 + 1),
-    'Choose a pronunciation dictionary no larger than 2 MB.',
-  ],
-])('rejects %s files before sending them to the local server', async (_, contents, message) => {
+it('rejects malformed JSON before sending it to the local server', async () => {
   const { calls } = mockApi({ 'GET /api/pronunciations': [] });
   renderWithApp(<PronunciationSection />);
   const files = await screen.findByLabelText('Choose pronunciation dictionary file');
-  await userEvent.upload(files, jsonFile(contents));
-  expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  await userEvent.upload(files, jsonFile('{oops'));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Choose a readable JSON pronunciation dictionary.',
+  );
   expect(calls.some(({ method }) => method === 'POST')).toBe(false);
 });
 

@@ -12,6 +12,43 @@ import { expect, test } from '@playwright/test';
 import { isSegmentAudio, pasteText, play, uploadFixture, waitForActiveSegment } from './helpers';
 
 test.describe('reading aloud', () => {
+  test('corrects a repeated quote and its pause from the selected reader passage', async ({
+    page,
+  }) => {
+    const quote = 'Mira says, “Meet me at the dock.”';
+    await pasteText(page, `${quote}\n\nRain taps the tin roof.\n\n${quote}`, 'Passage correction');
+    const occurrences = page.locator('.reader-seg').filter({ hasText: quote });
+    await expect(occurrences).toHaveCount(2);
+    const second = occurrences.nth(1);
+    const select = () =>
+      second.evaluate((element) => {
+        const range = new Range();
+        range.selectNodeContents(element);
+        const selection = document.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      });
+    await select();
+    await page.getByRole('button', { name: 'Correct speaker', exact: true }).click();
+    const correction = page.getByRole('dialog', { name: 'Correct speaker' });
+    const speaker = correction.getByLabel('Speaker for quote 1 of sentence 3');
+    await expect(speaker).toHaveValue('automatic');
+    await speaker.selectOption({ label: 'Use dialogue voice' });
+    await expect(speaker).toHaveValue('name:');
+    await correction.getByRole('button', { name: 'Undo correction' }).click();
+    await expect(speaker).toHaveValue('automatic');
+    await correction.getByRole('button', { name: 'Close' }).click();
+    await expect(second).toBeFocused();
+
+    await select();
+    await page.getByRole('button', { name: 'Voice & effect' }).click();
+    const options = page.getByRole('dialog', { name: 'Voice and effect' });
+    await options.getByLabel('Pause after it').selectOption({ label: 'No added pause' });
+    await options.getByRole('button', { name: 'Apply' }).click();
+    await expect(second).toHaveAccessibleDescription('No added pause');
+    await expect(occurrences.nth(0)).toHaveAttribute('data-styled', 'false');
+  });
+
   test('local library, document creation and narration work without internet @cross-browser', async ({
     page,
     request,
@@ -86,6 +123,12 @@ test.describe('reading aloud', () => {
   for (const [file, sentence, section] of formats) {
     test(`extracts ${file} and narrates it`, async ({ page }) => {
       await uploadFixture(page, file);
+      if (file.endsWith('.md')) {
+        await page
+          .getByRole('dialog', { name: 'Review Markdown' })
+          .getByRole('button', { name: 'Add to library' })
+          .click();
+      }
       await expect(page).toHaveURL(/\/read\/[0-9a-f]{32}$/);
       await expect(page.getByText(sentence, { exact: false }).first()).toBeVisible();
       await expect(

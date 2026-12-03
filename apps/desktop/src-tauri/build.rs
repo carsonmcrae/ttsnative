@@ -13,6 +13,7 @@ fn main() {
             "backend_status",
             "delete_user_data",
             "desktop_info",
+            "open_document_info",
             "open_folder",
             "take_open_document",
             "update_check",

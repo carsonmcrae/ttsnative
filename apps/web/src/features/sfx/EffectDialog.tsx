@@ -8,11 +8,10 @@
  * Does NOT belong: Choosing the sound (SoundLibraryDialog) or playing it (session.ts).
  */
 import { useState } from 'react';
-import { describeError } from '@/api/client';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import type { SfxEffect } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
-import { Banner } from '@/components/ui/Feedback';
 import { OptionList } from '@/components/ui/Menu';
 import { Slider } from '@/components/ui/Slider';
 import { useUpdateSoundEffect } from './queries';
@@ -140,7 +139,7 @@ export function EffectDialog({
             />
           </div>
         ) : null}
-        {update.isError ? <Banner tone="error">{describeError(update.error)}</Banner> : null}
+        {update.isError ? <FailureBanner error={update.error} /> : null}
       </div>
     </Dialog>
   );

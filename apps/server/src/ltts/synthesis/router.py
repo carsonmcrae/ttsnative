@@ -32,6 +32,11 @@ PREVIEW_TEXT = (
     "The lighthouse keeper climbed the spiral stairs, counting each step aloud. "
     "Somewhere below, the sea whispered against the rocks — patient, endless, and calm."
 )
+_PREVIEW_BY_ENGINE = {
+    "piper-ru": (
+        "Смотритель маяка поднялся по винтовой лестнице, считая ступени вслух. Внизу море тихо шумело у скал."
+    ),
+}
 VoiceId = Annotated[str, Query(min_length=3, max_length=120, pattern=VOICE_ID_PATTERN)]
 Pace = Annotated[float, Query(ge=0.5, le=2.0)]
 
@@ -109,7 +114,7 @@ async def preview_voice(
     try:
         audio = await services.synthesis.render(
             voice_id,
-            body.text or PREVIEW_TEXT,
+            body.text or _PREVIEW_BY_ENGINE.get(voice_id.partition(":")[0], PREVIEW_TEXT),
             "sentence",
             body.pace,
             PRIORITY_PREVIEW,

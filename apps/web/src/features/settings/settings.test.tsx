@@ -357,6 +357,8 @@ describe('System sections', () => {
   });
 
   it('lists GPUs, copies diagnostics and reports a failed copy', async () => {
+    const build = '2.6.0-dev.7+writing-desk.abc123';
+    vi.stubGlobal('__APP_VERSION__', build);
     api({
       'GET /api/system': {
         ...system,
@@ -365,6 +367,8 @@ describe('System sections', () => {
     });
     const { user } = renderSettings('/settings#about');
     const copy = await screen.findByRole('button', { name: 'Copy diagnostics' });
+    expect(screen.getByText(build)).toBeInTheDocument();
+    expect(screen.getByText(system.version)).toBeInTheDocument();
     expect(screen.getByText('RTX 4070')).toBeInTheDocument();
     await user.click(copy);
     expect(await screen.findByText('Diagnostics copied')).toBeInTheDocument();

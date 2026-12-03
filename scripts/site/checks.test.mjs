@@ -189,6 +189,13 @@ test('the production-mode build keeps new claims gated and advertises the two ve
   const install = readFileSync(path.join(output, 'install', 'index.html'), 'utf8');
   const features = readFileSync(path.join(output, 'features', 'index.html'), 'utf8');
   const sitemapXml = readFileSync(path.join(output, 'sitemap.xml'), 'utf8');
+  const blog = readFileSync(path.join(output, 'blog', 'index.html'), 'utf8');
+  assert.doesNotMatch(blog, /tts-for-writers/);
+  assert.doesNotMatch(sitemapXml, /tts-for-writers/);
+  assert.throws(() => readFileSync(path.join(output, 'blog', 'tts-for-writers', 'index.html')));
+  assert.throws(() =>
+    readFileSync(path.join(output, 'blog', 'tts-for-writers', 'writing-desk.png')),
+  );
   const guide = readFileSync(path.join(output, 'guides', 'character-voices', 'index.html'), 'utf8');
   const destinations = new Set(
     [...install.matchAll(/<a\b[^>]*\shref="([^"]+)"/gi)].map((match) => match[1]),

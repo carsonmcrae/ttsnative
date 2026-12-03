@@ -14,7 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from builders import make_pdf
-from ltts.app import create_app
+from lan_support import legacy_remote
 from ltts.config import Settings
 from ltts.container import Services
 from ltts.documents import extract_pdf, service
@@ -107,11 +107,7 @@ def test_preview_allows_correcting_a_page_with_a_short_text_layer(
 
 
 def test_legacy_network_mode_cannot_preview_or_commit_pdf_pages(settings: Settings, services: Services) -> None:
-    token = "t" * 32
-    network = settings.model_copy(update={"allow_network": True, "access_token": token, "host": "0.0.0.0"})  # noqa: S104
-    app = create_app(network, services=services)
-    headers = {"X-LTTS-Client": "web", "Authorization": f"Bearer {token}"}
-    with TestClient(app, client=("192.168.1.50", 50000), headers=headers) as remote:
+    with legacy_remote(settings, services) as remote:
         attempted = remote.post(PREVIEW, params={"filename": "scan.pdf"}, content=b"%PDF-")
         commit = remote.post(f"{PREVIEW}/commit", json={"previewId": "a" * 32, "pages": ["Edit."]})
     for response in (attempted, commit):

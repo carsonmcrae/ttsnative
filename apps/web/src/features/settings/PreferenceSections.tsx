@@ -8,6 +8,7 @@
  * Does NOT belong: Engines, storage or diagnostics (SystemSections).
  */
 import { Monitor, Moon, Sun } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { describeError } from '@/api/client';
@@ -465,7 +466,7 @@ function PlaybackOptions({ prefs }: Readonly<{ prefs: Preferences }>) {
         {save.isSuccess && save.variables === 'playback' ? (
           <StatusRegion>Playback defaults restored.</StatusRegion>
         ) : null}
-        {save.isError ? <Banner tone="error">{describeError(save.error)}</Banner> : null}
+        {save.isError ? <FailureBanner error={save.error} /> : null}
       </div>
     </>
   );

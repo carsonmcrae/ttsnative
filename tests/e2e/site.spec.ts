@@ -2,13 +2,8 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: End-to-end tests for the TTSNative website (site/), built the way GitHub Pages builds it.
- * Scope: Builds the site with scripts/site/build-site.mjs and serves it over loopback; checks the
- *   calls to action reach real sections, the base URL fills canonical and social links, the browser
- *   speech demo (a scripted SpeechSynthesis: on-device voices only, local text file opening,
- *   sequential playback, pause, stop and unsupported browsers), axe in light and dark, phones
- *   get no sideways scrolling on the home, install, release and code signing pages, the release
- *   history has a page per version with Older and Newer links and the latest version named in the
- *   footer, and the blog and code signing policy are linked and listed in the sitemap.
+ * Scope: Navigation, metadata, the on-device speech demo, release history, and responsive
+ *   accessibility on a website build served over loopback.
  * Does NOT belong: The app (the other specs) or the page's wording.
  */
 import type { Page } from '@playwright/test';
@@ -35,8 +30,7 @@ const nameOf = (release: { version: string; publishedAs: string | null }) =>
   `${release.publishedAs ?? 'TTSNative'} ${release.version}`;
 
 const OUT = path.join(process.cwd(), '.tools', 'site-e2e');
-const PORT = 8792;
-const BASE = `http://127.0.0.1:${PORT}`;
+let BASE: string;
 const TYPES: Record<string, string> = {
   '.html': 'text/html',
   '.css': 'text/css',
@@ -52,9 +46,8 @@ const TYPES: Record<string, string> = {
 let server: Server;
 
 test.beforeAll(async () => {
-  execFileSync(process.execPath, ['scripts/site/build-site.mjs', '--out', OUT, '--base-url', BASE]);
   server = createServer((req, res) => {
-    let file = decodeURIComponent(new URL(req.url ?? '/', BASE).pathname);
+    let file = decodeURIComponent(new URL(req.url ?? '/', 'http://127.0.0.1').pathname);
     if (file.endsWith('/')) file += 'index.html';
     const full = path.join(OUT, file);
     if (!full.startsWith(OUT) || !existsSync(full) || !statSync(full).isFile()) {
@@ -65,7 +58,15 @@ test.beforeAll(async () => {
     res.setHeader('Content-Type', TYPES[path.extname(full)] ?? 'application/octet-stream');
     createReadStream(full).pipe(res);
   });
-  await new Promise<void>((resolve) => server.listen(PORT, '127.0.0.1', resolve));
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const address = server.address();
+  if (!address || typeof address === 'string')
+    throw new Error('Website test listener has no TCP port.');
+  BASE = `http://127.0.0.1:${address.port}`;
+  execFileSync(process.execPath, ['scripts/site/build-site.mjs', '--out', OUT, '--base-url', BASE]);
 });
 
 test.afterAll(() => {

@@ -10,10 +10,12 @@ import { DESIGNER_ENGINE_ID, DESIGNER_ENGINE_LABEL } from '@/api/voiceDesignerQu
 import { readDeviceSetting, saveDeviceSetting } from '@/lib/deviceSettings';
 
 const GRADE_ORDER = [...'ABCDEF'].flatMap((letter) => ['+', '', '-'].map((sign) => letter + sign));
+const PIPER_ENGINES = new Set(['piper', 'piper-ru']);
 const ENGINE_LABELS = new Map([
   ['kokoro', 'Kokoro'],
   ['chatterbox', 'Chatterbox'],
   ['piper', 'Piper'],
+  ['piper-ru', 'Piper Russian'],
   [DESIGNER_ENGINE_ID, DESIGNER_ENGINE_LABEL],
 ]);
 
@@ -60,7 +62,7 @@ export function voiceEngineLabel(engine: string): string {
 }
 
 export function voiceSource(voice: VoiceInfo): 'built-in' | 'custom' | 'optional' {
-  if (voice.category === 'built-in' && voice.engineId === 'piper') return 'optional';
+  if (voice.category === 'built-in' && PIPER_ENGINES.has(voice.engineId)) return 'optional';
   return voice.category;
 }
 

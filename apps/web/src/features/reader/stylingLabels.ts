@@ -40,6 +40,7 @@ export const STYLE_LABELS: Readonly<Record<SpeakingStyle, string>> = {
 };
 
 export const PAUSE_LABELS: Readonly<Record<string, string>> = {
+  '0': 'No added pause',
   '500': 'Half a second',
   '1000': '1 second',
   '2000': '2 seconds',
@@ -55,7 +56,7 @@ export function describeStyle(style: SentenceStyle, voiceName: (id: string) => s
   if (style.sound) parts.push(`${SOUND_LABELS[style.sound]} first`);
   if (style.style) parts.push(`${STYLE_LABELS[style.style]} style`);
   if (style.pauseMs !== null && style.pauseMs !== undefined)
-    parts.push(`${(style.pauseMs / 1000).toString()} s pause after`);
+    parts.push(style.pauseMs === 0 ? 'No added pause' : `${style.pauseMs / 1000} s pause after`);
   if (style.take) parts.push(`take ${style.take + 1}`);
   return parts.join(' · ');
 }

@@ -21,11 +21,15 @@ from pydantic import AfterValidator, ConfigDict, Field, field_validator
 
 from ltts.common import ApiModel
 from ltts.container import ServicesDep
-from ltts.db import Database
+from ltts.db import BEGIN_IMMEDIATE, Database
 from ltts.errors import ConflictError
+from ltts.local_model import LocalProviderName
 
 _KEY = "user"
 _DIALOGUE = "dialogue"
+_LOCAL_ASSISTANT = "local-assistant"
+_LOCAL_ASSISTANT_VERIFICATION = "local-assistant-verification"
+_LOCAL_ASSISTANT_CHAT = "local-assistant-chat"
 _WORD = r"[a-z]+(?:[-'][a-z]+)*"
 _TAG = re.compile(rf"{_WORD}(?: {_WORD}){{0,2}}")
 _TAG_LIMIT = 64
@@ -50,6 +54,38 @@ class Preferences(ApiModel):
     export_format: Literal["wav", "mp3"] = "mp3"
     auto_scroll: bool = True
     skip_seconds: int = Field(default=15, ge=5, le=60)
+
+
+class LocalAssistantConfig(ApiModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    show_launcher: bool = True
+    remember_chat: bool = False
+    allow_app_actions: bool = False
+    selected_model: str | None = Field(default=None, max_length=160)
+    selected_provider: LocalProviderName = "ollama"
+
+
+class AssistantVerification(ApiModel):
+    provider: str
+    model: str
+    digest: str | None = None
+    tools_verified: bool
+
+
+class AssistantVerifications(ApiModel):
+    entries: list[AssistantVerification] = Field(default_factory=list)
+
+
+class SavedAssistantTurn(ApiModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=8_128)
+
+
+class SavedAssistantChat(ApiModel):
+    id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    turns: list[SavedAssistantTurn] = Field(default_factory=list, max_length=16)
 
 
 class ResetPreferences(ApiModel):
@@ -132,7 +168,7 @@ class PreferenceStore:
     def reset(self, body: ResetPreferences) -> Preferences:
         with self._db.connect() as conn:
             # Read and update one snapshot even if another device is saving preferences.
-            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(BEGIN_IMMEDIATE)
             current = self._decode(self._read_value(conn, _KEY))
             defaults = Preferences().model_dump(by_alias=False)
             updated = current.model_copy(update={key: defaults[key] for key in _RESET_FIELDS[body.scope]})
@@ -146,6 +182,50 @@ class PreferenceStore:
     def put(self, prefs: Preferences) -> Preferences:
         self._save(_KEY, prefs)
         return prefs
+
+    def local_assistant(self) -> LocalAssistantConfig:
+        return LocalAssistantConfig.model_validate(self._read(_LOCAL_ASSISTANT))
+
+    def set_local_assistant(self, config: LocalAssistantConfig) -> LocalAssistantConfig:
+        with self._db.connect() as conn:
+            conn.execute(BEGIN_IMMEDIATE)
+            self._save_value(conn, _LOCAL_ASSISTANT, config)
+            if not config.remember_chat:
+                conn.execute("DELETE FROM preferences WHERE key=?", (_LOCAL_ASSISTANT_CHAT,))
+        return config
+
+    def assistant_verifications(self) -> AssistantVerifications:
+        return AssistantVerifications.model_validate(self._read(_LOCAL_ASSISTANT_VERIFICATION))
+
+    def save_assistant_verification(self, entry: AssistantVerification) -> None:
+        self._update_model_verifications(entry.provider, entry.model, entry)
+
+    def forget_assistant_verification(self, provider: str, model: str) -> None:
+        self._update_model_verifications(provider, model, None)
+
+    def _update_model_verifications(self, provider: str, model: str, entry: AssistantVerification | None) -> None:
+        with self._db.connect() as conn:
+            conn.execute(BEGIN_IMMEDIATE)
+            entries = AssistantVerifications.model_validate(
+                self._read_value(conn, _LOCAL_ASSISTANT_VERIFICATION)
+            ).entries
+            entries = [item for item in entries if (item.provider, item.model) != (provider, model)]
+            if entry is not None:
+                entries.append(entry)
+            self._save_value(conn, _LOCAL_ASSISTANT_VERIFICATION, AssistantVerifications(entries=entries[-16:]))
+
+    def assistant_chat(self) -> SavedAssistantChat:
+        return SavedAssistantChat.model_validate(self._read(_LOCAL_ASSISTANT_CHAT))
+
+    def save_assistant_chat(self, chat: SavedAssistantChat) -> SavedAssistantChat:
+        with self._db.connect() as conn:
+            conn.execute(BEGIN_IMMEDIATE)
+            config = LocalAssistantConfig.model_validate(self._read_value(conn, _LOCAL_ASSISTANT))
+            if config.remember_chat and chat.turns:
+                self._save_value(conn, _LOCAL_ASSISTANT_CHAT, chat)
+                return chat
+            conn.execute("DELETE FROM preferences WHERE key=?", (_LOCAL_ASSISTANT_CHAT,))
+            return SavedAssistantChat()
 
     def dialogue_words(self) -> tuple[str, ...]:
         with self._lock:

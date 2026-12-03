@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Purpose: Run the optional LibriVox Piper voices through the existing CPU ONNX runtime.
+"""Purpose: Run optional Piper voice packs through the existing CPU ONNX runtime.
 
 Scope: Pack capabilities, install and repair state, pinned model loading, and phoneme-to-audio inference.
 Does NOT belong: The downloader, audio cache, text preparation, or UI.
@@ -28,7 +28,7 @@ from ltts.engines.base import (
     VoiceInfo,
     VoiceSpec,
 )
-from ltts.engines.credits import PIPER
+from ltts.engines.credits import PIPER, PIPER_RUSSIAN, Credit
 from ltts.errors import ConflictError, EngineUnavailableError, SynthesisError
 from ltts.jobs import JobContext
 from ltts.modelstore.store import ModelStore, describe_damage
@@ -42,12 +42,49 @@ log = logging.getLogger(__name__)
 
 ARTIFACT = "piper-librivox-en-us"
 SAMPLE_RATE = 22_050
-LANGUAGE = "English (US)"
-LANGUAGE_CODE = "en-us"
-VOICES: dict[str, tuple[str, Literal["female", "male"]]] = {
-    "kristin": ("Kristin", "female"),
-    "norman": ("Norman", "male"),
-}
+
+
+@dataclass(frozen=True, slots=True)
+class PiperPack:
+    engine_id: str
+    artifact: str
+    name: str
+    label: str
+    description: str
+    language: str
+    language_code: str
+    filename_locale: str
+    phonemizer_locale: str
+    voices: tuple[tuple[str, str, Literal["female", "male"]], ...]
+    credit: Credit
+
+
+ENGLISH = PiperPack(
+    engine_id="piper",
+    artifact=ARTIFACT,
+    name="Piper",
+    label="LibriVox voice pack",
+    description="Kristin and Norman, two US English voices trained on LibriVox audiobooks.",
+    language="English (US)",
+    language_code="en-us",
+    filename_locale="en_US",
+    phonemizer_locale="en-us",
+    voices=(("kristin", "Kristin", "female"), ("norman", "Norman", "male")),
+    credit=PIPER,
+)
+RUSSIAN = PiperPack(
+    engine_id="piper-ru",
+    artifact="piper-russian",
+    name="Piper Russian",
+    label="Russian voice pack",
+    description="Denis, a Russian-language voice from Russia.",
+    language="Russian (Russia)",
+    language_code="ru-ru",
+    filename_locale="ru_RU",
+    phonemizer_locale="ru",
+    voices=(("denis", "Denis", "male"),),
+    credit=PIPER_RUSSIAN,
+)
 
 
 def _log_failure(message: str, voice: str, error: Exception) -> None:
@@ -71,10 +108,10 @@ class PiperModel:
     session: InferenceSession
     tokenizer: Tokenizer
     config: PiperConfig
+    locale: str
 
     def speak(self, text: str, pace: float) -> Float32Array:
-        # Phonemizer requires an explicit locale; these US English models use eSpeak's generic en.
-        phonemes = self.tokenizer.phonemize(" ".join(text.split()), lang=LANGUAGE_CODE)
+        phonemes = self.tokenizer.phonemize(" ".join(text.split()), lang=self.locale)
         mapping = self.config.phoneme_id_map
         padding = mapping["_"]
         ids = [*mapping["^"], *padding]
@@ -100,25 +137,27 @@ class PiperModel:
 
 
 class PiperEngine(Engine):
-    id = "piper"
-
-    def __init__(self, store: ModelStore):
+    def __init__(self, store: ModelStore, pack: PiperPack = ENGLISH):
+        self.id = pack.engine_id
+        self._pack = pack
         self._store = store
         self._lock = threading.Lock()
         self._models: dict[str, PiperModel] = {}
         self._load_failed = False
 
     def is_ready(self) -> bool:
-        return self._store.is_installed(ARTIFACT) and not self._store.damage(ARTIFACT)
+        artifact = self._pack.artifact
+        return self._store.is_installed(artifact) and not self._store.damage(artifact)
 
     def revision(self) -> str:
-        return f"{ARTIFACT}/piper-onnx-v1"
+        return f"{self._pack.artifact}/piper-onnx-v1"
 
     @override
     def info(self) -> EngineInfo:
-        art = self._store.artifact(ARTIFACT)
-        damage = self._store.damage(ARTIFACT)
-        installed = self._store.is_installed(ARTIFACT)
+        pack = self._pack
+        art = self._store.artifact(pack.artifact)
+        damage = self._store.damage(pack.artifact)
+        installed = self._store.is_installed(pack.artifact)
         status: EngineStatus = "ready"
         message = "Ready"
         if damage:
@@ -130,50 +169,51 @@ class PiperEngine(Engine):
 
         return EngineInfo(
             id=self.id,
-            name="Piper",
-            description="Two US English voices trained on LibriVox audiobooks. They speak offline once downloaded.",
+            name=pack.name,
+            description=f"{pack.description} Works offline after download.",
             license=art.license,
             optional=True,
             status=status,
             status_message=message,
             supports_cloning=False,
             controls=[SPEAKING_PACE],
-            languages=[LANGUAGE],
+            languages=[pack.language],
             sample_rate=SAMPLE_RATE,
             device="cpu" if installed else None,
             hardware_note="Runs on the CPU. No GPU or separate runtime needed.",
             install_options=[
                 InstallOption(
                     id="default",
-                    label="LibriVox voice pack",
-                    description="Kristin and Norman, both in US English.",
+                    label=pack.label,
+                    description=pack.description,
                     download_bytes=art.total_bytes,
                     disk_bytes=art.total_bytes,
                     recommended=True,
                 )
             ],
-            installed_bytes=self._store.installed_bytes(ARTIFACT),
+            installed_bytes=self._store.installed_bytes(pack.artifact),
             damaged_files=[item.name for item in damage],
         )
 
     @override
     def voices(self) -> list[VoiceInfo]:
+        pack = self._pack
         ready = self.is_ready()
         return [
             VoiceInfo(
                 id=f"{self.id}:{key}",
                 engine_id=self.id,
                 name=name,
-                language=LANGUAGE,
-                language_code=LANGUAGE_CODE,
+                language=pack.language,
+                language_code=pack.language_code,
                 gender=gender,
                 category="built-in",
-                description="LibriVox voice pack",
+                description=pack.label,
                 available=ready,
-                credit=PIPER.short,
-                attribution=PIPER.full,
+                credit=pack.credit.short,
+                attribution=pack.credit.full,
             )
-            for key, (name, gender) in VOICES.items()
+            for key, name, gender in pack.voices
         ]
 
     def close(self) -> None:
@@ -187,15 +227,16 @@ class PiperEngine(Engine):
 
     @override
     def install(self, context: JobContext, option: str | None) -> dict[str, Any]:
+        pack = self._pack
         if option not in (None, "default"):
-            raise ConflictError("Choose the LibriVox voice pack to install Piper.", code="invalid_install_option")
+            raise ConflictError(f"Choose the {pack.label} to install {pack.name}.", code="invalid_install_option")
 
         def progress(received: int, total: int, _name: str) -> None:
-            context.update(received / total, "Downloading the LibriVox voice pack…")
+            context.update(received / total, f"Downloading the {pack.label}…")
 
-        self._store.install(ARTIFACT, progress, lambda: context.canceled)
+        self._store.install(pack.artifact, progress, lambda: context.canceled)
         self.close()
-        return {"artifact": ARTIFACT}
+        return {"artifact": pack.artifact}
 
     @override
     def repair(self, context: JobContext) -> dict[str, Any]:
@@ -203,38 +244,39 @@ class PiperEngine(Engine):
 
     @override
     def update(self, context: JobContext) -> dict[str, Any]:
-        raise ConflictError("Piper is already up to date.", code="no_update")
+        raise ConflictError(f"{self._pack.name} is already up to date.", code="no_update")
 
     def uninstall(self) -> None:
         with self._lock:
             self._models.clear()
             self._load_failed = False
-            self._store.remove(ARTIFACT)
+            self._store.remove(self._pack.artifact)
 
     def _model(self, key: str) -> PiperModel:
+        pack = self._pack
         with self._lock:
-            self._store.require_intact(ARTIFACT)
-            if not self._store.is_installed(ARTIFACT):
+            self._store.require_intact(pack.artifact)
+            if not self._store.is_installed(pack.artifact):
                 raise EngineUnavailableError(
-                    "Download the Piper voice pack in Settings → Engines & models.", code="engine_not_installed"
+                    f"Download the {pack.label} in Settings → Engines & models.", code="engine_not_installed"
                 )
             if model := self._models.get(key):
                 return model
 
-            filename = f"en_US-{key}-medium.onnx"
+            filename = f"{pack.filename_locale}-{key}-medium.onnx"
             try:
                 runtime = onnxruntime()
                 from kokoro_onnx.tokenizer import Tokenizer
 
                 config = PiperConfig.model_validate_json(
-                    self._store.file_path(ARTIFACT, f"{filename}.json").read_bytes()
+                    self._store.file_path(pack.artifact, f"{filename}.json").read_bytes()
                 )
                 # The tokenizer uses the bundled eSpeak and shares its native phonemization lock with Kokoro.
                 tokenizer = Tokenizer(vocab=config.phoneme_id_map)
                 session = runtime.InferenceSession(
-                    str(self._store.file_path(ARTIFACT, filename)), providers=["CPUExecutionProvider"]
+                    str(self._store.file_path(pack.artifact, filename)), providers=["CPUExecutionProvider"]
                 )
-                model = PiperModel(session, tokenizer, config)
+                model = PiperModel(session, tokenizer, config, pack.phonemizer_locale)
             except Exception as exc:
                 self._load_failed = True
                 _log_failure("piper model load failed", key, exc)
@@ -247,7 +289,7 @@ class PiperEngine(Engine):
             return model
 
     def synthesize(self, text: str, voice: VoiceSpec, pace: float) -> AudioClip:
-        if voice.key not in VOICES:
+        if all(voice.key != key for key, _, _ in self._pack.voices):
             raise SynthesisError("That Piper voice doesn't exist.", code="voice_not_found")
         model = self._model(voice.key)
         try:

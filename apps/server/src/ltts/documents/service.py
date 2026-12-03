@@ -26,8 +26,15 @@ from ltts.config import Settings
 from ltts.documents import cleanup
 from ltts.documents.cleanup_store import Annotation, records
 from ltts.documents.extract_html import decode_html
-from ltts.documents.extract_text import text_paragraphs, text_to_extraction
+from ltts.documents.extract_text import decode_bytes, text_paragraphs, text_to_extraction
 from ltts.documents.extractors import extract
+from ltts.documents.markdown_review import (
+    MAX_MARKDOWN_DRAFT_CHARS,
+    MarkdownPreview,
+    MarkdownPreviewInput,
+    MarkdownReadingPreview,
+    reading_sample,
+)
 from ltts.documents.normalize import clean_inline, word_count
 from ltts.documents.originals import PreviewFile, Source
 from ltts.documents.repository import DocumentRepository
@@ -77,8 +84,15 @@ class _Preview(NamedTuple):
     warnings: tuple[str, ...]
 
 
+class _MarkdownDraft(NamedTuple):
+    source: _Source
+    text: str
+    revised_copy: bool = False
+
+
 _BUSY_WAIT_S = 30.0
 _RECENT_PREVIEWS = MAX_PDF_REVIEW_RANGES
+_RECENT_MARKDOWN_DRAFTS = 4
 _SIMPLE_TTS_EXTENSIONS = frozenset({".txt", ".md", ".markdown", ".pdf", ".docx", ".epub"})
 
 
@@ -113,6 +127,8 @@ class DocumentService:
         self._slots = threading.BoundedSemaphore(settings.max_concurrent_extractions)
         self._pdf_previews: dict[str, _Preview] = {}
         self._preview_lock = threading.Lock()
+        self._markdown_drafts: dict[str, _MarkdownDraft] = {}
+        self._markdown_lock = threading.Lock()
 
     @property
     def limits(self) -> ExtractionLimits:
@@ -164,15 +180,111 @@ class DocumentService:
         finally:
             self._slots.release()
 
-    def ingest_file(self, path: Path, filename: str, size: int, sha256: str) -> DocumentDetail:
+    def ingest_file(
+        self,
+        path: Path,
+        filename: str,
+        size: int,
+        sha256: str,
+        *,
+        title: str | None = None,
+        author: str | None = None,
+    ) -> DocumentDetail:
         try:
             self._check_capacity()
             label = display_filename(filename)
             doc_type = detect_type(path, label)
             extraction = self._run_extraction(path, doc_type, Path(label).stem)
-            return self._store(extraction, _Source(doc_type, label, size, sha256, path))
+            if title is not None:
+                extraction = replace(extraction, title=title)
+            return self._store(extraction, _Source(doc_type, label, size, sha256, path), author=author)
         finally:
             path.unlink(missing_ok=True)
+
+    def _markdown_draft_limit(self) -> int:
+        return min(MAX_MARKDOWN_DRAFT_CHARS, self._settings.max_text_chars)
+
+    def _markdown_review_limit_error(self) -> DocumentExtractionError:
+        return DocumentExtractionError(
+            f"Markdown review can open up to {self._markdown_draft_limit():,} characters of source text.",
+            code="markdown_review_limit",
+        )
+
+    def _markdown_source_text(self, text: str) -> str:
+        normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+        if len(normalized) > self._markdown_draft_limit():
+            raise self._markdown_review_limit_error()
+        return normalized
+
+    def preview_markdown(self, path: Path, filename: str, size: int, sha256: str) -> MarkdownPreview:
+        """Preview an upload without adding it to the library or changing the original bytes."""
+        try:
+            label = display_filename(filename)
+            if detect_type(path, label) is not DocumentType.MARKDOWN:
+                raise UnsupportedDocumentError("Choose a Markdown file to review.", code="markdown_required")
+            limit = self._markdown_draft_limit()
+            if size > 4 * limit + len(codecs.BOM_UTF8):
+                raise self._markdown_review_limit_error()
+            text = self._markdown_source_text(decode_bytes(path.read_bytes()))
+            extraction = self._run_extraction(path, DocumentType.MARKDOWN, Path(label).stem)
+            draft = _MarkdownDraft(_Source(DocumentType.MARKDOWN, label, size, sha256, PreviewFile(path)), text)
+        finally:
+            path.unlink(missing_ok=True)
+        return self._save_markdown_preview(draft, extraction)
+
+    def preview_saved_markdown(self, document_id: str) -> MarkdownPreview:
+        saved = self._repo.markdown_source(document_id, 4 * self._markdown_draft_limit() + len(codecs.BOM_UTF8))
+        text = self._markdown_source_text(decode_bytes(saved.content) if saved.edited is None else saved.edited)
+        source = _Source(DocumentType.MARKDOWN, saved.filename, saved.size, saved.sha256, saved.content)
+        draft = _MarkdownDraft(source, text, revised_copy=True)
+        return self._save_markdown_preview(draft, self._reviewed_markdown(draft, None))
+
+    def _save_markdown_preview(self, draft: _MarkdownDraft, extraction: Extraction) -> MarkdownPreview:
+        preview_id = new_id()
+        with self._markdown_lock:
+            if len(self._markdown_drafts) >= _RECENT_MARKDOWN_DRAFTS:
+                self._markdown_drafts.pop(next(iter(self._markdown_drafts)))
+            self._markdown_drafts[preview_id] = draft
+        return MarkdownPreview(id=preview_id, text=draft.text, reading=reading_sample(extraction))
+
+    def _markdown_draft(self, preview_id: str) -> _MarkdownDraft:
+        draft = self._markdown_drafts.get(preview_id)
+        if draft is None:
+            raise ConflictError(
+                "This Markdown preview has expired. Review the file again.", code="markdown_preview_expired"
+            )
+        return draft
+
+    def _reviewed_markdown(self, draft: _MarkdownDraft, edited_text: str | None) -> Extraction:
+        text = draft.text if edited_text is None else edited_text
+        if len(text) > self._markdown_draft_limit():
+            raise self._markdown_review_limit_error()
+        data = codecs.BOM_UTF8 + text.encode("utf-8")
+        tmp = self._settings.path("tmp")
+        ensure_free_space(tmp, len(data), self._settings.min_free_disk_mb)
+        path = tmp / f"{new_id()}.markdown"
+        try:
+            path.write_bytes(data)
+            title = Path(draft.source.filename or "Document").stem
+            return self._run_extraction(path, DocumentType.MARKDOWN, title)
+        finally:
+            path.unlink(missing_ok=True)
+
+    def refresh_markdown(self, body: MarkdownPreviewInput) -> MarkdownReadingPreview:
+        with self._markdown_lock:
+            draft = self._markdown_draft(body.preview_id)
+        return reading_sample(self._reviewed_markdown(draft, body.text))
+
+    def import_markdown(self, body: MarkdownPreviewInput) -> DocumentDetail:
+        with self._markdown_lock:
+            draft = self._markdown_draft(body.preview_id)
+            edited = body.text if body.text != draft.text else None
+            if draft.revised_copy and edited is None:
+                raise ConflictError("Edit the Markdown before saving a revised copy.", code="markdown_unchanged")
+            self._check_capacity()
+            document = self._store(self._reviewed_markdown(draft, edited), draft.source, edited_markdown=edited)
+            del self._markdown_drafts[body.preview_id]
+            return document
 
     def extract_simple_tts(self, path: Path, filename: str) -> str:
         """Read a short document with the same limits and parser isolation as Library uploads."""
@@ -214,10 +326,12 @@ class DocumentService:
                 raise DocumentExtractionError("Choose a PDF to review its pages.", code="pdf_required")
             result = self._run_extraction(path, doc_type, Path(label).stem, preview=(first, last))
             with self._preview_lock:
-                existing = next(
+                original = next(
                     (p.source.content for p in self._pdf_previews.values() if p.source.sha256 == sha256), None
                 )
-                original = existing or PreviewFile(path)
+                if original is None:
+                    ensure_free_space(path.parent, size, self._settings.min_free_disk_mb)
+                    original = PreviewFile(path)
         finally:
             path.unlink(missing_ok=True)
         pages = [
@@ -325,7 +439,15 @@ class DocumentService:
             section.title = strip(section.title)
         return segments, sections, annotations, marks.warnings + warnings
 
-    def _store(self, extraction: Extraction, source: _Source, marks: Encoded | None = None) -> DocumentDetail:
+    def _store(
+        self,
+        extraction: Extraction,
+        source: _Source,
+        marks: Encoded | None = None,
+        *,
+        author: str | None = None,
+        edited_markdown: str | None = None,
+    ) -> DocumentDetail:
         doc_type, filename, size, sha256, content = source
         segments, sections = segment_extraction(extraction)
         warnings: list[str] = list(extraction.warnings)
@@ -342,8 +464,9 @@ class DocumentService:
         fallback = clean_inline(segments[0].text)[:60]
         title = clean_inline(extraction.title or "")[:MAX_TITLE_CHARS] or fallback or "Untitled"
         document_id = new_id()
-        # The source and its WAL frames can temporarily occupy two copies before checkpoint.
-        ensure_free_space(self._settings.path(), 2 * size, self._settings.min_free_disk_mb)
+        # The source and edited Markdown can occupy two copies until the WAL checkpoint.
+        source_bytes = size + 4 * len(edited_markdown or "")
+        ensure_free_space(self._settings.path(), 2 * source_bytes, self._settings.min_free_disk_mb)
         self._repo.insert(
             {
                 "id": document_id,
@@ -358,11 +481,13 @@ class DocumentService:
                 "warnings_json": json.dumps(warnings),
                 "source_sha256": sha256,
                 "formatting": json.dumps({k: asdict(v) for k, v in extraction.formatting.items()}),
+                "edited_markdown": edited_markdown,
             },
             sections,
             segments,
             _checked(records(findings)),
             source=content,
+            author=author,
         )
         for annotation in marked:
             assert self._marks is not None  # noqa: S101 - annotations only come from speech marks

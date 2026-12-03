@@ -2,42 +2,43 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Open a user-selected Windows document with the normal library importer.
- * Scope: Consume one bounded desktop payload, import it once and show any failure.
+ * Scope: Start one native streaming import and explain any large-file warning or failure.
  * Does NOT belong: Accepting filesystem paths from the web app or bypassing upload validation.
  */
 import { FileUp } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { describeError } from '@/api/client';
-import { useUploadDocument } from '@/api/queries';
+import { keys } from '@/api/queries';
 import { buttonClasses } from '@/components/ui/Button';
-import { EmptyState, StatusRegion } from '@/components/ui/Feedback';
+import { Banner, EmptyState, StatusRegion } from '@/components/ui/Feedback';
+import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
 import { Spinner } from '@/components/ui/Spinner';
 import { desktop, isDesktop } from '@/lib/desktop';
 
-function readSelection(buffer: ArrayBuffer): File {
-  const data = new Uint8Array(buffer);
-  const separator = data.indexOf(0);
-  if (separator < 1 || separator > 1024)
-    throw new Error('The selected document could not be opened.');
-  const name = new TextDecoder('utf-8', { fatal: true }).decode(data.subarray(0, separator));
-  return new File([data.subarray(separator + 1)], name);
-}
-
 export default function OpenDocumentPage() {
   const navigate = useNavigate();
-  const { mutateAsync: upload } = useUploadDocument();
+  const queryClient = useQueryClient();
+  const selection = useRef<Promise<{ sizeBytes: number }> | null>(null);
   const pending = useRef<Promise<string> | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [size, setSize] = useState<number>();
 
   useEffect(() => {
     if (!isDesktop()) return;
     let visible = true;
-    pending.current ??= desktop
-      .takeOpenDocument()
-      .then(readSelection)
-      .then(upload)
-      .then((doc) => doc.id);
+    const selected = (selection.current ??= desktop.openDocumentInfo());
+    void selected.then(
+      ({ sizeBytes }) => {
+        if (visible) setSize(sizeBytes);
+      },
+      () => undefined,
+    );
+    pending.current ??= selected.then(desktop.takeOpenDocument).then(({ id }) => {
+      void queryClient.invalidateQueries({ queryKey: keys.documents });
+      return id;
+    });
     void pending.current.then(
       (id) => {
         if (visible) void navigate(`/read/${encodeURIComponent(id)}`, { replace: true });
@@ -49,7 +50,7 @@ export default function OpenDocumentPage() {
     return () => {
       visible = false;
     };
-  }, [navigate, upload]);
+  }, [navigate, queryClient]);
 
   if (error || !isDesktop()) {
     return (
@@ -62,12 +63,17 @@ export default function OpenDocumentPage() {
           </Link>
         }
       >
-        {error ?? 'Use Upload documents in the library to select a file from your browser.'}
+        {error ? (
+          <Banner tone="error">{error}</Banner>
+        ) : (
+          'Use Upload documents in the library to select a file from your browser.'
+        )}
       </EmptyState>
     );
   }
   return (
     <StatusRegion label="Importing selected document">
+      <LargeFileWarning bytes={size} />
       <Spinner size={24} />
     </StatusRegion>
   );

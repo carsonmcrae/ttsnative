@@ -6,6 +6,7 @@ The **Voices** page lists every voice you can read with:
 
 - the **54 built-in Kokoro voices**, installed with the default voice model;
 - **Kristin** and **Norman**, two US English synthetic voices from the optional **Piper** pack;
+- **Denis**, a Russian-language synthetic voice from the optional **Piper Russian** pack;
 - **your voices**, created in [Voice Studio](Voice-Studio);
 - **Chatterbox default**, the cloning engine's own built-in English voice, which becomes available if
   you install the optional Chatterbox Turbo engine.
@@ -21,6 +22,12 @@ Install Piper in **Settings → Engines & models** to preview or choose Kristin 
 The download includes both voices and takes about 121 MiB. Once installed, the voices generate
 audio on the computer that runs TTSNative and work offline.
 
+For Russian text, open **Settings → Engines & models → Piper Russian** and install the separate
+60 MiB voice pack. Select **Denis** in Voices or in your reader. On a paired phone, the pack is
+installed on the host computer. Denis reads Russian with Russian pronunciation. For English
+with a Russian accent, use **Fill Russian-accented English prompt** in the optional
+[Voice Designer](Voice-Studio) and audition the results before saving a voice.
+
 ## Every voice is synthetic
 
 No voice in TTSNative is a recording of a person. Each card has a one-line credit naming the model
@@ -32,6 +39,7 @@ page, which gives the full wording for each source of voices once:
 | Synthetic voice · Kokoro-82M, Apache-2.0          | The Kokoro-82M model by hexgrad (Apache-2.0), which builds on StyleTTS 2 by yl4579, run with kokoro-onnx (MIT). Its authors say it was trained on permissively licensed and public-domain audio, including Koniwa by tnc (CC BY 3.0) and SIWIS (CC BY 4.0), and on synthetic speech from other text-to-speech systems; no speaker is named for any voice. TTSNative is not affiliated with the model's authors. |
 | Synthetic voice · Chatterbox Turbo, MIT           | The voice built into Chatterbox Turbo by Resemble AI (MIT); its origin is not documented. Every clip carries Resemble AI's Perth watermark, designed to be inaudible.                                                                                                                                                                                                                                           |
 | Synthetic voice · Piper, public-domain weights    | Kristin and Norman are public-domain voice models published by Bryce Beattie and trained from scratch on LibriVox recordings.                                                                                                                                                                                                                                                                                   |
+| Synthetic voice · Piper, CC0 training data        | Denis is a Russian voice from the Piper project, fine-tuned on CC0 recordings from the Open Home Foundation using the CC0 Piper rdh base.                                                                                                                                                                                                                                                                       |
 | Consented synthetic clone · Chatterbox Turbo, MIT | **Your voices**: synthetic speech from Chatterbox Turbo conditioned on a recording made with the speaker's consent; it is not that recording. Its clips are watermarked too.                                                                                                                                                                                                                                    |
 | Synthetic blend · Kokoro-82M, Apache-2.0          | **Blends**: a weighted mix of built-in Kokoro voices, with the Kokoro credit above.                                                                                                                                                                                                                                                                                                                             |
 
@@ -75,8 +83,8 @@ language, engine, and grade filters. Choose **Highest grade first** or **Name A�
 Grades are a guide, but your ears decide. To compare voices fairly:
 
 1. Type up to 400 characters into **Comparison passage**, ideally a sentence from your own document.
-   Leave it empty to use a standard sample.
-2. Press **Preview** on each voice you're interested in. Every preview speaks the same passage.
+   Leave it empty to use a standard sample. Denis's default sample is in Russian.
+2. Press **Preview** on each voice you're interested in. A custom passage is the same for each voice.
 3. Press **Stop** to end a preview early. Only one plays at a time.
 
 Previews are generated on your computer at your speaking pace from **Settings → Playback**. Playing

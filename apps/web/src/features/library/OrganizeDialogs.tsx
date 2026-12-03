@@ -9,6 +9,7 @@
  * Does NOT belong: Opening them (DocumentCard's menu, LibraryList's bulk bar) or the server's rules.
  */
 import { useState } from 'react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { describeError } from '@/api/client';
 import { useCreateCollection, useOrganize, useTags, useUpdateShelf } from '@/api/libraryQueries';
 import { useDeleteDocument } from '@/api/queries';
@@ -193,7 +194,7 @@ function CollectDialog({ documents, collections, onClose }: Readonly<DialogProps
             Add
           </Button>
         </div>
-        {error ? <Banner tone="error">{describeError(error)}</Banner> : null}
+        {error ? <FailureBanner error={error} /> : null}
       </div>
     </Dialog>
   );
@@ -327,7 +328,7 @@ function EditDialog({ documents, onClose }: Readonly<DialogProps>) {
             ))}
           </div>
         ) : null}
-        {error ? <Banner tone="error">{describeError(error)}</Banner> : null}
+        {error ? <FailureBanner error={error} /> : null}
       </div>
     </Dialog>
   );

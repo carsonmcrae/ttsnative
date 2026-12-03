@@ -23,6 +23,10 @@ class BrowserLikeAudio extends EventTarget {
     return Promise.resolve();
   });
   pause = vi.fn();
+  removeAttribute() {
+    this.src = '';
+  }
+  load = vi.fn();
   finishSentence() {
     this.ended = true;
     this.dispatchEvent(new Event('pause'));

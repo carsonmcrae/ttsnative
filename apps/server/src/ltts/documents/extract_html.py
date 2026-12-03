@@ -18,7 +18,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 from ltts.documents.extract_markdown import SectionBuilder
-from ltts.documents.extract_text import decode_bytes
+from ltts.documents.extract_text import decode_bytes, read_structured_source
 from ltts.documents.html_text import BLOCKS, HEADINGS, BlockBuilder
 from ltts.documents.normalize import clean_inline
 from ltts.documents.structures import ExtractedSection, Extraction, ExtractionLimits
@@ -39,7 +39,8 @@ _CLOSES_P = {
 _MAX_DEPTH = 512
 _DROPPED, _MAIN, _ARTICLE = 1, 2, 4
 _BOMS = (codecs.BOM_UTF8, codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)
-_META_CHARSET = re.compile(rb"<meta\b[^>]{0,512}?charset\s*=\s*[\"']?\s*([\w.:-]{1,40})", re.IGNORECASE)
+# Keep the post-quote whitespace separate from the whitespace before the quote.
+_META_CHARSET = re.compile(rb"<meta\b[^>]{0,512}?charset\s*=\s*(?:[\"']\s*)?([\w.:-]{1,40})", re.IGNORECASE)
 _LEGACY = {"iso8859-1": "cp1252", "ascii": "cp1252"}  # browsers read both as Windows-1252
 
 
@@ -194,7 +195,7 @@ class _PageReader(HTMLParser):
 def _sections(content: BlockBuilder, first_title: str) -> list[ExtractedSection]:
     builder = SectionBuilder(first_title)
     for block, level in zip(content.blocks, content.levels, strict=True):
-        builder.add(block.text, level or None, line_break=block.line_break)
+        builder.add([block], level or None)
     builder.flush()
     return builder.sections
 
@@ -217,4 +218,4 @@ def html_to_extraction(
 
 
 def extract_html_file(path: Path, title: str | None, limits: ExtractionLimits) -> Extraction:
-    return html_to_extraction(decode_html(path.read_bytes()), title, limits)
+    return html_to_extraction(decode_html(read_structured_source(path, limits, "HTML file")), title, limits)

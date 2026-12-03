@@ -2,14 +2,16 @@
 # Copyright (c) 2026 Carson McRae
 """Purpose: Import a document received from the installed web app's share target.
 
-Scope: Read one bounded multipart file and send it through the standard extractor.
+Scope: Stream one browser multipart document into the standard disk-backed importer.
 Does NOT belong: Browser-origin validation, pairing, or the importer's format checks.
 """
 
 from __future__ import annotations
 
-import hashlib
+import re
+from collections.abc import AsyncIterator
 from email import policy
+from email.message import Message
 from email.parser import BytesParser
 
 from fastapi import APIRouter, Request
@@ -17,59 +19,124 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 from starlette.requests import ClientDisconnect
 
-from ltts.container import Services, ServicesDep
+from ltts.common import save_upload_stream
+from ltts.container import ServicesDep
 from ltts.documents.router import upload_target
 from ltts.errors import AppError
 from ltts.lan.policy import SHARE_PATH
 
 router = APIRouter()
+_HEADER_BYTES = 64 * 1024
+_HEADER_END = b"\r\n\r\n"
+_BOUNDARY_CHARS = re.compile(r"[0-9A-Za-z'()+_,./:=? -]{1,70}", re.ASCII)
+_PROCESSING_ERRORS = frozenset(
+    {
+        "archive_limits",
+        "document_limit",
+        "extraction_timeout",
+        "ocr_page_limit",
+        "ocr_timeout",
+        "original_storage_limit",
+        "page_limit",
+        "resource_limit",
+        "text_limit",
+    }
+)
 
 
-def _file(content_type: str, body: bytes, cap: int) -> tuple[str, bytes] | None:
-    if not content_type.startswith("multipart/form-data;") or any(char in content_type for char in "\r\n"):
-        return None
-    form = BytesParser(policy=policy.HTTP).parsebytes(
-        b"Content-Type: " + content_type.encode("latin-1") + b"\r\n\r\n" + body
-    )
-    parts = list(form.iter_parts())
-    if len(parts) != 1:
-        return None
-    part = parts[0]
+class _InvalidShareError(ValueError):
+    """Malformed data or something other than a single browser-selected document."""
+
+
+def _boundary(content_type: str) -> bytes:
+    if not content_type or any(char in content_type for char in "\r\n"):
+        raise _InvalidShareError
+    form = Message(policy=policy.HTTP)
+    form["Content-Type"] = content_type
+    boundary = form.get_boundary() or ""
+    if form.get_content_type() != "multipart/form-data" or not _BOUNDARY_CHARS.fullmatch(boundary):
+        raise _InvalidShareError
+    return b"--" + boundary.encode("ascii")
+
+
+async def _file_header(chunks: AsyncIterator[bytes], marker: bytes) -> tuple[str, bytes]:
+    buffer = b""
+    async for chunk in chunks:
+        buffer += chunk
+        header, found, body = buffer.partition(_HEADER_END)
+        if len(header) > _HEADER_BYTES:
+            raise _InvalidShareError
+        if found:
+            break
+    else:
+        raise _InvalidShareError
+    opening, separator, fields = header.partition(b"\r\n")
+    if not separator or opening != marker:
+        raise _InvalidShareError
+    part = BytesParser(policy=policy.HTTP).parsebytes(fields + _HEADER_END, headersonly=True)
     filename = part.get_filename()
-    payload = part.get_payload(decode=True)
     if (
-        part.get_param("name", header="content-disposition") != "document"
+        part.get_content_disposition() != "form-data"
+        or part.get_param("name", header="content-disposition") != "document"
         or not filename
         or len(filename) > 255
-        or not isinstance(payload, bytes)
-        or not 0 < len(payload) <= cap
+        or part.get("Content-Transfer-Encoding", "binary").lower() not in {"binary", "8bit"}
     ):
-        return None
-    return filename, payload
+        raise _InvalidShareError
+    return filename, body
 
 
-def _store(services: Services, content_type: str, body: bytes) -> str:
-    file = _file(content_type, body, services.settings.max_upload_bytes)
-    if file is None:
-        return f"{SHARE_PATH}?reason=file"
-    name, data = file
-    try:
-        target = upload_target(services)
+async def _file_body(chunks: AsyncIterator[bytes], marker: bytes, buffer: bytes) -> AsyncIterator[bytes]:
+    delimiter = b"\r\n" + marker
+    matchable = re.compile(re.escape(delimiter) + rb"(--|\r\n)")
+    keep = len(delimiter) + 2
+    while True:
+        match = matchable.search(buffer)
+        if match is not None:
+            if match[1] != b"--":
+                raise _InvalidShareError  # More than one part.
+            yield buffer[: match.start()]
+            trailer = buffer[match.end() :]
+            async for chunk in chunks:
+                if len(trailer) + len(chunk) > 2:
+                    raise _InvalidShareError
+                trailer += chunk
+            if trailer not in {b"", b"\r\n"}:
+                raise _InvalidShareError
+            return
+        if len(buffer) > keep:
+            yield buffer[:-keep]
+            buffer = buffer[-keep:]
         try:
-            target.write_bytes(data)
-            doc = services.document_service.ingest_file(target, name, len(data), hashlib.sha256(data).hexdigest())
-        finally:
-            target.unlink(missing_ok=True)
-    except (AppError, OSError):
-        return f"{SHARE_PATH}?reason=upload"
-    return f"/read/{doc.id}"
+            buffer += await anext(chunks)
+        except StopAsyncIteration:
+            raise _InvalidShareError from None
 
 
 @router.post(SHARE_PATH, include_in_schema=False)
 async def import_share(request: Request, services: ServicesDep) -> RedirectResponse:
+    target = upload_target(services)
     try:
-        body = await request.body()
-    except ClientDisconnect:
-        return RedirectResponse(f"{SHARE_PATH}?reason=file", status_code=303)
-    target = await run_in_threadpool(_store, services, request.headers.get("content-type", ""), body)
-    return RedirectResponse(target, status_code=303)
+        marker = _boundary(request.headers.get("content-type", ""))
+        chunks = request.stream()
+        name, buffer = await _file_header(chunks, marker)
+        size, digest = await save_upload_stream(
+            _file_body(chunks, marker, buffer), target, reserve_mb=services.settings.min_free_disk_mb
+        )
+        if not size:
+            raise _InvalidShareError
+        doc = await run_in_threadpool(services.document_service.ingest_file, target, name, size, digest)
+        location = f"/read/{doc.id}"
+    except (_InvalidShareError, ClientDisconnect):
+        location = f"{SHARE_PATH}?reason=file"
+    except AppError as exc:
+        reason = {
+            "insufficient_disk_space": "disk",
+            **dict.fromkeys(_PROCESSING_ERRORS, "processing"),
+        }.get(exc.code, "upload")
+        location = f"{SHARE_PATH}?reason={reason}"
+    except OSError:
+        location = f"{SHARE_PATH}?reason=upload"
+    finally:
+        target.unlink(missing_ok=True)
+    return RedirectResponse(location, status_code=303)

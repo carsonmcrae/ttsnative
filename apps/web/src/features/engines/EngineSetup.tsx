@@ -10,8 +10,8 @@
  * Does NOT belong: Engine logic (server) or voice selection.
  */
 import { Cpu, Download, HardDrive, RefreshCw, Trash2, Wrench } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { describeError } from '@/api/client';
+import { FailureBanner } from '@/components/ui/RecoverableError';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   isJobActive,
   useEngines,
@@ -130,6 +130,7 @@ function InstallOptions({
   value,
   onChange,
 }: Readonly<{ engine: EngineInfo; value: string | undefined; onChange: (id: string) => void }>) {
+  const groupName = useId();
   return (
     <fieldset className="grid gap-2 sm:grid-cols-2">
       <legend className="mb-2 text-sm font-medium">Choose how to run it</legend>
@@ -146,7 +147,7 @@ function InstallOptions({
           <span className="flex items-center gap-2 font-medium">
             <input
               type="radio"
-              name={`option-${engine.id}`}
+              name={groupName}
               value={item.id}
               checked={value === item.id}
               onChange={() => onChange(item.id)}
@@ -207,7 +208,7 @@ function JobFeedback({
           {job.message}
         </Banner>
       ) : null}
-      {requestError ? <Banner tone="error">{describeError(requestError)}</Banner> : null}
+      {requestError ? <FailureBanner error={requestError} /> : null}
     </>
   );
 }
@@ -275,6 +276,7 @@ export function EnginePanel({
   engine,
   targeted = false,
 }: Readonly<{ engine: EngineInfo; targeted?: boolean }>) {
+  const headingId = useId();
   const { install, update, repair, job } = useEngineInstall(engine);
   const recommended =
     engine.installOptions.find((option) => option.recommended) ?? engine.installOptions[0];
@@ -303,12 +305,12 @@ export function EnginePanel({
       ref={panel}
       tabIndex={targeted ? -1 : undefined}
       className="flex scroll-mt-3 flex-col gap-4 rounded-[var(--radius-md)] focus:outline-2 focus:outline-offset-4 focus:outline-accent"
-      aria-labelledby={`engine-${engine.id}`}
+      aria-labelledby={headingId}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 id={`engine-${engine.id}`} className="font-semibold">
+            <h3 id={headingId} className="font-semibold">
               {engine.name}
             </h3>
             <StatusBadge engine={engine} job={job} />

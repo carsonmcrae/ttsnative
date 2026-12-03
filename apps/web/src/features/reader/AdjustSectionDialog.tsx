@@ -8,12 +8,12 @@
  * Does NOT belong: Automatic chapter detection (the server's extractors).
  */
 import { useState } from 'react';
-import { describeError } from '@/api/client';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useSection, useUpdateSection } from '@/api/queries';
 import type { SectionOut, SegmentOut } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
-import { Banner, Skeleton } from '@/components/ui/Feedback';
+import { Skeleton } from '@/components/ui/Feedback';
 import { Field, Input } from '@/components/ui/Field';
 import { OptionList } from '@/components/ui/Menu';
 
@@ -46,7 +46,7 @@ function StartPicker({
   const previous = useSection(documentId, section.index - 1);
   const current = useSection(documentId, section.index);
   const failed = [previous, current].find((query) => query.isError);
-  if (failed) return <Banner tone="error">{describeError(failed.error)}</Banner>;
+  if (failed) return <FailureBanner error={failed.error} />;
   if (!previous.data || !current.data) return <Skeleton className="h-40" />;
   const options = candidates(previous.data.segments, current.data.segments).map((segment) => ({
     value: segment.index,
@@ -128,7 +128,7 @@ export function AdjustSectionDialog({
             The first section always starts at the beginning of the document.
           </p>
         )}
-        {update.isError ? <Banner tone="error">{describeError(update.error)}</Banner> : null}
+        {update.isError ? <FailureBanner error={update.error} /> : null}
       </div>
     </Dialog>
   );

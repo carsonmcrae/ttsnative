@@ -19,6 +19,7 @@ const ENGINES = new Map<unknown, string>([
   ['kokoro', 'Kokoro'],
   ['chatterbox', 'Chatterbox Turbo'],
   ['piper', 'Piper'],
+  ['piper-ru', 'Piper Russian'],
   [DESIGNER_ENGINE_ID, DESIGNER_ENGINE_LABEL],
 ]);
 

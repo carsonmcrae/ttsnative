@@ -11,6 +11,7 @@
  */
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReleaseNotes } from '@/lib/releaseHistory';
 import { AboutUpdates } from './AboutUpdates';
@@ -70,6 +71,11 @@ function desktopCommands(handlers: Record<string, Handler | unknown> = {}) {
   });
 }
 
+function CurrentLocation() {
+  const { pathname, search, hash } = useLocation();
+  return <output aria-label="Current location">{pathname + search + hash}</output>;
+}
+
 function renderDesktop(ui = <UpdateNotice />) {
   return {
     user: userEvent.setup(),
@@ -77,7 +83,9 @@ function renderDesktop(ui = <UpdateNotice />) {
       <UpdatesProvider>
         {ui}
         <AboutUpdates version="2.0.0" />
+        <CurrentLocation />
       </UpdatesProvider>,
+      { wrapper: MemoryRouter },
     ),
   };
 }
@@ -128,8 +136,13 @@ describe('in the desktop app', () => {
     await user.click(await screen.findByRole('button', { name: 'Update now' }));
     const dialog = await screen.findByRole('dialog', { name: 'TTSNative 2.1.0 is available' });
     expect(within(dialog).getByText('A faster reader.')).toBeInTheDocument();
+    const install = within(dialog).getByRole('button', { name: 'Install and restart' });
+    expect(install).toBeDisabled();
     expect(tauri.invoke).not.toHaveBeenCalledWith('update_install', expect.anything());
-    await user.click(within(dialog).getByRole('button', { name: 'Install and restart' }));
+    await user.click(within(dialog).getByRole('button', { name: 'I saved a backup' }));
+    expect(within(dialog).getByText('Backup confirmed. You can install the update.')).toBeVisible();
+    expect(tauri.invoke).not.toHaveBeenCalledWith('update_install', expect.anything());
+    await user.click(install);
     expect(await within(dialog).findByText('Downloading the update… 50%')).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(dialog).toBeInTheDocument();
@@ -149,6 +162,11 @@ describe('in the desktop app', () => {
     const { user } = renderDesktop();
     await user.click(await screen.findByRole('button', { name: 'View release notes' }));
     const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Skip backup' }));
+    expect(
+      within(dialog).getByText('You chose to install without creating a backup.'),
+    ).toBeVisible();
+    expect(tauri.invoke).not.toHaveBeenCalledWith('update_install', expect.anything());
     await user.click(within(dialog).getByRole('button', { name: 'Install and restart' }));
     const alert = await within(dialog).findByRole('alert');
     expect(alert).toHaveTextContent('The update wasn’t installed');
@@ -160,6 +178,37 @@ describe('in the desktop app', () => {
     expect(within(dialog).getByRole('button', { name: 'Try again' })).toBeEnabled();
     await user.click(within(dialog).getByRole('button', { name: 'Not now' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it.each(['Update now', 'Update to 2.1.0'])(
+    'opens the backup route from %s without starting an update',
+    async (entry) => {
+      desktopCommands();
+      const { user } = renderDesktop();
+      await user.click(await screen.findByRole('button', { name: entry }));
+      const dialog = await screen.findByRole('dialog');
+      expect(
+        within(dialog).getByText(/verify it, and download the ZIP to a separate drive/),
+      ).toBeVisible();
+      await user.click(within(dialog).getByRole('link', { name: 'Back up first' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Current location')).toHaveTextContent(
+        '/settings?backup=update#backup-recovery',
+      );
+      expect(screen.getByRole('region', { name: 'Update available' })).toBeVisible();
+      expect(tauri.invoke).not.toHaveBeenCalledWith('update_install', expect.anything());
+    },
+  );
+
+  it('keeps a stale direct-update result from showing installer controls on a Store copy', async () => {
+    desktopCommands({ desktop_info: { ...INFO, updates: 'store' } });
+    renderDesktop();
+    expect(
+      await screen.findByText('The Microsoft Store keeps TTSNative up to date.'),
+    ).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Update available' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Update to 2.1.0' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back up first' })).toBeVisible();
   });
 
   it('checks on request, opens the update from About, and controls checks and folders', async () => {
@@ -279,7 +328,11 @@ describe('in a browser', () => {
 
   it('explains how updates arrive and offers the release history offline', async () => {
     const user = userEvent.setup();
-    render(<AboutUpdates version="2.0.0" />);
+    render(
+      <UpdatesProvider>
+        <AboutUpdates version="2.0.0" />
+      </UpdatesProvider>,
+    );
     expect(screen.getByText('Stable release')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'GitHub Releases' })).toHaveAttribute(
       'href',
@@ -424,56 +477,6 @@ describe('release history with an available update', () => {
     const versions = within(dialog).getByRole('navigation', { name: 'Versions' });
     expect(chips(versions)).toEqual(['2.0.0 Available update', '1.0.0']);
   });
-});
-
-describe("What's new", () => {
-  it('opens once after an update to a version with notes', async () => {
-    localStorage.setItem('ttsnative.lastSeenVersion', '1.0.0');
-    const user = userEvent.setup();
-    const { unmount } = render(<WhatsNew version="2.0.0" />);
-    const dialog = await screen.findByRole('dialog', { name: 'What’s new in TTSNative 2.0.0' });
-    expect(within(dialog).getByText('A complete rebuild.')).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Continue' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    unmount();
-    render(<WhatsNew version="2.0.0" />);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(localStorage.getItem('ttsnative.lastSeenVersion')).toBe('2.0.0');
-  });
-
-  it('keeps the last stable release when a development build has no notes', () => {
-    localStorage.setItem('ttsnative.lastSeenVersion', '2.0.0');
-    render(<WhatsNew version="2.5.0-dev.1+x.y" />);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(localStorage.getItem('ttsnative.lastSeenVersion')).toBe('2.0.0');
-  });
-
-  it('stays quiet on first start, when dismissed, and when storage is unavailable', async () => {
-    const { unmount } = render(<WhatsNew version="2.0.0" />);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(localStorage.getItem('ttsnative.lastSeenVersion')).toBe('2.0.0');
-    unmount();
-    localStorage.setItem('ttsnative.lastSeenVersion', '1.0.0');
-    const second = render(<WhatsNew version="2.0.0" />);
-    await userEvent.setup().keyboard('{Escape}');
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    second.unmount();
-    const blocked = () => {
-      throw new DOMException('Storage is disabled', 'SecurityError');
-    };
-    for (const method of ['getItem', 'setItem'] as const) {
-      vi.spyOn(Storage.prototype, method).mockImplementation(blocked);
-    }
-    render(<WhatsNew version="3.0.0" />);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-});
-
-it('stores an update with no matching notes without opening an empty welcome message', () => {
-  localStorage.setItem('ttsnative.lastSeenVersion', '2.0.0');
-  render(<WhatsNew version="99.0.0" />);
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  expect(localStorage.getItem('ttsnative.lastSeenVersion')).toBe('99.0.0');
 });
 
 it('treats published notes as available when they match a development build', async () => {

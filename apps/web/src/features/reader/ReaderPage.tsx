@@ -41,6 +41,7 @@ import { SearchDialog } from './SearchDialog';
 import { SelectionStyler } from './SentenceStyling';
 import { describeStyle } from './stylingLabels';
 import { DocumentToolButtons, useDocumentTools } from './useDocumentTools';
+import { usePassageSpeaker } from './usePassageSpeaker';
 
 function toPlayerDocument(doc: DocumentDetail, skipped: ReadonlySet<number>): PlayerDocument {
   return {
@@ -214,7 +215,8 @@ function Reader({
   } | null>(null);
   const [adjusting, setAdjusting] = useState<SectionOut | undefined>();
   const textRoot = useRef<HTMLDivElement>(null);
-  const tools = useDocumentTools({
+  const speakerCorrection = usePassageSpeaker(doc.id, textRoot, playback.stylingChanged);
+  const { activeTool: tool, ...tools } = useDocumentTools({
     documentId: doc.id,
     viewed,
     textRoot,
@@ -222,7 +224,6 @@ function Reader({
     onClearRequest: onClearComment,
     onBeforeOpen: () => setTocOpen(false),
   });
-  const tool = tools.activeTool;
   const { bookmarked, styled, effectLabels } = useReaderMarks(doc.id, playback.styleByIndex);
 
   /** Show a sentence and move the playback position to it (from contents, bookmarks or search). */
@@ -305,6 +306,7 @@ function Reader({
               onChanged={playback.stylingChanged}
               onPreview={() => playback.controller.pause()}
               onJump={jumpTo}
+              onCorrectSpeaker={speakerCorrection.open}
             />
             {multiSection ? (
               <Button
@@ -343,6 +345,7 @@ function Reader({
           styles={playback.styleByIndex}
           voiceId={state.voiceId}
           onChanged={playback.stylingChanged}
+          onCorrectSpeaker={speakerCorrection.open}
           {...(tools.local ? { renderSelectionActions: tools.selectionActions } : {})}
         />
         <SectionPager
@@ -373,6 +376,7 @@ function Reader({
           onClose={() => setAdjusting(undefined)}
         />
       ) : null}
+      {speakerCorrection.dialog}
       {tools.local && tool ? (
         <ReaderDocumentTools
           key={tool.mode === 'comments' ? 'comment:' + (tool.requested ?? '') : tool.mode}

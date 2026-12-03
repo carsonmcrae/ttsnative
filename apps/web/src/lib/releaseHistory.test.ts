@@ -60,7 +60,7 @@ describe('release notes', () => {
     const notes = parseReleaseMarkdown(
       '2.1.0',
       null,
-      'First line.\r\nSecond line.\n\n## New\n\n- One.\n* Two.\n\n## Empty\n\nloose text\n',
+      'First line.\r\nSecond line.\n\n## \t New\n\n-  One.\n*\tTwo.\n\n## Empty\n\nloose text\n',
     );
     expect(notes).toEqual({
       version: '2.1.0',
@@ -110,6 +110,7 @@ describe('the desktop bridge', () => {
     await desktop.snooze('2.1.0');
     await desktop.setAutoCheck(false);
     await desktop.openFolder('logs');
+    await desktop.openDocumentInfo();
     await desktop.takeOpenDocument();
     const events: unknown[] = [];
     await desktop.install((event) => events.push(event));
@@ -119,6 +120,7 @@ describe('the desktop bridge', () => {
       'update_snooze',
       'update_set_auto',
       'open_folder',
+      'open_document_info',
       'take_open_document',
       'update_install',
     ]);

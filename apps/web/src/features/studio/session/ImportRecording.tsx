@@ -2,19 +2,20 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Import a long recording made in another app into a studio session.
- * Scope: Checks the file type and size before uploading, then reports how many takes the server
+ * Scope: Checks the file type and warns about large files, then reports how many takes the server
  *   split it into (at its pauses), or why the import failed.
  * Does NOT belong: Recording takes in the app (SessionRecorder) or splitting audio (the server).
  */
 import { FileAudio } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useRef, useState } from 'react';
-import { describeError } from '@/api/client';
 import { useImportRecording } from '@/api/queries';
 import type { VoiceSession } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Feedback';
+import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
 
-const MAX_IMPORT_BYTES = 600 * 1024 * 1024;
+const IMPORT_WARNING_BYTES = 600 * 1024 * 1024;
 const IMPORT_TYPES = /\.(wav|flac|ogg)$/i;
 
 export function ImportRecording({ session }: Readonly<{ session: VoiceSession }>) {
@@ -24,9 +25,8 @@ export function ImportRecording({ session }: Readonly<{ session: VoiceSession }>
   const [added, setAdded] = useState(0);
   const choose = (file: File) => {
     setProblem(null);
+    importer.reset();
     if (!IMPORT_TYPES.test(file.name)) setProblem('Import a WAV, FLAC or OGG file.');
-    else if (file.size > MAX_IMPORT_BYTES)
-      setProblem('That file is larger than 600 MB. Split it into shorter parts.');
     else {
       const before = session.takes.length;
       importer.mutate(
@@ -68,8 +68,9 @@ export function ImportRecording({ session }: Readonly<{ session: VoiceSession }>
       {importer.isSuccess ? (
         <Banner tone="success">Added {added} takes from your recording.</Banner>
       ) : null}
+      <LargeFileWarning bytes={importer.variables?.file.size} threshold={IMPORT_WARNING_BYTES} />
       {problem ? <Banner tone="error">{problem}</Banner> : null}
-      {importer.isError ? <Banner tone="error">{describeError(importer.error)}</Banner> : null}
+      {importer.isError ? <FailureBanner error={importer.error} /> : null}
     </div>
   );
 }

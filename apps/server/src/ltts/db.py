@@ -16,8 +16,11 @@ from pathlib import Path
 
 from ltts.discovery.index import SEGMENT_INDEX
 from ltts.documents.edit_schema import DOCUMENT_EDITS
+from ltts.manuscript_history_schema import MANUSCRIPT_HISTORY_SCHEMA
 from ltts.media_schema import MEDIA_SCHEMA
 from ltts.recovery_sqlite import migrate
+
+BEGIN_IMMEDIATE = "BEGIN IMMEDIATE"
 
 MIGRATIONS: tuple[str, ...] = (
     # 1: initial schema
@@ -358,6 +361,21 @@ MIGRATIONS: tuple[str, ...] = (
     SEGMENT_INDEX,
     DOCUMENT_EDITS,
     MEDIA_SCHEMA,
+    # 23: original manuscripts, kept separately from library copies.
+    """
+    CREATE TABLE IF NOT EXISTS manuscripts (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        author TEXT NOT NULL,
+        revision INTEGER NOT NULL,
+        updated_at TEXT NOT NULL,
+        chapters TEXT NOT NULL
+    );
+    """,
+    # 24: keep the edited Markdown separately from the immutable uploaded source.
+    "ALTER TABLE document_sources ADD COLUMN edited_markdown TEXT;",
+    # 25: private Writing Desk revision metadata and deduplicated chapter history.
+    MANUSCRIPT_HISTORY_SCHEMA,
 )
 
 

@@ -13,6 +13,7 @@ Does NOT belong: Reading progress (``repository.py``) or HTTP parsing (``router.
 from __future__ import annotations
 
 import sqlite3
+from dataclasses import dataclass
 
 from pydantic import Field
 
@@ -40,6 +41,13 @@ class BookmarkOut(ApiModel):
     text: str  # the bookmarked sentence
     note: str
     created_at: str
+
+
+@dataclass(frozen=True, slots=True)
+class BookmarkSnapshot:
+    text: str
+    bookmark_id: str | None
+    note: str | None
 
 
 # A bookmark with its sentence's text and section: every bookmark of a document, or one of them.
@@ -76,22 +84,30 @@ class BookmarkStore:
             rows = conn.execute(_LIST_SQL, (document_id,)).fetchall()
         return [_bookmark(row) for row in rows]
 
-    def add(self, document_id: str, bookmark: BookmarkIn) -> BookmarkOut:
-        note = bookmark.note.strip()
+    def snapshot(self, document_id: str, segment_index: int) -> BookmarkSnapshot:
         with self._db.connect() as conn:
             self._ensure_document(conn, document_id)
-            segment = conn.execute(
-                "SELECT 1 FROM segments WHERE document_id = ? AND idx = ?", (document_id, bookmark.segment_index)
-            ).fetchone()
-            if segment is None:
-                raise NotFoundError("That sentence isn't in this document.", code="segment_not_found")
-            existing = conn.execute(
-                "SELECT id FROM bookmarks WHERE document_id = ? AND segment_idx = ?",
-                (document_id, bookmark.segment_index),
-            ).fetchone()
-            if existing is not None:
-                conn.execute("UPDATE bookmarks SET note = ? WHERE id = ?", (note, existing["id"]))
-                bookmark_id = existing["id"]
+            return self._snapshot(conn, document_id, segment_index)
+
+    def add(
+        self,
+        document_id: str,
+        bookmark: BookmarkIn,
+        *,
+        expected: BookmarkSnapshot | None = None,
+        keep_existing_note: bool = False,
+    ) -> BookmarkOut:
+        note = bookmark.note.strip()
+        with self._db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            self._ensure_document(conn, document_id)
+            current = self._snapshot(conn, document_id, bookmark.segment_index)
+            if expected is not None and current != expected:
+                raise ConflictError("The sentence or its bookmark changed. Review it again.", code="bookmark_changed")
+            if current.bookmark_id is not None:
+                bookmark_id = current.bookmark_id
+                if not keep_existing_note:
+                    conn.execute("UPDATE bookmarks SET note = ? WHERE id = ?", (note, bookmark_id))
             else:
                 count = conn.execute("SELECT COUNT(*) FROM bookmarks WHERE document_id = ?", (document_id,))
                 if count.fetchone()[0] >= MAX_BOOKMARKS:
@@ -102,6 +118,20 @@ class BookmarkStore:
                     (bookmark_id, document_id, bookmark.segment_index, note, utc_now()),
                 )
         return self.get(document_id, bookmark_id)
+
+    @staticmethod
+    def _snapshot(conn: sqlite3.Connection, document_id: str, segment_index: int) -> BookmarkSnapshot:
+        row = conn.execute(
+            """
+            SELECT s.text, b.id, b.note FROM segments s
+            LEFT JOIN bookmarks b ON b.document_id = s.document_id AND b.segment_idx = s.idx
+            WHERE s.document_id = ? AND s.idx = ?
+            """,
+            (document_id, segment_index),
+        ).fetchone()
+        if row is None:
+            raise NotFoundError("That sentence isn't in this document.", code="segment_not_found")
+        return BookmarkSnapshot(row["text"], row["id"], row["note"])
 
     def get(self, document_id: str, bookmark_id: str) -> BookmarkOut:
         with self._db.connect() as conn:

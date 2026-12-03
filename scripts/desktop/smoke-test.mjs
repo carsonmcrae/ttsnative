@@ -26,6 +26,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { APP_ROUTES } from '../lib/app-routes.mjs';
+import { verifyBundledCppRuntime } from './cpp-runtime.mjs';
 import { describe, leftoverProcesses } from './processes.mjs';
 import { installedAgentJourney } from './agent-test.mjs';
 import { repoRoot } from '../lib/paths.mjs';
@@ -186,11 +187,11 @@ async function servesThisBuild(origin, page, documentId) {
     differ.length === 0,
     `all ${files.length} web files are served unchanged, ${music} of them music${detail}`,
   );
-  const routes = APP_ROUTES.flatMap((page) =>
-    page === '/help/:articleId?'
-      ? ['/help', '/help/dialogue-tags']
-      : [page.replace(':documentId', documentId)],
-  );
+  const routes = APP_ROUTES.flatMap((page) => {
+    if (page === '/help/:articleId?') return ['/help', '/help/dialogue-tags'];
+    if (page === '/write/:manuscriptId?') return ['/write', `/write/${documentId}`];
+    return [page.replace(':documentId', documentId)];
+  });
   for (const route of ['/', ...routes]) {
     const response = await fetch(`${origin}${route}`);
     check(response.ok && (await response.text()) === built, `${route} opens the app`);
@@ -280,6 +281,8 @@ async function main() {
   const install = spawnSync(installer, ['/S'], { stdio: 'inherit' });
   check(install.status === 0, 'silent per-user install finished');
   check(existsSync(path.join(installDir, 'TTSNative.exe')), `installed to ${installDir}`);
+  verifyBundledCppRuntime(path.join(installDir, 'runtime'));
+  console.log('✓ the installed x64 CRT and OpenMP files match their packaged SHA-256 manifest');
   check(
     existsSync(path.join(installDir, 'runtime', 'python', 'ttsnative-backend.exe')),
     'the runtime is bundled',

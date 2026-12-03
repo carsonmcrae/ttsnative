@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carson McRae
+/**
+ * Purpose: Verify that a manuscript written in the desktop browser flow reaches real app storage.
+ * Scope: Format, reorder, save and restore chapters, download representative formats, open a
+ *   reading copy, and deliberately insert an assistant reply into a draft.
+ * Does NOT belong: Model inference, document-format fidelity or storage corruption tests.
+ */
+import { readFile } from 'node:fs/promises';
+import { expect, type Page, test } from '@playwright/test';
+
+async function startManuscript(page: Page, title: string) {
+  await page.getByRole('button', { name: 'New manuscript' }).click();
+  const newDraft = page.getByRole('dialog', { name: 'New manuscript' });
+  await newDraft.getByLabel('Title').fill(title);
+  await newDraft.getByRole('button', { name: 'Create manuscript' }).click();
+  await expect(page).toHaveURL(/\/write\/[0-9a-f]{32}$/);
+}
+
+async function download(page: Page, format: string) {
+  await page.getByRole('button', { name: 'Download', exact: true }).click();
+  await page.getByRole('button', { name: format, exact: true }).click();
+  const file = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download file' }).click();
+  return file;
+}
+
+test('writes, reloads, exports and opens a manuscript reading copy', async ({ page }) => {
+  const title = 'Notes on a Rainy Evening';
+  await page.goto('/write');
+  await startManuscript(page, title);
+  await page.getByLabel('Author (optional)').fill('A Test Author');
+  await page.getByLabel('Chapter title').fill('Rain');
+  await page.getByLabel('Chapter text').fill('Rain taps the tin roof.');
+  await page.getByRole('button', { name: 'Add chapter' }).click();
+  await page.getByLabel('Chapter title').fill('Dusk');
+  await page.getByLabel('Chapter text').fill('Evening rain settles over the harbour.');
+  await page.getByRole('button', { name: 'Move chapter up' }).click();
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('Draft saved.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Author (optional)')).toHaveValue('A Test Author');
+  await expect(page.getByLabel('Chapter title')).toHaveValue('Dusk');
+  await expect(page.getByLabel('Chapter text')).toHaveText(
+    'Evening rain settles over the harbour.',
+  );
+
+  const markdown = await download(page, 'Markdown (.md)');
+  expect(markdown.suggestedFilename()).toBe(title + '.md');
+  const text = await readFile(await markdown.path(), 'utf8');
+  expect(text).toContain('Evening rain settles over the harbour.');
+  expect(text.indexOf('Dusk')).toBeLessThan(text.indexOf('Rain taps the tin roof.'));
+
+  const word = await download(page, 'Word (.docx)');
+  expect(word.suggestedFilename()).toBe(title + '.docx');
+  expect((await readFile(await word.path())).subarray(0, 2).toString('ascii')).toBe('PK');
+
+  await page.getByRole('button', { name: 'Open reading copy' }).click();
+  await expect(page).toHaveURL(/\/read\/[0-9a-f]{32}$/);
+  await expect(
+    page.locator('.reader-seg').filter({ hasText: 'Evening rain settles over the harbour.' }),
+  ).toBeVisible();
+});
+
+test('edits visually, keeps source during mode switches, and restores earlier prose', async ({
+  page,
+}, testInfo) => {
+  await page.goto('/write');
+  await startManuscript(page, 'The Lantern Journal');
+  const chapter = page.getByRole('textbox', { name: 'Chapter text' });
+  await expect(chapter).toHaveAttribute('contenteditable', 'true');
+  await chapter.fill('Mara lit a second lantern.');
+  await chapter.press('ControlOrMeta+a');
+  await page.getByRole('button', { name: 'Bold', exact: true }).click();
+  await expect(chapter.locator('strong')).toHaveText('Mara lit a second lantern.');
+  await page.screenshot({ path: testInfo.outputPath('visual-editor.png') });
+  await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
+  await expect(chapter).toHaveValue('**Mara lit a second lantern.**');
+  await page.screenshot({ path: testInfo.outputPath('markdown-source.png') });
+  await page.getByRole('button', { name: 'Visual editor', exact: true }).click();
+  await expect(chapter.locator('strong')).toHaveText('Mara lit a second lantern.');
+  await expect(page.getByText('Draft saved.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
+  await chapter.fill('Mara shut the lantern’s shutter.');
+  await expect(page.getByText('Draft saved.')).toBeVisible();
+  await page.getByRole('button', { name: 'Version history' }).click();
+  const history = page.getByRole('dialog', { name: 'Version history' });
+  await expect(history.getByText('**Mara lit a second lantern.**')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('version-history.png') });
+  await history.getByRole('button', { name: 'Restore version 2' }).click();
+  await page
+    .getByRole('dialog', { name: 'Restore version 2?' })
+    .getByRole('button', { name: 'Restore version', exact: true })
+    .click();
+  await expect(chapter).toHaveValue('**Mara lit a second lantern.**');
+  await page.reload();
+  await expect(chapter.locator('strong')).toHaveText('Mara lit a second lantern.');
+});
+
+test('offers unsaved browser edits after reload and keeps a durable copy when accepted', async ({
+  page,
+}, testInfo) => {
+  await page.goto('/write');
+  await startManuscript(page, 'A Passage Home');
+  await page.getByRole('checkbox', { name: 'Autosave' }).uncheck();
+  const chapter = page.getByRole('textbox', { name: 'Chapter text' });
+  await chapter.fill('Fishing boats turned toward the harbour.');
+  await expect(page.getByText('Unsaved changes')).toBeVisible();
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.reload();
+  await expect(page.getByText('Unsaved draft available')).toBeVisible();
+  await expect(chapter).not.toContainText('Fishing boats');
+  await page.screenshot({ path: testInfo.outputPath('draft-recovery.png') });
+  await page.getByRole('button', { name: 'Recover edits' }).click();
+  await expect(chapter).toContainText('Fishing boats turned toward the harbour.');
+  await expect(page.getByText('Draft saved.')).toBeVisible();
+  await page.reload();
+  await expect(chapter).toContainText('Fishing boats turned toward the harbour.');
+  await expect(page.getByText('Unsaved draft available')).toHaveCount(0);
+});
+
+test('inserts the assistant reply only into an editable chapter and waits for Save', async ({
+  page,
+}) => {
+  const reply = 'A second light appears in the window.';
+  await page.route('**/api/local-assistant/settings', (route) =>
+    route.fulfill({ json: { enabled: true } }),
+  );
+  await page.route('**/api/local-assistant/setup', (route) =>
+    route.fulfill({
+      json: {
+        runtime: { provider: 'ollama', state: 'ready', models: [{ name: 'fixture:small' }] },
+        verified: [{ provider: 'ollama', model: 'fixture:small', toolsVerified: false }],
+        recommendations: [],
+        installerUrl: 'https://ollama.com/download/windows',
+      },
+    }),
+  );
+  await page.route('**/api/local-assistant/chat/stream', (route) =>
+    route.fulfill({
+      contentType: 'application/x-ndjson',
+      body: JSON.stringify({ type: 'result', reply: { content: reply } }) + '\n',
+    }),
+  );
+  await page.goto('/write');
+  await page.getByRole('button', { name: 'TTSNative Assistant', exact: true }).click();
+  await page.getByRole('button', { name: 'Use a local AI model' }).click();
+  await expect(page.getByRole('combobox', { name: 'Local model' })).toBeVisible();
+  await page.getByLabel('Ask the assistant').fill('Suggest another line.');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText(reply)).toBeVisible();
+  const insert = page.getByRole('button', { name: 'Insert reply in chapter' });
+  await expect(insert).toHaveCount(0);
+
+  await startManuscript(page, 'The Window');
+  await page.getByRole('checkbox', { name: 'Autosave' }).uncheck();
+  await page.getByRole('button', { name: 'Markdown source' }).click();
+  const body = page.getByLabel('Chapter text');
+  await body.fill('The first light fades.');
+  await expect(insert).toHaveAccessibleDescription('Appends to Chapter 1.');
+  await expect(body).toHaveValue('The first light fades.');
+  await insert.click();
+  const edited = 'The first light fades.\n\n' + reply;
+  await expect(body).toHaveValue(edited);
+  await expect(page.getByText(/Unsaved changes/)).toBeVisible();
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('Draft saved.')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Markdown source' }).click();
+  await expect(body).toHaveValue(edited);
+});

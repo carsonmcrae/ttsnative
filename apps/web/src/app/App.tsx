@@ -8,7 +8,8 @@
  *   remembering where it was. A page that fails shows PageError inside the shell.
  * Does NOT belong: Page implementations.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { reportError } from '@/lib/errorReports';
 import { Compass } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { lazy, Suspense, useEffect, useState } from 'react';
@@ -27,6 +28,7 @@ import { PageError } from './PageError';
 
 const LibraryPage = lazy(() => import('@/features/library/LibraryPage'));
 const SimpleTtsPage = lazy(() => import('@/features/simple-tts/SimpleTtsPage'));
+const ManuscriptsPage = lazy(() => import('@/features/manuscripts/ManuscriptsPage'));
 const ExplorePage = lazy(() => import('@/features/explore/ExplorePage'));
 const ReaderPage = lazy(() => import('@/features/reader/ReaderPage'));
 const VoiceLibraryPage = lazy(() => import('@/features/voices/VoiceLibraryPage'));
@@ -123,6 +125,14 @@ function createRouter() {
               ),
             },
             {
+              path: 'write/:manuscriptId?',
+              element: (
+                <Page>
+                  <ManuscriptsPage />
+                </Page>
+              ),
+            },
+            {
               path: 'simple-tts',
               element: (
                 <Page>
@@ -211,6 +221,16 @@ function useSendUnpairedToPairing(router: AppRouter) {
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({
+    queryCache: new QueryCache({
+      onError: (error) => {
+        reportError(error, 'query');
+      },
+    }),
+    mutationCache: new MutationCache({
+      onError: (error) => {
+        reportError(error, 'mutation');
+      },
+    }),
     defaultOptions: {
       queries: {
         // The API is local: losing internet access must not pause requests to this computer.

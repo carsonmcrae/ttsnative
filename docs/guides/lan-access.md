@@ -61,6 +61,8 @@ Sensitive operations stay on the computer. A paired device may not (`403 not_all
   choose for reading);
 - install engines, cancel the computer's jobs or clear caches;
 - import web pages (the server would fetch them);
+- use Writing desk, manage optional components or send text to the local writing assistant;
+- review Markdown source or save a revised source copy. A paired device can still upload Markdown and read its line and paragraph breaks;
 - delete documents;
 - remove a saved cast (the voices someone assigned to a book's characters);
 - delete exports (their files took minutes or hours to make);

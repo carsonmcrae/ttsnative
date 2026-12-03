@@ -10,6 +10,7 @@
  *   (features/engines).
  */
 import { Blend, Check, Play } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { describeError } from '@/api/client';
 import { useCreateMatchedVoice } from '@/api/blendQueries';
 import type { VoiceProfile } from '@/api/types';
@@ -42,7 +43,7 @@ export function MatchedVoice({ profile }: Readonly<{ profile: VoiceProfile }>) {
         Use a matched voice without a download
       </h3>
       <p className="text-sm text-muted">{WHAT_IT_IS}</p>
-      {create.error ? <Banner tone="error">{describeError(create.error)}</Banner> : null}
+      {create.error ? <FailureBanner error={create.error} /> : null}
       {made ? (
         <Banner tone="success" title={`“${made.blend.name}” is ready`}>
           It is in your voice list, mixed from two of TTSNative’s own voices.

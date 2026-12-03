@@ -1,0 +1,52 @@
+# Write a manuscript in TTSNative
+
+Open **Writing desk** from the Library or the Documents sidebar. Give the manuscript a title, then write in its first chapter. Add chapters as your draft grows and use the chapter list to change their order. Add an author, subtitle, language, or description in **Manuscript details**.
+
+Use **Visual** for bold, italic, headings, lists, and other everyday formatting. Switch to **Markdown** to edit the source. If the visual editor cannot preserve the chapter's markup, TTSNative keeps it in Markdown and explains why. The chapter saves after a pause. Wait for the saved status before opening a reading copy or downloading the manuscript.
+
+Open **Version history** to compare earlier saved text and restore it as a new revision. If the browser closes before a save completes, reopen that chapter on the same device to review the recovered draft. When a chapter was edited elsewhere, reload the saved revision or review the local draft before trying again.
+
+**Open reading copy** creates a Library document from the saved draft and labels it with the revision. It has chapter navigation and can be read aloud or given a cast. Editing the manuscript leaves any existing reading copy and its reading position, bookmarks, comments, and cast with that copy.
+
+To set a custom pause, select a sentence in the reading copy, open **Voice and effect**, then choose **Custom duration** under **Pause after it**. Enter 0 to 10 seconds and choose **Apply**. The pause applies to playback and new audio exports of that copy.
+
+Use **Download** to choose Word, Markdown, EPUB, HTML, or plain text. Word includes a title page, chapter headings, and page breaks. Markdown keeps original chapter markup, including two-space hard breaks. HTML can be printed to PDF from your browser. Saved manuscripts and their revision history are included in local checkpoints and portable backups. [Manuscript format fidelity](manuscript-format-fidelity.md)
+
+## Dictate offline
+
+In the Windows x64 app, use **Dictate** in a chapter or in **Simple TTS**. On first use, choose **Download offline dictation** to add the English Whisper.cpp component (about 146 MiB, MIT license). Place the cursor or select the words to replace, speak, then choose **Stop and transcribe**. With the cursor in the editor, **Alt+Shift+D** starts or stops Windows offline dictation. Review the text before saving. Each recording lasts up to 58 seconds. **Cancel dictation** discards the current recording and keeps the text already in the editor.
+
+The local browser can use on-device speech recognition where supported. **Use offline host dictation** uses the verified Whisper component on the same computer. On supported macOS and Linux hosts with compatible development tools already installed, setup can build the pinned Whisper.cpp source. An administrator can also supply a local CLI pinned by SHA-256. [Dictation setup and platform acceptance](dictation-acceptance.md)
+
+Audio and transcripts stay on the computer. If Windows blocks the microphone, allow desktop apps to use it in **Settings → Privacy & security → Microphone**, then retry. For recurring failures, **Report on GitHub** opens a draft with the error ID for you to review.
+
+In offline host dictation, open **Microphone settings** beside **Dictate** to choose an input and select **Test microphone**. The test shows microphone access, which input opened when the browser provides its name, and the audio signal. You can run it before downloading the speech model. If the meter stays still, try another input or check your system sound settings. Your device preference backup includes your input choice. Choose **System default** or another input if you restore to a device that does not have the same microphone.
+
+## Review Markdown before importing
+
+When you add one Markdown file on the computer running TTSNative, review its reading preview before saving it to the Library. You can edit the Markdown, refresh the preview, and then import it. In body text, an ordinary newline, two trailing spaces, or a trailing backslash starts a new line within the same paragraph. A blank line starts a new paragraph and gives playback a longer pause. A wrap inside a heading joins the title on one line unless you use two trailing spaces or a backslash to keep the break.
+
+To revise the Markdown after import, open the Library document’s menu and choose **Edit Markdown source**. Save the result as a revised copy. The original reading document keeps its notes, cast, and progress. For changes to the text in the current reading document, use the reader’s document editor. **Download original** keeps the exact file you provided.
+
+Quick imports, including batches and uploads from a paired device, use the same line-break rules. For Markdown already imported by an older version, reimport the original file when you want to use the new layout.
+
+## Use TTSNative Assistant
+
+Open the assistant bubble in the bottom right on the computer running TTSNative. App commands are ready as soon as chat opens. Try **Create a new book in the writing desk**, **Open the voice library**, or **Find books about lighthouses**. Confirm before creating a manuscript, changing screens, or resuming a book. [Assistant operations and permissions](local-assistant-tools.md)
+
+To add brainstorming, drafting, and revision help, choose **Use a local AI model** from the chat.
+
+- **Ollama** supports guided installation and model downloads. The official Windows installer opens from the wizard. If Ollama’s cloud features are on, confirm local-only mode, then quit and reopen Ollama from the tray. Review the disk and memory estimates before approving a download.
+- **llama.cpp** connects to an offline `llama-server` that you run with a local GGUF model. The runtime guide explains how to prepare it. You manage its model files through the runtime.
+
+Test the installed model in the wizard before sending your writing. Share only the excerpt you want to use. Models that pass the writing test can draft and revise. Models with verified app-tool support can also propose actions, and app commands are available in either case.
+
+In **Settings → Writing assistant**, switch models, manage downloads, save or clear chat history on this computer, or hide the launcher.
+
+Writing desk, Markdown review, and the assistant are available in the installed app and in a browser on the computer running TTSNative.
+
+## Pick optional install components
+
+During interactive Windows setup, choose the optional components you want to review. On first launch TTSNative opens its normal reader and offers your selected components in **Settings → Optional components**. There you can check compatibility and see download sizes before starting each download. The same controls are available any time from Settings. If you use the Microsoft Store, open those controls after the app is installed.
+
+The base install includes the reader, its default Kokoro model, and assistant app commands. Extra voices, voice cloning, Voice Designer, compatible NVIDIA acceleration, and a separate local writing runtime can be added later.

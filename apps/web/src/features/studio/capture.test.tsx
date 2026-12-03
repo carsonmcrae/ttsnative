@@ -12,7 +12,9 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as RecorderModule from '@/lib/audio/recorder';
+import type * as FileClipModule from '@/lib/audio/fileClip';
 import type * as WavModule from '@/lib/audio/wav';
+import { decodeFilePrefix, FileClipError } from '@/lib/audio/fileClip';
 import { decodeToClip } from '@/lib/audio/wav';
 import { controlFrames, json, mockApi, preferences, renderWithApp } from '@/test/render';
 import { CaptureStep } from './CaptureStep';
@@ -50,6 +52,11 @@ vi.mock('@/lib/audio/recorder', async (importOriginal) => {
 vi.mock('@/lib/audio/wav', async (importOriginal) => {
   const actual = await importOriginal<typeof WavModule>();
   return { ...actual, decodeToClip: vi.fn() };
+});
+
+vi.mock('@/lib/audio/fileClip', async (importOriginal) => {
+  const actual = await importOriginal<typeof FileClipModule>();
+  return { ...actual, decodeFilePrefix: vi.fn() };
 });
 
 afterEach(() => {
@@ -141,16 +148,64 @@ describe('CaptureStep passages and imports', () => {
     );
   });
 
-  it('rejects files that are too large or cannot be decoded', async () => {
+  it('warns about large audio, then explains an actual decoding failure', async () => {
+    vi.mocked(decodeFilePrefix).mockRejectedValue(
+      new FileClipError('This browser couldn’t read the recording.'),
+    );
     vi.mocked(decodeToClip).mockRejectedValue(new Error('unsupported'));
     const { user } = renderCapture();
     const input = screen.getByTestId('voice-file-input');
     const huge = new File(['x'], 'huge.wav', { type: 'audio/wav' });
     Object.defineProperty(huge, 'size', { value: 21 * 1024 * 1024 });
     await user.upload(input, huge);
-    expect(await screen.findByRole('alert')).toHaveTextContent('larger than 20 MB');
-    await user.upload(input, new File(['??'], 'odd.wav', { type: 'audio/wav' }));
+    expect(screen.getByText('Large file')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Import first 45 seconds' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('couldn’t read the recording');
+    await user.upload(
+      screen.getByTestId('voice-file-input'),
+      new File(['??'], 'odd.wav', { type: 'audio/wav' }),
+    );
+    expect(screen.queryByText('Large file')).not.toBeInTheDocument();
     expect(await screen.findByRole('alert')).toHaveTextContent('couldn’t decode that file');
+  });
+
+  it('keeps progress visible while reading a large recording and can cancel the import', async () => {
+    vi.mocked(decodeFilePrefix).mockImplementation((_file, _limit, signal, progress) => {
+      progress(15);
+      return new Promise((_, reject) =>
+        signal.addEventListener('abort', () => reject(signal.reason)),
+      );
+    });
+    const { user, onCaptured } = renderCapture();
+    const huge = new File(['x'], 'session.m4a', { type: 'audio/mp4' });
+    Object.defineProperty(huge, 'size', { value: 21 * 1024 * 1024 });
+    await user.upload(screen.getByTestId('voice-file-input'), huge);
+    await user.click(screen.getByRole('button', { name: 'Import first 45 seconds' }));
+    expect(screen.getByRole('progressbar', { name: 'Recording import progress' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Cancel import' }));
+    expect(await screen.findByRole('button', { name: 'Import a recording' })).toBeEnabled();
+    expect(vi.mocked(decodeFilePrefix).mock.lastCall?.[2].aborted).toBe(true);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(onCaptured).not.toHaveBeenCalled();
+  });
+
+  it('discards a decoded file when the capture screen closes before decoding completes', async () => {
+    let finishDecode: (value: ReturnType<typeof clip>) => void = () => undefined;
+    const decode = vi.mocked(decodeToClip).mockClear();
+    decode.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishDecode = resolve;
+      }),
+    );
+    const { user, onCaptured, unmount } = renderCapture();
+    await user.upload(
+      screen.getByTestId('voice-file-input'),
+      new File(['RIFF'], 'recording.wav', { type: 'audio/wav' }),
+    );
+    await waitFor(() => expect(decode).toHaveBeenCalledOnce());
+    unmount();
+    await act(async () => finishDecode(clip()));
+    expect(onCaptured).not.toHaveBeenCalled();
   });
 });
 

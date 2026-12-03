@@ -13,9 +13,11 @@ import { randomBytes } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import {
   ClientError,
+  adviseLargeUpload,
   localPath,
   launch,
   loopback,
+  openUpload,
   reader,
   readJson,
   request,
@@ -24,12 +26,11 @@ import {
 /** @typedef {Parameters<typeof request>[0]} Instance */
 /** @typedef {Record<string,unknown>} MapObject */
 /** @typedef {{name:string,description:string,method:string,route:string,access:string,transfer:string,network?:boolean,inputSchema:MapObject}} Operation */
-/** @typedef {{input?:string,output?:string,confirm?:string,launch?:typeof launch}} LocalOptions */
+/** @typedef {{input?:string,output?:string,confirm?:string,launch?:typeof launch,uploadWarning?:{bytes:number,progress:(event:object)=>void}}} LocalOptions */
 const OPERATION_NAME = /^[a-z][a-z0-9_]{0,59}$/;
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 const SECTIONS = ['path', 'query', 'body'];
 const ID = /^[0-9a-f]{32}$/;
-const LIMIT = 600 * 1024 * 1024;
 
 /** @param {unknown} value @returns {value is MapObject} */
 export function record(value) {
@@ -141,23 +142,6 @@ function operationRequest(operation, input) {
     route: operationPath(operation, pathValues) + operationQuery(queryValues, properties.query),
     body: input.body,
   };
-}
-
-/** @param {string} input */
-async function uploadFile(input) {
-  const target = localPath(await fs.realpath(localPath(input)));
-  if (!(await fs.stat(target)).isFile()) throw new ClientError('file_unavailable');
-  const handle = await fs.open(target, 'r');
-  try {
-    const stat = await handle.stat();
-    if (!stat.isFile() || !stat.size || stat.size > LIMIT)
-      throw new ClientError('invalid_file_size');
-    const stream = handle.createReadStream({ start: 0, end: stat.size - 1 });
-    return { stream, length: stat.size };
-  } catch (error) {
-    await handle.close();
-    throw error;
-  }
 }
 
 /** @param {string} output */
@@ -318,9 +302,12 @@ export async function callOperation(instance, operation, input, options) {
     throw new ClientError('file_transfer_arguments_required', 'user_action_required');
   const target = options.output && (await newOutput(options.output));
   const { route, body } = operationRequest(operation, input);
+  const file = options.input ? await openUpload(options.input) : undefined;
+  const warning = options.uploadWarning;
+  if (file && warning) adviseLargeUpload(file.length, warning.bytes, warning.progress);
   const response = await sendOperation(instance, route, operation.method, body, {
     confirm: options.confirm,
-    ...(options.input && (await uploadFile(options.input))),
+    ...file,
   });
   if (target) return saveOutput(response, target);
   if (operation.transfer === 'text') return { text: await readPlainText(response) };
@@ -339,8 +326,8 @@ function actionResult(instance, name, data, launcher) {
   return data;
 }
 
-/** @param {Instance} instance @param {{positionals:string[],values:{'input-json'?:string,'input-file'?:string,output?:string,'confirm-operation'?:string}}} args @param {typeof launch} launcher */
-export async function cliOperations(instance, args, launcher = launch) {
+/** @param {Instance} instance @param {{positionals:string[],values:{'input-json'?:string,'input-file'?:string,output?:string,'confirm-operation'?:string}}} args @param {typeof launch} [launcher] @param {LocalOptions['uploadWarning']} [uploadWarning] */
+export async function cliOperations(instance, args, launcher = launch, uploadWarning) {
   const operations = await operationCatalog(instance);
   if (args.positionals[0] === 'operations' && args.positionals.length === 1)
     return { status: 'success', code: 'operations', operations };
@@ -357,6 +344,7 @@ export async function cliOperations(instance, args, launcher = launch) {
     output: args.values.output,
     confirm: args.values['confirm-operation'],
     launch: launcher,
+    uploadWarning,
   });
   return { status: 'success', code: 'operation_completed', data };
 }

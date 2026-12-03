@@ -70,6 +70,10 @@ class SilentMedia implements MediaLike {
   playbackRate = 1;
   play = vi.fn(async () => undefined);
   pause = vi.fn();
+  removeAttribute() {
+    this.src = '';
+  }
+  load = vi.fn();
   private listeners = new Map<string, (() => void)[]>();
   addEventListener(type: string, listener: () => void) {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);

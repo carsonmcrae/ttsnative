@@ -3,7 +3,7 @@
 """Purpose: A document's audiobook details: author, narrator, description and cover image.
 
 Scope: Stores the details in ``document_details`` and the cover as a file under ``data/covers``.
-A cover must be a JPEG or PNG (checked by its first bytes, never by its name), at most 5 MB, and is
+A cover must be a JPEG or PNG (checked by its first bytes, never by its name), and is
 stored under a name the app chooses. It is only ever copied into exports, never decoded on the
 server. Exports, read-along books and Audiobookshelf uploads use these details.
 Does NOT belong: HTTP parsing (``details_router.py``) or the exports themselves.
@@ -16,12 +16,11 @@ from pathlib import Path
 
 from pydantic import Field
 
-from ltts.common import MB, ApiModel
+from ltts.common import ApiModel
 from ltts.config import Settings
 from ltts.db import Database
 from ltts.errors import UnsupportedDocumentError
 
-MAX_COVER_BYTES = 5 * MB
 _SIGNATURES = {b"\xff\xd8\xff": ("image/jpeg", "jpg"), b"\x89PNG\r\n\x1a\n": ("image/png", "png")}
 
 
@@ -80,10 +79,6 @@ class DocumentDetailsStore:
         return self.get(document_id)
 
     def set_cover(self, document_id: str, upload: Path) -> DetailsOut:
-        if upload.stat().st_size > MAX_COVER_BYTES:
-            raise UnsupportedDocumentError(
-                "The cover is larger than 5 MB. Use a smaller image.", code="cover_too_large"
-            )
         with upload.open("rb") as handle:
             kind = cover_type(handle.read(8))
         if kind is None:

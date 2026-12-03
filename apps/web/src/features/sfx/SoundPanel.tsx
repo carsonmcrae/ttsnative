@@ -12,11 +12,11 @@
  *   or when effects play (session.ts).
  */
 import { AudioLines, Plus, Sparkles } from 'lucide-react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useId, useState } from 'react';
-import { describeError } from '@/api/client';
 import type { SectionOut, SfxAnalysis, SfxEffect, SfxSound } from '@/api/types';
 import { Button } from '@/components/ui/Button';
-import { Banner, Skeleton, StatusRegion } from '@/components/ui/Feedback';
+import { Skeleton, StatusRegion } from '@/components/ui/Feedback';
 import { Switch } from '@/components/ui/Field';
 import { Slider } from '@/components/ui/Slider';
 import { cn } from '@/lib/cn';
@@ -233,7 +233,7 @@ function SuggestionList({
           />
         ))}
       </ol>
-      {review.isError ? <Banner tone="error">{describeError(review.error)}</Banner> : null}
+      {review.isError ? <FailureBanner error={review.error} /> : null}
     </section>
   );
 }
@@ -264,7 +264,7 @@ function PlacedList({ documentId, effects, nameOf, busy, onJump, onReplace }: Re
           />
         ))}
       </ol>
-      {error ? <Banner tone="error">{describeError(error)}</Banner> : null}
+      {error ? <FailureBanner error={error} /> : null}
       {editing ? (
         <EffectDialog
           key={editing.id}
@@ -352,11 +352,9 @@ export function SoundPanel({
           {state.notice.message}
         </p>
       ) : null}
-      {error ? <Banner tone="error">{describeError(error)}</Banner> : null}
+      {error ? <FailureBanner error={error} /> : null}
       {arrangement.isPending ? <Skeleton className="h-16" /> : null}
-      {arrangement.isError ? (
-        <Banner tone="error">{describeError(arrangement.error)}</Banner>
-      ) : null}
+      {arrangement.isError ? <FailureBanner error={arrangement.error} /> : null}
       {arrangement.data && effects.length === 0 && !analyse.data ? (
         <div className="flex items-start gap-2.5 rounded-[var(--radius-md)] border border-dashed border-line-strong p-3">
           <AudioLines aria-hidden="true" size={17} className="mt-0.5 shrink-0 text-accent-text" />

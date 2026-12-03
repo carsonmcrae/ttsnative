@@ -6,11 +6,11 @@
  * Does NOT belong: Disconnecting integrations or removing personal content.
  */
 import { useState } from 'react';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { Link } from 'react-router';
-import { describeError } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Dialog';
-import { Banner, StatusRegion } from '@/components/ui/Feedback';
+import { StatusRegion } from '@/components/ui/Feedback';
 import { Field, Select } from '@/components/ui/Field';
 import { usePlaybackPreferences } from './PreferenceSections';
 
@@ -147,7 +147,7 @@ export function RestoreDefaults({
                 ))}
               </ul>
             </details>
-            {save.isError ? <Banner tone="error">{describeError(save.error)}</Banner> : null}
+            {save.isError ? <FailureBanner error={save.error} /> : null}
           </div>
         }
         confirmLabel="Restore defaults"

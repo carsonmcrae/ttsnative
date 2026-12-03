@@ -9,6 +9,7 @@
   "permissions": [
     "allow-delete-user-data",
     "allow-desktop-info",
+    "allow-open-document-info",
     "allow-open-folder",
     "allow-take-open-document",
     "allow-update-check",

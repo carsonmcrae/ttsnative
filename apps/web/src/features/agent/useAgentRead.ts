@@ -7,24 +7,33 @@
  * Does NOT belong: Synthesis, exporting, or discovering an installed app.
  */
 import { useEffect } from 'react';
+import { useLocation } from 'react-router';
 import type { PlaybackController, PlayerDocument } from '@/features/player/controller';
+import { takeAssistantRead } from './assistantBrowserAction';
 import { acknowledgeRead, takeReadRequest } from './readRequest';
 import type { AgentReadRequest, ReadResult } from './readRequest';
 
-async function execute(
+async function playRequest(
   controller: PlaybackController,
   document: PlayerDocument,
   start: number,
-  request: AgentReadRequest,
-): Promise<void> {
+  request: Pick<AgentReadRequest, 'documentId' | 'autoplay'> & {
+    voiceId?: string | null;
+    pace?: number;
+  },
+): Promise<{ status: ReadResult; errorCode?: string }> {
   let status: ReadResult = 'opened';
   let errorCode: string | undefined;
   try {
     let interrupted = false;
     for (const apply of [
       () => controller.load(document, start, false),
-      () => controller.setVoice(request.voiceId),
-      () => controller.setPace(request.pace),
+      async () => {
+        if (request.voiceId) await controller.setVoice(request.voiceId);
+      },
+      async () => {
+        if (request.pace !== undefined) await controller.setPace(request.pace);
+      },
     ]) {
       await apply();
       if (controller.getState().document?.id !== request.documentId) {
@@ -55,7 +64,7 @@ async function execute(
     status = 'failed';
     errorCode = 'playback_failed';
   }
-  await acknowledgeRead(request, status, errorCode);
+  return { status, ...(errorCode ? { errorCode } : {}) };
 }
 
 export function useAgentRead(
@@ -64,13 +73,26 @@ export function useAgentRead(
   start: number,
   ready: boolean,
 ): void {
+  const { state } = useLocation();
+  const assistantKey = (state as { assistantReadKey?: unknown } | null)?.assistantReadKey;
   useEffect(() => {
     if (!ready) return;
     const request = takeReadRequest(document.id);
-    if (!request) return;
-    // Consumption precedes async work: React's effect replay cannot start the request twice.
-    void execute(controller, document, start, request).catch(() => undefined);
-  }, [controller, document, ready, start]);
+    if (request) {
+      // Consumption precedes async work: React's effect replay cannot start the request twice.
+      void playRequest(controller, document, start, request)
+        .then(({ status, errorCode }) => acknowledgeRead(request, status, errorCode))
+        .catch(() => undefined);
+      return;
+    }
+    const assistant = takeAssistantRead(assistantKey, document.id);
+    if (assistant) {
+      void playRequest(controller, document, assistant.segmentIndex, {
+        ...assistant,
+        autoplay: true,
+      });
+    }
+  }, [assistantKey, controller, document, ready, start]);
 }
 
 export function useFailedAgentRead(documentId: string | undefined, failed: boolean): void {
