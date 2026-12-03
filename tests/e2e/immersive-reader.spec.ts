@@ -77,6 +77,16 @@ async function openActions(page: Page) {
   return actions(page);
 }
 
+async function zoomLimit(page: Page, direction: 'in' | 'out') {
+  const zoom = (await openActions(page)).getByRole('group', { name: 'Reading zoom' });
+  const step = zoom.getByRole('button', { name: 'Zoom ' + direction });
+  for (let move = 0; move < 8 && (await step.isEnabled()); move++) await step.click();
+  await expect(step).toBeDisabled();
+  const reset = zoom.getByRole('button', { name: 'Reset reading zoom' });
+  await expect(reset).toHaveText(direction === 'in' ? '200%' : '80%');
+  return reset;
+}
+
 async function enterFullscreen(page: Page) {
   await (await openActions(page)).getByRole('button', { name: 'Enter fullscreen' }).click();
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
@@ -147,7 +157,6 @@ test('supports a keyboard-accessible toolbar, Zen, fullscreen and device prefere
   await reader(page).getByRole('heading', { level: 1, name: title, exact: true }).click();
   await expect(actions(page)).toBeHidden();
   await expect(controlsButton(page)).toHaveAttribute('aria-expanded', 'false');
-
   expect(
     Number.parseFloat(await indent.evaluate((paragraph) => getComputedStyle(paragraph).textIndent)),
   ).toBeGreaterThan(0);
@@ -180,7 +189,6 @@ test('supports a keyboard-accessible toolbar, Zen, fullscreen and device prefere
   const initialWidth = (await column(page).boundingBox())!.width;
   await preferences.getByLabel('App theme').selectOption('dark');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-
   await preferences.getByText('Page and chapter layout', { exact: true }).click();
   await preferences.getByLabel('Reading width').selectOption('narrow');
   await expect
@@ -198,13 +206,16 @@ test('supports a keyboard-accessible toolbar, Zen, fullscreen and device prefere
   await expect(preferences).toBeHidden();
   await expect(reader(page)).toBeVisible();
   await expect.poll(fontSize).toBeGreaterThan(previousSize);
-
   await page.setViewportSize({ width: 1024, height: 768 });
   await expectNoHorizontalOverflow(page);
   expect(await seriousViolations(page)).toEqual([]);
   await screenshot(page, testInfo, 'immersive-tablet-landscape-dark');
-  await checkFullscreen(page, testInfo);
-
+  await checkFullscreen(page, testInfo, async (fullscreen) => {
+    if (!fullscreen) return;
+    await zoomLimit(page, 'in');
+    await screenshot(page, testInfo, 'immersive-fullscreen-200');
+    await zoomLimit(page, 'out');
+  });
   await controlsButton(page).press('Enter');
   await expect(actions(page)).toBeVisible();
   await page.keyboard.press('Escape');
@@ -216,18 +227,12 @@ test('supports a keyboard-accessible toolbar, Zen, fullscreen and device prefere
   await expect.poll(fontSize).toBeGreaterThan(previousSize);
 
   await enterButton(page).click();
-  const zoom = (await openActions(page)).getByRole('group', { name: 'Reading zoom' });
-  const resetZoom = zoom.getByRole('button', { name: 'Reset reading zoom' });
-  await expect(resetZoom).toHaveText('100%');
-  await zoom.getByRole('button', { name: 'Zoom out' }).click();
-  await expect(resetZoom).not.toHaveText('100%');
-  const savedZoom = await resetZoom.innerText();
-  expect(Number.parseInt(savedZoom, 10)).toBeLessThan(100);
+  const resetZoom = await zoomLimit(page, 'out');
   await page.reload();
   await expect(reader(page)).toBeVisible();
   await expect(controlsButton(page)).toHaveAttribute('aria-expanded', 'false');
   await openActions(page);
-  await expect(resetZoom).toHaveText(savedZoom);
+  await expect(resetZoom).toHaveText('80%');
   await resetZoom.click();
   await expect(resetZoom).toHaveText('100%');
   await page.keyboard.press('Escape');
@@ -250,9 +255,19 @@ test('supports a keyboard-accessible toolbar, Zen, fullscreen and device prefere
   await expectNoHorizontalOverflow(page);
   await screenshot(page, testInfo, 'immersive-tablet-portrait-sepia');
   const text = page.getByRole('button', { name: passage, exact: true });
-  await text.scrollIntoViewIfNeeded();
+  const position = () => text.evaluate((node) => node.closest('p')!.getBoundingClientRect().top);
+  await text.evaluate((node) => {
+    const main = node.closest('main')!;
+    main.scrollTop +=
+      node.closest('p')!.getBoundingClientRect().top - main.getBoundingClientRect().top - 64;
+  });
+  const beforeZoom = await position();
+  const halfLine = await text.evaluate((node) => parseFloat(getComputedStyle(node).lineHeight) / 2);
   await selectPassage(text);
-  await openActions(page);
+  await (await openActions(page)).getByRole('button', { name: 'Zoom in' }).click();
+  await expect.poll(async () => Math.abs((await position()) - beforeZoom)).toBeLessThan(halfLine);
+  await expect(text).toBeInViewport();
+  expect(await page.evaluate(() => document.getSelection()?.toString())).toBe(passage);
   await exitButton(page).click();
   expect(await page.evaluate(() => document.getSelection()?.toString())).toBe(passage);
   await expect(page.getByRole('group', { name: 'Text selection tools' })).toBeVisible();
@@ -299,17 +314,17 @@ test('fits a short phone and keeps touch controls, chapters and selection usable
   await expect(controlsButton(page)).toHaveAttribute('aria-expanded', 'false');
   await expectNoHorizontalOverflow(page);
   await screenshot(page, testInfo, 'immersive-phone-light');
-
   await page.setViewportSize({ width: 320, height: 520 });
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '125%';
   });
+  await zoomLimit(page, 'in');
+  await controlsButton(page).tap();
   await expect(progress(page)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Previous section', exact: true })).toBeDisabled();
   await expectNoHorizontalOverflow(page);
   expect(await seriousViolations(page)).toEqual([]);
-  await screenshot(page, testInfo, 'immersive-phone-short-controls');
-
+  await screenshot(page, testInfo, 'immersive-phone-short-controls-200');
   await page.getByRole('button', { name: 'Next section', exact: true }).tap();
   await expect(page.getByRole('heading', { level: 2, name: secondChapter })).toBeInViewport();
   await page.getByRole('button', { name: 'Contents', exact: true }).tap();
@@ -324,7 +339,6 @@ test('fits a short phone and keeps touch controls, chapters and selection usable
   const tools = page.getByRole('group', { name: 'Text selection tools' });
   await expect(tools).toBeInViewport();
   expect(await page.evaluate(() => document.getSelection()?.toString())).toBe(passage);
-
   await tools.getByRole('button', { name: 'Voice & effect', exact: true }).tap();
   await expect(page.getByRole('dialog', { name: 'Voice and effect' })).toBeVisible();
 });
@@ -450,6 +464,7 @@ test.describe('narration demonstration', () => {
     expect(await first.evaluate((element, previous) => element === previous, original)).toBe(true);
 
     await enterButton(page).click();
+    await expect(reader(page)).toHaveCSS('--immersive-zoom', '1.1');
     await page.getByRole('main').evaluate((main) => {
       main.scrollTop = main.scrollHeight;
     });

@@ -19,6 +19,8 @@ const VERSION = 1;
 const MAX_STORED_VALUE_CHARS = 256 * 1024;
 type Check = (value: unknown) => boolean;
 
+export class PreferenceBackupValidationError extends Error {}
+
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -209,6 +211,9 @@ async function readBackup(file: Blob): Promise<Record<string, unknown>> {
     unreadable: 'This device preferences file could not be read.',
     tooComplex:
       'This file contains more settings data than TTSNative supports. Choose a device preferences backup exported from Settings.',
+  }).catch((error: unknown) => {
+    if (!(error instanceof Error)) throw error;
+    throw new PreferenceBackupValidationError(error.message);
   });
   if (
     !record(value) ||
@@ -217,7 +222,9 @@ async function readBackup(file: Blob): Promise<Record<string, unknown>> {
     !record(value.preferences) ||
     Object.keys(value).length !== 3
   )
-    throw new Error('Choose a version 1 TTSNative device preferences backup.');
+    throw new PreferenceBackupValidationError(
+      'Choose a version 1 TTSNative device preferences backup.',
+    );
   return value.preferences;
 }
 
@@ -227,7 +234,9 @@ export async function previewDevicePreferences(file: Blob, storage: DeviceStorag
   for (const [name, value] of Object.entries(values)) {
     const rule = rules.get(name);
     if (!rule?.check(value))
-      throw new Error('This file contains an unsupported device preference or value.');
+      throw new PreferenceBackupValidationError(
+        'This file contains an unsupported device preference or value.',
+      );
     const before = storage.getItem(rule.key);
     const after = rule.plain ? String(value) : JSON.stringify(value);
     if (before !== after) changes.push({ key: rule.key, label: rule.label, before, after });
@@ -252,10 +261,14 @@ export function restoreDevicePreferences(
   for (const { key, after } of changes) {
     const rule = rulesByKey.get(key);
     if (!rule || after.length > MAX_STORED_VALUE_CHARS || !rule.check(decode(after, rule)))
-      throw new Error('The device preferences preview is invalid. Choose the backup again.');
+      throw new PreferenceBackupValidationError(
+        'The device preferences preview is invalid. Choose the backup again.',
+      );
   }
   if (changes.some(({ key, before }) => storage.getItem(key) !== before))
-    throw new Error('Device preferences changed after the preview. Choose the backup again.');
+    throw new PreferenceBackupValidationError(
+      'Device preferences changed after the preview. Choose the backup again.',
+    );
   const applied: PreferenceChange[] = [];
   try {
     for (const change of changes) {

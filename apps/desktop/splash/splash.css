@@ -111,6 +111,8 @@ h2 {
 }
 
 .fine a {
+  display: inline-block;
+  margin-inline-start: 0.5em;
   color: inherit;
   text-underline-offset: 2px;
 }

@@ -7,15 +7,16 @@
  */
 import { Download } from 'lucide-react';
 import { useState } from 'react';
-import { describeError } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { closeOnly, ConfirmDialog } from '@/components/ui/Dialog';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { FilePicker } from '@/components/ui/FilePicker';
 import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import {
   collectDevicePreferences,
   type PreferenceChange,
+  PreferenceBackupValidationError,
   previewDevicePreferences,
   restoreDevicePreferences,
 } from './devicePreferenceBackup';
@@ -53,12 +54,12 @@ export function DevicePreferenceBackups() {
   const [preview, setPreview] = useState<PreferenceChange[] | null>(null);
   const [reading, setReading] = useState(false);
   const [status, setStatus] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<unknown>(null);
   const [bytes, setBytes] = useState<number>();
 
   function download() {
     setStatus('');
-    setError('');
+    setError(null);
     try {
       const backup = collectDevicePreferences();
       if (backup.count) saveJson(backup.text);
@@ -74,13 +75,13 @@ export function DevicePreferenceBackups() {
         );
       }
     } catch (error_) {
-      setError(describeError(error_));
+      setError(error_);
     }
   }
 
   async function inspect(file: File) {
     setStatus('');
-    setError('');
+    setError(null);
     setPreview(null);
     setBytes(file.size);
     setReading(true);
@@ -89,7 +90,7 @@ export function DevicePreferenceBackups() {
       if (changes.length) setPreview(changes);
       else setStatus('The device preferences in this file already match.');
     } catch (error_) {
-      setError(describeError(error_));
+      setError(error_);
     } finally {
       setReading(false);
     }
@@ -103,7 +104,7 @@ export function DevicePreferenceBackups() {
         'Device preferences restored. Reload this browser tab or restart the Windows app to apply them.',
       );
     } catch (error_) {
-      setError(describeError(error_));
+      setError(error_);
     }
   }
 
@@ -141,7 +142,7 @@ export function DevicePreferenceBackups() {
         />
       </div>
       {preview ? null : <LargeFileWarning bytes={bytes} threshold={256 * 1024} />}
-      {error ? <Banner tone="error">{error}</Banner> : null}
+      <BackupProblem error={error} />
       <StatusRegion className="text-muted empty:sr-only">
         {reading ? 'Reading device preferences…' : status}
       </StatusRegion>
@@ -163,4 +164,14 @@ export function DevicePreferenceBackups() {
       ) : null}
     </section>
   );
+}
+
+function BackupProblem({ error }: Readonly<{ error: unknown }>) {
+  if (error instanceof PreferenceBackupValidationError)
+    return (
+      <Banner tone="error" report={false}>
+        {error.message}
+      </Banner>
+    );
+  return error ? <FailureBanner error={error} /> : null;
 }

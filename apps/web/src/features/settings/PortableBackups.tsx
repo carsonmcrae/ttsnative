@@ -257,7 +257,11 @@ export function PortableBackups({ beforeUpdate }: Readonly<{ beforeUpdate: boole
         ) : null}
         <LargeFileWarning bytes={archive?.size} />
         <div id="portable-restore-error">
-          {file && !archive ? <Banner tone="error">Choose a .zip backup file.</Banner> : null}
+          {file && !archive ? (
+            <Banner tone="error" report={false}>
+              Choose a .zip backup file.
+            </Banner>
+          ) : null}
         </div>
       </div>
       {error ? <Banner tone="error">{describeError(error)}</Banner> : null}

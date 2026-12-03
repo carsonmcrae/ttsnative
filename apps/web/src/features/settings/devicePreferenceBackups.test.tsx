@@ -231,14 +231,17 @@ it('reports storage errors in each direction and permits another attempt', async
   });
   await user.click(download);
   expect(screen.getByRole('alert')).toHaveTextContent('Browser storage is unavailable.');
+  expect(screen.getByRole('link', { name: 'Report on GitHub' })).toBeVisible();
   inaccessible.mockRestore();
   await user.upload(picker, file({ theme: 11 }));
   expect(await screen.findByRole('alert')).toHaveTextContent('unsupported device preference');
+  expect(screen.queryByRole('link', { name: 'Report on GitHub' })).not.toBeInTheDocument();
   await user.upload(picker, file({ theme: 'dark' }));
   const modal = within(await screen.findByRole('dialog', { name: 'Restore device preferences?' }));
   localStorage.setItem('ltts.theme', 'light');
   await user.click(modal.getByRole('button', { name: 'Restore preferences' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Device preferences changed');
+  expect(screen.queryByRole('link', { name: 'Report on GitHub' })).not.toBeInTheDocument();
   expect(localStorage.getItem('ltts.theme')).toBe('light');
 });
 

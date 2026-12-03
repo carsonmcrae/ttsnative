@@ -172,6 +172,8 @@ it('does not retry a submission that the connection could not confirm', async ()
     await within(modal).findByText('Could not confirm. Check Exports before trying again.'),
   ).toBeVisible();
   expect(queue).toBeDisabled();
+  const report = within(modal).getByRole<HTMLAnchorElement>('link', { name: 'Report on GitHub' });
+  expect(new URL(report.href).searchParams.get('diagnostics')).toContain('network_error');
   expect(within(modal).getByRole('link', { name: 'View Exports' })).toBeVisible();
   expect(jobs(calls)).toHaveLength(1);
   await user.click(within(modal).getAllByRole('button', { name: 'Close' })[1] as HTMLElement);

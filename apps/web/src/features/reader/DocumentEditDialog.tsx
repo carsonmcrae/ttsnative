@@ -160,7 +160,7 @@ function EditForm({
     >
       <div className="flex flex-col gap-4">
         {stale || error ? (
-          <Banner tone="error" {...(error ? { report: reportError(error, 'mutation') } : {})}>
+          <Banner tone="error" report={stale ? false : reportError(error, 'mutation')}>
             {stale
               ? 'The document changed. Copy any unsaved text and reopen this paragraph.'
               : describeError(error)}

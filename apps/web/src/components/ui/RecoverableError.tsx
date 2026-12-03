@@ -5,7 +5,7 @@
  * Scope: Visible reference and opt-in GitHub issue draft.
  * Does NOT belong: Capturing request inputs or posting an issue automatically.
  */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { describeError } from '@/api/client';
 import { reportError, type ErrorReport } from '@/lib/errorReports';
 import { Banner } from './Feedback';
@@ -28,9 +28,11 @@ export function FailureBanner({
   title = '',
   action,
 }: Readonly<{ error: unknown; title?: string; action?: ReactNode }>) {
+  const [fallback] = useState(() => ({}));
+  const failure = typeof error === 'object' && error !== null ? error : fallback;
   return (
-    <RecoverableError report={reportError(error, 'runtime')} title={title} action={action}>
-      {describeError(error)}
+    <RecoverableError report={reportError(failure, 'runtime')} title={title} action={action}>
+      {describeError(failure)}
     </RecoverableError>
   );
 }

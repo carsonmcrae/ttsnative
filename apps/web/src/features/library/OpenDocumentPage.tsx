@@ -17,6 +17,8 @@ import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
 import { Spinner } from '@/components/ui/Spinner';
 import { desktop, isDesktop, type OpenDocumentsResult } from '@/lib/desktop';
 
+const NO_SELECTION = 'No document was selected.';
+
 function readerRoute(id: string) {
   return `/read/${encodeURIComponent(id)}`;
 }
@@ -50,7 +52,7 @@ export default function OpenDocumentPage() {
         } else if (lastImportedId) {
           void navigate(readerRoute(lastImportedId), { replace: true });
         } else {
-          setError('No document was selected.');
+          setError(NO_SELECTION);
         }
       },
       (error_: unknown) => {
@@ -90,7 +92,11 @@ export default function OpenDocumentPage() {
       >
         {isDesktop() ? (
           <>
-            {error && <Banner tone="error">{error}</Banner>}
+            {error && (
+              <Banner tone="error" report={error === NO_SELECTION ? false : undefined}>
+                {error}
+              </Banner>
+            )}
             {interrupted?.firstFailure && (
               <Banner tone="error">
                 {interrupted.firstFailedFile && <strong>{interrupted.firstFailedFile} </strong>}

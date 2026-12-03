@@ -101,6 +101,7 @@ it('explains an empty queue and offers the library', async () => {
   vi.spyOn(desktop, 'importOpenDocuments').mockResolvedValue(emptyBatch);
   renderWithApp(<OpenDocumentPage />, openRoute);
   expect(await screen.findByText('No document was selected.')).toBeVisible();
+  expect(screen.queryByRole('link', { name: 'Report on GitHub' })).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Go to the library' })).toBeVisible();
 });
 

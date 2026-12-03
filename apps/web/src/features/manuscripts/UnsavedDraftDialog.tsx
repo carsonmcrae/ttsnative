@@ -6,20 +6,24 @@
  * Does NOT belong: Draft persistence or deciding when a revision is dirty.
  */
 import { useBeforeUnload, useBlocker } from 'react-router';
+import { describeError } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { closeOnly, Dialog } from '@/components/ui/Dialog';
-import { FailureBanner } from '@/components/ui/RecoverableError';
+import { Banner } from '@/components/ui/Feedback';
+import { reportError } from '@/lib/errorReports';
 
 export function UnsavedDraftDialog({
   dirty,
   saving,
   saveAndLeave,
   error,
+  conflict,
 }: Readonly<{
   dirty: boolean;
   saving: boolean;
   saveAndLeave: (proceed: () => void) => void;
   error: unknown;
+  conflict: boolean;
 }>) {
   const blocker = useBlocker(dirty);
   useBeforeUnload((event) => {
@@ -49,7 +53,11 @@ export function UnsavedDraftDialog({
         </>
       }
     >
-      {error ? <FailureBanner error={error} /> : null}
+      {error ? (
+        <Banner tone="error" report={conflict ? false : reportError(error, 'mutation')}>
+          {describeError(error)}
+        </Banner>
+      ) : null}
     </Dialog>
   );
 }

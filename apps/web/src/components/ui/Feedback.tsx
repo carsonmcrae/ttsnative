@@ -55,7 +55,8 @@ interface BannerProps {
   title?: string;
   children?: ReactNode;
   action?: ReactNode;
-  report?: ErrorReport | undefined;
+  /** False for ordinary validation that uses the error style. */
+  report?: ErrorReport | false | undefined;
   className?: string;
 }
 
@@ -80,7 +81,7 @@ export function Banner({
         {children ? (
           <div className={cn('leading-relaxed text-muted', title && 'mt-1')}>{children}</div>
         ) : null}
-        {tone === 'error' ? <ErrorReference report={report} /> : null}
+        {tone === 'error' && report !== false ? <ErrorReference report={report} /> : null}
       </div>
       {action ? <div className="ml-auto self-center">{action}</div> : null}
     </>

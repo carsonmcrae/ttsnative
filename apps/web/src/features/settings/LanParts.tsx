@@ -142,11 +142,24 @@ const HINTS = new Map([
   ['lan_port_busy', 'Close the other program, or restart TTSNative on a different port.'],
   ['lan_address', 'The network may have changed. Choose an address from the list and try again.'],
 ]);
+const NETWORK_REFUSALS = new Set([
+  'lan_address',
+  'lan_confirm_network',
+  'lan_network_unknown',
+  'lan_no_network',
+  'lan_public_network',
+  'lan_tls_config',
+]);
 
 export function LanProblem({ error }: Readonly<{ error: Error }>) {
-  const hint = HINTS.get(String((error as Partial<ApiError>).code));
+  const code = String((error as Partial<ApiError>).code);
+  const hint = HINTS.get(code);
   return (
-    <Banner tone="error" title="LAN mode didn't change">
+    <Banner
+      tone="error"
+      title="LAN mode didn't change"
+      report={NETWORK_REFUSALS.has(code) ? false : undefined}
+    >
       {describeError(error)}
       {hint ? ` ${hint}` : ''}
     </Banner>

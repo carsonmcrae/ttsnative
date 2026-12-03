@@ -69,7 +69,11 @@ export function ImportRecording({ session }: Readonly<{ session: VoiceSession }>
         <Banner tone="success">Added {added} takes from your recording.</Banner>
       ) : null}
       <LargeFileWarning bytes={importer.variables?.file.size} threshold={IMPORT_WARNING_BYTES} />
-      {problem ? <Banner tone="error">{problem}</Banner> : null}
+      {problem ? (
+        <Banner tone="error" report={false}>
+          {problem}
+        </Banner>
+      ) : null}
       {importer.isError ? <FailureBanner error={importer.error} /> : null}
     </div>
   );

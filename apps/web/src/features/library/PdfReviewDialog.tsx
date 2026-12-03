@@ -442,7 +442,11 @@ export function PdfReviewDialog({ close }: Readonly<{ close: () => void }>) {
             setLast={setLast}
           />
           {selecting ? <LargeFileWarning bytes={file?.size} /> : null}
-          {problem ? <Banner tone="error">{problem}</Banner> : null}
+          {problem ? (
+            <Banner tone="error" report={false}>
+              {problem}
+            </Banner>
+          ) : null}
           {preview.isError || commit.isError ? (
             <Banner tone="error">{describeError(preview.error ?? commit.error)}</Banner>
           ) : null}

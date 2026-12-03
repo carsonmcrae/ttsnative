@@ -194,7 +194,11 @@ export function ImportVoiceButton() {
               label={statement.data.statement}
             />
           ) : null}
-          {problem ? <Banner tone="error">{problem}</Banner> : null}
+          {problem ? (
+            <Banner tone="error" report={false}>
+              {problem}
+            </Banner>
+          ) : null}
           {importer.isError ? <FailureBanner error={importer.error} /> : null}
         </div>
       </Dialog>

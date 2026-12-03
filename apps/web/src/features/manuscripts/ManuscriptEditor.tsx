@@ -433,6 +433,7 @@ export default function ManuscriptEditor({ initial }: Readonly<{ initial: Manusc
         saving={save.isPending}
         saveAndLeave={(proceed) => save.mutate(draft, { onSuccess: proceed })}
         error={save.error}
+        conflict={conflict}
       />
     </>
   );

@@ -10,3 +10,7 @@ docs: changed
 ## New
 
 - Open Immersive Reading Mode for a book-like view with adjustable reading zoom that keeps your place and narration as you switch views.
+
+## Fixed
+
+- Recoverable errors include a GitHub bug-report link with an error ID and basic diagnostics, including when the Windows app cannot start.

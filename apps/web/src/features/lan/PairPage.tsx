@@ -16,17 +16,24 @@ import { Link2 } from 'lucide-react';
 import type { SubmitEvent } from 'react';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { describeError } from '@/api/client';
+import { ApiError, describeError } from '@/api/client';
 import type { ThisDevice } from '@/api/lanQueries';
 import { usePairDevice, useThisDevice } from '@/api/lanQueries';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Feedback';
 import { Field, Input } from '@/components/ui/Field';
 import { usePageTitle } from '@/components/ui/Layout';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useToast } from '@/components/ui/Toast';
 import { CODE_LENGTH, cleanCode, deviceName, formatCode, returnPath } from './pairing';
 
 const TALL = 'h-12 text-base'; // 48 px controls; 16 px text so phones don't zoom in
+const PAIRING_REFUSALS = new Set([
+  'pairing_failed',
+  'pairing_rate_limited',
+  'device_limit',
+  'not_lan',
+]);
 const WHY = {
   expired:
     'Pairings last up to 30 days, and end sooner if the device isn’t used for 14 days. Show a new code on the computer to pair again.',
@@ -60,6 +67,7 @@ function PairForm({ initialCode, returnTo }: Readonly<{ initialCode: string; ret
     const clean = cleanCode(code);
     if (clean.length !== CODE_LENGTH) {
       setProblem('Enter the 8-character code shown on the computer.');
+      pair.reset();
       return;
     }
     setProblem(null);
@@ -71,7 +79,6 @@ function PairForm({ initialCode, returnTo }: Readonly<{ initialCode: string; ret
           toast.notify('success', 'Paired', `${label} can now use TTSNative.`);
           void navigate(returnTo, { replace: true });
         },
-        onError: (error) => setProblem(describeError(error)),
       },
     );
   };
@@ -111,12 +118,26 @@ function PairForm({ initialCode, returnTo }: Readonly<{ initialCode: string; ret
           />
         )}
       </Field>
-      {problem ? <Banner tone="error">{problem}</Banner> : null}
+      <PairingProblem problem={problem} error={pair.error} />
       <Button type="submit" variant="primary" size="lg" loading={pair.isPending}>
         Pair this device
       </Button>
     </form>
   );
+}
+
+function PairingProblem({
+  problem,
+  error,
+}: Readonly<{ problem: string | null; error: Error | null }>) {
+  const refusal = error instanceof ApiError && PAIRING_REFUSALS.has(error.code);
+  if (problem || refusal)
+    return (
+      <Banner tone="error" report={false}>
+        {problem ?? describeError(error)}
+      </Banner>
+    );
+  return error ? <FailureBanner error={error} /> : null;
 }
 
 export default function PairPage() {
