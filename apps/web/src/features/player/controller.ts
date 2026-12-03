@@ -103,7 +103,6 @@ interface CacheEntry {
   key: string;
   controller: AbortController;
   promise: Promise<SegmentAudio>;
-  audio?: SegmentAudio;
   /** Set when the fetch failed, so a retry requests the audio again instead of reusing the error. */
   failed?: boolean;
 }
@@ -137,9 +136,9 @@ export class PlaybackController {
       ...initial,
     };
     deps.media.addEventListener('ended', () => this.onEnded());
-    deps.media.addEventListener('timeupdate', () =>
-      this.set({ currentTime: deps.media.currentTime }),
-    );
+    deps.media.addEventListener('timeupdate', () => {
+      if (this.loadedKey !== null) this.set({ currentTime: deps.media.currentTime });
+    });
     deps.media.addEventListener('pause', () => {
       // A sentence that plays to its end fires 'pause' just before 'ended': that is the narration
       // moving on to the next sentence, not the listener pausing.
@@ -164,7 +163,6 @@ export class PlaybackController {
     for (const listener of this.listeners) listener(this.state);
   }
 
-  // -- public commands -------------------------------------------------------
   load(
     document: PlayerDocument,
     startIndex: number,
@@ -284,14 +282,8 @@ export class PlaybackController {
 
   unload(): void {
     this.generation += 1;
-    const { media } = this.deps;
-    media.pause();
-    if (media.src) {
-      media.removeAttribute('src');
-      media.load();
-    }
-    this.loadedKey = null;
-    this.clearCache();
+    this.deps.media.pause();
+    this.releaseAudio();
     this.set({
       document: null,
       status: 'idle',
@@ -311,7 +303,6 @@ export class PlaybackController {
     );
   }
 
-  // -- internals ---------------------------------------------------------------
   private isActive(): boolean {
     return this.state.status === 'playing' || this.state.status === 'loading';
   }
@@ -345,14 +336,9 @@ export class PlaybackController {
         controller.signal,
       ),
     };
-    entry.promise.then(
-      (audio) => {
-        entry.audio = audio;
-      },
-      () => {
-        entry.failed = true;
-      },
-    );
+    void entry.promise.catch(() => {
+      entry.failed = true;
+    });
     this.cache.set(index, entry);
     return entry;
   }
@@ -365,6 +351,15 @@ export class PlaybackController {
   private clearCache(): void {
     // Deleting the current entry while iterating a Map is safe: later entries are still visited.
     for (const [index, entry] of this.cache) this.drop(index, entry);
+  }
+
+  private releaseAudio(): void {
+    this.loadedKey = null;
+    this.clearCache();
+    const { media } = this.deps;
+    if (!media.src) return;
+    media.removeAttribute('src');
+    media.load();
   }
 
   /** The nearest sentence from `index` on (back from it, for a `step` of -1) that is read, if any. */
@@ -404,6 +399,7 @@ export class PlaybackController {
         : clamped;
     const generation = ++this.generation;
     this.completedPlays = 0;
+    this.loadedKey = null;
     this.deps.media.pause();
     this.set({
       segmentIndex: index,
@@ -414,8 +410,10 @@ export class PlaybackController {
       wordTimes: undefined,
     });
     this.persist();
-    this.loadedKey = null;
-    if (!autoplay) return;
+    if (!autoplay) {
+      this.releaseAudio();
+      return;
+    }
     const entry = this.request(document.id, index, false);
     this.prefetchAround(document, index);
     try {
@@ -457,7 +455,7 @@ export class PlaybackController {
   }
 
   private onEnded(): void {
-    if (!this.state.document) return;
+    if (this.loadedKey === null) return;
     const { segmentIndex, sentenceRepetitions } = this.state;
     this.completedPlays += 1;
     if (this.completedPlays < sentenceRepetitions && !this.sleepsBefore(segmentIndex)) {
@@ -468,7 +466,10 @@ export class PlaybackController {
     }
     const next = this.spoken(segmentIndex + 1);
     if (next === null) {
-      this.set({ status: 'ended' });
+      const currentTime = this.deps.media.currentTime;
+      this.generation += 1;
+      this.releaseAudio();
+      this.set({ status: 'ended', currentTime });
       this.persist();
       return;
     }

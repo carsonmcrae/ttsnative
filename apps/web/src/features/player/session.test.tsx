@@ -97,6 +97,31 @@ describe('Media Session', () => {
     expect(session.setActionHandler).toHaveBeenCalledWith('play', null);
   });
 
+  it('keeps metadata through playback changes within a chapter and updates it across chapters', async () => {
+    const doc = documentDetail();
+    mockReaderApi(doc);
+    const { session } = installMediaSession();
+    const player = observeReading(doc);
+    await waitFor(() => expect(session.metadata).toMatchObject({ artist: 'Chapter One' }));
+    const firstChapter = session.metadata;
+
+    await act(() => player().controller.play());
+    expect(session.playbackState).toBe('playing');
+    expect(session.metadata).toBe(firstChapter);
+    await act(() => player().controller.next());
+    expect(player().state.segmentIndex).toBe(1);
+    expect(session.metadata).toBe(firstChapter);
+    act(() => player().controller.pause());
+    expect(session.playbackState).toBe('paused');
+    expect(session.metadata).toBe(firstChapter);
+
+    await act(() => player().controller.next());
+    expect(session.metadata).not.toBe(firstChapter);
+    expect(session.metadata).toMatchObject({ title: 'The Lighthouse', artist: 'Chapter Two' });
+    await act(() => player().closeDocument());
+    expect(session).toMatchObject({ metadata: null, playbackState: 'none' });
+  });
+
   it('falls back to the app name when the position is outside any section', async () => {
     const doc = documentDetail({ sections: [], sectionCount: 0 });
     mockReaderApi(doc);

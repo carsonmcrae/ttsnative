@@ -93,21 +93,29 @@ function createController(
 }
 
 function useMediaSession(controller: PlaybackController, state: PlayerState): void {
+  const { document, segmentIndex, status } = state;
+  const title = document?.title;
+  const artist = useMemo(
+    () => (document ? controller.sectionAt(segmentIndex)?.title : undefined) ?? 'TTSNative',
+    [controller, document, segmentIndex],
+  );
+  const hasDocument = document !== null;
+  const playing = status === 'playing';
+
   useEffect(() => {
     if (!('mediaSession' in navigator)) return;
-    if (!state.document) {
-      navigator.mediaSession.metadata = null;
+    navigator.mediaSession.metadata =
+      title === undefined ? null : new MediaMetadata({ title, artist, album: 'TTSNative' });
+  }, [title, artist]);
+
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return;
+    if (!hasDocument) {
       navigator.mediaSession.playbackState = 'none';
       return;
     }
-    const section = controller.sectionAt(state.segmentIndex);
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: state.document.title,
-      artist: section?.title ?? 'TTSNative',
-      album: 'TTSNative',
-    });
-    navigator.mediaSession.playbackState = state.status === 'playing' ? 'playing' : 'paused';
-  }, [controller, state.document, state.segmentIndex, state.status]);
+    navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
+  }, [hasDocument, playing]);
 
   useEffect(() => {
     if (!('mediaSession' in navigator)) return undefined;

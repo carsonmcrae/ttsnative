@@ -44,13 +44,12 @@ every run.
 
 - **Where it grows.** All of it is in the page's process, outside JavaScript: the JavaScript heap stays
   at 9–17 MB for the whole session.
-- **Why.** The browser's media handling keeps memory for each sentence it has played. A bare page that
-  plays the same files one after another on a single audio element, without the app, draws the same
-  curve: 4.3 MB a minute for the first 50 minutes against the reader's 5.3 MB, bending at the same
-  point. Clearing the element's source between sentences (`removeAttribute('src')` and `load()`)
-  changes nothing. The player itself keeps only the address and length of a few sentences around the
-  current one (`KEEP_BEHIND`, `PREFETCH_AHEAD`) and cancels the rest, and sentence audio is served with
-  `Cache-Control: no-store`.
+- **Bare playback also grows.** A page that plays the same files on a single audio element grew
+  4.3 MB a minute for the first 50 minutes against the reader's 5.3 MB, bending at the same point.
+  Clearing the element's source between sentences produced similar growth. The player keeps
+  metadata for a few sentences around the current one and cancels the rest. The server sends
+  sentence audio with `Cache-Control: no-store`. These tests reproduce most of the growth outside
+  the reader UI and leave the underlying allocations unidentified.
 - **It slows down, but does not stop.** For the first 600 sentences or so (50 minutes at 1×) the reader
   grows about 5 MB a minute and ends up about 250 MB above the start. After that it grows about 0.5 MB a
   minute: in the 115-minute session, from 399 MB at minute 50 to 429 MB at minute 115. At that pace each
@@ -67,11 +66,40 @@ every run.
 
 For planning: a reader tab in Chromium reaches about 400 MB in its first hour, or about 450 MB with
 background music, and then adds about 30 MB an hour. All of Chromium's processes together used
-600–660 MB after one hour and about 650 MB after two. Not measured: Firefox, Safari, phones, the
-Windows app's WebView2 (the same Chromium engine), and speeds other than 1×. The browser's own
+600–660 MB after one hour and about 650 MB after two. This comparison covered desktop Chromium
+at 1×. The browser's own
 `performance.measureUserAgentSpecificMemory()` needs a cross-origin-isolated page, which TTSNative is
 not (it sends `Cross-Origin-Opener-Policy` but no `Cross-Origin-Embedder-Policy`), so the JavaScript
 heap figure comes from the DevTools protocol instead.
+
+In a [later installed Windows diagnostic](../research/pr-131-acceptance.md#installed-windows-playback-memory),
+WebView2 renderer private memory went from 89 MB to 365 MB by minute 50. After the test resumed
+from a guest timing interruption, the same renderer was at 153 MB at the end of narration, 117 MB
+after closing the reader, and 78 MB after a document reload. These readings show that the
+process can reclaim part of the memory. Long-session memory on the released build and a reliable
+memory ceiling remain unmeasured.
+
+The reader releases the loaded clip and cancels obsolete prefetch when narration finishes,
+the sleep timer stops between sentences, or the listener moves to another playback position
+while paused. Ordinary Pause keeps the current clip ready to resume. A focused Chromium check
+observed the audio source clearing and its ready state resetting to zero after the sleep boundary
+and natural finish, while the saved position and replay continued to work. This verifies resource
+cleanup at those stops. Sustained playback memory still needs a longer comparison.
+
+A short follow-up on Chromium 159 played the same 40 seconds of synthetic PCM in separate
+browser processes. The table reports total renderer private memory.
+
+| Audio source              | Start | At completion | After source release | After reload |
+| ------------------------- | ----: | ------------: | -------------------: | -----------: |
+| 160 unique clip URLs      | 80 MB |         88 MB |                88 MB |        83 MB |
+| Two alternating clip URLs | 80 MB |         83 MB |                83 MB |        83 MB |
+| One continuous WAV        | 78 MB |         87 MB |                87 MB |        81 MB |
+
+Renderer process IDs stayed the same through reload. Source release cleared all three audio
+elements, and reload reclaimed some private memory in every lane. The two-URL lane also made
+fewer requests, so this test cannot separate URL reuse from fetch behavior. The continuous source
+still grew over this short run. These data leave an hour-scale advantage for audio batching
+unverified.
 
 ## Expectations on other hardware
 

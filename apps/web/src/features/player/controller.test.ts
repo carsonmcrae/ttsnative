@@ -94,15 +94,34 @@ describe('PlaybackController', () => {
     ]);
   });
 
-  it('advances automatically and ends after the last segment', async () => {
-    const { controller, media } = setup();
+  it('releases the final clip, preserves the end position, and can play again', async () => {
+    const { controller, media, requests, deps } = setup();
     await controller.load(DOC, 4, true);
     media.emit('ended');
     await flush();
     expect(controller.getState().segmentIndex).toBe(5);
     expect(media.src).toBe('blob:kokoro:a:5');
+    media.currentTime = 2;
     media.emit('ended');
-    expect(controller.getState().status).toBe('ended');
+    expect(media.src).toBe('');
+    expect(media.load).toHaveBeenCalledOnce();
+    expect(requests.every(({ signal }) => signal.aborted)).toBe(true);
+    expect(deps.saveProgress).toHaveBeenLastCalledWith('doc', 5, 'kokoro:a');
+    // Resetting a real media element can emit a timeupdate at zero.
+    media.currentTime = 0;
+    media.emit('timeupdate');
+    expect(controller.getState()).toMatchObject({
+      status: 'ended',
+      segmentIndex: 5,
+      currentTime: 2,
+    });
+    await controller.play();
+    expect(media.src).toBe('blob:kokoro:a:0');
+    expect(controller.getState()).toMatchObject({
+      status: 'playing',
+      segmentIndex: 0,
+      currentTime: 0,
+    });
   });
 
   it('never plays or prefetches skipped sentences, in either direction', async () => {
@@ -121,6 +140,8 @@ describe('PlaybackController', () => {
     controller.pause();
     await controller.seek(2); // shown while paused (to review it), but never played
     expect(controller.getState().segmentIndex).toBe(2);
+    expect(media.src).toBe('');
+    expect(requests.every(({ signal }) => signal.aborted)).toBe(true);
     await controller.play();
     expect(controller.getState()).toMatchObject({ segmentIndex: 4, status: 'playing' });
     controller.refresh({ ...DOC, skipped: new Set([0, 2, 3, 5]) }); // read by hand no more
@@ -261,7 +282,7 @@ describe('PlaybackController edge cases', () => {
 
   it('stops between sentences when the sleep timer runs out', async () => {
     const clock = { now: 0 };
-    const { controller, media } = setup({ now: () => clock.now });
+    const { controller, media, requests } = setup({ now: () => clock.now });
     controller.setSleepTimer(1);
     expect(controller.getState().sleep).toEqual({ kind: 'minutes', endsAt: 60_000 });
     await controller.load(DOC, 0, true);
@@ -273,6 +294,13 @@ describe('PlaybackController edge cases', () => {
     media.emit('ended');
     await flush();
     expect(controller.getState()).toMatchObject({ segmentIndex: 2, status: 'paused', sleep: null });
+    expect(media.src).toBe('');
+    expect(requests.every(({ signal }) => signal.aborted)).toBe(true);
+    media.emit('ended');
+    expect(controller.getState()).toMatchObject({ segmentIndex: 2, status: 'paused' });
+    await controller.play();
+    expect(media.src).toBe('blob:kokoro:a:2');
+    expect(requests.filter(({ index }) => index === 2)).toHaveLength(2);
   });
 
   it('stops at the end of the section, and the timer can be turned off', async () => {
