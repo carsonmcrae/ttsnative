@@ -18,11 +18,12 @@ fill it in. Replace any placeholder before sending. The menu also links to scree
 such as restoring a backup or installing a voice engine. Review the exact action before it opens a screen, starts
 playback, or saves a change. App commands work offline without a model.
 
-## Optional local model
+## Optional writing model
 
-Writing requests can use the local model without application tools. When you allow application tools, the assistant can
-look up bounded metadata. It shows a preview before it navigates, plays audio, or changes saved data. Review the named
-target and the proposed change before you approve it.
+Choose Ollama for guided local setup or connect another compatible [writing model](local-model-providers.md). Custom
+endpoints support writing chat. When you allow an Ollama model with verified app tools to use them, it can look up
+bounded metadata. The assistant shows a preview before it navigates, plays audio, or changes saved data. Review the
+named target and proposed change before you approve it.
 
 | Tool                     | What it does                                                                                                                                            | Approval |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
@@ -59,7 +60,7 @@ existing player and route handling. Native automation continues to use its origi
 | Reading and narration      | Reader handoff, playback acknowledgement, progress, bookmarks, casts, presets, pronunciation, narration styles, audio and effects.                                                                                   | Resume a book, add a bookmark, look up chapters or a cast, correct a quote or choose a character or chapter voice.          |
 | Writing Desk               | `manuscripts_list`, `manuscripts_get`, `manuscripts_create`, `manuscripts_update`, `manuscripts_open_reading_copy`, `manuscripts_export`, `manuscripts_revisions`, `manuscripts_revision` and `manuscripts_restore`. | Find, open and create manuscripts, look up chapters and preview a single edit. Restore earlier drafts through Writing Desk. |
 | Voices and preferences     | Voice library, blends, studio profiles, Voice Designer, engine maintenance, and reading preferences.                                                                                                                 | Look up available voices and change supported voice or reading preferences.                                                 |
-| Jobs, exports and storage  | Job status, exports, storage overview and selected maintenance. Recovery lists and checksum verification.                                                                                                            | File management, exports, storage and backups remain in their own screens.                                                  |
+| Jobs, exports and storage  | Job status, exports, storage overview and selected maintenance. Recovery lists, checksum verification, and owner-approved backup and recovery operations.                                                            | File management, exports, storage and backups remain in their own screens.                                                  |
 | Native Windows integration | Lifecycle, local folder opening, updates, Open With and explicit data removal are native desktop commands.                                                                                                           | Owner-controlled desktop UI.                                                                                                |
 
 ## Permission and context rules
@@ -73,4 +74,4 @@ It never approves another action. Writing-only mode omits tool definitions and d
 model. The model has no native bearer credential, file grants, shell, or general HTTP client. Microphone capture, credentials,
 model installation, backup restoration, file transfer and Windows commands remain in their owner-controlled interfaces.
 
-See the [local model provider contract](local-model-providers.md) for adding another runtime without changing these tools or permissions.
+See the [writing model provider guide](local-model-providers.md) for setup, connection testing, and runtime requirements.

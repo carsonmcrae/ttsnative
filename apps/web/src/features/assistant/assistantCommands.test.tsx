@@ -93,8 +93,8 @@ it('decides proposals through their original authority after switching chat mode
   });
   await send(examplePrompt);
   expect(await panel.findByText('App command proposal.')).toBeVisible();
-  await user.click(panel.getByRole('button', { name: 'Use a local AI model' }));
-  expect(await panel.findByRole('combobox', { name: 'Local model' })).toHaveValue(model);
+  await user.click(panel.getByRole('button', { name: 'Use a writing model' }));
+  expect(await panel.findByRole('combobox', { name: 'Writing model' })).toHaveValue(model);
   await approve(user, create.title);
   expect(await panel.findByText('App command applied.')).toBeVisible();
   expect(panel.queryByRole('button', { name: 'Save reply to Library' })).not.toBeInTheDocument();
@@ -122,7 +122,7 @@ it('keeps ordinary command chat available after runtime setup fails and rejects 
   fireEvent.submit(message().closest('form')!);
   expect(panel.getByText('Use 600 characters or fewer.')).toBeVisible();
   expect(calls.some(({ path }) => path === COMMAND)).toBe(false);
-  await user.click(panel.getByRole('button', { name: 'Use a local AI model' }));
+  await user.click(panel.getByRole('button', { name: 'Use a writing model' }));
   expect(await panel.findByText('Runtime is unavailable.')).toBeVisible();
   await user.click(panel.getByRole('button', { name: 'Back to app commands' }));
   expect(message()).toBeVisible();
@@ -161,7 +161,7 @@ it('verifies and selects the explicitly chosen on-device provider for writing on
     ['POST ' + BASE + '/chat/stream']: () =>
       assistantStream({ content: 'A locally rewritten line.' }),
   });
-  await user.click(panel.getByRole('button', { name: 'Use a local AI model' }));
+  await user.click(panel.getByRole('button', { name: 'Use a writing model' }));
   await user.click(panel.getByRole('button', { name: 'llama.cpp' }));
   expect(await panel.findByText(/Start an offline llama-server/)).toBeVisible();
   running = true;
@@ -172,7 +172,7 @@ it('verifies and selects the explicitly chosen on-device provider for writing on
   const details = calls.find(({ path }) => path === BASE + '/setup/model');
   expect(details?.query.get('provider')).toBe('llama-cpp');
   await user.click(await panel.findByRole('button', { name: 'Use for writing only' }));
-  expect(await panel.findByRole('combobox', { name: 'Local model' })).toHaveValue(name);
+  expect(await panel.findByRole('combobox', { name: 'Writing model' })).toHaveValue(name);
   const bodyOf = (suffix: string, method: string) => {
     const request = calls.find((entry) => entry.method === method && entry.path.endsWith(suffix));
     return JSON.parse(String(request?.body)) as unknown;

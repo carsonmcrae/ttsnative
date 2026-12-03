@@ -13,7 +13,7 @@
         "On the host computer, add a single Markdown file to review and edit its source before saving. A single newline and a Markdown hard break start a new line. Blank lines start a new paragraph and pause longer. The original stays available for download even if you edit the library copy.",
         "After import, choose Edit Markdown source in the document’s Library menu to review the saved markup and make a revised copy.",
         "Open Writing desk to write and format chapters in Visual or Markdown. Chapters save as you work. Use Version history to review an earlier revision, Open reading copy to listen, or Download to choose Word, Markdown, EPUB, HTML, or plain text.",
-        "On the host computer, open the TTSNative Assistant bubble and type / to browse commands, or try Create a new manuscript about my life or Resume reading Sherlock Holmes. App commands are available immediately. Add a local model from the assistant for writing and revision help.",
+        "On the host computer, open the TTSNative Assistant bubble and type / to browse commands, or try Create a new manuscript about my life or Resume reading Sherlock Holmes. App commands are available immediately. For writing help, choose Use a writing model. Ollama is the recommended local setup. Choose Custom endpoint to use a compatible local or hosted service.",
         "Use Paste text for a short passage. On the host computer, open More import options to import a public web page.",
         "Open a document to read it. Find it again with Library search, Filters & sort, or the views on the left.",
         "Use the menus beside Collections and Folders to organize documents. In a narrow window, open Organize to find those actions."
@@ -414,7 +414,8 @@
       "terms": "privacy offline CLI MCP AI agent API protocol settings reset update diagnostics about token automation",
       "target": "about",
       "steps": [
-        "Your library and generated audio stay on the host computer. Downloads, web imports and Audiobookshelf transfers are actions you choose.",
+        "Your library and generated audio are stored on the host computer. If you choose a hosted writing model, the service receives chat context and the manuscript excerpt you share.",
+        "For a custom writing model, use an OpenAI-compatible Chat Completions API base URL and the provider’s exact model ID. Test connection checks it with a sample prompt.",
         "In Settings, check Privacy, Speech API or About to review access. Keep credentials private and grant assistants only the operations they need.",
         "About shows the current version, diagnostics and release history. Restore defaults resets preferences. Use the separate confirmations in Pronunciation and Dialogue recognition to clear custom rules and tags."
       ],

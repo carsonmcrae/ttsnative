@@ -21,6 +21,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 
 from ltts import manuscript_backup
 from ltts import manuscript_backup_archive as archive
@@ -29,6 +30,28 @@ from ltts.config import Settings
 from ltts.container import Services
 from ltts.errors import ConflictError
 from ltts.manuscript_models import Manuscript
+
+
+def test_agent_manuscript_backup_grants_keep_path_configuration_in_the_app(agent_client: TestClient) -> None:
+    prefix = "/api/agent/v1"
+    catalog = agent_client.get(f"{prefix}/operations").json()["operations"]
+    operations = {
+        item["name"].removeprefix("manuscript_backups_"): (item["access"], item["transfer"])
+        for item in catalog
+        if item["name"].startswith("manuscript_backups_")
+    }
+    assert operations == {
+        "status": ("read", "json"),
+        "list": ("read", "json"),
+        "preview": ("read", "json"),
+        "create": ("confirm", "json"),
+        "restore": ("confirm", "json"),
+        "inspect_upload": ("read", "upload"),
+        "restore_upload": ("confirm", "upload"),
+    }
+    wrong_grant = {"X-LTTS-Confirm-Operation": "manuscript_backups_restore"}
+    restore = agent_client.post(f"{prefix}/actions/manuscript_backups_restore_upload", headers=wrong_grant)
+    assert restore.status_code == 403 and restore.json()["error"]["code"] == "operation_confirmation_required"
 
 
 def sample() -> Manuscript:

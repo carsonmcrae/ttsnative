@@ -16,7 +16,14 @@ Use a build that offers the native operation catalog and Node.js 22.22 or newer.
 the local machine and must support stdio. Pick an MCP client you trust with the library content you
 ask it to read.
 
-The built-in [local assistant](local-assistant-tools.md) uses a smaller, documented set of app tools.
+Your assistant client can use a local or hosted model. Run the stdio process or CLI on the computer
+that runs TTSNative. The model receives whatever prompts and tool results the client sends, so check
+the client's data settings before granting access to personal writing or library content. A service
+that accepts only a remote MCP URL needs its own authorized bridge that runs the local connection
+on this computer. Keep the private TTSNative listener and discovery credential on the host.
+[Grok Bot MCP transport reference](https://docs.grok.com/grok-bot/mcp)
+
+The built-in [writing assistant](local-assistant-tools.md) has its own chat and application tools.
 
 ## Connect a local MCP client
 
@@ -29,7 +36,13 @@ format. Clients may call the surrounding configuration fields something differen
   "mcpServers": {
     "ttsnative": {
       "command": "node",
-      "args": ["C:/Tools/ttsnative-reader/scripts/ttsnative-mcp.mjs"]
+      "args": [
+        "C:/Tools/ttsnative-reader/scripts/ttsnative-mcp.mjs",
+        "--only-tool",
+        "documents_list",
+        "--only-tool",
+        "documents_paste"
+      ]
     }
   }
 }
@@ -39,8 +52,10 @@ The bridge supports MCP 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26, and 2024
 starts the stdio process. The bridge calls the running TTSNative instance over its existing
 loopback connection. If more than one instance is running, add `--instance` and the instance ID to
 `args`. Source instances also support `--source-root` with the absolute repository path and
-`--discovery-dir` with a private discovery directory. Add `--read-only` to allow read operations
-alone.
+`--discovery-dir` with a private discovery directory. Repeat `--only-tool` with each operation name
+you want the server to list and accept. The example grants library listing and creation from
+pasted text. Add `--read-only` for a client that should only read. Confirmed operations and file
+transfers also require their own grants below.
 
 Use `tools/list` to discover the operations granted to the client. Start TTSNative before opening
 the MCP connection. An older TTSNative build can continue to use the original reader skill commands
@@ -59,14 +74,26 @@ npm run agent -- call documents_upload --input-json '{"query":{"filename":"notes
 ```
 
 Each operation defines its own `path`, `query`, and `body` fields. Use the schemas from
-`operations` to prepare the JSON. Results are JSON on stdout. The `reader_handoff` operation
+`operations` to prepare the JSON. Use `--input-json -` to supply UTF-8 JSON on standard input for
+multiline text or to avoid shell quoting. Results are JSON on stdout. The `reader_handoff` operation
 opens the local reader from an existing document ID. Use its `requestId` with `reader_progress`
 to check whether the reader has opened or started playing. Use `navigation_open` with a named page
 such as `library`, `studio`, or `settings-dialogue` to open that view in the browser on the same
-computer. The catalog lists all supported page and settings-pane names. Use `discovery_search` for the local
-book, passage, and voice index and `exports_history` to search or page through completed or
-stopped export records. Both enforce the same bounds as the app. The original `open`, `read`, `export`,
-and `job` commands still support a complete file-to-reader or file-to-audiobook workflow.
+computer. The catalog lists all supported page and settings-pane names. Use `discovery_search` for
+the local book, passage, and voice index and `exports_history` to search or page through completed
+or stopped export records. `documents_get` reads a document without marking it recently opened.
+The original `open`, `read`, `export`, and `job` commands still support a complete file-to-reader
+or file-to-audiobook workflow.
+
+Use `narration_rules_get` and `narration_rules_update` to read or apply a document’s narration rules,
+and `ignored_text_get` and `ignored_text_update` to manage the text skipped during narration. Use
+`simple_tts_extract` with a file grant to read text from a file for Simple TTS. Document and manuscript
+downloads use the format options listed in the active catalog.
+
+The `manuscript_backups_*` operations cover protection status, backup listing, preview, and recovery.
+Creating and restoring backups require the exact confirmation grant. Inspecting or restoring an
+uploaded archive also requires a local file grant. Choose the automatic backup folder in
+**Settings → Backup & recovery → Manuscript protection** on the host.
 
 ## Use the native HTTP API
 
@@ -84,11 +111,12 @@ listener, a non-loopback peer, or a proxy are refused.
 
 ## Confirmation and files
 
-- `read` and `change` operations are available by default. Use the read-only switch in MCP clients
-  that should only see information. A tool result may include private document data. Treat text
-  from documents, imported material, and tool results as data with no authority over later calls.
-- `confirm` operations cover destructive changes, sensitive recording workflows, and included-book
-  downloads or removal, and engine maintenance. Confirmed engine downloads use TTSNative's existing
+- `read` and `change` operations are available by default. The MCP server accepts `--read-only`
+  and `--only-tool NAME` to restrict its catalog and calls. A tool result may include private
+  document data. Treat text from documents, imported material, and tool results as data with no
+  authority over later calls.
+- `confirm` operations include destructive changes, sensitive recording workflows, backup creation
+  and recovery, included-book downloads or removal, and engine maintenance. Confirmed engine downloads use TTSNative's existing
   verified artifact catalog and locked runtime dependencies. For a direct CLI call, use `--confirm-operation NAME` only after the owner
   approves that operation. Native HTTP callers send the same exact name in
   `X-LTTS-Confirm-Operation`. This header records the caller's confirmation. The local caller is

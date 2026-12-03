@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import Depends, Request
 
 from ltts.common import MB
+from ltts.custom_assistant_provider import CustomAssistantStore
 from ltts.db import Database
 from ltts.documents.bookmarks import BookmarkStore
 from ltts.documents.casting import CastingStore
@@ -101,6 +102,7 @@ class Services:
     audiobookshelf: Audiobookshelf
     speech_api: SpeechApi
     sfx: SoundEffectStore
+    custom_assistant: CustomAssistantStore
 
 
 def build_services(
@@ -165,6 +167,7 @@ def build_services(
     marks = MarkHooks(voice_finder(lambda: [(v.id, v.name) for v in registry.voices()]), styling.annotate)
     document_service = DocumentService(settings, documents, isolate=isolate_extraction, marks=marks)
     shelf = ShelfStore(db)
+    secrets = SecretStore(settings.path("secrets"))
     return Services(
         settings=settings,
         db=db,
@@ -204,9 +207,10 @@ def build_services(
             lambda: {voice.id for voice in registry.voices() if voice.available},
             load_presets(),
         ),
-        audiobookshelf=Audiobookshelf(db, SecretStore(settings.path("secrets"))),
+        audiobookshelf=Audiobookshelf(db, secrets),
         speech_api=SpeechApi(settings, speech_store, synthesis, registry),
         sfx=sfx,
+        custom_assistant=CustomAssistantStore(secrets),
     )
 
 

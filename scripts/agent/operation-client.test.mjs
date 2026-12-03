@@ -12,12 +12,17 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { fixture, TOKEN } from './client-fixture.mjs';
 import { automation as main } from '../../integrations/agent-skills/ttsnative-reader/scripts/ttsnative-cli.mjs';
 
 const server = new URL(
   '../../integrations/agent-skills/ttsnative-reader/scripts/ttsnative-mcp.mjs',
+  import.meta.url,
+);
+const cli = new URL(
+  '../../integrations/agent-skills/ttsnative-reader/scripts/ttsnative-cli.mjs',
   import.meta.url,
 );
 const empty = { type: 'object', properties: {}, additionalProperties: false };
@@ -55,16 +60,12 @@ const operations = [
   operation('exports_download', 'GET', 'read', 'download'),
 ];
 
-/** @param {string} discovery @param {object[]} messages @param {string[]} [extra] */
-async function exchange(discovery, messages, extra = []) {
-  const { fileURLToPath } = await import('node:url');
-  const child = spawn(
-    process.execPath,
-    [fileURLToPath(server), '--discovery-dir', discovery, ...extra],
-    {
-      stdio: ['pipe', 'pipe', 'pipe'],
-    },
-  );
+/** @param {URL} script @param {string[]} args @param {string} input */
+async function runClient(script, args, input) {
+  const child = spawn(process.execPath, [fileURLToPath(script), ...args], {
+    stdio: ['pipe', 'pipe', 'pipe'],
+    timeout: 15_000,
+  });
   let stdout = '',
     stderr = '';
   child.stdout.setEncoding('utf8').on('data', (chunk) => {
@@ -73,11 +74,21 @@ async function exchange(discovery, messages, extra = []) {
   child.stderr.setEncoding('utf8').on('data', (chunk) => {
     stderr += chunk;
   });
-  child.stdin.end(messages.map((message) => JSON.stringify(message)).join('\n') + '\n');
+  child.stdin.end(input);
   const [status] = await once(child, 'close');
-  assert.equal(status, 0, stderr);
   assert.equal(stderr, '');
   assert(!stdout.includes(TOKEN));
+  return { status, stdout };
+}
+
+/** @param {string} discovery @param {object[]} messages @param {string[]} [extra] */
+async function exchange(discovery, messages, extra = []) {
+  const { status, stdout } = await runClient(
+    server,
+    ['--discovery-dir', discovery, ...extra],
+    messages.map((message) => JSON.stringify(message)).join('\n') + '\n',
+  );
+  assert.equal(status, 0);
   return stdout
     .trim()
     .split('\n')
@@ -129,6 +140,20 @@ test('CLI discovers, validates, and calls only explicit operations', async (t) =
   assert(!requests.some((request) => request.path.endsWith('unregistered_request')));
 });
 
+test('CLI accepts long UTF-8 JSON from stdin and rejects invalid input before calling an action', async (t) => {
+  const { discovery, model, requests } = await fixture(t);
+  model.operations = operations;
+  const args = ['call', 'documents_paste', '--input-json', '-', '--discovery-dir', discovery];
+  const text = 'Ω🌲\n"'.repeat(300_000);
+  const written = await runClient(cli, args, JSON.stringify({ body: { text } }));
+  assert.equal(written.status, 0);
+  assert.equal(JSON.parse(written.stdout).data.received.text, text);
+  const invalid = await runClient(cli, args, '{');
+  assert.equal(invalid.status, 1);
+  assert.equal(JSON.parse(invalid.stdout).code, 'invalid_operation_input');
+  assert.equal(requests.filter(({ path }) => path === '/actions/documents_paste').length, 1);
+});
+
 test('modern MCP exchanges named tools over stdio, with default restrictions', async (t) => {
   const { discovery, model } = await fixture(t);
   model.operations = operations;
@@ -159,6 +184,54 @@ test('modern MCP exchanges named tools over stdio, with default restrictions', a
     received: { text: 'Written locally.' },
   });
   assert.equal(JSON.parse(messages[4].result.content[0].text).code, 'invalid_operation_input');
+});
+
+test('MCP tool selection restricts both discovery and calls without granting confirmation', async (t) => {
+  const { discovery, model, requests } = await fixture(t);
+  model.operations = operations;
+  const selected = ['documents_list', 'documents_paste', 'documents_delete'];
+  const args = selected.flatMap((name) => ['--only-tool', name]);
+  const params = { _meta: modern };
+  const text = 'み'.repeat(1_050_000);
+  const deletion = rpc(3, 'tools/call', { ...params, name: 'documents_delete' });
+  const messages = [
+    rpc(1, 'tools/list', params),
+    rpc(2, 'tools/call', { ...params, name: 'documents_paste', arguments: { body: { text } } }),
+    deletion,
+  ];
+  const [list, paste, del] = await exchange(discovery, messages, args);
+  assert.deepEqual(
+    list.result.tools.map((/** @type {{name:string}} */ item) => item.name),
+    selected.slice(0, 2),
+  );
+  assert.equal(paste.result.isError, false);
+  assert.equal(JSON.parse(paste.result.content[0].text).received.text, text);
+  assert.equal(del.error.code, -32602);
+  const [readOnly, denied] = await exchange(discovery, messages, [
+    ...args,
+    '--read-only',
+    '--allow-tool',
+    'documents_delete',
+  ]);
+  assert.deepEqual(
+    readOnly.result.tools.map((/** @type {{name:string}} */ item) => item.name),
+    [selected[0]],
+  );
+  assert.equal(denied.error.code, -32602);
+  const [restricted] = await exchange(
+    discovery,
+    [messages[1] ?? {}],
+    ['--only-tool', 'documents_list'],
+  );
+  assert.equal(restricted.error.code, -32602);
+  assert.equal(requests.filter(({ path }) => path.startsWith('/actions/')).length, 1);
+  const [confirmed] = await exchange(
+    discovery,
+    [deletion],
+    [...args, '--allow-tool', 'documents_delete'],
+  );
+  assert.equal(confirmed.result.isError, false);
+  assert.equal(requests.at(-1)?.headers['x-ltts-confirm-operation'], 'documents_delete');
 });
 
 test('handshake MCP honors exact local file grants and refuses overwrite', async (t) => {
@@ -193,6 +266,49 @@ test('handshake MCP honors exact local file grants and refuses overwrite', async
   assert.equal(requests.filter((request) => request.path.endsWith('/exports_download')).length, 1);
 });
 
+test('named downloads save the app’s text and document formats and reject unexpected media', async (t) => {
+  const { discovery, model, root } = await fixture(t);
+  const name = 'documents_export_text';
+  model.operations = [operation(name, 'GET', 'confirm', 'download')];
+  const formats = [
+    'application/pdf',
+    'application/epub+zip',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'text/plain',
+    'text/markdown',
+    'text/html',
+    'application/json',
+  ];
+  for (const [index, mediaType] of formats.entries()) {
+    const output = path.join(root, `export-${index}`);
+    model.downloads.set('/actions/' + name, {
+      mediaType: `${mediaType}; charset=utf-8`,
+      body: 'sample',
+    });
+    const result = await main([
+      'call',
+      name,
+      '--confirm-operation',
+      name,
+      '--output',
+      output,
+      '--discovery-dir',
+      discovery,
+    ]);
+    if (mediaType === 'application/json') {
+      assert.equal(result.code, 'unexpected_media_type');
+      await assert.rejects(fs.stat(output), { code: 'ENOENT' });
+    } else {
+      assert.deepEqual(result, {
+        status: 'success',
+        code: 'operation_completed',
+        data: { output, bytes: 6, mediaType },
+      });
+      assert.equal(await fs.readFile(output, 'utf8'), 'sample');
+    }
+  }
+});
+
 test('CLI navigation reuses the local browser opener with a fixed path', async (t) => {
   const { discovery, model } = await fixture(t);
   model.operations = [
@@ -202,26 +318,24 @@ test('CLI navigation reuses the local browser opener with a fixed path', async (
     }),
   ];
   const invoked = /** @type {string[][]} */ ([]);
-  const result = await main(
-    [
-      'call',
-      'navigation_open',
-      '--input-json',
-      '{"body":{"section":"settings-dialogue"}}',
-      '--discovery-dir',
-      discovery,
-    ],
-    {
+  const paths = ['/settings#dialogue', '/simple-tts', '/write', '/help'];
+  for (const target of [...paths, '//example.invalid/help']) {
+    model.navigationPath = target;
+    const result = await main(['call', 'navigation_open', '--discovery-dir', discovery], {
       launch: async (_executable, params) => {
         invoked.push(params);
         return true;
       },
-    },
-  );
-  assert.deepEqual(result, {
-    status: 'success',
-    code: 'operation_completed',
-    data: { path: '/settings#dialogue', status: 'opening' },
-  });
-  assert.match(invoked[0]?.at(-1) ?? '', /^http:\/\/127\.0\.0\.1:\d+\/settings#dialogue$/);
+    });
+    if (paths.includes(target)) {
+      assert.deepEqual(result, {
+        status: 'success',
+        code: 'operation_completed',
+        data: { path: target, status: 'opening' },
+      });
+      assert.match(invoked.at(-1)?.at(-1) ?? '', /^http:\/\/127\.0\.0\.1:\d+\//);
+      assert((invoked.at(-1)?.at(-1) ?? '').endsWith(target));
+    } else assert.equal(result.code, 'invalid_navigation_target');
+  }
+  assert.equal(invoked.length, paths.length);
 });

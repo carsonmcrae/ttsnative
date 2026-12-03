@@ -68,7 +68,8 @@ device.
 | LAN mode: turn it on, pair and remove devices                    | ✓                  | ✓ (9)                   | ✗ (7)           | –                      |
 | Local speech API: settings and tokens                            | ✓                  | ✓                       | ✗ (7)           | –                      |
 | Local speech API: programs make speech                           | ✓ (10)             | ✓ (10)                  | If allowed (10) | ✗ (10)                 |
-| Local agent: open, read and export documents                     | ✓ (15)             | ✓ (15)                  | ✗ (15)          | –                      |
+| Local agent: library reads, edits and exports                    | ✓ (15)             | ✓ (15)                  | ✗ (15)          | –                      |
+| Writing assistant: Ollama, llama.cpp and custom endpoints        | ✓                  | ✓                       | ✗ (16)          | –                      |
 | Clear the audio cache                                            | ✓                  | ✓                       | ✗ (7)           | –                      |
 | Storage sizes                                                    | ✓                  | ✓                       | ✓ (11)          | –                      |
 | Check for and install updates                                    | ✓                  | – (12)                  | – (12)          | –                      |
@@ -115,7 +116,10 @@ device.
 15. **The agent runs on the computer**, with local execution, Node.js and its own private credential.
     Its requests are refused from phones and other network devices, including in network mode.
     The reader uses the existing player and may require a Play click in a browser. See the
-    [agent skill guide](https://github.com/carsonmcrae/ttsnative/blob/main/docs/guides/agent-skill.md).
+    [automation setup guide](../guides/agent-automation.md).
+16. **Writing models are configured and used on the computer running TTSNative.** The optional
+    custom endpoint uses the model service and API key chosen on that computer.
+    [Writing model guide](../guides/local-model-providers.md)
 
 ## The website
 

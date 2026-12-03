@@ -6,9 +6,11 @@ open one of the 26 included public-domain books, press Play and follow along as 
 highlighted. Optionally, you can create a narration voice from your own recordings: a
 short clip for a quick voice, or a guided session for a studio voice.
 
-Everything runs locally: no accounts, no cloud and no telemetry. The app listens only on
-`127.0.0.1` (and on your home network only while you turn LAN mode on) and works offline once its
-voice model is installed. Install the [Windows app](Windows-App) on Windows 11, or run it from source.
+Reading and narration run on your computer without an account or telemetry. The app listens on
+`127.0.0.1` by default and works offline once its voice model is installed. The optional
+[writing assistant](../guides/writing-desk.md#use-ttsnative-assistant) can use a local model or a
+hosted service you configure. Install the [Windows app](Windows-App) on Windows 11, or run it from
+source.
 
 ## Watch it
 
@@ -47,7 +49,7 @@ voice model is installed. Install the [Windows app](Windows-App) on Windows 11, 
 | Voices       | 54 Kokoro voices in English (US and UK), Spanish, French, Hindi, Italian, Portuguese, Japanese and Mandarin         |
 | Voice Studio | Optional Chatterbox Turbo engine; a quick voice or a guided studio session, quality checks, explicit consent        |
 | Export       | MP3, WAV, M4B audiobook or read-along EPUB; the whole document, one section or a range; pause and resume            |
-| Privacy      | Binds to `127.0.0.1`; no telemetry; documents and recordings never leave your computer                              |
+| Privacy      | Binds to `127.0.0.1` by default. Your documents and recordings are stored on your computer.                         |
 | Requirements | From source: Node.js 22.22 or newer and Git. Windows app: Windows 11 (64-bit), nothing else                         |
 
 ## More

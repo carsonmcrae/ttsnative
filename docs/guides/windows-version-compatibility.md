@@ -74,9 +74,27 @@ The [installed trial procedure](windows-preservation-trial.md#verify-earlier-ver
 the evidence to record. Follow the [release compatibility rules](release-process.md#persisted-data-and-recovery-compatibility)
 when updating this record.
 
+### Book Composer
+
 The development Book Composer shares the existing Writing Desk database schema. Its independent
 manuscript archives use `ttsnative.manuscript/1`, which 2.5.0 and earlier builds cannot restore
 as a complete book. The numbered chapter Markdown remains readable and can be imported individually
 where Markdown import is supported. Recovery to a fresh compatible profile has been verified with
 synthetic manuscripts. Installed upgrade, repair, uninstall, channel switching and rollback checks
 for the external folder remain part of candidate acceptance.
+
+### Custom writing model
+
+Custom model activation adds the `local-assistant-custom-selection` preference row. The existing
+`local-assistant` row keeps the last native provider and native model. On a library copy with a
+schema 2.5.0 can open, its Assistant reads and saves that native selection and leaves the separate
+custom row alone. 2.4.0 has no writing assistant. Neither earlier version can use the custom
+connection. A return to the newer app can resume the custom selection when its verified revision
+still matches the original host connection.
+
+The custom endpoint, model and API key are stored together in the host's credential store, using
+Windows account protection. Checkpoints and portable backups carry SQLite preferences, which can
+include the selected model ID and verification record. They exclude the connection file. To use
+the model in a library restored to a separate folder or another computer, enter the endpoint and
+key again and test the connection. Keep the original library and its supported app available.
+The installed 2.6.0 recovery paths for this feature remain unverified.

@@ -38,6 +38,26 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/agent/v1/document-details/{document_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Inspect Document
+     * @description Read a document's details and sections without changing its last opened time.
+     */
+    get: operations['inspect_document_api_agent_v1_document_details__document_id__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/agent/v1/documents/upload': {
     parameters: {
       query?: never;
@@ -2218,6 +2238,25 @@ export type paths = {
     put?: never;
     post?: never;
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/local-assistant/setup/custom': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Custom Assistant Settings */
+    get: operations['get_custom_assistant_settings_api_local_assistant_setup_custom_get'];
+    /** Save Custom Assistant Settings */
+    put: operations['save_custom_assistant_settings_api_local_assistant_setup_custom_put'];
+    post?: never;
+    /** Forget Custom Assistant Settings */
+    delete: operations['forget_custom_assistant_settings_api_local_assistant_setup_custom_delete'];
     options?: never;
     head?: never;
     patch?: never;
@@ -4675,6 +4714,27 @@ export type components = {
       /** Statement */
       statement: string;
     };
+    /** CustomAssistantSettings */
+    CustomAssistantSettings: {
+      /** Baseurl */
+      baseUrl?: string | null;
+      /**
+       * Haskey
+       * @default false
+       */
+      hasKey: boolean;
+      /** Model */
+      model?: string | null;
+    };
+    /** CustomAssistantUpdate */
+    CustomAssistantUpdate: {
+      /** Apikey */
+      apiKey?: string | null;
+      /** Baseurl */
+      baseUrl: string;
+      /** Model */
+      model: string;
+    };
     /** DesignCandidate */
     DesignCandidate: {
       /** Id */
@@ -5580,7 +5640,7 @@ export type components = {
        * @default ollama
        * @enum {string}
        */
-      selectedProvider: 'ollama' | 'llama-cpp';
+      selectedProvider: 'ollama' | 'llama-cpp' | 'custom';
       /**
        * Showlauncher
        * @default true
@@ -5612,6 +5672,8 @@ export type components = {
       context?: components['schemas']['AssistantContext'] | null;
       /** Conversationid */
       conversationId: string;
+      /** Customrevision */
+      customRevision?: string | null;
       /** Messages */
       messages: components['schemas']['LocalAssistantMessage'][];
       /** Model */
@@ -6648,6 +6710,39 @@ export type components = {
        */
       role: 'user' | 'assistant';
     };
+    /** SaveLocalAssistantConfig */
+    SaveLocalAssistantConfig: {
+      /**
+       * Allowappactions
+       * @default false
+       */
+      allowAppActions: boolean;
+      /** Customrevision */
+      customRevision?: string | null;
+      /**
+       * Enabled
+       * @default false
+       */
+      enabled: boolean;
+      /**
+       * Rememberchat
+       * @default false
+       */
+      rememberChat: boolean;
+      /** Selectedmodel */
+      selectedModel?: string | null;
+      /**
+       * Selectedprovider
+       * @default ollama
+       * @enum {string}
+       */
+      selectedProvider: 'ollama' | 'llama-cpp' | 'custom';
+      /**
+       * Showlauncher
+       * @default true
+       */
+      showLauncher: boolean;
+    };
     /** SearchResults */
     SearchResults: {
       /** Hits */
@@ -7334,7 +7429,7 @@ export type components = {
        * @default ollama
        * @enum {string}
        */
-      provider: 'ollama' | 'llama-cpp';
+      provider: 'ollama' | 'llama-cpp' | 'custom';
     };
     /** VoiceInfo */
     VoiceInfo: {
@@ -7691,6 +7786,37 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ReadClaim'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  inspect_document_api_agent_v1_document_details__document_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DocumentDetail'];
         };
       };
       /** @description Validation Error */
@@ -12209,7 +12335,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['LocalAssistantConfig'];
+        'application/json': components['schemas']['SaveLocalAssistantConfig'];
       };
     };
     responses: {
@@ -12236,7 +12362,7 @@ export interface operations {
   check_setup_api_local_assistant_setup_get: {
     parameters: {
       query?: {
-        provider?: 'ollama' | 'llama-cpp';
+        provider?: 'ollama' | 'llama-cpp' | 'custom';
       };
       header?: never;
       path?: never;
@@ -12261,6 +12387,77 @@ export interface operations {
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
         };
+      };
+    };
+  };
+  get_custom_assistant_settings_api_local_assistant_setup_custom_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomAssistantSettings'];
+        };
+      };
+    };
+  };
+  save_custom_assistant_settings_api_local_assistant_setup_custom_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CustomAssistantUpdate'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomAssistantSettings'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  forget_custom_assistant_settings_api_local_assistant_setup_custom_delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };
@@ -12301,7 +12498,7 @@ export interface operations {
     parameters: {
       query: {
         model: string;
-        provider?: 'ollama' | 'llama-cpp';
+        provider?: 'ollama' | 'llama-cpp' | 'custom';
       };
       header?: never;
       path?: never;

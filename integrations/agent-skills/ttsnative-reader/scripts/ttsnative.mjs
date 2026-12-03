@@ -161,7 +161,7 @@ export async function request(d, route, method = 'GET', body, upload) {
     );
   fail(code, unsupported ? 'unsupported' : action ? ACTION : 'error');
 }
-/** @template T @param {Response} res @param {number} [limit] @returns {Promise<T>} */
+/** @template T @param {import('node:stream').Readable} res @returns {Promise<T>} */
 export async function readJson(res, limit = 2_000_000) {
   const parts = [];
   let size = 0;

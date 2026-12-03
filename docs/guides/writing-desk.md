@@ -60,12 +60,13 @@ Quick imports, including batches and uploads from a paired device, use the same 
 
 Open the assistant bubble in the bottom right on the computer running TTSNative. App commands are ready as soon as chat opens. Try **Create a new book in the writing desk**, **Open the voice library**, or **Find books about lighthouses**. Confirm before creating a manuscript, changing screens, or resuming a book. [Assistant operations and permissions](local-assistant-tools.md)
 
-To add brainstorming, drafting, and revision help, choose **Use a local AI model** from the chat.
+To add brainstorming, drafting, and revision help, choose **Use a writing model** from the chat.
 
-- **Ollama** supports guided installation and model downloads. The official Windows installer opens from the wizard. If Ollama’s cloud features are on, confirm local-only mode, then quit and reopen Ollama from the tray. Review the disk and memory estimates before approving a download.
+- **Ollama (recommended)** supports guided installation and model downloads. The official Windows installer opens from the wizard. If Ollama’s cloud features are on, confirm local-only mode, then quit and reopen Ollama from the tray. Review the disk and memory estimates before approving a download.
 - **llama.cpp** connects to an offline `llama-server` that you run with a local GGUF model. The runtime guide explains how to prepare it. You manage its model files through the runtime.
+- **Custom endpoint** connects to a local server or a hosted service that supports OpenAI-compatible Chat Completions. Enter its **API base URL**, **Model ID**, and an **API key** if required. Choose **Test connection**, then **Use model**. [Runtime setup and endpoint examples](local-model-providers.md#connect-a-custom-endpoint)
 
-Test the installed model in the wizard before sending your writing. Share only the excerpt you want to use. Models that pass the writing test can draft and revise. Models with verified app-tool support can also propose actions, and app commands are available in either case.
+The custom connection test sends a sample writing prompt. When you use a hosted model, the provider receives chat context and any manuscript excerpt you share. Ollama models with verified app-tool support can also propose actions. App commands work without a model. To let an external assistant read and change library data, connect its client through the [MCP server or CLI](agent-automation.md).
 
 In **Settings → Writing assistant**, switch models, manage downloads, save or clear chat history on this computer, or hide the launcher.
 

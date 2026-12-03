@@ -9,7 +9,6 @@ Does NOT belong: Private discovery filesystem behavior or real-model audio quali
 from __future__ import annotations
 
 import io
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +17,7 @@ import soundfile as sf
 from fastapi.testclient import TestClient
 from starlette.requests import Request
 
+from conftest import AGENT_UI as UI
 from conftest import FakeEngine, wait_job
 from export_support import pause_after_saving, request
 from ltts.agent import router as agent_router
@@ -31,20 +31,6 @@ from ltts.exports.models import ExportRequest
 from ltts.jobs import JobOut
 
 PREFIX = "/api/agent/v1"
-UI = "http://127.0.0.1:5173"
-
-
-@pytest.fixture
-def agent_client(settings: Settings, services: Services, tmp_path: Path) -> Iterator[TestClient]:
-    settings.agent_port = 8765
-    settings.agent_ui_url = UI
-    settings.agent_discovery_dir = tmp_path / "private-discovery"
-    app = create_app(settings, services=services)
-    with TestClient(
-        app, base_url="http://127.0.0.1:8765", client=("127.0.0.1", 45000), headers={"X-LTTS-Client": "agent"}
-    ) as caller:
-        caller.headers["Authorization"] = f"Bearer {app.state.agent.token}"
-        yield caller
 
 
 def upload(caller: TestClient, filename: str = "agent.txt") -> str:
@@ -295,7 +281,7 @@ def test_operation_catalog_uses_existing_validation_and_requires_native_access(
     assert response.status_code == 200
     assert response.json()["catalogVersion"] == 1
     operations = {item["name"]: item for item in response.json()["operations"]}
-    assert len(operations) == 190
+    assert len(operations) == 212
     assert operations["manuscripts_restore"]["access"] == "confirm"
     assert operations["exports_document_history"]["access"] == "read"
     export_query = operations["documents_export_text"]["inputSchema"]["properties"]["query"]
@@ -328,6 +314,13 @@ def test_operation_catalog_uses_existing_validation_and_requires_native_access(
     model = paste["inputSchema"]["$defs"]["PasteTextRequest"]
     assert model["properties"]["text"]["maxLength"] == 2_000_000
     assert operations["documents_get"]["inputSchema"]["properties"]["path"]["required"] == ["document_id"]
+    assert all(operations[name]["access"] == "read" for name in ("documents_get", "storage_audio_imports"))
+    assert all(
+        operations[name]["transfer"] == "upload" for name in ("simple_tts_extract", "recovery_restore_uploaded_copy")
+    )
+    assert operations["engines_install_accelerator"]["network"] is True
+    download = operations["recovery_download_archive"]
+    assert (download["access"], download["transfer"]) == ("confirm", "download")
     dialogue = operations["preferences_patch_dialogue"]["inputSchema"]
     assert len(dialogue["properties"]["body"]["oneOf"]) == 3
     assert all(item["$ref"].startswith("#/$defs/") for item in dialogue["properties"]["body"]["oneOf"])
@@ -336,7 +329,9 @@ def test_operation_catalog_uses_existing_validation_and_requires_native_access(
     assert denied.status_code == 401 and browser.json()["error"]["code"] == "browser_not_allowed"
 
 
-def test_named_automation_routes_share_validation_and_confirmation(agent_client: TestClient) -> None:
+def test_named_automation_routes_share_validation_and_confirmation(
+    agent_client: TestClient, services: Services
+) -> None:
     actions = f"{PREFIX}/actions"
     invalid = agent_client.post(f"{actions}/documents_paste", json={"text": 42})
     original = agent_client.post("/api/documents/text", json={"text": 42})
@@ -346,9 +341,11 @@ def test_named_automation_routes_share_validation_and_confirmation(agent_client:
     assert created.status_code == 201
     document = created.json()
     identifier = document["id"]
+    with services.db.connect() as conn:
+        conn.execute("UPDATE documents SET last_opened_at = NULL WHERE id = ?", (identifier,))
     opened = agent_client.get(f"{actions}/documents_get/{identifier}")
     assert opened.status_code == 200 and opened.json()["title"] == document["title"]
-    assert opened.json()["lastOpenedAt"] is not None
+    assert services.document_repo.summary(identifier).last_opened_at is None
     deletion = f"{actions}/documents_delete/{identifier}"
     denied = agent_client.delete(deletion, headers={"X-LTTS-Confirm-Operation": "jobs_cancel"})
     assert denied.status_code == 403 and denied.json()["error"]["code"] == "operation_confirmation_required"
@@ -357,6 +354,28 @@ def test_named_automation_routes_share_validation_and_confirmation(agent_client:
     assert confirmed.status_code == 204 and not confirmed.content
     assert agent_client.get(f"{actions}/documents_get/{identifier}").status_code == 404
     assert agent_client.post(f"{actions}/shell", json={}).status_code == 404
+
+
+def test_named_narration_and_ignored_text_updates_preserve_regular_api_contract(agent_client: TestClient) -> None:
+    identifier = upload(agent_client)
+    actions = f"{PREFIX}/actions"
+    document = f"/api/documents/{identifier}"
+    narration = agent_client.get(f"{actions}/narration_rules_get/{identifier}").json()
+    rule_body = {
+        "expectedRevision": narration["revision"],
+        "rules": [{"trigger": "paragraph", "enabled": True, "value": 400}],
+    }
+    updated = agent_client.put(f"{actions}/narration_rules_update/{identifier}", json=rule_body)
+    assert updated.status_code == 200
+    assert updated.json() == agent_client.get(f"{document}/narration-rules").json()
+    assert agent_client.put(f"{actions}/narration_rules_update/{identifier}", json=rule_body).status_code == 409
+
+    ignored = agent_client.get(f"{actions}/ignored_text_get/{identifier}", params={"sectionIndex": 0}).json()
+    selection = {"index": 0, "start": 0, "end": 9, "expectedText": "A lantern lit the harbor."}
+    hide = {"sectionIndex": 0, "expectedRevision": ignored["revision"], "ignored": True, "ranges": [selection]}
+    saved = agent_client.put(f"{actions}/ignored_text_update/{identifier}", json=hide)
+    assert saved.status_code == 200
+    assert saved.json() == agent_client.get(f"{document}/ignored-text", params={"sectionIndex": 0}).json()
 
 
 def test_voice_designer_action_requires_confirmation_and_the_local_optional_pack(agent_client: TestClient) -> None:

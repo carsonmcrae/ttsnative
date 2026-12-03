@@ -319,8 +319,8 @@ test('inserts the assistant reply only into an editable chapter and waits for Sa
   );
   await page.goto('/write');
   await page.getByRole('button', { name: 'TTSNative Assistant', exact: true }).click();
-  await page.getByRole('button', { name: 'Use a local AI model' }).click();
-  await expect(page.getByRole('combobox', { name: 'Local model' })).toBeVisible();
+  await page.getByRole('button', { name: 'Use a writing model' }).click();
+  await expect(page.getByRole('combobox', { name: 'Writing model' })).toBeVisible();
   await page.getByLabel('Ask the assistant').fill('Suggest another line.');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.getByText(reply)).toBeVisible();

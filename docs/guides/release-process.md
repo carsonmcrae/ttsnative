@@ -316,6 +316,13 @@ archive and its SHA-256 in the Direct and Store upgrade, repair, uninstall, rein
 trials. Compare it after application data erasure as well. Restore it with a compatible new profile
 and compare the saved text, chapter order and metadata. [Manuscript protection contract](data-safety.md#automatic-manuscript-protection)
 
+For the first release with custom writing models, include a disposable local endpoint and synthetic
+API key in the candidate recovery trials. Check that a forward upgrade keeps the previous native
+model selection. On a compatible copied library, check that 2.5.0 can still open and change that
+native selection with the new custom preference row present. Verify that restoring a checkpoint or
+portable backup to a fresh profile requires entering and testing the endpoint again and that the
+original profile retains its connection. Record these results with the exact installed versions.
+
 ## Historical releases
 
 `docs/releases/1.0.0.md` and `2.0.0.md` hold plain-language notes for the two earlier releases (both

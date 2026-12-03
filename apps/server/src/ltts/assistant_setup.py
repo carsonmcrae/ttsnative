@@ -112,9 +112,10 @@ def setup_status(services: Services, provider: LocalModelProvider) -> AssistantS
     runtime = provider.status()
     pairs = {(model.name, model.digest) for model in runtime.models}
     managed = provider.id == "ollama"
+    installer_url = {"ollama": OLLAMA_INSTALLER, "llama-cpp": LLAMA_CPP_GUIDE}.get(provider.id, "")
     return AssistantSetupStatus(
         runtime=runtime,
-        installer_url=OLLAMA_INSTALLER if managed else LLAMA_CPP_GUIDE,
+        installer_url=installer_url,
         recommendations=recommendations() if managed else [],
         verified=[
             entry

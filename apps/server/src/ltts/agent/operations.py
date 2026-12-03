@@ -111,6 +111,7 @@ def add_operations(app: FastAPI, guard: Callable[..., Any], routers: Iterable[AP
             status_code=route.status_code,
             response_class=route.response_class,
             response_model=route.response_model,
+            response_model_exclude_none=route.response_model_exclude_none,
             dependencies=dependencies,
             include_in_schema=False,
         )

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Conversational access to local models and verified application actions.
+ * Purpose: Conversational access to writing models and verified application actions.
  * Scope: Bounded chat, explicit context sharing, streaming, confirmations and action results.
  * Does NOT belong: Vendor runtime setup or authority to execute raw model output.
  */
@@ -19,7 +19,7 @@ import { usePlayer } from '@/features/player/PlayerProvider';
 import { reportError } from '@/lib/errorReports';
 import { keyedItems } from '@/lib/keyedItems';
 import { AssistantChatComposer } from './AssistantChatComposer';
-import { AssistantChatMode, CommandWelcome, type LocalChatModel } from './AssistantChatMode';
+import { AssistantChatMode, CommandWelcome, type WritingChatModel } from './AssistantChatMode';
 import { commandTextLimit } from './AssistantSlashCommands';
 import { AssistantToolResults } from './AssistantToolResults';
 import {
@@ -135,7 +135,7 @@ export function AssistantChatPanel({
   visible: boolean;
   config: AssistantConfig;
   settingsPending: boolean;
-  model?: LocalChatModel | undefined;
+  model?: WritingChatModel | undefined;
   onChooseModel: () => void;
   onCommands: () => void;
 }>) {
@@ -185,8 +185,7 @@ export function AssistantChatPanel({
         ? await streamAssistant(
             {
               ...coordinates,
-              model: model.name,
-              provider: model.setup.runtime.provider,
+              ...modelCoordinates(model),
               messages: historyFor(turns, question, reference),
               selectedText: reference,
               useAppTools: !writingOnly && appTools,
@@ -229,7 +228,12 @@ export function AssistantChatPanel({
         onCommands={onCommands}
       />
       {model ? (
-        <AppToolsPermission writingOnly={writingOnly} enabled={appTools} change={setAppTools} />
+        <ModelPermissions
+          model={model}
+          writingOnly={writingOnly}
+          enabled={appTools}
+          change={setAppTools}
+        />
       ) : null}
       {!model && !turns.length && !pending && !restoringChat ? (
         <CommandWelcome choose={setDraft} />
@@ -331,18 +335,41 @@ function SavedChatStatus({
   );
 }
 
-function appToolsAvailable(config: AssistantConfig, model: LocalChatModel | undefined) {
+function appToolsAvailable(config: AssistantConfig, model: WritingChatModel | undefined) {
   return Boolean(
     config.allowAppActions &&
+    model?.setup.runtime.provider !== 'custom' &&
     model?.setup.verified.find((item) => item.model === model.name)?.toolsVerified,
   );
 }
 
-function AppToolsPermission({
+function modelCoordinates(model: WritingChatModel) {
+  const provider = model.setup.runtime.provider;
+  const revision =
+    provider === 'custom'
+      ? model.setup.verified.find((item) => item.model === model.name)?.digest
+      : undefined;
+  return { model: model.name, provider, ...(revision ? { customRevision: revision } : {}) };
+}
+
+function ModelPermissions({
+  model,
   writingOnly,
   enabled,
   change,
-}: Readonly<{ writingOnly: boolean; enabled: boolean; change: (value: boolean) => void }>) {
+}: Readonly<{
+  model: WritingChatModel;
+  writingOnly: boolean;
+  enabled: boolean;
+  change: (value: boolean) => void;
+}>) {
+  if (model.setup.runtime.provider === 'custom')
+    return (
+      <p className="text-xs text-muted">
+        This connection sends your prompts, recent chat and any excerpt you add to the configured
+        model endpoint.
+      </p>
+    );
   if (writingOnly)
     return (
       <p className="text-xs text-muted">
@@ -373,7 +400,7 @@ function AssistantChatProgress({
       ) : null}
       {mode ? (
         <StatusRegion>
-          {working || mode === 'commands' ? 'Checking app actions…' : 'Preparing a local reply…'}
+          {working || mode === 'commands' ? 'Checking app actions…' : 'Preparing a reply…'}
         </StatusRegion>
       ) : null}
     </>

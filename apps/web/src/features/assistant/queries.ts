@@ -17,6 +17,8 @@ export type AssistantConfig = components['schemas']['LocalAssistantConfig'];
 export type AssistantMessage = components['schemas']['LocalAssistantMessage'];
 export type AssistantSetupStatus = components['schemas']['AssistantSetupStatus'];
 export type AssistantModelCheck = components['schemas']['LocalAssistantCheck'];
+type CustomAssistantSettings = components['schemas']['CustomAssistantSettings'];
+type CustomAssistantUpdate = components['schemas']['CustomAssistantUpdate'];
 type ReplySchema = components['schemas']['AssistantToolReply'];
 export type AssistantReply = Required<ReplySchema>;
 export type AssistantTurn = components['schemas']['LocalAssistantTurn'];
@@ -31,6 +33,8 @@ const LOCAL = ['local-assistant'] as const;
 const settingsKey = [...LOCAL, 'settings'] as const;
 const setupKey = [...LOCAL, 'setup'] as const;
 const conversationKey = [...LOCAL, 'conversation'] as const;
+const customKey = [...LOCAL, 'custom-connection'] as const;
+const CUSTOM = BASE + '/setup/custom';
 
 export const DEFAULT_ASSISTANT: AssistantConfig = {
   enabled: false,
@@ -65,7 +69,7 @@ export function useAssistantCommandCatalog(active: boolean) {
 export function useUpdateAssistantSettings() {
   const query = useQueryClient();
   return useMutation({
-    mutationFn: (patch: Partial<AssistantConfig>) =>
+    mutationFn: (patch: Partial<AssistantConfig> & { customRevision?: string }) =>
       api<AssistantConfig>(BASE + '/settings', {
         method: 'PUT',
         json: {
@@ -87,7 +91,7 @@ export function useAssistantSetup(
     queryKey: [...setupKey, provider],
     queryFn: () =>
       api<AssistantSetupStatus>(BASE + '/setup', {
-        query: provider === 'llama-cpp' ? { provider } : {},
+        query: provider === 'ollama' ? {} : { provider },
       }),
     enabled: active && onThisComputer(),
     retry: false,
@@ -110,11 +114,7 @@ export function useModelSetup(provider: AssistantProviderName = 'ollama') {
       onSuccess: refresh,
     }),
     verify: useMutation({
-      mutationFn: (model: string) =>
-        api<AssistantModelCheck>(BASE + '/setup/verify', {
-          method: 'POST',
-          json: { model, confirm: true, ...(provider === 'llama-cpp' ? { provider } : {}) },
-        }),
+      mutationFn: (model: string) => verifyAssistantModel(model, provider),
       onSuccess: refresh,
     }),
     remove: useMutation({
@@ -123,6 +123,44 @@ export function useModelSetup(provider: AssistantProviderName = 'ollama') {
       onSuccess: refresh,
     }),
   };
+}
+
+function verifyAssistantModel(model: string, provider: AssistantProviderName) {
+  return api<AssistantModelCheck>(BASE + '/setup/verify', {
+    method: 'POST',
+    json: { model, confirm: true, ...(provider === 'ollama' ? {} : { provider }) },
+  });
+}
+
+export function useCustomModelConnection() {
+  const query = useQueryClient();
+  const connection = useQuery({
+    queryKey: customKey,
+    queryFn: ({ signal }) => api<CustomAssistantSettings>(CUSTOM, { signal }),
+    enabled: onThisComputer(),
+    retry: false,
+  });
+
+  async function test(input: CustomAssistantUpdate) {
+    // Keep the optional API key out of the React Query mutation cache.
+    const saved = await api<CustomAssistantSettings>(CUSTOM, { method: 'PUT', json: input });
+    query.setQueryData(customKey, saved);
+    void query.invalidateQueries({ queryKey: settingsKey });
+    try {
+      return await verifyAssistantModel(saved.model ?? input.model, 'custom');
+    } finally {
+      void query.invalidateQueries({ queryKey: setupKey });
+    }
+  }
+
+  async function disconnect() {
+    await api<void>(CUSTOM, { method: 'DELETE' });
+    query.setQueryData(customKey, { baseUrl: null, model: null, hasKey: false });
+    void query.invalidateQueries({ queryKey: settingsKey });
+    void query.invalidateQueries({ queryKey: setupKey });
+  }
+
+  return { connection, test, disconnect };
 }
 
 export function useAssistantConversation(active: boolean) {

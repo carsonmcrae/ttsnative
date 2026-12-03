@@ -90,8 +90,11 @@ Each version's [release notes](docs/releases/) say exactly what it has.
 - **Search and help** — use the first-run walkthrough or open Help & Tutorials for local guides.
   Press **Ctrl+K** (**Cmd+K** on Mac) to search installed voices, document text, bookmarks, settings, and help.
   The [public guides](https://ttsnative.com/guides/) cover released workflows.
-- **Private by design** — binds to `127.0.0.1`, works offline after setup, and never sends documents or
-  recordings anywhere.
+- **Private by design** — reading and narration run on your computer. TTSNative listens on `127.0.0.1`
+  by default and reads aloud offline after setup. The optional
+  [writing assistant](docs/guides/writing-desk.md#use-ttsnative-assistant) can use Ollama or a
+  compatible model endpoint you choose. A hosted model receives the chat context and excerpts you
+  share with it.
 - **Local agent skill** — let an assistant on this computer open a document, request narration with
   sentence highlighting, or export an audiobook through the existing app. The free, portable
   [TTSNative reader skill](integrations/agent-skills/ttsnative-reader/) needs a local execution

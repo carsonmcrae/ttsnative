@@ -14,9 +14,9 @@ Everything you put into the app or make with it:
 All of it lives in TTSNative's data folder: `data/` in a source install (see
 [Installation](Installation#where-things-are-stored)), or `%LOCALAPPDATA%\com.ttsnative.desktop\data`
 in the [Windows app](Windows-App#where-your-data-is). **Settings → Storage** shows the exact path.
-There are no accounts, analytics or telemetry, and documents and recordings never leave the machine
-unless you send an export to your own Audiobookshelf server. By design, the server logs identifiers
-only, never document text, recordings or original file names.
+TTSNative has no app account, analytics or telemetry. The server keeps text, recordings and file
+names out of its logs. Optional features can send selected content to another service when you use
+them.
 
 ## What is downloaded, and from where
 
@@ -40,7 +40,7 @@ public file and carries no information about you.
 | Update check (Windows app only)         | At most twice a day; can be turned off        | `latest.json` of the latest GitHub Release                                                           | Sends nothing about you or your documents                         |
 | Updates (Windows app only)              | When you choose Install and restart           | The installer attached to that GitHub Release                                                        | Signature checked against the key built into the app              |
 
-Two other features reach beyond your computer, and only when you use them:
+These optional features can reach beyond your computer.
 
 - **Importing a web page** (**Library → More import options**, on the computer only): the computer
   fetches that one public page. Only `http` and `https` addresses on the standard ports are accepted,
@@ -49,6 +49,9 @@ Two other features reach beyond your computer, and only when you use them:
 - **Audiobookshelf**: **Test connection** and **Send to Audiobookshelf** contact only the server
   address you entered in **Settings → Audiobookshelf**, with your API key, and upload only the export
   you send (with its title, author and cover).
+- **Writing assistant**. When you use a hosted Custom endpoint, the service receives the chat
+  context and the manuscript excerpt you share. **Test connection** sends a sample prompt. Your
+  provider’s data and billing policies apply. [Writing model setup](../guides/local-model-providers.md#connect-a-custom-endpoint)
 
 Model files are only fetched over HTTPS from approved hosts (GitHub and Hugging Face), checked again on
 every redirect, and installed only after their size and SHA-256 match. If a host isn't approved or a
@@ -76,8 +79,8 @@ and [supply chain](https://github.com/carsonmcrae/ttsnative/blob/main/docs/secur
   parsing enforces disk space and processing limits. ZIP-based formats (DOCX and EPUB) are
   checked for archive bombs, encryption and unsafe names; XML entity declarations are refused; DOCX
   macros and EPUB scripts are never read.
-- **No AI language model in the pipeline.** Document text is only read aloud, never interpreted, so
-  instructions hidden in a document can't make the app do anything.
+- **Narration treats documents as text.** App actions from the writing assistant go through
+  [tool validation and approval](../guides/local-assistant-tools.md#permission-and-context-rules).
 - **Voice consent.** Custom voices need an explicit consent statement, Chatterbox output carries an
   inaudible watermark, and deleting a voice removes its recording and cached audio.
 

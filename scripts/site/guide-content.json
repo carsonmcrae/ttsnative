@@ -266,6 +266,24 @@
         {
           "heading": "Keep access intentional",
           "text": "Use the displayed loopback address for local automation and share tokens only with programs you trust. Revoke or replace the token when access changes. Desktop playback requires an interactive session. Browsers can require a Play click."
+        },
+        {
+          "heading": "Connect a writing model or an agent",
+          "text": "For writing help in TTSNative, choose Ollama for guided local setup or connect a local or hosted service that supports OpenAI-compatible Chat Completions. A hosted service receives the chat context and any excerpt you share.",
+          "source": {
+            "label": "Writing model setup",
+            "href": "https://github.com/carsonmcrae/ttsnative/blob/v2.6.0/docs/guides/local-model-providers.md"
+          },
+          "since": "2.6.0"
+        },
+        {
+          "heading": "Give an external assistant library access",
+          "text": "Run your MCP client or CLI on the computer running TTSNative. The client can use a local or hosted model. Choose which library reads and changes the assistant can request.",
+          "source": {
+            "label": "Connect MCP and CLI and choose operations",
+            "href": "https://github.com/carsonmcrae/ttsnative/blob/v2.6.0/docs/guides/agent-automation.md"
+          },
+          "since": "2.6.0"
         }
       ],
       "links": [
