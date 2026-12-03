@@ -33,7 +33,11 @@ afterEach(() => {
 it('collects only supported preference values and retains the storage encoding on restore', async () => {
   const settings = {
     theme: ['ltts.theme', 'custom'],
-    customTheme: ['ltts.theme.custom', { base: 'paper', accent: 'teal' }],
+    customTheme: ['ltts.theme.custom', { base: 'forest-green', accent: 'teal' }],
+    backgroundDesign: [
+      'ltts.backgroundDesign',
+      { design: 'linen', intensity: 'subtle', spacing: 'wide' },
+    ],
     contrast: ['ltts.contrast', 'more'],
     readingText: [
       'ltts.readingText',
@@ -79,7 +83,7 @@ it('collects only supported preference values and retains the storage encoding o
   });
   const reads = vi.spyOn(Storage.prototype, 'getItem');
   const backup = collectDevicePreferences();
-  expect(backup).toMatchObject({ count: 17, skipped: 0 });
+  expect(backup).toMatchObject({ count: 18, skipped: 0 });
   expect(reads.mock.calls.map(([key]) => key)).toEqual(expected.map(({ key }) => key));
   expect(JSON.parse(backup.text)).toEqual({
     format: FORMAT,

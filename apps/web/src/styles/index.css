@@ -13,6 +13,7 @@
 @import '@fontsource-variable/literata';
 @import './theme.css';
 @import './document-appearance.css';
+@import './background-design.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 

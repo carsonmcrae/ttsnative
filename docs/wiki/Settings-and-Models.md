@@ -8,12 +8,17 @@ integrations, and networking settings stay in place.
 
 ## Appearance
 
-Choose **System** to follow your device’s light or dark setting, or pick **Neutral Light**,
-**Neutral Dark**, **Paper**, **Sepia**, **Night**, **High Contrast Light**, or **High Contrast Dark**.
-Your choice applies immediately across the app, including the Library, player, Reader,
-Writing Desk, and Voice Studio. **Custom** combines a base palette with an accent color.
+Choose **System** to follow your device’s light or dark setting. Pick a neutral, Paper, Sepia,
+Night, or high-contrast theme, or try **Blush Pink**, **Sage Green**, **Sky Blue**, **Lavender**,
+**Forest Green**, **Ocean Blue**, or **Peach Sunset**. Each theme applies to the Library, player,
+Reader, Writing Desk, and Voice Studio. **Custom** combines a base palette with an accent color.
 Use **Contrast → High** to strengthen outlines and highlights in any palette. **Standard** follows
 your system’s contrast setting.
+
+Open **Background design** to preview a grid, dots, graph paper, notebook ruling, linen, or a
+geometric pattern. Choose **Pattern intensity** and **Pattern spacing** to adjust the effect.
+The design stays selected when you change themes. Reading and writing use solid document surfaces.
+Choose **Solid** to return to a plain canvas.
 
 Expand **Reading appearance** to preview changes to typography, spacing, and [page layout](Reading-Documents#reading-text).
 Use **Playback highlighting** to choose sentence and timed words, sentence alone, or off.
@@ -21,7 +26,7 @@ Expand **Writing Desk appearance** to personalize the editor’s page, typeface,
 These controls affect display. Your manuscript keeps its formatting when you export it.
 
 Each browser and Windows app profile remembers its own settings. **Restore appearance defaults**
-resets the theme, contrast, zoom, and device-wide reading and writing appearance. In the Windows app,
+resets the theme, background design, contrast, zoom, and device-wide reading and writing appearance. In the Windows app,
 **App zoom** changes the interface size and reflows the layout. Use **Ctrl+plus** or **Ctrl+minus**
 to change it and **Ctrl+0** to return to 100%. Browsers have their own zoom controls.
 

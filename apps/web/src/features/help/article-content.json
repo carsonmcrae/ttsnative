@@ -323,7 +323,7 @@
       "id": "appearance-and-highlighting",
       "title": "Customize the reading view and highlighting",
       "summary": "Preview app themes and personalize reading text, highlighting, and the Writing Desk canvas.",
-      "terms": "accessibility dyslexia font typography spacing zoom high contrast dark light paper sepia night custom accent writing canvas margin alignment karaoke follow word sentence highlight visual tracking",
+      "terms": "accessibility dyslexia font typography spacing zoom high contrast dark light paper sepia night pink sage blue lavender forest ocean peach custom accent background pattern linen grid dots notebook writing canvas margin alignment karaoke follow word sentence highlight visual tracking",
       "target": "appearance",
       "steps": [
         "In Settings → Appearance, try the themes, higher contrast, text size, spacing or typeface with the preview.",
@@ -333,6 +333,7 @@
       "example": "Choose sentence-only tracking and relaxed line spacing if word-by-word motion is distracting.",
       "related": ["reading-and-listening", "phone-and-tablet"],
       "troubleshooting": [
+        "Open Background design in Settings → Appearance to pair a pattern with any palette. Choose Solid for a plain canvas.",
         "Paper changes the whole app. Expand Reading appearance or Writing Desk appearance to adjust the text and page separately.",
         "To keep a layout for just one book, open Reading settings in the Reader and turn on Customize appearance for this book.",
         "If individual words never highlight, that voice or passage may lack reliable word timings. Try Sentence highlighting.",

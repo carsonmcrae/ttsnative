@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Choose a device-wide theme by previewing its surfaces and accent.
- * Scope: Presets, live customization and the independent contrast preference.
+ * Scope: Presets, live accent customization and controls for device contrast.
  * Does NOT belong: Document layout or playback preferences.
  */
 import { Check, Monitor, Palette } from 'lucide-react';
@@ -115,15 +115,11 @@ export function ThemeControls({
   setTheme,
   custom,
   setCustom,
-  contrast,
-  setContrast,
 }: Readonly<{
   theme: ThemeChoice;
   setTheme: (choice: ThemeChoice) => void;
   custom: CustomTheme;
   setCustom: (theme: CustomTheme) => void;
-  contrast: ContrastChoice;
-  setContrast: (choice: ContrastChoice) => void;
 }>) {
   return (
     <>
@@ -131,7 +127,7 @@ export function ThemeControls({
         <h3 className="text-sm font-semibold">Theme</h3>
         <RadioGroup.Root
           aria-label="Theme"
-          className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+          className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4"
           value={theme}
           onValueChange={(next) => setTheme(next as ThemeChoice)}
         >
@@ -154,27 +150,38 @@ export function ThemeControls({
         </RadioGroup.Root>
       </div>
       {theme === 'custom' ? <CustomThemeControls theme={custom} onChange={setCustom} /> : null}
-      <div className="grid gap-2">
-        <h3 className="text-sm font-semibold">Contrast</h3>
-        <RadioGroup.Root
-          aria-label="Contrast"
-          aria-describedby="appearance-contrast-hint"
-          className="grid max-w-xs grid-cols-2 gap-2"
-          value={contrast}
-          onValueChange={(next) => setContrast(next === 'more' ? 'more' : 'system')}
-        >
-          <RadioGroup.Item value="system" className={cn(ITEM, 'min-h-11 px-3 text-sm')}>
-            Standard
-          </RadioGroup.Item>
-          <RadioGroup.Item value="more" className={cn(ITEM, 'min-h-11 px-3 text-sm')}>
-            High
-          </RadioGroup.Item>
-        </RadioGroup.Root>
-        <p id="appearance-contrast-hint" className="text-[13px] text-muted">
-          High strengthens text, outlines and narration highlights. Standard follows your system’s
-          contrast setting.
-        </p>
-      </div>
     </>
+  );
+}
+
+export function ContrastControls({
+  contrast,
+  setContrast,
+}: Readonly<{
+  contrast: ContrastChoice;
+  setContrast: (choice: ContrastChoice) => void;
+}>) {
+  return (
+    <div className="grid gap-2">
+      <h3 className="text-sm font-semibold">Contrast</h3>
+      <RadioGroup.Root
+        aria-label="Contrast"
+        aria-describedby="appearance-contrast-hint"
+        className="grid max-w-xs grid-cols-2 gap-2"
+        value={contrast}
+        onValueChange={(next) => setContrast(next === 'more' ? 'more' : 'system')}
+      >
+        <RadioGroup.Item value="system" className={cn(ITEM, 'min-h-11 px-3 text-sm')}>
+          Standard
+        </RadioGroup.Item>
+        <RadioGroup.Item value="more" className={cn(ITEM, 'min-h-11 px-3 text-sm')}>
+          High
+        </RadioGroup.Item>
+      </RadioGroup.Root>
+      <p id="appearance-contrast-hint" className="text-[13px] text-muted">
+        High strengthens text, outlines and narration highlights. Standard follows your system’s
+        contrast setting.
+      </p>
+    </div>
   );
 }

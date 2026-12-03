@@ -7,6 +7,7 @@
  */
 import { DESKTOP_ZOOM_LEVELS } from '@/app/DesktopZoom';
 import { isIntensity } from '@/features/sfx/preferences';
+import { BACKGROUND_DESIGN_KEY, BACKGROUND_DESIGN_OPTIONS } from '@/lib/backgroundDesign';
 import { DICTATION_INPUT_KEY } from '@/lib/deviceSettings';
 import { readImportJson } from '@/lib/readImportJson';
 import { READING_TEXT_KEY, READING_TEXT_OPTIONS } from '@/lib/readingText';
@@ -76,6 +77,11 @@ const rules = new Map<string, Rule>(
         base: choices(...CUSTOM_THEME_BASES),
         accent: choices(...CUSTOM_THEME_ACCENTS),
       }),
+    },
+    backgroundDesign: {
+      key: BACKGROUND_DESIGN_KEY,
+      label: 'Background design',
+      check: optionFields(BACKGROUND_DESIGN_OPTIONS),
     },
     contrast: { key: 'ltts.contrast', label: 'Contrast', check: contrast, plain: true },
     readingText: {

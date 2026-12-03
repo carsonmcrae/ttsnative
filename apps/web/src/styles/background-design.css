@@ -1,0 +1,103 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 Carson McRae */
+/*
+ * Purpose: Draw lightweight background designs from the selected theme's colors.
+ * Scope: The app canvas and independent Settings swatches, with a solid reading surface.
+ * Does NOT belong: Global palette values or document typography.
+ */
+
+:where(:root[data-background-design], .background-design-preview) {
+  --canvas-density: 1;
+  --canvas-intensity: 10%;
+  --canvas-emphasis: 16%;
+  --canvas-step: calc(clamp(1.1rem, 0.94rem + 0.55vw, 1.55rem) * var(--canvas-density));
+  --canvas-mark: color-mix(in srgb, var(--text) var(--canvas-intensity), transparent);
+  --canvas-major: color-mix(in srgb, var(--text) var(--canvas-emphasis), transparent);
+  --canvas-image: none;
+  --canvas-size: var(--canvas-step) var(--canvas-step);
+
+  &[data-background-intensity='subtle'] {
+    --canvas-intensity: 5%;
+    --canvas-emphasis: 9%;
+  }
+
+  &[data-background-spacing='close'] {
+    --canvas-density: 0.75;
+  }
+
+  &[data-background-spacing='wide'] {
+    --canvas-density: 1.4;
+  }
+
+  &[data-background-design='grid'] {
+    --canvas-image:
+      linear-gradient(90deg, var(--canvas-mark) 1px, transparent 1px),
+      linear-gradient(var(--canvas-mark) 1px, transparent 1px);
+  }
+
+  &[data-background-design='dots'] {
+    --canvas-image: radial-gradient(circle, var(--canvas-major) 0.9px, transparent 1.25px);
+  }
+
+  &[data-background-design='graph'] {
+    --canvas-minor-step: calc(var(--canvas-step) / 3);
+    --canvas-image:
+      linear-gradient(90deg, var(--canvas-major) 1px, transparent 1px),
+      linear-gradient(var(--canvas-major) 1px, transparent 1px),
+      linear-gradient(90deg, var(--canvas-mark) 1px, transparent 1px),
+      linear-gradient(var(--canvas-mark) 1px, transparent 1px);
+    --canvas-size:
+      var(--canvas-step) var(--canvas-step), var(--canvas-step) var(--canvas-step),
+      var(--canvas-minor-step) var(--canvas-minor-step),
+      var(--canvas-minor-step) var(--canvas-minor-step);
+  }
+
+  &[data-background-design='ruled'] {
+    --canvas-image: linear-gradient(var(--canvas-mark) 1px, transparent 1px);
+  }
+
+  &[data-background-design='linen'] {
+    --canvas-thread: color-mix(in srgb, var(--canvas-mark) 42%, transparent);
+    --canvas-weave: color-mix(in srgb, var(--canvas-mark) 27%, transparent);
+    --canvas-thread-step: max(2px, calc(var(--canvas-step) / 6));
+    --canvas-image:
+      linear-gradient(90deg, var(--canvas-thread) 1px, transparent 1px),
+      linear-gradient(var(--canvas-weave) 1px, transparent 1px);
+    --canvas-size: calc(var(--canvas-thread-step) + 0.5px) var(--canvas-thread-step);
+  }
+
+  &[data-background-design='geometric'] {
+    --canvas-image:
+      linear-gradient(
+        45deg,
+        transparent calc(50% - 0.5px),
+        var(--canvas-mark) 50%,
+        transparent calc(50% + 0.5px)
+      ),
+      linear-gradient(
+        135deg,
+        transparent calc(50% - 0.5px),
+        var(--canvas-mark) 50%,
+        transparent calc(50% + 0.5px)
+      );
+  }
+}
+
+.background-design-preview {
+  display: block;
+  background-color: var(--bg);
+}
+
+@media (forced-colors: none) {
+  :root[data-background-design] [data-app-shell] #main,
+  .background-design-preview {
+    background-image: var(--canvas-image);
+    background-size: var(--canvas-size);
+  }
+
+  /* Extend the opaque surface around the text without changing the reading column or line breaks. */
+  :where(:root[data-background-design]:not([data-background-design='solid'])) {
+    --reader-theme-page-background: var(--document);
+    --reader-theme-page-shadow: 0 0 0 min(0.75rem, 3vw) var(--document);
+  }
+}

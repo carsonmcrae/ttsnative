@@ -84,6 +84,13 @@ describe('useTheme', () => {
     ['night', true],
     ['contrast-light', false],
     ['contrast-dark', true],
+    ['blush-pink', false],
+    ['sage-green', false],
+    ['sky-blue', false],
+    ['lavender', false],
+    ['forest-green', true],
+    ['ocean-blue', true],
+    ['peach-sunset', false],
   ] as const)('keeps the explicit %s theme across system changes', (choice, dark) => {
     const scheme = systemScheme(!dark);
     const { result } = renderHook(() => useTheme());

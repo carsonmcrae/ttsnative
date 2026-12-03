@@ -17,6 +17,13 @@ export const CUSTOM_THEME_BASES = [
   'night',
   'contrast-light',
   'contrast-dark',
+  'blush-pink',
+  'sage-green',
+  'sky-blue',
+  'lavender',
+  'forest-green',
+  'ocean-blue',
+  'peach-sunset',
 ] as const;
 export const CUSTOM_THEME_ACCENTS = ['default', 'indigo', 'teal', 'berry'] as const;
 export const THEME_CHOICES = ['system', ...CUSTOM_THEME_BASES, 'custom'] as const;
@@ -34,6 +41,13 @@ export const THEME_LABELS: Readonly<Record<ThemeChoice, string>> = {
   night: 'Night',
   'contrast-light': 'High Contrast Light',
   'contrast-dark': 'High Contrast Dark',
+  'blush-pink': 'Blush Pink',
+  'sage-green': 'Sage Green',
+  'sky-blue': 'Sky Blue',
+  lavender: 'Lavender',
+  'forest-green': 'Forest Green',
+  'ocean-blue': 'Ocean Blue',
+  'peach-sunset': 'Peach Sunset',
   custom: 'Custom',
 };
 export const DEFAULT_THEME: ThemeChoice = 'system';
@@ -42,7 +56,13 @@ export const DEFAULT_CUSTOM_THEME: CustomTheme = { base: 'paper', accent: 'defau
 const STORAGE_KEY = 'ltts.theme';
 const CUSTOM_KEY = 'ltts.theme.custom';
 const QUERY = '(prefers-color-scheme: dark)';
-const DARK_BASES = new Set<ThemeBase>(['dark', 'night', 'contrast-dark']);
+const DARK_BASES = new Set<ThemeBase>([
+  'dark',
+  'night',
+  'contrast-dark',
+  'forest-green',
+  'ocean-blue',
+]);
 
 function pick<T extends string>(value: unknown, choices: readonly T[], fallback: T): T {
   return choices.find((choice) => choice === value) ?? fallback;

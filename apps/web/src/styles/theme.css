@@ -49,9 +49,13 @@
   [data-theme='dark'],
   [data-theme='night'],
   [data-theme='contrast-dark'],
+  [data-theme='forest-green'],
+  [data-theme='ocean-blue'],
   [data-theme-base='dark'],
   [data-theme-base='night'],
-  [data-theme-base='contrast-dark']
+  [data-theme-base='contrast-dark'],
+  [data-theme-base='forest-green'],
+  [data-theme-base='ocean-blue']
 ) {
   color-scheme: dark;
   --bg: #121316;
@@ -203,6 +207,172 @@
   --accent-text: #ffe78f;
   --danger: #ff9292;
   --highlight: color-mix(in srgb, var(--accent-text) 26%, transparent);
+}
+
+:where([data-theme='blush-pink'], [data-theme-base='blush-pink']) {
+  --bg: #fcf1f4;
+  --surface: #fff8fa;
+  --surface-2: #f7e8ee;
+  --surface-3: #eedce5;
+  --sidebar: #efdee7;
+  --player: #fae7ed;
+  --panel: #fffafb;
+  --document: #fffbfc;
+  --line: #d8bfcd;
+  --line-strong: #916b81;
+  --text: #31232b;
+  --muted: #59414d;
+  --subtle: #684c5b;
+  --accent: #873955;
+  --accent-hover: #712b46;
+  --accent-soft: #f2dce7;
+  --accent-text: #782d49;
+  --overlay: rgb(47 29 40 / 0.49);
+  --shadow-color: 60 27 46;
+}
+
+:where([data-theme='sage-green'], [data-theme-base='sage-green']) {
+  --bg: #eef4eb;
+  --surface: #f7faf4;
+  --surface-2: #e9f0e4;
+  --surface-3: #dce8d6;
+  --sidebar: #dfeada;
+  --player: #e6efdf;
+  --panel: #f9fcf7;
+  --document: #fcfdf9;
+  --line: #c0cfb9;
+  --line-strong: #6c8165;
+  --text: #283228;
+  --muted: #415442;
+  --subtle: #4d624e;
+  --accent: #436444;
+  --accent-hover: #355337;
+  --accent-soft: #dcebd8;
+  --accent-text: #345436;
+  --overlay: rgb(30 44 31 / 0.49);
+  --shadow-color: 37 53 35;
+}
+
+:where([data-theme='sky-blue'], [data-theme-base='sky-blue']) {
+  --bg: #edf5fc;
+  --surface: #f5faff;
+  --surface-2: #e7f1fa;
+  --surface-3: #dbe9f7;
+  --sidebar: #deebf8;
+  --player: #e3f1fc;
+  --panel: #f8fcff;
+  --document: #fbfdff;
+  --line: #bdcfe0;
+  --line-strong: #677f99;
+  --text: #203245;
+  --muted: #3c5269;
+  --subtle: #4b627a;
+  --accent: #255b90;
+  --accent-hover: #19497b;
+  --accent-soft: #d9eafa;
+  --accent-text: #194d80;
+  --overlay: rgb(19 38 57 / 0.49);
+  --shadow-color: 25 56 89;
+}
+
+:where([data-theme='lavender'], [data-theme-base='lavender']) {
+  --bg: #f6f0fc;
+  --surface: #fbf7ff;
+  --surface-2: #f0e8f9;
+  --surface-3: #e7ddf2;
+  --sidebar: #e8ddf3;
+  --player: #efe5f8;
+  --panel: #fdfaff;
+  --document: #fefbff;
+  --line: #d0bfdf;
+  --line-strong: #856e98;
+  --text: #31253c;
+  --muted: #534262;
+  --subtle: #644e73;
+  --accent: #704788;
+  --accent-hover: #5c3774;
+  --accent-soft: #ecdef6;
+  --accent-text: #633a7c;
+  --overlay: rgb(43 29 57 / 0.49);
+  --shadow-color: 57 34 76;
+}
+
+:where([data-theme='forest-green'], [data-theme-base='forest-green']) {
+  --bg: #14211a;
+  --surface: #1d2b23;
+  --surface-2: #26352b;
+  --surface-3: #334238;
+  --sidebar: #101c15;
+  --player: #233329;
+  --panel: #25372b;
+  --document: #18271f;
+  --line: #42584a;
+  --line-strong: #819987;
+  --text: #ecf3e8;
+  --muted: #c0cfc0;
+  --subtle: #aabdad;
+  --accent: #a1d7a6;
+  --accent-hover: #b7e3ba;
+  --accent-fg: #132b1b;
+  --accent-soft: #334c39;
+  --accent-text: #b4e2b8;
+  --success: #a4dfa6;
+  --success-soft: #253b2b;
+  --warning: #f1ca84;
+  --warning-soft: #403624;
+  --danger: #f6a8a8;
+  --danger-soft: #432c2d;
+  --overlay: rgb(6 15 10 / 0.67);
+}
+
+:where([data-theme='ocean-blue'], [data-theme-base='ocean-blue']) {
+  --bg: #102332;
+  --surface: #192d3f;
+  --surface-2: #20384b;
+  --surface-3: #2d455a;
+  --sidebar: #0d1d2c;
+  --player: #1c3448;
+  --panel: #22394c;
+  --document: #142839;
+  --line: #3c5369;
+  --line-strong: #7b99ae;
+  --text: #eaf5fa;
+  --muted: #bdcfdd;
+  --subtle: #a8bed0;
+  --accent: #87d6ec;
+  --accent-hover: #a8e4f4;
+  --accent-fg: #102c39;
+  --accent-soft: #29495f;
+  --accent-text: #a9e2f2;
+  --success: #98dcb7;
+  --success-soft: #233b36;
+  --warning: #f0c583;
+  --warning-soft: #3e352a;
+  --danger: #f3a4a8;
+  --danger-soft: #402e3a;
+  --overlay: rgb(5 13 23 / 0.67);
+}
+
+:where([data-theme='peach-sunset'], [data-theme-base='peach-sunset']) {
+  --bg: #fff1e8;
+  --surface: #fff7ef;
+  --surface-2: #faeade;
+  --surface-3: #f6e0d1;
+  --sidebar: #f6ded1;
+  --player: #fbe7d9;
+  --panel: #fffbf5;
+  --document: #fffcf7;
+  --line: #ddc1ae;
+  --line-strong: #98735b;
+  --text: #3a2821;
+  --muted: #5d4538;
+  --subtle: #6c5142;
+  --accent: #963f2c;
+  --accent-hover: #7f3222;
+  --accent-soft: #f9ded1;
+  --accent-text: #833725;
+  --overlay: rgb(53 34 24 / 0.5);
+  --shadow-color: 75 41 24;
 }
 
 /* The accent remains readable on both warm and cool versions of each base. */

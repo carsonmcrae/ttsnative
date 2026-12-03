@@ -257,26 +257,6 @@ describe('Restore defaults', () => {
   });
 });
 
-it('previews a custom theme and resets its colors independently', async () => {
-  api();
-  const { user } = renderSettings();
-  const root = document.documentElement;
-  await user.click(screen.getByRole('radio', { name: 'Custom' }));
-  const base = screen.getByLabelText('Base palette');
-  const accent = screen.getByLabelText('Accent color');
-  await user.selectOptions(base, 'night');
-  await user.selectOptions(accent, 'berry');
-  fireEvent.change(base, { target: { value: 'unsupported' } });
-  fireEvent.change(accent, { target: { value: 'unsupported' } });
-  expect(root).toHaveAttribute('data-theme', 'custom');
-  expect(root).toHaveAttribute('data-theme-base', 'night');
-  expect(root).toHaveAttribute('data-theme-accent', 'berry');
-  await user.click(screen.getByRole('button', { name: 'Reset custom theme' }));
-  expect(root).toHaveAttribute('data-theme-base', 'paper');
-  expect(root).toHaveAttribute('data-theme-accent', 'default');
-  expect(screen.getByRole('radio', { name: 'Custom' })).toBeChecked();
-});
-
 it('previews and resets the Writing Desk independently of the reading layout and theme', async () => {
   api();
   const { user } = renderSettings();

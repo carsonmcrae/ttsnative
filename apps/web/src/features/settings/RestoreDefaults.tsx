@@ -25,7 +25,7 @@ const scopes = {
     label: 'Appearance',
     completion: 'Appearance defaults restored.',
     preview:
-      'Restore system theme, custom colors, standard contrast and 100% app zoom on this device.',
+      'Restore the system theme, custom colors, solid background, standard contrast and 100% app zoom on this device.',
   },
   reading: {
     label: 'Reading preferences',

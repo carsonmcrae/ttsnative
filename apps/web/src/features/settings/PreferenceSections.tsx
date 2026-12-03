@@ -23,17 +23,20 @@ import { Slider } from '@/components/ui/Slider';
 import { SENTENCE_REPETITIONS } from '@/features/player/controller';
 import { usePlayer } from '@/features/player/PlayerProvider';
 import { SPEEDS } from '@/features/player/useShortcuts';
+import { DEFAULT_BACKGROUND_DESIGN, useBackgroundDesign } from '@/lib/backgroundDesign';
 import { DEFAULT_CONTRAST, useContrast } from '@/lib/contrast';
 import { useReadingText } from '@/lib/readingText';
 import { DEFAULT_CUSTOM_THEME, DEFAULT_THEME, useCustomTheme, useTheme } from '@/lib/theme';
 import { useWritingAppearance } from '@/lib/writingAppearance';
+import { BackgroundDesignControls } from './BackgroundDesignControls';
 import { DocumentAppearanceControls } from './DocumentAppearanceControls';
-import { ThemeControls } from './ThemeControls';
+import { ContrastControls, ThemeControls } from './ThemeControls';
 
 export function useAppearancePreferences() {
   const [theme, setTheme] = useTheme();
   const [custom, setCustom] = useCustomTheme();
   const [contrast, setContrast] = useContrast();
+  const [background, setBackground] = useBackgroundDesign();
   const [text, setText, restoreText] = useReadingText();
   const writing = useWritingAppearance();
   const zoom = useDesktopZoom();
@@ -41,6 +44,7 @@ export function useAppearancePreferences() {
     setTheme(DEFAULT_THEME);
     setCustom(DEFAULT_CUSTOM_THEME);
     setContrast(DEFAULT_CONTRAST);
+    setBackground(DEFAULT_BACKGROUND_DESIGN);
     zoom?.reset();
   };
   const restore = () => {
@@ -55,6 +59,8 @@ export function useAppearancePreferences() {
     setCustom,
     contrast,
     setContrast,
+    background,
+    setBackground,
     text,
     setText,
     writing,
@@ -68,7 +74,8 @@ export function useAppearancePreferences() {
 export function AppearanceSection({
   appearance,
 }: Readonly<{ appearance: ReturnType<typeof useAppearancePreferences> }>) {
-  const { text, setText, restoreText, writing, zoom, restore } = appearance;
+  const { background, setBackground, text, setText, restoreText, writing, zoom, restore } =
+    appearance;
   const [confirming, setConfirming] = useState(false);
   return (
     <Section
@@ -78,6 +85,8 @@ export function AppearanceSection({
     >
       <div className="flex flex-col gap-5">
         <ThemeControls {...appearance} />
+        <BackgroundDesignControls background={background} onChange={setBackground} />
+        <ContrastControls {...appearance} />
         {zoom ? (
           <Field
             className="max-w-md"
@@ -119,7 +128,7 @@ export function AppearanceSection({
             open={confirming}
             onOpenChange={setConfirming}
             title="Restore device appearance?"
-            description="Restore theme, contrast, app zoom, reading appearance and Writing Desk appearance on this device."
+            description="Restore the theme, background design, contrast, app zoom, reading appearance and Writing Desk appearance on this device."
             confirmLabel="Restore appearance"
             destructive={false}
             onConfirm={() => {
