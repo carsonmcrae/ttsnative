@@ -58,5 +58,5 @@
   previous.addEventListener('click', () => turn(-1, previous));
   next.addEventListener('click', () => turn(1, next));
   render();
-  byId('blog-controls').hidden = false;
+  search.disabled = sort.disabled = false;
 })();

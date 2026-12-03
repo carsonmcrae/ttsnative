@@ -32,9 +32,9 @@ the passage to its speech provider. GitHub Pages serves static files, and TTSNat
 website speech endpoint or database. The Windows app provides Kokoro voices, document import, and
 audio export.
 
-The homepage accepts passages of 3 to 10,000 characters, queues one speech chunk at a time, and allows
-six starts per minute in an open page. These are browser-side controls. They do not limit requests to
-static assets on GitHub Pages, and the site has no speech endpoint to protect. The reader's content
+The homepage accepts passages of 3 to 10,000 characters, queues one speech chunk at a time, and
+keeps one playback session active. These controls bound browser work. Requests for static assets
+are served independently by GitHub Pages, and the site has no speech endpoint. The reader's content
 security policy blocks page-script network connections and form submission, and browser speech uses the selected provider separately.
 
 The top navigation links to the standalone Features, Guides, Blog, Install and About pages. Keep the

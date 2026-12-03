@@ -12,7 +12,7 @@
       ],
       "related": ["convert-epub-pdf-to-audiobook", "pdf-accessibility", "local-tts-automation"],
       "image": {
-        "file": "reader-light.png",
+        "file": "reader-light.webp",
         "alt": "TTSNative reader highlighting a sentence and showing playback controls below the document",
         "caption": "The reader highlights the current sentence during local narration."
       },

@@ -31,7 +31,7 @@ export function fillHomeDiscovery(html, base, installer, listing) {
     description: APP_SUMMARY,
     applicationCategory: 'UtilitiesApplication',
     operatingSystem: 'Windows 11 (64-bit)',
-    image: `${home}images/reader-light.png`,
+    image: `${home}images/reader-light.webp`,
     license: `${REPO_URL}/blob/main/LICENSE`,
     isAccessibleForFree: true,
     sameAs: installer && listing ? [REPO_URL, listing.url] : [REPO_URL],

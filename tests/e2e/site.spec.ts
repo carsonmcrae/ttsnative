@@ -79,6 +79,34 @@ test.afterAll(() => {
 playbackTests(() => BASE);
 
 test.describe('website @site @cross-browser', () => {
+  test('keyboard skip and walkthrough anchors keep their destinations visible', async ({
+    page,
+  }) => {
+    for (const width of [320, 640, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(BASE + '/features/');
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('main')).toBeFocused();
+      await page.getByRole('link', { name: 'Walkthroughs', exact: true }).click();
+      const unobscured = await page
+        .getByRole('heading', { name: 'See it working' })
+        .evaluate((heading) => {
+          const header = document.querySelector('.top')!;
+          const offset =
+            getComputedStyle(header).position === 'sticky'
+              ? header.getBoundingClientRect().bottom
+              : 0;
+          return heading.getBoundingClientRect().top >= offset;
+        });
+      expect(unobscured).toBe(true);
+      const transcript = page.locator('summary').filter({ hasText: 'Read the transcript' }).first();
+      await transcript.press('Enter');
+      await expect(transcript.locator('..')).toHaveAttribute('open', '');
+    }
+  });
+
   test('calls to action reach their pages, and social links use the base URL', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 780 });
     await page.goto(`${BASE}/`);
@@ -228,6 +256,7 @@ test.describe('website @site @cross-browser', () => {
     );
     await text.fill('a sentence '.repeat(1000));
     await expect(page.locator('#speech-count')).toHaveText('10,000 / 10,000');
+    await expect(text).not.toHaveAttribute('aria-invalid');
     expect(await text.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
     await text.evaluate((node) => {
       (node as HTMLTextAreaElement).value = 'a'.repeat(10001);

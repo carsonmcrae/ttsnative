@@ -8,7 +8,15 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdtempSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -212,6 +220,19 @@ test('the production-mode build keeps new claims gated and advertises the two ve
     assert.match(tag, /\bsrc="audio\/[^"]+\.mp3"/);
   }
   const files = readdirSync(output, { recursive: true });
+  // The December audit measured a 21.1 MB artifact and a 9.2 MB largest video.
+  let bytes = 0;
+  for (const file of files) {
+    const stat = statSync(path.join(output, file));
+    if (!stat.isFile()) continue;
+    assert.ok(stat.size <= 12_000_000, 'Review public assets larger than 12 MB: ' + file);
+    bytes += stat.size;
+  }
+  assert.ok(bytes <= 25_000_000, 'Review Pages bandwidth before exceeding 25 MB per build');
+  assert.ok(!files.includes(path.join('media', 'backup-recovery.mp4')));
+  const walkthroughs = [...features.matchAll(/<video\b[^>]+>/gi)].map(([tag]) => tag);
+  assert.equal(walkthroughs.length, 2);
+  for (const tag of walkthroughs) assert.match(tag, /\bpreload="none"/);
   assert.deepEqual(
     files.filter((file) =>
       /(?:kokoro|ort-wasm|onnxruntime|phonemizer|transformers|prototype)[^/]*\.(?:m?js|map)$|\.(?:onnx|wasm|bin|safetensors)$/i.test(

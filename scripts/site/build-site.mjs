@@ -105,11 +105,6 @@ async function releaseInfo() {
 function copyMedia(out, guides) {
   const media = path.join(repoRoot, 'docs', 'media');
   mkdirSync(path.join(out, 'media'), { recursive: true });
-  for (const file of readdirSync(media).filter(
-    (f) => /\.(mp4|webp|vtt)$/.test(f) || f === 'social-preview.png',
-  )) {
-    copyFileSync(path.join(media, file), path.join(out, 'media', file));
-  }
   // Only the screenshots the pages use: docs/images also holds ones meant for the README.
   const sources = [
     ...['index.html', '404.html', 'features/index.html'].map((page) =>
@@ -117,6 +112,16 @@ function copyMedia(out, guides) {
     ),
     ...guides.map((guide) => guide.html),
   ];
+  const publishedMedia = new Set([
+    'social-preview.png',
+    ...sources.flatMap((html) =>
+      [...html.matchAll(/media\/([\w.-]+\.(?:mp4|webp|vtt))/g)].map((m) => String(m[1])),
+    ),
+  ]);
+  for (const file of readdirSync(media)) {
+    if (publishedMedia.has(file))
+      copyFileSync(path.join(media, file), path.join(out, 'media', file));
+  }
   const wanted = new Set(
     sources.flatMap((html) => [...html.matchAll(/images\/([\w.-]+)/g)].map((m) => String(m[1]))),
   );
@@ -221,6 +226,7 @@ function addNavigation(pages, base, navigation) {
         ? '<a class="skip" href="#main">Skip to content</a>\n    '
         : '';
     entry.html = entry.html.replace(/<main\b/, (main) => skip + header + '    ' + main);
+    entry.html = entry.html.replace(/(<main\b[^>]*\bid="main")/, '$1 tabindex="-1"');
   }
 }
 

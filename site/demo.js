@@ -32,6 +32,8 @@
     });
   }
 
+  if (samples.length) globalThis.addEventListener('pagehide', () => pauseSamples());
+
   function setupCopyButtons() {
     for (const button of document.querySelectorAll('[data-copy]')) {
       // The visible word changes with the state; the accessible name keeps saying what it copies.
@@ -78,11 +80,16 @@
   function readAlongView(box) {
     return {
       show(parts) {
-        box.replaceChildren(
-          ...parts.map((part) =>
-            Object.assign(document.createElement('span'), { textContent: part }),
-          ),
-        );
+        const unchanged =
+          parts.length === box.children.length &&
+          parts.every((part, index) => part === box.children[index].textContent);
+        if (!unchanged) {
+          box.replaceChildren(
+            ...parts.map((part) =>
+              Object.assign(document.createElement('span'), { textContent: part }),
+            ),
+          );
+        }
         box.hidden = false;
       },
       highlight(index) {
@@ -142,7 +149,13 @@
       count.textContent =
         formatCount.format(text.value.length) + ' / ' + formatCount.format(text.maxLength);
     };
-    text.addEventListener('input', updateCount);
+    text.addEventListener('input', () => {
+      updateCount();
+      if (text.hasAttribute('aria-invalid')) {
+        text.removeAttribute('aria-invalid');
+        status.textContent = '';
+      }
+    });
     updateCount();
     const readAlong = readAlongView(readAlongBox);
     const synth = globalThis.speechSynthesis;
@@ -156,8 +169,6 @@
     let voices = [];
     let reading = null;
     let selectedVoice;
-    const starts = [];
-    const maxStartsPerMinute = 6;
     const chosen = () => voices[Number(select.value)];
     select.addEventListener('change', () => {
       selectedVoice = chosen()?.voiceURI;
@@ -228,19 +239,15 @@
       if (!voice || reading) return;
       const words = text.value.trim();
       if (words.length < text.minLength) {
+        text.setAttribute('aria-invalid', 'true');
         status.textContent = 'Enter at least ' + text.minLength + ' characters to speak.';
         text.focus();
         return;
       }
       if (text.value.length > text.maxLength) {
+        text.setAttribute('aria-invalid', 'true');
+        text.focus();
         status.textContent = 'Shorten the passage before speaking it.';
-        return;
-      }
-      const now = performance.now();
-      while (starts.length && now - starts[0] >= 60_000) starts.shift();
-      if (starts.length >= maxStartsPerMinute) {
-        const wait = Math.ceil((60_000 - (now - starts[0])) / 1000);
-        status.textContent = `Too many starts. Try again in ${wait} seconds.`;
         return;
       }
       if (
@@ -250,8 +257,8 @@
         status.textContent = 'Online playback canceled.';
         return;
       }
+      text.removeAttribute('aria-invalid');
       pauseSamples();
-      starts.push(now);
       const parts = sentences(words, voice.lang);
       const session = { paused: false, speed: Number(rate.value) };
       reading = session;

@@ -166,6 +166,7 @@ export function playbackTests(siteUrl: () => string) {
 
     await speak.click();
     await expect(heart).toHaveJSProperty('paused', true);
+    const beforeRestart = await page.locator('#speech-readalong span').first().elementHandle();
     await pause.click();
     await expect(status).toHaveText('Paused.');
     await play(bella);
@@ -175,6 +176,8 @@ export function playbackTests(siteUrl: () => string) {
     expect(await speaking()).toBe(false);
 
     await speak.click();
+    expect(await beforeRestart?.evaluate((node) => node.isConnected)).toBe(true);
+    await beforeRestart?.dispose();
     await lateSpeechEvents();
     await bella.dispatchEvent('play'); // A queued media event after the recording was paused.
     await expect(status).toHaveText('Speaking…');
@@ -188,6 +191,18 @@ export function playbackTests(siteUrl: () => string) {
     });
     await expect(status).toHaveText('Done.');
     expect(await speaking()).toBe(false);
+    await play(heart);
+    await heart.evaluate((audio: HTMLAudioElement) => {
+      addEventListener(
+        'pagehide',
+        () => {
+          sessionStorage.setItem('audit-sample-paused', String(audio.paused));
+        },
+        { once: true },
+      );
+    });
+    await page.goto(siteUrl() + '/blog/');
+    expect(await page.evaluate(() => sessionStorage.getItem('audit-sample-paused'))).toBe('true');
     expect(errors).toEqual([]);
   });
 }

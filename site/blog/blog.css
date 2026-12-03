@@ -168,9 +168,11 @@
   margin-block-start: 1.5rem;
 }
 
-.blog-controls[hidden],
-.blog-pagination[hidden],
-#post-results:empty {
+#post-results {
+  min-block-size: 1.6em;
+}
+
+.blog-pagination[hidden] {
   display: none;
 }
 
