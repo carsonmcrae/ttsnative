@@ -65,9 +65,12 @@ test(
     const file = path.join(dir, 'test.msix');
     const original = withBlockMap(mappedFiles());
     await writeFile(file, zip(original));
-    const submission = inspectStoreSubmission(file, '2.5.0');
+    const submission = inspectStoreSubmission(file, '2.5.0', { runtimeFiles: true });
     assert.equal(submission.version, '2.5.0.0');
     assert.equal(submission.installedFullName, null);
+    assert.deepEqual(submission.runtimeFiles, {
+      'space file': createHash('sha256').update(Buffer.alloc(65537, 29)).digest('hex'),
+    });
     assert.throws(() => inspectStoreSubmission(file, '2.6.0'), /original unsigned MSIX/);
     await writeFile(
       file,

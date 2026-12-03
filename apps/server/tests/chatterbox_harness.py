@@ -18,12 +18,17 @@ import pytest
 from ltts.config import Settings
 from ltts.engines import chatterbox as chatterbox_module
 from ltts.engines.chatterbox import ChatterboxEngine
+from ltts.engines.chatterbox_env import lock_digest, write_marker
 from ltts.modelstore.store import ModelStore
 
 FAKE_WORKER = Path(__file__).with_name("fake_worker.py")
 
 
 def fake_chatterbox(settings: Settings, project: Path, monkeypatch: pytest.MonkeyPatch) -> ChatterboxEngine:
+    project.mkdir(parents=True, exist_ok=True)
+    lock = project / "uv.lock"
+    if not lock.exists():
+        lock.write_text("version = 1\n", encoding="utf-8")
     store = ModelStore(settings.resolved_models_dir, reserve_mb=0)
     monkeypatch.setattr(store, "is_installed", lambda _artifact: True)
     monkeypatch.setattr(store, "install", lambda *_args: None)
@@ -36,3 +41,7 @@ def fake_chatterbox(settings: Settings, project: Path, monkeypatch: pytest.Monke
     python.parent.mkdir(parents=True)
     python.write_bytes(b"")  # the venv's interpreter only has to exist; the fake worker runs instead
     return engine
+
+
+def mark_fake_runtime(engine: ChatterboxEngine, option: str) -> None:
+    write_marker(engine._marker, option, lock_digest(engine._project), engine._venv)

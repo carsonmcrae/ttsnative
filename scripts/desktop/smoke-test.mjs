@@ -31,7 +31,7 @@ import { describe, leftoverProcesses } from './processes.mjs';
 import { installedAgentJourney } from './agent-test.mjs';
 import { repoRoot } from '../lib/paths.mjs';
 
-const [installer = '', version = ''] = process.argv.slice(2);
+const [installer = '', version = '', runtimeInventory = ''] = process.argv.slice(2);
 const local = process.env.LOCALAPPDATA ?? '';
 const installDir = path.join(local, 'TTSNative');
 const dataDir = path.join(local, 'com.ttsnative.desktop', 'data');
@@ -309,7 +309,13 @@ async function main() {
   const install = spawnSync(installer, ['/S'], { stdio: 'inherit' });
   check(install.status === 0, 'silent per-user install finished');
   check(existsSync(path.join(installDir, 'TTSNative.exe')), `installed to ${installDir}`);
-  verifyBundledCppRuntime(path.join(installDir, 'runtime'));
+  const runtime = path.join(installDir, 'runtime');
+  if (runtimeInventory) {
+    const { recordRuntime } = await import('../release/runtime-inventory.mjs');
+    await recordRuntime('direct', installer, version, runtimeInventory, runtime);
+  } else {
+    verifyBundledCppRuntime(runtime);
+  }
   console.log('✓ the installed x64 CRT and OpenMP files match their packaged SHA-256 manifest');
   check(
     existsSync(path.join(installDir, 'runtime', 'python', 'ttsnative-backend.exe')),

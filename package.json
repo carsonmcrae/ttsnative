@@ -60,7 +60,7 @@
     "api:check": "node scripts/gen-api-types.mjs --check",
     "deps:check": "knip && node scripts/uv-run.mjs --cwd apps/server run --frozen deptry src",
     "duplication": "jscpd --config .jscpd.json .",
-    "security": "npm audit --omit=dev --audit-level=high && node scripts/uv-run.mjs --cwd apps/server export --frozen --no-dev --no-emit-project --format requirements-txt -o ../../.tools/server-requirements.txt --quiet && node scripts/uv-run.mjs --cwd apps/server run --frozen pip-audit --strict -r ../../.tools/server-requirements.txt && node scripts/audit-worker.mjs",
+    "security": "node scripts/audit-advisories.mjs",
     "licenses": "node scripts/license-inventory.mjs",
     "sonar:coverage": "npm run test:coverage --workspace @ltts/web && node scripts/uv-run.mjs --cwd apps/server run --frozen pytest --cov --cov-report=term --cov-report=xml:coverage.xml",
     "sonar": "npx --yes @sonar/scan@5.0.1",

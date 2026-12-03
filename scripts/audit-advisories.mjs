@@ -1,0 +1,297 @@
+// @ts-check
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carson McRae
+/**
+ * Purpose: Audit the dependencies and pinned runtimes used to build or distribute TTSNative.
+ * Scope: npm's production gate, all platform variants in the Python locks, and advisory reports
+ * for the separately pinned Voice Designer and native runtimes. A weekly run adds npm build tools.
+ * Does NOT belong: Dependency updates or accepting risk on behalf of the maintainer.
+ */
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { setTimeout } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+import { optionalInventory, pythonInventory, workerDir } from './lib/advisory-inventory.mjs';
+import { BootstrapError, printFailure, step, warn } from './lib/log.mjs';
+import { repoRoot, serverDir } from './lib/paths.mjs';
+import { runUv } from './lib/python-env.mjs';
+import { resolveUv } from './lib/uv.mjs';
+
+const osvBatchUrl = 'https://api.osv.dev/v1/querybatch';
+const whisperCvesUrl =
+  'https://services.nvd.nist.gov/rest/json/cves/2.0?keywordSearch=whisper.cpp&keywordExactMatch';
+const batchSize = 100;
+
+/** @typedef {import('./lib/advisory-inventory.mjs').InventoryEntry} InventoryEntry */
+/** @typedef {import('./lib/advisory-inventory.mjs').OsvQuery} OsvQuery */
+/** @typedef {{query: OsvQuery, ids: Set<string>, seen: Set<string>}} OsvLookup */
+
+/** @param {InventoryEntry} entry */
+function lookupKey(entry) {
+  return JSON.stringify(entry.query);
+}
+
+/**
+ * Share a single lookup for a public release present in several scopes or wheel variants.
+ * @param {InventoryEntry[]} inventory
+ * @param {(queries: (OsvQuery & {page_token?: string})[]) => Promise<any>} batch
+ * @returns {Promise<(InventoryEntry & {advisories: string[] | null})[]>}
+ */
+export async function queryInventory(inventory, batch) {
+  const keys = /** @type {Map<string, OsvLookup>} */ (new Map());
+  for (const entry of inventory) {
+    if (entry.query)
+      keys.set(lookupKey(entry), { query: entry.query, ids: new Set(), seen: new Set() });
+  }
+  const lookups = [...keys.values()];
+  for (let offset = 0; offset < lookups.length; offset += batchSize) {
+    /** @type {{item: OsvLookup, page?: string}[]} */
+    let pending = lookups
+      .slice(offset, offset + batchSize)
+      .map((item) => ({ item, page: undefined }));
+    while (pending.length) {
+      const result = await batch(
+        pending.map(({ item, page }) => (page ? { ...item.query, page_token: page } : item.query)),
+      );
+      if (!Array.isArray(result?.results) || result.results.length !== pending.length) {
+        throw new BootstrapError('OSV returned an incomplete advisory batch.');
+      }
+      pending = pending.flatMap(({ item }, index) => {
+        const response = result.results[index];
+        if (
+          !response ||
+          typeof response !== 'object' ||
+          Array.isArray(response) ||
+          (response.vulns !== undefined && !Array.isArray(response.vulns))
+        ) {
+          throw new BootstrapError('OSV returned an invalid package result.');
+        }
+        for (const advisory of response.vulns ?? []) {
+          if (typeof advisory?.id !== 'string' || !advisory.id) {
+            throw new BootstrapError('OSV returned an advisory without an ID.');
+          }
+          item.ids.add(advisory.id);
+        }
+        const page = response.next_page_token;
+        if (!page) return [];
+        if (typeof page !== 'string' || item.seen.has(page)) {
+          throw new BootstrapError('OSV returned an invalid pagination token.');
+        }
+        item.seen.add(page);
+        return [{ item, page }];
+      });
+    }
+  }
+  return inventory.map((entry) => {
+    if (!entry.query) return { ...entry, advisories: null };
+    const match = keys.get(lookupKey(entry));
+    if (!match) throw new BootstrapError('Missing OSV lookup for ' + entry.name);
+    return { ...entry, advisories: [...match.ids].sort() };
+  });
+}
+
+/** @param {string} url @param {RequestInit} [options] */
+async function fetchJson(url, options) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await fetch(url, { ...options, signal: AbortSignal.timeout(30_000) });
+      if (response.ok) return await response.json();
+      if (response.status !== 429 && response.status < 500) {
+        throw new BootstrapError('Advisory feed request failed: ' + response.status + ' ' + url);
+      }
+      throw new Error('HTTP ' + response.status);
+    } catch (error) {
+      if (error instanceof BootstrapError) throw error;
+      if (attempt === 2)
+        throw new BootstrapError('Could not read advisory feed: ' + url, [String(error)]);
+      await setTimeout(1500 * (attempt + 1));
+    }
+  }
+}
+
+async function queryWhisperCandidates() {
+  const result =
+    /** @type {{vulnerabilities?: {cve?: {id?: string, vulnStatus?: string}}[], totalResults?: number}} */ (
+      await fetchJson(whisperCvesUrl)
+    );
+  if (
+    !Array.isArray(result?.vulnerabilities) ||
+    result.totalResults !== result.vulnerabilities.length
+  ) {
+    throw new BootstrapError('NVD returned an incomplete Whisper.cpp advisory list.');
+  }
+  return result.vulnerabilities.flatMap(
+    (/** @type {{cve?: {id?: string, vulnStatus?: string}}} */ row) => {
+      const cve = row.cve;
+      if (typeof cve?.id !== 'string' || typeof cve.vulnStatus !== 'string') {
+        throw new BootstrapError('NVD returned an invalid Whisper.cpp advisory.');
+      }
+      return cve.vulnStatus === 'Rejected' ? [] : [cve.id];
+    },
+  );
+}
+
+/** @param {string} output @param {number} exitCode @param {boolean} weekly */
+function readNpmReport(output, exitCode, weekly) {
+  const data = JSON.parse(output);
+  const counts = data?.metadata?.vulnerabilities;
+  if (
+    data?.error ||
+    !counts ||
+    !Number.isInteger(counts.high) ||
+    !Number.isInteger(counts.critical) ||
+    !Number.isInteger(counts.total) ||
+    (exitCode === 1 && (weekly || counts.high + counts.critical === 0))
+  ) {
+    throw new BootstrapError('npm did not return a complete advisory report.');
+  }
+  return data;
+}
+
+/** @param {boolean} weekly */
+function auditNpm(weekly) {
+  const cli = process.env.npm_execpath;
+  if (!cli) throw new BootstrapError('Run the advisory audit with npm run security.');
+  const mode = weekly
+    ? ['--include=dev', '--audit-level=none']
+    : ['--omit=dev', '--audit-level=high'];
+  const result = spawnSync(process.execPath, [cli, 'audit', '--json', ...mode], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    maxBuffer: 10 * 1024 * 1024,
+    windowsHide: true,
+  });
+  if (result.error || result.status === null || result.status > 1) {
+    throw new BootstrapError('npm could not complete its advisory query.', [result.stderr ?? '']);
+  }
+  const data = readNpmReport(result.stdout, result.status, weekly);
+  return {
+    scope: weekly ? 'All npm dependencies, including build tools' : 'Production npm dependencies',
+    gated: !weekly,
+    threshold: weekly ? null : 'high',
+    ...data,
+  };
+}
+
+/** @param {string | undefined} file @param {unknown} evidence */
+function writeEvidence(file, evidence) {
+  if (!file) return;
+  const output = path.resolve(repoRoot, file);
+  mkdirSync(path.dirname(output), { recursive: true });
+  writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
+}
+
+async function main() {
+  const { values } = parseArgs({
+    options: { weekly: { type: 'boolean' }, evidence: { type: 'string' } },
+  });
+  const weekly = values.weekly === true;
+  const { registeredCoverage, packages: optionalPackages } = optionalInventory();
+  const uv = await resolveUv({ allowDownload: false });
+  const exportArgs = [
+    'export',
+    '--frozen',
+    '--no-dev',
+    '--no-emit-project',
+    '--format',
+    'cyclonedx1.5',
+    '--quiet',
+  ];
+  const locks = [
+    { cwd: serverDir, scope: 'Server Python', args: [] },
+    ...['cpu', 'cuda'].map((extra) => ({
+      cwd: workerDir,
+      scope: 'Chatterbox / ' + extra.toUpperCase(),
+      args: ['--extra', extra],
+    })),
+  ];
+  const inventory = locks.flatMap(({ cwd, scope, args }) => {
+    const result = runUv(uv, [...exportArgs, ...args], { cwd, quiet: true });
+    if (result.status !== 0)
+      throw new BootstrapError(scope + ' lock export failed.', [result.stderr]);
+    return pythonInventory(JSON.parse(result.stdout), scope);
+  });
+  inventory.push(...optionalPackages);
+
+  step('Querying npm, Python locks, optional runtime manifests, and pinned native runtimes…');
+  const npm = auditNpm(weekly);
+  const [packages, whisperCandidates] = await Promise.all([
+    queryInventory(inventory, (queries) =>
+      fetchJson(osvBatchUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ queries }),
+      }),
+    ),
+    queryWhisperCandidates(),
+  ]);
+
+  writeEvidence(values.evidence, {
+    generatedAt: new Date().toISOString(),
+    npm,
+    packages,
+    registeredCoverage,
+    nativeAdvisoryCandidates: {
+      'whisper.cpp': {
+        match: 'Exact product-name keyword; verify version applicability separately.',
+        advisories: whisperCandidates,
+      },
+    },
+    sources: { packageAdvisories: osvBatchUrl, whisperCandidateAdvisories: whisperCvesUrl },
+  });
+  const npmFindings = Object.values(npm.vulnerabilities ?? {});
+  for (const item of npmFindings) {
+    warn(
+      'npm ' +
+        item.name +
+        ' (' +
+        item.severity +
+        '): ' +
+        item.range +
+        ' in ' +
+        item.nodes.join(', '),
+    );
+  }
+  for (const entry of packages) {
+    if (entry.coverage) warn(entry.scope + ': ' + entry.coverage);
+    if (!entry.advisories?.length) continue;
+    const sourceMarker = entry.marker ? ' [' + entry.marker + ']' : '';
+    warn(
+      entry.scope +
+        ' ' +
+        entry.name +
+        ' ' +
+        entry.version +
+        sourceMarker +
+        ': ' +
+        entry.advisories.join(', '),
+    );
+  }
+  for (const id of whisperCandidates) {
+    warn(
+      'Whisper.cpp NVD candidate (review against the pinned runtime): https://nvd.nist.gov/vuln/detail/' +
+        id,
+    );
+  }
+  const counts = npm.metadata.vulnerabilities;
+  const blockers = packages.filter((entry) => entry.gated && entry.advisories?.length);
+  if (blockers.length || (!weekly && counts.high + counts.critical > 0)) {
+    throw new BootstrapError(
+      'The production npm or locked Python advisory gate failed. Review the findings above.',
+    );
+  }
+  step(
+    'Audited ' + packages.filter((entry) => entry.query).length + ' package and runtime entries.',
+  );
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    await main();
+  } catch (error) {
+    printFailure(error);
+    process.exitCode = 1;
+  }
+}

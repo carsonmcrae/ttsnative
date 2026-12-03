@@ -25,6 +25,7 @@ from ltts.config import REPO_ROOT, Settings
 from ltts.engines.base import AudioClip, VoiceSpec
 from ltts.engines.chatterbox import ARTIFACT as CHATTERBOX
 from ltts.engines.chatterbox import ChatterboxEngine
+from ltts.engines.chatterbox_env import lock_digest, read_marker
 from ltts.engines.kokoro import ARTIFACT as KOKORO
 from ltts.engines.kokoro import SAMPLE_RATE, KokoroEngine
 from ltts.engines.word_timing import word_times
@@ -163,11 +164,16 @@ def chatterbox(
         pytest.skip("No existing Chatterbox test interpreter and pinned model")
     settings = Settings(env="test", data_dir=tmp_path, models_dir=MODELS, warm_up_engines=False)
     engine = ChatterboxEngine(settings, benchmark_store)
-    monkeypatch.setattr(ChatterboxEngine, "_python", property(lambda _: python.resolve()))
-    engine._root.mkdir(parents=True)
     extra = os.environ.get("LTTS_BENCHMARK_CHATTERBOX_RUNTIME", "cuda")
     assert extra in ("cpu", "cuda")
-    engine._marker.write_text(json.dumps({"extra": extra}), encoding="ascii")
+    python = python.absolute()
+    record = read_marker(python.parent.parent.parent / "installed.json")
+    digest = lock_digest(engine._project)
+    if digest is None or record.get("lockSha256") != digest or (record.get("extra") or record.get("option")) != extra:
+        pytest.skip("The existing Chatterbox interpreter must match the current lock and selected runtime")
+    monkeypatch.setattr(ChatterboxEngine, "_python", property(lambda _: python))
+    engine._root.mkdir(parents=True)
+    engine._marker.write_text(json.dumps(record), encoding="utf-8")
     try:
         yield engine
     finally:

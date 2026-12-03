@@ -120,6 +120,11 @@ jobs:
         run: node scripts/uv-run.mjs --cwd apps/server run --frozen python -I ../../scripts/library/verify_downloads.py
       - if: '!inputs.prepare_only'
         run: npm run check
+      - name: Complete advisory audits for publication
+        if: '!inputs.prepare_only'
+        run: |
+          mkdir -p release-files
+          npm run security -- --evidence release-files/advisory-audit.json
       - name: Package release files
         if: '!inputs.prepare_only'
         run: |
@@ -132,7 +137,10 @@ jobs:
           tar -czf "$out/ttsnative-$version-web-ui.tar.gz" -C apps/web dist
           npm sbom --omit dev --sbom-format cyclonedx > "$out/sbom-web.cdx.json"
           node scripts/uv-run.mjs --cwd apps/server export --frozen --no-dev --format cyclonedx1.5 -o "../../$out/sbom-server.cdx.json" --quiet
-          node scripts/uv-run.mjs --cwd apps/chatterbox-worker export --frozen --no-dev --extra cpu --format cyclonedx1.5 -o "../../$out/sbom-chatterbox-worker.cdx.json" --quiet
+          for extra in cpu cuda; do
+            node scripts/uv-run.mjs --cwd apps/chatterbox-worker export --frozen --no-dev --extra "$extra" --format cyclonedx1.5 -o "../../$out/sbom-chatterbox-worker-$extra.cdx.json" --quiet
+          done
+          node scripts/uv-run.mjs --cwd apps/server run --frozen python -I ../../scripts/release/optional-designer-sbom.py "../../$out/sbom-voice-designer-windows-x64.cdx.json"
           cp docs/media/ttsnative-demo.mp4 docs/media/ttsnative-promo.mp4 "$out/"
           cp "$RUNNER_TEMP/release-notes.md" "$out/release-notes.md"
           # Corresponding source for the GPL/LGPL parts of the Windows installer (verified against the manifest).
@@ -206,7 +214,8 @@ jobs:
         if: matrix.channel == 'direct'
         run: |
           version=$(cat dist/desktop/version.txt)
-          node scripts/desktop/smoke-test.mjs "dist/desktop/TTSNative-Setup-$version.exe" "$version"
+          mkdir -p runtime-inventory
+          node scripts/desktop/smoke-test.mjs "dist/desktop/TTSNative-Setup-$version.exe" "$version" runtime-inventory
       - name: Updater manifest and SBOM
         if: matrix.channel == 'direct'
         run: |
@@ -220,14 +229,23 @@ jobs:
         if: matrix.channel == 'store'
         run: |
           npm run desktop:store
-          node --input-type=module -e 'import { inspectStoreSubmission } from "./scripts/release/store-artifact.mjs"; console.log(inspectStoreSubmission(process.argv[1], process.argv[2]));' "dist/desktop/TTSNative-$TTSNATIVE_BUILD_VERSION.msix" "$TTSNATIVE_BUILD_VERSION"
+          mkdir -p runtime-inventory
+          node scripts/release/runtime-inventory.mjs store "$TTSNATIVE_BUILD_VERSION" "dist/desktop/TTSNative-$TTSNATIVE_BUILD_VERSION.msix" runtime-inventory
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: ${{ matrix.channel == 'store' && 'dist/desktop/*.msix' || 'dist/desktop/*' }}
+          subject-path: |
+            ${{ matrix.channel == 'store' && 'dist/desktop/*.msix' || 'dist/desktop/*' }}
+            runtime-inventory/desktop-runtime-${{ matrix.channel }}-inventory.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: candidate-${{ matrix.channel }}-${{ github.run_attempt }}
           path: ${{ matrix.channel == 'store' && 'dist/desktop/*.msix' || 'dist/desktop/' }}
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-inventory-${{ matrix.channel }}-${{ github.run_attempt }}
+          path: runtime-inventory/desktop-runtime-${{ matrix.channel }}-inventory.json
           if-no-files-found: error
           retention-days: 90
 
@@ -243,6 +261,7 @@ jobs:
     env:
       CERTIFIED_COMMIT: ${{ needs.verify.outputs.certified_commit }}
       CERTIFIED_TAG: ${{ needs.verify.outputs.certified_tag }}
+      CERTIFIED_ATTEMPT: ${{ needs.verify.outputs.attempt }}
     outputs:
       windows_artifact: ${{ steps.forward.outputs.windows_artifact }}
     steps:
@@ -253,27 +272,26 @@ jobs:
       - uses: ./.github/actions/node-deps
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: candidate-direct-${{ needs.verify.outputs.attempt }}
+          pattern: 'candidate-{direct,store,inventory-direct,inventory-store}-${{ needs.verify.outputs.attempt }}'
           run-id: ${{ needs.verify.outputs.run }}
           github-token: ${{ github.token }}
-          path: certified
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: candidate-store-${{ needs.verify.outputs.attempt }}
-          run-id: ${{ needs.verify.outputs.run }}
-          github-token: ${{ github.token }}
-          path: certified
+          path: candidate
       - name: Verify candidate hashes, updater signature, and build provenance
         id: forward
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          mkdir -p certified runtime-inventory
+          cp candidate/candidate-{direct,store}-"$CERTIFIED_ATTEMPT"/* certified/
+          cp candidate/candidate-inventory-{direct,store}-"$CERTIFIED_ATTEMPT"/* runtime-inventory/
           node scripts/release/artifact-certification.mjs verify "${TAG#v}" certified
-          for file in certified/*.exe certified/*.sig certified/*.json certified/*.msix; do
+          node scripts/release/runtime-inventory.mjs verify "${TAG#v}" runtime-inventory
+          for file in certified/*.exe certified/*.sig certified/*.json certified/*.msix runtime-inventory/*.json; do
             gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" \
               --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
               --source-ref "refs/tags/$CERTIFIED_TAG" --source-digest "$CERTIFIED_COMMIT"
           done
+          cp runtime-inventory/desktop-runtime-*-inventory.json certified/
           printf 'windows_artifact=release-windows-%s\n' "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -5,6 +5,9 @@
 
 ## Controls
 
+The [dependency coverage matrix](dependency-coverage.md) lists the audit and publication gates.
+The [advisory tracking register](dependency-tracking.md) records remaining findings and review dates.
+
 | Control                                                                                                                                                                                                                                                          | Where                                                   |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | Exact npm versions, `save-exact`, committed `package-lock.json`                                                                                                                                                                                                  | `package.json`, `.npmrc`                                |
@@ -14,7 +17,7 @@
 | 14-day release cool-down: `exclude-newer = "14 days"` in both Python projects and `min-release-age=14` for npm                                                                                                                                                   | `apps/*/pyproject.toml`, `.npmrc`                       |
 | Pinned uv binary with SHA-256 for six platforms                                                                                                                                                                                                                  | `scripts/toolchain.json`                                |
 | Pinned model artifacts with SHA-256 and host allow-list                                                                                                                                                                                                          | `apps/server/src/ltts/modelstore/manifest.json`         |
-| `npm audit --audit-level=high`, `pip-audit` of the server environment and of both Chatterbox extras (OSV, no install)                                                                                                                                            | `npm run security` (`scripts/audit-worker.mjs`), CI     |
+| Production npm advisory gate, target-aware Python lock auditing, and optional pack and native inventory reports                                                                                                                                                  | `npm run security`, CI and release verification         |
 | Secret scanning (gitleaks), CodeQL (JS/TS + Python), dependency review on PRs (fails on high severity, covers both Python lockfiles)                                                                                                                             | `.github/workflows`                                     |
 | Dependabot release cool-downs (14 days for npm, the server and the Cargo crates, 30 for the Chatterbox worker, 7 for GitHub Actions) and grouped updates                                                                                                         | `.github/dependabot.yml`                                |
 | No language, runtime or package manager without its tooling: a file that brings in PHP, Ruby, Go, the JVM, .NET, a second JavaScript or Python package manager or a container image fails CI until its Dependabot entry, audit and scanner coverage come with it | `scripts/check-ecosystems.mjs`                          |
@@ -22,15 +25,15 @@
 | GitHub Actions pinned to commit SHAs                                                                                                                                                                                                                             | `.github/workflows`                                     |
 | Windows app: Tauri crates pinned exactly (each at least 14 days old when chosen), `Cargo.lock` committed, Rust toolchain pinned                                                                                                                                  | `apps/desktop/src-tauri`                                |
 | Windows app runtime: Python from python-build-standalone installed by the pinned uv (verified), server packages hash-checked from the lock, Kokoro by the model store; recorded in `desktop-runtime-manifest.json`                                               | `scripts/desktop/build-runtime.mjs`                     |
-| Release artifacts: SBOMs (web, server, worker, desktop shell), `SHA256SUMS.txt`, build provenance, update signature verified against the app's key                                                                                                               | `.github/workflows/release.yml`                         |
+| Release artifacts: SBOMs (web, server, Chatterbox CPU and CUDA, Voice Designer, desktop shell), `SHA256SUMS.txt`, build provenance, update signature verified against the app's key                                                                              | `.github/workflows/release.yml`                         |
 
 ## Known advisories in the optional Chatterbox environment
 
 `chatterbox-tts` 0.1.7 pins exact, older versions of its machine-learning stack. Where a patched
 release is compatible, the worker lifts the pin (`override-dependencies` in
 `apps/chatterbox-worker/pyproject.toml`; for torch a `dependency-metadata` entry, because an override
-would detach torch from the per-extra PyTorch index). `npm run security` audits both extras through
-`scripts/audit-worker.mjs`, against OSV because PyTorch's `+cpu` and `+cu126` builds are not on PyPI.
+would detach torch from the per-extra PyTorch index). `npm run security` audits both extras against
+OSV using the upstream versions for PyTorch's `+cpu` and `+cu126` builds.
 
 | Package           | Pinned by chatterbox    | Locked                    | Why                                                                                               |
 | ----------------- | ----------------------- | ------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -77,7 +80,7 @@ The CPU and CUDA 12.6 worker locks use PyTorch 2.13.0 with TorchAudio 2.11.0.
 [TorchAudio 2.11 uses PyTorch’s stable ABI](https://docs.pytorch.org/audio/main/installation.html#compatibility-matrix),
 which lets the worker use the patched PyTorch release with the existing TorchAudio wheels. The worker
 audit includes `PYSEC-2025-194` again. The separately downloaded Voice Designer runtime has its own
-wheel manifest and still needs qualification with an updated PyTorch version.
+audit inventory and its approved pack also uses the patched PyTorch version.
 
 setuptools moved to 84.0.0 (2026-10-19). torch declares `setuptools<82`, but only
 `torch.utils.cpp_extension` uses it, to build C++ extensions at runtime, which nothing here does.
