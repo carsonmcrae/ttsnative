@@ -60,13 +60,23 @@ For Qwen, the recognizer aligned the target in eight of ten pairs. The target es
 
 The earlier Kokoro experiment used whole-sentence native decoding with measured target-vowel lengthening of 25–50 ms. Median runtime was about 0.9 seconds for one warm CPU pass, and the experimental algorithm used a separate ordinary pass for timing selection. Its pitch and duration measures predated the unsuccessful blind review. The same distinction applies to the new models.
 
-## Blind listening status
+## Blind listening results
 
-The three candidate decks each include five modified clips and three ordinary controls for one take, with a second take available. The combined archive has 40 labeled ordinary/modified pairs across x-vits, CosyVoice, Qwen, and the earlier Kokoro native experiment. Separate response files keep the answer keys disjoint. The Kokoro result above is a human result from the previous review. Human target-identification, naturalness, and pronunciation scores for these new decks are pending.
+The owner heard the CosyVoice panel and reported that the clips sounded too similar for the requested emphasis to stand out. The response file contains 12 of 16 word answers. The two independently ordered panels used the same ten marked clips and six ordinary controls, but only Listener A submitted responses.
+
+| CosyVoice word-identification measure                 | Result                                       |
+| ----------------------------------------------------- | -------------------------------------------- |
+| Exact target across answered marked clips             | 3 of 7                                       |
+| Exact target on answered identical-sentence contrasts | 1 of 3                                       |
+| Named word on answered ordinary controls              | 2 of 5, both “sure” in the ordinary question |
+| Pronunciation and wording                             | 12 marked clear, four unrated                |
+| Naturalness                                           | No numerical ratings submitted               |
+
+The three matches were “never” in both takes and “she” in one. Both marked “I” takes and both marked “other” takes missed their target. Both “stole” takes and the second “she” take were unanswered. Four unanswered clips are excluded from the rates. The review supports withholding the tested English CosyVoice configuration. It leaves the performance of other voices, revisions, or methods open. The x-vits and Qwen decks have measurements and WAVs, with no submitted human scores at closeout. The earlier Kokoro review yielded one tentative match in ten modified clips.
 
 ## Architecture decision framework
 
-1. **Add an optional expressive engine if a checkpoint passes listening.** Qualify the exact engine revision, language, and voice mode. An engine capability can be absent from most models. Existing voices keep their current engines and the same pace and pause rules. CosyVoice is the first candidate with a suitable explicit contract. The implementation can also accept instruction-based or acoustic-control engines that pass the same listening criteria.
+1. **Add an optional expressive engine if a checkpoint passes listening.** Qualify the exact engine revision, language, and voice mode. An engine capability can be absent from most models. Existing voices keep their current engines and the same pace and pause rules. Compatible engine interfaces may use explicit spans, instructions, or acoustic controls if they pass the same listening criteria.
 2. **Extend an existing engine when it has a verified local control.** Current Kokoro exposes sentence speed and phoneme input. The experimental pitch/duration graph produced a measurable change but failed the tested contrastive task. Chatterbox's current global delivery controls have no verified target-word counterpart. These engines can retain their current production roles.
 3. **Adapt an existing model if zero-shot control remains unreliable.** Start with a permissively licensed base whose duration or prosody conditioning can be trained separately or adapted with a small parameter update. Use consented, licensed recordings of the same speaker and sentence with ordinary reads and contrasting focal words. Annotate the exact stressed span and reserve text, speakers, and longer passages for evaluation. Match training and test targets by location, word length, and grammar, including pronouns and already stressed content words. Compare against the untouched model and screen word identification, same-speaker naturalness, pronunciation and continuity. EmphTTS is evidence for focused post-training, not a size or cost estimate for such an adapter.
 4. **Train a new foundation model only after the adaptation path is exhausted.** These experiments concern fine-grained control over an otherwise capable speech generator. They do not justify the data, compute, voice rights, and maintenance required for an end-to-end base model.
@@ -75,7 +85,7 @@ For a low-resource English adaptation trial, x-vits provides a recipe that fine-
 
 Start with supervised adaptation. EmphTTS reported an automated localization F1 of 0.70 for supervised tuning and 0.75 after reinforcement learning. Its human preference margin for reinforcement learning over the supervised variant was small. The paper's pretraining used an H200 and four V100-32GB GPUs for different stages, so the full recipe is a poor estimate of what a small adapter would cost. The TinyStress benchmark and WhiStress released weights also have noncommercial terms. [EmphTTS training and comparison](https://arxiv.org/html/2609.27599v2#S4) · [TinyStress data](https://huggingface.co/datasets/slprl/TinyStress-15K) · [WhiStress weights](https://huggingface.co/slprl/WhiStress)
 
-**Current recommendation.** Keep CosyVoice as the first optional-engine candidate for listener validation because it has explicit target spans, a local clone path, and permissively licensed weights. Qwen CustomVoice remains a useful comparison with higher observed latency and a fixed voice in the instruction-enabled trial. The x-vits result makes adaptation the strongest lightweight fallback if listeners can identify the targets, subject to obtaining a distributable English voice. Defer a user control until blinded identification and naturalness support it.
+**Closeout recommendation.** Defer CosyVoice integration for word emphasis. If further work is authorized, run a small supervised adaptation study on an existing, rights-cleared model with paired ordinary and contrastive English reads. Keep the same text and speaker across the different target positions, then blind-test held-out sentences against ordinary reads and the untouched base model. Check exact target identification, ordinary-control responses, naturalness, and pronunciation before proposing a user control.
 
 ### Scoped implementation after a listening pass
 

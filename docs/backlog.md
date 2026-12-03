@@ -88,8 +88,10 @@ record. GitHub reported no open repository issues during the review.
 - **Expressive word emphasis.** A 16-clip blind review with George and Heart yielded one tentative
   target match in ten modified clips. The review covered phoneme stress, waveform pitch and duration,
   and pitch and duration inside an experimental Kokoro graph. All clips received 4 or 5 out of 5
-  for naturalness. Word emphasis remains deferred. Evaluate target identification against ordinary
-  narration before adding a control, alongside pronunciation, continuity, and synthesis cost.
+  for naturalness. The owner also found limited audible contrast in CosyVoice 3, identifying three
+  of seven answered marked targets and one of three answered identical-sentence contrasts. Word
+  emphasis remains deferred. A future supervised adaptation trial should compare matched ordinary
+  and contrastive reads with clear voice rights and held-out blind listening.
   [Open-engine experiments](research/word-level-emphasis.md) · [Narration rules](wiki/Narration-Rules.md)
 - **Pronunciation and voice quality.** Score the misaki blind listening pack with a second listener.
   Evaluate optional local recording-to-phoneme conversion and locale or character scopes. Research
