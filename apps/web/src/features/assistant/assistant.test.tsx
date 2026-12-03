@@ -262,6 +262,9 @@ it('serializes review with chat, retries a failed decision, and rejects an inval
   await user.click(decline.getByRole('button', { name: 'Decline action' }));
   expect(await screen.findByText('Declined')).toBeVisible();
   expect(screen.getByText('Draft skipped.')).toBeVisible();
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { name: 'TTSNative Assistant' })).toHaveFocus(),
+  );
   const remaining = screen.getByRole('button', { name: 'Review action' });
   await user.click(remaining);
   await user.click(

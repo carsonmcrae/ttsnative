@@ -222,7 +222,7 @@ export function SectionReadingDetails(props: Readonly<SectionReadingProps>) {
   return (
     <section aria-labelledby={titleId} className="mt-4 space-y-3 border-t border-line pt-3">
       <div>
-        <h2 id={titleId} className="font-semibold">
+        <h2 id={titleId} className="font-semibold wrap-anywhere">
           This section · {section.title}
         </h2>
         <p className="mt-1 text-muted">

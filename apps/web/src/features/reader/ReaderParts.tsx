@@ -48,9 +48,9 @@ export function ReaderHeader({
       >
         <ArrowLeft size={15} /> Library
       </Link>
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col items-start gap-4 sm:flex-row sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">
+          <h1 className="text-2xl leading-tight font-semibold tracking-tight wrap-anywhere sm:text-3xl">
             {doc.title}
           </h1>
           <div className="mt-3 flex flex-wrap gap-1.5">
@@ -65,7 +65,7 @@ export function ReaderHeader({
             <p className="mt-2 truncate text-xs text-subtle">{doc.filename}</p>
           ) : null}
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
           <IconButton
             label="Search this document"
             icon={<Search size={18} />}
@@ -144,16 +144,21 @@ export function SectionPager({ previous, next, onSelect }: Readonly<PagerProps>)
       className="reader-text mx-auto mt-12 flex justify-between gap-3 border-t border-line pt-6 font-sans"
     >
       {previous ? (
-        <Button variant="ghost" icon={<ChevronLeft size={16} />} onClick={() => onSelect(previous)}>
+        <Button
+          variant="ghost"
+          icon={<ChevronLeft size={16} className="shrink-0" />}
+          className="min-w-0 shrink"
+          onClick={() => onSelect(previous)}
+        >
           <span className="max-w-48 truncate">{previous.title}</span>
         </Button>
       ) : (
         <span />
       )}
       {next ? (
-        <Button variant="ghost" onClick={() => onSelect(next)}>
+        <Button variant="ghost" className="min-w-0 shrink" onClick={() => onSelect(next)}>
           <span className="max-w-48 truncate">{next.title}</span>
-          <ChevronRight size={16} />
+          <ChevronRight size={16} className="shrink-0" />
         </Button>
       ) : null}
     </nav>

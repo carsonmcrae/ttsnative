@@ -86,6 +86,21 @@ test('settings has a category chooser on phones @mobile', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Playback' })).toHaveCount(0);
 });
 
+test('the Settings category chooser keeps keyboard focus in a narrow window', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.goto('/settings#appearance');
+  await expect(page.getByRole('group', { name: 'Appearance settings' })).toBeFocused();
+  const picker = page.getByRole('combobox', { name: 'Settings section', exact: true });
+  await picker.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(picker).toHaveValue('playback');
+  await expect(picker).toBeFocused();
+  await expect(picker).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('ArrowDown');
+  await expect(page).toHaveURL(/#pronunciation$/);
+  await expect(picker).toBeFocused();
+});
+
 test('Library counts align with labels and controls across views and nested folders', async ({
   page,
 }) => {

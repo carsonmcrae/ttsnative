@@ -47,7 +47,7 @@ export function Popover({
           sideOffset={8}
           collisionPadding={12}
           className={cn(
-            'z-50 rounded-[var(--radius-lg)] border border-line bg-surface p-1.5 shadow-overlay outline-none',
+            'z-50 max-h-[var(--radix-popover-content-available-height)] max-w-[var(--radix-popover-content-available-width)] scrollbar-thin overflow-y-auto overscroll-contain rounded-[var(--radius-lg)] border border-line bg-surface p-1.5 shadow-overlay outline-none',
             className,
           )}
           style={{ animation: 'ltts-fade-in 120ms ease-out' }}
@@ -101,7 +101,7 @@ export function OptionList<T extends string | number>({
             <span className="flex w-4 justify-center" aria-hidden="true">
               {selected ? <Check size={15} /> : null}
             </span>
-            <span className="flex-1">{option.label}</span>
+            <span className="min-w-0 flex-1 wrap-anywhere">{option.label}</span>
             {/* The space keeps label and hint apart in the radio's accessible name. */}
             {option.hint ? (
               <>

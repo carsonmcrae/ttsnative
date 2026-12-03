@@ -32,6 +32,10 @@ record. GitHub reported no open repository issues during the review.
   [Testing](guides/testing.md#what-the-coverage-numbers-mean) · [Dictation acceptance](guides/dictation-acceptance.md)
 - **Help recordings.** Update the remaining demonstrations that show the earlier app shell. Simple
   TTS and Voice Designer currently have text guidance. [Acceptance record](readiness/post-2.4/acceptance.md)
+- **Reader selection controls and app navigation.** At 390 × 600, select a passage and scroll until
+  the highlighted text is near the top of the Reader. The floating controls follow the selection but
+  can cover the sticky Search bar. Keep the controls inside the visible Reader area when there is
+  room, while preserving access to all selection actions. [Selection placement](../apps/web/src/features/reader/SentenceStyling.tsx)
 
 ## Verification still needed
 

@@ -10,7 +10,7 @@
  */
 import { BookText, FileText, FileType2, Globe, Hash, MoreHorizontal, Star } from 'lucide-react';
 import type { DragEvent } from 'react';
-import { memo, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useUpdateShelf } from '@/api/libraryQueries';
 import type { DocumentSummary } from '@/api/types';
@@ -101,6 +101,11 @@ function CardMenu({
 }: Readonly<{ doc: DocumentSummary; onAction: (action: OrganizeAction) => void }>) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const closeMenu = () => {
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+  };
   const editableMarkdown = doc.fileType === 'md' && onThisComputer();
   const items: readonly { action: OrganizeAction; label: string; danger?: boolean }[] = [
     { action: 'move', label: 'Move to folder…' },
@@ -118,6 +123,7 @@ function CardMenu({
         onOpenChange={setOpen}
         trigger={
           <IconButton
+            ref={trigger}
             label={`Options for ${doc.title}`}
             icon={<MoreHorizontal size={16} />}
             size="sm"
@@ -131,7 +137,10 @@ function CardMenu({
               key={item.action}
               type="button"
               className={cn(menuItem, item.danger && 'text-danger')}
-              onClick={() => onAction(item.action)}
+              onClick={() => {
+                closeMenu();
+                onAction(item.action);
+              }}
             >
               {item.label}
             </button>
@@ -141,7 +150,7 @@ function CardMenu({
               type="button"
               className={menuItem}
               onClick={() => {
-                setOpen(false);
+                closeMenu();
                 setEditing(true);
               }}
             >

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Prevent long update notes from being squeezed into a compact confirmation.
- * Scope: Responsive update dialog, scrollable notes, and visible actions in Chromium.
+ * Scope: Responsive update notice and dialog, scrollable notes, and visible actions in Chromium.
  * Does NOT belong: Downloading or installing a Windows update.
  */
 import { expect, test } from '@playwright/test';
@@ -14,10 +14,12 @@ const notes = [
   '',
   '## Improved',
   '',
-  ...Array.from(
-    { length: 30 },
-    (_, index) =>
+  ...Array.from({ length: 30 }, (_, index) =>
+    [
       `- Improvement ${index + 1} lets you review longer passages and their narration settings before exporting each chapter.`,
+      'Open the reading view to preview the new settings and see how they affect each section.',
+      'You can review your selections and make adjustments before exporting the finished recording.',
+    ].join(' '),
   ),
 ].join('\n');
 
@@ -46,7 +48,9 @@ test('long update notes use desktop width and keep actions visible at narrow wid
   );
 
   await page.goto('/library');
-  await page.getByRole('button', { name: 'View release notes' }).click();
+  const notice = page.getByRole('region', { name: 'Update available' });
+  await expect(notice.getByRole('listitem')).toHaveCount(3);
+  await notice.getByRole('button', { name: 'View release notes' }).click();
   const dialog = page.getByRole('dialog', { name: `TTSNative ${version} is available` });
   await expect(dialog.getByText(summary)).toBeVisible();
   const install = dialog.getByRole('button', { name: 'Install and restart' });
@@ -70,6 +74,24 @@ test('long update notes use desktop width and keep actions visible at narrow wid
     await expect(install).toBeInViewport({ ratio: 1 });
     await dialog.getByRole('button', { name: 'Skip backup' }).scrollIntoViewIfNeeded();
   }
-  await dismiss.click();
+  await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
+  await page.setViewportSize({ width: 320, height: 600 });
+  await expect(notice.getByRole('listitem')).toHaveCount(0);
+  await expect(notice.getByRole('button', { name: 'View release notes' })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(notice.getByRole('button', { name: 'Remind me later' })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(async () => (await page.getByRole('main').boundingBox())?.height ?? 0)
+    .toBeGreaterThan(200);
+  const update = notice.getByRole('button', { name: 'Update now' });
+  await update.press('Enter');
+  await expect(install).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(update).toBeFocused();
 });

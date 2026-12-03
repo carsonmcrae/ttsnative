@@ -203,7 +203,7 @@ export function ReadingExperience({
         <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 rounded-[var(--radius)] px-4 py-3 focus-visible:outline-2 focus-visible:outline-accent">
           <SlidersHorizontal size={16} aria-hidden="true" />
           <span className="font-semibold">Reading settings</span>
-          <span className="min-w-0 flex-1 text-xs text-muted">
+          <span className="min-w-0 flex-1 text-xs wrap-anywhere text-muted">
             {pendingMode ? `Preparing ${LABELS[pendingMode]}…` : summary}
           </span>
           <ChevronDown
@@ -219,7 +219,7 @@ export function ReadingExperience({
               <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
                 <div className="min-w-0 flex-1">
                   <p className="mb-1 text-xs font-medium text-muted">Entire book</p>
-                  <h2 className="font-semibold">{report.title}</h2>
+                  <h2 className="font-semibold wrap-anywhere">{report.title}</h2>
                   <p className="mt-1 leading-relaxed text-muted">{report.summary}</p>
                 </div>
                 <OptionList

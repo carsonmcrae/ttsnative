@@ -121,6 +121,7 @@ it('focuses the assistant and supports bounded resizing from keyboard and pointe
   expect(dialog).toBeVisible();
   fireEvent.keyDown(input, { key: 'Escape' });
   expect(dialog).not.toBeVisible();
+  expect(screen.getByRole('button', { name: 'TTSNative Assistant' })).toHaveFocus();
 });
 
 it('starts setup from Settings with the launcher hidden, and preserves other URL state on dismissal', async () => {

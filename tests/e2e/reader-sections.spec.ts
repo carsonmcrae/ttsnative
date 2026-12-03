@@ -8,6 +8,90 @@
 import { expect, test } from '@playwright/test';
 import { pasteText } from './helpers';
 
+test('reader titles and mixer controls fit narrow and enlarged layouts', async ({ page }) => {
+  const title = 'NorthHarborLighthouseJournal_FirstEdition_ConservationTranscript_1898to1900';
+  await page.setViewportSize({ width: 320, height: 600 });
+  await pasteText(page, 'Mara recorded the wind and the tides before lighting the lantern.', title);
+  const heading = page.getByRole('heading', { level: 1, name: title, exact: true });
+  const header = page.locator('header').filter({ has: heading });
+  const search = header.getByRole('button', { name: 'Search this document' });
+  const titleFits = () =>
+    heading.evaluate((element) => element.scrollWidth <= element.clientWidth + 1);
+
+  await expect.poll(titleFits).toBe(true);
+  expect((await heading.boundingBox())!.width).toBeGreaterThan(250);
+  expect((await search.boundingBox())!.y).toBeGreaterThan((await heading.boundingBox())!.y);
+
+  const player = page.getByRole('region', { name: 'Audio player' });
+  const trigger = player.getByRole('button', { name: 'Audio mixer', exact: true });
+  await trigger.click();
+  const mixer = page.getByRole('dialog', { name: 'Audio mixer' });
+  await expect(mixer).toBeInViewport({ ratio: 1 });
+  for (const control of [
+    mixer.getByRole('slider', { name: 'Narration volume' }),
+    mixer.getByRole('switch', { name: 'Background music' }),
+    mixer.getByRole('button', { name: 'Browse' }),
+    mixer.getByRole('switch', { name: 'Sound effects' }),
+    mixer.getByRole('link', { name: 'Manage imported music and effects' }),
+  ]) {
+    await control.scrollIntoViewIfNeeded();
+    await expect(control).toBeInViewport({ ratio: 0.95 });
+  }
+  await page.keyboard.press('Escape');
+  await expect(mixer).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await expect.poll(titleFits).toBe(true);
+  expect((await search.boundingBox())!.x).toBeGreaterThan((await heading.boundingBox())!.x);
+
+  await page.setViewportSize({ width: 640, height: 600 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '20px';
+  });
+  await page.getByText('Reading settings', { exact: true }).click();
+  const sectionHeading = page.getByRole('heading', { name: `This section · ${title}` });
+  await expect(sectionHeading).toBeVisible();
+  await expect
+    .poll(() =>
+      sectionHeading.evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
+    )
+    .toBe(true);
+});
+
+test('long section titles keep both page controls inside a phone viewport', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 320, height: 600 });
+  const chapters = [
+    'Lights on the Harbor and the Long Walk to the Lighthouse',
+    'A Letter from the Northern Ferry and an Unexpected Discovery',
+    'Fog on the Bar and the Search for a Missing Boat',
+  ] as const;
+  const response = await request.post('/api/documents/upload', {
+    headers: { 'X-LTTS-Client': 'web', 'Content-Type': 'text/markdown' },
+    params: { filename: 'Harbor Lighthouse Field Notes.md' },
+    data: chapters
+      .map((title) => `# ${title}\n\nMara crossed the empty dock before dawn.`)
+      .join('\n\n'),
+  });
+  expect(response.ok()).toBe(true);
+  const { id } = (await response.json()) as { id: string };
+
+  await page.goto(`/read/${id}`);
+  await page.getByRole('button', { name: 'Contents', exact: true }).click();
+  const contents = page.getByRole('dialog', { name: 'Contents' });
+  await contents.getByRole('button', { name: new RegExp(chapters[1]) }).click();
+  const pager = page.getByRole('navigation', { name: 'Section navigation' });
+  await pager.scrollIntoViewIfNeeded();
+  await expect(pager.getByRole('button', { name: chapters[0] })).toBeInViewport({ ratio: 0.98 });
+  const next = pager.getByRole('button', { name: chapters[2] });
+  await expect(next).toBeInViewport({ ratio: 0.98 });
+  await next.click();
+  await expect(pager.getByRole('button', { name: chapters[1] })).toBeVisible();
+});
+
 test('Sherlock Holmes shows the current cast and jumps to its actual dialogue', async ({
   page,
 }, testInfo) => {

@@ -343,6 +343,7 @@ export function EnginePanel({
             icon={<Download size={16} />}
             onClick={() => (designer ? setConfirmInstall(true) : startInstall())}
             loading={install.isPending}
+            className="h-auto min-h-10 max-w-full py-2 whitespace-normal"
           >
             Install {engine.name} ({download})
           </Button>

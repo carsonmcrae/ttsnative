@@ -7,7 +7,7 @@
  *   toast notifications (auto-dismiss, dismissal, misuse outside the provider).
  * Does NOT belong: Feature screens (src/test/*, src/features/**).
  */
-import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -58,6 +58,45 @@ describe('Dialog', () => {
     );
     expect(screen.getByRole('dialog', { name: 'Rename' })).toHaveAccessibleDescription('Rename');
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+  });
+
+  it('returns focus to the opener unless a dialog sets its own destination', async () => {
+    const user = userEvent.setup();
+    const Wrapper = ({ customFocus }: Readonly<{ customFocus: boolean }>) => {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Open editor</button>
+          <button id="after-editor">Editor shortcuts</button>
+          <Dialog
+            open={open}
+            onOpenChange={setOpen}
+            title="Edit document"
+            description={<p>Add or remove text.</p>}
+            onCloseAutoFocus={(event) => {
+              if (customFocus) {
+                event.preventDefault();
+                document.getElementById('after-editor')?.focus();
+              }
+            }}
+          />
+        </>
+      );
+    };
+    const { rerender } = render(<Wrapper customFocus={false} />);
+    const opener = screen.getByRole('button', { name: 'Open editor' });
+
+    await user.click(opener);
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('Add or remove text.');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(opener).toHaveFocus());
+
+    rerender(<Wrapper customFocus />);
+    await user.click(opener);
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Editor shortcuts' })).toHaveFocus(),
+    );
   });
 
   it('confirms or cancels a non-destructive action', async () => {

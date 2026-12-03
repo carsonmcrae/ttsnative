@@ -6,7 +6,7 @@
  * Does NOT belong: Sending manuscript text or managing a vendor runtime.
  */
 import { BotMessageSquare } from 'lucide-react';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { describeError } from '@/api/client';
 import { Button, IconButton } from '@/components/ui/Button';
@@ -90,6 +90,19 @@ function useLauncherHere(showing: boolean, showLauncher: boolean) {
   return onThisComputer() && (showing || showLauncher);
 }
 
+function useLauncherFocus(showing: boolean) {
+  const launcher = useRef<HTMLButtonElement>(null);
+  const restoreRef = useRef(false);
+
+  useLayoutEffect(() => {
+    if (showing || !restoreRef.current) return;
+    restoreRef.current = false;
+    launcher.current?.focus({ preventScroll: true });
+  }, [showing]);
+
+  return { launcher, restoreRef };
+}
+
 function useModelSurface(
   showing: boolean,
   setupOpen: boolean,
@@ -128,8 +141,8 @@ export function AssistantLauncher() {
   const [mode, setMode] = useState<AssistantMode>('commands');
   const [manage, setManage] = useState(false);
   const [providerChoice, setProviderChoice] = useState<AssistantProviderName | null>(null);
-  const launcher = useRef<HTMLButtonElement>(null);
   const showing = open || requested;
+  const { launcher, restoreRef } = useLauncherFocus(showing);
   const {
     active: modelSurface,
     provider,
@@ -144,12 +157,12 @@ export function AssistantLauncher() {
   if (!useLauncherHere(showing, Boolean(configured.showLauncher))) return null;
 
   function close() {
+    restoreRef.current = true;
     setOpen(false);
     setManage(false);
     setMode('commands');
     setProviderChoice(null);
     dismiss();
-    launcher.current?.focus();
   }
 
   function showCommands() {

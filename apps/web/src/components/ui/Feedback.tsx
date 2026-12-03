@@ -64,20 +64,20 @@ export function Banner({
   className,
 }: Readonly<BannerProps>) {
   const classes = cn(
-    'flex gap-3 rounded-[var(--radius-lg)] border p-4 text-sm',
+    'flex flex-wrap gap-3 rounded-[var(--radius-lg)] border p-4 text-sm',
     TONES[tone].box,
     className,
   );
   const content = (
     <>
       <span className="mt-0.5 shrink-0">{TONES[tone].icon}</span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-[1_1_10rem] wrap-anywhere">
         {title ? <p className="font-medium">{title}</p> : null}
         {children ? (
           <div className={cn('leading-relaxed text-muted', title && 'mt-1')}>{children}</div>
         ) : null}
       </div>
-      {action ? <div className="shrink-0 self-center">{action}</div> : null}
+      {action ? <div className="ml-auto self-center">{action}</div> : null}
     </>
   );
   // Errors interrupt (role="alert"); everything else is announced politely.
@@ -86,7 +86,9 @@ export function Banner({
       {content}
     </div>
   ) : (
-    <StatusRegion className={classes}>{content}</StatusRegion>
+    <div role="status" aria-live="polite" className={classes}>
+      {content}
+    </div>
   );
 }
 

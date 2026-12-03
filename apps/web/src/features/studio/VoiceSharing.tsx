@@ -152,7 +152,9 @@ export function ImportVoiceButton() {
             <Button size="sm" onClick={() => input.current?.click()}>
               Choose file
             </Button>
-            <span className="text-sm text-muted">{file ? file.name : 'No file chosen'}</span>
+            <span className="min-w-0 text-sm wrap-anywhere text-muted">
+              {file ? file.name : 'No file chosen'}
+            </span>
             <input
               ref={input}
               type="file"

@@ -37,12 +37,12 @@ const CARD =
   'pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-[var(--radius-lg)] border border-line bg-surface p-3.5 shadow-raised';
 const CARD_STYLE = { animation: 'ltts-fade-in 160ms ease-out' };
 
-/** Errors are alerts; other toasts are <output> (implicit status role) inside the polite region. */
+/** Errors are alerts. Other toasts use a polite status with room for a separate description. */
 function ToastCard({ item, onDismiss }: Readonly<{ item: ToastItem; onDismiss: () => void }>) {
-  const content = (
-    <>
+  return (
+    <div role={item.tone === 'error' ? 'alert' : 'status'} className={CARD} style={CARD_STYLE}>
       <span className="mt-0.5">{ICONS[item.tone]}</span>
-      <div className="min-w-0 flex-1 text-sm">
+      <div className="min-w-0 flex-1 text-sm wrap-anywhere">
         <p className="font-medium">{item.title}</p>
         {item.description ? <p className="mt-0.5 text-muted">{item.description}</p> : null}
       </div>
@@ -52,16 +52,7 @@ function ToastCard({ item, onDismiss }: Readonly<{ item: ToastItem; onDismiss: (
         size="sm"
         onClick={onDismiss}
       />
-    </>
-  );
-  return item.tone === 'error' ? (
-    <div role="alert" className={CARD} style={CARD_STYLE}>
-      {content}
     </div>
-  ) : (
-    <output className={CARD} style={CARD_STYLE}>
-      {content}
-    </output>
   );
 }
 
@@ -91,7 +82,7 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
       <div
         aria-live="polite"
         aria-relevant="additions"
-        className="pointer-events-none fixed inset-x-0 top-3 z-[60] flex flex-col items-center gap-2 px-4 sm:top-auto sm:right-4 sm:bottom-28 sm:left-auto sm:items-end"
+        className="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-[60] flex flex-col items-center gap-2 px-4 sm:top-auto sm:right-4 sm:bottom-28 sm:left-auto sm:items-end"
       >
         {items.map((item) => (
           <ToastCard key={item.id} item={item} onDismiss={() => dismiss(item.id)} />

@@ -11,6 +11,8 @@ import { Link } from 'react-router';
 import { IconButton } from '@/components/ui/Button';
 import { useAssistantPanelSize } from './AssistantPanelResize';
 
+export const ASSISTANT_HEADING_ID = 'ttsnative-assistant-heading';
+
 export function AssistantPanelFrame({
   showing,
   close,
@@ -40,7 +42,7 @@ export function AssistantPanelFrame({
     <dialog
       ref={panel}
       id="ttsnative-assistant"
-      aria-label="TTSNative Assistant"
+      aria-labelledby={ASSISTANT_HEADING_ID}
       open={showing}
       className="absolute inset-x-3 bottom-3 z-30 m-0 max-h-[calc(100%_-_1.5rem)] w-auto max-w-none overflow-y-auto rounded-xl border border-line bg-surface p-0 text-inherit shadow-soft sm:left-auto sm:h-(--assistant-height) sm:w-[min(calc(100%_-_1.5rem),var(--assistant-width))]"
       style={style}
@@ -50,6 +52,7 @@ export function AssistantPanelFrame({
         <BotMessageSquare size={17} aria-hidden="true" className="text-accent-text" />
         <h2
           ref={heading}
+          id={ASSISTANT_HEADING_ID}
           tabIndex={-1}
           className="mr-auto text-sm font-semibold focus:outline-none"
         >

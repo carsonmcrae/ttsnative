@@ -98,10 +98,16 @@ test('Help uses the page scrollbar and opens a guide at its heading in a short w
   await guide.scrollIntoViewIfNeeded();
   expect(await guide.evaluate((link) => link.closest('ul')!.scrollTop)).toBe(0);
   expect(await main.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
-  await guide.click();
+  await guide.press('Enter');
+  const help = main.getByRole('region', { name: 'Help content' });
   const title = main.getByRole('heading', { level: 1, name: 'Back up and recover your library' });
   await expect(title).toBeInViewport({ ratio: 1 });
-  await main.getByRole('link', { name: 'All guides' }).click();
+  await expect(help).toBeFocused();
+  const allGuides = main.getByRole('link', { name: 'All guides' });
+  await page.keyboard.press('Tab');
+  await expect(allGuides).toBeFocused();
+  await allGuides.press('Enter');
+  await expect(help).toBeFocused();
   await expect(main.getByRole('heading', { level: 1, name: 'Help & Tutorials' })).toBeInViewport({
     ratio: 1,
   });
