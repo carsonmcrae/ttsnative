@@ -294,3 +294,11 @@ def test_text_limit(tmp_path: Path) -> None:
             write(tmp_path, "t.txt", b"This is definitely longer than ten characters."), DocumentType.TEXT, "t", limits
         )
     assert error.value.code == "text_limit"
+
+
+def test_markdown_text_limit_applies_to_readable_output(tmp_path: Path) -> None:
+    limits = replace(LIMITS, max_text_chars=12, max_archive_uncompressed_bytes=128)
+    path = write(tmp_path, "text-limit.md", b"**One paragraph.**\n\n_Another paragraph._")
+    with pytest.raises(DocumentExtractionError, match="characters of text; the limit is 12") as error:
+        extract(path, DocumentType.MARKDOWN, "t", limits)
+    assert error.value.code == "text_limit"

@@ -11,13 +11,14 @@ Does NOT belong: Middleware security tests (test_security.py) or real inference.
 from __future__ import annotations
 
 import asyncio
+import errno
 import io
 import sqlite3
 import time
 from collections.abc import AsyncIterator
 from contextlib import closing
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 import pytest
 import soundfile as sf
@@ -50,6 +51,26 @@ def test_original_storage_explains_sqlite_single_value_limit() -> None:
             save_source(conn, "one-book", b"a" * 2048, "plain")
         assert exc.value.code == "original_storage_limit"
         assert conn.execute("SELECT count(*) FROM document_sources").fetchone() == (0,)
+
+
+def test_original_storage_reports_full_database_without_a_partial_original(tmp_path: Path) -> None:
+    with closing(sqlite3.connect(tmp_path / "library.db")) as conn:
+        conn.execute("CREATE TABLE document_sources (document_id, content, formatting, edited_markdown)")
+        page_count = conn.execute("PRAGMA page_count").fetchone()[0]
+        page_size = conn.execute("PRAGMA page_size").fetchone()[0]
+        assert conn.execute(f"PRAGMA max_page_count = {page_count}").fetchone() == (page_count,)
+        with pytest.raises(InsufficientStorageError, match="disk filled while saving the original"):
+            save_source(conn, "one-book", bytes(page_size * 2), "plain")
+        assert conn.execute("SELECT count(*) FROM document_sources").fetchone() == (0,)
+
+
+def test_original_storage_keeps_other_database_error_types() -> None:
+    with closing(sqlite3.connect(":memory:")) as conn:
+        conn.execute("CREATE TABLE document_sources (document_id UNIQUE, content, formatting, edited_markdown)")
+        save_source(conn, "already-used", b"saved original", "plain")
+        with pytest.raises(sqlite3.IntegrityError, match="UNIQUE constraint failed"):
+            save_source(conn, "already-used", b"replacement", "plain")
+        assert conn.execute("SELECT content FROM document_sources").fetchone() == (b"saved original",)
 
 
 def test_upload_each_format_and_read_back(client: TestClient, tmp_path: Path) -> None:
@@ -176,6 +197,33 @@ def test_streamed_upload_rechecks_space_and_removes_partial_files(
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(save_upload_stream(canceled(), target))
     assert not target.exists()
+
+
+def test_streamed_upload_does_not_replace_an_existing_staging_file(tmp_path: Path) -> None:
+    target = tmp_path / "another-request.upload"
+    target.write_bytes(b"another request's bytes")
+
+    async def chunks() -> AsyncIterator[bytes]:
+        yield b"new upload"
+
+    with pytest.raises(FileExistsError):
+        asyncio.run(save_upload_stream(chunks(), target))
+    assert target.read_bytes() == b"another request's bytes"
+
+
+def test_upload_reports_actual_disk_write_failure_and_cleans_up(
+    client: TestClient, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def write_then_fill(handle: BinaryIO, chunk: bytes, _path: Path, _reserve: int | None) -> None:
+        handle.write(chunk[:6])
+        raise OSError(errno.ENOSPC, "output device is full")
+
+    monkeypatch.setattr(common, "_write_upload_chunk", write_then_fill)
+    reply = upload(client, "document.txt", b"The file should never appear in the library.")
+    assert reply.status_code == 507
+    assert reply.json()["error"]["code"] == "insufficient_disk_space"
+    assert client.get("/api/documents").json() == []
+    assert not list(settings.path("tmp").glob("*.upload"))
 
 
 def test_bigger_bodies_are_allowed_only_where_a_route_takes_them(

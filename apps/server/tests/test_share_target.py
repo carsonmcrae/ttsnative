@@ -9,6 +9,7 @@ Does NOT belong: Installing or registering the PWA on a physical Android device.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
 from pathlib import Path
 
 import pytest
@@ -24,6 +25,9 @@ from ltts.lan.policy import SHARE_PATH, WorkBudget
 
 NAVIGATION = {"Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}
 FILES = {"document": ("Share test.txt", b"Hello from the file picker.", "text/plain")}
+MULTIPART = "multipart/form-data; boundary=doc"
+FILE_HEADERS = b'--doc\r\nContent-Disposition: form-data; name="document"; filename="book.txt"\r\n\r\n'
+DOCUMENT = b"A document shared with the reader.\r\n--doc--"
 
 
 def test_browser_multipart_navigation_imports_and_opens_the_real_document(client: TestClient) -> None:
@@ -78,12 +82,43 @@ def test_reports_a_regular_import_refusal(client: TestClient) -> None:
 def test_rejects_non_multipart_and_truncated_share(client: TestClient, services: Services) -> None:
     plain = client.post(SHARE_PATH, content="wrong encoding", headers=NAVIGATION, follow_redirects=False)
     assert plain.headers["location"] == f"{SHARE_PATH}?reason=file"
-    headers = {**NAVIGATION, "Content-Type": "multipart/form-data; boundary=doc"}
-    truncated = (
-        b'--doc\r\nContent-Disposition: form-data; name="document"; filename="book.txt"\r\n\r\n' + b"partial" * 200
-    )
+    headers = {**NAVIGATION, "Content-Type": MULTIPART}
+    truncated = FILE_HEADERS + b"partial" * 200
     response = client.post(SHARE_PATH, content=truncated, headers=headers, follow_redirects=False)
     assert response.headers["location"] == f"{SHARE_PATH}?reason=file"
+    assert not list(services.settings.path("tmp").glob("*.upload"))
+
+
+@pytest.mark.parametrize(
+    ("content_type", "chunks"),
+    [
+        ("text/plain; boundary=doc", [FILE_HEADERS, DOCUMENT]),
+        ("multipart/form-data; boundary=" + "a" * 71, [FILE_HEADERS, DOCUMENT]),
+        (MULTIPART, [FILE_HEADERS.removesuffix(b"\r\n\r\n")]),
+        (MULTIPART, [b"--different" + FILE_HEADERS[5:], DOCUMENT]),
+        (MULTIPART, [b"--doc\r\nX-Metadata: " + b"a" * (64 * 1024) + b"\r\n\r\n", DOCUMENT]),
+        (MULTIPART, [FILE_HEADERS, DOCUMENT, b"some trailing text"]),
+        (MULTIPART, [FILE_HEADERS, DOCUMENT, b"x"]),
+    ],
+    ids=[
+        "not-multipart",
+        "invalid-boundary",
+        "missing-header-end",
+        "wrong-delimiter",
+        "long-header",
+        "tail",
+        "bad-tail",
+    ],
+)
+def test_malformed_share_never_commits_or_leaves_a_partial_file(
+    client: TestClient, services: Services, content_type: str, chunks: list[bytes]
+) -> None:
+    response = client.post(
+        SHARE_PATH, content=iter(chunks), headers={**NAVIGATION, "Content-Type": content_type}, follow_redirects=False
+    )
+    assert response.status_code == 303
+    assert response.headers["location"] == f"{SHARE_PATH}?reason=file"
+    assert client.get("/api/documents").json() == []
     assert not list(services.settings.path("tmp").glob("*.upload"))
 
 
@@ -94,7 +129,7 @@ def test_share_keeps_boundary_like_file_bytes_when_stream_chunks_split_every_del
         body = marker + b'\r\nContent-Disposition: form-data; name="document"; filename="book.txt"\r\n\r\n'
         body += content + b"\r\n" + marker + b"--\r\n"
 
-        async def chunks():  # type: ignore[no-untyped-def]
+        async def chunks() -> AsyncIterator[bytes]:
             for index in range(len(body)):
                 yield body[index : index + 1]
 
@@ -133,6 +168,7 @@ def test_paired_device_can_share_and_upload_above_the_warning_threshold(
     [
         ("disk", InsufficientStorageError("local detail")),
         ("processing", DocumentExtractionError("local detail", code="page_limit")),
+        ("upload", OSError("local filesystem detail")),
     ],
 )
 def test_share_redirects_with_a_safe_specific_error(
