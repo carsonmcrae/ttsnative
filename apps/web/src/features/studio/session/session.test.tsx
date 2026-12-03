@@ -206,10 +206,6 @@ describe('Studio voice wizard', () => {
     const input = within(dialog).getByTestId('session-import-input');
     await user.upload(input, new File(['x'], 'notes.mp3'));
     expect(within(dialog).getByText('Import a WAV, FLAC or OGG file.')).toBeInTheDocument();
-    const huge = new File(['x'], 'long.wav');
-    Object.defineProperty(huge, 'size', { value: 700 * 1024 * 1024 });
-    await user.upload(input, huge);
-    expect(within(dialog).getByText(/larger than 600 MB/)).toBeInTheDocument();
     const imported = studioSession({
       takes: [take(49, 'foundation', 40), failed, take(101, null), take(102, null)],
       usableSpeechS: 24,
@@ -222,7 +218,10 @@ describe('Studio voice wizard', () => {
         return imported;
       },
     });
-    await user.upload(input, new File(['RIFF'], 'session.flac'));
+    const huge = new File(['RIFF'], 'session.flac');
+    Object.defineProperty(huge, 'size', { value: 700 * 1024 * 1024 });
+    await user.upload(input, huge);
+    expect(within(dialog).getByText('Large file')).toBeVisible();
     expect(
       await within(dialog).findByText('Added 2 takes from your recording.'),
     ).toBeInTheDocument();

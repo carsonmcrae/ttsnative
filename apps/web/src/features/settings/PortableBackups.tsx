@@ -15,6 +15,7 @@ import { Button, buttonClasses } from '@/components/ui/Button';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Select } from '@/components/ui/Field';
 import { FilePicker } from '@/components/ui/FilePicker';
+import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
 import { formatBytes } from '@/lib/format';
 
 const ROOT = '/api/recovery/archives';
@@ -254,12 +255,10 @@ export function PortableBackups({ beforeUpdate }: Readonly<{ beforeUpdate: boole
             {file.name} · {formatBytes(file.size)}
           </p>
         ) : null}
-        <p
-          id="portable-restore-error"
-          className="text-[13px] font-medium text-danger empty:sr-only"
-        >
-          {file && !archive ? 'Choose a .zip backup file.' : null}
-        </p>
+        <LargeFileWarning bytes={archive?.size} />
+        <div id="portable-restore-error">
+          {file && !archive ? <Banner tone="error">Choose a .zip backup file.</Banner> : null}
+        </div>
       </div>
       {error ? <Banner tone="error">{describeError(error)}</Banner> : null}
       <StatusRegion className="wrap-anywhere text-muted empty:sr-only">{status}</StatusRegion>

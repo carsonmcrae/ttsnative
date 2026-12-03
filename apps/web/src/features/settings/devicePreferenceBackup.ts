@@ -8,10 +8,11 @@
 import { DESKTOP_ZOOM_LEVELS } from '@/app/DesktopZoom';
 import { isIntensity } from '@/features/sfx/preferences';
 import { DICTATION_INPUT_KEY } from '@/lib/deviceSettings';
+import { readImportJson } from '@/lib/readImportJson';
 
 const FORMAT = 'ttsnative-device-preferences';
 const VERSION = 1;
-const MAX_BYTES = 256 * 1024;
+const MAX_STORED_VALUE_CHARS = 256 * 1024;
 type Check = (value: unknown) => boolean;
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -162,7 +163,7 @@ export function collectDevicePreferences(storage: DeviceStorage = localStorage) 
   for (const [name, rule] of rules) {
     const raw = storage.getItem(rule.key);
     if (raw === null) continue;
-    const value = raw.length <= MAX_BYTES ? decode(raw, rule) : undefined;
+    const value = raw.length <= MAX_STORED_VALUE_CHARS ? decode(raw, rule) : undefined;
     if (rule.check(value)) values.set(name, value);
     else skipped++;
   }
@@ -179,13 +180,12 @@ export function collectDevicePreferences(storage: DeviceStorage = localStorage) 
 }
 
 async function readBackup(file: Blob): Promise<Record<string, unknown>> {
-  if (file.size > MAX_BYTES) throw new Error('Choose a device preferences file of 256 KB or less.');
-  let value: unknown;
-  try {
-    value = JSON.parse(await file.text()) as unknown;
-  } catch {
-    throw new Error('This device preferences file could not be read.');
-  }
+  // A valid backup can encode allowed values using six-character JSON escape sequences.
+  const value = await readImportJson(file, 6 * MAX_STORED_VALUE_CHARS, {
+    unreadable: 'This device preferences file could not be read.',
+    tooComplex:
+      'This file contains more settings data than TTSNative supports. Choose a device preferences backup exported from Settings.',
+  });
   if (
     !record(value) ||
     value.format !== FORMAT ||
@@ -227,7 +227,7 @@ export function restoreDevicePreferences(
 ) {
   for (const { key, after } of changes) {
     const rule = rulesByKey.get(key);
-    if (!rule || after.length > MAX_BYTES || !rule.check(decode(after, rule)))
+    if (!rule || after.length > MAX_STORED_VALUE_CHARS || !rule.check(decode(after, rule)))
       throw new Error('The device preferences preview is invalid. Choose the backup again.');
   }
   if (changes.some(({ key, before }) => storage.getItem(key) !== before))

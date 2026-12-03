@@ -79,7 +79,7 @@ function OptionalVoicesNotice() {
       <Banner title="Optional Piper voices" tone="info">
         {onThisComputer() ? (
           <>
-            Install the optional Piper voice pack to preview and use its voices.
+            Install a Piper voice pack in Engines &amp; models to preview and use its voices.
             <div className="mt-2">
               <Link to="/settings#engines" className={buttonClasses('secondary', 'sm')}>
                 Open Engines &amp; models
@@ -87,7 +87,7 @@ function OptionalVoicesNotice() {
             </div>
           </>
         ) : (
-          'Install the optional Piper voice pack on the computer running TTSNative to use its voices here.'
+          'Install a Piper voice pack on the computer running TTSNative to use its voices here.'
         )}
       </Banner>
     </div>
@@ -139,7 +139,7 @@ function VoiceLibraryContent({
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-10">
       <PageHeader
         title="Voices"
-        description="Preview and compare voices on the same passage. Everything is generated on this computer."
+        description="Preview voices and compare them using your own passage. Everything is generated on this computer."
         actions={
           <div className="flex flex-wrap items-start gap-2">
             <BlendVoices voices={all} />

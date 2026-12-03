@@ -284,15 +284,39 @@ describe('Voice library filters', () => {
     try {
       api({ 'GET /api/voices': [voices[1], { ...voices[2], available: false }] });
       await renderVoices();
-      expect(
-        screen.getByText(/Install the optional Piper voice pack on the computer/),
-      ).toBeVisible();
+      expect(screen.getByText(/Install a Piper voice pack on the computer/)).toBeVisible();
       expect(screen.getByText('Install on host computer')).toBeVisible();
       expect(screen.queryByRole('link', { name: /Open Piper setup/ })).toBeNull();
       expect(screen.queryByRole('link', { name: 'Open Engines & models' })).toBeNull();
     } finally {
       local.mockRestore();
     }
+  });
+  it('shows an unavailable Russian voice under Optional pack with its own install link', async () => {
+    api({
+      'GET /api/voices': [
+        ...voices,
+        voice({
+          id: 'piper-ru:denis',
+          name: 'Denis',
+          engineId: 'piper-ru',
+          language: 'Russian (Russia)',
+          languageCode: 'ru-ru',
+          gender: 'male',
+          available: false,
+        }),
+      ],
+    });
+    const { user, names } = await renderVoices();
+    await openCatalogFilters(user);
+    await user.selectOptions(screen.getByLabelText('Language'), 'Russian (Russia)');
+    await user.selectOptions(screen.getByLabelText('Source'), 'optional');
+    expect(names()).toEqual(['Denis']);
+    expect(screen.getByRole('link', { name: /Open Piper Russian setup/ })).toHaveAttribute(
+      'href',
+      '/settings?engine=piper-ru#engines',
+    );
+    expect(screen.getByRole('button', { name: 'Preview Denis' })).toBeDisabled();
   });
 });
 

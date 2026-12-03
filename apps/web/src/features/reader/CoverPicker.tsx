@@ -2,8 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Choose, preview and remove a document's cover image.
- * Scope: A JPEG or PNG of at most 5 MB (checked here first for a quick answer; the server checks
- *   the file's first bytes), uploaded as soon as it is chosen, with a preview of the saved cover.
+ * Scope: JPEG and PNG selection, advisory size warnings, upload and preview of the saved cover.
  * Does NOT belong: The other audiobook details (AudiobookDetails).
  */
 import { ImagePlus, Trash2 } from 'lucide-react';
@@ -11,14 +10,15 @@ import { useRef, useState } from 'react';
 import { describeError } from '@/api/client';
 import { useRemoveCover, useUploadCover } from '@/api/exportQueries';
 import { Button } from '@/components/ui/Button';
+import { Banner } from '@/components/ui/Feedback';
+import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
 import { TOUCH } from '@/features/exports/exportText';
 
-const MAX_COVER_BYTES = 5 * 1024 * 1024;
+const COVER_WARNING_BYTES = 5 * 1024 * 1024;
 
 function coverProblem(file: File): string | null {
   const image = /^image\/(jpeg|png)$/.test(file.type) || /\.(jpe?g|png)$/i.test(file.name);
   if (!image) return 'Use a JPEG or PNG image for the cover.';
-  if (file.size > MAX_COVER_BYTES) return 'The cover is larger than 5 MB. Use a smaller image.';
   return null;
 }
 
@@ -35,6 +35,7 @@ export function CoverPicker({
 
   const choose = (file: File) => {
     const found = coverProblem(file);
+    upload.reset();
     setProblem(found);
     if (!found) upload.mutate(file, { onError: failed });
   };
@@ -58,7 +59,7 @@ export function CoverPicker({
       <div className="flex min-w-0 flex-col gap-2">
         <div>
           <p className="text-sm font-medium">Cover</p>
-          <p className="text-[13px] text-muted">A JPEG or PNG image, up to 5 MB.</p>
+          <p className="text-[13px] text-muted">A JPEG or PNG image.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -75,18 +76,23 @@ export function CoverPicker({
               variant="ghost"
               icon={<Trash2 size={14} />}
               loading={remove.isPending}
-              onClick={() => remove.mutate(undefined, { onError: failed })}
+              onClick={() =>
+                remove.mutate(undefined, {
+                  onError: failed,
+                  onSuccess: () => {
+                    upload.reset();
+                    setProblem(null);
+                  },
+                })
+              }
               className={TOUCH}
             >
               Remove cover
             </Button>
           ) : null}
         </div>
-        {problem ? (
-          <p role="alert" className="text-[13px] font-medium text-danger">
-            {problem}
-          </p>
-        ) : null}
+        <LargeFileWarning bytes={upload.variables?.size} threshold={COVER_WARNING_BYTES} />
+        {problem ? <Banner tone="error">{problem}</Banner> : null}
       </div>
       <input
         ref={input}

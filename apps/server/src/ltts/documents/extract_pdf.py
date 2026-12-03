@@ -425,7 +425,7 @@ def extract_pdf_file(path: Path, title: str | None, limits: ExtractionLimits) ->
         page_count = len(pdf)
         if page_count == 0:
             raise DocumentExtractionError("This PDF has no pages.", code="empty_document")
-        if page_count > limits.max_pdf_pages:
+        if limits.pdf_preview is None and page_count > limits.max_pdf_pages:
             raise DocumentExtractionError(
                 f"This PDF has {page_count} pages; the limit is {limits.max_pdf_pages}.", code="page_limit"
             )

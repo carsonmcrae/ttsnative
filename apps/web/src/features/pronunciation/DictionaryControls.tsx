@@ -16,6 +16,7 @@ import type { Pronunciation } from '@/api/types';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { closeOnly, ConfirmDialog } from '@/components/ui/Dialog';
 import { StatusRegion } from '@/components/ui/Feedback';
+import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
 import { usePlayer } from '@/features/player/PlayerProvider';
 
 export function DictionaryControls({ rules }: Readonly<{ rules: readonly Pronunciation[] }>) {
@@ -85,6 +86,7 @@ export function DictionaryControls({ rules }: Readonly<{ rules: readonly Pronunc
           Clear library dictionary…
         </Button>
       </div>
+      <LargeFileWarning bytes={importing.variables?.size} threshold={2 * 1024 * 1024} />
       {error ? <FailureBanner error={error} /> : null}
       {importing.data ? (
         <StatusRegion className="text-sm">

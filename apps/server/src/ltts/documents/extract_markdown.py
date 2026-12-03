@@ -16,9 +16,9 @@ from pathlib import Path
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
-from ltts.documents.extract_text import decode_bytes
+from ltts.documents.extract_text import decode_bytes, read_structured_source
 from ltts.documents.normalize import clean_inline
-from ltts.documents.structures import Block, BlockKind, ExtractedSection, Extraction
+from ltts.documents.structures import Block, BlockKind, ExtractedSection, Extraction, ExtractionLimits
 
 
 def _inline_blocks(token: Token, heading_level: int | None) -> list[Block]:
@@ -77,5 +77,5 @@ def markdown_to_extraction(source: str, title: str | None) -> Extraction:
     return Extraction(title=builder.title, sections=builder.sections)
 
 
-def extract_markdown_file(path: Path, title: str | None) -> Extraction:
-    return markdown_to_extraction(decode_bytes(path.read_bytes()), title)
+def extract_markdown_file(path: Path, title: str | None, limits: ExtractionLimits) -> Extraction:
+    return markdown_to_extraction(decode_bytes(read_structured_source(path, limits, "Markdown file")), title)

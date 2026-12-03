@@ -131,7 +131,6 @@ it.each([
     contents({ voiceFavorites: Array.from({ length: 1025 }, () => 'kokoro:test') }),
     'unsupported',
   ],
-  ['oversize file', 'x'.repeat(256 * 1024 + 1), '256 KB'],
 ])('refuses %s without applying any preferences', async (_, text, message) => {
   const writes = vi.spyOn(Storage.prototype, 'setItem');
   await expect(previewDevicePreferences(new Blob([text]))).rejects.toThrow(message);
@@ -190,9 +189,11 @@ it('previews add and replace, honors Cancel, and restores only after confirmatio
   fireEvent.change(picker, { target: { files: [] } });
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   const incoming = file({ theme: 'dark', desktopZoom: 150, librarySort: 'recent' });
+  Object.defineProperty(incoming, 'size', { value: 300 * 1024 });
   await user.upload(picker, incoming);
   const modal = () => screen.findByRole('dialog', { name: 'Restore device preferences?' });
   const first = within(await modal());
+  expect(first.getByText('Large file')).toBeVisible();
   expect(first.getByText('Theme').parentElement).toHaveTextContent('Replace');
   expect(first.getByText('Desktop zoom').parentElement).toHaveTextContent('Add');
   expect(first.queryByText('Library sort order')).not.toBeInTheDocument();

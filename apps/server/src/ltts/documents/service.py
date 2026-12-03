@@ -329,7 +329,11 @@ class DocumentService:
                 existing = next(
                     (p.source.content for p in self._pdf_previews.values() if p.source.sha256 == sha256), None
                 )
-                original = existing or PreviewFile(path)
+                if existing is None:
+                    ensure_free_space(path.parent, size, self._settings.min_free_disk_mb)
+                    original: Source = PreviewFile(path)
+                else:
+                    original = existing
         finally:
             path.unlink(missing_ok=True)
         pages = [

@@ -97,10 +97,12 @@ describe('Library', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('This PDF has no text layer.');
   });
 
-  it('pre-checks type and size before uploading', () => {
+  it('rejects unsupported and empty files while allowing large documents', () => {
     expect(precheck(new File(['x'], 'a.exe'))).toMatch(/isn't a supported format/);
     expect(precheck(new File([], 'empty.txt'))).toMatch(/empty/);
-    expect(precheck(new File(['abc'], 'big.pdf'), 2)).toMatch(/larger than/);
+    const largePdf = new File(['%PDF-1.4'], 'big.pdf');
+    Object.defineProperty(largePdf, 'size', { value: 120 * 1024 * 1024 });
+    expect(precheck(largePdf)).toBeNull();
     expect(precheck(new File(['ok'], 'fine.EPUB'))).toBeNull();
   });
 });

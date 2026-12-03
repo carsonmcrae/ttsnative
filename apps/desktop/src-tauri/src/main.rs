@@ -377,6 +377,7 @@ fn main() {
             erase::delete_user_data,
             open_folder,
             open_document::take_open_document,
+            open_document::open_document_info,
             updates::update_check,
             updates::update_install,
             updates::update_set_auto,

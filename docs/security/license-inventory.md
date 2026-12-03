@@ -35,7 +35,8 @@ and Explore credits with the checked-in files. Cargo-deny checks the Rust crates
 
 The optional Piper pack downloads the Kristin and Norman models from their pinned publisher
 mirror. Bryce Beattie publishes both as public-domain models and credits LibriVox as the source
-of the training recordings. The Windows app already ships the eSpeak NG and ONNX Runtime
+of the training recordings. The separate Piper Russian pack downloads the Denis model with a CC0
+training collection and base. The Windows app already ships the eSpeak NG and ONNX Runtime
 dependencies used to run these voices. [Model provenance](model-provenance.md).
 
 | Item                                  | Licence                                                                                                                                                                                                                                                                              |

@@ -77,11 +77,10 @@ describe('Voice sharing', () => {
     const input = within(dialog).getByTestId('voice-import-input');
     await user.upload(input, new File(['x'], 'voice.zip'));
     expect(within(dialog).getByText('Choose a .ttsvoice file.')).toBeInTheDocument();
-    const huge = new File(['x'], 'big.ttsvoice');
+    const huge = new File(['PK'], 'sam.ttsvoice');
     Object.defineProperty(huge, 'size', { value: 41 * 1024 * 1024 });
     await user.upload(input, huge);
-    expect(within(dialog).getByText('That file is larger than 40 MB.')).toBeInTheDocument();
-    await user.upload(input, new File(['PK'], 'sam.ttsvoice'));
+    expect(within(dialog).getByText('Large file')).toBeVisible();
     expect(within(dialog).getByText('sam.ttsvoice')).toBeInTheDocument();
     const shown = await within(dialog).findByRole('region', { name: 'Voice file' });
     expect(shown).toHaveTextContent('Sam');

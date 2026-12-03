@@ -125,10 +125,9 @@ function LibraryContent({
           title="Drop a document here to start listening"
           actions={emptyActions}
         >
-          PDF, Word (DOCX), EPUB, Kindle (MOBI), FB2, HTML, Markdown and plain text, up to 25 MB
-          each, or a web page by its address. Scanned PDFs use optional text recognition on the
-          computer running TTSNative.{' '}
-          {showBooks ? 'Or start with one of the included books.' : null}
+          PDF, Word (DOCX), EPUB, Kindle (MOBI), FB2, HTML, Markdown and plain text, or a web page
+          by its address. Scanned PDFs use optional text recognition on the computer running
+          TTSNative. {showBooks ? 'Or start with one of the included books.' : null}
         </EmptyState>
       </div>
     );

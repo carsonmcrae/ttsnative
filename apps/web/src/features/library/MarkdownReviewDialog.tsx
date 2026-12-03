@@ -14,6 +14,7 @@ import type { components } from '@/api/schema.gen';
 import type { DocumentDetail } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { closeOnly, Dialog } from '@/components/ui/Dialog';
+import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Textarea } from '@/components/ui/Field';
 import { keyedItems } from '@/lib/keyedItems';
@@ -345,6 +346,7 @@ export function MarkdownReviewDialog({
         />
       }
     >
+      {!existing ? <LargeFileWarning bytes={source.file.size} /> : null}
       <ReviewBody name={name} review={review} />
     </Dialog>
   );

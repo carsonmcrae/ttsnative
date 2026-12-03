@@ -23,7 +23,7 @@ from ltts.lan.policy import refused_remotely
 from ltts.media_import_log import record_audio_import
 from ltts.media_store import MediaStore
 from ltts.recovery_portable import create_archive, restore_archive
-from ltts.security import SecurityMiddleware
+from ltts.security import _file_upload
 
 URL = "/api/media"
 IMPORT_LOG = "/api/system/storage/audio-imports"
@@ -176,12 +176,14 @@ def test_rejects_missing_or_oversized_claim_and_bounds_stream_to_declared_bytes(
     assert client.get(URL).json() == []
 
 
-def test_only_audio_uploads_get_the_wav_body_allowance(client: TestClient, services: Services) -> None:
-    middleware = SecurityMiddleware(client.app, services.settings)
+def test_only_the_exact_audio_upload_methods_bypass_the_non_file_cap() -> None:
     media = f"{URL}/{'a' * 32}"
-    assert middleware._body_cap(media) < MAX_RIFF_WAVE_BYTES
-    for path in (URL, f"{media}/audio", "/api/agent/v1/actions/media_replace_audio"):
-        assert middleware._body_cap(path) >= MAX_RIFF_WAVE_BYTES
+    assert _file_upload("POST", URL)
+    assert _file_upload("PUT", f"{media}/audio")
+    assert _file_upload("PUT", f"/api/agent/v1/actions/media_replace_audio/{'a' * 32}")
+    assert not _file_upload("GET", f"{media}/audio")
+    assert not _file_upload("PATCH", media)
+    assert not _file_upload("PUT", "/api/agent/v1/actions/media_replace_audio")
 
 
 def test_import_rechecks_free_space_after_spooling(

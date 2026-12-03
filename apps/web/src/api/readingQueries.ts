@@ -6,6 +6,7 @@
  * Does NOT belong: Documents, voices, jobs and settings (queries.ts) or presentation.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { readImportJson } from '@/lib/readImportJson';
 import { api } from './client';
 import type { components } from './schema.gen';
 import type { Bookmark, Pronunciation, PronunciationInput, SearchResults } from './types';
@@ -105,24 +106,17 @@ export function useDeletePronunciation() {
 }
 
 export const PRONUNCIATION_DICTIONARY_URL = '/api/pronunciation-dictionary';
-const MAX_DICTIONARY_BYTES = 2 * 1024 * 1024;
-
-async function readDictionary(file: File): Promise<unknown> {
-  if (file.size > MAX_DICTIONARY_BYTES) {
-    throw new Error('Choose a pronunciation dictionary no larger than 2 MB.');
-  }
-  try {
-    return JSON.parse(await file.text()) as unknown;
-  } catch {
-    throw new Error('Choose a readable JSON pronunciation dictionary.');
-  }
-}
 
 export function useImportPronunciationDictionary() {
   return usePronunciationMutation(async (file: File) =>
     api<components['schemas']['DictionaryImport']>(PRONUNCIATION_DICTIONARY_URL + '/import', {
       method: 'POST',
-      json: await readDictionary(file),
+      // The format supports 500 rules of up to 300 text characters each, including JSON escapes.
+      json: await readImportJson(file, 1024 * 1024, {
+        unreadable: 'Choose a readable JSON pronunciation dictionary.',
+        tooComplex:
+          'This dictionary contains too much rule data. A dictionary can contain up to 500 rules.',
+      }),
     }),
   );
 }

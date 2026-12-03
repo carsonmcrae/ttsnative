@@ -40,7 +40,11 @@ export function resampleLinear(samples: Float32Array, from: number, to: number):
   return out;
 }
 
-async function resample(samples: Float32Array, from: number, to: number): Promise<Float32Array> {
+export async function resample(
+  samples: Float32Array,
+  from: number,
+  to: number,
+): Promise<Float32Array> {
   if (from === to) return samples;
   if (typeof OfflineAudioContext === 'undefined') return resampleLinear(samples, from, to);
   const length = Math.max(1, Math.ceil((samples.length * to) / from));

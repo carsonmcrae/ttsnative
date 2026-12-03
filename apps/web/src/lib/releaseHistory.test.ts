@@ -110,6 +110,7 @@ describe('the desktop bridge', () => {
     await desktop.snooze('2.1.0');
     await desktop.setAutoCheck(false);
     await desktop.openFolder('logs');
+    await desktop.openDocumentInfo();
     await desktop.takeOpenDocument();
     const events: unknown[] = [];
     await desktop.install((event) => events.push(event));
@@ -119,6 +120,7 @@ describe('the desktop bridge', () => {
       'update_snooze',
       'update_set_auto',
       'open_folder',
+      'open_document_info',
       'take_open_document',
       'update_install',
     ]);

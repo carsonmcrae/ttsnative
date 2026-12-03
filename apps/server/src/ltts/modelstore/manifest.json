@@ -92,6 +92,26 @@
         }
       ]
     },
+    "piper-russian": {
+      "engine": "piper-ru",
+      "label": "Piper Russian (Denis)",
+      "source": "https://huggingface.co/rhasspy/piper-voices/tree/cf910fb59f1d79ab3b625a63993a108751c6c25d/ru/ru_RU/denis/medium",
+      "license": "CC0 voice training data and base. See the Piper project model card and commercial-use guide.",
+      "files": [
+        {
+          "name": "ru_RU-denis-medium.onnx",
+          "url": "https://huggingface.co/rhasspy/piper-voices/resolve/cf910fb59f1d79ab3b625a63993a108751c6c25d/ru/ru_RU/denis/medium/ru_RU-denis-medium.onnx",
+          "size": 63221984,
+          "sha256": "879bc365cb14d1380e3f5ed6044162ccf54c99f6161871569b7f830aec3ce841"
+        },
+        {
+          "name": "ru_RU-denis-medium.onnx.json",
+          "url": "https://huggingface.co/rhasspy/piper-voices/resolve/cf910fb59f1d79ab3b625a63993a108751c6c25d/ru/ru_RU/denis/medium/ru_RU-denis-medium.onnx.json",
+          "size": 5464,
+          "sha256": "e4fb4ab60262d1ab802c8c39301976c4135e545bc834a33c6eedc1f764df3bd6"
+        }
+      ]
+    },
     "piper-librivox-en-us": {
       "engine": "piper",
       "label": "Piper US English (Kristin and Norman)",

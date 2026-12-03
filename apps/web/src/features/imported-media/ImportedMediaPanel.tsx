@@ -15,6 +15,7 @@ import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { Checkbox, Field, Input, Select } from '@/components/ui/Field';
 import { FilePicker } from '@/components/ui/FilePicker';
+import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
 import { formatBytes, formatClock } from '@/lib/format';
 import { MediaAssignment } from './MediaAssignment';
 import {
@@ -178,9 +179,17 @@ function MediaEditor({ item, documentId }: Readonly<{ item: ImportedMedia; docum
             pending.kind === 'replace' ? 'Replace the managed audio?' : 'Remove this imported item?'
           }
           description={
-            pending.kind === 'replace'
-              ? `Every assignment of “${item.name}” will play ${pending.file.name}. Its settings stay with it.`
-              : `Remove “${item.name}” and all its playback assignments from TTSNative. Your original file stays on disk.`
+            pending.kind === 'replace' ? (
+              <div className="grid gap-3">
+                <p>
+                  Every assignment of “{item.name}” will play {pending.file.name}. Its settings stay
+                  with it.
+                </p>
+                <LargeFileWarning bytes={pending.file.size} />
+              </div>
+            ) : (
+              `Remove “${item.name}” and all its playback assignments from TTSNative. Your original file stays on disk.`
+            )
           }
           confirmLabel={pending.kind === 'replace' ? 'Replace audio' : 'Remove item'}
           busy={change.isPending}
@@ -255,6 +264,7 @@ export function ImportedMediaPanel() {
             }}
           />
         </div>
+        <LargeFileWarning bytes={upload.variables?.size} />
         {upload.isPending ? <StatusRegion>Importing audio…</StatusRegion> : null}
         {upload.isError ? <FailureBanner error={upload.error} /> : null}
       </section>

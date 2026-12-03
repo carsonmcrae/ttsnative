@@ -24,6 +24,7 @@ import { pathToFileURL } from 'node:url';
 /** @typedef {{job:J,format:string}} E */
 /** @typedef {(file:string,args:string[])=>Promise<boolean>} L */
 /** @typedef {{launch:L,sleep:(ms:number)=>Promise<void>,progress:(value:object)=>void}} H */
+/** @typedef {{stream:import('node:stream').Readable,length:number}} Upload */
 const ID = /^[0-9a-f]{32}$/;
 const FORMATS = ['pdf', 'epub', 'docx', 'md', 'markdown', 'txt'];
 const AUDIO = ['mp3', 'wav', 'm4b'];
@@ -115,8 +116,8 @@ export async function descriptor(file) {
   d.uiUrl = loopback(d.uiUrl, true);
   return d;
 }
-/** @param {D} d @param {string} route @param {string} [method] @param {object|Buffer} [body] */
-export async function request(d, route, method = 'GET', body) {
+/** @param {D} d @param {string} route @param {string} [method] @param {object|Buffer} [body] @param {Upload} [upload] */
+export async function request(d, route, method = 'GET', body, upload) {
   const bytes = body && (Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body)));
   const res = await new Promise(
     /** @param {(value:import('node:http').IncomingMessage)=>void} resolve */ (resolve, reject) => {
@@ -128,15 +129,18 @@ export async function request(d, route, method = 'GET', body) {
           headers: {
             Authorization: `Bearer ${d.token}`,
             'X-LTTS-Client': 'agent-skill',
-            'Content-Length': bytes ? bytes.length : 0,
-            'Content-Type': Buffer.isBuffer(body) ? 'application/octet-stream' : 'application/json',
+            'Content-Length': upload?.length ?? bytes?.length ?? 0,
+            'Content-Type':
+              upload || Buffer.isBuffer(body) ? 'application/octet-stream' : 'application/json',
           },
         },
         resolve,
       );
       req.setTimeout(30_000, () => req.destroy(new ClientError('request_timeout')));
       req.on('error', () => reject(new ClientError('connection_failed')));
-      req.end(bytes);
+      if (upload)
+        void pipeline(upload.stream, req).catch(() => reject(new ClientError('connection_failed')));
+      else req.end(bytes);
     },
   );
   const status = Number(res.statusCode);
@@ -265,8 +269,35 @@ export async function inputFile(file) {
   if (!stat.isFile()) fail('file_unavailable');
   if (!FORMATS.includes(path.extname(resolved).slice(1).toLowerCase()))
     fail('unsupported_document', 'unsupported');
-  if (!stat.size || stat.size > 128 * 1024 * 1024) fail('invalid_file_size');
+  if (!stat.size) fail('invalid_file_size');
   return { path: resolved, size: stat.size };
+}
+
+/** @param {string} input @returns {Promise<Upload>} */
+export async function openUpload(input) {
+  const target = localPath(await fs.realpath(localPath(input)));
+  if (!(await fs.stat(target)).isFile()) fail('file_unavailable');
+  const handle = await fs.open(target, 'r');
+  try {
+    const stat = await handle.stat();
+    if (!stat.isFile() || !stat.size) fail('invalid_file_size');
+    return { stream: handle.createReadStream({ start: 0, end: stat.size - 1 }), length: stat.size };
+  } catch (error) {
+    await handle.close();
+    throw error;
+  }
+}
+
+/** @param {number} bytes @param {number} warningBytes @param {H['progress']} progress */
+export function adviseLargeUpload(bytes, warningBytes, progress) {
+  if (bytes > warningBytes) {
+    progress({
+      code: 'large_upload',
+      bytes,
+      warningBytes,
+      message: 'This large file may take longer to process.',
+    });
+  }
 }
 /** @param {D} d @param {string|undefined} wanted */
 async function voice(d, wanted) {
@@ -406,7 +437,6 @@ async function waitReader(a, d, id, hooks) {
 async function documentCommand(a, d, status, file, hooks) {
   const command = a.positionals[0],
     voiceId = await voice(d, a.values.voice);
-  if (file.size > status.maxUploadBytes) fail('upload_too_large');
   const format = a.values.format || 'mp3';
   if (command === 'export' && (!AUDIO.includes(format) || !status.formats.includes(format)))
     fail('unsupported_export', 'unsupported');
@@ -414,11 +444,16 @@ async function documentCommand(a, d, status, file, hooks) {
     fail('ffmpeg_required', ACTION);
   const target =
     command === 'export' ? await outputPath(a.values.output, !!a.values.overwrite, format) : '';
-  /** @type {{id:string}} */ const document = await json(
-    d,
-    `/documents/upload?filename=${encodeURIComponent(path.basename(file.path))}`,
-    'POST',
-    await fs.readFile(file.path),
+  const upload = await openUpload(file.path);
+  adviseLargeUpload(upload.length, status.maxUploadBytes, hooks.progress);
+  /** @type {{id:string}} */ const document = await readJson(
+    await request(
+      d,
+      `/documents/upload?filename=${encodeURIComponent(path.basename(file.path))}`,
+      'POST',
+      undefined,
+      upload,
+    ),
   );
   if (!ID.test(document.id)) fail(BAD);
   if (command === 'export') {

@@ -38,6 +38,14 @@ PIPER = Credit(
         "using ONNX Runtime and eSpeak NG."
     ),
 )
+PIPER_RUSSIAN = Credit(
+    short="Synthetic voice · Piper, CC0 training data",
+    full=(
+        "Denis is a synthetic Russian voice from the Piper project. This checkpoint was trained on a CC0 Russian "
+        "recording collection published by the Open Home Foundation and fine-tuned from the CC0 Piper rdh base. "
+        "TTSNative runs the model locally using ONNX Runtime and eSpeak NG."
+    ),
+)
 CHATTERBOX = Credit(
     short="Synthetic voice · Chatterbox Turbo, MIT",
     full=(

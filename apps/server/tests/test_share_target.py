@@ -2,17 +2,24 @@
 # Copyright (c) 2026 Carson McRae
 """Purpose: Verify the OS share target uses authenticated browser navigation and the normal importer.
 
-Scope: Browser request metadata, a bounded single multipart document, LAN pairing and upload limits.
+Scope: Browser request metadata, a streamed single multipart document, LAN pairing and work limits.
 Does NOT belong: Installing or registering the PWA on a physical Android device.
 """
 
 from __future__ import annotations
 
+import asyncio
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
+from builders import make_padded_pdf
 from lan_support import FakeListener, paired, phone
+from ltts.common import MB
 from ltts.container import Services
+from ltts.documents.share import _file_body, _file_header
+from ltts.errors import DocumentExtractionError, InsufficientStorageError
 from ltts.lan.policy import SHARE_PATH, WorkBudget
 
 NAVIGATION = {"Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}
@@ -68,14 +75,76 @@ def test_reports_a_regular_import_refusal(client: TestClient) -> None:
     assert response.headers["location"] == f"{SHARE_PATH}?reason=upload"
 
 
-def test_limits_multipart_framing_and_individual_file_size(client: TestClient, services: Services) -> None:
-    cap = services.settings.max_upload_bytes
-    for overage in (1, 64 * 1024):
-        files = {"document": ("too-big.txt", b"x" * (cap + overage), "text/plain")}
-        response = client.post(SHARE_PATH, files=files, headers=NAVIGATION, follow_redirects=False)
-        assert response.headers["location"] == f"{SHARE_PATH}?reason=file"
+def test_rejects_non_multipart_and_truncated_share(client: TestClient, services: Services) -> None:
     plain = client.post(SHARE_PATH, content="wrong encoding", headers=NAVIGATION, follow_redirects=False)
     assert plain.headers["location"] == f"{SHARE_PATH}?reason=file"
+    headers = {**NAVIGATION, "Content-Type": "multipart/form-data; boundary=doc"}
+    truncated = (
+        b'--doc\r\nContent-Disposition: form-data; name="document"; filename="book.txt"\r\n\r\n' + b"partial" * 200
+    )
+    response = client.post(SHARE_PATH, content=truncated, headers=headers, follow_redirects=False)
+    assert response.headers["location"] == f"{SHARE_PATH}?reason=file"
+    assert not list(services.settings.path("tmp").glob("*.upload"))
+
+
+def test_share_keeps_boundary_like_file_bytes_when_stream_chunks_split_every_delimiter() -> None:
+    async def read() -> bytes:
+        marker = b"--doc"
+        content = b"first\r\n--doc_suffix\r\nlast"
+        body = marker + b'\r\nContent-Disposition: form-data; name="document"; filename="book.txt"\r\n\r\n'
+        body += content + b"\r\n" + marker + b"--\r\n"
+
+        async def chunks():  # type: ignore[no-untyped-def]
+            for index in range(len(body)):
+                yield body[index : index + 1]
+
+        stream = chunks()
+        name, remainder = await _file_header(stream, marker)
+        assert name == "book.txt"
+        return b"".join([chunk async for chunk in _file_body(stream, marker, remainder)])
+
+    assert asyncio.run(read()) == b"first\r\n--doc_suffix\r\nlast"
+
+
+def test_paired_device_can_share_and_upload_above_the_warning_threshold(
+    client: TestClient, services: Services, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(services.settings, "max_upload_mb", 1)
+    services.lan.listener = FakeListener()  # type: ignore[assignment]
+    device = paired(client, services)
+    pdf = make_padded_pdf(tmp_path / "Oversize.pdf", [["This illustrates a large PDF from a paired phone."]], 2 * MB)
+    with pdf.open("rb") as handle:
+        share = device.post(
+            SHARE_PATH,
+            files={"document": (pdf.name, handle, "application/pdf")},
+            headers={**NAVIGATION, "Origin": "null"},
+            follow_redirects=False,
+        )
+    assert share.headers["location"].startswith("/read/")
+    with pdf.open("rb") as handle:
+        direct = device.post(
+            "/api/documents/upload", params={"filename": pdf.name}, content=iter(lambda: handle.read(MB), b"")
+        )
+    assert direct.status_code == 201 and direct.json()["sizeBytes"] == pdf.stat().st_size
+
+
+@pytest.mark.parametrize(
+    "reason,error",
+    [
+        ("disk", InsufficientStorageError("local detail")),
+        ("processing", DocumentExtractionError("local detail", code="page_limit")),
+    ],
+)
+def test_share_redirects_with_a_safe_specific_error(
+    client: TestClient, services: Services, reason: str, error: Exception, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*_args):  # type: ignore[no-untyped-def]
+        raise error
+
+    monkeypatch.setattr(services.document_service, "ingest_file", refuse)
+    reply = client.post(SHARE_PATH, files=FILES, headers=NAVIGATION, follow_redirects=False)
+    assert reply.headers["location"] == f"{SHARE_PATH}?reason={reason}"
+    assert not list(services.settings.path("tmp").glob("*.upload"))
 
 
 def test_only_paired_lan_devices_can_share_and_upload_uses_the_work_budget(

@@ -107,6 +107,19 @@ def make_pdf(
     return out.getvalue()
 
 
+def make_padded_pdf(path: Path, pages: list[list[str]], size: int) -> Path:
+    """Create a large valid PDF by placing a padding comment before the cross-reference table."""
+    pdf = make_pdf(pages)
+    tail = pdf.rindex(b"\nstartxref\n")
+    xref = int(pdf[tail:].splitlines()[2])
+    padding = size - len(pdf)
+    with path.open("wb") as target:
+        target.write(pdf[:xref] + b"%")
+        target.seek(padding - 2, io.SEEK_CUR)
+        target.write(b"\n" + pdf[xref:tail] + f"\nstartxref\n{xref + padding}\n%%EOF\n".encode())
+    return path
+
+
 def make_docx(
     path: Path, blocks: list[tuple[str, str]], title: str | None = None, table: list[list[str]] | None = None
 ) -> Path:

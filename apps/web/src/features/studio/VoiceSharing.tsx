@@ -22,10 +22,11 @@ import type { VoiceProfile } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { closeOnly, Dialog } from '@/components/ui/Dialog';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
+import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
 import { Checkbox, Field, Input } from '@/components/ui/Field';
 import { VoiceFilePreview } from './VoiceFilePreview';
 
-const MAX_PACKAGE_BYTES = 40 * 1024 * 1024;
+const PACKAGE_WARNING_BYTES = 40 * 1024 * 1024;
 
 export function ShareVoiceButton({ profile }: Readonly<{ profile: VoiceProfile }>) {
   const [open, setOpen] = useState(false);
@@ -111,7 +112,6 @@ export function ImportVoiceButton() {
     setFile(null);
     preview.reset();
     if (!chosen.name.toLowerCase().endsWith('.ttsvoice')) setProblem('Choose a .ttsvoice file.');
-    else if (chosen.size > MAX_PACKAGE_BYTES) setProblem('That file is larger than 40 MB.');
     else {
       setFile(chosen);
       preview.mutate(chosen);
@@ -167,6 +167,7 @@ export function ImportVoiceButton() {
               }}
             />
           </div>
+          <LargeFileWarning bytes={file?.size} threshold={PACKAGE_WARNING_BYTES} />
           {preview.isPending ? (
             <StatusRegion className="text-sm text-muted">Checking the voice file…</StatusRegion>
           ) : null}

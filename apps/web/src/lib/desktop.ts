@@ -51,7 +51,8 @@ export const desktop = {
   snooze: (version: string) => invoke<void>('update_snooze', { version }),
   setAutoCheck: (enabled: boolean) => invoke<void>('update_set_auto', { enabled }),
   openFolder: (which: 'data' | 'logs' | 'notices') => invoke<void>('open_folder', { which }),
-  takeOpenDocument: () => invoke<ArrayBuffer>('take_open_document'),
+  openDocumentInfo: () => invoke<{ sizeBytes: number }>('open_document_info'),
+  takeOpenDocument: () => invoke<{ id: string }>('take_open_document'),
   windowAction: (action: 'minimize' | 'toggleMaximize' | 'close') => getCurrentWindow()[action](),
   setZoom: (factor: number) => getCurrentWebview().setZoom(factor),
   /** Stops the server and closes the app; the user's folders are deleted once it has closed. */

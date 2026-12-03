@@ -23,7 +23,7 @@ character voice, effect, pause and pronunciation you've set, so it sounds exactl
 | Subtitles      | MP3, WAV and M4B: adds a sentence-timed subtitle file (SRT). The download is then a ZIP with both.          |
 
 **Audiobook details** (closed at first) holds the **author**, **narrator**, **description** and a
-**cover** (a JPEG or PNG up to 5 MB). They're saved with the document and used by M4B, EPUB and
+**cover** (a JPEG or PNG). They're saved with the document and used by M4B, EPUB and
 Audiobookshelf.
 
 The format starts with your choice in **Settings → Playback → Export format**, which is MP3 unless you

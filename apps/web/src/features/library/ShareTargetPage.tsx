@@ -8,7 +8,22 @@
 import { FileUp } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { buttonClasses } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/Feedback';
+import { Banner, EmptyState } from '@/components/ui/Feedback';
+
+function shareProblem(reason: string | null) {
+  switch (reason) {
+    case 'pair':
+      return 'Pair this phone with the computer running TTSNative, then share the file again.';
+    case 'disk':
+      return 'The computer running TTSNative is low on disk space. Free up space and try again.';
+    case 'processing':
+      return 'This document exceeded a processing limit. Use Upload documents to see what needs to change.';
+    case 'file':
+      return 'Share one supported document. The file from this share could not be read.';
+    default:
+      return 'Keep TTSNative running on your computer and share one supported document, or use Upload documents to see the import error.';
+  }
+}
 
 export default function ShareTargetPage() {
   const [query] = useSearchParams();
@@ -23,9 +38,7 @@ export default function ShareTargetPage() {
         </Link>
       }
     >
-      {reason === 'pair'
-        ? 'Pair this phone with the computer running TTSNative, then share the file again.'
-        : 'Keep TTSNative running on your computer and share one supported document of up to 25 MB, or use Upload documents.'}
+      <Banner tone="error">{shareProblem(reason)}</Banner>
     </EmptyState>
   );
 }

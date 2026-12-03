@@ -97,13 +97,10 @@ describe('Audiobook details', () => {
     const huge = new File(['x'], 'huge.png', { type: 'image/png' });
     Object.defineProperty(huge, 'size', { value: 6 * 1024 * 1024 });
     await user.upload(input, huge);
-    expect(screen.getByRole('alert')).toHaveTextContent('The cover is larger than 5 MB.');
-    expect(calls.some((call) => call.path.endsWith('/cover'))).toBe(false);
-    const cover = new File(['png'], 'cover.png', { type: 'image/png' });
-    await user.upload(input, cover);
+    expect(screen.getByText('Large file')).toBeVisible();
     const preview = await screen.findByRole('img', { name: 'Cover preview' });
     expect(preview.getAttribute('src')).toMatch(new RegExp(`^/api/documents/${id}/cover\\?v=`));
-    expect(calls.find((call) => call.method === 'PUT' && call.path.endsWith('/cover'))?.body).toBe(cover); // prettier-ignore
+    expect(calls.find((call) => call.method === 'PUT' && call.path.endsWith('/cover'))?.body).toBe(huge); // prettier-ignore
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Remove cover' }));
     await waitFor(() => expect(screen.queryByRole('img', { name: 'Cover preview' })).not.toBeInTheDocument()); // prettier-ignore

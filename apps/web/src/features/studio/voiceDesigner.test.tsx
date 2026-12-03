@@ -104,6 +104,21 @@ async function generate(user: UserEvent, dialog: ReturnType<typeof within>) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Voice Designer', () => {
+  it('fills an editable prompt for English with a Russian accent', async () => {
+    const { calls } = server();
+    const user = userEvent.setup();
+    const dialog = await openDesigner(user);
+    await user.click(dialog.getByRole('button', { name: 'Fill Russian-accented English prompt' }));
+    const description = dialog.getByLabelText<HTMLTextAreaElement>('Describe your voice');
+    expect(description.value).toContain('fluent English with a clear, natural Russian accent');
+    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+    await user.type(description, ' End with a gentle tone.');
+    await user.click(dialog.getByRole('button', { name: 'Generate voices' }));
+    expect(calls.find((call) => call.path === PATH && call.method === 'POST')?.body).toContain(
+      'End with a gentle tone.',
+    );
+  });
+
   it('compares samples and saves a private voice, with an explicit name and confirmation', async () => {
     let saved = false;
     let attempts = 0;

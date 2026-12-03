@@ -8,6 +8,7 @@ Does NOT belong: Certifying installed builds or using existing personal library 
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -25,6 +26,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 import pytest
 from fastapi.testclient import TestClient
 
+from ltts import common
 from ltts import recovery_portable as backup
 from ltts import recovery_portable_router as router
 from ltts.container import Services
@@ -279,16 +281,8 @@ def test_publication_writes_a_verified_archive(
     assert not list(tmp_path.glob(".backup-*"))
 
 
-def test_bad_sqlite_bytes_and_archive_size_keeps_restore_unavailable(
-    services: Services, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_bad_sqlite_bytes_keep_restore_unavailable(services: Services, tmp_path: Path) -> None:
     path = _archive(services, tmp_path)
-    with monkeypatch.context() as limited:
-        with ZipFile(path) as zipped:
-            box = zipped.getinfo(backup.DATABASE).file_size
-        limited.setattr(backup, "MAX_UNPACK_BYTES", box)
-        with pytest.raises(ConflictError):
-            backup.archive_manifest(path)
     members, manifest = _read_entries(path)
     _replace_database(path, members, manifest, b"plaintext is not a library")
     with pytest.raises(ConflictError):
@@ -314,14 +308,22 @@ def test_upload_restores_a_downloaded_zip_into_a_new_library(
 
 
 @pytest.mark.parametrize(
-    ("length", "payload", "status"),
-    [("", b"zip", 400), ("1099511627777", b"", 413), ("4096", b"partial", 409), ("4", b"junk", 409)],
+    ("length", "payload", "code"),
+    [
+        ("", b"zip", "invalid_portable_backup"),
+        ("1099511627777", b"", "backup_upload_partial"),
+        ("4096", b"partial", "backup_upload_partial"),
+        ("4", b"junk", "invalid_portable_backup"),
+    ],
 )
 def test_upload_bounds_and_rejects_an_incomplete_or_invalid_backup(
-    services: Services, client: TestClient, length: str, payload: bytes, status: int
+    services: Services, client: TestClient, monkeypatch: pytest.MonkeyPatch, length: str, payload: bytes, code: str
 ) -> None:
+    # A large size hint with enough space reaches stream validation, even beyond the former 1 TiB ceiling.
+    monkeypatch.setattr(common.shutil, "disk_usage", lambda _: SimpleNamespace(free=2**41))
     response = client.post(ROUTE + "/restore-upload", content=payload, headers={"Content-Length": length})
-    assert response.status_code == status, response.text
+    assert response.status_code == 409, response.text
+    assert response.json()["error"]["code"] == code
     recovery = services.db.path.parent / "recovery"
     assert not list(recovery.glob("restored-*"))
     assert not list(recovery.glob(".uploading-portable-*"))
@@ -331,3 +333,19 @@ def test_upload_waits_until_an_active_backup_finishes(client: TestClient) -> Non
     with router._ARCHIVING:
         response = client.post(ROUTE + "/restore-upload", content=b"zip")
     assert response.status_code == 409 and response.json()["error"]["code"] == "backup_busy"
+
+
+def test_upload_explains_when_disk_fills_while_restoring(
+    services: Services, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    raw = _archive(services, tmp_path).read_bytes()
+
+    def disk_full(*_args: object) -> None:
+        raise OSError(errno.ENOSPC, "disk exhausted")
+
+    monkeypatch.setattr(backup, "_read_file", disk_full)
+    response = client.post(ROUTE + "/restore-upload", content=raw)
+    assert response.status_code == 507
+    assert "disk filled" in response.json()["error"]["message"]
+    recovery = services.db.path.parent / "recovery"
+    assert not list(recovery.glob("*portable-*"))

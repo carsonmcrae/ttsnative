@@ -5,10 +5,13 @@
  * Scope: Local form controls, defaults and limits for a Voice Designer request.
  * Does NOT belong: Submitting the request or showing its results.
  */
+import { Button } from '@/components/ui/Button';
 import { Field, Select, Textarea } from '@/components/ui/Field';
 
 const DESCRIPTION_LIMIT = 300;
 const PASSAGE_LIMIT = 200;
+const RUSSIAN_ACCENT_PROMPT =
+  'An adult man speaking fluent English with a clear, natural Russian accent. He grew up in Moscow. Speak clearly with measured pacing and a steady, warm tone for audiobook narration.';
 export const VOICE_NAME_LIMIT = 60;
 export const DEFAULT_DESIGN = {
   description: '',
@@ -49,6 +52,14 @@ export function VoiceDesignInputs({
           />
         )}
       </Field>
+      <Button
+        size="sm"
+        variant="subtle"
+        className="self-start"
+        onClick={() => onChange({ ...draft, description: RUSSIAN_ACCENT_PROMPT })}
+      >
+        Fill Russian-accented English prompt
+      </Button>
       <Field
         label="Audition passage"
         hint="Use 15–200 characters. Every candidate reads this same text so you can compare."

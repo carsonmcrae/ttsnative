@@ -23,7 +23,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import Field
 
-from ltts.common import MB, ApiModel, ensure_free_space, new_id, save_request_body
+from ltts.common import ApiModel, new_id, save_request_body
 from ltts.container import ServicesDep
 from ltts.engines.base import Delivery
 from ltts.errors import ConflictError
@@ -32,12 +32,11 @@ from ltts.voices.blends import BLEND_ENGINE, BlendIn, BlendOut
 from ltts.voices.cleanup import MAX_BASS_BOOST_DB, MAX_TREBLE_CUT_DB, Cleanup, RecordingCheck
 from ltts.voices.matched import MatchedVoiceIn, MatchedVoiceOut, create_matched_voice
 from ltts.voices.profiles import CONSENT_STATEMENT, VoiceProfileOut
-from ltts.voices.sharing import MAX_PACKAGE_BYTES, VoicePreview, package_name
+from ltts.voices.sharing import VoicePreview, package_name
 from ltts.voices.tuning import SAMPLE_TEXTS, Arm
 
 router = APIRouter(prefix="/api/voice-profiles", tags=["voice studio"])
 ProfileId = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")]
-MAX_REFERENCE_BYTES = 20 * MB
 WAV_MEDIA_TYPE = "audio/wav"  # recordings and samples played back in the studio
 
 
@@ -63,12 +62,10 @@ def cleanup_params(
 CleanupDep = Annotated[Cleanup, Depends(cleanup_params)]
 
 
-async def receive_upload(request: Request, services: ServicesDep, max_bytes: int = MAX_REFERENCE_BYTES) -> FsPath:
-    """Save a raw audio request body to ``data/tmp``; the caller deletes it when done."""
-    tmp = services.settings.path("tmp")
-    ensure_free_space(tmp, max_bytes, services.settings.min_free_disk_mb)
-    target = tmp / f"{new_id()}.audio"
-    await save_request_body(request, target, max_bytes)
+async def receive_upload(request: Request, services: ServicesDep) -> FsPath:
+    """Stage a recording or voice package on disk; the caller deletes it when done."""
+    target = services.settings.path("tmp") / f"{new_id()}.audio"
+    await save_request_body(request, target, reserve_mb=services.settings.min_free_disk_mb)
     return target
 
 
@@ -134,7 +131,7 @@ async def create_profile(
 @router.post("/import/preview")
 async def preview_voice_file(request: Request, services: ServicesDep) -> VoicePreview:
     """What a ``.ttsvoice`` package holds, checked exactly as an import would be, without saving it."""
-    target = await receive_upload(request, services, MAX_PACKAGE_BYTES)
+    target = await receive_upload(request, services)
     try:
         return await run_in_threadpool(services.voice_sharing.preview, target)
     finally:
@@ -149,7 +146,7 @@ async def import_voice(
     name: Annotated[str | None, Query(min_length=1, max_length=60)] = None,
 ) -> VoiceProfileOut:
     """Import a ``.ttsvoice`` package someone shared, once the importer confirms the owner's permission."""
-    target = await receive_upload(request, services, MAX_PACKAGE_BYTES)
+    target = await receive_upload(request, services)
     try:
         return await run_in_threadpool(services.voice_sharing.import_package, target, consent, name)
     finally:

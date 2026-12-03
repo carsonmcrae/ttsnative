@@ -17,6 +17,7 @@ import { Field, Input, Textarea } from '@/components/ui/Field';
 import { DictationButton, insertDictation } from '@/components/ui/DictationButton';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { FilePicker } from '@/components/ui/FilePicker';
+import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
 import { usePageTitle } from '@/components/ui/Layout';
 import { FailureBanner, RecoverableError } from '@/components/ui/RecoverableError';
 import type { PlaybackController, PlayerState } from '@/features/player/controller';
@@ -210,6 +211,7 @@ export default function SimpleTtsPage() {
             TXT, Markdown, text-based PDF, DOCX or EPUB
           </p>
         </div>
+        <LargeFileWarning bytes={openFile.variables?.size} />
         {openFile.error ? (
           <FailureBanner error={openFile.error} title="Couldn’t open this file" />
         ) : null}

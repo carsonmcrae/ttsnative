@@ -138,8 +138,8 @@ appearance settings are saved per device.
 ### Share a document from Android
 
 After enabling trusted HTTPS, install TTSNative from Chrome on Android and pair the phone at the
-same HTTPS address. In your file app, tap **Share → TTSNative** to import one supported file up to
-25 MB while the computer is running TTSNative. With standard HTTP LAN mode or on iPhone, use
+same HTTPS address. In your file app, tap **Share → TTSNative** to import one supported file while
+the computer is running TTSNative. With standard HTTP LAN mode or on iPhone, use
 **Upload documents** in the Library.
 
 ## While LAN mode is on

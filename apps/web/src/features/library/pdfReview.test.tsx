@@ -79,7 +79,9 @@ describe('reviewing scanned PDF pages', () => {
     expect(submit).toBeDisabled();
     const picker = dialog.getByLabelText('Choose PDF file');
     const file = pdf();
+    Object.defineProperty(file, 'size', { value: 120 * 1024 * 1024 });
     await user.upload(picker, file);
+    expect(dialog.getByText('Large file')).toBeVisible();
     expect(picker).toHaveAccessibleDescription(file.name);
     expect(dialog.getByText(file.name, { exact: true })).toBeVisible();
     const first = dialog.getByLabelText('First page');

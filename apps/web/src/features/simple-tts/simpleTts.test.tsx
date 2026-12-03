@@ -228,7 +228,9 @@ it('replaces the draft only after a file has been opened and lets its text be ed
   const field = screen.getByLabelText('Open file');
   fireEvent.change(field, { target: { files: [] } });
   const file = new File([PASSAGE], 'passage.txt', { type: 'text/plain' });
+  Object.defineProperty(file, 'size', { value: 26 * 1024 * 1024 });
   await user.upload(field, file);
+  expect(screen.getByText('Large file')).toBeVisible();
   expect(await screen.findByText('Opening file…')).toBeVisible();
   expect(screen.getByLabelText('Text to read')).toBeDisabled();
   expect(screen.getByLabelText('Text to read')).toHaveValue('Current draft');

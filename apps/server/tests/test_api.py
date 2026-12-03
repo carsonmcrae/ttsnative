@@ -10,8 +10,12 @@ Does NOT belong: Middleware security tests (test_security.py) or real inference.
 
 from __future__ import annotations
 
+import asyncio
 import io
+import sqlite3
 import time
+from collections.abc import AsyncIterator
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -19,10 +23,15 @@ import pytest
 import soundfile as sf
 from fastapi.testclient import TestClient
 
-from builders import make_docx, make_epub, make_pdf
+from builders import make_docx, make_epub, make_padded_pdf, make_pdf
 from conftest import FakeEngine
-from ltts import __version__
+from ltts import __version__, common
+from ltts.app import create_app
+from ltts.common import MB, save_upload_stream
 from ltts.config import Settings
+from ltts.container import build_services
+from ltts.documents.originals import save_source
+from ltts.errors import DocumentExtractionError, InsufficientStorageError
 
 
 def upload(client: TestClient, name: str, data: bytes):  # type: ignore[no-untyped-def]
@@ -31,6 +40,16 @@ def upload(client: TestClient, name: str, data: bytes):  # type: ignore[no-untyp
 
 def test_health(client: TestClient) -> None:
     assert client.get("/api/health").json() == {"status": "ok", "version": __version__}
+
+
+def test_original_storage_explains_sqlite_single_value_limit() -> None:
+    with closing(sqlite3.connect(":memory:")) as conn:
+        conn.execute("CREATE TABLE document_sources (document_id, content, formatting, edited_markdown)")
+        conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 1024)
+        with pytest.raises(DocumentExtractionError, match="library could not store") as exc:
+            save_source(conn, "one-book", b"a" * 2048, "plain")
+        assert exc.value.code == "original_storage_limit"
+        assert conn.execute("SELECT count(*) FROM document_sources").fetchone() == (0,)
 
 
 def test_upload_each_format_and_read_back(client: TestClient, tmp_path: Path) -> None:
@@ -61,21 +80,102 @@ def test_upload_errors_are_specific(client: TestClient) -> None:
 
 
 def with_upload_limit(settings: Settings, engines: dict[str, FakeEngine], megabytes: int) -> TestClient:
-    """A client for an app whose general upload limit is ``megabytes`` (the default is 25)."""
-    from ltts.app import create_app
-    from ltts.container import build_services
-
+    """A client with a small warning threshold and general non-file request cap."""
     small = settings.model_copy(update={"max_upload_mb": megabytes})
     services = build_services(small, isolate_extraction=False, engine_factory=lambda _s, _m: list(engines.values()))
     return TestClient(create_app(small, services=services), headers={"X-LTTS-Client": "web"})
 
 
-def test_upload_size_limit_is_enforced_server_side(settings: Settings, engines: dict[str, FakeEngine]) -> None:
-    with with_upload_limit(settings, engines, 1) as client:
-        response = upload(client, "big.txt", b"a" * (1024 * 1024 + 10))
-    assert response.status_code == 413
-    assert response.json()["error"]["code"] == "payload_too_large"
-    assert not list((settings.resolved_data_dir / "tmp").glob("*.upload"))
+def test_imports_a_120_mib_900_page_pdf_as_one_document(
+    settings: Settings, engines: dict[str, FakeEngine], tmp_path: Path
+) -> None:
+    services = build_services(settings, isolate_extraction=True, engine_factory=lambda _s, _m: list(engines.values()))
+    marks = ["".join(chr(97 + index // place % 26) for place in (676, 26, 1)) for index in range(900)]
+    pages = [[f"The sound of the distant morning train is marked {mark}."] for mark in marks]
+    pdf = make_padded_pdf(tmp_path / "large-book.pdf", pages, 120 * MB)
+    size = pdf.stat().st_size
+    with TestClient(create_app(settings, services=services), headers={"X-LTTS-Client": "web"}) as client:
+        with pdf.open("rb") as reader:
+            response = client.post(
+                "/api/documents/upload",
+                params={"filename": pdf.name},
+                headers={"Content-Length": str(size)},
+                content=iter(lambda: reader.read(MB), b""),
+            )
+        assert response.status_code == 201, response.text
+        document = response.json()
+        assert document["pageCount"] == 900 and document["sizeBytes"] == size >= 120 * MB
+        assert document["segmentCount"] == 900 and len(client.get("/api/documents").json()) == 1
+    with services.db.connect() as conn:
+        assert conn.execute("SELECT length(content) FROM document_sources").fetchone()[0] == size
+    assert not list(settings.path("tmp").glob("*.upload"))
+
+
+def test_large_document_preview_and_simple_tts_keep_processing_limits(
+    loopback_client: TestClient, settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "max_upload_mb", 1)
+    pdf = make_padded_pdf(
+        tmp_path / "large.pdf", [["This first page can be read aloud."], ["A second readable page."]], 2 * MB
+    )
+    with pdf.open("rb") as reader:
+        preview = loopback_client.post(
+            "/api/documents/ocr-preview",
+            params={"filename": pdf.name, "firstPage": 2},
+            content=iter(lambda: reader.read(MB), b""),
+        )
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["pageCount"] == 2 and preview.json()["pages"][0]["page"] == 2
+    with pdf.open("rb") as reader:
+        opened = loopback_client.post(
+            "/api/simple-tts/open", params={"filename": pdf.name}, content=iter(lambda: reader.read(MB), b"")
+        )
+    assert opened.status_code == 200 and "A second readable page." in opened.json()["text"]
+
+    monkeypatch.setattr(settings, "max_pdf_pages", 1)
+    with pdf.open("rb") as reader:
+        rejected = loopback_client.post(
+            "/api/documents/upload", params={"filename": pdf.name}, content=iter(lambda: reader.read(MB), b"")
+        )
+    assert rejected.status_code == 422 and rejected.json()["error"]["code"] == "page_limit"
+    with pdf.open("rb") as reader:
+        selected = loopback_client.post(
+            "/api/documents/ocr-preview",
+            params={"filename": pdf.name, "firstPage": 2},
+            content=iter(lambda: reader.read(MB), b""),
+        )
+    assert selected.status_code == 200 and selected.json()["pages"][0]["page"] == 2
+    assert not list(settings.path("tmp").glob("*.upload"))
+
+
+def test_streamed_upload_rechecks_space_and_removes_partial_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[tuple[int, int]] = []
+
+    def space(_directory: Path, needed: int, reserve: int) -> None:
+        seen.append((needed, reserve))
+        if len(seen) == 2:
+            raise InsufficientStorageError("Test disk filled between chunks.")
+
+    async def chunks() -> AsyncIterator[bytes]:
+        yield b"first"
+        yield b"second"
+
+    monkeypatch.setattr(common, "ensure_free_space", space)
+    target = tmp_path / "partial.upload"
+    with pytest.raises(InsufficientStorageError):
+        asyncio.run(save_upload_stream(chunks(), target, reserve_mb=1))
+    assert seen == [(5, 1), (6, 1)]
+    assert not target.exists()
+
+    async def canceled() -> AsyncIterator[bytes]:
+        yield b"first"
+        raise asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(save_upload_stream(canceled(), target))
+    assert not target.exists()
 
 
 def test_bigger_bodies_are_allowed_only_where_a_route_takes_them(

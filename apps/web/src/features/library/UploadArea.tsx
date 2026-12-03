@@ -2,8 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Add documents to the library by file picker, drag-and-drop, pasting text or a web page.
- * Scope: Client-side pre-checks (type and size, for fast feedback only — the server re-validates
- *   everything), upload progress, server error display, and the paste-text dialog.
+ * Scope: File type checks, advisory size warnings, upload progress, server errors and pasted text.
  * Does NOT belong: Extraction rules (server) or library listing.
  */
 import { ChevronDown, ClipboardPaste, FileUp, Globe, ScanText, UploadCloud } from 'lucide-react';
@@ -17,6 +16,7 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Input, Textarea } from '@/components/ui/Field';
+import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
 import { Popover } from '@/components/ui/Menu';
 import { IndeterminateBar } from '@/components/ui/Spinner';
 import { cn } from '@/lib/cn';
@@ -25,7 +25,6 @@ import { SpeechMarksOption } from './SpeechMarksOption';
 
 const ACCEPTED = '.txt,.md,.markdown,.pdf,.docx,.epub,.html,.htm,.fb2,.fb2.zip,.mobi,.azw,.azw3';
 const ACCEPTED_EXTENSIONS = new Set(ACCEPTED.split(','));
-const CLIENT_MAX_BYTES = 25 * 1024 * 1024;
 // These errors affect the queue as a whole. Other errors belong to the current file.
 const STOP_IMPORT = new Set(['lan_busy', 'document_limit', 'network_error', 'device_not_paired']);
 
@@ -35,18 +34,16 @@ function extensionOf(name: string): string {
   return lower.endsWith('.fb2.zip') ? '.fb2.zip' : lower.slice(lower.lastIndexOf('.'));
 }
 
-export function precheck(file: File, maxBytes = CLIENT_MAX_BYTES): string | null {
+export function precheck(file: File): string | null {
   if (!ACCEPTED_EXTENSIONS.has(extensionOf(file.name)))
     return `“${file.name}” isn't a supported format. Use TXT, Markdown, PDF, DOCX, EPUB, HTML, FB2 or MOBI.`;
   if (file.size === 0) return `“${file.name}” is empty.`;
-  if (file.size > maxBytes)
-    return `“${file.name}” is larger than the ${Math.round(maxBytes / 1048576)} MB limit.`;
   return null;
 }
 
 type Outcome = { filename: string; documentId: string } | { filename: string; error: string };
 type UploadState =
-  | { kind: 'uploading'; filename: string; number: number; total: number }
+  | { kind: 'uploading'; filename: string; bytes: number; number: number; total: number }
   | { kind: 'finished'; outcomes: Outcome[]; total: number };
 
 async function uploadOne(
@@ -107,7 +104,13 @@ export function useDocumentIntake() {
       for (const [index, file] of files.entries()) {
         if (!active.current) break;
         const { outcome, stop } = await uploadOne(file, upload, single, () =>
-          setState({ kind: 'uploading', filename: file.name, number: index + 1, total }),
+          setState({
+            kind: 'uploading',
+            filename: file.name,
+            bytes: file.size,
+            number: index + 1,
+            total,
+          }),
         );
         if (single && 'documentId' in outcome && active.current) {
           busy.current = false;
@@ -367,25 +370,28 @@ export function UploadStatus({
   if (!state) return null;
   if (state.kind === 'uploading') {
     return (
-      <StatusRegion className="mb-6 rounded-[var(--radius-lg)] border border-line bg-surface p-4">
-        <p className="mb-3 text-sm">
-          Reading <span className="font-medium [overflow-wrap:anywhere]">{state.filename}</span>…{' '}
-          {state.total === 1
-            ? 'Large PDFs and books can take a few seconds.'
-            : `File ${state.number} of ${state.total}`}
-        </p>
-        <IndeterminateBar />
-      </StatusRegion>
+      <div className="mb-6 grid gap-3">
+        <LargeFileWarning bytes={state.bytes} />
+        <StatusRegion
+          label="Document import progress"
+          className="rounded-[var(--radius-lg)] border border-line bg-surface p-4"
+        >
+          <p className="mb-3 text-sm">
+            Reading <span className="font-medium [overflow-wrap:anywhere]">{state.filename}</span>…
+            {state.total > 1 ? ` File ${state.number} of ${state.total}` : null}
+          </p>
+          <IndeterminateBar />
+        </StatusRegion>
+      </div>
     );
   }
   const { outcomes, total } = state;
   const errors = outcomes.filter((outcome) => 'error' in outcome);
   const added = outcomes.length - errors.length;
   const unattempted = total - outcomes.length;
-  const incompleteTone = added === 0 ? 'error' : 'warning';
   return (
     <Banner
-      tone={added === total ? 'success' : incompleteTone}
+      tone={added === total ? 'success' : 'error'}
       title={
         total === 1 ? "That document couldn't be added" : `Added ${added} of ${total} documents`
       }

@@ -28,7 +28,7 @@ needs to reach the computer running TTSNative over the local network.
 Choose whichever suits you:
 
 - Choose **Upload documents** and select one or more PDF, Word (DOCX), EPUB, Kindle (MOBI), FB2,
-  HTML, Markdown or plain text files, up to 25 MB each.
+  HTML, Markdown or plain text files. Large files display a processing warning.
 - Drag files anywhere onto the Library page.
 - **Paste text**, give it an optional title, and choose **Add to library**.
 - Open **More import options** to import a web page by its address or review and correct scanned

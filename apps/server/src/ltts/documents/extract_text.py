@@ -10,11 +10,14 @@ Does NOT belong: Markdown structure (``extract_markdown.py``).
 
 from __future__ import annotations
 
+import os
 import re
+from collections.abc import Iterable
 from pathlib import Path
 
 from ltts.documents.normalize import clean_inline, clean_text
-from ltts.documents.structures import Block, ExtractedSection, Extraction
+from ltts.documents.structures import Block, ExtractedSection, Extraction, ExtractionLimits
+from ltts.errors import DocumentExtractionError
 
 _CHAPTER = re.compile(
     r"^(chapter|part|book|prologue|epilogue|section)\b[\w .:'’-]{0,60}$|^[IVXLC]{1,7}\.?$", re.IGNORECASE
@@ -40,9 +43,13 @@ def text_paragraphs(text: str) -> list[str]:
 
 
 def text_to_extraction(text: str, title: str | None) -> Extraction:
+    return _paragraphs_to_extraction(text_paragraphs(text), title)
+
+
+def _paragraphs_to_extraction(paragraphs: Iterable[str], title: str | None) -> Extraction:
     sections: list[ExtractedSection] = []
     current = ExtractedSection(title=title or "Text")
-    for para in text_paragraphs(text):
+    for para in paragraphs:
         if len(para) <= 70 and _CHAPTER.match(para):
             if current.blocks:
                 sections.append(current)
@@ -54,5 +61,58 @@ def text_to_extraction(text: str, title: str | None) -> Extraction:
     return Extraction(title=title, sections=sections)
 
 
-def extract_text_file(path: Path, title: str | None) -> Extraction:
-    return text_to_extraction(decode_bytes(path.read_bytes()), title)
+def _read_paragraphs(path: Path, encoding: str, errors: str, limit: int) -> Iterable[str]:
+    """Retain readable lines; a blank line inside the document switches to paragraph mode."""
+    groups: list[list[str]] = [[]]
+    have_break = False
+    chars = 0
+    line_limit = 4 * limit
+    with path.open(encoding=encoding, errors=errors) as source:
+        while raw := source.readline(line_limit + 1):
+            line = clean_inline(raw)
+            chars += len(line)
+            if chars > limit:
+                raise DocumentExtractionError(
+                    f"This document has more than {limit:,} readable characters. Split the text and try again.",
+                    code="text_limit",
+                )
+            if len(raw) > line_limit:
+                raise DocumentExtractionError(
+                    "A line is too long for the text reader. Add line breaks and try again.", code="document_limit"
+                )
+            if not line:
+                have_break = bool(groups[-1])
+                continue
+            if have_break:
+                groups.append([])
+                have_break = False
+            groups[-1].append(line)
+    return groups[0] if len(groups) == 1 else (" ".join(group) for group in groups)
+
+
+def extract_text_file(path: Path, title: str | None, limits: ExtractionLimits) -> Extraction:
+    with path.open("rb") as source:
+        head = source.read(3)
+    limit = limits.max_text_chars
+    if head.startswith(b"\xef\xbb\xbf"):
+        paragraphs = _read_paragraphs(path, "utf-8-sig", "replace", limit)
+    elif head.startswith((b"\xff\xfe", b"\xfe\xff")):
+        paragraphs = _read_paragraphs(path, "utf-16", "replace", limit)
+    else:
+        try:
+            paragraphs = _read_paragraphs(path, "utf-8", "strict", limit)
+        except UnicodeDecodeError:
+            paragraphs = _read_paragraphs(path, "cp1252", "replace", limit)
+    return _paragraphs_to_extraction(paragraphs, title)
+
+
+def read_structured_source(path: Path, limits: ExtractionLimits, kind: str) -> bytes:
+    """Bound whole-source parsers using the same source budget as an extracted archive."""
+    with path.open("rb") as source:
+        size = os.fstat(source.fileno()).st_size
+        if size > limits.max_archive_uncompressed_bytes:
+            raise DocumentExtractionError(
+                f"This {kind} has too much source material to process in one pass. Split it or remove unused markup.",
+                code="document_limit",
+            )
+        return source.read(size)

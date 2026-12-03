@@ -21,7 +21,7 @@ from weakref import finalize
 
 from ltts.db import Database
 from ltts.documents.structures import DocumentType
-from ltts.errors import DocumentExtractionError, NotFoundError, UnsupportedDocumentError
+from ltts.errors import DocumentExtractionError, InsufficientStorageError, NotFoundError, UnsupportedDocumentError
 
 CHUNK = 256 * 1024
 
@@ -61,14 +61,26 @@ def save_source(
         stream = source.open("rb")
     else:
         size, stream = len(source), io.BytesIO(source)
-    with stream as reader:
-        row = conn.execute(
-            "INSERT INTO document_sources (document_id, content, formatting, edited_markdown) "
-            "VALUES (?, zeroblob(?), ?, ?)",
-            (document_id, size, formatting, edited_markdown),
-        ).lastrowid
-        with conn.blobopen("document_sources", "content", cast(int, row)) as blob:
-            shutil.copyfileobj(reader, blob, CHUNK)
+    try:
+        with stream as reader:
+            row = conn.execute(
+                "INSERT INTO document_sources (document_id, content, formatting, edited_markdown) "
+                "VALUES (?, zeroblob(?), ?, ?)",
+                (document_id, size, formatting, edited_markdown),
+            ).lastrowid
+            with conn.blobopen("document_sources", "content", cast(int, row)) as blob:
+                shutil.copyfileobj(reader, blob, CHUNK)
+    except sqlite3.Error as error:
+        if getattr(error, "sqlite_errorcode", None) == sqlite3.SQLITE_TOOBIG:
+            raise DocumentExtractionError(
+                "The library could not store an original this large. Split it into smaller files and try again.",
+                code="original_storage_limit",
+            ) from error
+        if getattr(error, "sqlite_errorcode", None) == sqlite3.SQLITE_FULL:
+            raise InsufficientStorageError(
+                "The disk filled while saving the original. Free up space and try again."
+            ) from error
+        raise
 
 
 class StoredMarkdown(NamedTuple):

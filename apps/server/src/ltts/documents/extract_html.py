@@ -18,7 +18,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 from ltts.documents.extract_markdown import SectionBuilder
-from ltts.documents.extract_text import decode_bytes
+from ltts.documents.extract_text import decode_bytes, read_structured_source
 from ltts.documents.html_text import BLOCKS, HEADINGS, BlockBuilder
 from ltts.documents.normalize import clean_inline
 from ltts.documents.structures import ExtractedSection, Extraction, ExtractionLimits
@@ -218,4 +218,4 @@ def html_to_extraction(
 
 
 def extract_html_file(path: Path, title: str | None, limits: ExtractionLimits) -> Extraction:
-    return html_to_extraction(decode_html(path.read_bytes()), title, limits)
+    return html_to_extraction(decode_html(read_structured_source(path, limits, "HTML file")), title, limits)

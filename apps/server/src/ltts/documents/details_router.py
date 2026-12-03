@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse
 
 from ltts.common import new_id, save_request_body
 from ltts.container import ServicesDep
-from ltts.documents.details import MAX_COVER_BYTES, DetailsIn, DetailsOut
+from ltts.documents.details import DetailsIn, DetailsOut
 from ltts.errors import NotFoundError
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
@@ -40,7 +40,7 @@ async def upload_cover(document_id: DocumentId, request: Request, services: Serv
     services.document_repo.get(document_id)
     target = services.settings.path("tmp") / f"{new_id()}.cover"
     try:
-        await save_request_body(request, target, MAX_COVER_BYTES + 1)
+        await save_request_body(request, target, reserve_mb=services.settings.min_free_disk_mb)
         return services.details.set_cover(document_id, target)
     finally:
         target.unlink(missing_ok=True)

@@ -329,7 +329,7 @@ test('job recovery actions and downloads reuse the existing export endpoints', a
     'export_not_ready',
   );
 });
-test('missing models, voice IDs, ffmpeg and file limits cause no upload', async (t) => {
+test('missing models, voice IDs and ffmpeg cause no upload', async (t) => {
   const f = await fixture(t),
     file = await f.file('txt'),
     out = path.join(f.root, 'x.mp3');
@@ -345,9 +345,27 @@ test('missing models, voice IDs, ffmpeg and file limits cause no upload', async 
     (await f.run(['export', file, '--format', 'm4b', '--output', out])).code,
     'ffmpeg_required',
   );
-  f.model.maxUploadBytes = 1;
-  assert.equal((await f.run(['read', file])).code, 'upload_too_large');
   assert(!f.requests.some((r) => r.path === '/documents/upload'));
+});
+test('advises on an oversized file and streams it to the local reader', async (t) => {
+  const f = await fixture(t);
+  const file = await f.file('txt');
+  /** @type {object[]} */
+  const events = [];
+  f.model.maxUploadBytes = 1;
+  const result = await f.run(['read', file], { progress: (event) => events.push(event) });
+  assert.equal(result.code, 'playback_started');
+  const uploaded = f.requests.find((request) => request.path === '/documents/upload');
+  assert.equal(uploaded?.body.toString(), PRIVATE);
+  assert.equal(uploaded?.headers['content-length'], String(Buffer.byteLength(PRIVATE)));
+  assert.deepEqual(events, [
+    {
+      code: 'large_upload',
+      bytes: Buffer.byteLength(PRIVATE),
+      warningBytes: 1,
+      message: 'This large file may take longer to process.',
+    },
+  ]);
 });
 test('local validation rejects missing/unsupported files, unsafe paths and invalid options', async (t) => {
   const f = await fixture(t);

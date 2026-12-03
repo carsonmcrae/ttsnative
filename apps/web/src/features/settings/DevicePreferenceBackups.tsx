@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { closeOnly, ConfirmDialog } from '@/components/ui/Dialog';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { FilePicker } from '@/components/ui/FilePicker';
+import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
 import {
   collectDevicePreferences,
   type PreferenceChange,
@@ -53,6 +54,7 @@ export function DevicePreferenceBackups() {
   const [reading, setReading] = useState(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
+  const [bytes, setBytes] = useState<number>();
 
   function download() {
     setStatus('');
@@ -80,6 +82,7 @@ export function DevicePreferenceBackups() {
     setStatus('');
     setError('');
     setPreview(null);
+    setBytes(file.size);
     setReading(true);
     try {
       const changes = await previewDevicePreferences(file);
@@ -137,6 +140,7 @@ export function DevicePreferenceBackups() {
           }}
         />
       </div>
+      {preview ? null : <LargeFileWarning bytes={bytes} threshold={256 * 1024} />}
       {error ? <Banner tone="error">{error}</Banner> : null}
       <StatusRegion className="text-muted empty:sr-only">
         {reading ? 'Reading device preferences…' : status}
@@ -145,7 +149,12 @@ export function DevicePreferenceBackups() {
         <ConfirmDialog
           open
           title="Restore device preferences?"
-          description={<ChangePreview changes={preview} />}
+          description={
+            <div className="grid gap-3">
+              <LargeFileWarning bytes={bytes} threshold={256 * 1024} />
+              <ChangePreview changes={preview} />
+            </div>
+          }
           confirmLabel="Restore preferences"
           onOpenChange={closeOnly(() => setPreview(null))}
           onConfirm={() => restore(preview)}

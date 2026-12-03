@@ -8,18 +8,20 @@ Does NOT belong: Real-model inference tests, which are in test_inference.py.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 
 import numpy as np
 import pytest
 
 from ltts.engines.base import VoiceSpec
-from ltts.engines.piper import ARTIFACT, PiperEngine
+from ltts.engines.piper import ARTIFACT, ENGLISH, RUSSIAN, PiperEngine, PiperPack
 from ltts.errors import ConflictError, EngineUnavailableError, SynthesisError
 from ltts.jobs import JobContext
 from ltts.modelstore.store import Damage, ModelDamagedError, ModelStore
+from ltts.synthesis.router import PreviewRequest, preview_voice
 
 
 @pytest.fixture
@@ -89,8 +91,57 @@ def test_install_progress_repair_damage_and_uninstall(store: Mock) -> None:
     store.remove.assert_called_once_with(ARTIFACT)
 
 
+def test_russian_pack_installs_independently(store: Mock) -> None:
+    store.is_installed.side_effect = lambda artifact: artifact == ARTIFACT
+    english = PiperEngine(store)
+    russian = PiperEngine(store, RUSSIAN)
+    assert english.is_ready() and not russian.is_ready()
+    [denis] = russian.voices()
+    assert (denis.id, denis.name, denis.language, denis.language_code) == (
+        "piper-ru:denis",
+        "Denis",
+        "Russian (Russia)",
+        "ru-ru",
+    )
+    assert not denis.available and "CC0" in denis.attribution
+    assert russian.info().name == "Piper Russian"
+    assert russian.info().install_options[0].label == "Russian voice pack"
+    assert russian.install(Mock(spec=JobContext), None) == {"artifact": RUSSIAN.artifact}
+    assert store.install.call_args.args[0] == RUSSIAN.artifact
+    russian.uninstall()
+    store.remove.assert_called_once_with(RUSSIAN.artifact)
+
+
+def test_russian_voice_preview_uses_russian_sample_unless_the_user_supplies_text(tmp_path: Path) -> None:
+    services = Mock()
+    services.synthesis.render = AsyncMock(
+        return_value=Mock(path=tmp_path / "preview.wav", duration_s=1.0, key="preview")
+    )
+    request = Mock()
+    voice_id = "piper-ru:denis"
+    asyncio.run(preview_voice(request, services, voice_id, PreviewRequest()))
+    assert services.synthesis.render.call_args.args[1].startswith("Смотритель маяка")
+    custom = "Сегодня хорошая погода."
+    asyncio.run(preview_voice(request, services, voice_id, PreviewRequest(text=custom)))
+    assert services.synthesis.render.call_args.args[1] == custom
+
+
+@pytest.mark.parametrize(
+    ("pack", "key", "text", "normalized", "locale"),
+    [
+        (ENGLISH, "kristin", "Hi \n there!", "Hi there!", "en-us"),
+        (RUSSIAN, "denis", "Добрый \n день!", "Добрый день!", "ru"),
+    ],
+)
 def test_loaded_model_receives_padded_phonemes_and_native_pace(
-    store: Mock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    store: Mock,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    pack: PiperPack,
+    key: str,
+    text: str,
+    normalized: str,
+    locale: str,
 ) -> None:
     config = tmp_path / "voice.json"
     config.write_text(
@@ -111,13 +162,13 @@ def test_loaded_model_receives_padded_phonemes_and_native_pace(
     tokenizer.phonemize.return_value = "ã!☃"
     monkeypatch.setattr("ltts.engines.piper.onnxruntime", lambda: runtime)
     monkeypatch.setattr("kokoro_onnx.tokenizer.Tokenizer", Mock(return_value=tokenizer))
-    engine = PiperEngine(store)
-    voice = VoiceSpec("kristin")
-    clip = engine.synthesize("Hi \n there!", voice, 3.0)
+    engine = PiperEngine(store, pack)
+    voice = VoiceSpec(key)
+    clip = engine.synthesize(text, voice, 3.0)
     runtime.InferenceSession.assert_called_once_with(
-        str(tmp_path / "en_US-kristin-medium.onnx"), providers=["CPUExecutionProvider"]
+        str(tmp_path / f"{pack.filename_locale}-{key}-medium.onnx"), providers=["CPUExecutionProvider"]
     )
-    tokenizer.phonemize.assert_called_once_with("Hi there!", lang="en-us")
+    tokenizer.phonemize.assert_called_once_with(normalized, lang=locale)
     _, feeds = session.run.call_args.args
     np.testing.assert_array_equal(feeds["input"], [[1, 0, 3, 0, 4, 0, 5, 0, 2]])
     np.testing.assert_array_equal(feeds["input_lengths"], [9])
