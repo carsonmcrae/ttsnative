@@ -21,8 +21,11 @@ import anyio
 import pytest
 from fastapi.testclient import TestClient
 
+from book_builders import MobiSpec, make_mobi
 from ltts import recovery_portable_router
 from ltts.container import Services
+from ltts.db import Database
+from ltts.documents.repository import DocumentRepository
 from ltts.lan.policy import refused_remotely
 from ltts.recovery_portable import DATABASE, MANIFEST
 
@@ -58,6 +61,17 @@ def test_portable_roundtrip_keeps_source_work_and_excludes_credentials(
     client: TestClient, services: Services, scope: str
 ) -> None:
     media = _library(services)
+    original = make_mobi(MobiSpec(exth=[(100, b"Original Author"), (524, b"fr")]))
+    imported = client.post(
+        "/api/documents/upload",
+        params={"filename": "private.mobi"},
+        content=original,
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert imported.status_code == 201, imported.text
+    document_id = imported.json()["id"]
+    edit = client.put(f"/api/documents/{document_id}/details", json={"author": "Edited Author"})
+    assert edit.status_code == 200, edit.text
     assert client.get(ROUTE).json() == []
     create = client.post(ROUTE, json={"scope": scope})
     assert create.status_code == 201, create.text
@@ -86,6 +100,9 @@ def test_portable_roundtrip_keeps_source_work_and_excludes_credentials(
     with closing(sqlite3.connect(folder / DATABASE)) as db:
         assert db.execute("SELECT value_json FROM preferences WHERE key='custom'").fetchone() == ("1.25",)
         assert db.execute("SELECT name FROM integrations").fetchall() == []
+        assert db.execute("SELECT content FROM document_sources").fetchone() == (original,)
+    book = DocumentRepository(Database(folder / DATABASE)).get(document_id, opened=False)
+    assert (book.author, book.language) == ("Edited Author", "fr")
     for key, value in expected.items():
         assert (folder / key).read_bytes() == value
     with services.db.connect() as db:

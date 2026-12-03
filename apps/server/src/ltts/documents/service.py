@@ -22,6 +22,7 @@ from ltts.common import MB, ensure_free_space, new_id
 from ltts.config import Settings
 from ltts.documents import cleanup
 from ltts.documents.cleanup_store import Annotation, records
+from ltts.documents.details import MAX_AUTHOR_CHARS
 from ltts.documents.emphasis import original_formats
 from ltts.documents.extract_html import decode_html
 from ltts.documents.extract_text import decode_bytes, text_paragraphs, text_to_extraction
@@ -461,6 +462,8 @@ class DocumentService:
         all_text = " ".join(s.text for s in segments)
         fallback = clean_inline(segments[0].text)[:60]
         title = clean_inline(extraction.title or "")[:MAX_TITLE_CHARS] or fallback or "Untitled"
+        source_author = clean_inline(extraction.author or "")[:MAX_AUTHOR_CHARS] or None
+        language = clean_inline(extraction.language or "")[:128] or None
         document_id = new_id()
         # The source and edited Markdown can occupy two copies until the WAL checkpoint.
         source_bytes = size + 4 * len(edited_markdown or "")
@@ -482,12 +485,13 @@ class DocumentService:
                     {k: asdict(v) for k, v in original_formats(segments, extraction.formatting).items()}
                 ),
                 "edited_markdown": edited_markdown,
+                "author": author if author is not None else source_author,
+                "language": language,
             },
             sections,
             segments,
             _checked(records(findings)),
             source=content,
-            author=author,
         )
         for annotation in marked:
             assert self._marks is not None  # noqa: S101 - annotations only come from speech marks

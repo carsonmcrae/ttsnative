@@ -7,7 +7,7 @@ such as the automatic cleanup); list/get/delete; fetch a section's or a single s
 search a document's sentences; rename a section or move where it starts (keeping segments, counts
 and the longer "end of section" pause in step); save and read progress. Rows are mapped to API
 models here, with what is read aloud counted as they are read (``spoken.py``), the author from the
-audiobook details, whether a cover exists, and how the document is organised (``shelf.py``).
+audiobook details, the imported language, whether a cover exists, and how the document is organised (``shelf.py``).
 Does NOT belong: Validation or extraction (``service.py``).
 """
 
@@ -46,7 +46,7 @@ _DOCUMENT_GONE = "That document no longer exists."
 # is passed as :document_id.
 _SUMMARY_SQL = """
 SELECT d.*, p.segment_idx AS p_segment, p.voice_id AS p_voice, p.updated_at AS p_updated, dd.author AS author,
-       bd.work_id AS bundled_work_id
+       dd.language AS language, bd.work_id AS bundled_work_id
 FROM documents d LEFT JOIN progress p ON p.document_id = d.id
 LEFT JOIN document_details dd ON dd.document_id = d.id
 LEFT JOIN bundled_documents bd ON bd.document_id = d.id
@@ -85,6 +85,7 @@ def _summary(row: sqlite3.Row, unspoken: Unread, shelf: ShelfFacets, has_cover: 
         last_opened_at=row["last_opened_at"],
         progress=progress,
         author=row["author"],
+        language=row["language"],
         has_cover=has_cover,
         shelf=shelf,
         bundled_work_id=row["bundled_work_id"],
@@ -110,8 +111,6 @@ class DocumentRepository:
         segments: list[Segment],
         annotations: Sequence[tuple[int, str, str]] = (),
         source: Source | None = None,
-        *,
-        author: str | None = None,
     ) -> None:
         """Store a document with its sentences and their ``(sentence, kind, value)`` annotations (checked already)."""
         with self._db.connect() as conn:
@@ -130,8 +129,12 @@ class DocumentRepository:
                     str(meta.get("formatting", "{}")),
                     cast(str | None, meta.get("edited_markdown")),
                 )
-            if author:
-                conn.execute("INSERT INTO document_details (document_id,author) VALUES (?,?)", (meta["id"], author))
+            author, language = meta.get("author"), meta.get("language")
+            if author or language:
+                conn.execute(
+                    "INSERT INTO document_details (document_id, author, language) VALUES (?, ?, ?)",
+                    (meta["id"], author, language),
+                )
             conn.executemany(
                 """INSERT INTO segments (document_id,idx,section_idx,paragraph_idx,kind,boundary,text,emphasis_json)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",

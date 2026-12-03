@@ -4631,6 +4631,8 @@ export type components = {
       hasCover: boolean;
       /** Id */
       id: string;
+      /** Language */
+      language?: string | null;
       /** Lastopenedat */
       lastOpenedAt: string | null;
       /** Pagecount */
@@ -4721,6 +4723,8 @@ export type components = {
       hasCover: boolean;
       /** Id */
       id: string;
+      /** Language */
+      language?: string | null;
       /** Lastopenedat */
       lastOpenedAt: string | null;
       /** Pagecount */

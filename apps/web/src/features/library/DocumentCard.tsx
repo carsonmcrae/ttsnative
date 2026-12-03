@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: One document in the library with its metadata, progress and actions.
- * Scope: Cover (or a type icon), title, author, type, file type, size, sections and estimated
+ * Scope: Cover (or a type icon), title, author, source language, type, file type, size, sections and estimated
  *   listening time, reading progress, tags, a favorite star, a menu (move, collections, details,
  *   delete), a checkbox while selecting, and dragging the card onto a folder in the rail.
  * Does NOT belong: The dialogs the menu opens (OrganizeDialogs.tsx) or data fetching beyond the
@@ -34,6 +34,17 @@ const ICONS = {
   html: Globe,
 } as const;
 const SHOWN_TAGS = 3;
+const LANGUAGE_NAMES = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' });
+
+function sourceLanguage(language?: string | null): string | null {
+  if (!language) return null;
+  try {
+    return LANGUAGE_NAMES.of(language) ?? language;
+  } catch {
+    // Some books use labels that are not standard language tags.
+    return language;
+  }
+}
 
 export function documentFacts(doc: DocumentSummary): string[] {
   return [
@@ -167,7 +178,9 @@ export const DocumentCard = memo(function DocumentCard({
   const percent = doc.progress?.percent ?? 0;
   const favorite = doc.shelf.favorite;
   const documentType = doc.shelf.documentType ? typeLabel(doc.shelf.documentType) : null;
-  const byline = [doc.author, documentType].filter(Boolean).join(' · ');
+  const byline = [doc.author, documentType, sourceLanguage(doc.language)]
+    .filter(Boolean)
+    .join(' · ');
   const dragStart = (event: DragEvent<HTMLLIElement>) => {
     event.dataTransfer.setData(DOCUMENT_DRAG_TYPE, doc.id);
     event.dataTransfer.effectAllowed = 'move';

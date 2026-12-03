@@ -71,7 +71,7 @@ class Extraction:
     sections: list[ExtractedSection]
     page_count: int | None = None
     warnings: list[str] = field(default_factory=list)
-    # Book metadata some formats carry (FB2 title-info, MOBI EXTH). Not stored yet.
+    # Book metadata some formats carry (FB2 title-info, MOBI EXTH).
     author: str | None = None
     language: str | None = None
     formatting: dict[int, ParagraphFormat] = field(default_factory=dict)

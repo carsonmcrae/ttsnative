@@ -143,6 +143,18 @@ describe('Library list', () => {
     expect(cover).toHaveAttribute('src', `/api/documents/${books[2]?.id}/cover`);
   });
 
+  it('shows a source language in the card byline when the book declares one', () => {
+    mockApi({});
+    renderList([
+      summary('Imported novel', { fileType: 'fb2', author: 'Mira Vale', language: 'ru' }),
+      summary('Imported short notes', { fileType: 'mobi', language: 'Literary Scots' }),
+      summary('Unknown language', { fileType: 'fb2', language: 'zz' }),
+    ]);
+    expect(screen.getByText('Mira Vale · Russian')).toBeVisible();
+    expect(screen.getByText('Literary Scots')).toBeVisible();
+    expect(screen.getByText('zz')).toBeVisible();
+  });
+
   it('updates the relative date when filtering keeps the same card visible', async () => {
     mockApi({});
     vi.useFakeTimers({ toFake: ['Date'] });

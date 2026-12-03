@@ -395,6 +395,8 @@ MIGRATIONS: tuple[str, ...] = (
     ALTER TABLE paragraph_edits ADD COLUMN before_indents TEXT;
     ALTER TABLE paragraph_edits ADD COLUMN after_indents TEXT;
     """,
+    # 28: preserve the language declared in imported book metadata.
+    "ALTER TABLE document_details ADD COLUMN language TEXT;",
 )
 
 

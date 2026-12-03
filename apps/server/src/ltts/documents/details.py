@@ -21,11 +21,12 @@ from ltts.config import Settings
 from ltts.db import Database
 from ltts.errors import UnsupportedDocumentError
 
+MAX_AUTHOR_CHARS = 200
 _SIGNATURES = {b"\xff\xd8\xff": ("image/jpeg", "jpg"), b"\x89PNG\r\n\x1a\n": ("image/png", "png")}
 
 
 class DetailsIn(ApiModel):
-    author: str | None = Field(default=None, max_length=200)
+    author: str | None = Field(default=None, max_length=MAX_AUTHOR_CHARS)
     narrator: str | None = Field(default=None, max_length=200)
     description: str | None = Field(default=None, max_length=4_000)
 

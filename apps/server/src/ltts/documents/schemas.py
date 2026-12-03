@@ -64,6 +64,7 @@ class DocumentSummary(ApiModel):
     last_opened_at: str | None
     progress: ReadingProgress | None = None
     author: str | None  # from the audiobook details, for sorting and searching the library
+    language: str | None = None  # as declared by the imported book
     has_cover: bool = False
     shelf: ShelfFacets  # folder, favourite, type, genres, tags, collections
     bundled_work_id: str | None = None  # set when the document is one of the books that ship with the app
