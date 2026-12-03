@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carson McRae
+/**
+ * Purpose: Exercise the verified backup and signed-updater flow in the desktop update dialog.
+ * Scope: User consent, backup completion and failure, the updater bridge, and progress feedback.
+ * Does NOT belong: Real Windows installer or library mutation trials.
+ */
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState, type ReactNode } from 'react';
+import { MemoryRouter } from 'react-router';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { json, mockApi } from '@/test/render';
+import { UpdateDialog } from './UpdateDialog';
+import { UpdatesProvider, useUpdates } from './UpdatesProvider';
+
+const tauri = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: tauri.invoke,
+  Channel: class {
+    onmessage: (message: unknown) => void = () => undefined;
+  },
+}));
+
+const UPDATE = { version: '2.1.0', date: '2026-11-02', notes: 'A faster reader.' };
+const BACKUP_ROUTE = 'POST /api/recovery/archives';
+const BACKUP = { id: 'a'.repeat(32), scope: 'complete', compatible: true };
+
+function InstallDialog() {
+  const [open, setOpen] = useState(true);
+  return <UpdateDialog update={UPDATE} open={open} onOpenChange={setOpen} />;
+}
+
+function renderInstall(extra?: ReactNode) {
+  render(
+    <UpdatesProvider>
+      {extra}
+      <InstallDialog />
+    </UpdatesProvider>,
+    { wrapper: MemoryRouter },
+  );
+  return userEvent.setup();
+}
+
+function mockInstaller(install: (args: Record<string, unknown>) => unknown) {
+  tauri.invoke.mockImplementation(async (command: string, args: Record<string, unknown>) =>
+    command === 'update_install' ? install(args) : undefined,
+  );
+}
+
+beforeEach(() => {
+  (window as { __TTSNATIVE_DESKTOP__?: boolean }).__TTSNATIVE_DESKTOP__ = true;
+  mockApi({ [BACKUP_ROUTE]: BACKUP });
+  mockInstaller(() => undefined);
+});
+
+afterEach(() => {
+  delete (window as { __TTSNATIVE_DESKTOP__?: boolean }).__TTSNATIVE_DESKTOP__;
+  tauri.invoke.mockReset();
+  vi.unstubAllGlobals();
+});
+
+it('installs only after confirmation, showing each step', async () => {
+  let finish: () => void = () => undefined;
+  let finishBackup: (backup: typeof BACKUP) => void = () => undefined;
+  const { calls } = mockApi({
+    [BACKUP_ROUTE]: () =>
+      new Promise<typeof BACKUP>((resolve) => {
+        finishBackup = resolve;
+      }),
+  });
+  function RetryWhileBusy() {
+    const updates = useUpdates();
+    return (
+      <button type="button" onClick={() => void updates.installNow()}>
+        Repeat install request
+      </button>
+    );
+  }
+  mockInstaller(({ onEvent }) => {
+    const channel = onEvent as { onmessage: (event: unknown) => void };
+    channel.onmessage({ event: 'downloading', downloaded: 50, total: 100 });
+    return new Promise<void>((resolve) => {
+      finish = () => {
+        channel.onmessage({ event: 'downloading', downloaded: 60, total: null });
+        resolve();
+      };
+    });
+  });
+  const user = renderInstall(<RetryWhileBusy />);
+  const repeat = screen.getByText('Repeat install request');
+  const dialog = await screen.findByRole('dialog', { name: 'TTSNative 2.1.0 is available' });
+  expect(within(dialog).getByText('A faster reader.')).toBeInTheDocument();
+  const install = within(dialog).getByRole('button', { name: 'Install and restart' });
+  expect(install).toBeEnabled();
+  expect(calls).toHaveLength(0);
+  await user.click(install);
+  expect(
+    await within(dialog).findByText('Creating and verifying a Complete backup…'),
+  ).toBeVisible();
+  expect(install).toBeDisabled();
+  repeat.click();
+  expect(calls.map(({ body }) => body)).toEqual(['{"scope":"complete"}']);
+  expect(tauri.invoke).not.toHaveBeenCalledWith('update_install', expect.anything());
+  finishBackup(BACKUP);
+  expect(await within(dialog).findByText('Downloading the update… 50%')).toBeInTheDocument();
+  await user.keyboard('{Escape}');
+  expect(dialog).toBeInTheDocument();
+  finish();
+  expect(await within(dialog).findByText('Downloading the update…')).toBeInTheDocument();
+});
+
+it('shows verification and installation, and explains a failed update', async () => {
+  let progress: (event: unknown) => void = () => undefined;
+  let fail: (error: Error) => void = () => undefined;
+  mockInstaller(({ onEvent }) => {
+    const channel = onEvent as { onmessage: (event: unknown) => void };
+    progress = channel.onmessage;
+    return new Promise<void>((_resolve, reject) => {
+      fail = reject;
+    });
+  });
+  const user = renderInstall();
+  const dialog = await screen.findByRole('dialog');
+  expect(tauri.invoke).not.toHaveBeenCalledWith('update_install', expect.anything());
+  await user.click(within(dialog).getByRole('button', { name: 'Install and restart' }));
+  await waitFor(() =>
+    expect(tauri.invoke).toHaveBeenCalledWith('update_install', expect.anything()),
+  );
+  act(() => progress({ event: 'verifying' }));
+  expect(within(dialog).getByText('Checking the update’s signature…')).toBeVisible();
+  act(() => progress({ event: 'installing' }));
+  expect(within(dialog).getByText(/Starting the installer/)).toBeVisible();
+  await act(() => fail(new Error('The signature did not match.')));
+  const alert = await within(dialog).findByRole('alert');
+  expect(alert).toHaveTextContent('The update wasn’t installed');
+  expect(alert).toHaveTextContent('The signature did not match.');
+  expect(within(alert).getByRole('link', { name: /ttsnative\.com/ })).toHaveAttribute(
+    'href',
+    'https://ttsnative.com/#download',
+  );
+  expect(within(dialog).getByRole('button', { name: 'Try again' })).toBeEnabled();
+  await user.click(within(dialog).getByRole('button', { name: 'Not now' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+it.each([
+  [
+    json(
+      { error: { code: 'insufficient_space', message: 'Free space on the backup drive.' } },
+      409,
+    ),
+    'Free space on the backup drive.',
+  ],
+  [
+    json(
+      { error: { code: 'backup_busy', message: 'A library backup is already being created.' } },
+      409,
+    ),
+    'A library backup is already being created.',
+  ],
+  [
+    json({ ...BACKUP, compatible: false }, 201),
+    'TTSNative could not confirm the Complete library backup.',
+  ],
+  [
+    json({ ...BACKUP, scope: 'essential' }, 201),
+    'TTSNative could not confirm the Complete library backup.',
+  ],
+  [json(null, 201), 'TTSNative could not confirm the Complete library backup.'],
+])(
+  'does not start the installer when the Complete backup is unavailable (%#)',
+  async (response, message) => {
+    let result: unknown = response;
+    mockApi({ [BACKUP_ROUTE]: () => result });
+    const user = renderInstall();
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Install and restart' }));
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('The library backup could not be verified');
+    expect(alert).toHaveTextContent(message);
+    expect(tauri.invoke).not.toHaveBeenCalledWith('update_install', expect.anything());
+    result = BACKUP;
+    await user.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    await waitFor(() =>
+      expect(tauri.invoke).toHaveBeenCalledWith('update_install', expect.anything()),
+    );
+  },
+);

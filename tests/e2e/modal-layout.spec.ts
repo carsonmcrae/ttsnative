@@ -72,7 +72,7 @@ test('long update notes use desktop width and keep actions visible at narrow wid
     await releasePage.scrollIntoViewIfNeeded();
     await expect(releasePage).toBeInViewport();
     await expect(install).toBeInViewport({ ratio: 1 });
-    await dialog.getByRole('button', { name: 'Skip backup' }).scrollIntoViewIfNeeded();
+    await dialog.getByRole('link', { name: 'Back up first' }).scrollIntoViewIfNeeded();
   }
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();

@@ -258,26 +258,57 @@ move any lines they added under `[Unreleased]` into a change file (user entries 
 
 ## Windows installer retention
 
-Keep the exact certified `TTSNative-Setup-<version>.exe`, `SHA256SUMS.txt`, updater signature and
-release notes on each version's tagged GitHub Release. The Windows download page lists the newest
-three eligible Windows releases. When the current release has an installer, it leads the page.
-An eligible release is published as stable and has a reachable official direct installer with a
-GitHub SHA-256 digest on the matching version tag. Keep older releases and assets on
-their own tags when they rotate off the page. GitHub Actions artifacts are temporary build records.
+Keep the exact certified `TTSNative-Setup-<version>.exe`, `SHA256SUMS.txt`, updater signature,
+release notes and published provenance on each version's tagged GitHub Release. The Windows
+download page shows at least the three newest eligible stable installers when three exist. The
+current release leads when its installer is available, and the next eligible release fills each
+gap. The page links to the complete [GitHub release archive](https://github.com/carsonmcrae/ttsnative/releases).
+Keep earlier release assets on their own tags when they rotate off the page. GitHub Actions
+artifacts are temporary build records.
 
-When a release changes the library schema, backup format or an existing feature, update the
-[compatibility guide](data-safety.md#migration-and-support-map) and the release notes. Name the data
-or features an older app can no longer open, which backup it can use, and any export or transfer
-steps that preserve newer work. Verify the supported forward upgrade and any claimed rollback with
-separate library copies using the [Windows trial procedure](windows-preservation-trial.md).
+An eligible installer is a reachable official EXE with a GitHub SHA-256 digest on the matching
+stable tag. Website builds check release metadata and reachability without fetching the installer
+body. For release acceptance, compare the SHA-256 of the actual downloaded installer with both
+`SHA256SUMS.txt` and the certified candidate hash. Verify the matching detached updater signature
+with the release public key and retain the attestation. A GitHub metadata digest and a successful
+link probe do not establish that a downloaded copy passed either check.
 
-Protect the original installer bytes, checksums and signatures for every published tag. Release
-fixes in a new version. When an installer must be withdrawn for a security issue, the maintainer
-marks the affected release as a pre-release, records the withdrawal and any public advisory in the
-release notes, and rebuilds the website. Review the affected download and updater links. If the
-security response requires disabling access to the installer itself, preserve the tag, notes and
-corresponding source and retire the affected binary through GitHub's release controls. Consult the
-[security policy](../../SECURITY.md) for the report and disclosure process.
+Run the verifier against the downloaded EXE, its matching `.sig`, and the checksum manifest from
+the same release. Compare the resulting SHA-256 with the candidate record and verify provenance
+with `gh attestation verify <installer> --repo carsonmcrae/ttsnative`.
+
+```sh
+node scripts/release/verify-update-signature.mjs <installer> <installer.sig> SHA256SUMS.txt
+```
+
+Preserve the original published bytes and issue a new release for fixes. Withdraw an installer
+only for a documented security or legal reason. The maintainer marks the affected release as a
+pre-release, records the withdrawal and any public advisory in the release notes, rebuilds the
+website, and checks the download and updater routes. If necessary, retire the affected binary
+through GitHub's release controls. Preserve the tagged record and corresponding source to the extent
+permitted by the withdrawal. [Security policy](../../SECURITY.md)
+
+## Persisted data and recovery compatibility
+
+For releases that change stored user data, preferences, documents, backups, voices or existing
+functionality, document which versions can read, edit and migrate each affected format. Update the
+[Windows version record](windows-version-compatibility.md) and release notes. Name specific fields,
+features and associated files that an older app cannot read or would discard on save. Record
+export or transfer options and whether a tested reverse migration can preserve all the affected
+data. Treat an unverified version pair as unknown.
+
+Keep a verified recovery path across the candidate and at least the two most recent eligible
+preceding Windows releases. This complements the fixed 2.1.0 and 2.2.0 forward-upgrade baselines.
+Before an incompatible migration, verify a recoverable copy that includes the required originals,
+recordings, edits and export files. Document available-space needs, compatible restore formats,
+the recovery steps when the app cannot open and whether the user can retain an earlier version.
+
+Use automated migration, format, corruption and interruption tests for the changed boundaries.
+Run supported upgrade and recovery paths on the exact installed Windows candidate with disposable
+profiles and synthetic fixtures. Record the tested installer hashes, library and backup schema,
+observed results and any unavailable paths. Test returning to the newer library after recovery.
+For an unsupported rollback, document the verified recovery alternative and leave unpublished or
+untested paths unavailable. [Windows trial procedure](windows-preservation-trial.md#verify-earlier-version-recovery)
 
 ## Historical releases
 

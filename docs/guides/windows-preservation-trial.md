@@ -55,6 +55,34 @@ Return to the first candidate guest. Run `extend --port $port --fixture fixture.
 
 Run the migration-interruption, failed-launch, insufficient-space and installer-rollback scenarios in separate disposable copies of the populated source. Keep the pre-failure snapshots and post-recovery inventory and actual installed-app observations for each. The fixture commands report data observations. Complete the release report only after the install, restart, restored activation, usability and fault-recovery checks have their own matching evidence.
 
+## Verify earlier-version recovery
+
+Keep three independent inputs: the exact candidate installer and the two preceding eligible
+published direct installers. Use one disposable Windows account or VM snapshot per scenario.
+Retain a compatible pre-upgrade copy and a newer library fixture containing newer documents,
+edits, comments, voice recordings, imported originals and export files. Capture database schema,
+integrity and file inventories before changing the active app. Keep the verified original libraries
+outside the test target.
+
+Record each supported source/target/channel pair and the observed result. A path available only
+through an isolated library copy should be tested and recorded that way. Mark a planned but
+unavailable workflow as pending or unsupported.
+
+| Scenario                                                     | Passing observation                                                                                                                                                                                   |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Earlier version with a compatible library                    | Open, read and edit a copied library and confirm supported data survives. Compare copy and original inventories.                                                                                      |
+| Incompatible or unknown schema, or absent usable backup      | The flow shows the specific restriction. The older app never opens the active newer profile. Verify a fresh isolated library when offered.                                                            |
+| Older backup restore and return to current                   | Verify the backup, restore separately, open the target, then reopen the newer app with its retained data. Compare documents, comments, recordings and exports, including work saved after the backup. |
+| Disk space, corrupt backup or cancelled/interrupted recovery | The flow reports the failure without installing unverified files or altering the original profile. Check staged files and retry from the supported entry point.                                       |
+| Installer missing, corrupt or interrupted                    | Missing files and invalid checksums or signatures stop execution. An interrupted install leaves an independently verified way to reopen the newer library. Keep failure receipts.                     |
+| Current app fails to launch                                  | Start the documented standalone or offline recovery route with the app stopped. Verify the library and retained copy before reinstalling a compatible app.                                            |
+| Intentional earlier version and update checks                | Check the actual behavior in that binary. Where available, verify manual checks, the intended update deferral and safe resumption. Record any historical limits.                                      |
+| Store and direct boundary                                    | Use the expected Store package identity and test the supported isolation route with copied synthetic data. Compare the Store library before and after from its original account.                      |
+
+Record when a compatible downgrade cannot be tested because the exact target or flow is unavailable.
+Source-only and simulated tests complement installed evidence. The
+[Windows version record](windows-version-compatibility.md) documents the supported combinations.
+
 ## Check the packaged app offline
 
 Use offline sideloading to check the installed Store-format app in a separate disposable VM.

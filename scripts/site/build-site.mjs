@@ -76,17 +76,28 @@ export function applyRequirements(/** @type {string} */ html, /** @type {string}
 
 /**
  * After a release, the Pages run is told which installer it must find (`--expect-installer`), so a
- * site that would not advertise the new version fails visibly instead of quietly keeping the old
- * download.
+ * site that would not advertise the new version and its verification files fails visibly.
  * @param {import('./releases.mjs').Installer | null} installer
  */
-function installerAsExpected(installer) {
+async function installerAsExpected(installer) {
   if (!process.argv.includes('--expect-installer')) return true;
   const expected = option('--expect-installer');
-  if (installer?.version === expected) return true;
-  console.error(
-    `expected the Windows installer ${expected} to be published; found ${installer ? installer.version : 'none'}`,
+  if (installer?.version !== expected) {
+    console.error(
+      `expected the Windows installer ${expected} to be published; found ${installer ? installer.version : 'none'}`,
+    );
+    return false;
+  }
+  const { checksums, signature } = installer;
+  if (!checksums || !signature) {
+    console.error(`expected version-pinned checksums and an updater signature for ${expected}`);
+    return false;
+  }
+  const responses = await Promise.all(
+    [checksums, signature].map((url) => fetch(url, { method: 'HEAD', redirect: 'follow' })),
   );
+  if (responses.every((response) => response.ok)) return true;
+  console.error(`could not reach the published checksums or updater signature for ${expected}`);
   return false;
 }
 
@@ -296,7 +307,7 @@ async function main() {
   copyMedia(out, guides);
 
   const { releases, installer, olderInstallers, known, github } = await releaseInfo();
-  if (!installerAsExpected(installer)) {
+  if (!(await installerAsExpected(installer))) {
     process.exitCode = 1;
     return;
   }
@@ -319,7 +330,6 @@ async function main() {
       readFileSync(path.join(repoRoot, 'apps', 'desktop', 'store', 'identity.json'), 'utf8'),
     ),
   );
-  // The store blocks sit inside the download section, so they are decided once that section is.
   const fill = (/** @type {string} */ html, /** @type {string} */ page) => {
     checkReleaseFlags(html);
     const content = undecided(

@@ -109,7 +109,10 @@ Each version's [release notes](docs/releases/) say exactly what it has.
 **Windows 11 (x64):** [get the app from the Microsoft Store or download the direct installer](https://ttsnative.com/install/).
 Both include the default voices for offline reading and your data stays in your user folder. The Store
 updates its copy. The direct installer can trigger a Windows SmartScreen warning, and updates are
-verified by the app. See the [Windows app guide](docs/wiki/Windows-App.md).
+verified by the app. See the [Windows app guide](docs/wiki/Windows-App.md) or find an
+[earlier installer and recovery steps](docs/wiki/Windows-App.md#return-to-an-earlier-version).
+Check [version-specific compatibility](docs/guides/windows-version-compatibility.md) before opening
+a library with an earlier app.
 
 **From source** (Windows, Apple Silicon with macOS 14 or later, and Linux): you need **Node.js 22.22 or newer** and Git. The first run installs the rest inside this folder.
 
@@ -125,7 +128,8 @@ otherwise downloads a checksum-verified copy. uv installs Python 3.12 and the lo
 Kokoro voice model (~340 MB, SHA-256 verified). Later starts take a few seconds. Your browser opens at
 `http://127.0.0.1:5173`. Press **Ctrl+C** to stop.
 
-Nothing is installed system-wide. To remove everything, delete the folder.
+Nothing is installed system-wide. To remove everything, delete the folder. To use an earlier
+official tag, follow the [separate source checkout steps](docs/wiki/Installation.md#run-an-earlier-release-from-source).
 
 ## Requirements
 

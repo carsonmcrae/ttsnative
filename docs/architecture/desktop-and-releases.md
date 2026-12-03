@@ -104,6 +104,48 @@ Tauri's NSIS bundler, per-user (`installMode: currentUser`, no administrator rig
 NSIS was kept over Inno Setup because Tauri's updater knows how to run its own installer (passive mode,
 `/UPDATE`, restart afterwards); Inno would need a separate updater.
 
+### Persisted data and recovery
+
+Treat the SQLite schema, backup and interchange formats, preferences, model and voice settings, and
+files owned by the library as separate compatibility boundaries. Two database readers may accept
+the same schema while interpreting an enum differently or rewriting a record and dropping an
+unfamiliar field. For a persisted change or feature removal, review both read and write behavior,
+including round trips across versions, and name the documents, fields or features an older app loses.
+Maintain the [Windows version record](../guides/windows-version-compatibility.md).
+
+Prefer additive migrations, stable defaults and optional fields that survive an older client's edit
+when it is safe to allow that edit. When an older writer can damage data, isolate it from the new
+library. Recover through a verified earlier snapshot or a fresh library. A reverse migration
+requires explicit proof for associated files and newer records as well as the schema. Keep the
+newer installation and library usable on their own path.
+
+Before an incompatible update, stage and verify an earlier recoverable state with free-space checks.
+The schema checkpoint protects SQLite. Recordings, imported originals, export assets and preference
+files may require separate capture. Keep model/runtime references and reinstall reproducible
+artifacts as needed. Verify rollback and return across the current and at least two preceding
+eligible Windows releases using the [release recovery requirements](../guides/release-process.md#persisted-data-and-recovery-compatibility).
+
+### Proposed same-account recovery
+
+A later phase can add an explicit older-version action to Settings and a small standalone recovery
+entry point for Windows when the current app cannot open. The existing installer replaces the
+runtime and the native shell chooses its per-user data folder. Allowing the existing installer to
+overwrite an installed version would still expose the newer library to old binaries. The 2.1.0
+silent overwrite observed in the [installed trial](../readiness/2.5.0/acceptance.md) is a concrete
+example of this risk. The offline recovery command can verify and restore data separately today.
+
+Prefer a small native coordinator using existing release verification, backup and archive APIs.
+Keep it outside the replaced runtime, bind each version to an explicit separate profile, and
+preserve a verified newer installation and library before activation. Check target eligibility,
+signature, checksum, free space, compatible backup and exclusive access. Stage and verify the
+target before activation. Use durable recovery metadata so an interruption can recover or retry
+without deleting either library. Retain an explicit return action and update hold. Older binaries
+with fixed library paths or updater behavior need a separately verified launch route. Installation
+channels that cannot provide that isolation should keep the documented separate account or VM route.
+
+This work changes native installation and profile ownership. Get maintainer approval for the phase
+and run installed Windows acceptance before offering it. [Windows rollback trial scenarios](../guides/windows-preservation-trial.md#verify-earlier-version-recovery)
+
 ## 5. Updates
 
 ```text
@@ -127,6 +169,12 @@ download → verify signature against the public key built into the app → stop
 - **Failures.** Download, signature and launch failures leave the installed version untouched and say
   so, with _Try again_ and the website as a fallback. If the installer itself fails part-way, the app
   may need reinstalling from the website; data is in a separate folder and is kept.
+
+In the 2.6.0 development build, the installed direct app's update dialog creates and re-verifies
+a Complete portable backup before requesting the normal signed updater. The current manifest lacks
+format-change metadata, so protect every update from this entry point. The Windows installer and
+native signature enforcement still follow their existing behavior. Manual and Store updates keep
+their separate backup instructions. [User backup steps](../guides/data-safety.md#before-an-update-or-a-move)
 
 **Updater signing vs. Windows code signing.** They are independent. The _updater signature_
 (minisign / Ed25519) proves an update came from this project's release key; Tauri always enforces it

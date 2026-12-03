@@ -19,6 +19,8 @@ const FEATURE_FLAGS = new Set([
   'preview-download',
   'no-preview-download',
   'older-installers',
+  'installer-checksums',
+  'installer-signature',
   'store',
   'no-store',
 ]);

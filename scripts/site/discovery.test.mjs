@@ -47,11 +47,13 @@ test('the app metadata describes the published installer and Store listing', () 
   assert.equal(app.aggregateRating, undefined);
 });
 
-test('source-only builds omit the installer and the hidden Store link', () => {
+test('the Store listing is published independently of direct installer metadata', () => {
   const [website, app] = graph(fillHomeDiscovery(TEMPLATE, HOME, null, LISTING));
   assert.equal(website.url, HOME + '/');
   assert.equal(app.offers.url, HOME + '/install/');
-  assert.deepEqual(app.sameAs, ['https://github.com/carsonmcrae/ttsnative']);
+  assert.deepEqual(app.sameAs, ['https://github.com/carsonmcrae/ttsnative', LISTING.url]);
   assert.equal(app.softwareVersion, undefined);
   assert.equal(app.downloadUrl, undefined);
+  const [, unlisted] = graph(fillHomeDiscovery(TEMPLATE, HOME, null, null));
+  assert.deepEqual(unlisted.sameAs, ['https://github.com/carsonmcrae/ttsnative']);
 });

@@ -2,13 +2,12 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Read about an available update and install it, only after the user agrees.
- * Scope: Release notes, confirmation of a portable backup or a deliberate skip, what installing does
+ * Scope: Release notes, the verified automatic portable backup, what installing does
  *   (TTSNative closes, installs the verified update and reopens), then download / verify / install progress,
  *   and a plain explanation with Try again and the website as a fallback if anything fails.
  * Does NOT belong: Deciding when to check (UpdatesProvider) or the launch notice (UpdateNotice).
  */
 import { Download, ExternalLink } from 'lucide-react';
-import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Banner, ProgressBar, StatusRegion } from '@/components/ui/Feedback';
@@ -33,6 +32,11 @@ function WebsiteLink() {
 
 function Progress({ install }: Readonly<{ install: InstallState }>) {
   if (install.phase === 'idle' || install.phase === 'failed') return null;
+  if (install.phase === 'backup') {
+    return (
+      <StatusRegion className="text-sm">Creating and verifying a Complete backup…</StatusRegion>
+    );
+  }
   const text = {
     downloading:
       install.phase === 'downloading' && install.percent !== null
@@ -56,13 +60,11 @@ export function UpdateDialog({
   onOpenChange,
 }: Readonly<{ update: FoundUpdate; open: boolean; onOpenChange: (open: boolean) => void }>) {
   const { install, installNow } = useUpdates();
-  const [backupChoice, setBackupChoice] = useState<'saved' | 'skip' | null>(null);
   const busy = install.phase !== 'idle' && install.phase !== 'failed';
   const notes = parseReleaseMarkdown(update.version, update.date, update.notes ?? '');
 
   function changeOpen(next: boolean) {
     if (busy) return;
-    setBackupChoice(null);
     onOpenChange(next);
   }
 
@@ -82,7 +84,6 @@ export function UpdateDialog({
             variant="primary"
             icon={<Download size={16} />}
             loading={busy}
-            disabled={backupChoice === null}
             onClick={() => void installNow()}
           >
             {install.phase === 'failed' ? 'Try again' : 'Install and restart'}
@@ -92,29 +93,24 @@ export function UpdateDialog({
     >
       <div className="flex flex-col gap-4">
         <Progress install={install} />
-        {busy ? null : (
-          <UpdateBackup onLeave={() => changeOpen(false)}>
-            {backupChoice === null ? (
-              <>
-                <Button size="sm" onClick={() => setBackupChoice('saved')}>
-                  I saved a backup
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setBackupChoice('skip')}>
-                  Skip backup
-                </Button>
-              </>
-            ) : (
-              <StatusRegion className="text-sm text-muted">
-                {backupChoice === 'saved'
-                  ? 'Backup confirmed. You can install the update.'
-                  : 'You chose to install without creating a backup.'}
-              </StatusRegion>
-            )}
-          </UpdateBackup>
-        )}
+        {busy ? null : <UpdateBackup onLeave={() => changeOpen(false)} />}
         {install.phase === 'failed' ? (
-          <Banner tone="error" title="The update wasn’t installed">
-            {install.message} You can also download the installer from <WebsiteLink />.
+          <Banner
+            tone="error"
+            title={
+              install.step === 'backup'
+                ? 'The library backup could not be verified'
+                : 'The update wasn’t installed'
+            }
+          >
+            {install.message}{' '}
+            {install.step === 'backup' ? (
+              'Your installed version stayed in place. Resolve the backup problem and try again.'
+            ) : (
+              <>
+                You can also download the installer from <WebsiteLink />.
+              </>
+            )}
           </Banner>
         ) : null}
         {notes.summary || notes.sections.length ? (

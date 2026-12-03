@@ -7,7 +7,8 @@
  *   for updates on a local server, installs A, and drives its window through WebView2's debugging
  *   port: the update notice appears with B's notes; an update whose signature doesn't match (A's own
  *   signature, then B signed with a second throwaway key) and one whose download breaks off are
- *   refused with an explanation and A keeps running; then a good update
+ *   refused with an explanation and A keeps running. A failed backup also blocks the updater;
+ *   then a good update
  *   downloads, verifies, installs B and reopens it, with the user's document still there. Finally B is
  *   uninstalled. CI only (it installs software for the current user); never uses the release key.
  *   Usage: no arguments does it all. CI builds A and B at the same time: `--make-key <dir>`, then
@@ -213,19 +214,9 @@ async function retryRefused(page, dialog, what) {
   check(isRunning() && installedVersion() === OLD, `${what} is refused; the app keeps running`);
 }
 
-/** @param {import('@playwright/test').Page} page @param {string} origin @param {string} destination */
-async function saveUpdateBackup(page, origin, destination) {
-  const backups = page.getByRole('region', { name: 'Portable backups' });
-  const created = page.waitForResponse(
-    (response) => response.url().endsWith('/api/recovery/archives') && response.status() === 201,
-  );
-  await backups.getByRole('button', { name: 'Create portable backup' }).click();
-  const backup = /** @type {{ id: string, scope: string }} */ (await (await created).json());
-  check(backup.scope === 'complete', 'Back up first creates a complete backup');
-  const url = `/api/recovery/archives/${backup.id}/download`;
-  const row = backups.getByRole('listitem').filter({ has: page.locator(`a[href="${url}"]`) });
-  await row.getByRole('button', { name: 'Verify backup' }).click();
-  await backups.getByText(/Backup verified/).waitFor();
+/** @param {string} origin @param {string} id @param {string} destination */
+async function saveUpdateBackup(origin, id, destination) {
+  const url = `/api/recovery/archives/${id}/download`;
   const archive = await fetch(new URL(url, origin), {
     headers: { 'x-ltts-client': 'update-test' },
   });
@@ -233,7 +224,7 @@ async function saveUpdateBackup(page, origin, destination) {
   const bytes = Buffer.from(await archive.arrayBuffer());
   check(bytes.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])), 'download is a ZIP');
   writeFileSync(destination, bytes);
-  return { id: backup.id, digest: createHash('sha256').update(bytes).digest('hex') };
+  return { id, digest: createHash('sha256').update(bytes).digest('hex') };
 }
 
 /**
@@ -260,15 +251,32 @@ async function verify(/** @type {string} */ older, /** @type {string} */ newer) 
     );
     await notice.getByRole('button', { name: 'Update now' }).click();
     const dialog = page.getByRole('dialog', { name: `TTSNative ${NEW} is available` });
-    check(
-      await dialog.getByRole('button', { name: 'Install and restart' }).isDisabled(),
-      'installation waits for a backup decision',
+    const archives = '**/api/recovery/archives';
+    await page.route(archives, (route) =>
+      route.fulfill({
+        status: 409,
+        json: { error: { code: 'insufficient_space', message: 'Free space on the backup drive.' } },
+      }),
     );
-    await dialog.getByRole('link', { name: 'Back up first' }).click();
-    const backup = await saveUpdateBackup(page, origin, backupPath);
-    await notice.getByRole('button', { name: 'Update now' }).click();
-    await dialog.getByRole('button', { name: 'I saved a backup' }).click();
     await dialog.getByRole('button', { name: 'Install and restart' }).click();
+    await dialog.getByRole('alert').getByText('The library backup could not be verified').waitFor();
+    check(
+      isRunning() && installedVersion() === OLD,
+      'a blocked backup leaves A installed and running',
+    );
+    await page.unroute(archives);
+    const created = page.waitForResponse(
+      (response) => response.url().endsWith('/api/recovery/archives') && response.status() === 201,
+    );
+    await dialog.getByRole('button', { name: 'Try again' }).click();
+    const recovery = /** @type {{ id: string, scope: string, compatible: boolean }} */ (
+      await (await created).json()
+    );
+    check(
+      recovery.scope === 'complete' && recovery.compatible,
+      'the updater saves a verified Complete backup',
+    );
+    const backup = await saveUpdateBackup(origin, recovery.id, backupPath);
     await dialog
       .getByRole('alert')
       .getByText(/couldn.t be downloaded and verified/)

@@ -34,7 +34,7 @@ export function fillHomeDiscovery(html, base, installer, listing) {
     image: `${home}images/reader-light.webp`,
     license: `${REPO_URL}/blob/main/LICENSE`,
     isAccessibleForFree: true,
-    sameAs: installer && listing ? [REPO_URL, listing.url] : [REPO_URL],
+    sameAs: listing ? [REPO_URL, listing.url] : [REPO_URL],
     offers: {
       '@type': 'Offer',
       price: 0,

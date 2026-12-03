@@ -32,14 +32,41 @@
       <h1>Download TTSNative for Windows</h1>
       <!-- if:download -->
       <p class="lead">TTSNative %WIN_VERSION% for Windows (%WIN_SIZE%).</p>
-      <p class="actions">
+      <!-- /if:download -->
+      <!-- if:preview-download -->
+      <p class="lead">Download a published installer from the public website.</p>
+      <!-- /if:preview-download -->
+      <!-- if:no-preview-download -->
+      <!-- if:no-download -->
+      <p class="lead">The latest direct installer is currently unavailable.</p>
+      <!-- /if:no-download -->
+      <!-- /if:no-preview-download -->
+      <nav aria-label="Installation options" class="actions">
+        <!-- if:download -->
         <a class="btn primary" href="%WIN_URL%">Download TTSNative-Setup-%WIN_VERSION%.exe</a>
-        <a class="btn" href="%BASE_URL%/install/">Installation steps</a>
-      </p>
+        <!-- /if:download -->
+        <!-- if:preview-download -->
+        <a class="btn primary" href="%WIN_URL%">Open the public download page</a>
+        <!-- /if:preview-download -->
+        <!-- if:store -->
+        <a class="btn" href="%STORE_URL%">Microsoft Store</a>
+        <!-- /if:store -->
+        <a class="btn" href="%BASE_URL%/install/#install">Run from source</a>
+      </nav>
       <p class="fine">
-        Free and open source · Windows 11 (64-bit) · released %WIN_DATE% ·
-        <a href="%WIN_SUMS%">SHA-256 checksums</a> ·
-        <a href="%BASE_URL%/releases.html">What's new</a> ·
+        <a href="%BASE_URL%/install/#download">Windows installation steps</a> ·
+        <a href="#previous-versions">Previous installers and rollback</a>
+      </p>
+      <!-- if:download -->
+      <p id="verify" class="fine">
+        Free and open source · Windows 11 (64-bit) · released %WIN_DATE%
+        <!-- if:installer-checksums -->
+        · <a href="%WIN_SUMS%">SHA-256 checksums</a>
+        <!-- /if:installer-checksums -->
+        <!-- if:installer-signature -->
+        · <a href="%WIN_SIG%">Updater signature</a>
+        <!-- /if:installer-signature -->
+        · <a href="%WIN_RELEASE%">Release notes</a> ·
         <a href="%BASE_URL%/code-signing/">Code signing policy</a>
       </p>
       <h2>What it needs</h2>
@@ -59,25 +86,6 @@
         </li>
       </ul>
       <!-- /if:download -->
-      <!-- if:preview-download -->
-      <p class="lead">Download a published installer from the public website.</p>
-      <p class="actions">
-        <a class="btn primary" href="%WIN_URL%">Open the public download page</a>
-        <a class="btn" href="%BASE_URL%/install/">Installation steps</a>
-      </p>
-      <!-- /if:preview-download -->
-      <!-- if:no-preview-download -->
-      <!-- if:no-download -->
-      <p class="lead">The latest release has no Windows installer.</p>
-      <p class="actions">
-        <a class="btn primary" href="%BASE_URL%/install/#install"
-          >Run TTSNative from its source code</a
-        >
-        <a class="btn" href="%BASE_URL%/releases.html">Release history</a>
-      </p>
-      <!-- /if:no-download -->
-      <!-- /if:no-preview-download -->
-
       <section id="previous-versions" aria-labelledby="previous-versions-title">
         <h2 id="previous-versions-title">Previous Windows installers</h2>
         <p>
@@ -92,6 +100,18 @@
             href="https://github.com/carsonmcrae/ttsnative/wiki/Windows-App#return-to-an-earlier-version"
             >Return to an earlier version safely</a
           >
+          ·
+          <a
+            href="https://github.com/carsonmcrae/ttsnative/blob/main/docs/guides/windows-version-compatibility.md"
+            >Windows version compatibility</a
+          >
+        </p>
+        <p>
+          Earlier releases can miss security fixes. Review the
+          <a href="https://github.com/carsonmcrae/ttsnative/security/advisories"
+            >published security advisories</a
+          >
+          before choosing a version.
         </p>
         <!-- if:older-installers -->
         <ul>
@@ -102,7 +122,9 @@
         <p><a href="%WIN_URL%#previous-versions">View previous installers on ttsnative.com</a></p>
         <!-- /if:preview-download -->
         <p>
-          <a href="https://github.com/carsonmcrae/ttsnative/releases">All releases on GitHub</a>
+          <a href="https://github.com/carsonmcrae/ttsnative/releases"
+            >Complete release archive on GitHub</a
+          >
         </p>
       </section>
     </main>

@@ -7,7 +7,8 @@
  * Scope: Tauri updater signatures are base64-encoded minisign signatures (Ed25519, normally over the
  *   file's BLAKE2b-512 hash); the key id must match the app's key in tauri.conf.json, the signature
  *   must verify over the file, and the trusted comment's global signature must verify too.
- *   Usage: `node scripts/release/verify-update-signature.mjs <file> <file.sig>`.
+ *   Usage: `node scripts/release/verify-update-signature.mjs <file> [<file.sig> [SHA256SUMS.txt]]`.
+ *   With a release's checksum manifest, also compare the exact file bytes with its named SHA-256.
  * Does NOT belong: Signing (Tauri's bundler) or Windows code signing (Authenticode).
  */
 import { createHash, createPublicKey, verify } from 'node:crypto';
@@ -60,6 +61,18 @@ export function checkSignature(data, signature, publicKey) {
   return problems;
 }
 
+/** @param {Buffer} data @param {string} fileName @param {string} manifest */
+export function checkPublishedChecksum(data, fileName, manifest) {
+  const entries = manifest.split(/\r?\n/u).flatMap((line) => {
+    const match = /^([a-f0-9]{64}) [ *](.+)$/iu.exec(line);
+    return match?.[2] === fileName ? [match[1]?.toLowerCase()] : [];
+  });
+  if (entries.length !== 1) return ['the checksum manifest must list this file exactly once'];
+  return createHash('sha256').update(data).digest('hex') === entries[0]
+    ? []
+    : ['the file does not match its published SHA-256'];
+}
+
 /** @returns {string} */
 export function appPublicKey() {
   const config = JSON.parse(
@@ -69,15 +82,16 @@ export function appPublicKey() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const [file = '', signatureFile = `${file}.sig`] = process.argv.slice(2);
-  const problems = checkSignature(
-    readFileSync(file),
-    readFileSync(signatureFile, 'utf8'),
-    appPublicKey(),
-  );
+  const [file = '', signatureFile = `${file}.sig`, manifest] = process.argv.slice(2);
+  const bytes = readFileSync(file);
+  const name = path.basename(file);
+  const problems = checkSignature(bytes, readFileSync(signatureFile, 'utf8'), appPublicKey());
+  if (manifest)
+    problems.push(...checkPublishedChecksum(bytes, name, readFileSync(manifest, 'utf8')));
   if (problems.length) {
-    console.error(`✗ ${path.basename(file)}: ${problems.join('; ')}`);
+    console.error(`✗ ${name}: ${problems.join('; ')}`);
     process.exit(1);
   }
-  console.log(`✓ ${path.basename(file)} carries a valid update signature for the app's public key`);
+  console.log(`✓ ${name} carries a valid update signature for the app's public key`);
+  if (manifest) console.log(`✓ ${name} matches its published SHA-256`);
 }

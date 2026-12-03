@@ -1,0 +1,75 @@
+# Windows version compatibility
+
+Use this record when choosing an earlier Windows installer or official source tag. Each version has a
+maximum SQLite schema it understands. An older app can also miss newer formats, settings or model
+features even when the schema number matches. Historical 2.1.0–2.4.0 builds lack the current guard
+that rejects a newer schema at startup. Use a separate library copy and keep your original
+installation and all newer work available. [Windows recovery steps](data-safety.md#return-to-an-earlier-version)
+
+## Published releases
+
+| Version                       | SQLite schema | Library backup and recovery                                                                                                                                                                                | Material differences when returning to this version                                                                                                                                                                                                                                                               |
+| ----------------------------- | ------------: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [2.1.0](../releases/2.1.0.md) |            16 | Use a closed-folder copy from 2.1.0. The 2.5.0 trials opened a separate schema-16 recovery copy. The original 2.1.0 silent installer can replace newer app files.                                          | Reading, Voice Studio, casts, dictionary, bookmarks, audiobook export and background music are present. Document sound-effect placements and suggested effects start in 2.2.0. Matched voices, Piper, scanned PDF recognition and Writing Desk arrive later.                                                      |
+| [2.2.0](../releases/2.2.0.md) |            17 | Use a closed-folder copy from 2.2.0. The 2.5.0 trials verified its forward upgrade and recovery. Schema 17 is shared with 2.3.0.                                                                           | Adds placed and suggested document sound effects and immersive reading arrangements. It predates matched-voice creation, newer Chatterbox setup handling, Piper, scanned PDF recognition and Writing Desk.                                                                                                        |
+| [2.3.0](../releases/2.3.0.md) |            17 | Use a closed-folder copy from 2.3.0. The identical SQLite registry to 2.2.0 establishes the database schema, while arbitrary 2.3.0-to-2.2.0 library use remains unverified.                                | Voice Studio can make a matched voice using built-in voices while retaining the reference recording. Chatterbox offers improved setup recovery. The first public Store package was 2.3.0. Cast aliases, the PDF scan review and the Piper voices arrive in 2.4.0.                                                 |
+| [2.4.0](../releases/2.4.0.md) |            20 | Use a closed-folder copy from 2.4.0. The 2.5.0 installed trial and the published signed update both verified the forward path.                                                                             | Adds cast aliases, cached word timings, indexed search, scanned PDF recognition and review, and optional Kristin and Norman Piper voices. Retained original bytes, document edit history, comments and Writing Desk drafts are 2.5.0 features.                                                                    |
+| [2.5.0](../releases/2.5.0.md) |            25 | Adds database checkpoints and version 1 Essential and Complete portable ZIPs. Verify the archive and stage the restore in a separate folder. The ZIP manifest records the schema of the restored database. | Adds Writing Desk drafts and chapter revisions, edited documents and comments, retained originals for eligible new imports, and imported audio placements. Optional additions include Denis, NVIDIA Kokoro acceleration, Voice Designer and Harbor Narrator, offline English dictation, and local writing models. |
+
+All five releases import TXT, Markdown, text PDFs, DOCX, EPUB, HTML, FB2 (including zipped FB2) and
+compatible unprotected PalmDOC MOBI. Installing an earlier reader keeps its own format limitations.
+For example, scanned-PDF recognition starts in 2.4.0 and needs its optional text-recognition tool.
+Exported audio and original files can be opened independently where their format is supported.
+The [format guide](../../README.md#supported-formats) describes the reader's current limits.
+
+These releases include Kokoro and offer optional Chatterbox Turbo. Use each release's own setup
+to install its supported optional runtimes. Keep voice recordings, models you cannot recreate, and
+voice metadata. A voice share has a versioned manifest, but matching format versions do not establish
+that an older app can run a newer model, consume its adapter, or preserve unfamiliar voice settings.
+Reinstall supported reproducible runtimes instead of copying engine environments between installs.
+
+2.5.0 includes desktop dependency security fixes for [RUSTSEC-2026-0486](https://rustsec.org/advisories/RUSTSEC-2026-0486.html)
+and [RUSTSEC-2026-0386](https://rustsec.org/advisories/RUSTSEC-2026-0386.html). The 2.4.0 source used
+the older locked versions. Check the tagged release notes and security advisories for the exact
+target. An installer being available does not establish that it includes current security fixes.
+
+Installed Windows trials verified the signed direct updater for
+[2.1.0 to 2.2.0](../readiness/2.2.0/acceptance.md#after-publishing),
+[2.2.0 to 2.3.0](../readiness/2.3.0/post-publication.md#actual-published-220-to-230-update),
+[2.3.0 to 2.4.0](../readiness/2.4.0/acceptance.md#after-publishing) and
+[2.4.0 to 2.5.0](../readiness/2.5.0/acceptance.md#after-publishing). The
+[2.5.0 installed acceptance record](../readiness/2.5.0/acceptance.md#before-release) also records
+direct upgrades from 2.1.0 and 2.2.0 and the scope of the rollback trials. The
+[2.4.0 private Store package trial](../readiness/2.4.0/acceptance.md#before-release) was an
+offline in-place sideload upgrade from 2.3.0.9. The result covers that test package, with Store
+delivery and cross-channel rollback requiring separate evidence.
+The [data migration map](data-safety.md#migration-and-support-map) links schema numbers to the stored
+data they introduce. The [server migration tests](../../apps/server/tests/test_data_recovery.py) pin
+the published migrations through 2.4.0. The installed 2.5.0 trial verified schema 25.
+
+## Choosing a downgrade target
+
+| Status                                       | What to do                                                                                                                                                                                                                               |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Compatible with the current library**      | Use this label only when the exact source and target have verified read, edit and return behavior for the relevant schema, formats and features. Test with a copy before using your only library. A matching schema number is one input. |
+| **Requires a compatible pre-upgrade backup** | The target cannot use the current library. Use a copy of a verified backup that the target can open. Work created after that backup remains in the newer library.                                                                        |
+| **Requires a separate library**              | Run the target with an empty or separately populated library. Import selected original files in formats the older app supports. Keep the library and installation you use now available.                                                 |
+| **Unsupported or withdrawn**                 | The version or channel is unsupported for the requested operation, or its installer was withdrawn. Follow the release-specific restriction or advisory. A published Store listing provides the version Microsoft currently delivers.     |
+| **Compatibility unknown**                    | Exact compatibility could not be established. Keep the library on a known compatible installer. A clean, isolated library can be used for investigation only if the installer itself is verified and eligible.                           |
+
+A newer snapshot retains its schema when copied or restored. For example, a 2.5.0 library needs a
+separate 2.4.0-compatible backup to open all recoverable work in 2.4.0. A fresh 2.4.0 library can read
+a copy exported to TXT, Markdown or DOCX, while the newer library retains the draft revision history,
+document comments and original links. Even with a compatible backup, saved exports, recordings and
+other side files can only be recovered if the backup includes them.
+
+## Development and future releases
+
+The 2.6.0 development branch has migrations through schema 28 for narration rules and emphasis,
+paragraph indentation with edit history, and imported-book language metadata. Its direct in-app updater
+creates and verifies a Complete portable backup before starting a signed update. These are development
+observations. Record the exact schema, file formats and supported paths when the candidate is fixed.
+Until a candidate passes installed testing, its downgrade pairs remain **compatibility unknown**.
+The [installed trial procedure](windows-preservation-trial.md#verify-earlier-version-recovery) lists
+the evidence to record. Follow the [release compatibility rules](release-process.md#persisted-data-and-recovery-compatibility)
+when updating this record.

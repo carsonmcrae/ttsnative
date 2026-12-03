@@ -21,7 +21,31 @@ ltts recovery verify 'D:\My backups\TTSNative-library.zip'
 ltts recovery restore 'D:\My backups\TTSNative-library.zip' --destination 'D:\Recovered libraries'
 ```
 
-The destination is an existing parent folder. The command makes a new, uniquely named child inside it. The commands read the chosen archive and work without opening the active library. For a source installation, set `LTTS_DATA_DIR` to the reported child folder for an isolated launch. With a working direct Windows installation you can use `runtime\python\ttsnative-backend.exe -I -B -m ltts.cli recovery` instead of `ltts`. Use a compatible source checkout or a working installation on another computer if the update damaged the packaged runtime. Keep the original and the ZIP until you have checked the recovered library.
+## Recover from a backup when the Windows app won't open
+
+For a direct Windows installation of 2.5.0 or later, the bundled recovery command can run while the
+app is closed. First keep a private copy of the closed current data folder, including any matching
+SQLite WAL and SHM files, so work saved after the update remains available. Select the compatible
+ZIP you saved before upgrading and create a recovery parent on a drive with enough free space.
+These PowerShell commands use the default direct install path. Adjust the paths for your installation.
+
+```powershell
+$backend = Join-Path $env:LOCALAPPDATA 'TTSNative\runtime\python\ttsnative-backend.exe'
+$archive = 'D:\My backups\TTSNative-before-update.zip'
+$destination = 'D:\TTSNative recovered libraries'
+New-Item -ItemType Directory -Path $destination -Force | Out-Null
+& $backend -I -B -m ltts.cli recovery verify $archive
+if ($LASTEXITCODE -eq 0) {
+    & $backend -I -B -m ltts.cli recovery restore $archive --destination $destination
+}
+```
+
+The destination is an existing parent folder. The command writes and verifies a new uniquely named
+child folder there. The backup and the active library stay in place. Check the schema reported by
+verification against the [target version](windows-version-compatibility.md). If the packaged runtime
+cannot launch the command, use a compatible source checkout or working direct installation on another
+computer. For an isolated source launch, set `LTTS_DATA_DIR` to the restored child folder. Keep the
+original and the ZIP until you have checked the recovered library.
 
 ## What to keep
 
@@ -47,6 +71,13 @@ Open Settings → Storage to see the active data folder. For a normal Windows de
 
 ## Before an update or a move
 
+When an update starts from the **direct Windows app running 2.6.0 or newer**, TTSNative will first
+create a local **Complete with exports** ZIP and verify it. The app starts the existing signed
+updater after verification succeeds. If the backup is blocked or fails, resolve the reported issue
+before retrying. The ZIP can be found under **Settings → Backup & recovery**. Keep a separate-drive
+copy for recovery if the local drive fails. For Store updates, manually downloaded installers, and
+updates started from a direct app older than 2.6.0, take the backup yourself before updating.
+
 1. Save open drafts and pause active exports. In the direct installer’s update dialog, choose **Back up first**. Microsoft Store users can take a backup from **Settings → About** before the Store updates in the background. If your current version has no update reminder, open **Settings → Backup & recovery** before installing the new version.
 2. Use **Complete with exports**, select **Create portable backup**, then **Verify backup** and **Download**. Save or move this ZIP to a separate drive, preferably encrypted. The updater does not manage files on that drive.
 3. Under **Device preferences**, save the settings file beside the ZIP if you want to recover this app window or browser’s voice favorites, reading layout and audio choices. Create one from each browser profile you use. The file can be restored if the local app opens at a different address. Save drafts to the app before backup and preserve files saved outside the library separately.
@@ -54,6 +85,11 @@ Open Settings → Storage to see the active data folder. For a normal Windows de
 5. Keep the dated ZIP until the new version opens your books and saved writing, comments and bookmarks. Play a recording, open a completed export and check an unfinished export. For a move or recovery, restore to a fresh folder and reconfigure integrations as needed.
 
 ## After a failed update
+
+An archive made before the update preserves the library as it was at backup time. If you used the
+newer version before the failure, preserve its closed library separately before starting recovery.
+The [offline recovery command](#recover-from-a-backup-when-the-windows-app-wont-open) restores the
+earlier archive to its own folder and leaves the newer work in place.
 
 A schema upgrade of an existing versioned database first obtains a SQLite writer lock and reads committed data through SQLite’s online backup API, including committed WAL pages. The app stages and verifies a separate restored database before publishing the checkpoint in `data/recovery/schema-*`. The manifest records its SHA-256, byte size, time and schema versions. The app runs the pending schema changes and integrity checks in one transaction. A crash before commit leaves the earlier schema available on reopening. A low-space or failed checkpoint blocks the upgrade. Interrupted staging folders beginning with a dot are incomplete.
 
@@ -90,6 +126,9 @@ schema-25 profile. Use that same separation for older releases. Installed forwar
 verify specific source and candidate pairs.
 
 ## Migration and support map
+
+For release-specific file and engine compatibility, supported recovery routes and the meaning of a
+compatibility status, see the [Windows version record](windows-version-compatibility.md).
 
 | SQLite user_version | What changed                                                                                                          |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------- |

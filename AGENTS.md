@@ -41,6 +41,20 @@ the interface. Never weaken LAN authentication to make a phone behave like the c
 - Every pull request adds a change file (`npm run change -- <bump>`). Never edit version numbers or
   `CHANGELOG.md` by hand; `npm run release:prepare` and `npm run release:amend` write them.
 
+## Persisted data and recovery
+
+Changes to database migrations, saved preferences, document or backup formats, voice configuration,
+or existing functionality must assess old saved data and forward migration from supported versions.
+Check how older apps read, ignore, and rewrite unfamiliar fields. Name any newer work an old app
+cannot display or preserve. Prefer additive changes. When a compatibility break is necessary,
+document recovery, user warnings, and whether a reverse migration is practical.
+
+Update the [Windows compatibility record](docs/guides/windows-version-compatibility.md) and the
+[release recovery requirements](docs/guides/release-process.md#persisted-data-and-recovery-compatibility).
+Protect a verified recovery path across the current release and at least two preceding eligible
+Windows releases. Add focused automated tests and record installed evidence for the paths you claim.
+Keep unknown version pairs out of managed rollback and preserve the current library throughout.
+
 ## Gates
 
 `npm run check` must pass: formatting, lint, types, API types, dependency rules, zero duplicated

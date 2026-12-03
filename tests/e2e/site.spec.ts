@@ -171,6 +171,47 @@ test.describe('website @site @cross-browser', () => {
     expect(html).not.toContain('%HOME_SUMMARY%');
   });
 
+  test('the preview exposes Store, direct download and Git source routes', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 780 });
+    await page.goto(`${BASE}/`);
+    const options = page.getByRole('navigation', { name: 'Installation options' });
+    const store = 'https://apps.microsoft.com/detail/9PP3BKBDJP9R';
+    const direct = 'https://ttsnative.com/download/';
+    await expect(options.getByRole('link', { name: 'Microsoft Store' })).toHaveAttribute(
+      'href',
+      store,
+    );
+    await expect(options.getByRole('link', { name: 'Run from source' })).toHaveAttribute(
+      'href',
+      BASE + '/install/#install',
+    );
+    await options.getByRole('link', { name: 'Windows downloads' }).click();
+    await expect(page).toHaveURL(BASE + '/download/');
+    await expect(options.getByRole('link', { name: 'Microsoft Store' })).toHaveAttribute(
+      'href',
+      store,
+    );
+    await expect(
+      options.getByRole('link', { name: 'Open the public download page' }),
+    ).toHaveAttribute('href', direct);
+    await expect(options.getByRole('link', { name: 'Run from source' })).toHaveAttribute(
+      'href',
+      BASE + '/install/#install',
+    );
+    await page.getByRole('link', { name: 'Windows installation steps' }).click();
+    await expect(page).toHaveURL(BASE + '/install/#download');
+    await expect(page.getByRole('link', { name: 'Microsoft Store' })).toHaveAttribute(
+      'href',
+      store,
+    );
+    await expect(
+      page.getByRole('link', { name: 'Download the Windows installer' }),
+    ).toHaveAttribute('href', direct);
+    await page.getByRole('link', { name: 'Run from source' }).click();
+    await expect(page).toHaveURL(BASE + '/install/#install');
+    await expect(page.locator('#install-commands')).toContainText('git clone');
+  });
+
   guideTests(() => BASE);
   blogTests(() => BASE);
 

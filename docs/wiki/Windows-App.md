@@ -82,6 +82,11 @@ you have. You can
 check now, or turn automatic checks off, in **Settings → About**. It says **No update is available
 right now** when GitHub has no update to offer.
 
+Starting with direct installations running 2.6.0, the update dialog creates and verifies a local
+Complete backup before the signed update starts. For an update from an earlier installation, a
+manual installer or the Microsoft Store, back up first.
+[Backup and offline recovery instructions](https://github.com/carsonmcrae/ttsnative/blob/main/docs/guides/data-safety.md)
+
 ## Return to an earlier version
 
 Use an earlier direct installer in a **separate Windows account or Windows 11 virtual machine**.
@@ -106,8 +111,14 @@ version.
    library. To stay on the earlier version, turn off automatic update checks in **Settings → About**.
    To return to your newer library, open the current app in your original account.
 
+If the current app doesn't open, its 2.5.0 or newer direct runtime can verify and restore a portable
+backup into a fresh folder without starting the app window. A failed runtime can be replaced by a
+compatible source checkout for recovery. [Offline recovery commands](https://github.com/carsonmcrae/ttsnative/blob/main/docs/guides/data-safety.md#recover-from-a-backup-when-the-windows-app-wont-open)
+
 An older app can run with an empty library even if you have only a newer backup. In that case, import
 the original documents you need into the older app and open newer work in your current installation.
+Check the specific changes to backup support, documents and voices before choosing a target.
+[Windows version compatibility](https://github.com/carsonmcrae/ttsnative/blob/main/docs/guides/windows-version-compatibility.md)
 
 ## What's new and release history
 

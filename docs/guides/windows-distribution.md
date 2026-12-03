@@ -32,15 +32,25 @@ their library. Switch channels with a version that supports the library's schema
 
 ## Earlier Windows versions
 
-The [Windows download page](https://ttsnative.com/download/#previous-versions) provides earlier
-eligible direct installers with links to their checksums and release notes. The Microsoft Store
+The [Windows download page](https://ttsnative.com/download/#previous-versions) lists earlier
+eligible direct installers with release notes, checksums and detached updater signatures when
+available. The complete [GitHub release archive](https://github.com/carsonmcrae/ttsnative/releases)
+keeps each published version's own assets. The Microsoft Store
 delivers its current version. Use a separate Windows account or virtual machine for an earlier direct
 installer because both channels share the library within the same Windows account.
 
 The direct updater selects a newer official release. To use an older release, follow the
 [Windows app guide](https://github.com/carsonmcrae/ttsnative/wiki/Windows-App#return-to-an-earlier-version)
-and use a fresh library or an isolated copy from a compatible backup. See the
-[release retention policy](release-process.md#windows-installer-retention) for the published assets.
+and use a fresh library or an isolated copy from a compatible backup. Keep the Store copy and its
+library in their original Windows account. Direct setup in that same account would start against the
+shared library, even with the app installed in a different program folder. The documented isolated
+account/VM is the route for a historical direct version. Installed Store-to-direct compatibility is
+recorded only for the exact pairs tried. Offline test-signed MSIX results do not establish Store
+delivery or cross-channel rollback. [Installed Windows trials](windows-preservation-trial.md)
+
+See the [release retention policy](release-process.md#windows-installer-retention) for the published
+assets and [source instructions](../wiki/Installation.md#run-an-earlier-release-from-source) for
+using a separate source checkout.
 
 ## Signing the direct download
 

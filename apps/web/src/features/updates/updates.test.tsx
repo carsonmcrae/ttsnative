@@ -3,7 +3,7 @@
 /**
  * Purpose: Tests for updates, What's new and release history in the UI.
  * Scope: The desktop bridge (mocked Tauri invoke and channel): the launch notice, remind me later,
- *   installing with progress and failure, checking on request, automatic checks on or off, the update
+ *   checking on request, automatic checks on or off, the update
  *   status in About, and the data and log folders; in a browser, how updates arrive; release history
  *   (offline notes, an available update first, one version at a time with Older and Newer, the
  *   installed and latest marks, no notes) and What's new once after an update.
@@ -118,68 +118,6 @@ describe('in the desktop app', () => {
     expect(screen.getByText('TTSNative 2.1.0 is available.')).toBeInTheDocument();
   });
 
-  it('installs only after confirmation, showing each step', async () => {
-    let finish: () => void = () => undefined;
-    desktopCommands({
-      update_install: ({ onEvent }: Record<string, unknown>) => {
-        const channel = onEvent as { onmessage: (event: unknown) => void };
-        channel.onmessage({ event: 'downloading', downloaded: 50, total: 100 });
-        return new Promise<void>((resolve) => {
-          finish = () => {
-            channel.onmessage({ event: 'downloading', downloaded: 60, total: null });
-            resolve();
-          };
-        });
-      },
-    });
-    const { user } = renderDesktop();
-    await user.click(await screen.findByRole('button', { name: 'Update now' }));
-    const dialog = await screen.findByRole('dialog', { name: 'TTSNative 2.1.0 is available' });
-    expect(within(dialog).getByText('A faster reader.')).toBeInTheDocument();
-    const install = within(dialog).getByRole('button', { name: 'Install and restart' });
-    expect(install).toBeDisabled();
-    expect(tauri.invoke).not.toHaveBeenCalledWith('update_install', expect.anything());
-    await user.click(within(dialog).getByRole('button', { name: 'I saved a backup' }));
-    expect(within(dialog).getByText('Backup confirmed. You can install the update.')).toBeVisible();
-    expect(tauri.invoke).not.toHaveBeenCalledWith('update_install', expect.anything());
-    await user.click(install);
-    expect(await within(dialog).findByText('Downloading the update… 50%')).toBeInTheDocument();
-    await user.keyboard('{Escape}');
-    expect(dialog).toBeInTheDocument();
-    finish();
-    expect(await within(dialog).findByText('Downloading the update…')).toBeInTheDocument();
-  });
-
-  it('shows verification and installation, and explains a failed update', async () => {
-    desktopCommands({
-      update_install: ({ onEvent }: Record<string, unknown>) => {
-        const channel = onEvent as { onmessage: (event: unknown) => void };
-        channel.onmessage({ event: 'verifying' });
-        channel.onmessage({ event: 'installing' });
-        return Promise.reject(new Error('The signature did not match.'));
-      },
-    });
-    const { user } = renderDesktop();
-    await user.click(await screen.findByRole('button', { name: 'View release notes' }));
-    const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Skip backup' }));
-    expect(
-      within(dialog).getByText('You chose to install without creating a backup.'),
-    ).toBeVisible();
-    expect(tauri.invoke).not.toHaveBeenCalledWith('update_install', expect.anything());
-    await user.click(within(dialog).getByRole('button', { name: 'Install and restart' }));
-    const alert = await within(dialog).findByRole('alert');
-    expect(alert).toHaveTextContent('The update wasn’t installed');
-    expect(alert).toHaveTextContent('The signature did not match.');
-    expect(within(alert).getByRole('link', { name: /ttsnative\.com/ })).toHaveAttribute(
-      'href',
-      'https://ttsnative.com/#download',
-    );
-    expect(within(dialog).getByRole('button', { name: 'Try again' })).toBeEnabled();
-    await user.click(within(dialog).getByRole('button', { name: 'Not now' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
   it.each(['Update now', 'Update to 2.1.0'])(
     'opens the backup route from %s without starting an update',
     async (entry) => {
@@ -187,9 +125,7 @@ describe('in the desktop app', () => {
       const { user } = renderDesktop();
       await user.click(await screen.findByRole('button', { name: entry }));
       const dialog = await screen.findByRole('dialog');
-      expect(
-        within(dialog).getByText(/verify it, and download the ZIP to a separate drive/),
-      ).toBeVisible();
+      expect(within(dialog).getByText(/download the ZIP to another drive/)).toBeVisible();
       await user.click(within(dialog).getByRole('link', { name: 'Back up first' }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(screen.getByLabelText('Current location')).toHaveTextContent(
