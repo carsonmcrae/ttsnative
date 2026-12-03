@@ -206,6 +206,7 @@ export function StyleSentencesDialog({
       open
       onOpenChange={closeOnly(onClose)}
       title="Voice and effect"
+      size="lg"
       description={`How ${count} should sound. A voice or effect covers whole sentences; to voice only the quoted words, give the character a voice in Voices & effects.`}
       footer={
         <div className="flex flex-wrap justify-between gap-2">

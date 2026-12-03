@@ -45,6 +45,7 @@ function NoteDialog({
       open
       onOpenChange={() => onClose()}
       title="Note"
+      size="lg"
       description={bookmark.text}
       footer={
         <>

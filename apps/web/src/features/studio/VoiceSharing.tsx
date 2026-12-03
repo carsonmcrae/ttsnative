@@ -128,6 +128,7 @@ export function ImportVoiceButton() {
         open={open}
         onOpenChange={closeOnly(close)}
         title="Import a voice"
+        size="lg"
         description="Add a voice someone shared with you as a .ttsvoice file."
         footer={
           <div className="flex justify-end gap-2">

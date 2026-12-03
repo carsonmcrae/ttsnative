@@ -31,7 +31,7 @@ const WIDTHS = {
   sm: 'sm:max-w-md',
   md: 'sm:max-w-lg',
   lg: 'sm:max-w-2xl',
-  xl: 'sm:w-[calc(100%_-_2rem)] sm:max-w-4xl',
+  xl: 'sm:max-w-4xl',
 };
 
 /**
@@ -65,7 +65,7 @@ export function Dialog({
           onCloseAutoFocus={onCloseAutoFocus}
           className={cn(
             'fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] w-full flex-col rounded-t-[var(--radius-xl)] border border-line bg-surface shadow-overlay',
-            'sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[85dvh] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[var(--radius-xl)]',
+            'sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[85dvh] sm:w-[calc(100%_-_2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[var(--radius-xl)]',
             WIDTHS[size],
             fixedBody && 'h-[min(36rem,90dvh)] sm:h-[min(36rem,82dvh)]',
           )}
@@ -113,6 +113,7 @@ interface ConfirmDialogProps {
   title: string;
   description: ReactNode;
   confirmLabel: string;
+  size?: DialogProps['size'];
   /** The dismiss button's text, when "Cancel" would be ambiguous (e.g. cancelling an export). */
   cancelLabel?: string;
   onConfirm: () => void;
@@ -129,6 +130,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  size = 'sm',
   cancelLabel = 'Cancel',
   onConfirm,
   onCloseAutoFocus,
@@ -142,7 +144,7 @@ export function ConfirmDialog({
       onOpenChange={onOpenChange}
       onCloseAutoFocus={onCloseAutoFocus}
       title={title}
-      size="sm"
+      size={size}
       footer={
         <>
           <Button onClick={() => onOpenChange(false)} disabled={busy}>

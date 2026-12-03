@@ -149,6 +149,7 @@ export function DevicePreferenceBackups() {
         <ConfirmDialog
           open
           title="Restore device preferences?"
+          size="lg"
           description={
             <div className="grid gap-3">
               <LargeFileWarning bytes={bytes} threshold={256 * 1024} />

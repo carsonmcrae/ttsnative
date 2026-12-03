@@ -97,6 +97,7 @@ export function RestoreDefaults({
           if (!save.isPending) setOpen(next);
         }}
         title="Restore app and reading defaults?"
+        size="lg"
         description={
           <div className="flex flex-col gap-3">
             <Field label="Preferences to restore">

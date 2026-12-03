@@ -156,7 +156,7 @@ export function FixPronunciationDialog(props: Readonly<FixProps>) {
   return (
     <Dialog
       open
-      size="sm"
+      size="lg"
       onOpenChange={closeOnly(close)}
       title="Fix pronunciation"
       description={`How the voice should say “${props.word}”. The text stays as written.`}

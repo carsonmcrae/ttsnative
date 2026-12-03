@@ -124,7 +124,7 @@ function ExportForm({
   return (
     <Dialog
       open
-      size={preview ? 'xl' : 'md'}
+      size={preview ? 'xl' : 'lg'}
       title={preview ? 'Print preview' : 'Export document'}
       onOpenChange={() => {
         if (!request.isPending) onClose();
@@ -265,7 +265,7 @@ export function DocumentExportDialog({
 }>) {
   if (editor) return <ExportForm doc={doc} editor={editor} onClose={onClose} />;
   return (
-    <Dialog open title="Export document" onOpenChange={onClose}>
+    <Dialog open title="Export document" onOpenChange={onClose} size="lg">
       {error ? (
         <Banner tone="error" action={<Button onClick={onRetry}>Retry</Button>}>
           {describeError(error)}

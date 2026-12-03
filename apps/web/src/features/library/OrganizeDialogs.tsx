@@ -251,6 +251,7 @@ function EditDialog({ documents, onClose }: Readonly<DialogProps>) {
       open
       onOpenChange={onClose}
       title={single ? `Details of “${single.title}”` : `Details of ${documents.length} documents`}
+      size="lg"
       description={
         single
           ? 'Type, genres and tags help you find it again.'

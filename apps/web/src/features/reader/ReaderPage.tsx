@@ -399,7 +399,7 @@ function Reader({
           }}
         />
       </article>
-      <Dialog open={tocOpen} onOpenChange={setTocOpen} title="Contents">
+      <Dialog open={tocOpen} onOpenChange={setTocOpen} title="Contents" size="lg">
         {panels}
       </Dialog>
       <SearchDialog

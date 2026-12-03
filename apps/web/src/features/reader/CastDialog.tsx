@@ -70,7 +70,7 @@ export function CastButton({
         onOpenChange={setOpen}
         title="Voices and effects"
         description="Give characters their own voices and add effects to chosen lines."
-        size={reviewing ? 'xl' : 'md'}
+        size={reviewing ? 'xl' : 'lg'}
       >
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <Button size="sm" onClick={() => setReviewing(!reviewing)} aria-expanded={reviewing}>

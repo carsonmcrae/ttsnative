@@ -70,7 +70,7 @@ export function UpdateDialog({
     <Dialog
       open={open}
       onOpenChange={changeOpen}
-      size="lg"
+      size="xl"
       title={`TTSNative ${update.version} is available`}
       description="TTSNative closes to install the verified update, then opens again."
       footer={

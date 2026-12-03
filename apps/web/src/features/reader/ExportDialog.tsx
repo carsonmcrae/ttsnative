@@ -113,6 +113,7 @@ export function ExportDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Export audio"
+      size="lg"
       description="Generate the whole document (or part of it) with the current voice and download it."
       footer={
         <>

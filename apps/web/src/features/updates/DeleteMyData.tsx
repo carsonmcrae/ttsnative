@@ -48,6 +48,7 @@ export function DeleteMyData({ store }: Readonly<{ store: boolean }>) {
         open={open}
         onOpenChange={closeOnly(close)}
         title="Delete all your TTSNative data?"
+        size="lg"
         description={
           <div className="flex flex-col gap-3">
             <p>

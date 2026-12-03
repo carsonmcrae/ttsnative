@@ -124,6 +124,7 @@ export function AssistantToolResults({
             if (!open && !locked) void decide(pending, false);
           }}
           title={pending.title}
+          size="lg"
           description={
             <span className="block max-h-48 overflow-y-auto whitespace-pre-wrap">
               {pending.preview}

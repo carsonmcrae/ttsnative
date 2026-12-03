@@ -99,6 +99,7 @@ export function BatchExportDialog({
         if (!busy) onClose();
       })}
       title="Export selected documents"
+      size="xl"
       description="Queue each book separately. Customize a book’s voice, format, pace, or section range."
       footer={
         <>
