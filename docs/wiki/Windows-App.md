@@ -56,7 +56,9 @@ Voice cloning is optional and installed from **Settings → Engines & models**, 
 ### Open documents from File Explorer
 
 Right-click a PDF, Word, EPUB, text, Markdown, MOBI or FB2 file and choose **Open with → TTSNative**.
-The app adds the selected file to your library and opens it in the reader. Press Play to listen.
+If you open several files in quick succession, the app adds them to your library in the order it
+receives them and opens the last one in the reader. Press Play to listen. If a file can't be read or
+the queue fills up, the app finishes the other accepted files and tells you when to try again.
 
 ## Updates
 

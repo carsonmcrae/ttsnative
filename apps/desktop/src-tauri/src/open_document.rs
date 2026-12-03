@@ -1,61 +1,80 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
-//! Purpose: One-shot delivery of a document selected with Windows Open with.
-//! Scope: Validate a native path argument and stream that file to the bundled loopback importer.
+//! Purpose: Deliver documents selected with Windows Open with in arrival order.
+//! Scope: Bound the native queue and stream each file to the bundled loopback importer.
 //! Does NOT belong: Browser-supplied paths, validating document contents, or choosing the reader route.
 
 use std::ffi::OsStr;
 use std::fs::{self, File};
-use std::path::{Component, Path, PathBuf, Prefix};
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
 
 use reqwest::{header::CONTENT_LENGTH, redirect::Policy, Body, Client, Url};
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{ipc::Channel, State};
 
+use crate::open_document_queue::{OpenDocumentQueue, Selection};
 use crate::AppState;
 
-const FORMATS: &[&str] = &["pdf", "docx", "epub", "txt", "md", "mobi", "fb2"];
 const UNREADABLE: &str = "The selected document is no longer readable.";
-const NO_FILE: &str = "No document was selected.";
 const CONNECTION_LOST: &str = "The selected file could not be sent to TTSNative. Make sure the app is running and the file is still available, then try again.";
 
 #[derive(Default)]
-pub struct PendingDocument(Mutex<Option<PathBuf>>);
+pub struct PendingDocument {
+    queue: Mutex<OpenDocumentQueue>,
+    import_lock: tokio::sync::Mutex<()>,
+}
 
 impl PendingDocument {
-    pub fn set(&self, path: PathBuf) {
-        if let Ok(mut pending) = self.0.lock() {
-            *pending = Some(path);
-        }
+    pub fn enqueue(&self, paths: impl Iterator<Item = PathBuf>) -> bool {
+        self.queue.lock().is_ok_and(|mut queue| queue.enqueue(paths))
     }
 
     pub fn available(&self) -> bool {
-        self.0.lock().is_ok_and(|pending| pending.is_some())
+        self.queue.lock().is_ok_and(|queue| queue.available())
     }
-}
 
-pub fn argument(args: impl Iterator<Item = impl AsRef<OsStr>>) -> Option<PathBuf> {
-    args.skip(1).find_map(|arg| {
-        let path = Path::new(arg.as_ref());
-        let local = matches!(
-            path.components().next(),
-            Some(Component::Prefix(prefix)) if matches!(prefix.kind(), Prefix::Disk(_))
-        );
-        let extension = path.extension()?.to_str()?.to_ascii_lowercase();
-        (local && path.is_absolute() && FORMATS.contains(&extension.as_str())).then(|| path.to_path_buf())
-    })
+    pub fn retry_route(&self) {
+        if let Ok(mut queue) = self.queue.lock() {
+            queue.retry_route();
+        }
+    }
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct SelectionInfo {
+pub struct ImportProgress {
     size_bytes: u64,
 }
 
-#[derive(Deserialize, Serialize)]
-pub struct ImportedDocument {
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportResults {
+    last_imported_id: Option<String>,
+    failed_files: usize,
+    first_failed_file: Option<String>,
+    first_failure: Option<String>,
+    overflowed: bool,
+}
+
+impl ImportResults {
+    fn record(&mut self, path: &Path, result: Result<ImportedDocument, String>) {
+        match result {
+            Ok(document) => self.last_imported_id = Some(document.id),
+            Err(error) => {
+                self.failed_files = self.failed_files.saturating_add(1);
+                if self.first_failure.is_none() {
+                    self.first_failed_file = path.file_name().and_then(OsStr::to_str).map(str::to_owned);
+                    self.first_failure = Some(error);
+                }
+            }
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct ImportedDocument {
     id: String,
 }
 
@@ -84,8 +103,13 @@ fn open_selected(path: &Path) -> Result<(&str, File, u64), String> {
     Ok((name, file, metadata.len()))
 }
 
-async fn upload_document(path: &Path, origin: &str) -> Result<ImportedDocument, String> {
+async fn upload_document(
+    path: &Path,
+    origin: &str,
+    progress: &Channel<ImportProgress>,
+) -> Result<ImportedDocument, String> {
     let (name, file, len) = open_selected(path)?;
+    let _ = progress.send(ImportProgress { size_bytes: len });
     let mut url = Url::parse(&format!("{origin}/api/documents/upload")).map_err(|_| CONNECTION_LOST)?;
     url.query_pairs_mut().append_pair("filename", name);
     let client = Client::builder()
@@ -115,23 +139,31 @@ async fn upload_document(path: &Path, origin: &str) -> Result<ImportedDocument, 
     ))
 }
 
-/// Only file size goes to the webview to show a warning while the native import runs.
+/// The webview receives progress and results and supplies no path or destination.
 #[tauri::command]
-pub fn open_document_info(pending: State<'_, PendingDocument>) -> Result<SelectionInfo, String> {
-    let pending = pending.0.lock().map_err(|_| UNREADABLE)?;
-    let (_, _, size_bytes) = open_selected(pending.as_deref().ok_or(NO_FILE)?)?;
-    Ok(SelectionInfo { size_bytes })
-}
-
-/// No path or destination argument is accepted from the webview.
-#[tauri::command]
-pub async fn take_open_document(
+pub async fn import_open_documents(
     pending: State<'_, PendingDocument>,
     state: State<'_, AppState>,
-) -> Result<ImportedDocument, String> {
-    let origin = state.backend.origin().ok_or(CONNECTION_LOST)?;
-    let path = pending.0.lock().map_err(|_| UNREADABLE)?.take().ok_or(NO_FILE)?;
-    upload_document(&path, &origin).await
+    on_progress: Channel<ImportProgress>,
+) -> Result<ImportResults, String> {
+    let _import = pending.import_lock.lock().await;
+    let Some(origin) = state.backend.origin() else {
+        pending.retry_route();
+        return Err(CONNECTION_LOST.into());
+    };
+    let mut results = ImportResults::default();
+    loop {
+        let selection = pending.queue.lock().map_err(|_| UNREADABLE)?.take_next();
+        match selection {
+            Selection::File(path) => {
+                results.record(&path, upload_document(&path, &origin, &on_progress).await);
+            }
+            Selection::Finished { overflowed } => {
+                results.overflowed = overflowed;
+                return Ok(results);
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -139,22 +171,19 @@ mod tests {
     use super::*;
 
     #[test]
-    #[cfg(windows)]
-    fn only_absolute_local_documents_are_accepted() {
-        let chosen = "C:\\My Documents\\Read Me.PDF";
+    fn missing_file_failure_leaves_later_import_results_available() {
+        let mut results = ImportResults::default();
+        let missing = std::env::temp_dir().join(format!("ttsnative-missing-open-document-{}.txt", std::process::id()));
+        let error = open_selected(&missing).unwrap_err();
+        results.record(&missing, Err(error));
+        results.record(Path::new("next.txt"), Ok(ImportedDocument { id: "next".into() }));
+        assert_eq!(results.failed_files, 1);
+        assert_eq!(results.first_failure.as_deref(), Some(UNREADABLE));
         assert_eq!(
-            argument(["TTSNative.exe", chosen].into_iter()),
-            Some(PathBuf::from(chosen))
+            results.first_failed_file.as_deref(),
+            missing.file_name().and_then(OsStr::to_str)
         );
-        for invalid in [
-            "notes.pdf",
-            "C:notes.pdf",
-            "C:\\folder\\notes.exe",
-            "\\\\network\\share\\notes.pdf",
-            "\\\\?\\C:\\notes.pdf",
-        ] {
-            assert!(argument(["TTSNative.exe", invalid].into_iter()).is_none());
-        }
+        assert_eq!(results.last_imported_id.as_deref(), Some("next"));
     }
 
     #[test]

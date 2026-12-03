@@ -41,6 +41,14 @@ export type InstallEvent =
   | { event: 'verifying' }
   | { event: 'installing' };
 
+export interface OpenDocumentsResult {
+  lastImportedId: string | null;
+  failedFiles: number;
+  firstFailedFile: string | null;
+  firstFailure: string | null;
+  overflowed: boolean;
+}
+
 export function isDesktop(): boolean {
   return (globalThis as { __TTSNATIVE_DESKTOP__?: boolean }).__TTSNATIVE_DESKTOP__ === true;
 }
@@ -51,8 +59,11 @@ export const desktop = {
   snooze: (version: string) => invoke<void>('update_snooze', { version }),
   setAutoCheck: (enabled: boolean) => invoke<void>('update_set_auto', { enabled }),
   openFolder: (which: 'data' | 'logs' | 'notices') => invoke<void>('open_folder', { which }),
-  openDocumentInfo: () => invoke<{ sizeBytes: number }>('open_document_info'),
-  takeOpenDocument: () => invoke<{ id: string }>('take_open_document'),
+  importOpenDocuments: (onProgress: (event: { sizeBytes: number }) => void) => {
+    const channel = new Channel<{ sizeBytes: number }>();
+    channel.onmessage = onProgress;
+    return invoke<OpenDocumentsResult>('import_open_documents', { onProgress: channel });
+  },
   windowAction: (action: 'minimize' | 'toggleMaximize' | 'close') => getCurrentWindow()[action](),
   setZoom: (factor: number) => getCurrentWebview().setZoom(factor),
   /** Stops the server and closes the app; the user's folders are deleted once it has closed. */

@@ -89,8 +89,9 @@ async function waitUntilGone(name, timeoutMs) {
   return processCount(name) === 0;
 }
 
-function launch() {
-  spawn(path.join(installDir, 'TTSNative.exe'), [], { detached: true, stdio: 'ignore' }).unref();
+/** @param {string[]} files */
+function launch(files = []) {
+  spawn(path.join(installDir, 'TTSNative.exe'), files, { detached: true, stdio: 'ignore' }).unref();
 }
 
 /** @param {string} origin */
@@ -208,6 +209,61 @@ function visibleAppWindow() {
   );
 }
 
+/** @typedef {{ file: string, filename: string, sentence: string }} OpenWithFixture */
+
+/**
+ * @template T
+ * @param {string} label
+ * @param {(fixtures: OpenWithFixture[], folder: string) => Promise<T>} run
+ */
+async function withOpenWithFixtures(label, run) {
+  const folder = mkdtempSync(path.join(tmpdir(), 'ttsnative-open-with-'));
+  const fixtures = ['First', 'Second', 'Third'].map((number) => {
+    const filename = `${label} ${number} ${path.basename(folder)}.txt`;
+    return {
+      file: path.join(folder, filename),
+      filename,
+      sentence: `${number} document imported through the installed Open With path.`,
+    };
+  });
+  try {
+    for (const { file, sentence } of fixtures) writeFileSync(file, sentence, 'utf8');
+    return await run(fixtures, folder);
+  } finally {
+    for (const { file } of fixtures) rmSync(file, { force: true });
+    rmdirSync(folder);
+  }
+}
+
+/** @param {string} origin @param {OpenWithFixture[]} fixtures */
+async function verifyOpenedDocuments(origin, fixtures) {
+  const ids = new Map();
+  const deadline = Date.now() + 30_000;
+  while (ids.size < fixtures.length && Date.now() < deadline) {
+    const response = await fetch(`${origin}/api/documents`, {
+      signal: AbortSignal.timeout(3000),
+    });
+    if (response.ok) {
+      const documents = /** @type {{ id: string, filename: string | null }[]} */ (
+        await response.json()
+      );
+      for (const { filename } of fixtures) {
+        const document = documents.find((entry) => entry.filename === filename);
+        if (document) ids.set(filename, document.id);
+      }
+    }
+    if (ids.size < fixtures.length) await sleep(250);
+  }
+  check(ids.size === fixtures.length, 'Open With imports every selected text file');
+  for (const { filename, sentence } of fixtures) {
+    const response = await fetch(`${origin}/api/documents/${ids.get(filename)}/sections/0`, {
+      signal: AbortSignal.timeout(5000),
+    });
+    const content = /** @type {{ segments?: { text: string }[] }} */ (await response.json());
+    check(response.ok && content.segments?.[0]?.text === sentence, `Open With imports ${filename}`);
+  }
+}
+
 /** Check registered arguments without opening Explorer or changing the user's default association.
  * @param {string} origin */
 async function installedOpenWith(origin) {
@@ -225,52 +281,24 @@ async function installedOpenWith(origin) {
 
   const before = visibleAppWindow();
   check(Boolean(before), 'the running app has a window before Open With');
-  const folder = mkdtempSync(path.join(tmpdir(), 'ttsnative-open-with-'));
-  const filename = `Open With ${path.basename(folder)}.txt`;
-  const fixture = path.join(folder, filename);
-  const sentence = 'This file was imported through the installed Open With path.';
-  try {
-    writeFileSync(fixture, sentence, 'utf8');
-    // Use the verified executable and one argument, never execute a command read from the registry.
-    const invocation = spawnSync(executable, [fixture], {
-      windowsHide: true,
-      stdio: 'ignore',
-      timeout: 30_000,
-    });
-    check(invocation.status === 0, 'Open With returns from the second launch');
-
-    /** @type {{ id: string, filename: string | null } | undefined} */
-    let document;
-    const deadline = Date.now() + 30_000;
-    while (!document && Date.now() < deadline) {
-      const response = await fetch(`${origin}/api/documents`, {
-        signal: AbortSignal.timeout(3000),
+  await withOpenWithFixtures('Running Open With', async (fixtures, folder) => {
+    const selected = fixtures.map(({ file }) => file);
+    selected.splice(1, 0, path.join(folder, 'Missing.txt'));
+    for (const files of [selected.slice(0, 3), selected.slice(3)]) {
+      // Use the known executable. Never execute a command read from the registry.
+      const invocation = spawnSync(executable, files, {
+        windowsHide: true,
+        stdio: 'ignore',
+        timeout: 30_000,
       });
-      if (response.ok) {
-        const documents = /** @type {{ id: string, filename: string | null }[]} */ (
-          await response.json()
-        );
-        document = documents.find((entry) => entry.filename === filename);
-      }
-      if (!document) await sleep(250);
+      check(invocation.status === 0, 'Open With returns from the forwarded launch');
     }
-    if (!document) throw new Error('FAILED: Open With did not import the selected text file');
-    const response = await fetch(`${origin}/api/documents/${document.id}/sections/0`, {
-      signal: AbortSignal.timeout(5000),
-    });
-    const content = /** @type {{ segments?: { text: string }[] }} */ (await response.json());
-    check(
-      response.ok && content.segments?.[0]?.text === sentence,
-      'Open With imports the selected file contents',
-    );
+    await verifyOpenedDocuments(origin, fixtures);
     check(
       processCount('TTSNative') === 1 && visibleAppWindow() === before,
       'Open With imports into the original app process and window',
     );
-  } finally {
-    rmSync(fixture, { force: true });
-    rmdirSync(folder);
-  }
+  });
 }
 
 async function main() {
@@ -294,8 +322,12 @@ async function main() {
     'Installed Apps shows the version and publisher',
   );
 
-  launch();
-  const origin = await waitForServer(240_000);
+  const origin = await withOpenWithFixtures('Startup Open With', async (fixtures) => {
+    launch(fixtures.map(({ file }) => file));
+    const url = await waitForServer(240_000);
+    await verifyOpenedDocuments(url, fixtures);
+    return url;
+  });
   check(true, `the app started its server at ${origin}`);
   await installedAgentJourney(version);
   const documentId = await journey(origin);

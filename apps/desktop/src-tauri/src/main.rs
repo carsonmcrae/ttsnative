@@ -16,6 +16,7 @@
 mod backend;
 mod erase;
 mod open_document;
+mod open_document_queue;
 mod paths;
 mod prefs;
 mod updates;
@@ -112,19 +113,26 @@ fn receive_agent_read(app: &AppHandle, args: impl Iterator<Item = String>) {
 }
 
 fn receive_launch(app: &AppHandle, args: Vec<String>) {
-    let Some(file) = open_document::argument(args.iter()) else {
+    let mut files = open_document_queue::arguments(args.iter()).peekable();
+    if files.peek().is_none() {
+        drop(files);
         receive_agent_read(app, args.into_iter());
         return;
-    };
+    }
     focus_main(app);
-    app.state::<PendingDocument>().set(file);
+    let pending = app.state::<PendingDocument>();
+    if !pending.enqueue(files) {
+        return;
+    }
     let navigation = app.state::<Mutex<AgentNavigation>>();
     if navigation.lock().is_ok_and(|state| state.ready) {
         if let Some(origin) = app.state::<AppState>().backend.origin() {
             if let (Some(window), Some(target)) =
                 (app.get_webview_window("main"), local_target(&origin, "/desktop-open"))
             {
-                let _ = window.navigate(target);
+                if window.navigate(target).is_err() {
+                    pending.retry_route();
+                }
             }
         }
     }
@@ -215,20 +223,19 @@ pub fn launch(app: AppHandle) {
                 let navigation = main_thread.state::<Mutex<AgentNavigation>>();
                 let target = {
                     let Ok(mut navigation) = navigation.lock() else { return };
-                    navigation
-                        .started()
-                        .and_then(|ticket| agent_target(&origin, &ticket))
-                        .or_else(|| {
-                            if main_thread.state::<PendingDocument>().available() {
-                                local_target(&origin, "/desktop-open")
-                            } else {
-                                None
-                            }
-                        })
-                        .or_else(|| url.parse::<Url>().ok())
+                    let ticket = navigation.started();
+                    if main_thread.state::<PendingDocument>().available() {
+                        local_target(&origin, "/desktop-open")
+                    } else {
+                        ticket
+                            .and_then(|ticket| agent_target(&origin, &ticket))
+                            .or_else(|| url.parse::<Url>().ok())
+                    }
                 };
                 if let (Some(window), Some(target)) = (main_thread.get_webview_window("main"), target) {
-                    let _ = window.navigate(target);
+                    if window.navigate(target).is_err() {
+                        main_thread.state::<PendingDocument>().retry_route();
+                    }
                 }
             });
         }
@@ -331,9 +338,7 @@ fn main() {
     // dropped before any window exists. The matching registry policy stays an administrator's decision.
     std::env::remove_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS");
     let pending_document = PendingDocument::default();
-    if let Some(file) = open_document::argument(std::env::args_os()) {
-        pending_document.set(file);
-    }
+    pending_document.enqueue(open_document_queue::arguments(std::env::args_os()));
     let builder = tauri::Builder::default()
         .manage(pending_document)
         .manage(Mutex::new(AgentNavigation {
@@ -376,8 +381,7 @@ fn main() {
             desktop_info,
             erase::delete_user_data,
             open_folder,
-            open_document::take_open_document,
-            open_document::open_document_info,
+            open_document::import_open_documents,
             updates::update_check,
             updates::update_install,
             updates::update_set_auto,
