@@ -10,23 +10,15 @@ record. GitHub reported no open repository issues during the review.
 
 ## Known gaps and cleanup
 
-- **Windows file associations.** The native handoff still has one pending file slot. A second
-  open can replace the first before the web app reads it. Preserve file order and test rapid opens
-  against an installed Windows build. [Prior finding](readiness/2.4.0/pr-125-completion.md#acceptance-and-remaining-scope) · [Current handoff](../apps/desktop/src-tauri/src/open_document.rs)
 - **Store data removal in Windows S mode.** Replace the `cmd.exe` cleanup path used by **Delete my
-  data…** with a path that can run after the Store app exits in S mode. [Windows distribution](guides/windows-distribution.md#open-questions)
-- **Imported book metadata.** FB2 and legacy MOBI extraction return the source author and
-  language. The import path drops those values. Decide where to persist them and preserve any
-  manually edited author. [Extraction model](../apps/server/src/ltts/documents/structures.py) · [FB2](../apps/server/src/ltts/documents/extract_fb2.py) · [MOBI](../apps/server/src/ltts/documents/extract_mobi.py)
-- **Expired dependency exceptions.** Remove the elapsed cooldown exclusions for minimatch and
-  `@isaacs/nonrecursive-glob-match` in npm, certifi and filelock in the server, and certifi, Pillow,
-  virtualenv, filelock, setuptools and brotli in the worker. Verify that the reviewed patched
-  versions remain locked. The scoped minimatch override has its own upstream exit condition.
-  [npm config](../.npmrc) · [Server config](../apps/server/pyproject.toml) · [Worker config](../apps/chatterbox-worker/pyproject.toml) · [Supply chain](security/supply-chain.md)
-- **Dependency workarounds.** Revisit the scoped minimatch override, the ESLint
-  accessibility and TypeScript peer overrides, torch and torchaudio compatibility, the worker's
-  transitive pre-commit chain and Perth `pkg_resources` shim, and the Linux-only glib exception
-  when their upstream conditions change. [Supply chain](security/supply-chain.md) · [Dependabot settings](../.github/dependabot.yml) · [Worker compatibility](../apps/chatterbox-worker/src/ltts_chatterbox_worker/compat.py)
+  data…** with a package-native path that can run after the Store app exits in S mode. Use an
+  isolated S-mode guest to verify confirmation, safe app-owned paths, handling of locked files
+  and reparse points, and survival of an external sentinel. [Windows distribution](guides/windows-distribution.md#open-questions)
+- **Dependency workarounds.** Revisit the ESLint accessibility and TypeScript peer overrides, torch
+  and torchaudio compatibility, and the worker's transitive pre-commit chain and Perth
+  `pkg_resources` shim when their upstream conditions change. For the Linux-only glib exception,
+  qualify Tauri 2.13.0 and check all resolved glib paths after its cooldown ends on 2026-12-12.
+  [Supply chain](security/supply-chain.md) · [Dependabot settings](../.github/dependabot.yml) · [Worker compatibility](../apps/chatterbox-worker/src/ltts_chatterbox_worker/compat.py) · [Tauri 2.13.0](https://github.com/tauri-apps/tauri/releases/tag/tauri-v2.13.0)
 - **Test coverage gaps.** Add worker unit coverage and real-model Chatterbox CI where runner
   resources allow. Extend native macOS and Linux coverage where current CI exercises only a subset.
   [Testing](guides/testing.md#what-the-coverage-numbers-mean) · [Dictation acceptance](guides/dictation-acceptance.md)
@@ -39,6 +31,9 @@ record. GitHub reported no open repository issues during the review.
 
 ## Verification still needed
 
+- **Installed Windows Open With.** Exercise shell registration, startup and rapid forwarded
+  file opens on a disposable Windows installation built from the shared branch. The FIFO and
+  recovery behavior have focused native and frontend coverage. [Installer smoke test](../scripts/desktop/smoke-test.mjs) · [Queue tests](../apps/desktop/src-tauri/src/open_document_queue.rs)
 - **Store-channel preservation and networking.** Upgrade an officially acquired Store installation
   with a signed candidate. Verify restart, failure recovery, backup restore and reopened data. Check
   the Store app's LAN firewall prompt separately. The 2.5.0 direct-channel trials already cover
@@ -63,10 +58,9 @@ record. GitHub reported no open repository issues during the review.
   excluded from automatic suggestions, and review long-form voice quality and pronunciation.
   Consider vetted replacements for effects listeners judge unconvincing.
   [Music measurements](architecture/background-music.md) · [Sound effects review](research/sound-effects-report.md#remaining-blockers-and-readiness) · [Voice audition](readiness/2.4.0/voices-and-feature-review.md#private-voice-audition)
-- **External interoperability.** Verify a large `.ttsvoice` export/import round trip through the
-  interface, check read-along EPUB with EPUBCheck and an independent Media Overlay reader, and
-  send and reopen an export on a real Audiobookshelf instance. Exercise speech with an independent
-  OpenAI-compatible client and verify the agent helper on physical FAT32/exFAT media.
+- **External interoperability.** Verify playback and highlighting in an independent Media Overlay
+  reader, send and reopen an export on a real Audiobookshelf instance, and verify the agent helper
+  on physical FAT32/exFAT media.
   [2.2.0 evidence gaps](readiness/2.2.0/feature-matrix.md#evidence-gaps) · [Output compatibility](readiness/2.3.0/acceptance.md#output-compatibility-follow-up)
 - **Long-session renderer memory.** Revisit during installed release acceptance if growth stays
   sustained without a plateau, memory runs out, playback degrades, or lower-memory machines
@@ -108,9 +102,10 @@ record. GitHub reported no open repository issues during the review.
   origin checks and host-only installation. The current listener supports operator-provided TLS.
   Verify Android and iOS with the WAN disconnected before enabling managed host dictation.
   [LAN HTTPS research](research/lan-https.md) · [Dictation design](guides/dictation-acceptance.md#paired-microphone-transport)
-- **Browser-local Kokoro on the website.** The Edge prototype needs dependency and eSpeak notice
-  review, pinned and verified assets, sustainable delivery, offline restart, and physical-phone
-  checks. [Kokoro evaluation](guides/site-discoverability.md#browser-local-kokoro-evaluation)
+- **Browser-local Kokoro on the website.** Keep the prototype deferred while the site uses free
+  GitHub Pages hosting. A future review needs a feasible way to deliver the model within that
+  hosting constraint, along with dependency and eSpeak notices, offline restart, and real phone
+  evidence. [Kokoro evaluation](guides/site-discoverability.md#browser-local-kokoro-evaluation)
 - **Desktop and packaging.** Native macOS packaging needs a Mac, signing, and notarization.
   Revisit direct Windows Authenticode and real-browser SmartScreen acceptance when a signing path is
   available. Older research also proposed winget, container packages, and idle model unloading.
@@ -129,6 +124,40 @@ record. GitHub reported no open repository issues during the review.
   decoding for imported voice recordings, and fuzz coverage for sound-effect detection. Add a
   per-device budget for LAN sound analysis if observed use warrants it.
   [Security review](security/review-2.2.0.md#findings)
+
+## Resolved in development
+
+- **Windows file associations.** The desktop app queues up to 32 pending files and imports them in
+  arrival order. Missing files leave later imports available, and excess selections get a recovery
+  message. Six focused Rust tests and the Open With web coverage check passed. Installed acceptance is
+  tracked above. [Fix](https://github.com/carsonmcrae/ttsnative/commit/b87b1837497944de791f97e0a3265980b9184688) · [Open With tests](../apps/web/src/features/library/documentEntry.test.tsx)
+- **Imported book metadata.** New FB2, zipped FB2, and legacy MOBI imports carry source author and
+  language through the API and Library. An author edit or clear survives backup and restore.
+  Reimport creates a separate document. Older records keep their saved author, with the source
+  language empty. [Fix](https://github.com/carsonmcrae/ttsnative/commit/79670433fa8d44e85bf90f5077ca9a4d108d490f) · [Import tests](../apps/server/tests/test_book_formats.py) · [Restore tests](../apps/server/tests/test_portable_backup.py)
+- **Expired dependency exceptions.** Removed the elapsed npm and uv exclusions. Package versions
+  and hashes stayed fixed. Offline lock checks and the live production npm, server and worker audits
+  passed with the reviewed worker advisory exception retained. [Fix](https://github.com/carsonmcrae/ttsnative/commit/ad7546f27240f13351bac298a157027f9df98552) · [Supply chain](security/supply-chain.md)
+- **Scoped minimatch override.** Updated the TypeScript ESLint family to 8.73.0 and removed the
+  override. All three affected minimatch copies stayed at 11.0.9. A clean install, ESLint, and
+  a development-inclusive npm audit passed. [Fix](https://github.com/carsonmcrae/ttsnative/commit/39dba2aa7fcabf07df04d58223e74b13bf9cbb65) · [Supply chain](security/supply-chain.md)
+- **Chatterbox adapter retry.** A failed partial adapter merge now restores the base weights
+  before retrying or switching voices. Regression tests reproduced the partial merge and exercised
+  all three recovery paths with synthetic weights. [Fix](https://github.com/carsonmcrae/ttsnative/commit/323f6b1225aca448344eb7d37c598456cd7fe403) · [Worker regression](../apps/server/tests/test_worker_adapters.py)
+
+### Interoperability verified on 2026-12-03
+
+- Two real Kokoro read-along exports passed W3C EPUBCheck 5.4.0. The synthetic fixtures covered
+  a cover, Unicode text, multiple chapters and a minimal book. FFmpeg decoded all embedded MP3
+  tracks. [Export workflow](wiki/Exporting-Audio.md)
+- Chromium completed a 29.1 MB synthetic `.ttsvoice` transfer through Voice Studio. Preview left
+  the library unchanged, import required consent, and re-export preserved the conditioning and
+  style bytes. Import re-normalized the reference WAV and preserved its sample rate and length.
+  [Voice pack format](reference/ttsvoice-format.md)
+- OpenAI Python SDK 3.63.0 listed models and streamed MP3 and WAV through the opt-in local speech
+  API using verified Kokoro assets. Both files decoded to non-silent mono audio at 24 kHz. The
+  endpoint declined requests before opt-in and rejected missing or revoked tokens.
+  [Local Speech API](guides/local-speech-api.md)
 
 ## Maintainer decisions
 
