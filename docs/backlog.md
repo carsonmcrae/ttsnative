@@ -90,7 +90,7 @@ record. GitHub reported no open repository issues during the review.
   and pitch and duration inside an experimental Kokoro graph. All clips received 4 or 5 out of 5
   for naturalness. Word emphasis remains deferred. Evaluate target identification against ordinary
   narration before adding a control, alongside pronunciation, continuity, and synthesis cost.
-  [Narration rules](wiki/Narration-Rules.md) · [Kokoro model implementation](https://github.com/hexgrad/kokoro/blob/main/kokoro/model.py)
+  [Open-engine experiments](research/word-level-emphasis.md) · [Narration rules](wiki/Narration-Rules.md)
 - **Pronunciation and voice quality.** Score the misaki blind listening pack with a second listener.
   Evaluate optional local recording-to-phoneme conversion and locale or character scopes. Research
   a validated local check for incomplete Studio takes and pronunciation or audio artifacts in
