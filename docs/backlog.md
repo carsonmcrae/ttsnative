@@ -10,9 +10,9 @@ record. GitHub reported no open repository issues during the review.
 
 ## Known gaps and cleanup
 
-- **Dependency workarounds.** Revisit the ESLint accessibility and TypeScript peer overrides, torch
-  and torchaudio compatibility, and the worker's transitive pre-commit chain and Perth
-  `pkg_resources` shim when their upstream conditions change. On 2026-12-03, the JSX accessibility
+- **Dependency workarounds.** Revisit the ESLint accessibility and TypeScript peer overrides,
+  qualify patched PyTorch for Voice Designer’s separate runtime, and revisit the worker's transitive
+  pre-commit dependency and Perth `pkg_resources` shim when upstream changes make that possible. On 2026-12-03, the JSX accessibility
   plugin's ESLint 10 pull request was still open and `openapi-typescript` 7.13.0 still declared
   TypeScript 5 as its peer. For the Linux-only glib exception, qualify Tauri 2.13.0 and check all
   resolved glib paths after its cooldown ends on 2026-12-12.

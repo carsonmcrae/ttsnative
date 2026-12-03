@@ -32,14 +32,14 @@ release is compatible, the worker lifts the pin (`override-dependencies` in
 would detach torch from the per-extra PyTorch index). `npm run security` audits both extras through
 `scripts/audit-worker.mjs`, against OSV because PyTorch's `+cpu` and `+cu126` builds are not on PyPI.
 
-| Package           | Pinned by chatterbox    | Locked            | Why                                                                                               |
-| ----------------- | ----------------------- | ----------------- | ------------------------------------------------------------------------------------------------- |
-| diffusers         | 0.29.0                  | 0.38.0            | Two high-severity `trust_remote_code` advisories (GHSA-98h9-4798-4q5v, GHSA-7wx4-6vff-v64p)       |
-| safetensors       | 0.5.3                   | 0.8.0             | Required by diffusers 0.38                                                                        |
-| transformers      | 5.2.0                   | 5.11.0            | Four high-severity advisories below (5.11 rather than 5.10.x, which crashed on torch 2.6)         |
-| torch, torchaudio | 2.6.0 (`+cu124`)        | 2.11.0 (`+cu126`) | 18 of the 19 advisories below; torchaudio has no release after 2.11, so torch stops there too     |
-| Pillow            | No (diffusers needs it) | 13.0.0            | Nine advisories in 12.3.0, fixed only in 13.0.0 ([below](#pillow-13-2026-10-20))                  |
-| virtualenv        | No (via s3tokenizer)    | 21.14.10          | Four advisories in 21.14.5 and 21.14.7, fixed by 21.14.9 ([below](#virtualenv-211410-2026-10-21)) |
+| Package           | Pinned by chatterbox    | Locked                    | Why                                                                                               |
+| ----------------- | ----------------------- | ------------------------- | ------------------------------------------------------------------------------------------------- |
+| diffusers         | 0.29.0                  | 0.38.0                    | Two high-severity `trust_remote_code` advisories (GHSA-98h9-4798-4q5v, GHSA-7wx4-6vff-v64p)       |
+| safetensors       | 0.5.3                   | 0.8.0                     | Required by diffusers 0.38                                                                        |
+| transformers      | 5.2.0                   | 5.11.0                    | Four high-severity advisories below (5.11 rather than 5.10.x, which crashed on torch 2.6)         |
+| torch, torchaudio | 2.6.0 (`+cu124`)        | 2.13.0, 2.11.0 (`+cu126`) | PyTorch 2.13.0 fixes the remaining advisory. TorchAudio 2.11 uses the stable PyTorch ABI.         |
+| Pillow            | No (diffusers needs it) | 13.0.0                    | Nine advisories in 12.3.0, fixed only in 13.0.0 ([below](#pillow-13-2026-10-20))                  |
+| virtualenv        | No (via s3tokenizer)    | 21.14.10                  | Four advisories in 21.14.5 and 21.14.7, fixed by 21.14.9 ([below](#virtualenv-211410-2026-10-21)) |
 
 The cu126 build supports the same GPUs as cu124 did (sm_50 to sm_90, Maxwell through Hopper). Linux
 wheels now need glibc 2.28 or newer.
@@ -70,15 +70,14 @@ hash-pinned wheel). It made no TorchScript, `torch.export`, `torch.compile` or H
 | GHSA-fgcw-684q-jj6r / PYSEC-2026-2290 (high): LightGlue remote code    | transformers (5.5.0)        | No: no LightGlue model                                                                          | Fixed                                    |
 | GHSA-x9r9-c232-4q39 / PYSEC-2026-4174 (high): custom generate download | transformers (after 5.8.1)  | No: no `custom_generate`, offline mode                                                          | Fixed                                    |
 | GHSA-xrqw-3rrv-vx5w / PYSEC-2026-3929 (high): `save_pretrained` paths  | transformers (5.10.0)       | No: nothing is saved                                                                            | Fixed                                    |
-| GHSA-rrmf-rvhw-rf47 / PYSEC-2025-194 (low): `torch.jit.script`         | torch (2.13.0)              | No: never called (instrumented run, and no caller in Chatterbox, s3tokenizer or the model code) | **Ignored**                              |
+| GHSA-rrmf-rvhw-rf47 / PYSEC-2025-194 (low): `torch.jit.script`         | torch (2.13.0)              | No: never called (instrumented run, and no caller in Chatterbox, s3tokenizer or the model code) | Fixed in the Chatterbox worker           |
 | GHSA-h35f-9h28-mq5c / PYSEC-2026-3447: sdist `MANIFEST.in` bypass      | setuptools (83.0.0)         | No: the worker never builds an sdist                                                            | Fixed (84.0.0, overriding torch's `<82`) |
 
-The one **ignored** ID is passed to `pip-audit --ignore-vuln` in `scripts/audit-worker.mjs`, and the
-matching Dependabot alert is dismissed as "vulnerable code not used":
-
-- `PYSEC-2025-194`: the fix needs torch 2.13, which has no matching torchaudio; revisit when Chatterbox
-  drops torchaudio or torchaudio ships again. torchaudio 2.11 ships compiled extensions built against
-  torch 2.11, so `.github/dependabot.yml` holds the worker's torch below 2.12 until then.
+The CPU and CUDA 12.6 worker locks use PyTorch 2.13.0 with TorchAudio 2.11.0.
+[TorchAudio 2.11 uses PyTorch’s stable ABI](https://docs.pytorch.org/audio/main/installation.html#compatibility-matrix),
+which lets the worker use the patched PyTorch release with the existing TorchAudio wheels. The worker
+audit includes `PYSEC-2025-194` again. The separately downloaded Voice Designer runtime has its own
+wheel manifest and still needs qualification with an updated PyTorch version.
 
 setuptools moved to 84.0.0 (2026-10-19). torch declares `setuptools<82`, but only
 `torch.utils.cpp_extension` uses it, to build C++ extensions at runtime, which nothing here does.

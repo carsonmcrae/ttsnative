@@ -17,8 +17,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-cpu = ["torch==2.11.0", "torchaudio==2.11.0"]
-cuda = ["torch==2.11.0", "torchaudio==2.11.0"]
+cpu = ["torch==2.13.0", "torchaudio==2.11.0"]
+cuda = ["torch==2.13.0", "torchaudio==2.11.0"]
 
 [project.scripts]
 ltts-chatterbox-worker = "ltts_chatterbox_worker.__main__:main"
@@ -62,8 +62,8 @@ override-dependencies = [
 ]
 
 # chatterbox-tts 0.1.7's declared requirements, verbatim except torch/torchaudio==2.6.0, which become
-# the >=2.9 range it already declares for Python 3.14 so the extras above can pick 2.11 (fixes the
-# weights_only unpickler advisory GHSA-63cw-57p8-fm3p and 17 others; torchaudio stops at 2.11).
+# the >=2.9 range it already declares for Python 3.14. The extras use patched PyTorch 2.13 and
+# TorchAudio 2.11, which uses the stable PyTorch ABI.
 # An override can't do this: it would detach torch from the per-extra PyTorch index below.
 [[tool.uv.dependency-metadata]]
 name = "chatterbox-tts"
