@@ -23,6 +23,7 @@ _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
 _SPACE_CHARS = " \t" + "".join(map(chr, [0x00A0, *range(0x2000, 0x200B), 0x202F, 0x205F, 0x3000]))
 _SPACES = re.compile(f"[{re.escape(_SPACE_CHARS)}]+")
 _URL = re.compile(r"\b(?:https?://|www\.)\S+", re.IGNORECASE)
+_URL_QUESTION = re.compile(r"""(?<!\?)\?+[”"’']*$""")
 _REPEAT_PUNCT = re.compile(r"([!?])\1+")
 # The leading digit is consumed (and written back) rather than looked behind, so a match can only start at
 # a digit and a long run of whitespace is scanned once instead of once per starting position.
@@ -104,9 +105,14 @@ def _attach_punctuation(text: str) -> str:
     )
 
 
+def _speak_link(match: re.Match[str]) -> str:
+    ending = _URL_QUESTION.search(match[0])
+    return f" link{ending[0]} " if ending else " link "
+
+
 def speech_text(text: str) -> str:
     """Rewrite display text into the string sent to the TTS engine."""
-    spoken = _URL.sub(" link ", text)
+    spoken = _URL.sub(_speak_link, text)
     spoken = _DASH_BETWEEN_NUMBERS.sub(r"\1 to ", spoken)
     spoken = spoken.translate(_TRANSLATE)
     spoken = _dash_pauses(spoken)

@@ -55,6 +55,10 @@ def test_dashes_become_pauses_or_ranges(text: str, spoken: str) -> None:
 @pytest.mark.parametrize(
     ("text", "spoken"),
     [
+        ("“Is that https://example.org/page?q=books?”", '"Is that link?"'),
+        ("Is that https://example.org/page?", "Is that link?"),
+        ("“Is that Jess’s book?”", '"Is that Jess\'s book?"'),
+        ("“Are those the authors’ books?”", '"Are those the authors\' books?"'),
         ("Hi , there !", "Hi, there!"),
         ("Wait ; really : yes .", "Wait; really: yes."),
         ("ok\N{LINE SEPARATOR},", "ok,"),  # any Unicode whitespace before punctuation goes

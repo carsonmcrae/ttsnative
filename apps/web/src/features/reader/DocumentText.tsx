@@ -155,6 +155,7 @@ export interface DocumentTextProps {
   commentIndicators?: ReadonlyMap<number, readonly string[]> | undefined;
   onOpenComment?: ((commentId: string) => void) | undefined;
   autoScroll: boolean;
+  indentParagraphs?: boolean;
   requestedSentence?: number | null;
   navigationTarget?: { index: number } | null;
   onSelect: (index: number) => void;
@@ -171,6 +172,7 @@ export function DocumentText({
   commentIndicators,
   onOpenComment,
   autoScroll,
+  indentParagraphs = false,
   requestedSentence,
   navigationTarget,
   onSelect,
@@ -322,7 +324,10 @@ export function DocumentText({
             {content}
           </h2>
         ) : (
-          <p key={block.key} className="mb-[1.1em]">
+          <p
+            key={block.key}
+            className={indentParagraphs ? 'mb-[1.1em] indent-[1.5em]' : 'mb-[1.1em]'}
+          >
             {content}
           </p>
         );

@@ -128,12 +128,14 @@ function NarratorRecommendation({
 export function ReadingExperience({
   documentId,
   bundledWorkId,
+  displaySettings,
   onChanged,
   onVoice,
   ...sectionDetails
 }: Readonly<
   Omit<ComponentProps<typeof SectionReadingDetails>, 'voiceName'> & {
     bundledWorkId: string | null | undefined;
+    displaySettings?: ReactNode;
     onChanged: () => void;
     onVoice: (voiceId: string) => void;
   }
@@ -211,6 +213,7 @@ export function ReadingExperience({
           />
         </summary>
         <div className="border-t border-line px-4 pt-3 pb-4 motion-safe:animate-[ltts-fade-in_160ms_ease-out]">
+          {expanded ? displaySettings : null}
           {report ? (
             <>
               <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">

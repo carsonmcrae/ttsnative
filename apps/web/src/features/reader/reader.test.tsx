@@ -411,6 +411,21 @@ describe('Reader states', () => {
     expect(sentence('Plain.')).toHaveAttribute('data-styled', 'false');
   });
 
+  it('remembers paragraph indentation for the current book', async () => {
+    mockReaderApi(book);
+    const { user } = await openReader(book);
+    const experience = await screen.findByRole('region', { name: 'Reading experience' });
+    await user.click(within(experience).getByText('Reading settings', { exact: true }));
+    const indent = within(experience).getByRole('checkbox', { name: 'Indent paragraphs' });
+    const paragraph = document.querySelector('.reader-text p');
+    expect(paragraph).not.toHaveClass('indent-[1.5em]');
+    await user.click(indent);
+    expect(paragraph).toHaveClass('indent-[1.5em]');
+    expect(localStorage.getItem(`ttsnative.reader.indent-paragraphs.${book.id}`)).toBe('true');
+    await user.click(indent);
+    expect(paragraph).not.toHaveClass('indent-[1.5em]');
+  });
+
   it('hands an included book’s suggested voice to the player', async () => {
     const included = documentDetail({ ...book, bundledWorkId: 'alices-adventures-in-wonderland' });
     mockReaderApi(included, {

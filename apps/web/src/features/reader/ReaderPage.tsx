@@ -36,6 +36,7 @@ import { DocumentNotices } from './CleanupNote';
 import { ReaderDocumentTools } from './ReaderDocumentTools';
 import { ReaderPanels } from './ReaderPanels';
 import { ReaderHeader, SectionBody, SectionPager } from './ReaderParts';
+import { readDeviceSetting, saveDeviceSetting } from '@/lib/deviceSettings';
 import { ReadingExperience } from './ReadingExperience';
 import { SearchDialog } from './SearchDialog';
 import { SelectionStyler } from './SentenceStyling';
@@ -158,11 +159,15 @@ function ReaderSettings({
   doc,
   playback,
   styled,
+  indentParagraphs,
+  onIndentParagraphs,
   onJump,
 }: Readonly<{
   doc: DocumentDetail;
   playback: ReturnType<typeof useReaderPosition>;
   styled: ReadonlyMap<number, string>;
+  indentParagraphs: boolean;
+  onIndentParagraphs: (enabled: boolean) => void;
   onJump: (index: number, section: number) => void;
 }>) {
   const section = doc.sections[playback.viewed];
@@ -173,6 +178,16 @@ function ReaderSettings({
     <ReadingExperience
       documentId={doc.id}
       bundledWorkId={doc.bundledWorkId}
+      displaySettings={
+        <label className="mb-3 flex min-h-11 cursor-pointer items-center gap-2">
+          <input
+            type="checkbox"
+            checked={indentParagraphs}
+            onChange={(event) => onIndentParagraphs(event.target.checked)}
+          />
+          Indent paragraphs
+        </label>
+      }
       section={section}
       originalPage={singlePdfPage ? (section.page ?? undefined) : undefined}
       playerHasDocument={playback.isLoaded}
@@ -206,6 +221,10 @@ function Reader({
   const playback = useReaderPosition(doc, requestedSentence);
   const { activeIndex, state, viewed } = playback;
   const preferences = usePreferences();
+  const indentKey = `ttsnative.reader.indent-paragraphs.${doc.id}`;
+  const [indentParagraphs, setIndentParagraphs] = useState(
+    () => readDeviceSetting(indentKey) === true,
+  );
   const [tocOpen, setTocOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [commentJump, setCommentJump] = useState<number | null>(null);
@@ -283,6 +302,11 @@ function Reader({
           doc={doc}
           playback={playback}
           styled={styled}
+          indentParagraphs={indentParagraphs}
+          onIndentParagraphs={(enabled) => {
+            setIndentParagraphs(enabled);
+            saveDeviceSetting(indentKey, enabled);
+          }}
           onJump={(index, section) => {
             jumpTo(index, section);
             setNavigationTarget({ index, section });
@@ -327,6 +351,7 @@ function Reader({
             navigationTarget={navigationTarget?.section === viewed ? navigationTarget : null}
             documentId={doc.id}
             sectionIndex={viewed}
+            indentParagraphs={indentParagraphs}
             activeIndex={activeIndex}
             word={playback.isLoaded ? readingWord(state.wordTimes, state.currentTime) : undefined}
             bookmarked={bookmarked}

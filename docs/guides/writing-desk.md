@@ -8,6 +8,8 @@ Open **Version history** to compare earlier saved text and restore it as a new r
 
 **Open reading copy** creates a Library document from the saved draft and labels it with the revision. It has chapter navigation and can be read aloud or given a cast. Editing the manuscript leaves any existing reading copy and its reading position, bookmarks, comments, and cast with that copy.
 
+In the reading copy, open **Reading settings** and turn on **Indent paragraphs** to indent the first line of each paragraph. This display preference is saved for that book on the current device.
+
 To set a custom pause, select a sentence in the reading copy, open **Voice and effect**, then choose **Custom duration** under **Pause after it**. Enter 0 to 10 seconds and choose **Apply**. The pause applies to playback and new audio exports of that copy.
 
 Use **Download** to choose Word, Markdown, EPUB, HTML, or plain text. Word includes a title page, chapter headings, and page breaks. Markdown keeps original chapter markup, including two-space hard breaks. HTML can be printed to PDF from your browser. Saved manuscripts and their revision history are included in local checkpoints and portable backups. [Manuscript format fidelity](manuscript-format-fidelity.md)
