@@ -33,15 +33,27 @@ Windows receipts. [Candidate build](https://github.com/carsonmcrae/ttsnative/act
 
 ## After publishing
 
-- [ ] (required) **Direct app update.** Verify the published 2.4.0 app offers 2.5.0, accepts the
-      signed update after consent, and reopens the same synthetic library.
-- [ ] (required) **Public Windows download.** Download the installer through the live site,
-      compare its hash with the published manifest and tested candidate, and install it in a clean
-      Windows guest.
-- [ ] **Website and release notes.** Verify the live home, download, and release history show
-      2.5.0 and link to the working release.
+- [x] (required) **Direct app update.** — verified: 2026-12-03, on disposable Windows 11 build 26300. The published 2.4.0 app offered the signed 2.5.0 update in Settings → About.
+      After Install and restart, the app reopened automatically and matched the executable from the
+      certified installer. The same process reopened the original library offline. The fixture
+      content, voice recording, completed export, and closed-profile backup database matched their
+      pre-update hashes.
+- [x] (required) **Public Windows download.** — verified: 2026-12-03, on a separate disposable
+      Windows 11 build 26300 guest with networking disabled. The website download was 431,385,624
+      bytes and matched the published manifest and certified installer SHA-256
+      `9445d4de542d9d2022ea99b1649604c5a71904d6e6c622bef16dc673c141461c`.
+      The app installed as 2.5.0, started its local server, and opened an empty Library.
+      The wrapper flagged a change to the parent VirtualBox configuration. The only change was the
+      linked clone's disk-registration entry. The guest receipt, media hashes, and source snapshot
+      were verified independently.
+- [x] **Website and release notes.** — verified: 2026-12-03. The home, download, and 2.5.0 release
+      pages served 2.5.0 and linked to the exact published installer. The updater manifest matched
+      the certified installer and detached signature.
+      [Home](https://ttsnative.com/) · [Download](https://ttsnative.com/install/) ·
+      [Release notes](https://ttsnative.com/releases/2.5.0/) ·
+      [Pages deployment](https://github.com/carsonmcrae/ttsnative/actions/runs/47129955272)
 
 ## Blockers
 
-No unresolved direct-release blocker remains in the recorded acceptance. The exact production
-commit must pass the release gate before tagging.
+The production release passed its readiness gate.
+[Release workflow](https://github.com/carsonmcrae/ttsnative/actions/runs/47128291633)
