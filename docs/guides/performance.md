@@ -99,8 +99,7 @@ it, measured before playback and after the fifth close. The post-collection Java
 from roughly 0.78 to 1.11 MB in both runs. Both runs played the same clips and made 25 WAV requests.
 The tracked sources, cache entries and live requests did not build up between sessions. The short
 test showed similar process memory growth and leaves sustained narration and native allocation
-behavior open. A Chromium memory-infra trace could help attribute the allocations if further
-investigation is needed.
+behavior open.
 
 A short follow-up on Chromium 159 played the same 40 seconds of synthetic PCM in separate
 browser processes. The table reports total renderer private memory.
@@ -116,6 +115,13 @@ elements, and reload reclaimed some private memory in every lane. The two-URL la
 fewer requests, so this test cannot separate URL reuse from fetch behavior. The continuous source
 still grew over this short run. These data leave an hour-scale advantage for audio batching
 unverified.
+
+Long-session renderer growth is a low-priority performance observation. Bare audio playback
+reproduced much of the growth, the JavaScript heap stayed stable during the long runs, growth slowed
+during extended playback, and WebView2 reclaimed memory. The allocation sources, TTSNative's
+contribution, and the long-session memory ceiling remain uncertain. Revisit this during release
+acceptance if installed-app testing shows sustained growth without a plateau, memory exhaustion,
+degraded playback, or significant problems on lower-memory devices.
 
 ## Expectations on other hardware
 
