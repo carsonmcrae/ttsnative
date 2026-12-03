@@ -2,13 +2,8 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Framework-free playback engine for continuous, progressive document narration.
- * Scope: Plays one segment (sentence) at a time through a single audio element, prefetches the next
- *   few segments at lower server priority, aborts work that's no longer needed, advances
- *   automatically, never plays (or prefetches) the document's skipped sentences, applies
- *   voice/pace/rate changes, stops for a sleep timer (after some minutes or at the end of the
- *   section, always between sentences), and persists reading progress. Every async step is guarded
- *   by a generation counter so rapid skipping can never play stale audio.
- * Does NOT belong: React bindings (PlayerProvider) or UI.
+ * Scope: Sentence playback, prefetch, skip handling, progress, voice and pace changes, and sleep.
+ *   The generation counter prevents outdated async requests from replacing the current audio.
  */
 
 import type { WordTime } from '@/lib/wordTiming';
@@ -210,13 +205,13 @@ export class PlaybackController {
   setVoice(voiceId: string): Promise<void> {
     if (voiceId === this.state.voiceId) return Promise.resolve();
     this.set({ voiceId });
-    return this.restartWithNewAudio();
+    return this.refreshAudio();
   }
 
   setPace(pace: number): Promise<void> {
     if (pace === this.state.pace) return Promise.resolve();
     this.set({ pace });
-    return this.restartWithNewAudio();
+    return this.refreshAudio();
   }
 
   /** Stop after `minutes`, at the end of the section being read, or (null) not at all. */
@@ -231,9 +226,24 @@ export class PlaybackController {
     this.set({ sentenceRepetitions });
   }
 
-  /** How sentences are read changed (their voice or effect): fetch the audio again from here. */
-  refreshAudio(): Promise<void> {
-    return this.restartWithNewAudio();
+  /** Replace edited clips, keeping an unaffected current sentence and prepared audio intact. */
+  refreshAudio(indexes?: readonly number[]): Promise<void> {
+    const { document, segmentIndex } = this.state;
+    if (!indexes) {
+      this.clearCache();
+      return this.goTo(segmentIndex, this.isActive());
+    }
+    if (!document) return Promise.resolve();
+    for (const index of indexes) {
+      const entry = this.cache.get(index);
+      if (entry) this.drop(index, entry);
+    }
+    if (indexes.includes(segmentIndex)) {
+      const playable = this.spoken(segmentIndex) ?? this.spoken(segmentIndex, -1);
+      return this.goTo(segmentIndex, playable !== null && this.isActive(), undefined, true);
+    }
+    if (this.isActive()) this.prefetchAround(document, segmentIndex);
+    return Promise.resolve();
   }
 
   /** Take corrected sections for the loaded document (a chapter was renamed or moved). */
@@ -270,13 +280,6 @@ export class PlaybackController {
 
   private key(index: number): string {
     return `${index}|${this.state.voiceId}|${this.state.pace}`;
-  }
-
-  private restartWithNewAudio(): Promise<void> {
-    this.loadedKey = null;
-    this.clearCache();
-    if (!this.state.document) return Promise.resolve();
-    return this.goTo(this.state.segmentIndex, this.isActive());
   }
 
   private request(documentId: string, index: number, prefetch: boolean): CacheEntry {
@@ -364,7 +367,12 @@ export class PlaybackController {
    * Move to a sentence. Playing from a skipped one, or stepping (`step` 1 or -1) onto one, moves on
    * to the nearest sentence that is read; while paused, a skipped sentence can still be shown.
    */
-  private async goTo(rawIndex: number, autoplay: boolean, step?: number): Promise<void> {
+  private async goTo(
+    rawIndex: number,
+    autoplay: boolean,
+    step?: number,
+    keepPrefetch = false,
+  ): Promise<void> {
     const document = this.state.document;
     if (!document) return;
     const clamped = Math.min(Math.max(rawIndex, 0), Math.max(document.segmentCount - 1, 0));
@@ -387,7 +395,8 @@ export class PlaybackController {
     });
     this.persist();
     if (!autoplay) {
-      this.releaseAudio();
+      if (keepPrefetch) this.releaseSource();
+      else this.releaseAudio();
       return;
     }
     const entry = this.request(document.id, index, false);

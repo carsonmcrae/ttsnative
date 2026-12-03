@@ -12,6 +12,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { cleanupKey, refreshSpokenCounts } from './cleanupQueries';
 import { ApiError, api } from './client';
+import { keys } from './queries';
 import type {
   CastLineUpdate,
   CastPreset,
@@ -26,7 +27,7 @@ import type {
   SentenceTake,
 } from './types';
 
-const stylesKey = (documentId: string) => ['documents', documentId, 'styles'] as const;
+export const stylesKey = (documentId: string) => ['documents', documentId, 'styles'] as const;
 const charactersKey = (documentId: string) => ['documents', documentId, 'characters'] as const;
 const sectionCharactersKey = (documentId: string) =>
   [...charactersKey(documentId), 'sections'] as const;
@@ -50,6 +51,7 @@ export function useStyleSentences(documentId: string) {
       client.setQueryData(stylesKey(documentId), styles);
       if (!('skip' in change)) return;
       void client.invalidateQueries({ queryKey: cleanupKey(documentId) });
+      void client.invalidateQueries({ queryKey: keys.ignoredText(documentId) });
       refreshSpokenCounts(client, documentId);
     },
   });

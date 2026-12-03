@@ -64,6 +64,7 @@ class RenderJob:
     pace: float
     effect: Effect | None = None
     pause_ms: int | None = None
+    silent: bool = False
 
     @property
     def engine_id(self) -> str:
@@ -82,6 +83,8 @@ class RenderJob:
 
     def key(self) -> str:
         extra: dict[str, Any] = {}
+        if self.silent:
+            extra["silent"] = True
         if self.effect:
             extra["effect"] = self.effect
         if self.pause_ms is not None:
@@ -108,6 +111,8 @@ class RenderJob:
 
 def render(job: RenderJob) -> AudioClip:
     """Synthesise every piece, join them, apply the effect, then fade and add the pause."""
+    if job.silent:
+        return AudioClip(np.zeros(480, dtype=np.float32), 24_000)
     clips = [piece.voice.engine.synthesize(piece.spoken, piece.spec, piece.pace or job.pace) for piece in job.pieces]
     if any(clip.samples.size == 0 for clip in clips):
         raise SynthesisError("The engine returned no audio for this passage.", code="empty_audio")

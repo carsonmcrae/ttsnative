@@ -32,6 +32,7 @@ export const keys = {
   documents: ['documents'] as const,
   document: (id: string) => ['documents', id] as const,
   section: (id: string, index: number) => ['documents', id, 'sections', index] as const,
+  ignoredText: (id: string) => ['documents', id, 'ignored-text'] as const,
   voices: ['voices'] as const,
   engines: ['engines'] as const,
   job: (id: string) => ['jobs', id] as const,

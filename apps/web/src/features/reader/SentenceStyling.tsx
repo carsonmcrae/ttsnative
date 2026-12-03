@@ -13,41 +13,22 @@
  */
 import { AudioLines, Drama, Sparkles, Volume2 } from 'lucide-react';
 import { type ReactNode, type RefObject, useEffect, useState } from 'react';
-import type { SentenceStyle, SfxSound } from '@/api/types';
+import type { IgnoreSelection, SentenceStyle, SfxSound } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { FixPronunciationDialog } from '@/features/pronunciation/FixPronunciationDialog';
 import { selectedWord } from '@/features/pronunciation/pronunciationRules';
 import { useAddSoundEffect } from '@/features/sfx/queries';
 import { SoundLibraryDialog } from '@/features/sfx/SoundLibraryDialog';
+import { selectedSentenceRanges } from './readerSelection';
 import { StyleSentencesDialog } from './StyleSentencesDialog';
 
 /** The sentences a selection inside ``root`` touches, in reading order. */
 export function selectedSentences(root: HTMLElement): number[] {
-  const selection = document.getSelection();
-  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return [];
-  const range = selection.getRangeAt(0);
-  if (!root.contains(range.commonAncestorContainer)) return [];
-  const sentence = document.createRange();
-  return [...root.querySelectorAll<HTMLElement>('.reader-seg')]
-    .filter((element) => {
-      // Use the text node boundaries, including highlighted words but excluding the skipped label.
-      const skipped = element.querySelector('[data-skipped-label]');
-      const first = element.firstChild?.firstChild ?? element.firstChild;
-      const last = skipped?.previousSibling?.previousSibling ?? element.lastChild;
-      if (!first || !last) return false;
-      const end = last.lastChild ?? last;
-      sentence.selectNodeContents(end);
-      sentence.setStart(first, 0);
-      // The selection ends after the sentence starts, and starts before it ends.
-      return (
-        range.compareBoundaryPoints(Range.START_TO_END, sentence) > 0 &&
-        range.compareBoundaryPoints(Range.END_TO_START, sentence) < 0
-      );
-    })
-    .map((element) => Number(element.dataset.index));
+  return selectedSentenceRanges(root).map(({ index }) => index);
 }
 
 interface Selected {
+  ranges: IgnoreSelection[];
   indexes: number[];
   first: number;
   last: number;
@@ -61,7 +42,8 @@ function useSelectedSentences(root: RefObject<HTMLElement | null>): Selected | n
   useEffect(() => {
     const update = () => {
       const container = root.current;
-      const indexes = container ? selectedSentences(container) : [];
+      const ranges = container ? selectedSentenceRanges(container) : [];
+      const indexes = ranges.map(({ index }) => index);
       const [first, ...more] = indexes;
       if (first === undefined) {
         setSelected(null);
@@ -72,6 +54,7 @@ function useSelectedSentences(root: RefObject<HTMLElement | null>): Selected | n
         typeof range?.getBoundingClientRect === 'function' ? range.getBoundingClientRect() : null;
       const left = rect ? rect.left + rect.width / 2 : 0;
       setSelected({
+        ranges,
         indexes,
         first,
         last: more.at(-1) ?? first,
@@ -133,6 +116,7 @@ export function SelectionStyler({
   onChanged,
   onCorrectSpeaker,
   renderSelectionActions,
+  renderNarrationActions,
 }: Readonly<{
   documentId: string;
   root: RefObject<HTMLElement | null>;
@@ -141,6 +125,7 @@ export function SelectionStyler({
   onChanged: () => void;
   onCorrectSpeaker: (index: number) => void;
   renderSelectionActions?: (indexes: readonly number[]) => ReactNode;
+  renderNarrationActions?: ((ranges: readonly IgnoreSelection[]) => ReactNode) | undefined;
 }>) {
   const selected = useSelectedSentences(root);
   const [editing, setEditing] = useState<number[] | null>(null);
@@ -148,6 +133,7 @@ export function SelectionStyler({
   const [fixing, setFixing] = useState<string | null>(null);
   const word = selected ? selectedWord(selected.text) : null;
   const extra = selected ? renderSelectionActions?.(selected.indexes) : null;
+  const narration = selected ? renderNarrationActions?.(selected.ranges) : null;
   const fix = (picked: string, index: number | undefined) => {
     // The dialog hands focus back to what had it: the sentence the word is in.
     const sentence = root.current?.querySelector<HTMLElement>(`.reader-seg[data-index="${index}"]`);
@@ -161,14 +147,16 @@ export function SelectionStyler({
           className="fixed z-40 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap justify-center gap-2"
           style={{
             top: selected.top,
-            left: extra
-              ? Math.min(
-                  Math.max(selected.left, 280),
-                  Math.max(window.innerWidth - 280, window.innerWidth / 2),
-                )
-              : selected.left,
+            left:
+              extra || narration
+                ? Math.min(
+                    Math.max(selected.left, 280),
+                    Math.max(window.innerWidth - 280, window.innerWidth / 2),
+                  )
+                : selected.left,
           }}
         >
+          {narration}
           <Button
             size="sm"
             variant="primary"

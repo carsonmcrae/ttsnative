@@ -25,6 +25,7 @@ from ltts.common import MB
 from ltts.config import Settings
 from ltts.db import Database
 from ltts.documents.details import DocumentDetailsStore
+from ltts.documents.narration_exclusions import Ranges
 from ltts.documents.repository import DocumentRepository
 from ltts.documents.styling import SegmentPlan
 from ltts.errors import AppError, ConflictError, NotFoundError
@@ -248,9 +249,10 @@ class ExportService:
         return job if job.kind == KIND and job.status not in ACTIVE else None
 
     # -- the job ---------------------------------------------------------------
-    def _rows(self, req: ExportRequest) -> list[Row]:
+    def _rows(self, req: ExportRequest, skipped: set[int] | None = None) -> list[Row]:
         """The sentences to export: those in the chosen sections that aren't skipped."""
-        skipped = self._synthesis.skipped(req.document_id)
+        if skipped is None:
+            skipped = self._synthesis.skipped(req.document_id)
         return [
             Row(index, section, text, boundary)
             for index, section, text, boundary in self._documents.all_segments(req.document_id)
@@ -274,20 +276,26 @@ class ExportService:
         capacity.ensure_room(self._root(), 0, self._reserve(), resumable=True)
 
     def _export(self, ctx: JobContext, req: ExportRequest, title: str, workspace: ExportWorkspace) -> dict[str, Any]:
-        rows = self._rows(req)
+        ignored, skipped = self._synthesis.export_speech_snapshot(req.document_id)
+        rows = self._rows(req, skipped)
         if not rows:
             raise ConflictError("There's nothing to export in that range.", code="empty_export")
         # It may have waited a long time for its turn: check the space again before generating.
         needed = max(0, capacity.footprint(rows, req) - workspace.bytes_used())
         capacity.ensure_room(self._root(), needed, self._reserve(), resumable=True)
-        clips = self._synthesise(ctx, req, rows, workspace)
+        clips = self._synthesise(ctx, req, rows, workspace, ignored)
         ctx.update(0.97, "Putting the audiobook together…", force=True)
         result = self._build(ctx, req, title, rows, clips, workspace)
         workspace.clear_parts()
         return result
 
     def _synthesise(
-        self, ctx: JobContext, req: ExportRequest, rows: list[Row], workspace: ExportWorkspace
+        self,
+        ctx: JobContext,
+        req: ExportRequest,
+        rows: list[Row],
+        workspace: ExportWorkspace,
+        ignored: dict[int, Ranges],
     ) -> dict[int, tuple[str, float]]:
         """Save the current audio and report each clip's cache key and trailing pause."""
         clips: dict[int, tuple[str, float]] = {}
@@ -295,7 +303,14 @@ class ExportService:
         rules = self._synthesis.narration_rules_snapshot(req.document_id)
         for done, row in enumerate(rows):
             ctx.check()
-            plan = self._synthesis.plan_segment(req.document_id, row.index, row.text, req.voice_id, rule_snapshot=rules)
+            plan = self._synthesis.plan_segment(
+                req.document_id,
+                row.index,
+                row.text,
+                req.voice_id,
+                rule_snapshot=rules,
+                ignored=ignored.get(row.index, ()),
+            )
             planned = self._synthesis.job(plan, row.text, row.boundary, req.pace)
             key = planned.key()
             clips[row.index] = key, planned.pause_seconds

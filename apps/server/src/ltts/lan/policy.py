@@ -75,7 +75,7 @@ _ROUTES: dict[str, dict[str, tuple[str, ...]]] = {
             "", _ITEM_PATH, "/{id}/bookmarks", "/{id}/characters", "/{id}/cast/review", "/{id}/cleanup",
             _DOCUMENT_COVER, "/{id}/details", "/{id}/search", "/{id}/sections/{index}",
             "/{id}/segments/{index}/audio", "/{id}/styles", "/{id}/preset", "/{id}/sound-effects",
-            "/{id}/sections/{index}/characters",
+            "/{id}/sections/{index}/characters", "/{id}/ignored-text",
             "/{id}/media", "/{id}/media/{id}/audio", "/{id}/narration-rules",
         ),
         "POST": (
@@ -87,6 +87,7 @@ _ROUTES: dict[str, dict[str, tuple[str, ...]]] = {
         "PUT": (
             "/{id}/cast", "/{id}/cast/review/{index}", "/{id}/characters", "/{id}/characters/aliases", _DOCUMENT_COVER,
             "/{id}/details", "/{id}/progress", "/{id}/styles", "/{id}/shelf", "/{id}/narration-rules",
+            "/{id}/ignored-text",
         ),
         "PATCH": ("/{id}/bookmarks/{id}", "/{id}/sections/{index}", "/{id}/sound-effects/{id}"),
         "DELETE": ("/{id}/bookmarks/{id}", _DOCUMENT_COVER, "/{id}/preset", "/{id}/sound-effects/{id}"),

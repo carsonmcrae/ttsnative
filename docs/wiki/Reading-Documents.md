@@ -256,6 +256,24 @@ Playback and new audio exports use the book's saved rules. Each export run uses 
 it starts with. Resuming an export checks its saved clips against the current rules. Library
 backups keep the rules with the book. A new or revised reading copy starts with its own defaults.
 
+## Ignore part of a sentence in narration
+
+Highlight the exact word, phrase, or symbol in the reader and choose **Ignore in narration** from
+the selection tools. For example, in “She found [page 12] the missing letter,” select just
+“[page 12].” The narrator reads “She found the missing letter.” The selected words stay visible,
+searchable, and available to copy and download. The omission applies to playback and new audio
+exports of that book. For a full sentence, the reader also offers **Skip** in **Voice & effect**.
+
+From a focused sentence, use **Shift + Right Arrow** to select from the beginning or
+**Shift + Left Arrow** to select from the end. Press **Tab** to reach the selection tools.
+
+Select the marked text and choose **Read aloud again**, or open **Ignored text** in the current
+section to restore an entry with the keyboard. Saved omissions stay with the book and its library
+backup, including when you read on a paired phone. Reimporting creates a fresh copy with its own
+omissions. Pause an active audio export before changing
+the book's omissions. If a reading-text edit overlaps an omission, restore that passage to
+narration first, then edit and select the new text.
+
 ## Fixing a word's pronunciation
 
 When a voice says a name or word wrongly, select it in the text and choose **Fix pronunciation**

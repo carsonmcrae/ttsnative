@@ -13,6 +13,8 @@ from collections import Counter
 
 from ltts.documents.comments import changes
 from ltts.documents.edit_cleanup import discard_stale
+from ltts.documents.ignored_text import write_ranges
+from ltts.documents.ignored_text_edits import move_ignored_ranges
 from ltts.documents.structures import Segment
 from ltts.errors import ConflictError
 
@@ -35,6 +37,7 @@ def _shift(conn: sqlite3.Connection, document: str, table: str, column: str, end
 
 def remap(conn: sqlite3.Connection, document: str, start: int, old: list[sqlite3.Row], new: list[Segment]) -> None:
     end, delta = start + len(old), len(new) - len(old)
+    ignored = move_ignored_ranges(conn, document, start, old, new)
     old_counts, new_counts = Counter(r["text"] for r in old), Counter(s.text for s in new)
     positions = {seg.text: start + i for i, seg in enumerate(new)}
     mapping = {
@@ -63,6 +66,8 @@ def remap(conn: sqlite3.Connection, document: str, start: int, old: list[sqlite3
         _references(conn, document, table, column, (start, end, delta))
     conn.execute("DELETE FROM segments WHERE document_id=? AND idx>=? AND idx<?", (document, start, end))
     _shift(conn, document, "segments", "idx", end, delta)
+    for index, ranges in ignored.items():
+        write_ranges(conn, document, index, ranges)
 
 
 def _move_preset_locators(

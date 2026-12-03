@@ -67,12 +67,16 @@ export function useDocumentEdit(id: string) {
             0);
       if (isIndentationOnly(action, state)) {
         // A section boundary can fall inside one paragraph, whose two fragments share a setting.
-        await client.invalidateQueries({ queryKey: [...keys.document(id), 'sections'] });
+        await Promise.all([
+          client.invalidateQueries({ queryKey: [...keys.document(id), 'sections'] }),
+          client.invalidateQueries({ queryKey: keys.ignoredText(id) }),
+        ]);
         return;
       }
       await Promise.all([
         client.invalidateQueries({ queryKey: keys.documents, exact: true }),
         client.invalidateQueries({ queryKey: keys.document(id), exact: true }),
+        client.invalidateQueries({ queryKey: keys.ignoredText(id) }),
         client.invalidateQueries({ queryKey: globalSearch }),
         client.invalidateQueries({
           queryKey: [...keys.document(id), 'sections'],

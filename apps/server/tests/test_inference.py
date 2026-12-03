@@ -111,24 +111,30 @@ def test_kokoro_voices_and_pace(real: TestClient, voice: str) -> None:
     assert len(fast) < len(normal) * 0.85  # native pace control really speeds up speech
 
 
-def test_kokoro_questions_keep_punctuation_in_playback_and_export(real: TestClient) -> None:
-    source = "«Is that your **book**？» She turned away.\n\n“Is that your books?”\n\n“Is that Jess’s *book*⁉”"
+@pytest.mark.parametrize(("voice", "language"), [("kokoro:af_heart", "en-us"), ("kokoro:bm_george", "en-gb")])
+def test_kokoro_questions_keep_punctuation_in_playback_and_export(real: TestClient, voice: str, language: str) -> None:
+    source = (
+        "«Is that your **book**？» She turned away.\n\n“Is that your books?”\n\n"
+        "“Is that Jess’s *book*⁉”\n\n“Is that Jess’s book!?”\n\n“Was that my book‽”\n\n"
+        "“Listen carefully and leave your book here with the other book!”"
+    )
     added = real.post("/api/documents/upload", params={"filename": "questions.md"}, content=source.encode("utf-8"))
     assert added.status_code == 201, added.text
     doc = added.json()
-    assert doc["segmentCount"] == 4
-    voice = "kokoro:af_heart"
+    assert doc["segmentCount"] == 7
     services = cast(Services, real.app.state.services)  # type: ignore[attr-defined]
     engine = cast(KokoroEngine, services.engines.get("kokoro"))
     tokenizer = engine._ensure_loaded().tokenizer
     cases = [(0, "«Is that your book？»", 'bˈʊk?"'), (2, "“Is that your books?”", 'bˈʊks?"'),
-             (3, "“Is that Jess’s book⁉”", 'bˈʊk!?"')]  # fmt: skip
+             (3, "“Is that Jess’s book⁉”", 'bˈʊk!?"'), (4, "“Is that Jess’s book!?”", 'bˈʊk!?"'),
+             (5, "“Was that my book‽”", 'bˈʊk?!"'),
+             (6, "“Listen carefully and leave your book here with the other book!”", 'bˈʊk!"')]  # fmt: skip
     for index, expected, ending in cases:
         written, boundary = services.document_repo.segment(doc["id"], index)
         assert written == expected
         plan = services.synthesis.plan_segment(doc["id"], index, written, voice)
         (piece,) = services.synthesis.job(plan, written, boundary, 1.0).pieces
-        assert tokenizer.phonemize(piece.spoken, lang="en-us").endswith(ending)
+        assert tokenizer.phonemize(piece.spoken, lang=language).endswith(ending)
 
     request = {"documentId": doc["id"], "voiceId": voice, "format": "wav"}
     started = real.post("/api/exports", json=request)
@@ -143,6 +149,81 @@ def test_kokoro_questions_keep_punctuation_in_playback_and_export(real: TestClie
         assert_speech(clip, rate)
         clips.append(clip)
     np.testing.assert_array_equal(exported, np.concatenate(clips))
+    np.testing.assert_array_equal(clips[3], clips[4])  # written ⁉ and ASCII !? produce the same audio
+
+
+def test_kokoro_ignored_text_matches_playback_and_export(real: TestClient, tmp_path: Path) -> None:
+    voice = "kokoro:bm_george"
+    ignored = "[page 12]"
+    written = f"“She found {ignored} the missing letter?”"
+    source = real.post("/api/documents/text", json={"text": written})
+    assert source.status_code == 201, source.text
+    document = source.json()["id"]
+    base = f"/api/documents/{document}"
+    path = base + "/segments/0/audio"
+    params = {"voice": voice}
+    original = real.get(path, params=params)
+    before, rate = decode(original)
+    assert_speech(before, rate)
+    services = cast(Services, real.app.state.services)  # type: ignore[attr-defined]
+    engine = cast(KokoroEngine, services.engines.get("kokoro"))
+    tokenizer = engine._ensure_loaded().tokenizer
+    _, boundary = services.document_repo.segment(document, 0)
+    plan = services.synthesis.plan_segment(document, 0, written, voice)
+    before_text = services.synthesis.job(plan, written, boundary, 1.0).pieces[0].spoken
+
+    annotation = base + "/ignored-text"
+    revision = real.get(annotation, params={"sectionIndex": 0}).json()["revision"]
+    start = written.index(ignored)
+    updated = real.put(
+        annotation,
+        json={
+            "ranges": [{"index": 0, "start": start, "end": start + len(ignored), "expectedText": written}],
+            "sectionIndex": 0,
+            "ignored": True,
+            "expectedRevision": revision,
+        },
+    )
+    assert updated.status_code == 200, updated.text
+
+    filtered = real.get(path, params=params)
+    after, rate = decode(filtered)
+    assert_speech(after, rate)
+    assert original.headers["X-Audio-Url"] != filtered.headers["X-Audio-Url"] and len(after) < len(before)
+    assert services.document_repo.segment(document, 0)[0] == written
+    plan = services.synthesis.plan_segment(document, 0, written, voice)
+    after_text = services.synthesis.job(plan, written, boundary, 1.0).pieces[0].spoken
+    assert after_text == '"She found the missing letter?"'
+    before_phones = tokenizer.phonemize(before_text, lang="en-gb")
+    after_phones = tokenizer.phonemize(after_text, lang="en-gb")
+    assert "eɪdʒ" in before_phones and "eɪdʒ" not in after_phones
+    assert after_phones.endswith('?"')
+
+    request = {"documentId": document, "voiceId": voice, "format": "wav"}
+    started = real.post("/api/exports", json=request)
+    assert started.status_code == 202, started.text
+    job = wait_job(real, started.json()["id"], stall_s=60)
+    assert job["status"] == "succeeded", job
+    exported = real.get(f"/api/exports/{job['id']}/download")
+    np.testing.assert_array_equal(decode(exported)[0], after)
+
+    (tmp_path / "before-george.wav").write_bytes(original.content)
+    (tmp_path / "after-george.wav").write_bytes(filtered.content)
+    (tmp_path / "export-george.wav").write_bytes(exported.content)
+    (tmp_path / "manifest.json").write_text(
+        json.dumps(
+            {
+                "voice": voice,
+                "displayed": written,
+                "excluded": ignored,
+                "before": {"speech": before_text, "phonemes": before_phones},
+                "after": {"speech": after_text, "phonemes": after_phones},
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
 
 
 @pytest.fixture

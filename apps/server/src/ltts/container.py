@@ -23,6 +23,7 @@ from ltts.documents.collections import CollectionStore
 from ltts.documents.delivery import Sentence
 from ltts.documents.details import DocumentDetailsStore
 from ltts.documents.folders import FolderStore
+from ltts.documents.ignored_text import IgnoredTextStore
 from ltts.documents.repository import DocumentRepository
 from ltts.documents.service import DocumentService
 from ltts.documents.shelf import ShelfStore
@@ -87,6 +88,7 @@ class Services:
     pronunciations: PronunciationStore
     bookmarks: BookmarkStore
     styling: StylingStore
+    ignored_text: IgnoredTextStore
     casting: CastingStore
     details: DocumentDetailsStore
     shelf: ShelfStore
@@ -185,6 +187,7 @@ def build_services(
         pronunciations=pronunciations,
         bookmarks=BookmarkStore(db),
         styling=styling,
+        ignored_text=styling.ignored_text,
         casting=casting,
         details=details,
         shelf=shelf,

@@ -32,6 +32,7 @@ from ltts.documents.cast_aliases import read_aliases
 from ltts.documents.cleanup import SKIP_REASONS, SkipReason
 from ltts.documents.cleanup_store import MARKERS, is_pairs, is_record
 from ltts.documents.delivery import Line, Sentence, analyse
+from ltts.documents.ignored_text import IgnoredTextStore, restore_empty_sentence
 from ltts.documents.narration_rules import MAX_PAUSE_MS, ActiveRules, NarrationRulesStore, RuleEffects
 from ltts.documents.quote_overrides import (
     QUOTE_SPEAKERS,
@@ -122,6 +123,7 @@ class PartPlan:
 
     text: str
     voice_id: str
+    start: int = 0  # code-point offset in the original sentence
 
 
 @dataclass(frozen=True, slots=True)
@@ -155,6 +157,7 @@ class StylingStore:
     ):
         self._db = db
         self.narration_rules = NarrationRulesStore(db)
+        self.ignored_text = IgnoredTextStore(db)
         self._sentences = sentences or (lambda _document_id: ())
         self._dialogue_words = dialogue_words or (lambda: ())
         self._analysed: OrderedDict[str, tuple[tuple[tuple[str, ...], dict[str, str], int], dict[int, Line]]] = (
@@ -185,6 +188,7 @@ class StylingStore:
         segments = []
         speakers = {}
         quote_speakers = {}
+        skipped = self.skipped(document_id)
         for index, kinds in self._rows(document_id).items():
             if "speaker_override" in kinds or "speaker" in kinds:
                 speakers[index] = self.speaker_for(kinds)
@@ -193,7 +197,7 @@ class StylingStore:
             values: dict[str, Any] = {field: kinds.get(kind) for field, kind in _FIELDS.items()}
             values["take"] = int(values["take"]) if values["take"] else None
             values["pause_ms"] = int(values["pause_ms"]) if values["pause_ms"] is not None else None
-            values["skip"] = kinds.get("skip")
+            values["skip"] = kinds.get("skip", "manual" if index in skipped else None)
             if any(value is not None for value in values.values()):
                 segments.append(SegmentStyleOut(index=index, **values))
         dialogue, split = self._cast(document_id)
@@ -220,15 +224,13 @@ class StylingStore:
             for index in sorted(set(update.indexes)):
                 for kind, value in changes.items():
                     self._write(conn, document_id, index, kind, None if value is None else str(value))
+                    if kind == "skip" and value is None:
+                        restore_empty_sentence(conn, document_id, index)
         return self.get(document_id)
 
     def skipped(self, document_id: str) -> set[int]:
         """The sentences left out of playback and exports."""
-        with self._db.connect() as conn:
-            rows = conn.execute(
-                "SELECT segment_idx FROM segment_annotations WHERE document_id = ? AND kind = 'skip'", (document_id,)
-            ).fetchall()
-        return {row["segment_idx"] for row in rows}
+        return self.ignored_text.export_snapshot(document_id)[1]
 
     def annotate(self, document_id: str, index: int, kind: str, value: str | None) -> None:
         """Set (or with None clear) one kind on one sentence, such as speech marks found at import."""
@@ -430,7 +432,7 @@ def _split_voices(
                 voice = voices.characters.get(manual) or voices.dialogue or voices.narrator
             else:
                 voice = (voices.characters.get(part.speaker or "") if automatic else None) or fallback
-        parts.append(PartPlan(part.text, voice))
+        parts.append(PartPlan(part.text, voice, part.start))
     return tuple(parts)
 
 

@@ -772,6 +772,24 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/documents/{document_id}/ignored-text': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Ignored Text */
+    get: operations['ignored_text_api_documents__document_id__ignored_text_get'];
+    /** Update Ignored Text */
+    put: operations['update_ignored_text_api_documents__document_id__ignored_text_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/documents/{document_id}/markdown-preview': {
     parameters: {
       query?: never;
@@ -5148,6 +5166,44 @@ export type components = {
       /** Detail */
       detail?: components['schemas']['ValidationError'][];
     };
+    /** IgnoredRange */
+    IgnoredRange: {
+      /** End */
+      end: number;
+      /** Index */
+      index: number;
+      /** Start */
+      start: number;
+    };
+    /** IgnoredTextOut */
+    IgnoredTextOut: {
+      /** Ranges */
+      ranges: components['schemas']['IgnoredRange'][];
+      /** Revision */
+      revision: string;
+    };
+    /** IgnoredTextUpdate */
+    IgnoredTextUpdate: {
+      /** Expectedrevision */
+      expectedRevision: string;
+      /** Ignored */
+      ignored: boolean;
+      /** Ranges */
+      ranges: components['schemas']['IgnoreSelection'][];
+      /** Sectionindex */
+      sectionIndex: number;
+    };
+    /** IgnoreSelection */
+    IgnoreSelection: {
+      /** End */
+      end: number;
+      /** Expectedtext */
+      expectedText: string;
+      /** Index */
+      index: number;
+      /** Start */
+      start: number;
+    };
     /** IncludedBooksChoice */
     IncludedBooksChoice: {
       /** Enabled */
@@ -8888,6 +8944,74 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['EditorState'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  ignored_text_api_documents__document_id__ignored_text_get: {
+    parameters: {
+      query: {
+        sectionIndex: number;
+      };
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['IgnoredTextOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_ignored_text_api_documents__document_id__ignored_text_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IgnoredTextUpdate'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['IgnoredTextOut'];
         };
       };
       /** @description Validation Error */

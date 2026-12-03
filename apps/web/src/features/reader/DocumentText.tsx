@@ -15,9 +15,11 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useEffect, useId, useMemo, useRef } from 'react';
 import { MessageSquare } from 'lucide-react';
-import type { SegmentOut } from '@/api/types';
+import type { IgnoredRange, SegmentOut } from '@/api/types';
 import { readingTextStyle, useReadingText } from '@/lib/readingText';
-import { wordBounds, type ReadingWord } from '@/lib/wordTiming';
+import type { ReadingWord } from '@/lib/wordTiming';
+import { extendSentenceSelection } from './readerSelection';
+import { SentenceWords } from './SentenceWords';
 
 interface Block {
   key: number;
@@ -51,6 +53,7 @@ interface SentenceProps {
   active: boolean;
   highlight: boolean;
   word?: ReadingWord | undefined;
+  ignored: readonly IgnoredRange[] | undefined;
   bookmarked: boolean;
   /** "Sound effect: …" when a sound effect is placed on this sentence. */
   effect: string | undefined;
@@ -70,6 +73,7 @@ function Sentence({
   active,
   highlight,
   word,
+  ignored,
   bookmarked,
   effect,
   describedBy,
@@ -79,8 +83,16 @@ function Sentence({
   onSelect,
   onMove,
 }: Readonly<SentenceProps>) {
-  const bounds = word ? wordBounds(segment.text, word) : undefined;
   const onKeyDown = (event: KeyboardEvent<HTMLSpanElement>) => {
+    if (event.shiftKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      event.preventDefault();
+      extendSentenceSelection(
+        event.currentTarget,
+        event.key === 'ArrowRight',
+        event.ctrlKey || event.altKey,
+      );
+      return;
+    }
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       onSelect(segment.index);
@@ -114,17 +126,7 @@ function Sentence({
       }}
       onKeyDown={onKeyDown}
     >
-      {bounds ? (
-        <>
-          {segment.text.slice(0, bounds[0])}
-          <span className="underline decoration-2" data-active-word="true">
-            {segment.text.slice(...bounds)}
-          </span>
-          {segment.text.slice(bounds[1])}
-        </>
-      ) : (
-        segment.text
-      )}
+      <SentenceWords text={segment.text} word={word} ignored={ignored} />
       {skipped ? (
         // Not colour alone: a visible label, also part of the sentence's accessible name.
         <>
@@ -141,6 +143,25 @@ function Sentence({
   );
 }
 
+function CommentIndicator({
+  notes,
+  onOpen,
+}: Readonly<{ notes: readonly string[] | undefined; onOpen: DocumentTextProps['onOpenComment'] }>) {
+  if (!notes?.length || !onOpen) return null;
+  return (
+    <button
+      type="button"
+      aria-label={
+        notes.length === 1 ? 'View passage comment' : 'View ' + notes.length + ' passage comments'
+      }
+      className="ml-1 inline-flex min-h-6 min-w-6 items-center justify-center rounded align-middle text-accent-text hover:bg-accent-soft"
+      onClick={() => onOpen(notes[0]!)}
+    >
+      <MessageSquare size={14} aria-hidden="true" />
+    </button>
+  );
+}
+
 export interface DocumentTextProps {
   segments: readonly SegmentOut[];
   activeIndex: number | null;
@@ -150,6 +171,7 @@ export interface DocumentTextProps {
   styled?: ReadonlyMap<number, string>;
   /** Sentences left out when reading aloud. */
   skipped?: ReadonlySet<number>;
+  ignored?: ReadonlyMap<number, readonly IgnoredRange[]> | undefined;
   /** Descriptions of the sentences that carry a sound effect, by segment index. */
   effects?: ReadonlyMap<number, string> | undefined;
   commentIndicators?: ReadonlyMap<number, readonly string[]> | undefined;
@@ -168,6 +190,7 @@ export function DocumentText({
   bookmarked,
   styled,
   skipped,
+  ignored,
   effects,
   commentIndicators,
   onOpenComment,
@@ -182,6 +205,8 @@ export function DocumentText({
   const bookmarkLabel = useId();
   const styleLabel = useId();
   const effectLabel = useId();
+  const ignoredLabel = useId();
+  const selectionHint = useId();
   const container = useRef<HTMLDivElement>(null);
   const lastUserScroll = useRef(0);
 
@@ -258,6 +283,15 @@ export function DocumentText({
       <span id={bookmarkLabel} hidden>
         Bookmarked
       </span>
+      <span id={ignoredLabel} hidden>
+        Contains text ignored in narration.
+      </span>
+      {ignored ? (
+        <span id={selectionHint} hidden>
+          Use Shift and a left or right arrow key to select text, then Tab to the selection
+          controls.
+        </span>
+      ) : null}
       {blocks.map((block) => {
         const override = block.segments[0]?.indentation;
         const indented = override == null ? indentParagraphs : override === 'indent';
@@ -265,10 +299,13 @@ export function DocumentText({
           const style = styled?.get(segment.index);
           const effect = effects?.get(segment.index);
           const notes = commentIndicators?.get(segment.index);
+          const omitted = ignored?.get(segment.index);
           const described = [
             bookmarked.has(segment.index) ? bookmarkLabel : '',
             style ? `${styleLabel}-${segment.index}` : '',
             effect ? `${effectLabel}-${segment.index}` : '',
+            omitted?.length ? ignoredLabel : '',
+            ignored && segment.index === tabStop ? selectionHint : '',
           ].filter(Boolean);
           return (
             <span key={segment.index}>
@@ -285,6 +322,7 @@ export function DocumentText({
               <Sentence
                 segment={segment}
                 active={segment.index === activeIndex}
+                ignored={omitted}
                 highlight={readingText.highlight !== 'off'}
                 word={
                   segment.index === activeIndex && readingText.highlight === 'words'
@@ -300,20 +338,7 @@ export function DocumentText({
                 onSelect={onSelect}
                 onMove={focusNeighbour}
               />
-              {notes?.length && onOpenComment ? (
-                <button
-                  type="button"
-                  aria-label={
-                    notes.length === 1
-                      ? 'View passage comment'
-                      : 'View ' + notes.length + ' passage comments'
-                  }
-                  className="ml-1 inline-flex min-h-6 min-w-6 items-center justify-center rounded align-middle text-accent-text hover:bg-accent-soft"
-                  onClick={() => onOpenComment(notes[0]!)}
-                >
-                  <MessageSquare size={14} aria-hidden="true" />
-                </button>
-              ) : null}
+              <CommentIndicator notes={notes} onOpen={onOpenComment} />
               {position < block.segments.length - 1 ? separator(segment) : null}
             </span>
           );

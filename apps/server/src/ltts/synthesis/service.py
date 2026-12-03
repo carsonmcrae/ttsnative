@@ -26,6 +26,7 @@ from dataclasses import dataclass, fields
 
 from ltts.audio import PAUSE_SECONDS, Float32Array, encode_wav, read_audio
 from ltts.documents.casting import CastingStore
+from ltts.documents.narration_exclusions import Ranges, exclude, has_speech, within
 from ltts.documents.narration_rules import ActiveRules
 from ltts.documents.normalize import speech_text
 from ltts.documents.repository import DocumentRepository
@@ -54,6 +55,7 @@ class SpokenPlan(SegmentPlan):
 
     document_id: str | None = None
     dictionary: bool = True
+    ignored: Ranges = ()
 
 
 def _constant(value: str) -> Callable[[re.Match[str]], str]:
@@ -65,6 +67,25 @@ def _replace(text: str, replacements: tuple[tuple[str, str], ...]) -> str:
     for written, spoken in replacements:
         text = re.sub(rf"(?<!\w){re.escape(written)}(?!\w)", _constant(spoken), text)
     return text
+
+
+def _reading_parts(plan: SegmentPlan, text: str) -> list[tuple[str, str]]:
+    sources = [(part.text, part.voice_id, part.start) for part in plan.parts] or [(text, plan.voice_id, 0)]
+    if not isinstance(plan, SpokenPlan) or not plan.ignored:
+        return [(part, voice) for part, voice, _ in sources]
+    result: list[tuple[str, str]] = []
+    omitted_part = False
+    for part, voice, start in sources:
+        spoken = exclude(part, within(plan.ignored, start, start + len(part)))
+        if not has_speech(spoken):
+            omitted_part = True
+            continue
+        if omitted_part and result and result[-1][1] == voice:
+            result[-1] = (f"{result[-1][0]} {spoken}", voice)
+        else:
+            result.append((spoken, voice))
+        omitted_part = False
+    return result
 
 
 class SynthesisService:
@@ -83,6 +104,7 @@ class SynthesisService:
         self._pronounce = pronounce  # the pronunciation dictionary (text, document), applied before normalising
         self._styling = styling
         self._casting = casting
+        self._ignored_text = styling.ignored_text if styling else None
         self._schedulers: dict[str, EngineScheduler] = {}
         self._pace_controls: dict[str, EngineControl | None] = {}
         self._lock = threading.Lock()
@@ -95,7 +117,14 @@ class SynthesisService:
 
     # -- planning --------------------------------------------------------------
     def plan_segment(
-        self, document_id: str, index: int, text: str, voice_id: str, *, rule_snapshot: ActiveRules | None = None
+        self,
+        document_id: str,
+        index: int,
+        text: str,
+        voice_id: str,
+        *,
+        rule_snapshot: ActiveRules | None = None,
+        ignored: Ranges | None = None,
     ) -> SegmentPlan:
         """Which voices read a document sentence, and how (a plain plan without styling), with the
         document's own pronunciations."""
@@ -103,7 +132,13 @@ class SynthesisService:
         if self._styling is not None:
             characters = self._casting.voices(document_id) if self._casting else None
             plan = self._styling.plan(document_id, index, text, voice_id, characters, rule_snapshot=rule_snapshot)
-        return SpokenPlan(**{field.name: getattr(plan, field.name) for field in fields(plan)}, document_id=document_id)
+        if ignored is None:
+            ignored = self._ignored_text.for_segment(document_id, index, text) if self._ignored_text else ()
+        return SpokenPlan(
+            **{field.name: getattr(plan, field.name) for field in fields(plan)},
+            document_id=document_id,
+            ignored=ignored,
+        )
 
     def narration_rules_snapshot(self, document_id: str) -> ActiveRules:
         """Keep rules consistent throughout one export run (including a resumed run)."""
@@ -112,6 +147,12 @@ class SynthesisService:
     def skipped(self, document_id: str) -> set[int]:
         """The sentences of a document that are never read (the cleanup's finds, or skipped by hand)."""
         return self._styling.skipped(document_id) if self._styling else set()
+
+    def export_speech_snapshot(self, document_id: str) -> tuple[dict[int, Ranges], set[int]]:
+        """Keep skipped sentences and ignored ranges from the same revision of the book."""
+        if self._ignored_text is not None:
+            return self._ignored_text.export_snapshot(document_id)
+        return {}, self.skipped(document_id)
 
     def _spoken(self, text: str, voice: ResolvedVoice, sound: Sound | None, plan: SegmentPlan | None = None) -> str:
         """What the engine is asked to say: the sentence's and the dictionary's pronunciations, speech
@@ -124,20 +165,26 @@ class SynthesisService:
         spoken = speech_text(written)
         if voice.spec.language_code.startswith("en"):
             spoken = english_speech(spoken)  # money, times, years and abbreviations the way a narrator reads them
+        if isinstance(plan, SpokenPlan) and plan.ignored and not has_speech(spoken):
+            return ""
         spoken = spoken or "."
         return f"[{sound}] {spoken}" if sound and voice.engine.id in SOUND_ENGINES else spoken
 
     def job(self, voice: str | SegmentPlan, text: str, boundary: str, pace: float) -> RenderJob:
         plan = voice if isinstance(voice, SegmentPlan) else SegmentPlan(voice)
         pieces: list[Piece] = []
-        for position, (part_text, part_voice) in enumerate(
-            [(part.text, part.voice_id) for part in plan.parts] or [(text, plan.voice_id)]
-        ):
+        for part_text, part_voice in _reading_parts(plan, text):
             resolved = self._registry.resolve(part_voice)
-            sound = plan.sound if position == 0 else None
-            spec = tuned(resolved, plan.style, plan.take, plan.steady)
-            adjusted = self._adjust_pace(resolved.engine, pace, plan.rules.pace_scale)
-            pieces.append(Piece(resolved, spec, self._spoken(part_text, resolved, sound, plan), adjusted))
+            spoken = self._spoken(part_text, resolved, plan.sound if not pieces else None, plan)
+            if spoken:
+                spec = tuned(resolved, plan.style, plan.take, plan.steady)
+                adjusted = self._adjust_pace(resolved.engine, pace, plan.rules.pace_scale)
+                pieces.append(Piece(resolved, spec, spoken, adjusted))
+        if not pieces:
+            # A stale playback or prefetch request can still arrive for a newly omitted sentence.
+            # Return a brief silent clip to advance the player without calling an engine.
+            resolved = self._registry.resolve(plan.voice_id)
+            return RenderJob((Piece(resolved, resolved.spec, ""),), boundary, pace, pause_ms=0, silent=True)
         pause_ms = plan.pause_ms
         if pause_ms is None and plan.rules.extra_pause_ms:
             pause_ms = round(1000 * PAUSE_SECONDS.get(boundary, 0.3)) + plan.rules.extra_pause_ms
@@ -266,7 +313,11 @@ class SynthesisService:
         disconnected: Callable[[], Awaitable[bool]],
     ) -> tuple[CachedAudio, str | None]:
         text, boundary = self._documents.segment(document_id, index)
-        plan = self.plan_segment(document_id, index, text, voice_id)
+        # A stale prefetch or a player with no readable segments can still request a manual skip.
+        ignored = (
+            self._ignored_text.for_segment(document_id, index, text, manual_skip=True) if self._ignored_text else ()
+        )
+        plan = self.plan_segment(document_id, index, text, voice_id, ignored=ignored)
         audio = await self.render(plan, text, boundary, pace, priority, disconnected)
         return audio, audio.words_for(speech_text(text))
 

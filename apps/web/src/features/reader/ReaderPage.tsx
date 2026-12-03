@@ -2,14 +2,8 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: The reading view for one document.
- * Scope: Loads the document into the player at the saved position (without auto-playing), follows
- *   the spoken section while playing, offers the contents and bookmarks panel (sidebar on desktop,
- *   dialog on phones), search, the "adjust this section" correction, the document's voices and
- *   effects (per sentence from a text selection, and a dialogue voice) and the Sounds panel, jumps
- *   to any sentence from them, hands the player the sentences to skip, marks the sentences that
- *   carry a sound effect, and composes the header, warnings (the cleanup's notice as its review
- *   note), section text and section pager.
- * Does NOT belong: Player controls (PlayerBar) or text rendering details (DocumentText).
+ * Scope: Load and follow the document in the player, coordinate section navigation, and
+ *   compose reading settings, document tools, and the viewed section.
  */
 import { ListTree, PenLine } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -18,7 +12,7 @@ import { ApiError, describeError } from '@/api/client';
 import { useDocument, usePreferences, useVoices } from '@/api/queries';
 import { useBookmarks } from '@/api/readingQueries';
 import { useDocumentStyles } from '@/api/stylingQueries';
-import type { DocumentDetail, SectionOut } from '@/api/types';
+import type { DocumentDetail, DocumentStyles, SectionOut } from '@/api/types';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState, Skeleton, StatusRegion } from '@/components/ui/Feedback';
@@ -36,11 +30,11 @@ import { DocumentNotices } from './CleanupNote';
 import { NarrationRules } from './NarrationRules';
 import { ReaderDocumentTools } from './ReaderDocumentTools';
 import { ReaderPanels } from './ReaderPanels';
-import { ReaderHeader, SectionBody, SectionPager } from './ReaderParts';
+import { ReaderNarrationText } from './ReaderNarrationText';
+import { ReaderHeader, SectionPager } from './ReaderParts';
 import { readDeviceSetting, saveDeviceSetting } from '@/lib/deviceSettings';
 import { ReadingExperience } from './ReadingExperience';
 import { SearchDialog } from './SearchDialog';
-import { SelectionStyler } from './SentenceStyling';
 import { describeStyle } from './stylingLabels';
 import { DocumentToolButtons, useDocumentTools } from './useDocumentTools';
 import { usePassageSpeaker } from './usePassageSpeaker';
@@ -66,6 +60,10 @@ function sectionOf(doc: Pick<DocumentDetail, 'sections'>, segment: number): numb
 /** Narration is under way: playing, or fetching the next sentence to play. */
 const isNarrating = (status: string) => status === 'playing' || status === 'loading';
 
+function skippedSentences(styles: DocumentStyles | undefined): Set<number> {
+  return new Set((styles?.segments ?? []).filter(({ skip }) => skip).map(({ index }) => index));
+}
+
 function useReaderPosition(doc: DocumentDetail, requestedSentence: number | null) {
   const { controller, state } = usePlayer();
   const isLoaded = state.document?.id === doc.id;
@@ -80,10 +78,7 @@ function useReaderPosition(doc: DocumentDetail, requestedSentence: number | null
     () => new Map((styling.data?.segments ?? []).map((style) => [style.index, style])),
     [styling.data],
   );
-  const skipped = useMemo(
-    () => new Set([...styleByIndex.values()].filter((style) => style.skip).map((s) => s.index)),
-    [styleByIndex],
-  );
+  const skipped = useMemo(() => skippedSentences(styling.data), [styling.data]);
   const playerDoc = useMemo(() => toPlayerDocument(doc, skipped), [doc, skipped]);
 
   // Follow the narration at a section boundary, including while the next sentence loads.
@@ -113,9 +108,13 @@ function useReaderPosition(doc: DocumentDetail, requestedSentence: number | null
     else void controller.load(playerDoc, index, true);
   };
   const resumeAt = isLoaded ? state.segmentIndex : (doc.progress?.segmentIndex ?? 0);
-  const stylingChanged = () => {
-    if (controller.getState().document?.id === doc.id) void controller.refreshAudio();
+  const narrationChanged = (styles: DocumentStyles | undefined, indexes?: readonly number[]) => {
+    const loaded = controller.getState().document;
+    if (loaded?.id !== doc.id) return;
+    if (styles) controller.refresh({ ...loaded, skipped: skippedSentences(styles) });
+    void controller.refreshAudio(indexes);
   };
+  const stylingChanged = () => narrationChanged(undefined);
   const playingThis = isLoaded && isNarrating(state.status);
   return {
     controller,
@@ -132,6 +131,7 @@ function useReaderPosition(doc: DocumentDetail, requestedSentence: number | null
     playFrom,
     resumeAt,
     stylingChanged,
+    narrationChanged,
     playingThis,
     isLoaded,
   };
@@ -362,33 +362,32 @@ function Reader({
             {tools.local ? <DocumentToolButtons sectionIndex={viewed} onOpen={tools.open} /> : null}
           </div>
         </div>
-        <div ref={textRoot}>
-          <SectionBody
-            requestedSentence={commentJump ?? requestedSentence}
-            navigationTarget={navigationTarget?.section === viewed ? navigationTarget : null}
-            documentId={doc.id}
-            sectionIndex={viewed}
-            indentParagraphs={indentParagraphs}
-            activeIndex={activeIndex}
-            word={playback.isLoaded ? readingWord(state.wordTimes, state.currentTime) : undefined}
-            bookmarked={bookmarked}
-            styled={styled}
-            skipped={playback.skipped}
-            effects={effectLabels}
-            commentIndicators={tools.indicators}
-            onOpenComment={tools.openComments}
-            autoScroll={preferences.data?.autoScroll ?? true}
-            onSelect={playback.playFrom}
-          />
-        </div>
-        <SelectionStyler
+        <ReaderNarrationText
+          key={viewed}
+          textRoot={textRoot}
+          requestedSentence={commentJump ?? requestedSentence}
+          navigationTarget={navigationTarget?.section === viewed ? navigationTarget : null}
           documentId={doc.id}
-          root={textRoot}
-          styles={playback.styleByIndex}
-          voiceId={state.voiceId}
-          onChanged={playback.stylingChanged}
-          onCorrectSpeaker={speakerCorrection.open}
-          {...(tools.local ? { renderSelectionActions: tools.selectionActions } : {})}
+          sectionIndex={viewed}
+          indentParagraphs={indentParagraphs}
+          activeIndex={activeIndex}
+          word={playback.isLoaded ? readingWord(state.wordTimes, state.currentTime) : undefined}
+          bookmarked={bookmarked}
+          styled={styled}
+          skipped={playback.skipped}
+          effects={effectLabels}
+          commentIndicators={tools.indicators}
+          onOpenComment={tools.openComments}
+          autoScroll={preferences.data?.autoScroll ?? true}
+          onSelect={playback.playFrom}
+          onNarrationChanged={playback.narrationChanged}
+          controls={{
+            styles: playback.styleByIndex,
+            voiceId: state.voiceId,
+            onChanged: playback.stylingChanged,
+            onCorrectSpeaker: speakerCorrection.open,
+            ...(tools.local ? { renderSelectionActions: tools.selectionActions } : {}),
+          }}
         />
         <SectionPager
           previous={doc.sections[viewed - 1]}
