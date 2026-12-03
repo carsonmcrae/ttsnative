@@ -269,7 +269,7 @@ The root `package.json` has two npm `overrides` for peer ranges that lag behind:
 
 ### minimatch 11.0.9 (2026-11-17)
 
-The scoped override minimatch@^10.0.0 takes 11.0.9 to fix GHSA-g3hv-75wg-m249 (Dependabot #70)
+The former scoped override `minimatch@^10.0.0` took 11.0.9 to fix GHSA-g3hv-75wg-m249 (Dependabot #70)
 and three later upstream advisories: [quadratic compilation](https://github.com/isaacs/minimatch/security/advisories/GHSA-cf2h-pxjq-68xw),
 [cache growth](https://github.com/isaacs/minimatch/security/advisories/GHSA-hqmv-qgp3-jx75), and
 [escaping](https://github.com/isaacs/minimatch/security/advisories/GHSA-c859-jr93-m5j4). The later
@@ -278,8 +278,13 @@ fixes all four is 11.0.8; 11.0.9 also corrects numeric extglob matching.
 
 The three affected copies belong to ESLint, its config-array helper and typescript-eslint. They are
 development tools and are not included in the Windows runtime. Existing 3.x and 5.x users remain
-unchanged, and the selected lint-file set is unchanged. Remove the override when the consuming tools
-declare a patched range themselves.
+unchanged, and the selected lint-file set is unchanged.
+
+On 2026-12-03, the move to typescript-eslint 8.73.0 let all three consumers use minimatch 11 under
+their own declared ranges. The scoped override was removed and the lock kept all three copies at
+11.0.9. Some earlier 11.x releases satisfy those ranges, so confirm that these copies stay on
+11.0.8 or later when updating the lock.
+[typescript-estree 8.73.0 manifest](https://github.com/typescript-eslint/typescript-eslint/blob/v8.73.0/packages/typescript-estree/package.json)
 
 When the override landed, the fixed releases were inside the 14-day window. Package-specific
 exceptions in `.npmrc` allowed minimatch 11.0.9 (2026-11-16) and `@isaacs/nonrecursive-glob-match`
