@@ -29,7 +29,7 @@ export const CUSTOM_THEME_ACCENTS = ['default', 'indigo', 'teal', 'berry'] as co
 export const THEME_CHOICES = ['system', ...CUSTOM_THEME_BASES, 'custom'] as const;
 
 export type ThemeBase = (typeof CUSTOM_THEME_BASES)[number];
-export type ThemeAccent = (typeof CUSTOM_THEME_ACCENTS)[number];
+type ThemeAccent = (typeof CUSTOM_THEME_ACCENTS)[number];
 export type ThemeChoice = (typeof THEME_CHOICES)[number];
 export type CustomTheme = Readonly<{ base: ThemeBase; accent: ThemeAccent }>;
 export const THEME_LABELS: Readonly<Record<ThemeChoice, string>> = {

@@ -198,9 +198,20 @@ it('plays the selected voice, pauses, resumes, advances and finishes without tou
   await user.click(screen.getByRole('button', { name: 'Resume' }));
   await screen.findByText('Reading aloud');
   const audio = mediaElement();
-  act(() => audio.dispatchEvent(new Event('ended')));
+  const ended = vi.spyOn(audio, 'ended', 'get').mockReturnValue(false);
+  vi.mocked(HTMLMediaElement.prototype.play).mockImplementation(function (this: HTMLMediaElement) {
+    if (this === audio) ended.mockReturnValue(false);
+    return Promise.resolve();
+  });
+  // jsdom dispatches the event without updating the media element’s playback state.
+  const finishClip = () =>
+    act(() => {
+      ended.mockReturnValue(true);
+      audio.dispatchEvent(new Event('ended'));
+    });
+  finishClip();
   await screen.findByText('Reading aloud');
-  act(() => audio.dispatchEvent(new Event('ended')));
+  finishClip();
   expect(await screen.findByRole('button', { name: 'Play again' })).toBeEnabled();
   expect(screen.getByText('Finished reading')).toBeVisible();
   expect(

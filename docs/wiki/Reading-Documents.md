@@ -74,21 +74,19 @@ uploading them again.
 
 ## Immersive Reading Mode
 
-From TTSNative 2.6.0, choose the **Immersive reading mode** icon for a centered, scrolling column.
-Narration, highlighting, your place and selection actions carry through as you switch views.
+From TTSNative 2.6.0, the **Immersive reading mode** icon opens a centered, scrolling column.
+Switching views keeps narration, highlighting, your place and selection actions.
 
-The compact toolbar shows progress, playback, **Contents** and **Reading preferences**. Open the
-three-dot **Reading controls** to hide or show the toolbar or choose **Show audio player**. Click
-or tap outside to close the menu. Select the TTSNative logo or choose **Home** from the hidden
-toolbar’s menu to return to the Library and leave fullscreen.
+The compact toolbar shows progress, playback, **Contents** and **Reading preferences**. In the
+three-dot **Reading controls** menu, toggle the toolbar, choose **Show audio player**, or toggle
+fullscreen where available. Click or tap outside to close the menu. The TTSNative logo or **Home**
+in the hidden toolbar’s menu opens the Library and leaves fullscreen. **Exit immersive reading
+mode** returns to the full Reader. **Escape** closes open controls or leaves fullscreen first.
 
-In **Reading controls**, **Reading zoom** scales text and page width from 80% to 200%, even in
-fullscreen. Reset to 100% at any time. The device remembers zoom. **App theme** applies across the
-app, and the book keeps its [paragraph indentation](#paragraph-indentation).
-
-Use **Reading controls** to enter or exit fullscreen where available. Choose **Exit immersive
-reading mode** to return to the full Reader. **Escape** closes open controls or leaves fullscreen
-first. See [Reading experiences](#reading-experiences) for the **Immersive** audio preset.
+**Reading zoom** in **Reading controls** scales text and page width from 80% to 200%, even in
+fullscreen. The device remembers zoom, which you can reset to 100%. **App theme** applies across
+the app, and the book keeps its [paragraph indentation](#paragraph-indentation). See
+[Reading experiences](#reading-experiences) for the **Immersive** audio preset.
 
 ## Scanned PDFs
 
@@ -356,25 +354,21 @@ background music that plays quietly under the narration once you turn it on. See
 
 ## Reading text
 
-Open **Settings → Appearance → Reading appearance** to preview the device defaults for font,
-text size, and spacing. **Page and chapter layout** also has controls for the reading column, margins,
-alignment, heading style, and first-line indentation. Choose the app-wide **Paper** theme for a warm
-page and classic chapter headings. [Appearance settings](Settings-and-Models#appearance)
+Preview device font, size and spacing in **Settings → Appearance → Reading appearance**. Set width,
+margins, alignment, headings and first-line indent under **Page and chapter layout**. App-wide
+**Paper** gives warm pages and classic headings. [Appearance settings](Settings-and-Models#appearance)
 
-In a book’s **Reading settings**, turn on **Customize appearance for this book** to choose a
-different layout on this device. Turn it off to use the device settings again. The Reader keeps
-authored formatting and saved paragraph overrides. **Playback highlighting** lets you choose
-sentence and individual-word tracking, sentence highlighting alone, or turn visual highlighting
-off. Word tracking uses measured timings where the voice provides them.
+In **Reading settings**, turn **Customize appearance for this book** on for a layout on this device
+or off for device defaults. Authored formatting and saved paragraph overrides stay. **Playback
+highlighting** offers sentence and word tracking, sentences only, or off. Word tracking uses
+measured timings when the voice provides them.
 
 ### Paragraph indentation
 
-Turn on **Reading settings → Indent paragraphs** to set the book's first-line indent default on this
-device. On the computer running TTSNative, choose **Edit text** in the reader, select a paragraph,
-set **Paragraph indentation**, and choose **Save edit**.
-
-While editing reading text, **Tab** indents the paragraph and **Shift+Tab** removes its indent.
-Press **Escape**, then **Tab** or **Shift+Tab**, to move to other controls and keep the edit.
+**Reading settings → Indent paragraphs** sets the book’s first-line default on this device. On the
+computer running TTSNative, choose **Edit text**, select a paragraph, set **Paragraph indentation**
+and select **Save edit**. Use **Tab** to indent and **Shift+Tab** to remove the indent. Press
+**Escape**, then **Tab** or **Shift+Tab**, to move to other controls and keep the edit.
 
 - **Use book default** follows **Indent paragraphs** on the device where you read.
 - **Indent** indents the first line even with the book default off.
