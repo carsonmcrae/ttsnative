@@ -18,10 +18,12 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import sqlite3
 import threading
 import time
 from collections.abc import Awaitable, Callable
 from concurrent.futures import Future
+from contextlib import suppress
 from dataclasses import dataclass, fields
 
 from ltts.audio import PAUSE_SECONDS, Float32Array, encode_wav, read_audio
@@ -37,7 +39,7 @@ from ltts.errors import AppError, SynthesisError
 from ltts.synthesis.cache import AudioCache, CachedAudio, encode_word_timing
 from ltts.synthesis.english import english_speech
 from ltts.synthesis.render import TAKE_ENGINES, Piece, RenderJob, render, tuned
-from ltts.synthesis.scheduler import EngineScheduler
+from ltts.synthesis.scheduler import PRIORITY_PLAYBACK, PRIORITY_PREFETCH, EngineScheduler
 
 log = logging.getLogger("ltts.synthesis")
 MAX_PREVIEW_CHARS = 400
@@ -243,6 +245,14 @@ class SynthesisService:
         job = self.job(voice, text, boundary, pace)
         key = job.key()
         self._cache.reserve_for_consumer(key)
+        # A leased clip can be read while the engine is rendering something else.
+        if priority in (PRIORITY_PLAYBACK, PRIORITY_PREFETCH):
+            # Let the render path handle storage failures as it does on a cache miss.
+            with suppress(OSError, sqlite3.Error):
+                if (cached := self._cache.get(key)) is not None:
+                    ready: Future[CachedAudio] = Future()
+                    ready.set_result(cached)
+                    return ready, key, job.engine_id
         future = self._scheduler(job.engine_id).submit(key, priority, lambda: self._render(job, key))
         return future, key, job.engine_id
 

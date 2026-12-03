@@ -107,8 +107,13 @@ record. GitHub reported no open repository issues during the review.
   available. Older research also proposed winget, container packages, and idle model unloading.
   [Native packaging scope](readiness/2.4.0/pr-125-completion.md#owner-decisions) · [Direct Windows signing](guides/windows-distribution.md#signing-the-direct-download) · [Feature research](research/feature-suggestions.md)
 - **Resource performance.** Evaluate adaptive power and cross-workload budgets for OCR, playback,
-  and export on constrained hosts. Revisit long-chapter rendering and release-note splitting with
-  representative measurements before committing either prototype.
+  and export on constrained hosts. Fresh narration can wait for the export's active model call.
+  Revisit that delay if it is significant on lower-core hardware. Splitting synthesis more finely
+  requires checking prosody and exported audio, and running models in parallel requires measuring
+  CPU and memory contention. For dense Reader paragraphs, test range-based highlights against
+  continuous selection, ignored text, accessibility, and browser fallback. For the full Library,
+  any change to which cards mount must preserve keyboard navigation, drag-and-drop, bulk selection,
+  and focus. Revisit release-note splitting with representative startup measurements.
   [Hardware limits](readiness/post-2.4/acceptance.md#hardware-qualification-limits) · [Performance measurements](guides/performance.md)
 - **Optional integrations.** Explore system-wide selection reading, a browser extension, inline
   speech markup, Pocket TTS and externally hosted speech engines, and note export to Obsidian or

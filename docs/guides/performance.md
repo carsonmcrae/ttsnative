@@ -169,6 +169,13 @@ each of the five seek targets. Sampled event-listener counts after the word upda
 all six dense-chapter pairs. JavaScript heap samples varied with normal garbage collection. After
 navigating away, the chapter's sentences were removed from the DOM in both versions.
 
+A diagnostic on the integrated build kept the same dense chapter and 24 word updates. The existing
+word spans used 1,104 ms of layout and 264 ms of paint. A CSS range underline used 35 ms of layout
+and 122 ms of paint, and a sentence-only control used 28 ms of layout and 25 ms of paint. Each mode
+ran once and made the same four audio preparation requests. A production range implementation
+would need to map ignored text correctly, preserve selection and accessibility, and support
+browsers without the highlight API.
+
 ## Filtering a large Library
 
 The Library reuses card rendering when the card's inputs stay the same. It still refreshes the
@@ -186,6 +193,12 @@ In six pairs with 1,000 documents, those medians fell from 4,616 ms to 4,272 ms 
 to 348 ms. Cold readiness at the 90th percentile fell from 2,787 ms to 2,669 ms at 500 documents
 and from 4,878 ms to 4,507 ms at 1,000. Layout, node counts, and sampled JavaScript heap stayed in
 the same range. React rendering and layout remain the principal costs when opening the full list.
+
+Deferring card menu contents until first use had inconsistent startup results in four alternating
+Chromium pairs with 1,000 documents and 4× CPU throttling. Two pairs favored each version. The
+median paired cold-paint time rose by 133 ms, and the median paired filtering time fell by 21 ms.
+Cold JavaScript heap fell by about 0.60 MB and DOM node counts stayed the same. Both builds passed
+keyboard activation, focus return, selection, and drag-payload checks. The prototype was deferred.
 
 ## Startup and release notes
 
@@ -221,6 +234,27 @@ fell from 310 ms to 5.8 ms and the 95th percentile fell from 410 ms to 7.8 ms. T
 language codes, and unavailable-engine errors matched. A separate real export pair reduced median
 per-request preparation from 821 ms to 234 ms. Background CPU load varied between those runs and
 the results leave end-to-end first-audio latency under export contention uncertain.
+
+After the voice lookup change, an integrated-build run with uncached narration reached audio in
+1.34 seconds alone and 4.37 seconds during a fresh export. The playback request spent 2.76 seconds
+waiting for the active Kokoro call. The four-logical-CPU Windows Chromium fixture then replayed four
+prepared narration clips during a fresh export in two alternating pairs. Median Play-to-audio fell
+from 2.45 seconds to 0.88 seconds. The individual runs were 2.30 and 2.59 seconds before, and 0.90
+and 0.85 seconds after. A cached narration or prefetch request can now read its reserved clip while
+the export uses the model. Uncached playback still takes priority at the next scheduler boundary.
+
+All four clips matched their expected WAV bytes and saved progress matched across the runs. There
+were no mid-clip stalls. The measured waits at clip boundaries ranged from 53 to 130 ms before and
+66 to 110 ms after. Each run included two queued exports. Canceling the active export and one
+queued export released their workspaces, the survivor produced a decodable MP3, and no audio cache
+leases remained. The active model call was allowed to finish. The surviving job took about 5.32
+and 5.88 seconds from running to success before, and 6.06 and 5.28 after. Startup for uncached
+clips remains dependent on how long the active model call runs.
+
+Without an export, two alternating pairs of uncached clips in the same warmed Kokoro process
+started in 1.60 and 1.16 seconds before, and 1.23 and 1.18 seconds after. The added cache-miss
+lookup took about 5 ms. Differences in model time accounted for most of the variation. This
+small sample showed no meaningful slowdown in ordinary playback.
 
 ## Expectations on other hardware
 
