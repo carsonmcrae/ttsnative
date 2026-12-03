@@ -19,9 +19,15 @@ import { OrganizeDialog } from './OrganizeDialogs';
 
 afterEach(() => vi.unstubAllGlobals());
 
-/** The first (or last) request that changed something; reads by the providers are skipped. */
+/** The first or last library write, independent of background error reporting. */
 const sent = (calls: ReturnType<typeof mockApi>['calls'], which: 0 | -1 = 0) =>
-  calls.filter((call) => call.method !== 'GET').at(which);
+  calls
+    .filter(
+      ({ method, path }) =>
+        method !== 'GET' &&
+        (path.startsWith('/api/library/') || path.startsWith('/api/documents/')),
+    )
+    .at(which);
 
 const F1 = '1'.repeat(32);
 const F2 = '2'.repeat(32);
@@ -200,7 +206,9 @@ describe('Edit details', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: 'History' }));
     await user.type(within(dialog).getByLabelText('Add tags'), 'school');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(calls.filter((c) => c.method !== 'GET')).toHaveLength(2));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.path === '/api/library/organize')).toHaveLength(2),
+    );
     expect(sent(calls, -1)?.body).toBe(
       `{"documentIds":["${one.id}","${two.id}"],"documentType":"essay","genres":["history"],"addTags":["school"]}`,
     );

@@ -20,7 +20,6 @@ import { ConfirmDialog, Dialog } from '@/components/ui/Dialog';
 import { Banner } from '@/components/ui/Feedback';
 import { Checkbox, Field, Input, Select } from '@/components/ui/Field';
 import { OptionList } from '@/components/ui/Menu';
-import { onThisComputer } from '@/features/lan/LanIndicator';
 import { usePlayer } from '@/features/player/PlayerProvider';
 import { formatBytes, pluralize } from '@/lib/format';
 import { folderPath } from './RailDialogs';
@@ -409,5 +408,5 @@ export function OrganizeDialog({
   if (action === 'move') return <MoveDialog {...props} />;
   if (action === 'collect') return <CollectDialog {...props} />;
   if (action === 'edit') return <EditDialog {...props} />;
-  return onThisComputer() ? <DeleteDialog {...props} /> : null;
+  return <DeleteDialog {...props} />;
 }

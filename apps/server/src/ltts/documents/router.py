@@ -234,7 +234,8 @@ def delete_document(
     services: ServicesDep,
     remove_download: Annotated[bool, Query(alias="removeDownload")] = False,
 ) -> Response:
-    require_host(request, services)
+    if remove_download:
+        require_host(request, services)
     try:
         if remove_download:
             services.catalog.delete_library_copy(document_id)

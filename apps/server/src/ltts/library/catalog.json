@@ -9794,7 +9794,7 @@
       },
       "featured": null,
       "preset_version": null,
-      "download_url": "https://raw.githubusercontent.com/carsonmcrae/ttsnative/25e512f67661a37341864dd37a1c96a162dc8ea7/apps/server/src/ltts/library/editions/world-english-bible.epub",
+      "download_url": "https://raw.githubusercontent.com/carsonmcrae/ttsnative/v2.6.0-books.1/apps/server/src/ltts/library/works/world-english-bible.epub",
       "text_chars": 4921093
     }
   ]

@@ -92,10 +92,11 @@ export function useRemoveAllDevices() {
 }
 
 /** On a phone or tablet: whether it is paired already (always "no" on this computer). */
-export function useThisDevice() {
+export function useThisDevice(enabled = true) {
   return useQuery({
     queryKey: THIS_DEVICE,
     queryFn: () => api<ThisDevice>('/api/lan/device'),
+    enabled,
   });
 }
 

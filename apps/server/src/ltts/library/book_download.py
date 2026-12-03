@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Purpose: Fetch optional book content from an already published, verified release.
+"""Purpose: Fetch optional book content from protected, versioned catalog sources.
 
 Scope: Pinned GitHub sources, bounded response bytes, and catalog digest validation.
 Does NOT belong: Catalog state, user consent, or storing the downloaded file.
@@ -18,8 +18,8 @@ from ltts.modelstore.store import default_client
 # Match the catalog's pinned hashes against the EPUB blobs before changing this released tag.
 _ORIGIN = "https://raw.githubusercontent.com/carsonmcrae/ttsnative/v2.3.0/apps/server/src/ltts/library/works/"
 PINNED_BOOK_URL = (
-    r"^https://raw\.githubusercontent\.com/carsonmcrae/ttsnative/[0-9a-f]{40}/"
-    r"apps/server/src/ltts/library/(works|editions)/[a-z0-9][a-z0-9-]{2,79}\.epub$"
+    r"^https://raw\.githubusercontent\.com/carsonmcrae/ttsnative/v[0-9]+\.[0-9]+\.[0-9]+(?:-books\.[1-9][0-9]*)?/"
+    r"apps/server/src/ltts/library/works/[a-z0-9][a-z0-9-]{2,79}\.epub$"
 )
 
 

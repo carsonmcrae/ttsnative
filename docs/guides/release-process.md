@@ -125,6 +125,28 @@ offered it) and fix forward with a patch version; never move or reuse a tag.
 Record packaged-app checks and Microsoft certification in the Store trial record. Use **After
 publishing** for the GitHub download, direct updater and website checks.
 
+### Book catalog downloads
+
+Windows downloads the exact EPUB described by the installed catalog. The original catalog still uses
+`v2.3.0`. When an edition needs a new download location, pin it to a protected version or catalog
+tag in this repository and keep older tags for existing installations.
+
+For the World English Bible, the maintainer creates and pushes `v2.6.0-books.1` on the post-merge
+`main` commit that includes the matching `apps/server/src/ltts/library/works/world-english-bible.epub`.
+Make the catalog tag available before the Windows candidate download test. The existing `v*` rules
+protect it from update and deletion. Its suffix keeps it outside the app-release workflow's tag trigger.
+When the EPUB bytes change, give the new catalog edition its own tag and retain the previous edition.
+
+Run the following after the catalog tag is public and before accepting the packaged download.
+The production release workflow repeats this check before it publishes. It uses real requests and
+the same byte-size and SHA-256 verification as the app. Ordinary automated tests use local fixtures.
+
+```bash
+node scripts/uv-run.mjs --cwd apps/server run --frozen python -I ../../scripts/library/verify_downloads.py
+```
+
+Record the installed-app checks alongside the [included-books acceptance checklist](../readiness/2.6.0/included-books/README.md).
+
 ### A pull request lands after the release branch was cut
 
 Its change file is still pending on `main` when the release pull request merges, so its change would

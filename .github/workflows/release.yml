@@ -115,6 +115,9 @@ jobs:
       - name: Bootstrap (verified uv download, Python 3.12, locked deps)
         if: '!inputs.prepare_only'
         run: node scripts/setup.mjs
+      - name: Verify public catalog EPUB sizes and checksums before publication
+        if: '!inputs.prepare_only'
+        run: node scripts/uv-run.mjs --cwd apps/server run --frozen python -I ../../scripts/library/verify_downloads.py
       - if: '!inputs.prepare_only'
         run: npm run check
       - name: Package release files

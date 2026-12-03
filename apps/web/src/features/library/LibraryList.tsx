@@ -10,6 +10,7 @@
 import { CheckSquare, Star, X } from 'lucide-react';
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useBundledWorks, useIncludedBooks } from '@/api/catalogQueries';
+import { useThisDevice } from '@/api/lanQueries';
 import { useOrganize } from '@/api/libraryQueries';
 import type { BundledWork, Collection, DocumentSummary, Folder } from '@/api/types';
 import { Button } from '@/components/ui/Button';
@@ -38,6 +39,7 @@ function BulkBar({
   chosen,
   downloads,
   canRedownload,
+  canDelete,
   onBookAction,
   onAction,
   onExport,
@@ -46,6 +48,7 @@ function BulkBar({
   chosen: readonly DocumentSummary[];
   downloads: readonly BundledWork[];
   canRedownload: boolean;
+  canDelete: boolean;
   onBookAction: (action: BookDownloadAction, works: readonly BundledWork[]) => void;
   onAction: (action: OrganizeAction) => void;
   onExport: () => void;
@@ -96,7 +99,7 @@ function BulkBar({
           Download again…
         </Button>
       ) : null}
-      {here ? (
+      {canDelete ? (
         <Button
           size="sm"
           variant="danger"
@@ -129,6 +132,9 @@ function NoMatches({ filters, onClear }: Readonly<{ filters: Filters; onClear: (
 }
 
 export function LibraryList({ documents, view, folders, collections, total }: Readonly<ListProps>) {
+  const here = onThisComputer();
+  const device = useThisDevice(!here);
+  const canDeleteImported = device.data?.paired === false;
   const hasBooks = documents.some((doc) => doc.bundledWorkId);
   const catalog = useBundledWorks(hasBooks);
   const { data: included } = useIncludedBooks(hasBooks);
@@ -215,6 +221,7 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
           chosen={chosen}
           downloads={selectedBooks}
           canRedownload={canRedownload}
+          canDelete={here || (canDeleteImported && chosen.every((doc) => !doc.bundledWorkId))}
           onBookAction={(action, works) => setBookDialog({ action, works })}
           onAction={(action) => setDialog({ action, documents: chosen })}
           onExport={() => setExporting(chosen)}
@@ -243,6 +250,7 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
             return (
               <DocumentCard
                 key={doc.id}
+                canDelete={here || (canDeleteImported && !doc.bundledWorkId)}
                 doc={doc}
                 work={work}
                 canRedownload={canRedownload && work?.downloadRequired === true}

@@ -101,10 +101,12 @@ const menuItem =
   'flex min-h-9 items-center rounded-[var(--radius-sm)] px-2.5 text-left text-sm hover:bg-surface-2';
 
 function CardMenu({
+  canDelete,
   doc,
   downloadAction,
   onAction,
 }: Readonly<{
+  canDelete: boolean;
   doc: DocumentSummary;
   downloadAction: BookDownloadAction | undefined;
   onAction: (action: DocumentAction) => void;
@@ -129,7 +131,7 @@ function CardMenu({
       label: downloadAction === 'remove-download' ? 'Remove download…' : 'Download again…',
     });
   }
-  if (here) {
+  if (canDelete) {
     items.push({
       action: 'delete',
       label: doc.bundledWorkId ? 'Remove from library…' : 'Delete…',
@@ -190,6 +192,7 @@ function CardMenu({
 }
 
 export const DocumentCard = memo(function DocumentCard({
+  canDelete,
   doc,
   work,
   canRedownload = false,
@@ -200,6 +203,7 @@ export const DocumentCard = memo(function DocumentCard({
   onSelectChange,
   onAction,
 }: Readonly<{
+  canDelete: boolean;
   doc: DocumentSummary;
   work?: BundledWork | undefined;
   canRedownload?: boolean;
@@ -281,6 +285,7 @@ export const DocumentCard = memo(function DocumentCard({
           onClick={() => shelf.mutate({ documentId: doc.id, favorite: !favorite })}
         />
         <CardMenu
+          canDelete={canDelete}
           doc={doc}
           downloadAction={downloadAction}
           onAction={(action) => onAction(action, doc)}

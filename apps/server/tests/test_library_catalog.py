@@ -116,6 +116,7 @@ def test_bible_can_open_in_the_optional_catalog_under_default_limits(
     work = optional.work(BIBLE)
     url = work.download_url
     assert url and work.text_chars and work.text_chars > settings.max_text_chars
+    assert url.endswith("/v2.6.0-books.1/apps/server/src/ltts/library/works/world-english-bible.epub")
     assert optional.included_status().bundled_bytes == optional.included_status().downloaded_bytes == 0
     assert not optional.enabled()
     assert work.rights.licence_url == "https://ebible.org/engwebu/copyright.htm"
@@ -140,6 +141,16 @@ def test_bible_can_open_in_the_optional_catalog_under_default_limits(
     restarted = Catalog(config, services.db, stores, package)
     assert restarted.open(BIBLE, refresh_download=True).id == document.id
     assert calls == [url]
+
+
+def test_book_download_manifest_rejects_a_development_commit() -> None:
+    bible = next(work for work in WORKS if work.work_id == BIBLE)
+    unretained = (
+        "https://raw.githubusercontent.com/carsonmcrae/ttsnative/"
+        f"{'a' * 40}/apps/server/src/ltts/library/works/world-english-bible.epub"
+    )
+    with pytest.raises(ValueError, match="download_url"):
+        catalog_module.CatalogWork.model_validate({**bible.model_dump(by_alias=False), "download_url": unretained})
 
 
 def test_the_same_bible_epub_uploaded_manually_has_the_ordinary_extraction_limit(loopback_client: TestClient) -> None:

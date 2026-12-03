@@ -285,18 +285,27 @@ def test_only_the_computer_controls_included_books(client: TestClient, lan: Serv
     assert device.post(opener, params={"refreshDownload": True}).status_code == 403
     assert device.put("/api/library/works/the-time-machine/hidden", json={"hidden": True}).status_code == 200
     assert device.get(document).status_code == 200
+    imported = device.post("/api/documents/text", json={"text": "A personal note."}).json()["id"]
+    uploaded = f"/api/documents/{imported}"
+    assert device.delete(uploaded).json()["error"]["code"] == "not_allowed_remotely"
+    assert device.get(uploaded).status_code == 200
 
 
-def test_legacy_remote_cannot_bypass_book_removal_restrictions(
+def test_legacy_remote_keeps_document_deletion_without_managing_book_downloads(
     client: TestClient, settings: Settings, services: Services
 ) -> None:
     book = client.post("/api/library/works/the-time-machine/open").json()
     document = f"/api/documents/{book['id']}"
     remote = legacy_remote(settings, services)
     assert remote.get(document).status_code == 200
-    assert remote.delete(document).json()["error"]["code"] == "not_allowed_remotely"
+    assert remote.delete(document, params={"removeDownload": True}).json()["error"]["code"] == "not_allowed_remotely"
     assert remote.delete("/api/library/works/downloads").json()["error"]["code"] == "local_only"
     assert client.get(document).status_code == 200
+    imported = client.post("/api/documents/text", json={"text": "A personal note."}).json()["id"]
+    uploaded = f"/api/documents/{imported}"
+    assert remote.delete(uploaded).status_code == 204
+    assert client.get(uploaded).status_code == 404
+    assert remote.delete(document).status_code == 204  # The established operation deletes only the library document.
 
 
 def test_the_speech_api_answers_for_itself_on_the_lan_listener(client: TestClient, lan: Services) -> None:

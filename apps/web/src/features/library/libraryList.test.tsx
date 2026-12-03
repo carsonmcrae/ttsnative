@@ -347,8 +347,9 @@ describe('Library list', () => {
     mockApi({
       'GET /api/library/works': [catalogWork(included), catalogWork(carol, false)],
       'GET /api/library/works/settings': settings,
+      'GET /api/lan/device': { paired: true, name: 'Kitchen tablet' },
     });
-    const { user } = renderList([{ ...included, retainedSourceBytes: 0 }, carol]);
+    const { user } = renderList([{ ...included, retainedSourceBytes: 0 }, carol, ...books]);
     expect(screen.getByText(/^EPUB · 0 B retained original/)).toBeVisible();
     expect(await screen.findByText('4.0 KB cached EPUB')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Options for The Time Machine' }));
@@ -356,6 +357,9 @@ describe('Library list', () => {
     expect(screen.queryByRole('button', { name: 'Remove from library…' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete…' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove download…' })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Options for Wardens of Time' }));
+    expect(screen.queryByRole('button', { name: 'Delete…' })).not.toBeInTheDocument();
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Select' }));
     await user.click(screen.getByRole('checkbox', { name: 'Select The Time Machine' }));
@@ -365,6 +369,29 @@ describe('Library list', () => {
     for (const name of ['Remove downloads…', 'Download again…', 'Remove from library…']) {
       expect(toolbar.queryByRole('button', { name })).not.toBeInTheDocument();
     }
+  });
+
+  it('keeps ordinary document deletion for the legacy authenticated browser', async () => {
+    vi.spyOn(host, 'onThisComputer').mockReturnValue(false);
+    const { calls } = mockApi({
+      'GET /api/lan/device': { paired: false, name: null },
+      'GET /api/library/works': [catalogWork(included)],
+      'GET /api/library/works/settings': settings,
+      'DELETE /api/documents/': new Response(null, { status: 204 }),
+    });
+    const { user } = renderList([included, ...books]);
+    await user.click(screen.getByRole('button', { name: 'Options for The Time Machine' }));
+    expect(screen.queryByRole('button', { name: 'Remove from library…' })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Options for Wardens of Time' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete this document?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const ordinary = books.find((document) => document.title === 'Wardens of Time');
+    const request = calls.find(({ method }) => method === 'DELETE');
+    expect(request?.path).toBe(`/api/documents/${ordinary?.id}`);
+    expect(request?.query.has('removeDownload')).toBe(false);
   });
 
   it('clears only the selected book caches and restores one original without replacing the book', async () => {
