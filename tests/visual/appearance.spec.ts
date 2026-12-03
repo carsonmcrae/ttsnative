@@ -43,7 +43,8 @@ test('desktop Library keeps the patterned canvas behind the sidebar and audio do
   await expect(main).not.toHaveCSS('background-image', 'none');
   await main.evaluate((pane) => pane.scrollTo(0, 0));
   await settleAppearance(page);
-  await expect(page).toHaveScreenshot('desktop-library-pattern.png');
+  // The selected sidebar row has one-step RGB rounding differences across Chromium hosts.
+  await expect(page).toHaveScreenshot('desktop-library-pattern.png', { threshold: 0.004 });
 });
 
 test.describe('mobile Reader', () => {

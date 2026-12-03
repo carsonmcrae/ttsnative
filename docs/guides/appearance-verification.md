@@ -15,6 +15,10 @@ highlighting, Paper Writing Desk, forced-colors Settings with a selected and foc
 Immersive Reader with the compact toolbar, and the Custom theme with an independently chosen accent
 and background design.
 
+The comparator allows zero differing pixels beyond each scene's color threshold. Five scenes use a
+threshold of zero. The Library uses 0.004 for the measured one-step RGB rounding at the selected
+sidebar row's edge across hosts.
+
 ### Review and update
 
 1. Run on Linux amd64 in the exact Playwright image named in
