@@ -8,12 +8,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useRef, useState } from 'react';
-import { apiBlob, describeError } from '@/api/client';
+import { apiBlob } from '@/api/client';
 import { exportKeys } from '@/api/exportQueries';
 import type { DocumentDetail, EditorState } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
-import { Banner, StatusRegion } from '@/components/ui/Feedback';
+import { StatusRegion } from '@/components/ui/Feedback';
 import { Checkbox, Field, Select } from '@/components/ui/Field';
 
 type Format = 'source' | 'docx' | 'txt' | 'md' | 'html' | 'pdf';
@@ -267,9 +267,7 @@ export function DocumentExportDialog({
   return (
     <Dialog open title="Export document" onOpenChange={onClose} size="lg">
       {error ? (
-        <Banner tone="error" action={<Button onClick={onRetry}>Retry</Button>}>
-          {describeError(error)}
-        </Banner>
+        <FailureBanner error={error} action={<Button onClick={onRetry}>Retry</Button>} />
       ) : (
         <StatusRegion label="Loading document versions">Loading document versions…</StatusRegion>
       )}

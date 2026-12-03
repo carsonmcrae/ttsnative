@@ -300,6 +300,10 @@ describe('Toast', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fail' }));
     expect(screen.getByRole('status')).toHaveTextContent('SavedAll good.');
     expect(screen.getByRole('alert')).toHaveTextContent('Failed');
+    expect(screen.getByRole('link', { name: 'Report on GitHub' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/issues/new?template=bug_report.yml'),
+    );
     act(() => vi.advanceTimersByTime(8000));
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss notification' }));

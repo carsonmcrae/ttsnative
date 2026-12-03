@@ -8,11 +8,10 @@
 import { ChevronDown } from 'lucide-react';
 import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useState } from 'react';
-import { describeError } from '@/api/client';
 import type { EditorState, EditOut, RestoreRequest, SectionOut } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
-import { Banner, StatusRegion } from '@/components/ui/Feedback';
+import { StatusRegion } from '@/components/ui/Feedback';
 
 const ACTIONS: Readonly<Record<EditOut['action'], string>> = {
   edit: 'Edit',
@@ -94,9 +93,7 @@ function HistoryEntries({
 >) {
   if (!editor)
     return loadingError ? (
-      <Banner tone="error" action={<Button onClick={onRetry}>Retry</Button>}>
-        {describeError(loadingError)}
-      </Banner>
+      <FailureBanner error={loadingError} action={<Button onClick={onRetry}>Retry</Button>} />
     ) : (
       <StatusRegion label="Loading edit history">Loading edit history…</StatusRegion>
     );

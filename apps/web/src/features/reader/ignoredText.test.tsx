@@ -9,7 +9,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { IgnoredRange, IgnoredTextUpdate, SegmentOut } from '@/api/types';
-import { documentDetail, mockReaderApi, renderWithApp } from '@/test/render';
+import { documentDetail, json, mockReaderApi, renderWithApp } from '@/test/render';
 import { DocumentText } from './DocumentText';
 import ReaderPage from './ReaderPage';
 import { selectedSentenceRanges } from './readerSelection';
@@ -35,7 +35,11 @@ const segments: SegmentOut[] = [
   },
 ];
 
-function fixture(initial: IgnoredRange[] = [], refreshAfterSave?: Promise<void>) {
+function fixture(
+  initial: IgnoredRange[] = [],
+  refreshAfterSave?: Promise<void>,
+  routes: NonNullable<Parameters<typeof mockReaderApi>[1]> = {},
+) {
   let ranges = initial;
   let revision = 'first';
   let skipped = false;
@@ -59,6 +63,7 @@ function fixture(initial: IgnoredRange[] = [], refreshAfterSave?: Promise<void>)
       revision = 'updated';
       return { ranges, revision };
     },
+    ...routes,
   });
   const view = renderWithApp(<ReaderPage />, {
     path: '/read/:documentId',
@@ -110,6 +115,47 @@ it('ignores only the selected occurrence and leaves a keyboard restore action', 
   expect(container.querySelector('[data-ignored-text]')).toBeNull();
   expect(sentence).toHaveFocus();
   expect(updates[1]).toMatchObject({ expectedRevision: 'updated', ignored: false });
+});
+
+function ignoredFailure(message: string) {
+  const response = json({ error: { code: 'ignored_text_failed', message } }, 500);
+  response.headers.set('X-Error-ID', 'TTS-0123456789abcdef');
+  return response;
+}
+
+function expectIgnoredReport(alert: HTMLElement) {
+  const link = within(alert).getByRole<HTMLAnchorElement>('link', { name: 'Report on GitHub' });
+  const url = new URL(link.href);
+  expect(url.pathname).toBe('/carsonmcrae/ttsnative/issues/new');
+  expect(url.searchParams.get('title')).toContain('TTS-0123456789abcdef');
+}
+
+it('reports a failed ignored-text query with the server reference and can retry', async () => {
+  let fail = true;
+  const { user } = fixture([], undefined, {
+    [`GET ${path}/ignored-text`]: () =>
+      fail ? ignoredFailure('Ignored text is unavailable.') : { ranges: [], revision: 'first' },
+  });
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('Ignored text could not be loaded');
+  expectIgnoredReport(alert);
+  fail = false;
+  await user.click(within(alert).getByRole('button', { name: 'Retry' }));
+  await waitFor(() => expect(alert).not.toBeInTheDocument());
+  expect(screen.getByRole('button', { name: text })).toBeInTheDocument();
+});
+
+it('preserves the server error reference when a change to ignored text fails', async () => {
+  const { user } = fixture([], undefined, {
+    [`PUT ${path}/ignored-text`]: ignoredFailure('The change could not be saved.'),
+  });
+  const sentence = await screen.findByRole('button', { name: text });
+  select(sentence.firstChild!, finalBook, finalBook + 4);
+  await user.click(await screen.findByRole('button', { name: 'Ignore in narration' }));
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('The change could not be saved.');
+  expectIgnoredReport(alert);
+  expect(sentence.querySelector('[data-ignored-text]')).toBeNull();
 });
 
 it('keeps exact UTF-16 boundaries when a selection crosses sentences and highlighted words', () => {

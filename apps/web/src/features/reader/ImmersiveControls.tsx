@@ -26,11 +26,12 @@ import { ErrorStrip } from '@/features/player/PlayerParts';
 import type { useReaderPosition } from './useReaderPosition';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { READING_TEXT_OPTIONS } from '@/lib/readingText';
 import { THEME_LABELS, useTheme } from '@/lib/theme';
 import { BookAppearanceSettings, ParagraphIndentation } from './BookAppearanceSettings';
 import { AppearanceSelect } from './ReadingAppearanceFields';
-import { useReaderFullscreen, type useImmersiveMode } from './useImmersiveReading';
+import type { useImmersiveMode } from './useImmersiveReading';
 import type { ReaderAppearance } from './useReaderAppearance';
 
 type Mode = ReturnType<typeof useImmersiveMode>['mode'];
@@ -195,10 +196,9 @@ function ImmersiveControls({
   }
 >) {
   const id = useId();
-  const fullscreen = useReaderFullscreen();
-  const closeMode = () => {
-    if (fullscreen.active) void fullscreen.toggle();
-    mode.switchMode(false);
+  const { fullscreen } = mode;
+  const closeMode = async () => {
+    if (await fullscreen.exit()) mode.switchMode(false);
   };
 
   return (
@@ -273,17 +273,18 @@ function ImmersiveControls({
                     {fullscreen.active ? 'Exit fullscreen' : 'Enter fullscreen'}
                   </Button>
                 ) : null}
-                {fullscreen.failed ? (
-                  <p role="status" className="px-2 text-sm text-muted">
-                    Fullscreen is unavailable in this window.
-                  </p>
+                {fullscreen.failure ? (
+                  <FailureBanner
+                    title="Fullscreen is unavailable in this window."
+                    error={fullscreen.failure.error}
+                  />
                 ) : null}
                 <Button
                   variant="ghost"
                   className="min-h-11 justify-start px-2"
                   icon={<Minimize2 size={17} aria-hidden="true" />}
                   onMouseDown={(event) => event.preventDefault()}
-                  onClick={closeMode}
+                  onClick={() => void closeMode()}
                 >
                   Exit immersive reading mode
                 </Button>

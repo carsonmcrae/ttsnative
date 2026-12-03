@@ -21,10 +21,12 @@ import {
 } from '@/api/catalogQueries';
 import type { BundledWork } from '@/api/types';
 import { Button } from '@/components/ui/Button';
+import { ErrorReference } from '@/components/ui/ErrorReference';
 import { Badge } from '@/components/ui/Feedback';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { genreLabel, typeLabel } from '@/features/library/vocabulary';
 import { cn } from '@/lib/cn';
+import { reportError } from '@/lib/errorReports';
 import { formatDuration, pluralize } from '@/lib/format';
 
 function genreNames(work: BundledWork): string {
@@ -61,6 +63,7 @@ function WorkActions({ work }: Readonly<{ work: BundledWork }>) {
   const open = useOpenWork();
   const hide = useHideWork();
   const remove = useRemoveBookDownloads(work.workId);
+  const failure = open.error ?? remove.error ?? hide.error;
   const navigate = useNavigate();
   const inLibrary = Boolean(work.documentId);
   const readLabel = work.downloadRequired ? 'Download and read' : 'Read';
@@ -77,10 +80,11 @@ function WorkActions({ work }: Readonly<{ work: BundledWork }>) {
   };
   return (
     <>
-      {open.isError || remove.isError ? (
-        <p role="alert" className="mt-2 text-[13px] font-medium text-danger">
-          {describeError(open.error ?? remove.error)}
-        </p>
+      {failure ? (
+        <div role="alert" className="mt-2 text-[13px] font-medium text-danger">
+          <p>{describeError(failure)}</p>
+          <ErrorReference report={reportError(failure, 'mutation')} />
+        </div>
       ) : null}
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
         {work.hidden ? (

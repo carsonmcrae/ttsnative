@@ -1,8 +1,8 @@
 <!doctype html>
 <!--
   Purpose: The start-up screen of the TTSNative desktop app, shown while the bundled server starts.
-  Scope: Progress text and, if the server can't start, a plain explanation with Try again, Open log
-    folder and Quit. Bundled into the app; it never loads anything from the network.
+  Scope: Progress text and, if the server can't start, retry, logs, a GitHub issue draft, and Quit.
+    Bundled into the app; it never loads anything from the network.
   Does NOT belong: The reader UI (apps/web), which replaces this page once the server answers.
 -->
 <html lang="en">
@@ -49,8 +49,14 @@
           <button type="button" id="quit">Quit</button>
         </div>
         <p class="fine">
-          Your documents, voices and settings are safe. If this keeps happening, reinstall TTSNative
-          from ttsnative.com or ask for help on GitHub with the log files attached.
+          Your documents, voices and settings are safe. If this keeps happening, you can reinstall
+          TTSNative from ttsnative.com or
+          <a
+            href="https://github.com/carsonmcrae/ttsnative/issues/new?template=bug_report.yml&amp;diagnostics=Area%3A%20Windows%20startup"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Report on GitHub</a
+          >. Review any logs before attaching them.
         </p>
       </section>
     </main>

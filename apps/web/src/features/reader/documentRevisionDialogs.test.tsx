@@ -91,7 +91,10 @@ describe('editing while the reader changes', () => {
     expect(props.onClose).not.toHaveBeenCalled();
     view.rerender(<DocumentEditDialog {...props} error={new Error('Save problem')} />);
     expect(screen.getByText('Save problem')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Report on GitHub' })).toBeVisible();
     await user.keyboard('{Escape}');
+    expect(props.onClose).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(props.onClose).toHaveBeenCalledOnce();
     expect(props.onSave).not.toHaveBeenCalled();
   });

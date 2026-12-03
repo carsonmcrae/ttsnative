@@ -16,10 +16,12 @@ import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useId, useState } from 'react';
 import type { SectionOut, SfxAnalysis, SfxEffect, SfxSound } from '@/api/types';
 import { Button } from '@/components/ui/Button';
+import { ErrorReference } from '@/components/ui/ErrorReference';
 import { Skeleton, StatusRegion } from '@/components/ui/Feedback';
 import { Switch } from '@/components/ui/Field';
 import { Slider } from '@/components/ui/Slider';
 import { cn } from '@/lib/cn';
+import { reportError } from '@/lib/errorReports';
 import { pluralize } from '@/lib/format';
 import { EffectDialog } from './EffectDialog';
 import { EffectRow, SuggestionRow } from './EffectRows';
@@ -348,9 +350,10 @@ export function SoundPanel({
       </div>
       <AnalysisNote result={analyse.data} />
       {state.notice ? (
-        <p role="alert" className="text-[13px] font-medium text-danger">
-          {state.notice.message}
-        </p>
+        <div role="alert" className="text-[13px] font-medium text-danger">
+          <p>{state.notice.message}</p>
+          <ErrorReference report={reportError(state.notice, 'runtime', 'sfx_playback_failed')} />
+        </div>
       ) : null}
       {error ? <FailureBanner error={error} /> : null}
       {arrangement.isPending ? <Skeleton className="h-16" /> : null}

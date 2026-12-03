@@ -374,11 +374,7 @@ function DeleteDialog({ documents, onClose }: Readonly<DialogProps>) {
       description={
         <>
           {deleteWarning(documents)}
-          {failure ? (
-            <span role="alert" className="mt-2 block text-danger">
-              {describeError(failure)}
-            </span>
-          ) : null}
+          {failure ? <FailureBanner error={failure} /> : null}
         </>
       }
       confirmLabel="Delete"

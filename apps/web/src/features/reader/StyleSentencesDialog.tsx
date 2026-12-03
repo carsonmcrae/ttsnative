@@ -14,7 +14,6 @@
  */
 import { EyeOff, Volume2 } from 'lucide-react';
 import { useState } from 'react';
-import { describeError } from '@/api/client';
 import { useVoices } from '@/api/queries';
 import { useStyleSentences } from '@/api/stylingQueries';
 import type {
@@ -27,7 +26,7 @@ import type {
 } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { closeOnly, Dialog } from '@/components/ui/Dialog';
-import { Banner } from '@/components/ui/Feedback';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { Field, Input, Select } from '@/components/ui/Field';
 import { EFFECT_LABELS, PAUSE_LABELS, SOUND_LABELS, STYLE_LABELS } from './stylingLabels';
 import { TakePicker } from './TakePicker';
@@ -333,7 +332,7 @@ export function StyleSentencesDialog({
             )}
           </div>
         </details>
-        {save.isError ? <Banner tone="error">{describeError(save.error)}</Banner> : null}
+        {save.isError ? <FailureBanner error={save.error} /> : null}
       </div>
     </Dialog>
   );

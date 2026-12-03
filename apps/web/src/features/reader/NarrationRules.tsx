@@ -6,12 +6,12 @@
  * Does NOT belong: Audio synthesis or the reader's visual indentation preference.
  */
 import { useId, useRef, useState } from 'react';
-import { describeError } from '@/api/client';
 import { useNarrationRules, useSaveNarrationRules } from '@/api/narrationRuleQueries';
 import type { NarrationRule } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog, Dialog } from '@/components/ui/Dialog';
-import { Banner, StatusRegion } from '@/components/ui/Feedback';
+import { StatusRegion } from '@/components/ui/Feedback';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import {
   EMPHASIS_NAMES,
   NarrationRuleEditor,
@@ -191,18 +191,16 @@ export function NarrationRules({
       </details>
       {query.isPending ? <StatusRegion>Loading narration rules…</StatusRegion> : null}
       {query.isError ? (
-        <Banner
-          tone="error"
+        <FailureBanner
+          error={query.error}
           action={
             <Button size="sm" onClick={() => void query.refetch()}>
               Retry
             </Button>
           }
-        >
-          {describeError(query.error)}
-        </Banner>
+        />
       ) : null}
-      {save.error && !dialog ? <Banner tone="error">{describeError(save.error)}</Banner> : null}
+      {save.error && !dialog ? <FailureBanner error={save.error} /> : null}
       {query.data && rules.length === 0 ? (
         <p className="text-muted">Ordinary narration is on. This book has no rules yet.</p>
       ) : null}
@@ -257,7 +255,7 @@ export function NarrationRules({
           description={
             <>
               Reset removes all configured rules for this book and restores ordinary narration.
-              {save.error ? <Banner tone="error">{describeError(save.error)}</Banner> : null}
+              {save.error ? <FailureBanner error={save.error} /> : null}
             </>
           }
           confirmLabel="Reset rules"

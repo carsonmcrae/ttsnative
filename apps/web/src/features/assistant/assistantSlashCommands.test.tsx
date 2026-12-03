@@ -156,6 +156,8 @@ it('recovers from catalog failure and keeps long slash arguments outside the opt
     complete(json({ error: { code: 'offline', message: 'Temporary failure' } }, 503)),
   );
   expect(await panel.findByText('Couldn’t load commands.')).toBeVisible();
+  const report = panel.getByRole<HTMLAnchorElement>('link', { name: 'Report on GitHub' });
+  expect(new URL(report.href).searchParams.get('diagnostics')).toContain('http_503');
   panel.getByRole('button', { name: 'Retry commands' }).focus();
   await user.keyboard('{Enter}');
   await list();

@@ -15,6 +15,7 @@ import { usePreferences, useSavePreferences, useVoices } from '@/api/queries';
 import type { Preferences } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Dialog';
+import { ErrorReference } from '@/components/ui/ErrorReference';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Select, Switch } from '@/components/ui/Field';
 import { Section } from '@/components/ui/Layout';
@@ -105,6 +106,7 @@ export function AppearanceSection({
             )}
           </Field>
         ) : null}
+        {zoom?.failed ? <ErrorReference /> : null}
         <DocumentAppearanceControls
           text={text}
           setText={setText}

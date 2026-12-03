@@ -11,9 +11,11 @@
 import { ListMusic } from 'lucide-react';
 import { useId } from 'react';
 import { Button } from '@/components/ui/Button';
+import { ErrorReference } from '@/components/ui/ErrorReference';
 import { SwitchControl } from '@/components/ui/Field';
 import { VolumeControl } from '@/features/mixer/VolumeControl';
 import { usePlayer } from '@/features/player/PlayerProvider';
+import { reportError } from '@/lib/errorReports';
 import { formatClock } from '@/lib/format';
 import { categoryLabel, TRACKS } from './library';
 import { useMusic } from './MusicProvider';
@@ -66,9 +68,10 @@ export function MusicChannel({ onBrowse }: Readonly<{ onBrowse: () => void }>) {
         </Button>
       </div>
       {state.error ? (
-        <p role="alert" className="text-[13px] font-medium text-danger">
-          {state.error.message}
-        </p>
+        <div role="alert" className="text-[13px] font-medium text-danger">
+          <p>{state.error.message}</p>
+          <ErrorReference report={reportError(state.error, 'runtime', 'music_playback_failed')} />
+        </div>
       ) : null}
     </div>
   );

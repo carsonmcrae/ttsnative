@@ -51,6 +51,7 @@ export function useImmersiveMode(textRoot: RefObject<HTMLDivElement | null>) {
     () => readDeviceSetting(TOOLBAR_KEY) !== false,
   );
   const [playerOpen, setPlayerOpen] = useState(false);
+  const fullscreen = useReaderFullscreen();
   const entry = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const change = useRef<{ anchor?: ReadingAnchor | undefined; keepSelection: boolean } | null>(
@@ -96,19 +97,18 @@ export function useImmersiveMode(textRoot: RefObject<HTMLDivElement | null>) {
   };
 
   const escape = useEffectEvent((event: KeyboardEvent) => {
-    if (
-      event.key !== 'Escape' ||
-      event.defaultPrevented ||
-      event.repeat ||
-      document.fullscreenElement
-    )
-      return;
+    if (event.key !== 'Escape' || event.defaultPrevented || event.repeat) return;
     if (
       event.target instanceof Element &&
       event.target.closest('[role="dialog"], [role="alertdialog"], [role="menu"]')
     )
       return;
-    if (controlsOpen) closeControls();
+    if (document.fullscreenElement) {
+      // WebView2 can deliver Escape to the page without handling it in the host window.
+      void fullscreen.exit().then((exited) => {
+        if (!exited) setControlsOpen(true);
+      });
+    } else if (controlsOpen) closeControls();
     else if (playerOpen) {
       setPlayerOpen(false);
       trigger.current?.focus({ preventScroll: true });
@@ -138,6 +138,7 @@ export function useImmersiveMode(textRoot: RefObject<HTMLDivElement | null>) {
       setPlayerOpen,
       toolbarVisible,
       toggleToolbar,
+      fullscreen,
     },
     entry,
     trigger,
@@ -153,19 +154,28 @@ function isFullscreen() {
   return Boolean(document.fullscreenElement);
 }
 
-export function useReaderFullscreen() {
+function useReaderFullscreen() {
   const supported =
     document.fullscreenEnabled && typeof document.documentElement.requestFullscreen === 'function';
   const active = useSyncExternalStore(subscribeFullscreen, isFullscreen);
-  const [failed, setFailed] = useState(false);
-  const toggle = async () => {
-    setFailed(false);
+  const [failure, setFailure] = useState<{ error: unknown } | null>(null);
+  const changeFullscreen = async (next: boolean) => {
+    if (isFullscreen() === next) return true;
+    setFailure(null);
     try {
-      if (active) await document.exitFullscreen();
-      else await document.documentElement.requestFullscreen();
-    } catch {
-      setFailed(true);
+      if (next) await document.documentElement.requestFullscreen();
+      else await document.exitFullscreen();
+      return true;
+    } catch (error) {
+      setFailure({ error });
+      return false;
     }
   };
-  return { supported, active, failed, toggle };
+  return {
+    supported,
+    active,
+    failure,
+    toggle: () => changeFullscreen(!isFullscreen()),
+    exit: () => changeFullscreen(false),
+  };
 }

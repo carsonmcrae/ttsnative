@@ -25,6 +25,7 @@ import { ApiError, api, describeError, prepareAudio } from '@/api/client';
 import { keys, usePreferences } from '@/api/queries';
 import { readNarrationVolume } from '@/features/mixer/narration';
 import { MusicProvider } from '@/features/music/MusicProvider';
+import { reportError } from '@/lib/errorReports';
 import type { MediaLike, PlayerState } from './controller';
 import { PlaybackController } from './controller';
 
@@ -82,10 +83,11 @@ function createController(
           }, SAVE_DEBOUNCE_MS),
         );
       },
-      toError: (error) =>
-        error instanceof ApiError
-          ? { code: error.code, message: error.message }
-          : { code: 'playback_error', message: describeError(error) },
+      toError: (error) => {
+        const code = error instanceof ApiError ? error.code : 'playback_error';
+        const report = reportError(error, 'runtime', code);
+        return { code, message: describeError(error), report };
+      },
     },
     { voiceId: 'kokoro:af_heart', rate: 1, pace: 1 },
   );

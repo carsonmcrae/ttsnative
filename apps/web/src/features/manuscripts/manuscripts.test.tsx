@@ -151,6 +151,8 @@ it('retries a failed shelf and draft load, then opens the chosen draft', async (
   );
   await user.click(await screen.findByRole('link', { name: /The Tin Roof.*Mina West.*1 chapter/ }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Draft temporarily unavailable.');
+  const report = screen.getByRole<HTMLAnchorElement>('link', { name: 'Report on GitHub' });
+  expect(new URL(report.href).searchParams.get('diagnostics')).toContain('http_503');
   draftAvailable = true;
   await user.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByLabelText('Chapter text')).toHaveTextContent(INITIAL.chapters[0]!.text);

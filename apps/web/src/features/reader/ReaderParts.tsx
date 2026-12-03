@@ -19,11 +19,11 @@ import {
 } from 'lucide-react';
 import { memo, type RefObject } from 'react';
 import { Link } from 'react-router';
-import { describeError } from '@/api/client';
 import { useSection } from '@/api/queries';
 import type { DocumentDetail, SectionOut } from '@/api/types';
 import { Button, IconButton } from '@/components/ui/Button';
-import { Badge, Banner, Skeleton, StatusRegion } from '@/components/ui/Feedback';
+import { Badge, Skeleton, StatusRegion } from '@/components/ui/Feedback';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { documentFacts } from '@/features/library/DocumentCard';
 import { DocumentText, type DocumentTextProps } from './DocumentText';
 
@@ -142,11 +142,7 @@ export const SectionBody = memo(function SectionBody({
     );
   }
   if (section.isError) {
-    return (
-      <Banner tone="error" title="This section couldn't be loaded">
-        {describeError(section.error)}
-      </Banner>
-    );
+    return <FailureBanner error={section.error} title="This section couldn't be loaded" />;
   }
   return <DocumentText segments={section.data.segments} {...reading} />;
 });

@@ -9,9 +9,11 @@
  *   (session.ts).
  */
 import { useId } from 'react';
+import { ErrorReference } from '@/components/ui/ErrorReference';
 import { SwitchControl } from '@/components/ui/Field';
 import { VolumeControl } from '@/features/mixer/VolumeControl';
 import { usePlayer } from '@/features/player/PlayerProvider';
+import { reportError } from '@/lib/errorReports';
 import type { SfxState } from './session';
 import { useSfx } from './SfxProvider';
 
@@ -47,9 +49,10 @@ export function SfxChannel() {
         {statusText(state, narrating)}
       </p>
       {state.notice ? (
-        <p role="alert" className="text-[13px] font-medium text-danger">
-          {state.notice.message}
-        </p>
+        <div role="alert" className="text-[13px] font-medium text-danger">
+          <p>{state.notice.message}</p>
+          <ErrorReference report={reportError(state.notice, 'runtime', 'sfx_playback_failed')} />
+        </div>
       ) : null}
     </div>
   );

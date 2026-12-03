@@ -15,6 +15,8 @@ import type { DocumentDetail, SectionOut } from '@/api/types';
 import { buttonClasses } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState, Skeleton, StatusRegion } from '@/components/ui/Feedback';
+import { ErrorReference } from '@/components/ui/ErrorReference';
+import { reportError } from '@/lib/errorReports';
 import { usePageTitle } from '@/components/ui/Layout';
 import { AgentReader } from '@/features/agent/AgentReader';
 import { useFailedAgentRead } from '@/features/agent/useAgentRead';
@@ -288,7 +290,14 @@ export default function ReaderPage() {
           </Link>
         }
       >
-        {missing ? 'It may have been deleted.' : describeError(document.error)}
+        {missing ? (
+          'It may have been deleted.'
+        ) : (
+          <>
+            {describeError(document.error)}
+            <ErrorReference report={reportError(document.error, 'query')} />
+          </>
+        )}
       </EmptyState>
     );
   }

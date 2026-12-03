@@ -10,6 +10,7 @@ import { CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { IconButton } from './Button';
+import { ErrorReference } from './ErrorReference';
 
 type ToastTone = 'success' | 'info' | 'error';
 
@@ -45,6 +46,7 @@ function ToastCard({ item, onDismiss }: Readonly<{ item: ToastItem; onDismiss: (
       <div className="min-w-0 flex-1 text-sm wrap-anywhere">
         <p className="font-medium">{item.title}</p>
         {item.description ? <p className="mt-0.5 text-muted">{item.description}</p> : null}
+        {item.tone === 'error' ? <ErrorReference /> : null}
       </div>
       <IconButton
         label="Dismiss notification"

@@ -7,13 +7,13 @@
  */
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { describeError } from '@/api/client';
 import { prepareNarrationRule } from '@/api/narrationRuleQueries';
 import { useEngines, useVoices } from '@/api/queries';
 import type { NarrationRule } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Banner } from '@/components/ui/Feedback';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { Field, Input, Select } from '@/components/ui/Field';
 import { useClipPlayer } from '@/features/studio/useClipPlayer';
 
@@ -140,7 +140,7 @@ function PreviewClips({
           rule’s pace if it supports pace control.
         </p>
       ) : null}
-      {preview.error ? <Banner tone="error">{describeError(preview.error)}</Banner> : null}
+      {preview.error ? <FailureBanner error={preview.error} /> : null}
       {player.failed ? <Banner tone="error">The preview could not play. Try again.</Banner> : null}
     </div>
   );
@@ -264,7 +264,7 @@ export function NarrationRuleEditor({
       }
     >
       <div className="grid gap-4 text-sm">
-        {error ? <Banner tone="error">{describeError(error)}</Banner> : null}
+        {error ? <FailureBanner error={error} /> : null}
         <Field
           label="Trigger"
           hint="Each trigger can have one rule, including disabled rules."

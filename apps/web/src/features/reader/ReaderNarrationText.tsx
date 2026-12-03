@@ -6,12 +6,12 @@
  * Does NOT belong: Document editing, audio synthesis, or applying the annotations.
  */
 import { useMemo, useState, type ComponentProps, type RefObject } from 'react';
-import { describeError } from '@/api/client';
 import { useIgnoredText, useSaveIgnoredText } from '@/api/ignoredTextQueries';
 import { useSection } from '@/api/queries';
 import type { DocumentStyles, IgnoredRange, IgnoreSelection } from '@/api/types';
 import { Button } from '@/components/ui/Button';
-import { Banner, StatusRegion } from '@/components/ui/Feedback';
+import { StatusRegion } from '@/components/ui/Feedback';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { SectionBody } from './ReaderParts';
 import { selectedSentenceRanges } from './readerSelection';
 import { SelectionStyler } from './SentenceStyling';
@@ -213,19 +213,17 @@ export function ReaderNarrationText({
   return (
     <>
       {query.isError ? (
-        <Banner
-          tone="error"
+        <FailureBanner
+          error={query.error}
           title="Ignored text could not be loaded"
           action={
             <Button size="sm" onClick={() => void query.refetch()}>
               Retry
             </Button>
           }
-        >
-          {describeError(query.error)}
-        </Banner>
+        />
       ) : null}
-      {save.isError ? <Banner tone="error">{describeError(save.error)}</Banner> : null}
+      {save.isError ? <FailureBanner error={save.error} /> : null}
       <StatusRegion className="sr-only">
         {save.isPending ? 'Saving narration selection…' : notice}
       </StatusRegion>

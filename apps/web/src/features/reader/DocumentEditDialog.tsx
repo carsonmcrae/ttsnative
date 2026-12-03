@@ -11,6 +11,8 @@ import { describeError } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
+import { FailureBanner } from '@/components/ui/RecoverableError';
+import { reportError } from '@/lib/errorReports';
 import { Field, Select, Textarea } from '@/components/ui/Field';
 import { cn } from '@/lib/cn';
 import { EDITOR_TAB_EXIT_HINT, editorTabMode } from '@/lib/editorTab';
@@ -158,7 +160,7 @@ function EditForm({
     >
       <div className="flex flex-col gap-4">
         {stale || error ? (
-          <Banner tone="error">
+          <Banner tone="error" {...(error ? { report: reportError(error, 'mutation') } : {})}>
             {stale
               ? 'The document changed. Copy any unsaved text and reopen this paragraph.'
               : describeError(error)}
@@ -277,9 +279,10 @@ export function DocumentEditDialog(props: Readonly<EditDialogProps>) {
   return (
     <Dialog open title="Edit reading text" onOpenChange={props.onClose}>
       {props.loadingError ? (
-        <Banner tone="error" action={<Button onClick={props.onRetry}>Retry</Button>}>
-          {describeError(props.loadingError)}
-        </Banner>
+        <FailureBanner
+          error={props.loadingError}
+          action={<Button onClick={props.onRetry}>Retry</Button>}
+        />
       ) : (
         <StatusRegion label="Loading paragraph text">Loading paragraph text…</StatusRegion>
       )}

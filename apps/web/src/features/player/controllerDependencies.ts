@@ -5,11 +5,13 @@
  * Scope: The audio element, prepared sentence results, reading progress, errors and the clock.
  * Does NOT belong: Playback state and navigation.
  */
+import type { ErrorReport } from '@/lib/errorReports';
 import type { WordTime } from '@/lib/wordTiming';
 
 export interface PlayerError {
   code: string;
   message: string;
+  report?: ErrorReport;
 }
 
 export interface SegmentAudio {

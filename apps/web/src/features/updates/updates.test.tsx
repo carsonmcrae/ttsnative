@@ -265,6 +265,8 @@ describe('in the desktop app', () => {
     });
     const { user } = renderDesktop();
     expect(await screen.findByText('offline')).toBeInTheDocument();
+    const report = screen.getByRole<HTMLAnchorElement>('link', { name: 'Report on GitHub' });
+    expect(new URL(report.href).searchParams.get('diagnostics')).toContain('update_check_failed');
     expect(screen.getByRole('checkbox', { name: /automatically/ })).toBeChecked();
     tauri.invoke.mockResolvedValue(undefined);
     await user.click(screen.getByRole('checkbox', { name: /automatically/ }));

@@ -13,9 +13,9 @@ import { useState } from 'react';
 import { useLocation, useRouteError } from 'react-router';
 import { describeError } from '@/api/client';
 import { buttonClasses } from '@/components/ui/Button';
+import { ErrorReference } from '@/components/ui/ErrorReference';
 import { EmptyState } from '@/components/ui/Feedback';
 import { usePageTitle } from '@/components/ui/Layout';
-import { ErrorReference } from '@/components/ui/RecoverableError';
 import { reportError } from '@/lib/errorReports';
 
 /** Chromium, Firefox and Safari word a failed lazy import differently. */

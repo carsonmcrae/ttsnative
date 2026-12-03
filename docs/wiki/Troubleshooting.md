@@ -22,6 +22,10 @@ The status line at the bottom of the sidebar is a quick check too:
 | **Voices need repair**   | A model file is damaged; see "Needs repair" below.                                                                            |
 | **Server offline**       | The page got no engine status from the local server. Check the terminal running the app, or close and reopen the Windows app. |
 
+When an error recurs, choose **Report on GitHub** to open a bug report for review. If the app shows an
+error ID, the draft includes it so you can match the report to your logs. Add the steps that led to
+the error before submitting the issue.
+
 ## The Windows app
 
 The app keeps its logs in `%LOCALAPPDATA%\com.ttsnative.desktop\logs`: `server.log` (this run),

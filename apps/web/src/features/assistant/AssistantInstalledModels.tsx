@@ -13,8 +13,10 @@ import { api } from '@/api/client';
 import type { components } from '@/api/schema.gen';
 import { Button } from '@/components/ui/Button';
 import { closeOnly, ConfirmDialog } from '@/components/ui/Dialog';
+import { ErrorReference } from '@/components/ui/ErrorReference';
 import { StatusRegion } from '@/components/ui/Feedback';
 import { Field, Select } from '@/components/ui/Field';
+import { reportError } from '@/lib/errorReports';
 import { formatBytes } from '@/lib/format';
 import type { AssistantProviderName, AssistantSetupStatus, useModelSetup } from './queries';
 
@@ -93,6 +95,7 @@ function ModelDetails({
             <Button size="sm" className="justify-self-start" onClick={() => void details.refetch()}>
               Retry capability check
             </Button>
+            <ErrorReference report={reportError(details.error, 'query')} />
           </div>
         ) : null}
         {details.data ? <ModelCapabilities model={details.data} /> : null}

@@ -10,7 +10,6 @@
 import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { useState } from 'react';
-import { describeError } from '@/api/client';
 import {
   useApplyReadingPreset,
   useReadingPreset,
@@ -19,7 +18,8 @@ import {
 import { useVoices } from '@/api/queries';
 import type { PresetComponent, ReadingPreset, VoiceInfo } from '@/api/types';
 import { Button } from '@/components/ui/Button';
-import { Banner, StatusRegion } from '@/components/ui/Feedback';
+import { StatusRegion } from '@/components/ui/Feedback';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { OptionList } from '@/components/ui/Menu';
 import { TRACKS } from '@/features/music/library';
 import { readDeviceSetting, saveDeviceSetting } from '@/lib/deviceSettings';
@@ -234,9 +234,9 @@ export function ReadingExperience({
                 {pendingMode ? `Preparing ${LABELS[pendingMode]}…` : null}
               </StatusRegion>
               {error ? (
-                <Banner tone="error" className="mt-3">
-                  {describeError(error)}
-                </Banner>
+                <div className="mt-3">
+                  <FailureBanner error={error} />
+                </div>
               ) : null}
               <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
                 <NarratorRecommendation

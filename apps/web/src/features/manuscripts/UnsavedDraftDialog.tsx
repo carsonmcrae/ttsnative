@@ -8,6 +8,7 @@
 import { useBeforeUnload, useBlocker } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { closeOnly, Dialog } from '@/components/ui/Dialog';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 
 export function UnsavedDraftDialog({
   dirty,
@@ -18,7 +19,7 @@ export function UnsavedDraftDialog({
   dirty: boolean;
   saving: boolean;
   saveAndLeave: (proceed: () => void) => void;
-  error: string | undefined;
+  error: unknown;
 }>) {
   const blocker = useBlocker(dirty);
   useBeforeUnload((event) => {
@@ -48,7 +49,7 @@ export function UnsavedDraftDialog({
         </>
       }
     >
-      {error ? <p role="alert">{error}</p> : null}
+      {error ? <FailureBanner error={error} /> : null}
     </Dialog>
   );
 }

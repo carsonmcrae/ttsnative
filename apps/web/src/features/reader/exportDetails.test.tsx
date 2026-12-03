@@ -8,7 +8,7 @@
  *   details that cannot load or be saved and a cover the server refuses are explained in place.
  * Does NOT belong: The export choices and job states (export.test.tsx).
  */
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AudiobookDetails, JobOut } from '@/api/types';
@@ -94,6 +94,7 @@ describe('Audiobook details', () => {
     const input = await screen.findByLabelText('Choose a cover image');
     await user.upload(input, new File(['GIF89a'], 'cover.gif', { type: 'image/gif' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Use a JPEG or PNG image for the cover.');
+    expect(screen.queryByRole('link', { name: 'Report on GitHub' })).not.toBeInTheDocument();
     const huge = new File(['x'], 'huge.png', { type: 'image/png' });
     Object.defineProperty(huge, 'size', { value: 6 * 1024 * 1024 });
     await user.upload(input, huge);
@@ -121,9 +122,13 @@ describe('Audiobook details', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The details are unreadable.');
     await user.type(screen.getByLabelText('Author'), 'Ann');
     await user.tab();
-    const alerts = () => screen.getAllByRole('alert').map((alert) => alert.textContent);
+    const alerts = () => screen.getAllByRole('alert');
     await waitFor(() => expect(alerts()).toHaveLength(2));
-    expect(alerts()).toContain("Couldn't save the details. The details are locked.");
+    const saveAlert = screen
+      .getByText("Couldn't save the details.")
+      .closest<HTMLElement>('[role="alert"]')!;
+    expect(saveAlert).toHaveTextContent('The details are locked.');
+    expect(within(saveAlert).getByRole('link', { name: 'Report on GitHub' })).toBeVisible();
     // Starting the export tries the unsaved details again first, and stops at the same refusal.
     await user.click(screen.getByRole('button', { name: 'Start export' }));
     await waitFor(() => expect(alerts()).toHaveLength(3));
@@ -137,6 +142,8 @@ describe('Audiobook details', () => {
     fireEvent.change(input, { target: { files: [] } }); // the chooser was cancelled
     expect(calls.some((call) => call.path.endsWith('/cover'))).toBe(false);
     await user.upload(input, new File(['png'], 'cover.png', { type: 'image/png' }));
-    expect(await screen.findByText('Not an image after all.')).toBeInTheDocument();
+    const coverError = await screen.findByText('Not an image after all.');
+    const coverAlert = coverError.closest<HTMLElement>('[role="alert"]')!;
+    expect(within(coverAlert).getByRole('link', { name: 'Report on GitHub' })).toBeVisible();
   });
 });

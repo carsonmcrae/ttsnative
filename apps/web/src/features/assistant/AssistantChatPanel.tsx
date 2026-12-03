@@ -13,8 +13,10 @@ import type { components } from '@/api/schema.gen';
 import { Button } from '@/components/ui/Button';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { Switch } from '@/components/ui/Field';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useChapterInsertion } from '@/features/manuscripts/ChapterInsertion';
 import { usePlayer } from '@/features/player/PlayerProvider';
+import { reportError } from '@/lib/errorReports';
 import { keyedItems } from '@/lib/keyedItems';
 import { AssistantChatComposer } from './AssistantChatComposer';
 import { AssistantChatMode, CommandWelcome, type LocalChatModel } from './AssistantChatMode';
@@ -163,7 +165,6 @@ export function AssistantChatPanel({
       : undefined;
   const chapter = useChapterInsertion();
   const screenLabel = 'Current screen: ' + screen.screen + (chapter ? ' · ' + chapter.title : '');
-  const displayedError = errorForTurn(error, save.error, persist.error);
 
   async function send() {
     if (!draft.trim() || pending || deciding || settingsPending) return;
@@ -287,7 +288,7 @@ export function AssistantChatPanel({
           clear={clear}
         />
       )}
-      {displayedError ? <Banner tone="error" title={displayedError} /> : null}
+      <ChatFailure errors={[error, save.error, persist.error]} />
       {latest ? (
         <div className="flex flex-wrap items-start gap-2">
           <Button
@@ -309,6 +310,11 @@ export function AssistantChatPanel({
   );
 }
 
+function ChatFailure({ errors }: Readonly<{ errors: readonly unknown[] }>) {
+  const error = errors.find(Boolean);
+  return error ? <FailureBanner error={error} /> : null;
+}
+
 function SavedChatStatus({
   loading,
   error,
@@ -316,7 +322,7 @@ function SavedChatStatus({
 }: Readonly<{ loading: boolean; error: Error | null; retry: () => void }>) {
   if (loading || !error) return <StatusRegion>Loading saved chat…</StatusRegion>;
   return (
-    <Banner tone="error" title="Couldn’t load your saved chat">
+    <Banner tone="error" title="Couldn’t load your saved chat" report={reportError(error, 'query')}>
       <p>{describeError(error)}</p>
       <Button size="sm" className="mt-2" onClick={retry}>
         Retry saved chat
@@ -330,11 +336,6 @@ function appToolsAvailable(config: AssistantConfig, model: LocalChatModel | unde
     config.allowAppActions &&
     model?.setup.verified.find((item) => item.model === model.name)?.toolsVerified,
   );
-}
-
-function errorForTurn(...errors: unknown[]) {
-  const first = errors.find(Boolean);
-  return first ? describeError(first) : null;
 }
 
 function AppToolsPermission({

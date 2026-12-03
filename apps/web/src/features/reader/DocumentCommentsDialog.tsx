@@ -7,7 +7,6 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { FailureBanner } from '@/components/ui/RecoverableError';
-import { describeError } from '@/api/client';
 import { useDocumentCommentChange } from '@/api/documentEditorQueries';
 import type { CommentOut, SectionOut } from '@/api/types';
 import { Button } from '@/components/ui/Button';
@@ -180,9 +179,7 @@ function CommentsList({
   > & { onAction: (mode: Mode) => void }
 >) {
   const loading = loadingError ? (
-    <Banner tone="error" action={<Button onClick={retry}>Retry</Button>}>
-      {describeError(loadingError)}
-    </Banner>
+    <FailureBanner error={loadingError} action={<Button onClick={retry}>Retry</Button>} />
   ) : (
     <StatusRegion label="Loading comments">Loading comments…</StatusRegion>
   );

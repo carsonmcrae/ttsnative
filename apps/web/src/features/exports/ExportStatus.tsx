@@ -18,8 +18,10 @@ import { isJobActive } from '@/api/queries';
 import type { JobOut } from '@/api/types';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Dialog';
+import { ErrorReference } from '@/components/ui/ErrorReference';
 import { Banner, ProgressBar } from '@/components/ui/Feedback';
 import { onThisComputer } from '@/features/lan/LanIndicator';
+import { reportError } from '@/lib/errorReports';
 import { formatBytes, formatDuration, pluralize } from '@/lib/format';
 import { EXPORT_HELP_URL, exportResult, isSingleAudioFile, savedText, TOUCH } from './exportText';
 import { SendToShelf } from './SendToShelf';
@@ -47,9 +49,10 @@ function Actions({ children }: Readonly<{ children: ReactNode }>) {
 
 function Problem({ error }: Readonly<{ error: unknown }>) {
   return error ? (
-    <p role="alert" className="mt-2 font-medium text-danger">
-      {describeError(error)}
-    </p>
+    <div role="alert" className="mt-2 font-medium text-danger">
+      <p>{describeError(error)}</p>
+      <ErrorReference report={reportError(error, 'mutation')} />
+    </div>
   ) : null;
 }
 

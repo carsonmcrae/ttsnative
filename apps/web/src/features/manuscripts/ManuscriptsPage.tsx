@@ -15,7 +15,9 @@ import { closeOnly, Dialog } from '@/components/ui/Dialog';
 import { Banner, EmptyState, Skeleton } from '@/components/ui/Feedback';
 import { Field, Input } from '@/components/ui/Field';
 import { usePageTitle } from '@/components/ui/Layout';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { onThisComputer } from '@/features/lan/LanIndicator';
+import { reportError } from '@/lib/errorReports';
 import {
   manuscriptKey,
   manuscriptKeys,
@@ -62,7 +64,7 @@ function NewManuscript({ onClose }: Readonly<{ onClose: () => void }>) {
             />
           )}
         </Field>
-        {create.isError ? <Banner tone="error">{describeError(create.error)}</Banner> : null}
+        {create.isError ? <FailureBanner error={create.error} /> : null}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={close} disabled={create.isPending}>
             Cancel
@@ -97,12 +99,10 @@ function ManuscriptShelf() {
       </header>
       {manuscripts.isPending ? <Skeleton className="h-32" /> : null}
       {manuscripts.isError ? (
-        <Banner
-          tone="error"
+        <FailureBanner
+          error={manuscripts.error}
           action={<Button onClick={() => void manuscripts.refetch()}>Retry</Button>}
-        >
-          {describeError(manuscripts.error)}
-        </Banner>
+        />
       ) : null}
       {manuscripts.data?.length === 0 ? (
         <EmptyState
@@ -162,7 +162,11 @@ function ManuscriptRoute({ id }: Readonly<{ id: string }>) {
   }
   if (item.isPending) return <Skeleton className="h-72" />;
   return (
-    <Banner tone="error" title="Couldn’t open the manuscript">
+    <Banner
+      tone="error"
+      title="Couldn’t open the manuscript"
+      report={reportError(item.error, 'query')}
+    >
       <p>{describeError(item.error)}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button onClick={() => void item.refetch()}>Retry</Button>

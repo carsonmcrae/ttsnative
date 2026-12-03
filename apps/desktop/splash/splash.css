@@ -110,6 +110,11 @@ h2 {
   margin-top: 20px;
 }
 
+.fine a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+
 .spinner {
   width: 28px;
   height: 28px;
@@ -176,7 +181,8 @@ button.primary {
   color: var(--accent-text);
 }
 
-button:focus-visible {
+button:focus-visible,
+a:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }

@@ -125,6 +125,32 @@ it('keeps a book’s typography separate from device defaults and playback highl
   expect(prose.contains(sentence)).toBe(true);
 });
 
+it('offers a GitHub report when fullscreen is refused and leaves the compact Reader open', async () => {
+  Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+  Object.defineProperty(document.documentElement, 'requestFullscreen', {
+    configurable: true,
+    value: vi.fn().mockRejectedValue(new DOMException('Fullscreen denied', 'NotAllowedError')),
+  });
+  try {
+    const { user, sentence } = await openReader();
+    await user.click(screen.getByRole('button', { name: 'Immersive reading mode' }));
+    await user.click(screen.getByRole('button', { name: 'Reading controls' }));
+    const controls = within(screen.getByRole('group', { name: 'Reader actions' }));
+    await user.click(controls.getByRole('button', { name: 'Enter fullscreen' }));
+    const failure = within(await controls.findByRole('alert'));
+    expect(failure.getByText('Fullscreen is unavailable in this window.')).toBeVisible();
+    expect(failure.getByRole('link', { name: 'Report on GitHub' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/carsonmcrae/ttsnative/issues/new?'),
+    );
+    expect(screen.getByRole('progressbar', { name: 'Listening progress' })).toBeVisible();
+    expect(screen.getByText('Sentence 2.')).toBe(sentence);
+  } finally {
+    Reflect.deleteProperty(document, 'fullscreenEnabled');
+    Reflect.deleteProperty(document.documentElement, 'requestFullscreen');
+  }
+});
+
 it('keeps the same passage at its viewport offset when the Reader reflows', async () => {
   const { user, sentence } = await openReader();
   const main = screen.getByRole('main');

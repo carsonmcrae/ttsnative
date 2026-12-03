@@ -188,15 +188,24 @@ describe('PlayerBar', () => {
     let fail = true;
     const doc = documentDetail();
     api(doc, {
-      [`GET /api/documents/${doc.id}/segments`]: () =>
-        fail
-          ? json({ error: { code: 'synthesis_failed', message: 'Generation failed.' } }, 500)
-          : new Response(new Blob(['wav']), { headers: { 'X-Audio-Duration': '2' } }),
+      [`GET /api/documents/${doc.id}/segments`]: () => {
+        if (!fail) return new Response(new Blob(['wav']), { headers: { 'X-Audio-Duration': '2' } });
+        const response = json(
+          { error: { code: 'synthesis_failed', message: 'Generation failed.' } },
+          500,
+        );
+        response.headers.set('X-Error-ID', 'TTS-9876543210abcdef');
+        return response;
+      },
     });
     const { user, player } = await openPlayer(doc);
     await user.click(within(player).getByRole('button', { name: 'Play' }));
     const alert = await within(player).findByRole('alert');
     expect(alert).toHaveTextContent('Generation failed.');
+    const link = within(alert).getByRole<HTMLAnchorElement>('link', { name: 'Report on GitHub' });
+    const draft = new URL(link.href);
+    expect(draft.searchParams.get('title')).toContain('TTS-9876543210abcdef');
+    expect(draft.searchParams.get('diagnostics')).not.toContain('Generation failed.');
     fail = false;
     await user.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(await within(player).findByRole('button', { name: 'Pause' })).toBeInTheDocument();
@@ -251,6 +260,7 @@ describe('ErrorStrip', () => {
     const onRetry = vi.fn();
     render(<ErrorStrip error={null} onRetry={onRetry} />);
     expect(screen.getByRole('alert')).toHaveTextContent('Playback failed.');
+    expect(screen.getByRole('link', { name: 'Report on GitHub' })).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetry).toHaveBeenCalled();
   });

@@ -380,6 +380,7 @@ describe('Reader states', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("This section couldn't be loaded");
     expect(alert).toHaveTextContent('That section is missing.');
+    expect(within(alert).getByRole('link', { name: 'Report on GitHub' })).toBeInTheDocument();
   });
 
   it('explains a document that cannot be opened', async () => {
@@ -393,6 +394,7 @@ describe('Reader states', () => {
     renderWithApp(<ReaderPage />, { path: '/read/:documentId', route: `/read/${book.id}` });
     expect(await screen.findByText("This document couldn't be opened")).toBeInTheDocument();
     expect(screen.getByText('The file is damaged.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Report on GitHub' })).toBeInTheDocument();
   });
 
   it('renders the text plainly when nothing is styled or skipped', () => {

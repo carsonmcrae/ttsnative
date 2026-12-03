@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Consistent status messaging: banners, empty states, badges and progress bars.
- * Scope: `Banner` (info/success/warning/error with optional action), `StatusRegion` (a polite live
+ * Scope: `Banner` (status, optional action and error reporting), `StatusRegion` (a polite live
  *   region on the native <output> element), `EmptyState` (icon, title, explanation, actions),
  *   `Badge`, `ProgressBar` (labelled, determinate, native <progress>) and `Skeleton`.
  * Does NOT belong: Toast notifications (Toast.tsx).
@@ -10,6 +10,8 @@
 import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import type { ErrorReport } from '@/lib/errorReports';
+import { ErrorReference } from './ErrorReference';
 
 type Tone = 'info' | 'success' | 'warning' | 'error';
 
@@ -53,6 +55,7 @@ interface BannerProps {
   title?: string;
   children?: ReactNode;
   action?: ReactNode;
+  report?: ErrorReport | undefined;
   className?: string;
 }
 
@@ -61,6 +64,7 @@ export function Banner({
   title,
   children,
   action,
+  report,
   className,
 }: Readonly<BannerProps>) {
   const classes = cn(
@@ -76,6 +80,7 @@ export function Banner({
         {children ? (
           <div className={cn('leading-relaxed text-muted', title && 'mt-1')}>{children}</div>
         ) : null}
+        {tone === 'error' ? <ErrorReference report={report} /> : null}
       </div>
       {action ? <div className="ml-auto self-center">{action}</div> : null}
     </>

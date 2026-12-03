@@ -12,9 +12,11 @@
 import { FolderOpen, History, RefreshCw, ScrollText, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { ErrorReference } from '@/components/ui/ErrorReference';
 import { Badge, StatusRegion } from '@/components/ui/Feedback';
 import { WebLink } from '@/components/ui/WebLink';
 import { desktop } from '@/lib/desktop';
+import { reportError } from '@/lib/errorReports';
 import {
   RELEASES_URL,
   baseVersion,
@@ -55,9 +57,13 @@ function DesktopControls() {
   const updates = useUpdates();
   const [open, setOpen] = useState(false);
   const store = fromStore(updates);
+  const failed = !store && !updates.checking && updates.result?.status === 'failed';
   return (
     <div className="flex flex-col gap-3">
       <StatusRegion className="text-sm">{status(updates)}</StatusRegion>
+      {failed ? (
+        <ErrorReference report={reportError(updates.result, 'runtime', 'update_check_failed')} />
+      ) : null}
       {store ? <UpdateBackup store /> : null}
       <div className="flex flex-wrap gap-2">
         {store ? null : (

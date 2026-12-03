@@ -64,6 +64,7 @@ it('keeps a draft after Save and leave fails, then saves and continues on retry'
   expect(saveAndLeave).toBeInTheDocument();
   failFirstSave(json({ error: { code: 'refused', message: 'Could not save the draft.' } }, 503));
   expect(await dialog.findByRole('alert')).toHaveTextContent('Could not save the draft.');
+  expect(dialog.getByRole('link', { name: 'Report on GitHub' })).toBeInTheDocument();
   expect(field).toHaveValue(updatedText);
   expect(router.state.location.pathname).toBe(route);
 

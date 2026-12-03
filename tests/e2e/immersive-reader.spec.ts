@@ -76,7 +76,11 @@ async function openActions(page: Page) {
   return actions(page);
 }
 
-async function checkFullscreen(page: Page, testInfo: TestInfo) {
+async function checkFullscreen(
+  page: Page,
+  testInfo: TestInfo,
+  checkPlayback?: () => Promise<void>,
+) {
   if (!(await page.evaluate(() => document.fullscreenEnabled))) {
     testInfo.annotations.push({ type: 'fullscreen', description: 'Fullscreen API unavailable' });
     return;
@@ -84,8 +88,10 @@ async function checkFullscreen(page: Page, testInfo: TestInfo) {
   const isFullscreen = () => page.evaluate(() => document.fullscreenElement !== null);
   await (await openActions(page)).getByRole('button', { name: 'Enter fullscreen' }).click();
   await expect.poll(isFullscreen).toBe(true);
+  await checkPlayback?.();
   await (await openActions(page)).getByRole('button', { name: 'Exit fullscreen' }).click();
   await expect.poll(isFullscreen).toBe(false);
+  await checkPlayback?.();
   await expect(reader(page)).toBeVisible();
   if ((await controlsButton(page).getAttribute('aria-expanded')) === 'true')
     await controlsButton(page).press('Escape');
@@ -281,12 +287,12 @@ test('fits a short phone and keeps touch controls, chapters and selection usable
   await expect(page.getByRole('dialog', { name: 'Voice and effect' })).toBeVisible();
 });
 
-type MediaProbe = { audio?: HTMLMediaElement; playCount: number };
+type MediaProbe = { audio?: HTMLMediaElement; playCount: number; pauseCount: number };
 type MediaWindow = typeof globalThis & { narrationProbe: MediaProbe };
 
 async function watchNarration(page: Page) {
   await page.addInitScript(() => {
-    const probe: MediaProbe = { playCount: 0 };
+    const probe: MediaProbe = { playCount: 0, pauseCount: 0 };
     (globalThis as MediaWindow).narrationProbe = probe;
     const playMedia = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
@@ -294,21 +300,27 @@ async function watchNarration(page: Page) {
       probe.playCount++;
       return playMedia.call(this);
     };
+    const pauseMedia = HTMLMediaElement.prototype.pause;
+    HTMLMediaElement.prototype.pause = function (this: HTMLMediaElement) {
+      if (probe.audio === this && !this.paused) probe.pauseCount++;
+      return pauseMedia.call(this);
+    };
   });
   return () =>
     page.evaluate(() => {
-      const { audio, playCount } = (globalThis as MediaWindow).narrationProbe;
+      const { audio, playCount, pauseCount } = (globalThis as MediaWindow).narrationProbe;
       return {
         src: audio?.currentSrc,
         time: audio?.currentTime ?? 0,
         paused: audio?.paused ?? true,
         playCount,
+        pauseCount,
       };
     });
 }
 
 test.describe('narration demonstration', () => {
-  test('keeps genuine Kokoro audio and live highlighting across both mode switches', async ({
+  test('keeps genuine Kokoro audio and live highlighting across reading and fullscreen switches', async ({
     page,
   }, testInfo) => {
     await page.setViewportSize({ width: 1200, height: 780 });
@@ -336,14 +348,30 @@ test.describe('narration demonstration', () => {
     await expect(first.locator('[data-active-word]')).toBeVisible();
     await expect.poll(async () => (await media()).time).toBeGreaterThan(before.time);
     const during = await media();
-    expect(during).toMatchObject({ src: before.src, playCount: before.playCount, paused: false });
+    const uninterrupted = {
+      src: before.src,
+      playCount: before.playCount,
+      pauseCount: before.pauseCount,
+      paused: false,
+    };
+    expect(during).toMatchObject(uninterrupted);
     await screenshot(page, testInfo, 'immersive-narration-active');
 
+    const fullscreenPositions: number[] = [];
+    let previousTime = during.time;
+    await checkFullscreen(page, testInfo, async () => {
+      await expect.poll(async () => (await media()).time).toBeGreaterThan(previousTime);
+      const current = await media();
+      expect(current).toMatchObject(uninterrupted);
+      await expect(first.locator('[data-active-word]')).toBeVisible();
+      fullscreenPositions.push(current.time);
+      previousTime = current.time;
+    });
     await page.keyboard.press('Escape');
     await expect(enterButton(page)).toBeFocused();
-    await expect.poll(async () => (await media()).time).toBeGreaterThan(during.time);
+    await expect.poll(async () => (await media()).time).toBeGreaterThan(previousTime);
     const after = await media();
-    expect(after).toMatchObject({ src: before.src, playCount: before.playCount, paused: false });
+    expect(after).toMatchObject(uninterrupted);
     expect(await first.evaluate((element, previous) => element === previous, original)).toBe(true);
 
     await enterButton(page).click();
@@ -373,7 +401,7 @@ test.describe('narration demonstration', () => {
     await (await openActions(page)).getByRole('button', { name: 'Hide audio player' }).click();
     await expect(player).toBeHidden();
     await testInfo.attach('media positions through mode switches', {
-      body: JSON.stringify({ before, during, after }, null, 2),
+      body: JSON.stringify({ before, during, fullscreenPositions, after }, null, 2),
       contentType: 'application/json',
     });
   });
