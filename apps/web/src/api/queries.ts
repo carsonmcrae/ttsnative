@@ -63,7 +63,8 @@ export function useDocument(id: string | undefined) {
 export function useSection(id: string | undefined, index: number | undefined) {
   return useQuery({
     queryKey: keys.section(id ?? '', index ?? -1),
-    queryFn: () => api<SectionContent>(`/api/documents/${id}/sections/${index}`),
+    queryFn: ({ signal }) =>
+      api<SectionContent>(`/api/documents/${id}/sections/${index}`, { signal }),
     enabled: Boolean(id) && index !== undefined && index >= 0,
     staleTime: Infinity,
   });

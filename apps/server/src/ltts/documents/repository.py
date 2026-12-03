@@ -239,18 +239,24 @@ class DocumentRepository:
     def search(self, document_id: str, query: str, limit: int) -> SearchResults:
         """Sentences containing ``query`` in any letter case, in reading order (the first ``limit``)."""
         wanted = " ".join(query.split()).casefold()
+        total = 0
+        matches: list[sqlite3.Row] = []
         with self._db.connect() as conn:
             if conn.execute("SELECT 1 FROM documents WHERE id = ?", (document_id,)).fetchone() is None:
                 raise NotFoundError(_DOCUMENT_GONE, code="document_not_found")
             rows = conn.execute(
                 "SELECT idx, section_idx, text FROM segments WHERE document_id = ? ORDER BY idx", (document_id,)
-            ).fetchall()
-        # Matched in Python: SQLite only folds the case of ASCII letters.
-        matches = [row for row in rows if wanted in " ".join(row["text"].split()).casefold()]
+            )
+            # Match in Python because SQLite only folds ASCII. Negative limits retain slice semantics.
+            for row in rows:
+                if wanted in " ".join(row["text"].split()).casefold():
+                    total += 1
+                    if total <= limit or limit < 0:
+                        matches.append(row)
         hits = [
             SearchHit(segment_index=r["idx"], section_index=r["section_idx"], text=r["text"]) for r in matches[:limit]
         ]
-        return SearchResults(query=query, total=len(matches), hits=hits)
+        return SearchResults(query=query, total=total, hits=hits)
 
     def segment(self, document_id: str, index: int) -> tuple[str, str]:
         """Return ``(text, boundary)`` for one segment."""

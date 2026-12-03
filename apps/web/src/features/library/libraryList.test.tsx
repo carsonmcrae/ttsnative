@@ -143,6 +143,32 @@ describe('Library list', () => {
     expect(cover).toHaveAttribute('src', `/api/documents/${books[2]?.id}/cover`);
   });
 
+  it('updates the relative date when filtering keeps the same card visible', async () => {
+    mockApi({});
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-10-02T12:00:00Z'));
+      renderList();
+      const link = screen.getByRole('link', { name: 'Atlas 9' });
+      const card = link.closest('li') as HTMLLIElement;
+      expect(within(card).getByRole('time')).toHaveTextContent('Today');
+
+      vi.setSystemTime(new Date('2026-10-03T12:00:00Z'));
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Search your library' }), {
+        target: { value: 'Atlas 9' },
+      });
+
+      await waitFor(() =>
+        expect(within(screen.getByRole('list')).getByRole('listitem')).toBe(card),
+      );
+      expect(within(card).getByRole('link', { name: 'Atlas 9' })).toBe(link);
+      expect(within(card).getByText('100%')).toBeInTheDocument();
+      expect(within(card).getByRole('time')).toHaveTextContent('Yesterday');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('toggles a favorite from the star and drags a card', async () => {
     const { calls } = mockApi({
       'PUT /api/documents/': (url: URL) => ({

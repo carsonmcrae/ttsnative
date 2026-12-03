@@ -8,12 +8,12 @@
  * Does NOT belong: Choosing the view (LibraryRail), uploading (UploadArea) or a card (DocumentCard).
  */
 import { CheckSquare, Star, X } from 'lucide-react';
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useOrganize } from '@/api/libraryQueries';
 import type { Collection, DocumentSummary, Folder } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, StatusRegion } from '@/components/ui/Feedback';
-import { pluralize } from '@/lib/format';
+import { formatRelativeDate, pluralize } from '@/lib/format';
 import { BatchExportDialog } from './BatchExportDialog';
 import { DocumentCard } from './DocumentCard';
 import type { Filters } from './LibraryFilters';
@@ -113,6 +113,11 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
     documents: DocumentSummary[];
   } | null>(null);
   const [exporting, setExporting] = useState<readonly DocumentSummary[] | null>(null);
+  const openCardAction = useCallback(
+    (action: OrganizeAction, document: DocumentSummary) =>
+      setDialog({ action, documents: [document] }),
+    [],
+  );
   const filterView = useDeferredValue(filters);
   const shown = useMemo(() => applyFilters(documents, filterView), [documents, filterView]);
   const chosen = documents.filter((doc) => selected.has(doc.id));
@@ -182,16 +187,21 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
           aria-busy={filters !== filterView}
           className="grid grid-cols-1 gap-3 @min-[41rem]:grid-cols-2"
         >
-          {shown.map((doc) => (
-            <DocumentCard
-              key={doc.id}
-              doc={doc}
-              selectable={selecting}
-              selected={selected.has(doc.id)}
-              onSelectChange={selecting ? (on) => select(doc.id, on) : undefined}
-              onAction={(action, target) => setDialog({ action, documents: [target] })}
-            />
-          ))}
+          {shown.map((doc) => {
+            const activity = doc.progress?.updatedAt ?? doc.createdAt;
+            return (
+              <DocumentCard
+                key={doc.id}
+                doc={doc}
+                activity={activity}
+                activityLabel={formatRelativeDate(activity)}
+                selectable={selecting}
+                selected={selected.has(doc.id)}
+                onSelectChange={selecting ? (on) => select(doc.id, on) : undefined}
+                onAction={openCardAction}
+              />
+            );
+          })}
         </ul>
       ) : null}
       {exporting ? (

@@ -10,7 +10,7 @@
  */
 import { BookText, FileText, FileType2, Globe, Hash, MoreHorizontal, Star } from 'lucide-react';
 import type { DragEvent } from 'react';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Link } from 'react-router';
 import { useUpdateShelf } from '@/api/libraryQueries';
 import type { DocumentSummary } from '@/api/types';
@@ -19,13 +19,7 @@ import { Badge, ProgressBar } from '@/components/ui/Feedback';
 import { Popover } from '@/components/ui/Menu';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { cn } from '@/lib/cn';
-import {
-  fileTypeLabel,
-  formatBytes,
-  formatDuration,
-  formatRelativeDate,
-  pluralize,
-} from '@/lib/format';
+import { fileTypeLabel, formatBytes, formatDuration, pluralize } from '@/lib/format';
 import { MarkdownReviewDialog } from './MarkdownReviewDialog';
 import type { OrganizeAction } from './OrganizeDialogs';
 import { DOCUMENT_DRAG_TYPE } from './views';
@@ -152,14 +146,18 @@ function CardMenu({
   );
 }
 
-export function DocumentCard({
+export const DocumentCard = memo(function DocumentCard({
   doc,
+  activity,
+  activityLabel,
   selectable = false,
   selected = false,
   onSelectChange,
   onAction,
 }: Readonly<{
   doc: DocumentSummary;
+  activity: string;
+  activityLabel: string;
   selectable?: boolean;
   selected?: boolean;
   onSelectChange?: ((selected: boolean) => void) | undefined;
@@ -170,7 +168,6 @@ export function DocumentCard({
   const favorite = doc.shelf.favorite;
   const documentType = doc.shelf.documentType ? typeLabel(doc.shelf.documentType) : null;
   const byline = [doc.author, documentType].filter(Boolean).join(' · ');
-  const activity = doc.progress?.updatedAt ?? doc.createdAt;
   const dragStart = (event: DragEvent<HTMLLIElement>) => {
     event.dataTransfer.setData(DOCUMENT_DRAG_TYPE, doc.id);
     event.dataTransfer.effectAllowed = 'move';
@@ -249,10 +246,10 @@ export function DocumentCard({
             <Badge>New</Badge>
           )}
           <time dateTime={activity} className="ml-auto text-xs text-muted">
-            {formatRelativeDate(activity)}
+            {activityLabel}
           </time>
         </div>
       </div>
     </li>
   );
-}
+});

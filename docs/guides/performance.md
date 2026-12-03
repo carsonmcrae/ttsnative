@@ -123,6 +123,62 @@ contribution, and the long-session memory ceiling remain uncertain. Revisit this
 acceptance if installed-app testing shows sustained growth without a plateau, memory exhaustion,
 degraded playback, or significant problems on lower-memory devices.
 
+The targeted follow-up found avoidable allocation during rapid chapter navigation. Section requests
+now stop when the last view using them leaves, and completed chapters remain available for revisits.
+In a synthetic query-cache test with 12 rapid visits to 1,000-sentence chapters, the old code decoded
+and cached all 12 responses (2.20 MB of serialized text). The new code canceled the 11 abandoned
+responses and cached the final chapter (0.18 MB). These figures are payload sizes. The review also
+confirmed that narration uses one audio element and a bounded window of prepared sentences, and that
+the server cache and decoded music and sound-effect caches have size limits. The cause of the
+remaining long-session renderer growth remains open.
+
+## Search in long documents
+
+The server now counts matching sentences as it reads them from SQLite and retains only the hits it
+will return for normal searches. The search still returns the exact total in reading order and uses
+the same Unicode and whitespace matching.
+
+In a warm SQLite fixture with 18,000 sentences and a 200-hit cap, a term matching every sentence
+took a median 46.6 ms before and 46.7 ms after across 48 alternating runs per version. The 95th
+percentile was 50.6 ms before and 51.4 ms after. Separately, peak traced Python allocations fell from
+5.92 MiB to 0.15 MiB, and peak live SQLite row objects fell from 18,000 to 202. Serialized results
+matched across high-frequency, Unicode, whitespace and no-match cases. These are measurements of
+the repository call with synthetic data.
+
+## Rendering long chapters
+
+A production Chromium 159 prototype skipped rendering sentence controls whose inputs stayed the same.
+In six alternating pairs with a 1,200-sentence chapter, 4× CPU throttling, and 40 controlled audio
+clock updates per run, median browser task time was 1.81 seconds before and 1.54 seconds with the
+prototype. Three pairs favored each version. The 100-sentence control was approximately flat, and
+the two versions each made four audio preparation requests. The run-to-run variation leaves the
+prototype's effect on rendering latency uncertain.
+
+## Filtering a large Library
+
+The Library reuses card rendering when the card's inputs stay the same. It still refreshes the
+relative timestamps when the list renders. In eight alternating pairs on Chromium 159 with 4× CPU
+throttling, a synthetic 500-document Library filtered to 50 matches in a median 583 ms before and
+202 ms after. Every pair favored the new implementation. Median cold Library readiness was 2.41 s
+before and 2.52 s after across runs, with a median paired change of 41 ms slower. The fixture had
+both recent and older documents, and some had saved reading progress.
+
+## Startup and release notes
+
+A release-note prototype kept the current note available at startup and moved the historical notes
+to Settings. In 12 alternating pairs on Chromium 159 with 4× CPU throttling and an empty Library,
+it moved 27,052 bytes off the cold startup path and added 34,604 bytes when opening About in
+Settings. Cold navigation reached a usable Library in a median 1,145 ms before and 1,127 ms with
+the prototype. The 90th percentile rose from 1,178 ms to 1,216 ms. The median cold main-thread
+time fell from 902 ms to 854 ms across runs. The median paired changes were within 3 ms for both
+Library readiness and main-thread time. Startup JavaScript heap stayed near 6.29 MB. Cold
+About opened in a median 148 ms before and 139 ms with the prototype. Repeat visits reused the
+cached scripts, and both builds could show a past release note offline after the service worker's
+cache was primed. In six unthrottled pairs, median cold Library readiness was 534 ms before and
+544 ms with the prototype. The estimated active Windows renderer's private memory at cold startup
+was 54.58 MB before and 53.92 MB with the prototype. The smaller initial transfer produced an
+uncertain effect on Library startup time.
+
 ## Expectations on other hardware
 
 These figures are from one machine; nothing else was measured. Kokoro is light, so typical modern laptop

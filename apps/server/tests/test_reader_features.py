@@ -163,10 +163,13 @@ def test_searching_a_document(client: TestClient) -> None:
     assert error(client.get(f"/api/documents/{'0' * 32}/search", params={"q": "x"})) == "document_not_found"
 
 
-def test_search_reports_the_total_beyond_the_hits_returned(services: Services, client: TestClient) -> None:
+@pytest.mark.parametrize(("limit", "expected"), [(1, [1]), (0, []), (-1, [1, 2])])
+def test_search_reports_the_total_beyond_the_hits_returned(
+    services: Services, client: TestClient, limit: int, expected: list[int]
+) -> None:
     doc_id = document(client)
-    results = services.document_repo.search(doc_id, "the", limit=1)
-    assert results.total > 1 and len(results.hits) == 1
+    results = services.document_repo.search(doc_id, "the", limit=limit)
+    assert results.total == 3 and [hit.segment_index for hit in results.hits] == expected
 
 
 def test_exports_carry_subtitles_and_tags(client: TestClient) -> None:
