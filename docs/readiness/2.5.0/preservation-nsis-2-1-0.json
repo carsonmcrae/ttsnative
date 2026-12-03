@@ -1,0 +1,145 @@
+{
+  "method": "installed-upgrade",
+  "result": "passed",
+  "sourceVersion": "2.1.0",
+  "destinationVersion": "2.5.0",
+  "candidateCommit": "e7d32fb0831f1bdc56925cd2820a887c75e5a7e6",
+  "channel": "nsis",
+  "fixture": "published-2.1.0-synthetic-heron",
+  "sourcePackageSha256": "6ea0486883d580629769e144b80f42031b8670e40e0fdd42763710efb91ba898",
+  "candidatePackageSha256": "9445d4de542d9d2022ea99b1649604c5a71904d6e6c622bef16dc673c141461c",
+  "migrationPath": [16, 17, 18, 19, 20, 21, 22, 23, 24, 25],
+  "migrationObservation": "Production checkpoint and final schema observed. A single SQLite transaction applies all intermediate migration scripts.",
+  "comparisons": {
+    "annotations-casts": {
+      "before": "ddceef18ebf9bfd0783b4de8ff42ef6c2aa04d10f3951244b1dd1165a9194b7b",
+      "after": "ddceef18ebf9bfd0783b4de8ff42ef6c2aa04d10f3951244b1dd1165a9194b7b",
+      "restored": "ddceef18ebf9bfd0783b4de8ff42ef6c2aa04d10f3951244b1dd1165a9194b7b",
+      "usable": true
+    },
+    "bookmarks-progress": {
+      "before": "abe77542646f961410258d1c24ee7af3ca05ce3d187e99ab87c81da1e72f7022",
+      "after": "abe77542646f961410258d1c24ee7af3ca05ce3d187e99ab87c81da1e72f7022",
+      "restored": "abe77542646f961410258d1c24ee7af3ca05ce3d187e99ab87c81da1e72f7022",
+      "usable": true
+    },
+    "document-text": {
+      "before": "e2a812236111aea7672e14077197741292b57fb5c1cec4fbf749819478ed766f",
+      "after": "e2a812236111aea7672e14077197741292b57fb5c1cec4fbf749819478ed766f",
+      "restored": "e2a812236111aea7672e14077197741292b57fb5c1cec4fbf749819478ed766f",
+      "usable": true
+    },
+    "export-output": {
+      "before": "83ad2cab3ff617124731c6c658893dc21d8e2dc45dc2b49b569fc12c6b0f989a",
+      "after": "83ad2cab3ff617124731c6c658893dc21d8e2dc45dc2b49b569fc12c6b0f989a",
+      "restored": "83ad2cab3ff617124731c6c658893dc21d8e2dc45dc2b49b569fc12c6b0f989a",
+      "usable": true
+    },
+    "export-workspace": {
+      "before": "128e2afa9804a55a3823f5b93fe1bc1781a0f48094501f4eb99886bc07692693",
+      "after": "128e2afa9804a55a3823f5b93fe1bc1781a0f48094501f4eb99886bc07692693",
+      "restored": "128e2afa9804a55a3823f5b93fe1bc1781a0f48094501f4eb99886bc07692693",
+      "usable": true
+    },
+    "preferences-integrations": {
+      "before": "4e8d890c8cea2f996c7eced932310db1193fa639289eef531d38e8fe865728e4",
+      "after": "4e8d890c8cea2f996c7eced932310db1193fa639289eef531d38e8fe865728e4",
+      "restored": "4e8d890c8cea2f996c7eced932310db1193fa639289eef531d38e8fe865728e4",
+      "usable": true
+    },
+    "pronunciations": {
+      "before": "76f39d7f08bfbe0b5f85f89dc05efe6aa27d6489b87846d529a47a6952ed7405",
+      "after": "76f39d7f08bfbe0b5f85f89dc05efe6aa27d6489b87846d529a47a6952ed7405",
+      "restored": "76f39d7f08bfbe0b5f85f89dc05efe6aa27d6489b87846d529a47a6952ed7405",
+      "usable": true
+    },
+    "shelf": {
+      "before": "a1c9026720208758f2c5a6fe4625f199836728646502d3c7dc46a362731c7e03",
+      "after": "a1c9026720208758f2c5a6fe4625f199836728646502d3c7dc46a362731c7e03",
+      "restored": "a1c9026720208758f2c5a6fe4625f199836728646502d3c7dc46a362731c7e03",
+      "usable": true
+    },
+    "voice-profiles-recordings": {
+      "before": "578c80218d918687e22b8926a30bbc63db76109f3a46aa38e90396292fefda8d",
+      "after": "578c80218d918687e22b8926a30bbc63db76109f3a46aa38e90396292fefda8d",
+      "restored": "578c80218d918687e22b8926a30bbc63db76109f3a46aa38e90396292fefda8d",
+      "usable": true
+    }
+  },
+  "checks": {
+    "publishedPackageInstalled": true,
+    "candidateUpdateApplied": true,
+    "applicationRestarted": true,
+    "referencesResolved": true,
+    "sqliteIntegrity": true,
+    "backupRestored": true,
+    "restoredLibraryOpened": true,
+    "editHistoryAndCommentsRestored": true,
+    "importedMediaRestored": true,
+    "portableRestoreVerified": true,
+    "migrationInterruptionRecovered": true,
+    "failedLaunchRecovered": true,
+    "insufficientSpaceHandled": true,
+    "installerRollbackVerified": true
+  },
+  "evidence": {
+    "fixture": {
+      "path": "nsis-2.1.0-source/fixture.json",
+      "sha256": "adf13bbac5844e42b7126e1bebd458a6911f2d09f856b6d6225ee1718bbb4bf1"
+    },
+    "upgrade": {
+      "path": "release-250-candidate2-direct-47035987919-attempt-1/media-head-e7d32fb0831f-artifact-15686871054/nsis-2.1.0/upgrade/receipt.json",
+      "sha256": "7ac44e67cd10601a609a2175fa2899be8b182704e5a33b219590aad90634c086"
+    },
+    "reopen": {
+      "path": "release-250-candidate2-direct-47035987919-attempt-1/media-head-e7d32fb0831f-artifact-15686871054/nsis-2.1.0/reopen/receipt.json",
+      "sha256": "a797b84f310d9714f9af35f410c0097b04c35c00cf5883a831c98c1e35ad77e7"
+    },
+    "platform": {
+      "path": "release-250-candidate2-direct-47035987919-attempt-1/media-head-e7d32fb0831f-artifact-15686871054/nsis-2.1.0/upgrade/candidate-platform.json",
+      "sha256": "72731e4634d5ac969d7153d9a6b7d5f357096a2376df211c61cc99b33851a93c"
+    },
+    "faults": {
+      "checkpoint": {
+        "path": "release-250-candidate2-direct-47035987919-attempt-1/fault-210-checkpoint/records/verified-receipt.json",
+        "sha256": "dbcc0a7a24d166f31ec55cf7606bccd2a7daaa1677e471e8ebc902b8a3f1811f"
+      },
+      "launch": {
+        "path": "release-250-candidate2-direct-47035987919-attempt-1/fault-210-launch/records/verified-receipt.json",
+        "sha256": "67b33bdee8fc283583799a69b7ea2fa28511cbfcbdc9e51b4dfb3cdd71a12409"
+      },
+      "lowspace": {
+        "path": "release-250-candidate2-direct-47035987919-attempt-1/fault-210-lowspace/records/verified-receipt.json",
+        "sha256": "7dec4048fe6ecc07547b516c97b0f45cd7535605a5e04345ebc10f0162e81b67"
+      },
+      "rollback": {
+        "path": "release-250-candidate2-direct-47035987919-attempt-1/fault-210-rollback-supported-retry1/records/verified-receipt.json",
+        "sha256": "9174cac0e0795c4710eec7df6c7eabdaaa3c39e0edccbfbc1ec199c198539c4c"
+      }
+    },
+    "nativeUI": [],
+    "legacySilentDowngrade": {
+      "result": "older-installer-replaced-binaries",
+      "legacyExit": 0,
+      "noLegacyLaunchAgainstSchema25": true,
+      "closedSchema25DatabaseSha256": "60be1bebf64711727a46deab9abca5de1a351815d28fa0fb75ab731f0586a91c",
+      "failedTrialStatus": {
+        "path": "release-250-candidate2-direct-47035987919-attempt-1/fault-210-rollback/records/status.json",
+        "sha256": "46043b08d66564cae18cfe55316a1b5ef855d60db766df0f0147baffe710d51a"
+      },
+      "failedTrialSerial": {
+        "path": "release-250-candidate2-direct-47035987919-attempt-1/fault-210-rollback/rollback-serial.txt",
+        "sha256": "e549a3416159dcdf5160e38af97edd7e5d9bbc88fe3ac438d20ad3461999aca4"
+      }
+    }
+  },
+  "restoredAudiobook": {
+    "job": "771db5e498cf49f98d443ea5ec483f84",
+    "savedAtResume": 1,
+    "frames": 13900186,
+    "rate": 24000,
+    "pcmSha256": "e6413c4ac98682fe6ddeab7168e9e9dfb6fb87d872385474d24b06efb910cf18",
+    "seconds": 155
+  },
+  "windows": "10.0.26300"
+}
