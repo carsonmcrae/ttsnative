@@ -24,10 +24,6 @@ record. GitHub reported no open repository issues during the review.
   [Testing](guides/testing.md#what-the-coverage-numbers-mean) · [Dictation acceptance](guides/dictation-acceptance.md)
 - **Help recordings.** Update the remaining demonstrations that show the earlier app shell. Simple
   TTS and Voice Designer currently have text guidance. [Acceptance record](readiness/post-2.4/acceptance.md)
-- **Reader selection controls and app navigation.** At 390 × 600, select a passage and scroll until
-  the highlighted text is near the top of the Reader. The floating controls follow the selection but
-  can cover the sticky Search bar. Keep the controls inside the visible Reader area when there is
-  room, while preserving access to all selection actions. [Selection placement](../apps/web/src/features/reader/SentenceStyling.tsx)
 
 ## Verification still needed
 
@@ -127,6 +123,13 @@ record. GitHub reported no open repository issues during the review.
 
 ## Resolved in development
 
+- **Reader selection controls and app navigation.** The floating controls stay inside the visible
+  Reader and clear of Search and the playback dock. They move beside the selection when room
+  allows and scroll internally in short windows. Keyboard actions use the current selection even
+  after rapid changes. The overlap reproduced at 390 × 600 before the fix. Chromium passed the
+  regression and checks across five viewport sizes in light and dark, with enlarged text and emulated
+  touch. Physical phone selection handles still need device verification.
+  [Fix](https://github.com/carsonmcrae/ttsnative/commit/58a56217410e3f239316e8a310623034dddf6c7a) · [Playwright regression](../tests/e2e/ignored-text.spec.ts)
 - **Windows file associations.** The desktop app queues up to 32 pending files and imports them in
   arrival order. Missing files leave later imports available, and excess selections get a recovery
   message. The loopback client initializes the existing Rustls provider before the first import.
