@@ -31,6 +31,14 @@ const ACCENT_LABELS = {
 const ITEM =
   'relative rounded-[var(--radius-md)] border border-line-strong hover:bg-surface-2 data-[state=checked]:border-accent data-[state=checked]:bg-accent-soft data-[state=checked]:text-accent-text';
 
+function SelectedCheck() {
+  return (
+    <RadioGroup.Indicator className="shrink-0">
+      <Check aria-hidden="true" size={15} strokeWidth={2.5} />
+    </RadioGroup.Indicator>
+  );
+}
+
 function ThemeSwatch({ theme, custom }: Readonly<{ theme: ThemeChoice; custom: CustomTheme }>) {
   if (theme === 'system') {
     return (
@@ -138,9 +146,7 @@ export function ThemeControls({
               </span>
               <span className="mt-2 flex items-center justify-between gap-1 text-xs font-semibold sm:text-sm">
                 {THEME_LABELS[choice]}
-                <RadioGroup.Indicator className="shrink-0">
-                  <Check aria-hidden="true" size={15} strokeWidth={2.5} />
-                </RadioGroup.Indicator>
+                <SelectedCheck />
                 {choice === 'custom' && theme !== choice ? (
                   <Palette aria-hidden="true" size={15} className="shrink-0 text-muted" />
                 ) : null}
@@ -171,12 +177,24 @@ export function ContrastControls({
         value={contrast}
         onValueChange={(next) => setContrast(next === 'more' ? 'more' : 'system')}
       >
-        <RadioGroup.Item value="system" className={cn(ITEM, 'min-h-11 px-3 text-sm')}>
-          Standard
-        </RadioGroup.Item>
-        <RadioGroup.Item value="more" className={cn(ITEM, 'min-h-11 px-3 text-sm')}>
-          High
-        </RadioGroup.Item>
+        {(
+          [
+            ['system', 'Standard'],
+            ['more', 'High'],
+          ] as const
+        ).map(([choice, label]) => (
+          <RadioGroup.Item
+            key={choice}
+            value={choice}
+            className={cn(
+              ITEM,
+              'grid min-h-11 grid-cols-[1fr_15px] items-center gap-2 px-3 text-left text-sm',
+            )}
+          >
+            <span>{label}</span>
+            <SelectedCheck />
+          </RadioGroup.Item>
+        ))}
       </RadioGroup.Root>
       <p id="appearance-contrast-hint" className="text-[13px] text-muted">
         High strengthens text, outlines and narration highlights. Standard follows your system’s

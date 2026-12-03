@@ -68,11 +68,17 @@ describe('Reading text', () => {
     const { user } = renderSettings();
     const appearance = await screen.findByRole('region', { name: 'Appearance' });
     const html = document.documentElement;
+    const high = within(appearance).getByRole('radio', { name: 'High' });
+    const standard = within(appearance).getByRole('radio', { name: 'Standard' });
     expect(html).not.toHaveClass('contrast-more');
-    await user.click(within(appearance).getByRole('radio', { name: 'High' }));
+    expect(standard.querySelector('svg')).toBeInTheDocument();
+    await user.click(high);
     expect(html).toHaveClass('contrast-more');
     expect(localStorage.getItem('ltts.contrast')).toBe('more');
-    await user.click(within(appearance).getByRole('radio', { name: 'Standard' }));
+    expect(high).toBeChecked();
+    expect(high.querySelector('svg')).toBeInTheDocument();
+    expect(standard.querySelector('svg')).not.toBeInTheDocument();
+    await user.click(standard);
     expect(html).not.toHaveClass('contrast-more');
   });
 
