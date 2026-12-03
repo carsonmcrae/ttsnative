@@ -28,10 +28,13 @@ the error before submitting the issue.
 
 ## The Windows app
 
-The app keeps its logs in `%LOCALAPPDATA%\com.ttsnative.desktop\logs`: `server.log` (this run),
-`server.previous.log` (the run before) and `desktop.log` (the app's own notes). **Settings → About →
-Open log folder** opens it, and so does the start-up screen when the app can't start. The logs contain
-no document text; attach them to a bug report.
+**Settings → About → Open log folder** opens `%LOCALAPPDATA%\com.ttsnative.desktop\logs`. The startup
+screen offers the same action when the app cannot start. Search for the error ID in
+`error-references.log`, `server.log` (this run), `server.previous.log` (the run before), and
+`desktop.log`. From source, check the data folder's `logs` directory and the terminal.
+
+Logs are optional in public bug reports. Review the relevant lines and remove private details such
+as file paths, usernames, network addresses, credentials, and any text included by a failing component.
 
 | Symptom                                                        | Cause and fix                                                                                                                                                                                                                                                                          |
 | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -41,7 +44,7 @@ no document text; attach them to a bug report.
 | **TTSNative couldn't start**                                   | The start-up screen says why, with **Try again**, **Open log folder** and **Quit**. Choose **Try again** first. Your documents, voices and settings are safe.                                                                                                                          |
 | "Some of TTSNative's files are missing"                        | Part of the install was removed, for example by antivirus. Reinstall from [ttsnative.com/download](https://ttsnative.com/download/); your data is kept.                                                                                                                                |
 | "…took too long to start"                                      | The first start after installing can be slow while Windows checks the new files (the app waits three minutes). Choose **Try again**.                                                                                                                                                   |
-| "…stopped while starting" or "…couldn't be started"            | Open the log folder and look at the end of `server.log`, or attach it and `desktop.log` to a [GitHub issue](https://github.com/carsonmcrae/ttsnative/issues/new/choose).                                                                                                               |
+| "…stopped while starting" or "…couldn't be started"            | Open the log folder and search for the error ID. If you report the issue, review and share only the relevant lines.                                                                                                                                                                    |
 | "No free local port was found"                                 | Ports 8770 to 8789 on `127.0.0.1` are all in use. Close the programs using them, or restart the computer.                                                                                                                                                                              |
 | Your theme or reading text settings are back to their defaults | Port 8770 was busy, so the app started on the next free port, and these per-device settings are kept per port. They come back once 8770 is free and you restart TTSNative. Programs using the [local speech API](Settings-and-Models#local-speech-api) need the new address meanwhile. |
 | "TTSNative couldn't check for updates"                         | No connection to GitHub. Reading works offline; try again later, or download the newest installer from the website.                                                                                                                                                                    |

@@ -404,6 +404,7 @@ describe('System sections', () => {
     await user.click(copy);
     expect(await screen.findByText('Diagnostics copied')).toBeInTheDocument();
     expect(await navigator.clipboard.readText()).toContain('GPUs: NVIDIA RTX 4070');
+    expect(await navigator.clipboard.readText()).not.toContain('writing-desk.abc123');
     expect(screen.queryByRole('textbox', { name: 'Diagnostics' })).not.toBeInTheDocument();
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error('denied'));
     await user.click(copy);
@@ -429,6 +430,7 @@ describe('System sections', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('Copy failed');
       const shown = await screen.findByRole('textbox', { name: 'Diagnostics' });
       expect((shown as HTMLTextAreaElement).value).toContain('GPUs:');
+      expect(screen.queryByRole('link', { name: 'Report on GitHub' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'View activity log' })).not.toBeInTheDocument();
       expect(calls.some((call) => call.path === '/api/jobs')).toBe(false);
       shown.focus();

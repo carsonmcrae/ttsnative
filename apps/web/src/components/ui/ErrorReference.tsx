@@ -6,6 +6,7 @@
  * Does NOT belong: Collecting diagnostics or posting an issue.
  */
 import { useEffect, useState } from 'react';
+import { rememberErrorReference } from '@/api/errorJournal';
 import {
   createErrorReport,
   isErrorReportId,
@@ -19,6 +20,7 @@ export function ErrorReference({ report }: Readonly<{ report?: ErrorReport | und
   const failure = report && isErrorReportId(report.id) ? report : fallback;
   useEffect(() => {
     if (failure === fallback) reportError(fallback, fallback.source, fallback.code, fallback.id);
+    rememberErrorReference(failure);
   }, [failure, fallback]);
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-3 text-sm">

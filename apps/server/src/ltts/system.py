@@ -15,11 +15,12 @@ import shutil
 from pathlib import Path
 
 import psutil
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 
 from ltts import __version__
 from ltts.common import ApiModel
 from ltts.container import Services, ServicesDep
+from ltts.error_log import ClientErrorReference, append_reference
 from ltts.hardware import GpuInfo, detect_cpu, gpu_snapshot
 from ltts.onnx import onnxruntime
 from ltts.storage_files import files_under
@@ -76,6 +77,13 @@ def app_version(services: Services) -> str:
 @router.get("/health")
 def health(services: ServicesDep) -> Health:
     return Health(status="ok", version=app_version(services))
+
+
+@router.post("/system/error-references", status_code=204)
+def record_error_reference(services: ServicesDep, report: ClientErrorReference) -> Response:
+    """Write only the allowlisted reference from the app's error UI."""
+    stored = append_reference(services.settings, report.id, report.source, report.code)
+    return Response(status_code=204 if stored else 503)
 
 
 @router.get("/system")

@@ -49,7 +49,7 @@ _ROUTES: dict[str, dict[str, tuple[str, ...]]] = {
             "/voice-profiles", "/voice-profiles/blends", "/voice-profiles/consent", "/cast-presets",
             "/sound-effects/library", "/discovery/search",
         ),
-        "POST": ("/voices/{voice}/preview",),
+        "POST": ("/voices/{voice}/preview", "/system/error-references"),
     },
     "/api/preferences": {
         "GET": ("", _DIALOGUE_TAGS),

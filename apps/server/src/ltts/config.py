@@ -41,6 +41,7 @@ class Settings(BaseSettings):
 
     env: Literal["development", "production", "test"] = "production"
     data_dir: Path = REPO_ROOT / "data"
+    error_log_dir: Path | None = Field(default=None, description="Defaults to <data_dir>/logs")
     models_dir: Path | None = Field(default=None, description="Defaults to <data_dir>/models")
     engines_dir: Path | None = Field(default=None, description="Defaults to <data_dir>/engines")
     # Read-only models shipped with the desktop app, used until the user's own copy exists.

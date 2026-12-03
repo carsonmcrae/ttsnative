@@ -54,7 +54,9 @@ it.each([
 ])(
   'shows library recovery and the reason when the native import fails with %s',
   async (error, message) => {
-    const { calls } = mockApi({});
+    const { calls } = mockApi({
+      'POST /api/system/error-references': () => new Response(null, { status: 204 }),
+    });
     vi.stubGlobal('__TTSNATIVE_DESKTOP__', true);
     vi.spyOn(desktop, 'importOpenDocuments').mockRejectedValue(error);
     renderWithApp(<OpenDocumentPage />, openRoute);
@@ -63,7 +65,13 @@ it.each([
       'href',
       '/library',
     );
-    expect(calls.every(({ method }) => method !== 'POST')).toBe(true);
+    const id = screen.getByText(/^TTS-[0-9a-f]{16}$/).textContent;
+    expect(calls.filter(({ method }) => method === 'POST')).toEqual([
+      expect.objectContaining({
+        path: '/api/system/error-references',
+        body: JSON.stringify({ id, source: 'runtime', code: 'unexpected' }),
+      }),
+    ]);
   },
 );
 

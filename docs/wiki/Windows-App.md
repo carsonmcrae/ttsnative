@@ -161,9 +161,9 @@ TTSNative, and try again. Files you saved elsewhere, such as downloaded MP3s, st
 
 ## Troubleshooting
 
-- **"TTSNative couldn't start"**: choose **Try again**. If it keeps happening, **Open log folder** and
-  attach `server.log` and `desktop.log` to a [GitHub issue](https://github.com/carsonmcrae/ttsnative/issues);
-  they contain no document text. Reinstalling from the website keeps your data.
+- **"TTSNative couldn't start"**. Choose **Try again**. If it keeps happening, use **Open log folder**
+  to look up the error ID. Review and redact any log excerpts before adding them to a public issue.
+  Reinstalling from the website keeps your data.
 - **Another program uses port 8770**: TTSNative picks the next free port (up to 8789); your reading
   settings then start from their defaults for that session.
 - **SmartScreen or Smart App Control blocks the direct installer**: install from the Microsoft Store

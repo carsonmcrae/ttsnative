@@ -190,9 +190,9 @@ when you pull new code. **What's new** and **Release history** show the notes of
 version at a time with **Older** and **Newer**, also offline; the version at the bottom of the sidebar
 leads here.
 
-**Copy diagnostics** copies a short report to the clipboard: versions, platform, memory, GPUs, ONNX
-Runtime providers, disk use and whether network access is on. It contains no documents or personal
-data. Paste it into bug reports.
+**Copy diagnostics** copies shareable versions, platform, memory, GPUs, ONNX Runtime providers,
+disk use and whether network access is on. Review the details before pasting them into a public bug
+report.
 
 ## Configuration
 

@@ -19,6 +19,7 @@ mod open_document;
 mod open_document_queue;
 mod paths;
 mod prefs;
+mod startup_report;
 mod updates;
 
 use serde::Serialize;
@@ -209,10 +210,14 @@ fn app_quit(app: AppHandle) {
 
 /// Starts the server in the background and shows the app once it answers.
 pub fn launch(app: AppHandle) {
+    if !app.state::<AppState>().backend.begin_start() {
+        return;
+    }
     if let Ok(mut navigation) = app.state::<Mutex<AgentNavigation>>().lock() {
         navigation.ready = false;
     }
-    std::thread::spawn(move || {
+    let launcher = app.clone();
+    let worker = std::thread::Builder::new().spawn(move || {
         let state = app.state::<AppState>();
         if let Status::Ready { url, origin } = state.backend.start(&state.paths) {
             let main_thread = app.clone();
@@ -240,6 +245,10 @@ pub fn launch(app: AppHandle) {
             });
         }
     });
+    if let Err(error) = worker {
+        let state = launcher.state::<AppState>();
+        state.backend.fail_worker_start(&state.paths, error);
+    }
 }
 
 fn is_start_screen(url: &Url) -> bool {
@@ -383,6 +392,7 @@ fn main() {
             erase::delete_user_data,
             open_folder,
             open_document::import_open_documents,
+            startup_report::startup_error_report,
             updates::update_check,
             updates::update_install,
             updates::update_set_auto,

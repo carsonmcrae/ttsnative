@@ -138,7 +138,7 @@ class ScriptedEngine(FakeEngine):
         if text == "Refused.":
             raise SynthesisError("The engine refused.", code="engine_refused")
         if text == "Crash.":
-            raise RuntimeError("segfault-like failure")
+            raise RuntimeError(_PRIVATE_NARRATION)
         return super().synthesize(text, voice, pace)
 
 
@@ -154,7 +154,10 @@ def never_disconnected() -> Any:
     return check
 
 
-def test_engine_audio_problems_become_clear_errors(scripted: Services) -> None:
+_PRIVATE_NARRATION = "Synthetic private narration from an engine exception"
+
+
+def test_engine_audio_problems_become_clear_errors(scripted: Services, caplog: pytest.LogCaptureFixture) -> None:
     synthesis = scripted.synthesis
     with pytest.raises(SynthesisError) as empty:
         synthesis.render_blocking("kokoro:alpha", "Silence.", "sentence", 1.0, PRIORITY_EXPORT, lambda: False)
@@ -167,6 +170,8 @@ def test_engine_audio_problems_become_clear_errors(scripted: Services) -> None:
     with pytest.raises(SynthesisError, match="Speech generation failed") as crashed:
         asyncio.run(synthesis.render("kokoro:alpha", "Crash.", "sentence", 1.0, PRIORITY_PREVIEW, never_disconnected()))
     assert crashed.value.code == "synthesis_failed"
+    assert "synthesis failed" in caplog.text and "RuntimeError" in caplog.text
+    assert _PRIVATE_NARRATION not in caplog.text
 
 
 def test_a_cancelled_export_stops_waiting_and_releases_its_work(scripted: Services) -> None:

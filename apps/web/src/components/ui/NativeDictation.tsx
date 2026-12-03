@@ -16,14 +16,14 @@ import { encodeWav, resampleLinear } from '@/lib/audio/wav';
 import { reportError, type ErrorReport } from '@/lib/errorReports';
 import { Button } from './Button';
 import { Field, Select } from './Field';
-import { RecoverableError } from './RecoverableError';
+import { Banner } from './Feedback';
 
 type Status = components['schemas']['DictationStatus'];
 type Phase =
   'idle' | 'starting' | 'setup' | 'installing' | 'recording' | 'testing' | 'transcribing';
 type MicrophonePermission = 'Not checked' | 'Allowed' | 'Blocked' | 'Could not check';
 type ActiveInput = ReturnType<PcmRecorder['activeInput']>;
-type DictationError = { report: ErrorReport; message: string };
+type DictationError = { report: ErrorReport | false; message: string };
 type Capture = {
   recorder: PcmRecorder;
   stop: AbortController;
@@ -246,10 +246,10 @@ function DictationControls({
         <meter aria-label="Microphone level" min={0} max={1} value={level} />
       ) : null}
       {error ? (
-        <RecoverableError report={error.report}>
+        <Banner tone="error" report={error.report}>
           <p className="mb-2">{error.message}</p>
           {settingsButton}
-        </RecoverableError>
+        </Banner>
       ) : (
         settingsButton
       )}
@@ -291,6 +291,11 @@ function useNativeDictation(onText: DictationProps['onText']) {
     setPhase('idle');
   }
 
+  function guide(message: string) {
+    setError({ report: false, message });
+    setPhase('idle');
+  }
+
   function cancel() {
     const capture = recording.current;
     recording.current = null;
@@ -306,7 +311,8 @@ function useNativeDictation(onText: DictationProps['onText']) {
       const clip = await capture.recorder.stop();
       if (recording.current !== capture) return;
       if (!clip.samples.some((sample) => Math.abs(sample) > 0.005)) {
-        throw new Error('No speech was heard. Open Microphone settings and test your input.');
+        guide('No speech was heard. Open Microphone settings and test your input.');
+        return;
       }
       const body = encodeWav(
         resampleLinear(clip.samples, clip.sampleRate, 16_000).slice(0, 960_000),
@@ -318,10 +324,10 @@ function useNativeDictation(onText: DictationProps['onText']) {
         signal: capture.stop.signal,
       });
       if (recording.current !== capture) return;
-      if (!result.text)
-        throw new Error(
-          'No speech was recognized. Test your input in Microphone settings and try again.',
-        );
+      if (!result.text) {
+        guide('No speech was recognized. Test your input in Microphone settings and try again.');
+        return;
+      }
       receive.current(result.text);
     } catch (error_) {
       if (recording.current === capture)
@@ -343,10 +349,13 @@ function useNativeDictation(onText: DictationProps['onText']) {
   }
 
   function checkSetup(status: Status) {
-    if (!status.supported)
-      throw new Error(
+    if (!status.supported) {
+      cancel();
+      guide(
         'Set up a verified Whisper.cpp runtime on this computer before using offline dictation.',
       );
+      return false;
+    }
     if (status.installed) return true;
     cancel();
     setSetupStatus(status);
@@ -370,11 +379,7 @@ function useNativeDictation(onText: DictationProps['onText']) {
       await capture.recorder.start(input || undefined, () => {
         if (recording.current !== capture) return;
         cancel();
-        fail(
-          new Error('The recording device was disconnected.'),
-          'microphone_disconnected',
-          'Reconnect the microphone or select another one in Microphone settings, then retry.',
-        );
+        guide('Reconnect the microphone or select another one in Microphone settings, then retry.');
       });
       if (recording.current !== capture) {
         release(capture);
@@ -402,7 +407,9 @@ function useNativeDictation(onText: DictationProps['onText']) {
       if (error_ instanceof MicrophoneError || error_ instanceof DOMException) {
         const problem = explainMicrophoneError(error_);
         setPermission(problem.code === 'denied' ? 'Blocked' : 'Could not check');
-        fail(error_, `microphone_${problem.code}`, microphoneTroubleshooting(problem, input));
+        const message = microphoneTroubleshooting(problem, input);
+        if (problem.code === 'unknown') fail(error_, 'microphone_unknown', message);
+        else guide(message);
         return;
       }
       fail(error_, 'microphone_start', failureMessage(error_));

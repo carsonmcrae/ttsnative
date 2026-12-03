@@ -307,7 +307,9 @@ class SynthesisService:
                 except AppError:
                     raise
                 except Exception as exc:
-                    log.exception("synthesis failed")
+                    # A synthesizer exception can quote a private passage. Keep its call sites and type.
+                    failure = RuntimeError(type(exc).__name__).with_traceback(exc.__traceback__)
+                    log.exception("synthesis failed", exc_info=failure)
                     raise SynthesisError("Speech generation failed for this passage.") from exc
             if await disconnected():
                 self._scheduler(engine_id).release(key)

@@ -84,6 +84,9 @@ it('keeps the reference stable if a rejected operation returns a primitive', () 
     expect(link.href).toBe(href);
     expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong.');
     expect(log).toHaveBeenCalledOnce();
+    rerender(<FailureBanner error="A genuinely different primitive error" />);
+    expect(link.href).not.toBe(href);
+    expect(log).toHaveBeenCalledTimes(2);
   } finally {
     log.mockRestore();
   }

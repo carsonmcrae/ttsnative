@@ -2948,6 +2948,26 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/system/error-references': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Record Error Reference
+     * @description Write only the allowlisted reference from the app's error UI.
+     */
+    post: operations['record_error_reference_api_system_error_references_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/system/storage': {
     parameters: {
       query?: never;
@@ -4370,6 +4390,18 @@ export type components = {
        * @default 0
        */
       removedEntries: number;
+    };
+    /** ClientErrorReference */
+    ClientErrorReference: {
+      /** Code */
+      code: string;
+      /** Id */
+      id: string;
+      /**
+       * Source
+       * @enum {string}
+       */
+      source: 'http' | 'query' | 'mutation' | 'page' | 'runtime' | 'dictation';
     };
     /** CollectionIn */
     CollectionIn: {
@@ -13615,6 +13647,37 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CleanupResult'];
+        };
+      };
+    };
+  };
+  record_error_reference_api_system_error_references_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ClientErrorReference'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };

@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting! Please **don't attach private documents or voice recordings** — describe them instead.
+        This issue will be public. Describe the problem without including private documents, voice recordings, transcripts, or credentials.
         For security issues, use private vulnerability reporting (see SECURITY.md).
   - type: textarea
     id: what
@@ -40,15 +40,15 @@ body:
     id: version
     attributes:
       label: App version
-      description: Shown in Settings → About (and at the bottom of the sidebar).
-      placeholder: e.g. 2.1.0, or 2.1.0-dev.120+main.1cef065
+      description: Use the version from Settings → About → "Copy diagnostics" when available.
+      placeholder: e.g. 2.1.0 or 2.1.0-dev.120
     validations:
       required: true
   - type: textarea
     id: diagnostics
     attributes:
       label: Diagnostics
-      description: Paste Settings → About → "Copy diagnostics", or the output of `npm run doctor`.
+      description: Review the prefilled details. You can add details from Settings → About → "Copy diagnostics" or `npm run doctor` after reviewing them for private information.
       render: text
     validations:
       required: true
@@ -57,11 +57,11 @@ body:
     attributes:
       label: Logs
       description: |
-        Optional, but they help with start-up, update and engine problems. They contain no document text.
+        Logs are optional. Search for the error ID in error-references.log, server.log, server.previous.log, or desktop.log.
         Windows app: Settings → About → "Open log folder" (or the start-up screen's "Open log folder"), which is
-        %LOCALAPPDATA%\com.ttsnative.desktop\logs. Attach server.log and desktop.log, or paste the end of server.log.
-        From source: the output of the terminal running `npm run dev` or `npm run start`.
-        Drop the files here, or paste text between lines of three backticks.
+        %LOCALAPPDATA%\com.ttsnative.desktop\logs. From source: look in the data folder's logs directory or the terminal.
+        Review and redact any excerpts before sharing. Logs can include file paths, usernames, network details,
+        or text from a failing component. Paste only relevant lines between lines of three backticks.
   - type: dropdown
     id: area
     attributes:

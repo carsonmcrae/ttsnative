@@ -41,6 +41,7 @@ from ltts.lan.trust import NetworkTrust
 # Every API route a paired phone or tablet may use. A new route stays on this computer until it is
 # added to lan/policy.py; if it is, add it here too, deliberately.
 REACHABLE = {
+    "POST /api/system/error-references",
     "GET /api/health", "GET /api/system", "GET /api/engines", "GET /api/jobs", "GET /api/jobs/{job_id}",
     "GET /api/voices", "POST /api/voices/{voice_id}/preview", "GET /api/audio/{key}",
     "POST /api/simple-tts/open",
@@ -125,6 +126,18 @@ def test_every_api_route_a_paired_device_can_reach_is_listed(client: TestClient)
         if path.startswith("/api/") and not refused_remotely(method.upper(), _sample(path))
     }
     assert reachable == REACHABLE
+
+
+def test_only_paired_phones_can_write_an_error_reference(client: TestClient, lan: Services) -> None:
+    url = "/api/system/error-references"
+    report = {"id": "TTS-0123456789abcdef", "source": "page", "code": "unexpected"}
+    assert phone(client).post(url, json=report).status_code == 401
+    device = paired(client, lan)
+    assert device.post(url, json={**report, "token": "synthetic-secret"}).status_code == 422
+    assert device.post(url, json=report).status_code == 204
+    assert device.get(url).status_code == 403
+    recorded = (lan.settings.resolved_data_dir / "logs" / "error-references.log").read_text()
+    assert report["id"] in recorded and "synthetic-secret" not in recorded
 
 
 def test_paired_lan_client_cannot_request_or_approve_builtin_assistant_commands(

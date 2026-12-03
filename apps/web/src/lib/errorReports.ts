@@ -6,7 +6,7 @@
  * Does NOT belong: Automatic telemetry or storing user content.
  */
 import { HOMEPAGE } from './provenance';
-import { appVersion } from './version';
+import { appVersion, diagnosticVersion } from './version';
 
 const SOURCES = ['http', 'query', 'mutation', 'page', 'runtime', 'dictation'] as const;
 type Source = (typeof SOURCES)[number];
@@ -93,15 +93,11 @@ export function reportError(
 
 export function issueDraft(report: ErrorReport): string {
   const { id, source, code } = createErrorReport(report.source, report.code, report.id);
-  // Release versions and dev build numbers are enough to identify the UI without branch names.
-  const version = /^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}(?:-dev\.[0-9]{1,8})?(?=$|[-+])/.exec(
-    appVersion(),
-  )?.[0];
   const query = new URLSearchParams({
     template: 'bug_report.yml',
     title: `Application error ${id}`,
     what: `Error ID: ${id}\n\nSteps to reproduce:\n\nExpected behavior:\n\nWhat happened:\n`,
-    version: version ?? 'dev',
+    version: diagnosticVersion(appVersion()),
     diagnostics: `Error ID: ${id}\nArea: ${source}\nCode: ${code}`,
   });
   return `${HOMEPAGE}/issues/new?${query}`;

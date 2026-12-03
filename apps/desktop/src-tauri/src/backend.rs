@@ -13,12 +13,14 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::{Ipv4Addr, SocketAddrV4, TcpListener, TcpStream};
 use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
 use crate::paths::Paths;
+use crate::startup_report::{self, StartupCode};
 
 const PREFERRED_PORT: u16 = 8770;
 const PORT_ATTEMPTS: u16 = 20;
@@ -28,11 +30,15 @@ const STOP_GRACE: Duration = Duration::from_secs(8);
 const LOG_TAIL_BYTES: u64 = 4096;
 
 #[derive(Clone, Debug, Serialize)]
-#[serde(rename_all = "camelCase", tag = "state")]
+#[serde(rename_all = "camelCase", rename_all_fields = "camelCase", tag = "state")]
 pub enum Status {
     Starting,
     Ready { url: String, origin: String },
-    Failed { message: String, detail: Option<String> },
+    Failed {
+        message: String,
+        detail: Option<String>,
+        error_id: String,
+    },
 }
 
 struct Running {
@@ -58,6 +64,7 @@ impl StartError {
 pub struct Backend {
     /// This build's version, so the server reports the same one the app shows.
     version: String,
+    launching: AtomicBool,
     status: Mutex<Status>,
     running: Mutex<Option<Running>>,
 }
@@ -66,6 +73,7 @@ impl Backend {
     pub fn new(version: String) -> Self {
         Self {
             version,
+            launching: AtomicBool::new(false),
             status: Mutex::new(Status::Starting),
             running: Mutex::new(None),
         }
@@ -92,26 +100,56 @@ impl Backend {
         }
     }
 
-    /// Starts the server (stopping one that still runs) and returns how that went.
+    /// Reserve startup before the worker is scheduled, including while a stalled caller retries.
+    pub fn begin_start(&self) -> bool {
+        if self.launching.swap(true, Ordering::AcqRel) {
+            return false;
+        }
+        self.set(Status::Starting);
+        true
+    }
+
+    fn finish_start(&self, status: Status) -> Status {
+        self.set(status.clone());
+        self.launching.store(false, Ordering::Release);
+        status
+    }
+
+    fn fail_start(&self, paths: &Paths, error: StartError) -> Status {
+        let error_id = startup_report::new_id();
+        let _ = startup_report::record(paths, &error_id, StartupCode::BackendStartFailed);
+        note(paths, &format!("server did not start: {}", error.message));
+        self.finish_start(Status::Failed {
+            message: error.message,
+            detail: error.detail,
+            error_id,
+        })
+    }
+
+    /// Finish a reserved attempt when the OS could not start its worker thread.
+    pub fn fail_worker_start(&self, paths: &Paths, error: std::io::Error) {
+        self.fail_start(
+            paths,
+            StartError::new(
+                "TTSNative's reading engine couldn't be started.",
+                Some(error.to_string()),
+            ),
+        );
+    }
+
+    /// Starts a reserved attempt (stopping one that still runs) and returns how it went.
     pub fn start(&self, paths: &Paths) -> Status {
         self.stop();
-        self.set(Status::Starting);
-        let status = match self.spawn_and_wait(paths) {
-            Ok(port) => Status::Ready {
+        match self.spawn_and_wait(paths) {
+            Ok(port) => self.finish_start(Status::Ready {
                 url: format!("http://127.0.0.1:{port}/"),
                 origin: format!("http://127.0.0.1:{port}"),
-            },
+            }),
             Err(error) => {
-                note(paths, &format!("server did not start: {}", error.message));
                 self.stop();
-                Status::Failed {
-                    message: error.message,
-                    detail: error.detail,
-                }
+                self.fail_start(paths, error)
             }
-        };
-        self.set(status.clone());
-        status
+        }
     }
 
     fn spawn_and_wait(&self, paths: &Paths) -> Result<u16, StartError> {
@@ -265,6 +303,7 @@ fn configure_environment(command: &mut Command, paths: &Paths, version: &str, po
         .env("LTTS_AGENT_PORT", port.to_string())
         .env("LTTS_AGENT_UI_URL", format!("http://127.0.0.1:{port}"))
         .env("LTTS_DATA_DIR", paths.data())
+        .env("LTTS_ERROR_LOG_DIR", paths.logs())
         .env("LTTS_BUNDLED_MODELS_DIR", paths.runtime.join("models"))
         .env("LTTS_BUNDLED_BOOKS", "false")
         .env("LTTS_UV_BIN", paths.runtime.join("uv").join("uv.exe"))
@@ -315,15 +354,17 @@ fn contain(child: &Child) {
 #[cfg(not(windows))]
 fn contain(_child: &Child) {}
 
-/// Appends a line to `logs/desktop.log` (no document text or personal data is ever written).
+/// Appends a line to `logs/desktop.log`. Callers are responsible for the contents.
 pub fn note(paths: &Paths, message: &str) {
-    if let Ok(mut file) = OpenOptions::new()
+    let _ = append_note(paths, message);
+}
+
+pub(crate) fn append_note(paths: &Paths, message: &str) -> std::io::Result<()> {
+    let mut file = OpenOptions::new()
         .create(true)
         .append(true)
-        .open(paths.logs().join("desktop.log"))
-    {
-        let _ = writeln!(file, "{} {message}", crate::prefs::now());
-    }
+        .open(paths.logs().join("desktop.log"))?;
+    writeln!(file, "{} {message}", crate::prefs::now())
 }
 
 #[cfg(test)]
@@ -333,6 +374,41 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
+
+    #[test]
+    fn failed_starts_keep_their_reference_in_the_log_across_backend_instances() {
+        let root = std::env::temp_dir().join(startup_report::new_id());
+        let paths = Paths {
+            runtime: root.join("missing-runtime"),
+            root,
+        };
+        paths.ensure().unwrap();
+        let attempt = || {
+            let backend = Backend::new("2.5.0".into());
+            assert!(backend.begin_start());
+            assert!(!backend.begin_start());
+            let Status::Failed { error_id, .. } = backend.start(&paths) else {
+                panic!("the fixture has no installed runtime");
+            };
+            let status = serde_json::to_value(backend.status()).unwrap();
+            assert_eq!(status["errorId"], error_id);
+            assert!(backend.begin_start());
+            error_id
+        };
+        let first = attempt();
+        let second = attempt();
+        let log = std::fs::read_to_string(paths.logs().join("desktop.log")).unwrap();
+        std::fs::remove_dir_all(paths.root).unwrap();
+        assert_ne!(first, second);
+        for id in [first, second] {
+            assert_eq!(
+                log.matches(&format!("error_id={id} code=backend_start_failed"))
+                    .count(),
+                1
+            );
+        }
+        assert!(!log.contains("missing-runtime"));
+    }
 
     #[test]
     fn only_the_explicit_lan_tls_settings_pass_through() {
@@ -370,6 +446,10 @@ mod tests {
         assert_eq!(
             environment.get(&OsString::from("LTTS_DATA_DIR")),
             Some(&Some(paths.data().into_os_string()))
+        );
+        assert_eq!(
+            environment.get(&OsString::from("LTTS_ERROR_LOG_DIR")),
+            Some(&Some(paths.logs().into_os_string()))
         );
         assert_eq!(
             environment.get(&OsString::from("UNRELATED_SETTING")),
