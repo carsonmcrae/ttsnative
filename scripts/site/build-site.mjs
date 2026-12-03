@@ -115,7 +115,7 @@ function copyMedia(out, guides) {
   mkdirSync(path.join(out, 'media'), { recursive: true });
   const templates = path.join(repoRoot, 'site');
   const sources = [
-    ...readdirSync(templates, { recursive: true })
+    ...readdirSync(templates, { encoding: 'utf8', recursive: true })
       .filter((file) => file.endsWith('.html'))
       .map((file) => readFileSync(path.join(templates, file), 'utf8')),
     ...guides.map((guide) => guide.html),
@@ -360,7 +360,7 @@ async function main() {
   writeVerifiedPages(pages, out, base);
   writeFileSync(path.join(out, 'sitemap.xml'), sitemap(pages, base));
   writeFileSync(path.join(out, 'robots.txt'), robotsText(base));
-  const publicAssets = readdirSync(out, { recursive: true }).flatMap((file) => {
+  const publicAssets = readdirSync(out, { encoding: 'utf8', recursive: true }).flatMap((file) => {
     const stat = statSync(path.join(out, file));
     return stat.isFile() ? [{ file, size: stat.size }] : [];
   });

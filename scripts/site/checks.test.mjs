@@ -218,7 +218,7 @@ test('the production-mode build keeps new claims gated and advertises the two ve
     assert.match(tag, /\bpreload="none"/);
     assert.match(tag, /\bsrc="audio\/[^"]+\.mp3"/);
   }
-  const files = readdirSync(output, { recursive: true });
+  const files = readdirSync(output, { encoding: 'utf8', recursive: true });
   assert.ok(!files.includes(path.join('media', 'backup-recovery.mp4')));
   const walkthroughs = [...features.matchAll(/<video\b[^>]+>/gi)].map(([tag]) => tag);
   assert.equal(walkthroughs.length, 2);
