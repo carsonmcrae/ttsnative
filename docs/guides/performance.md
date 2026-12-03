@@ -42,32 +42,29 @@ every run.
 | Bare page, 20 minutes                                                    | 116 MB | 192 MB | still rising     | 192 MB           |
 | Bare page, clearing the element's source between sentences, 20 minutes   | 123 MB | 196 MB | still rising     | 196 MB           |
 
-- **Where it grows.** All of it is in the page's process, outside JavaScript: the JavaScript heap stays
-  at 9–17 MB for the whole session.
+- **Where it grows.** Most of the observed growth is outside the measured JavaScript heap, which
+  stayed at 9–17 MB for the whole session.
 - **Bare playback also grows.** A page that plays the same files on a single audio element grew
   4.3 MB a minute for the first 50 minutes against the reader's 5.3 MB, bending at the same point.
   Clearing the element's source between sentences produced similar growth. The player keeps
   metadata for a few sentences around the current one and cancels the rest. The server sends
   sentence audio with `Cache-Control: no-store`. These tests reproduce most of the growth outside
   the reader UI and leave the underlying allocations unidentified.
-- **It slows down, but does not stop.** For the first 600 sentences or so (50 minutes at 1×) the reader
-  grows about 5 MB a minute and ends up about 250 MB above the start. After that it grows about 0.5 MB a
-  minute: in the 115-minute session, from 399 MB at minute 50 to 429 MB at minute 115. At that pace each
-  further hour adds about 30 MB.
-- **The app's own share is small.** After the bend the bare page grows 0.2–0.3 MB a minute, so the app
-  adds about 15 MB an hour of its own, also outside JavaScript. The page does not grow with it: the
-  reader keeps the same 6,288 DOM nodes from the first sentence to the last, and its event listeners
-  (React's click handler on each sentence) are replaced and collected, not added. Where those 15 MB an
-  hour go was not traced; a Chromium memory-infra trace would break the page's process down further.
-- **Background music** adds a constant 50–60 MB, the two decoded tracks the music engine keeps; it does
-  not add growth.
+- **Growth slowed around minute 50.** In the 115-minute reader session, private memory rose from
+  156 MB to 399 MB in the first 50 minutes and from 399 MB to 429 MB over the next 65 minutes.
+- **The size of the app's contribution is unknown.** The late growth rates for the reader and the
+  bare page differed by roughly 15 MB/hour in this comparison. The measurement compares whole
+  renderer processes and leaves the underlying allocations unidentified. The reader held the same
+  6,288 DOM nodes from the first sentence to the last. The measured rates apply to these runs and
+  may vary on other machines, browser versions and longer sessions.
+- **Background music** raised the one-hour reading by 58 MB in these runs, close to its 58 MB
+  starting difference. The music engine keeps two decoded tracks.
 - **Little comes back while the page is open.** A minute's pause releases 18 MB of the page's process
   at most, and a simulated critical memory-pressure signal then releases 4 MB more at most.
 
-For planning: a reader tab in Chromium reaches about 400 MB in its first hour, or about 450 MB with
-background music, and then adds about 30 MB an hour. All of Chromium's processes together used
-600–660 MB after one hour and about 650 MB after two. This comparison covered desktop Chromium
-at 1×. The browser's own
+The reader's private process memory peaked at 405 MB in the one-hour Chromium run and 455 MB with
+background music. All Chromium processes together used 600–660 MB after one hour and about 650 MB
+near the end of the 115-minute run. This comparison covered desktop Chromium at 1×. The browser's own
 `performance.measureUserAgentSpecificMemory()` needs a cross-origin-isolated page, which TTSNative is
 not (it sends `Cross-Origin-Opener-Policy` but no `Cross-Origin-Embedder-Policy`), so the JavaScript
 heap figure comes from the DevTools protocol instead.
@@ -79,12 +76,31 @@ after closing the reader, and 78 MB after a document reload. These readings show
 process can reclaim part of the memory. Long-session memory on the released build and a reliable
 memory ceiling remain unmeasured.
 
-The reader releases the loaded clip and cancels obsolete prefetch when narration finishes,
-the sleep timer stops between sentences, or the listener moves to another playback position
-while paused. Ordinary Pause keeps the current clip ready to resume. A focused Chromium check
-observed the audio source clearing and its ready state resetting to zero after the sleep boundary
-and natural finish, while the saved position and replay continued to work. This verifies resource
-cleanup at those stops. Sustained playback memory still needs a longer comparison.
+The reader releases the loaded clip and cancels obsolete prefetch when narration finishes, the sleep
+timer stops between sentences, the listener changes position while paused, or the reader closes.
+Ordinary Pause keeps the current clip ready to resume. When an active seek or a voice or pace change
+must wait for sentence audio, the obsolete source is released immediately. A ready prefetch can
+still replace it directly. A generation failure also cancels pending prefetch while keeping prepared
+results available for retry. Focused Chromium playback observed the source clearing and the media
+ready state resetting to zero after a sleep boundary and natural finish, with saved position and
+replay working after cleanup.
+
+A five-cycle follow-up on Chromium 159 used the same controller and real audio element throughout
+each run. It served synthetic WAV files locally and simulated synthesis delays and failures. Each
+cycle played several clips, paused and resumed, sought, retried a failure, closed, and reopened.
+Before the fix the old source remained attached during all five slow and failed seeks, with three
+live prefetches after each failure. The updated controller had an empty source during the wait and
+zero live prefetches after each failure. All closes in both runs cleared the source, reduced its
+ready state to zero and emptied the controller cache. Late responses left the reopened session and
+saved reading position intact.
+
+Renderer private memory grew from 82.84 to 87.37 MB before the fix and from 83.41 to 87.98 MB after
+it, measured before playback and after the fifth close. The post-collection JavaScript heap went
+from roughly 0.78 to 1.11 MB in both runs. Both runs played the same clips and made 25 WAV requests.
+The tracked sources, cache entries and live requests did not build up between sessions. The short
+test showed similar process memory growth and leaves sustained narration and native allocation
+behavior open. A Chromium memory-infra trace could help attribute the allocations if further
+investigation is needed.
 
 A short follow-up on Chromium 159 played the same 40 seconds of synthetic PCM in separate
 browser processes. The table reports total renderer private memory.
