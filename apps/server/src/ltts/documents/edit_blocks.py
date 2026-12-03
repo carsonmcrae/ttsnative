@@ -66,7 +66,12 @@ def paragraphs(conn: sqlite3.Connection, document: str) -> dict[tuple[int, int],
 
 def get_rows(conn: sqlite3.Connection, loc: Location) -> list[sqlite3.Row]:
     return conn.execute(
-        "SELECT s.*" + ORIGINS + "WHERE s.document_id=? AND s.section_idx=? AND " + ROOT + "=? ORDER BY s.idx",
+        "SELECT s.*, i.indentation"
+        + ORIGINS
+        + "LEFT JOIN paragraph_indents i ON i.document_id=s.document_id AND i.paragraph_idx=s.paragraph_idx "
+        + "WHERE s.document_id=? AND s.section_idx=? AND "
+        + ROOT
+        + "=? ORDER BY s.idx",
         (loc.document, loc.section, loc.root),
     ).fetchall()
 

@@ -259,6 +259,8 @@ export function DocumentText({
         Bookmarked
       </span>
       {blocks.map((block) => {
+        const override = block.segments[0]?.indentation;
+        const indented = override == null ? indentParagraphs : override === 'indent';
         const content = block.segments.map((segment, position) => {
           const style = styled?.get(segment.index);
           const effect = effects?.get(segment.index);
@@ -324,10 +326,7 @@ export function DocumentText({
             {content}
           </h2>
         ) : (
-          <p
-            key={block.key}
-            className={indentParagraphs ? 'mb-[1.1em] indent-[1.5em]' : 'mb-[1.1em]'}
-          >
+          <p key={block.key} className={indented ? 'mb-[1.1em] indent-[1.5em]' : 'mb-[1.1em]'}>
             {content}
           </p>
         );

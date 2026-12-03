@@ -28,6 +28,7 @@ const entry = {
   paragraphIndex: 0,
   before: 'Cat.',
   after: 'Cat ran.',
+  indentationChanged: false,
   active: true,
   action: 'edit' as const,
   createdAt: '2026-11-29T12:00:00Z',

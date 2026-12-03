@@ -32,6 +32,14 @@ export function isRevisionConflict(error: unknown) {
   return error instanceof ApiError && ['stale_revision', 'stale_paragraph'].includes(error.code);
 }
 
+export function isIndentationOnly(action: EditAction, editor?: EditorState) {
+  if (action.mode === 'edit') {
+    return action.body.indentation !== undefined && action.body.text === action.body.expectedText;
+  }
+  const entry = editor?.history.find((edit) => edit.version === action.body.editId);
+  return Boolean(entry?.indentationChanged && entry.before === entry.after);
+}
+
 export function useDocumentEditor(id: string, enabled: boolean) {
   return useQuery({
     queryKey: editorKey(id),
@@ -48,7 +56,8 @@ export function useDocumentEdit(id: string) {
         method: 'POST',
         json: body,
       }),
-    onSuccess: async (state, { body, mode }) => {
+    onSuccess: async (state, action) => {
+      const { body, mode } = action;
       client.setQueryData(editorKey(id), state);
       const firstAffected =
         mode === 'edit'
@@ -56,6 +65,11 @@ export function useDocumentEdit(id: string) {
           : (body.sectionIndex ??
             state.history.find((edit) => edit.version === body.editId)?.sectionIndex ??
             0);
+      if (isIndentationOnly(action, state)) {
+        // A section boundary can fall inside one paragraph, whose two fragments share a setting.
+        await client.invalidateQueries({ queryKey: [...keys.document(id), 'sections'] });
+        return;
+      }
       await Promise.all([
         client.invalidateQueries({ queryKey: keys.documents, exact: true }),
         client.invalidateQueries({ queryKey: keys.document(id), exact: true }),

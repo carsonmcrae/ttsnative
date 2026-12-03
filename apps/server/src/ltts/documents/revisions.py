@@ -11,11 +11,12 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from dataclasses import dataclass
 from typing import Any, cast
 
 from ltts.common import utc_now
 from ltts.db import Database
-from ltts.documents import edit_cleanup
+from ltts.documents import edit_cleanup, paragraph_indents
 from ltts.documents.comments import changes, move_comments
 from ltts.documents.edit_anchors import remap
 from ltts.documents.edit_blocks import (
@@ -28,11 +29,20 @@ from ltts.documents.edit_blocks import (
     pieces,
     text_of,
 )
-from ltts.documents.edit_models import EditorState, EditOut, EditRequest, RestoreRequest
+from ltts.documents.edit_models import EditorState, EditOut, EditRequest, Indentation, RestoreRequest
 from ltts.documents.emphasis import restore_emphasis
 from ltts.documents.normalize import clean_text, word_count
+from ltts.documents.paragraph_indents import IndentPlan, Indents
 from ltts.documents.structures import BlockKind, ParagraphFormat
 from ltts.errors import ConflictError, NotFoundError
+
+
+@dataclass(frozen=True, slots=True)
+class _Change:
+    before: str
+    after: str
+    prior: Indents
+    updated: Indents
 
 
 def version(conn: sqlite3.Connection, document: str) -> int:
@@ -57,6 +67,7 @@ def state(db: Database, document: str) -> EditorState:
                 created_at=r["created_at"],
                 active=r["active"],
                 action=r["action"],
+                indentation_changed=r["before_indents"] is not None,
             )
             for r in conn.execute(
                 "SELECT * FROM paragraph_edits WHERE document_id=? ORDER BY version DESC", (document,)
@@ -78,6 +89,9 @@ def _lock(conn: sqlite3.Connection, document: str, expected: int) -> None:
     _document(conn, document)
     if expected != version(conn, document):
         raise ConflictError("A newer edit was saved. Reload the paragraph before saving.", code="stale_revision")
+
+
+def _require_idle_export(conn: sqlite3.Connection, document: str) -> None:
     if conn.execute(
         """SELECT 1 FROM jobs WHERE kind='export' AND status IN ('queued','running')
                        AND json_extract(payload_json,'$.documentId')=?""",
@@ -86,16 +100,30 @@ def _lock(conn: sqlite3.Connection, document: str, expected: int) -> None:
         raise ConflictError("Pause the active audiobook export before editing its text.", code="edit_during_export")
 
 
-def _apply(conn: sqlite3.Connection, loc: Location, text: str, limit: int | None, *, action: str = "edit") -> None:
+def _apply(
+    conn: sqlite3.Connection,
+    loc: Location,
+    text: str,
+    limit: int | None,
+    *,
+    action: str = "edit",
+    indent_plan: IndentPlan = paragraph_indents.carry,
+) -> None:
     doc = _document(conn, loc.document)
     sections: list[dict[str, Any]] = json.loads(doc["sections_json"])
     old = get_rows(conn, loc)
     before = text_of(old)
     start, kind = (old[0]["idx"], cast(BlockKind, old[0]["kind"])) if old else insertion_point(conn, loc)
     after = clean_text(text)
+    original_indents: dict[int, Indentation | None] = {row["paragraph_idx"]: row["indentation"] for row in old}
+    prior = list(original_indents.values())
     if before == after:
+        _reformat(conn, loc, kind, before, original_indents, (action, indent_plan))
         return
+    _require_idle_export(conn, loc.document)
     new = pieces(conn, loc, kind, after)
+    new_ids = list(dict.fromkeys(s.paragraph_index for s in new))
+    updated = indent_plan(prior, len(new_ids))
     original = conn.execute(
         "SELECT json_extract(formatting, ?) FROM document_sources WHERE document_id=?",
         (f'$."{loc.root}"', loc.document),
@@ -158,22 +186,55 @@ def _apply(conn: sqlite3.Connection, loc: Location, text: str, limit: int | None
     actual = text_of(get_rows(conn, loc))
     edit_cleanup.recover(conn, loc, start, actual)
     move_comments(conn, loc, before, actual)
+    if prior != updated or list(original_indents) != new_ids:
+        paragraph_indents.write(conn, loc.document, list(original_indents), new_ids, updated)
+    _record(conn, loc, kind, _Change(before, actual, prior, updated), action, recorded)
+
+
+def _reformat(
+    conn: sqlite3.Connection,
+    loc: Location,
+    kind: BlockKind,
+    text: str,
+    original: dict[int, Indentation | None],
+    change: tuple[str, IndentPlan],
+) -> None:
+    action, plan = change
+    old = list(original.values())
+    updated = plan(old, len(old))
+    if updated != old:
+        ids = list(original)
+        paragraph_indents.write(conn, loc.document, ids, ids, updated)
+        _record(conn, loc, kind, _Change(text, text, old, updated), action, "[]")
+
+
+def _record(
+    conn: sqlite3.Connection,
+    loc: Location,
+    kind: BlockKind,
+    change: _Change,
+    action: str,
+    cleanup: str,
+) -> None:
+    has_indent_change = change.prior != change.updated and any(change.prior + change.updated)
     conn.execute(
         """INSERT INTO paragraph_edits
                     (document_id,version,section_idx,paragraph_idx,kind,before_text,after_text,created_at,
-                     active,action,cleanup_before) VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                     active,action,cleanup_before,before_indents,after_indents) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (
             loc.document,
             version(conn, loc.document) + 1,
             loc.section,
             loc.root,
             kind,
-            before,
-            actual,
+            change.before,
+            change.after,
             utc_now(),
             action == "edit",
             action,
-            recorded,
+            cleanup,
+            json.dumps(change.prior) if has_indent_change else None,
+            json.dumps(change.updated) if has_indent_change else None,
         ),
     )
 
@@ -188,7 +249,19 @@ def apply(db: Database, document: str, body: EditRequest, limit: int) -> None:
         if body.expected_text is not None and target != body.expected_text:
             raise ConflictError("This paragraph has changed. Reload it before saving.", code="stale_paragraph")
         whole = text_of(rows)
-        _apply(conn, loc, whole[:start] + body.text + whole[start + len(target) :], limit)
+        ids = list(dict.fromkeys(row["paragraph_idx"] for row in rows))
+        index = ids.index(body.paragraph_index)
+        if body.indentation is not None and rows[0]["kind"] != "paragraph":
+            raise ConflictError("Indentation is available for paragraphs.", code="indentation_requires_paragraph")
+        _apply(
+            conn,
+            loc,
+            whole[:start] + body.text + whole[start + len(target) :],
+            limit,
+            indent_plan=lambda prior, count: paragraph_indents.replace(
+                prior, count, index, body.indentation, changed="indentation" in body.model_fields_set
+            ),
+        )
 
 
 def _replacement(expected: str, replacement: str, current: str) -> str:
@@ -217,7 +290,19 @@ def _undo(conn: sqlite3.Connection, document: str, edit: int, limit: int) -> Non
         (row["after_text"], row["before_text"]) if row["active"] else (row["before_text"], row["after_text"])
     )
     current = text_of(get_rows(conn, loc))
-    _apply(conn, loc, _replacement(expected, replacement, current), limit, action="undo" if row["active"] else "redo")
+    expected_indents, replacement_indents = (
+        (row["after_indents"], row["before_indents"])
+        if row["active"]
+        else (row["before_indents"], row["after_indents"])
+    )
+    _apply(
+        conn,
+        loc,
+        current if expected == replacement else _replacement(expected, replacement, current),
+        limit,
+        action="undo" if row["active"] else "redo",
+        indent_plan=lambda prior, count: paragraph_indents.undo(prior, count, expected_indents, replacement_indents),
+    )
     conn.execute("UPDATE paragraph_edits SET active=1-active WHERE document_id=? AND version=?", (document, edit))
 
 
@@ -240,7 +325,14 @@ def restore(db: Database, document: str, body: RestoreRequest, limit: int) -> No
         # Restoring a long paragraph before shortening another can temporarily exceed the book's
         # limit. Only the complete restored version becomes visible outside this transaction.
         for (section, root), original in targets.items():
-            _apply(conn, Location(document, section, root), original, None, action="restore")
+            _apply(
+                conn,
+                Location(document, section, root),
+                original,
+                None,
+                action="restore",
+                indent_plan=lambda _prior, count: [None] * count,
+            )
         if _document(conn, document)["char_count"] > limit:
             raise ConflictError("The restored version exceeds the document text limit.", code="text_limit")
         conn.execute(

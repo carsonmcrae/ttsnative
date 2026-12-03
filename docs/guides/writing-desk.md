@@ -10,8 +10,11 @@ Open **Version history** to compare earlier saved text and restore it as a new r
 
 In the reading copy, open **Reading settings** and turn on **Indent paragraphs** to indent the first line of each paragraph. This display preference is saved for that book on the current device.
 
+On the computer running TTSNative, use **Edit text** to override indentation for an individual
+paragraph in the reading copy. The choice is saved with that copy. [Paragraph indentation](../wiki/Reading-Documents.md#paragraph-indentation)
+
 Open [Narration rules](../wiki/Reading-Documents.md#narration-rules) under **Reading settings** to
-preview a different pace for sentences with bold or italic text, or add time after headings and
+preview a different pace for whole sentences containing bold or italic text, or add time after headings and
 paragraphs. Saved rules apply to playback and audio exports of that book.
 
 To set a custom pause, select a sentence in the reading copy, open **Voice and effect**, then choose **Custom duration** under **Pause after it**. Enter 0 to 10 seconds and choose **Apply**. The pause applies to playback and new audio exports of that copy.

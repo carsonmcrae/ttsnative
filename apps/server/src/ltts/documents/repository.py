@@ -22,6 +22,7 @@ from typing import cast
 from ltts.common import utc_now
 from ltts.db import Database
 from ltts.documents.edit_blocks import move_section_anchors
+from ltts.documents.edit_models import Indentation
 from ltts.documents.originals import Source, StoredMarkdown, markdown_source, save_source
 from ltts.documents.schemas import (
     CHARS_PER_SECOND,
@@ -204,12 +205,14 @@ class DocumentRepository:
     def section(self, document_id: str, section_index: int) -> SectionContent:
         with self._db.connect() as conn:
             rows = conn.execute(
-                "SELECT * FROM segments WHERE document_id = ? AND section_idx = ? ORDER BY idx",
+                """SELECT s.*, p.indentation FROM segments s
+                   LEFT JOIN paragraph_indents p ON p.document_id = s.document_id AND p.paragraph_idx = s.paragraph_idx
+                   WHERE s.document_id = ? AND s.section_idx = ? ORDER BY s.idx""",
                 (document_id, section_index),
             ).fetchall()
         if not rows:
             raise NotFoundError(_SECTION_GONE, code="section_not_found")
-        return SectionContent(section_index=section_index, segments=[_segment(r) for r in rows])
+        return SectionContent(section_index=section_index, segments=[_segment(r, r["indentation"]) for r in rows])
 
     def segments_detail(self, document_id: str) -> list[SegmentOut]:
         """Every segment of a document, in order, with its paragraph and kind."""
@@ -326,7 +329,7 @@ def _move_start(
     conn.execute("UPDATE segments SET boundary = 'section' WHERE document_id = ? AND idx = ?", (document_id, start - 1))
 
 
-def _segment(r: sqlite3.Row) -> SegmentOut:
+def _segment(r: sqlite3.Row, indentation: Indentation | None = None) -> SegmentOut:
     return SegmentOut(
         index=r["idx"],
         section_index=r["section_idx"],
@@ -334,4 +337,5 @@ def _segment(r: sqlite3.Row) -> SegmentOut:
         kind=r["kind"],
         boundary=r["boundary"],
         text=r["text"],
+        indentation=indentation,
     )

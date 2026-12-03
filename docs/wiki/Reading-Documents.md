@@ -241,9 +241,10 @@ pace rule. With both pace rules enabled, bold takes priority when the same sente
 italics. An explicit sentence pause takes priority over either automatic pause. A passage can use
 both a pace rule and a pause rule. The reader keeps the original words, pronunciations, and cast.
 
-Pace rules apply to the whole sentence to keep the voice continuous. Kokoro and Piper support them.
-When a sentence mixes voices, any voice without speaking pace control uses the normal delivery.
-Pause rules work with any voice. **Indent paragraphs** separately changes the display on this device.
+Bold and italic rules adjust the pace of the whole matching sentence, including its unformatted
+words. Kokoro and Piper support these pace changes. When a sentence mixes voices, any voice without
+speaking pace control uses its usual delivery. Pause rules work with any voice. Use
+[paragraph indentation](#paragraph-indentation) to change the reading layout.
 
 New imports retain authored bold and italic formatting from Markdown, HTML, EPUB, and directly
 formatted Word runs. Reimport an older book to pick up formatting cues it did not retain. Visual
@@ -355,6 +356,27 @@ itself when your system asks for more contrast. In Windows high-contrast themes 
 theme's colours. **Playback highlighting** lets you choose sentence and individual-word tracking,
 sentence highlighting alone, or turn visual highlighting off. Word tracking uses measured timings
 where the voice provides them.
+
+### Paragraph indentation
+
+In **Reading settings**, turn on **Indent paragraphs** to indent the first line of each paragraph
+by default. The book saves this display preference on the current device.
+
+On the computer running TTSNative, choose **Edit text** in the reader and select a paragraph.
+Set **Paragraph indentation** before selecting **Save edit**.
+
+- **Use book default** follows **Indent paragraphs** on the device where you read.
+- **Indent** indents the first line even with the book default off.
+- **No indent** keeps the first line flush even with the book default on.
+
+The individual choice is saved with that book in the library and appears when you read on a paired
+phone. Splitting a paragraph gives the new paragraphs its indentation choice. Removing a paragraph
+also removes its saved choice. Undoing a split in **Edit history** brings the paragraph back
+together with its previous indentation. Restoring the original text returns the restored
+paragraphs to **Use book default**.
+
+Library backups include saved indentation choices. These choices control the reading layout.
+Use [narration rules](#narration-rules) for automatic pauses after paragraphs.
 
 ## Resume
 

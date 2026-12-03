@@ -384,6 +384,17 @@ MIGRATIONS: tuple[str, ...] = (
         rules_json TEXT NOT NULL
     );
     """,
+    # 27: display-only paragraph indentation and its reversible edit history.
+    """
+    CREATE TABLE IF NOT EXISTS paragraph_indents (
+        document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+        paragraph_idx INTEGER NOT NULL,
+        indentation TEXT NOT NULL CHECK (indentation IN ('indent', 'no-indent')),
+        PRIMARY KEY (document_id, paragraph_idx)
+    );
+    ALTER TABLE paragraph_edits ADD COLUMN before_indents TEXT;
+    ALTER TABLE paragraph_edits ADD COLUMN after_indents TEXT;
+    """,
 )
 
 

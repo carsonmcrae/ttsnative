@@ -4748,6 +4748,11 @@ export type components = {
       before: string;
       /** Createdat */
       createdAt: string;
+      /**
+       * Indentationchanged
+       * @default false
+       */
+      indentationChanged: boolean;
       /** Paragraphindex */
       paragraphIndex: number;
       /** Sectionindex */
@@ -4761,6 +4766,8 @@ export type components = {
       expectedText?: string | null;
       /** Expectedversion */
       expectedVersion: number;
+      /** Indentation */
+      indentation?: ('indent' | 'no-indent') | null;
       /** Paragraphindex */
       paragraphIndex: number;
       /** Sectionindex */
@@ -6419,6 +6426,8 @@ export type components = {
        * @enum {string}
        */
       boundary: 'sentence' | 'line' | 'paragraph' | 'section';
+      /** Indentation */
+      indentation?: ('indent' | 'no-indent') | null;
       /** Index */
       index: number;
       /**

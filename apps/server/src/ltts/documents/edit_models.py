@@ -13,6 +13,7 @@ from pydantic import Field
 from ltts.common import ApiModel
 
 Index = Annotated[int, Field(ge=0)]
+Indentation = Literal["indent", "no-indent"]
 
 
 class EditRequest(ApiModel):
@@ -21,6 +22,7 @@ class EditRequest(ApiModel):
     paragraph_index: Index
     text: str = Field(max_length=2_000_000)
     expected_text: str | None = Field(default=None, max_length=2_000_000)
+    indentation: Indentation | None = None  # omit to keep the existing override, null to use the book default
 
 
 class RestoreRequest(ApiModel):
@@ -38,6 +40,7 @@ class EditOut(ApiModel):
     created_at: str
     active: bool
     action: Literal["edit", "undo", "redo", "restore"]
+    indentation_changed: bool = False
 
 
 class EditorState(ApiModel):

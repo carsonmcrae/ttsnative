@@ -35,7 +35,8 @@ def discard_stale(conn: sqlite3.Connection, document: str, start: int, end: int)
 def recover(conn: sqlite3.Connection, loc: Location, start: int, text: str) -> None:
     row = conn.execute(
         """SELECT cleanup_before FROM paragraph_edits WHERE document_id=? AND section_idx=?
-                       AND paragraph_idx=? AND before_text=? ORDER BY version DESC LIMIT 1""",
+                       AND paragraph_idx=? AND before_text=? AND before_text<>after_text
+                       ORDER BY version DESC LIMIT 1""",
         (loc.document, loc.section, loc.root, text),
     ).fetchone()
     if row:

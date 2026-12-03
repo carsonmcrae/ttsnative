@@ -285,11 +285,12 @@
       "id": "editing-documents",
       "title": "Correct the text of an imported document",
       "summary": "Fix spelling or extraction errors in the reader and review your changes before sharing a revised copy.",
-      "terms": "edit editing typing proofread paragraph OCR source original history undo redo review comment annotation export DOCX TXT HTML PDF",
+      "terms": "edit editing typing proofread paragraph indent indentation OCR source original history undo redo review comment annotation export DOCX TXT HTML PDF",
       "target": "uploads",
       "steps": [
         "Open a document in Library. Choose Edit text in the reader, or select a passage before opening the editor.",
         "Choose a paragraph, edit Reading text and select Save edit. Use a blank line to split a paragraph.",
+        "Under Paragraph indentation, choose Use book default, Indent, or No indent, then select Save edit. Your choice changes the reading layout.",
         "Open Edit history to compare the original passage and the revised text. Use Undo edit or Redo edit to move between saved states.",
         "Select a passage and choose Add a comment to keep a private note with the document. Review detached comments after editing their passages.",
         "Use Export document to save the revised text. Choose Original imported file when you want the retained source file.",

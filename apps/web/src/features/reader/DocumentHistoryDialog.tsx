@@ -145,7 +145,10 @@ function HistoryEntries({
                 <time dateTime={edit.createdAt}>{new Date(edit.createdAt).toLocaleString()}</time>
                 {edit.action === 'edit' && status}
               </p>
-              <ChangeText edit={edit} />
+              {edit.indentationChanged ? (
+                <p className="text-sm">Paragraph indentation changed.</p>
+              ) : null}
+              {edit.before !== edit.after ? <ChangeText edit={edit} /> : null}
               {edit.action === 'edit' ? (
                 <Button
                   className="justify-self-start"
@@ -184,7 +187,7 @@ export function DocumentHistoryDialog({
       title={restore ? RESTORE_TITLES[restore] : 'Edit history'}
       description={
         restore
-          ? 'This restores the text and keeps its edit history. Comments whose passages change may become detached.'
+          ? 'This restores the text and paragraph indentation and keeps the edit history. Comments whose passages change may become detached.'
           : undefined
       }
       size="lg"

@@ -81,9 +81,13 @@ function EditForm({
   const [expectedVersion] = useState(version);
   const [passage, setPassage] = useState(selection?.passage ?? passages[0]!);
   const [text, setText] = useState(passage.text);
+  const originalIndentation = passage.segments[0]?.indentation ?? null;
+  const [indentation, setIndentation] = useState(originalIndentation);
   const [copyStatus, setCopyStatus] = useState('');
   const field = useRef<HTMLTextAreaElement>(null);
   const stale = version !== expectedVersion;
+  const changedIndentation = indentation !== originalIndentation;
+  const dirty = text !== passage.text || changedIndentation;
 
   return (
     <Dialog
@@ -108,7 +112,7 @@ function EditForm({
           <Button
             variant="primary"
             loading={busy}
-            disabled={stale || text === passage.text}
+            disabled={stale || !dirty}
             onClick={() =>
               onSave({
                 expectedVersion,
@@ -116,6 +120,7 @@ function EditForm({
                 sectionIndex: section.index,
                 paragraphIndex: passage.index,
                 text,
+                ...(changedIndentation ? { indentation } : {}),
               })
             }
           >
@@ -154,14 +159,39 @@ function EditForm({
         <PassagePicker
           passages={passages}
           index={passage.index}
-          disabled={busy || text !== passage.text}
+          disabled={busy || dirty}
           onChange={(index) => {
             const next = passages.find((item) => item.index === index);
             if (!next) return;
             setPassage(next);
             setText(next.text);
+            setIndentation(next.segments[0]?.indentation ?? null);
           }}
         />
+        {passage.segments[0]?.kind === 'paragraph' ? (
+          <Field
+            label="Paragraph indentation"
+            hint="Affects the reading layout. Narration timing is set in Narration rules."
+            className="max-w-md min-w-0"
+          >
+            {({ id, describedBy }) => (
+              <Select
+                id={id}
+                aria-describedby={describedBy}
+                value={indentation ?? ''}
+                disabled={busy}
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  setIndentation(value === 'indent' || value === 'no-indent' ? value : null);
+                }}
+              >
+                <option value="">Use book default</option>
+                <option value="indent">Indent</option>
+                <option value="no-indent">No indent</option>
+              </Select>
+            )}
+          </Field>
+        ) : null}
         <Field
           label="Reading text"
           hint="Use a blank line to split this paragraph, or clear the text to remove it. Your imported file is preserved."

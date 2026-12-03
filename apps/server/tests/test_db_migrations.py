@@ -27,7 +27,7 @@ from ltts.config import Settings
 from ltts.container import build_services
 from ltts.db import MIGRATIONS, Database
 
-CURRENT = 26
+CURRENT = 27
 OWNED = {
     14: {"folders", "document_shelf", "document_genres", "document_tags", "collections", "collection_documents"},
     15: {"bundled_documents", "hidden_works"},
@@ -40,6 +40,7 @@ OWNED = {
     23: {"manuscripts"},
     25: {"manuscript_revisions", "manuscript_chapter_bodies", "manuscript_revision_chapters"},
     26: {"document_narration_rules"},
+    27: {"paragraph_indents"},
 }
 ADDED = set().union(*OWNED.values())
 DOC = "d" * 32

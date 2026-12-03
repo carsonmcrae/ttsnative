@@ -8,6 +8,50 @@
 import { expect, test } from '@playwright/test';
 import { pasteText } from './helpers';
 
+test('manual indentation overrides the book default on a small screen @mobile', async ({
+  page,
+}) => {
+  const firstText = 'They carried the book upstairs and opened it by the window. '
+    .repeat(16)
+    .trim();
+  await pasteText(page, firstText + '\n\nThe second paragraph is shorter.', 'Manual indentation');
+  const book = page.url();
+  const paragraphs = page.locator('.reader-text p');
+  const first = paragraphs.first();
+  const second = paragraphs.nth(1);
+  const edit = page.getByRole('dialog', { name: 'Edit reading text' });
+  const change = async (before: string, next: string) => {
+    await page.getByRole('button', { name: 'Edit text' }).click();
+    const indentation = edit.getByRole('combobox', { name: 'Paragraph indentation' });
+    await expect(indentation).toHaveValue(before);
+    await indentation.selectOption(next);
+    await expect(edit.getByLabel('Reading text')).toHaveValue(firstText);
+    await edit.getByRole('button', { name: 'Save edit' }).click();
+    await expect(edit).toBeHidden();
+  };
+
+  await expect(first).toHaveCSS('text-indent', '0px');
+  await change('', 'indent');
+  await expect(first).not.toHaveCSS('text-indent', '0px');
+  await expect(second).toHaveCSS('text-indent', '0px');
+  expect(await first.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(
+    await first.evaluate((element) => element.clientWidth),
+  );
+  await page.getByText('Reading settings', { exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Indent paragraphs' }).check();
+  await change('indent', 'no-indent');
+  await page.reload();
+  await expect(first).toHaveCSS('text-indent', '0px');
+  await expect(second).not.toHaveCSS('text-indent', '0px');
+
+  await pasteText(page, 'This other book uses the default.', 'Independent paragraph');
+  await expect(first).toHaveCSS('text-indent', '0px');
+  await page.goto(book);
+  await expect(second).not.toHaveCSS('text-indent', '0px');
+  await change('no-indent', '');
+  await expect(first).not.toHaveCSS('text-indent', '0px');
+});
+
 test('revises a passage, preserves its source and shows detached private comments', async ({
   page,
 }) => {
