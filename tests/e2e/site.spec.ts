@@ -6,7 +6,6 @@
  *   accessibility on a website build served over loopback.
  * Does NOT belong: The app (the other specs) or the page's wording.
  */
-import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync, statSync } from 'node:fs';
@@ -17,6 +16,7 @@ import { formatDate, readReleases } from '../../scripts/lib/releases.mjs';
 import { seriousViolations } from './helpers';
 import { blogTests } from './site-blog';
 import { guideTests } from './site-guides';
+import { fakeSpeech, playbackTests } from './site-playback';
 
 /**
  * A local build treats every finished notes file in docs/releases as released, newest first, so the
@@ -40,6 +40,7 @@ const TYPES: Record<string, string> = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.webp': 'image/webp',
+  '.mp3': 'audio/mpeg',
   '.woff2': 'font/woff2',
   '.xml': 'application/xml',
   '.txt': 'text/plain',
@@ -75,92 +76,7 @@ test.afterAll(() => {
   server.close();
 });
 
-/**
- * A scripted SpeechSynthesis: one voice on the device, one online; records what it was asked and
- * queues utterances like a browser (window.finishUtterance() ends the one being spoken).
- */
-async function fakeSpeech(page: Page, hasDeviceVoice = true, extraVoices = 0) {
-  const options = { includeDeviceVoice: hasDeviceVoice, extra: extraVoices };
-  await page.addInitScript(({ includeDeviceVoice, extra }) => {
-    const spoken: { text: string; rate: number; voice: string }[] = [];
-    const voices = [
-      {
-        name: 'Cloud Natural Voice',
-        lang: 'en-US',
-        localService: false,
-        voiceURI: 'cloud',
-        default: false,
-      },
-      {
-        name: 'Device Voice',
-        lang: 'en-US',
-        localService: true,
-        voiceURI: 'device',
-        default: true,
-      },
-    ];
-    for (let index = 0; index < extra; index++) {
-      voices.push({
-        ...voices[0],
-        name: 'Online voice with a long descriptive name ' + index,
-        voiceURI: 'extra-' + index,
-      });
-    }
-    class Utterance {
-      text: string;
-      rate = 1;
-      lang = '';
-      voice: { name: string } | null = null;
-      onstart: (() => void) | null = null;
-      onend: (() => void) | null = null;
-      onerror: ((event: { error: string }) => void) | null = null;
-      constructor(text: string) {
-        this.text = text;
-      }
-    }
-    const queue: Utterance[] = [];
-    let paused = false;
-    // The real speechSynthesis is a read-only accessor, so it is redefined rather than assigned.
-    Object.defineProperties(window, {
-      SpeechSynthesisUtterance: { value: Utterance, configurable: true },
-      spoken: { value: spoken },
-      finishUtterance: {
-        value: () => {
-          if (paused) return;
-          const finished = queue.shift();
-          const queued = queue[0];
-          finished?.onend?.();
-          queued?.onstart?.();
-        },
-      },
-      speechSynthesis: {
-        configurable: true,
-        value: {
-          getVoices: () => (includeDeviceVoice ? voices : voices.slice(0, 1)),
-          addEventListener: () => undefined,
-          get paused() {
-            return paused;
-          },
-          pause: () => {
-            paused = true;
-          },
-          resume: () => {
-            paused = false;
-          },
-          cancel: () => {
-            spoken.push({ text: '(cancel)', rate: 0, voice: '' });
-            for (const u of queue.splice(0)) u.onerror?.({ error: 'interrupted' });
-          },
-          speak: (u: Utterance) => {
-            spoken.push({ text: u.text, rate: u.rate, voice: u.voice?.name ?? '' });
-            queue.push(u);
-            if (queue.length === 1) u.onstart?.();
-          },
-        },
-      },
-    });
-  }, options);
-}
+playbackTests(() => BASE);
 
 test.describe('website @site @cross-browser', () => {
   test('calls to action reach their pages, and social links use the base URL', async ({ page }) => {

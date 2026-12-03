@@ -18,9 +18,15 @@
     }
   }
 
+  const observedSamples = new Set();
   for (const sample of samples) {
+    sample.addEventListener('pause', () => observedSamples.delete(sample));
+    sample.addEventListener('ended', () => observedSamples.delete(sample));
     sample.addEventListener('play', () => {
       if (sample.paused) return;
+      observedSamples.add(sample);
+      // A second recording can become unpaused before its queued play event arrives.
+      if (samples.some((other) => !other.paused && !observedSamples.has(other))) return;
       pauseSamples(sample);
       $('speech-stop')?.click();
     });

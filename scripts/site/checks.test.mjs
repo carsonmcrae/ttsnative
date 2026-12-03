@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -205,6 +205,22 @@ test('the production-mode build keeps new claims gated and advertises the two ve
   assert.ok(destinations.has('#download'));
   assert.ok(home.includes('"softwareVersion": "2.3.0"'));
   assert.match(home, /id="speech"/);
+  const samples = [...home.matchAll(/<audio\b[^>]+>/gi)].map(([tag]) => tag);
+  assert.equal(samples.length, 7);
+  for (const tag of samples) {
+    assert.match(tag, /\bpreload="none"/);
+    assert.match(tag, /\bsrc="audio\/[^"]+\.mp3"/);
+  }
+  const files = readdirSync(output, { recursive: true });
+  assert.deepEqual(
+    files.filter((file) =>
+      /(?:kokoro|ort-wasm|onnxruntime|phonemizer|transformers|prototype)[^/]*\.(?:m?js|map)$|\.(?:onnx|wasm|bin|safetensors)$/i.test(
+        file,
+      ),
+    ),
+    [],
+    'The published site must contain no browser model or inference runtime',
+  );
   assert.match(home, /aria-current="page">Home/);
   const homeLinks = new Set(
     [...home.matchAll(/<a\b[^>]*\shref="([^"]+)"/gi)].map((match) => match[1]),
