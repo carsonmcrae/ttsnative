@@ -138,17 +138,17 @@ diffusers accepts any Pillow. The licence is unchanged (MIT-CMU). Only Pillow mo
   someone to create an environment with the `virtualenv` command, give it a name holding `\$(...)`,
   and activate it in bash.
 - **The fix.** The lock first moved to 21.14.7 (2026-10-12) and, once that version was reported too,
-  to 21.14.10 (2026-10-17; no advisories are open against it), through a per-package exception to
+  to 21.14.10 (2026-10-17), through a per-package exception to
   the 14-day cool-down and a floor of `virtualenv>=21.14.9` in `override-dependencies`. Nothing else
-  in the lock changed, and `s3tokenizer` stays at 0.3.0. The exception line in `pyproject.toml` says
-  to drop it after 2026-10-31, when the release is two weeks old.
+  in the lock changed, and `s3tokenizer` stayed at 0.3.0. The later advisory GHSA-cx6f-vjhg-g3cc
+  also affects 21.14.10. The lock now takes 21.14.13, which fixes it.
 - **Still installed.** `uv sync --no-dev` leaves out only this project's own development group; it
   can't drop `pre-commit` or `virtualenv`, because `s3tokenizer` declares `pre-commit` as a runtime
-  requirement. Both stay in the environment, `virtualenv` at 21.14.10 and unused. Removing them would
+  requirement. Both stay in the environment, and `virtualenv` is unused. Removing them would
   take an override that marks `pre-commit` as never installed, as this file already does for gradio;
   that is a change for a later release, not a release-week one.
 - **Revisit.** Reassess if `s3tokenizer` drops the `pre-commit` requirement (then both packages can
-  leave the environment altogether), or if a newer advisory names 21.14.10.
+  leave the environment altogether), or if a newer advisory affects the locked version.
 
 ### Verification
 
@@ -178,25 +178,26 @@ install. The exception was removed on 2026-10-30, once the 14-day window covered
 
 `certifi` 2026.10.19 (uploaded 2026-10-20) fixes GHSA-6q48-6c7w-9gw2, which `pip-audit` began reporting
 against 2026.7.22 on 2026-10-20 and which failed the security job for every pull request. Both Python
-projects take it through a security exception (`exclude-newer-package`, cut-off 2026-10-21) rather than
-waiting out the cool-down; certifi is Mozilla's CA bundle as data, with no install-time code. Remove the
-exception after 2026-11-03.
+projects took it through a security exception (`exclude-newer-package`, cut-off 2026-10-21). Certifi is
+Mozilla's CA bundle as data, with no install-time code.
 
-`Pillow` 13.0.0 (uploaded 2026-10-16) comes into the worker through the same kind of security exception
-(cut-off 2026-10-17), for the [nine advisories above](#pillow-13-2026-10-20); it ships wheels, so nothing
-is built on install. Remove the exception after 2026-10-30. Dependabot runs uv with these settings, so
-its security update fails (`dependency_file_not_resolvable`) while the fixed release is still inside the
-window, as it did for Pillow; add the exception by hand.
+`Pillow` 13.0.0 (uploaded 2026-10-16) entered the worker through the same kind of security exception
+(cut-off 2026-10-17), for the [nine advisories above](#pillow-13-2026-10-20). It ships wheels, so nothing
+is built on install. Dependabot uses the repository's uv settings. When the only fix is inside the
+cool-down, Dependabot cannot resolve it, and a temporary exception can be reviewed manually.
 
 Security fixes on 2026-10-30, each through the same kind of exception and each with wheels only (nothing
 is built on install); Dependabot couldn't update them for the same reason:
 
-| Package               | Lock                                                                                 | Advisories                                                         | Release    | Remove the exception after |
-| --------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------ | ---------- | -------------------------- |
-| `filelock` 4.2.1      | server (dev: `pip-audit`'s cache) and worker (Hugging Face and torch download locks) | GHSA-v4x8-3wr5-3wq8 (high) and twelve more                         | 2026-10-17 | 2026-10-31                 |
-| `setuptools` 84.2.0   | worker                                                                               | GHSA-xmj3-9gf7-h52w (fixed since 84.1.0; legacy wheel installs)    | 2026-10-19 | 2026-11-02                 |
-| `virtualenv` 21.14.13 | worker (pre-commit only; never run)                                                  | GHSA-cx6f-vjhg-g3cc (high, a regression in 21.14.9)                | 2026-10-22 | 2026-11-05                 |
-| `brotli` 1.2.1        | worker                                                                               | GHSA-9v8h-qqgm-4m35 (critical: out-of-bounds write while decoding) | 2026-10-22 | 2026-11-05                 |
+| Package               | Lock                                                                                 | Advisories                                                         | Release    |
+| --------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------ | ---------- |
+| `filelock` 4.2.1      | server (dev: `pip-audit`'s cache) and worker (Hugging Face and torch download locks) | GHSA-v4x8-3wr5-3wq8 (high) and twelve more                         | 2026-10-17 |
+| `setuptools` 84.2.0   | worker                                                                               | GHSA-xmj3-9gf7-h52w (fixed since 84.1.0; legacy wheel installs)    | 2026-10-19 |
+| `virtualenv` 21.14.13 | worker (pre-commit only; never run)                                                  | GHSA-cx6f-vjhg-g3cc (high, a regression in 21.14.9)                | 2026-10-22 |
+| `brotli` 1.2.1        | worker                                                                               | GHSA-9v8h-qqgm-4m35 (critical: out-of-bounds write while decoding) | 2026-10-22 |
+
+On 2026-12-03, all six Python releases qualified under the ordinary 14-day window. Both projects
+removed their package-specific cool-down exceptions and kept the same locked package versions.
 
 `undici` 8.12.2 (2026-10-15) fixes GHSA-4w7w-5xrc-9h26, GHSA-2m5v-pch6-74hx, GHSA-qrxm-fqhp-jwvm,
 GHSA-xjj6-f33q-929c and GHSA-9fm3-97px-rjf6 within the cool-down; it comes only through `jsdom` in the
@@ -242,7 +243,8 @@ known advisories.
   -113724, fixed in 21.14.9). TTSNative never runs virtualenv (uv builds the environment), but the
   advisories fail the audit, so 21.14.10 (2026-10-17) comes in through a security exception
   (`exclude-newer-package`), re-locked with the same uv that wrote the lock so only virtualenv changes;
-  existing installs are offered the in-place update. Drop the exception after 2026-10-31.
+  existing installs were offered the in-place update. The worker later moved to 21.14.13 as recorded
+  in [the cool-down history](#release-cool-down).
 - **Licences:** see [license-inventory.md](license-inventory.md) for what the installer ships and the
   GPL/LGPL source offer.
 
@@ -279,11 +281,11 @@ development tools and are not included in the Windows runtime. Existing 3.x and 
 unchanged, and the selected lint-file set is unchanged. Remove the override when the consuming tools
 declare a patched range themselves.
 
-There is no fixed release outside the 14-day window. Package-specific security exceptions in .npmrc
-allow minimatch 11.0.9 (2026-11-16) and its required @isaacs/nonrecursive-glob-match 1.1.0
-(2026-11-05), while retaining the cool-down for every other package. Remove those exceptions after
-2026-12-01 and 2026-11-20 respectively. Both use BlueOak-1.0.0, support the project's Node version,
-and have no preinstall, install or postinstall hooks. Install scripts remain disabled; the lock keeps
+When the override landed, the fixed releases were inside the 14-day window. Package-specific
+exceptions in `.npmrc` allowed minimatch 11.0.9 (2026-11-16) and `@isaacs/nonrecursive-glob-match`
+1.1.0 (2026-11-05). The exceptions were removed on 2026-12-03 after both releases qualified under
+the ordinary window. Both use BlueOak-1.0.0, support the project's Node version, and have no
+preinstall, install or postinstall hooks. Install scripts remain disabled, and the lock keeps
 brace-expansion at the mature 5.0.12 release.
 
 The OpenTelemetry alerts #68 and #69 are already addressed by pull request #106: both Python locks
