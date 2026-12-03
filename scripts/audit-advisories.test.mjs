@@ -15,7 +15,16 @@ import {
   pythonInventory,
   pythonPackage,
 } from './lib/advisory-inventory.mjs';
-import { queryInventory } from './audit-advisories.mjs';
+import { queryInventory, readNpmReport, verifyNpmManifest } from './audit-advisories.mjs';
+
+const designerTorch = [
+  'torch',
+  '2.13.0+cu126',
+  'torch-2.13.0+cu126-cp311-cp311-win_amd64.whl',
+  'https://download.pytorch.org/whl/torch-2.13.0%2Bcu126-cp311-cp311-win_amd64.whl',
+  100,
+  'a'.repeat(64),
+];
 
 test('includes platform-specific Python variants without evaluating markers on the runner', () => {
   const marker = "sys_platform == 'win32'";
@@ -54,7 +63,7 @@ test('deduplicates OSV lookups and retains exact local wheels and advisory-only 
   const inventory = [
     pythonPackage('torch', '2.13.0+cpu', 'CPU', true),
     pythonPackage('torch', '2.13.0+cu126', 'CUDA', true),
-    ...designerInventory([['torch', '2.13.0+cu126']]),
+    ...designerInventory([designerTorch]),
   ];
   let calls = 0;
   const report = await queryInventory(inventory, async (queries) => {
@@ -73,7 +82,12 @@ test('deduplicates OSV lookups and retains exact local wheels and advisory-only 
       ['2.13.0+cu126', false, ['TEST-1']],
     ],
   );
-  assert.throws(() => designerInventory([['torch']]), /exact pinned version/);
+  assert.throws(() => designerInventory([['torch']]), /incomplete artifact pin/);
+  assert.throws(
+    () => designerInventory([['torch', '2.11.0+cu126', ...designerTorch.slice(2)]]),
+    /does not match its artifact/,
+  );
+  assert.throws(() => designerInventory([designerTorch, designerTorch]), /duplicate artifact pin/);
 });
 
 test('paginates only the unfinished OSV result and treats incomplete data as failure', async () => {
@@ -102,6 +116,49 @@ test('paginates only the unfinished OSV result and treats incomplete data as fai
   await assert.rejects(
     queryInventory(inventory, async () => ({ results: [null, {}] })),
     /invalid package result/,
+  );
+  await assert.rejects(
+    queryInventory(inventory, async () => ({ results: [{ error: 'unavailable' }, {}] })),
+    /invalid package result/,
+  );
+  await assert.rejects(
+    queryInventory(inventory, async () => {
+      throw new Error('simulated feed outage');
+    }),
+    /simulated feed outage/,
+  );
+});
+
+test('rejects absent or inconsistent npm findings even when the scanner exits zero', () => {
+  const counts = { info: 0, low: 0, moderate: 0, high: 0, critical: 0, total: 0 };
+  const metadata = { dependencies: { total: 1 }, vulnerabilities: counts };
+  const report = { auditReportVersion: 2, metadata };
+  assert.throws(() => readNpmReport(JSON.stringify(report), 0, false), /complete advisory report/);
+  assert.throws(
+    () =>
+      readNpmReport(
+        JSON.stringify({
+          ...report,
+          vulnerabilities: {},
+          metadata: { ...metadata, vulnerabilities: { ...counts, high: 1, total: 1 } },
+        }),
+        0,
+        false,
+      ),
+    /complete advisory report/,
+  );
+  assert.doesNotThrow(() =>
+    readNpmReport(JSON.stringify({ ...report, vulnerabilities: {} }), 0, false),
+  );
+});
+
+test('rejects stale npm workspace ranges even when the old locked version would satisfy them', () => {
+  const current = { dependencies: { example: '^1.0.0' } };
+  assert.doesNotThrow(() => verifyNpmManifest(current, current, 'apps/example'));
+  assert.throws(
+    () =>
+      verifyNpmManifest(current, { dependencies: { example: '>=1.0.0 <2.0.0' } }, 'apps/example'),
+    /lock is stale for apps\/example \(dependencies\)/,
   );
 });
 

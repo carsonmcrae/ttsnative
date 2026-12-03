@@ -25,6 +25,16 @@ function readJson(file) {
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 
+/** @param {string} name */
+function pythonName(name) {
+  return name.toLowerCase().replace(/[-_.]+/g, '-');
+}
+
+/** @param {string} file */
+function wheelPin(file) {
+  return /^([A-Za-z0-9_]+)-([A-Za-z0-9_.+!]+)-(?:[^-]+-)?[^-]+-[^-]+-[^-]+\.whl$/.exec(file);
+}
+
 /**
  * Preserve the exact installed version for evidence, while querying the public Python release.
  * The +cpu/+cu126 build suffix is local distribution metadata, not a different PyPI release.
@@ -40,7 +50,7 @@ export function pythonPackage(name, version, scope, gated, marker) {
     gated,
     ...(marker ? { marker } : {}),
     query: {
-      package: { ecosystem: 'PyPI', name: name.toLowerCase().replace(/[-_.]+/g, '-') },
+      package: { ecosystem: 'PyPI', name: pythonName(name) },
       version: version.split('+', 1)[0] ?? version,
     },
   };
@@ -76,16 +86,45 @@ export function pythonInventory(bom, scope) {
   );
 }
 
+/** @param {string} file @param {unknown} origin @param {unknown} size @param {unknown} digest */
+function validDesignerArtifact(file, origin, size, digest) {
+  return (
+    typeof origin === 'string' &&
+    origin.startsWith('https://') &&
+    decodeURIComponent(new URL(origin).pathname).split('/').at(-1) === file &&
+    typeof size === 'number' &&
+    Number.isSafeInteger(size) &&
+    size > 0 &&
+    typeof digest === 'string' &&
+    /^[a-f0-9]{64}$/.test(digest)
+  );
+}
+
 /** @param {any} pins @returns {InventoryEntry[]} */
 export function designerInventory(pins) {
   if (!Array.isArray(pins) || pins.length === 0) {
     throw new BootstrapError('The Voice Designer wheel manifest is empty.');
   }
+  const names = new Set();
   return pins.map((/** @type {unknown[]} */ pin) => {
-    const [name, version] = pin;
-    if (typeof name !== 'string' || !name || typeof version !== 'string' || !version) {
-      throw new BootstrapError('A Voice Designer dependency lacks an exact pinned version.');
+    if (!Array.isArray(pin) || pin.length !== 6) {
+      throw new BootstrapError('A Voice Designer dependency has an incomplete artifact pin.');
     }
+    const [name, version, file, origin, size, digest] = pin;
+    if (typeof name !== 'string' || typeof version !== 'string' || typeof file !== 'string') {
+      throw new BootstrapError('A Voice Designer dependency lacks an exact artifact and version.');
+    }
+    const canonical = pythonName(name);
+    const fromFile = wheelPin(file) ?? /^([A-Za-z0-9_.-]+)-([A-Za-z0-9_.+!]+)\.tar\.gz$/.exec(file);
+    if (!fromFile?.[1] || pythonName(fromFile[1]) !== canonical || fromFile[2] !== version) {
+      throw new BootstrapError('The Voice Designer version does not match its artifact: ' + file);
+    }
+    if (!validDesignerArtifact(file, origin, size, digest) || names.has(canonical)) {
+      throw new BootstrapError(
+        'A Voice Designer dependency has an invalid or duplicate artifact pin: ' + name,
+      );
+    }
+    names.add(canonical);
     return pythonPackage(name, version, 'Voice Designer / Windows', false);
   });
 }
@@ -99,9 +138,7 @@ export function cudaInventory(source) {
     throw new BootstrapError('Cannot enumerate the Kokoro CUDA wheel manifest.');
   }
   return artifactFiles.map(([, filename]) => {
-    const wheel = /^([A-Za-z0-9_]+)-([A-Za-z0-9_.+!]+)-(?:[^-]+-)?[^-]+-[^-]+-[^-]+\.whl$/.exec(
-      filename ?? '',
-    );
+    const wheel = wheelPin(filename ?? '');
     if (!wheel?.[1] || !wheel[2]) {
       throw new BootstrapError('Cannot read the pinned Kokoro CUDA wheel: ' + filename);
     }

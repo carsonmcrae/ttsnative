@@ -6,6 +6,13 @@ CI preserves the target markers and package scopes in a downloadable JSON report
 freshly audits the locked and optional inventories before assembling the public assets. The audit
 reads the npm and Python locks without installing their dependencies.
 
+The audit checks the npm lock against the workspace manifests and verifies the resolved graph.
+Python exports require an up-to-date lock. The optional Voice Designer inventory checks that package
+versions match the artifacts the installer uses. npm is queried online even if a local preference
+requests offline operation. Missing inventory, malformed responses and advisory feed failures exit
+with an error. When an evidence file is requested, it starts as `incomplete` and becomes
+`complete` only after all queries return validated results.
+
 | Component                         | Coverage and platform                                                                                                                                                                                                                               | Cadence                                                                             | Publication requirement                                                                                                           |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | npm production runtime            | Registry advisory query over the application production graph                                                                                                                                                                                       | Dependency CI on changes and final release verification                             | Successful query with no high or critical finding                                                                                 |
@@ -40,15 +47,23 @@ selected at installation. These versions require installed or package evidence f
 Voice Designer admits the two pinned Qwen model layouts. The installer verifies the downloads'
 origins and hashes against the manifests. Before a new worker loads a model, the host rejects
 unexpected entries or linked paths and rehashes the selected model. The worker selects the fixed
-Voice Design or Base model from its private runtime. It uses local safetensors, disables Hub
-access and remote code, and has no alternate checkpoint or processor loader. A saved reference
-supplies a WAV and transcript as inference inputs. Reference data and voice prompts cannot select
-weights, directories or model configuration. Offline enforcement ends at the worker and library
-boundary.
+Voice Design or Base model from its private runtime. The outer model loader explicitly requests
+local safetensors and disables remote code. The processor and nested tokenizer use fixed local
+directories under the same verified layout and the worker-wide Hugging Face offline settings.
+The pinned configuration and file list admit no additional checkpoint formats or shards. Setup,
+repair and reuse verify the admitted artifacts, and a restarted worker takes the cold-load path.
+A saved or fitted reference supplies audio and a transcript. Reference data and voice prompts cannot
+select weights, directories or model configuration.
+
+The worker sets offline library options and controls the cache environment it inherits.
+An offline inference test also disabled Python socket connections in the test process. Production
+relies on the verified loader path and library settings. Windows network isolation would require
+an operating system policy independent of those settings.
 
 The app-owned runtime directories, shipping code, source manifests and package installation are
 trusted. An actor with write access to this installation can replace code or change files between
-verification and opening them. The verified loader path limits the effect of the Accelerate issue.
+verification and opening them. The supported app inputs have no write path to that model tree.
+The verified loader path limits the effect of the Accelerate issue.
 Accelerate remains at the pinned affected version. General checkpoint loading stays outside the
 reviewed path.
 
@@ -78,6 +93,13 @@ integrated candidate is available.
    approved artifacts, and verify installed versions, saved voices and shared cache retention.
 4. On the first candidate prepared with the inventory workflow, verify both receipts are
    available for promotion. The old candidate format did not produce those receipts.
+
+See [Windows release security history](release-security-history.md) for preserved installer
+provenance, historical exposure and rollback policy.
+
+Windows acceptance can proceed with a maintainer-reviewed risk record for Rust lock entries
+that build evidence shows are absent from the delivered binaries. Alert #28 remains a separate
+default-branch check and stays open until a successful integrated scan resolves its findings.
 
 ## Release and repository decisions
 

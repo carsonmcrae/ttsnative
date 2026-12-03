@@ -8,11 +8,11 @@
  * Does NOT belong: Dependency updates or accepting risk on behalf of the maintainer.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
-import { parseArgs } from 'node:util';
+import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { optionalInventory, pythonInventory, workerDir } from './lib/advisory-inventory.mjs';
 import { BootstrapError, printFailure, step, warn } from './lib/log.mjs';
 import { repoRoot, serverDir } from './lib/paths.mjs';
@@ -23,6 +23,15 @@ const osvBatchUrl = 'https://api.osv.dev/v1/querybatch';
 const whisperCvesUrl =
   'https://services.nvd.nist.gov/rest/json/cves/2.0?keywordSearch=whisper.cpp&keywordExactMatch';
 const batchSize = 100;
+const severities = ['info', 'low', 'moderate', 'high', 'critical'];
+const manifestFields = [
+  'workspaces',
+  'dependencies',
+  'devDependencies',
+  'optionalDependencies',
+  'peerDependencies',
+  'peerDependenciesMeta',
+];
 
 /** @typedef {import('./lib/advisory-inventory.mjs').InventoryEntry} InventoryEntry */
 /** @typedef {import('./lib/advisory-inventory.mjs').OsvQuery} OsvQuery */
@@ -31,6 +40,17 @@ const batchSize = 100;
 /** @param {InventoryEntry} entry */
 function lookupKey(entry) {
   return JSON.stringify(entry.query);
+}
+
+/** @param {any} response */
+function validOsvResponse(response) {
+  return (
+    response &&
+    typeof response === 'object' &&
+    !Array.isArray(response) &&
+    Object.keys(response).every((key) => key === 'vulns' || key === 'next_page_token') &&
+    (response.vulns === undefined || Array.isArray(response.vulns))
+  );
 }
 
 /**
@@ -60,12 +80,7 @@ export async function queryInventory(inventory, batch) {
       }
       pending = pending.flatMap(({ item }, index) => {
         const response = result.results[index];
-        if (
-          !response ||
-          typeof response !== 'object' ||
-          Array.isArray(response) ||
-          (response.vulns !== undefined && !Array.isArray(response.vulns))
-        ) {
+        if (!validOsvResponse(response)) {
           throw new BootstrapError('OSV returned an invalid package result.');
         }
         for (const advisory of response.vulns ?? []) {
@@ -75,8 +90,8 @@ export async function queryInventory(inventory, batch) {
           item.ids.add(advisory.id);
         }
         const page = response.next_page_token;
-        if (!page) return [];
-        if (typeof page !== 'string' || item.seen.has(page)) {
+        if (page === undefined) return [];
+        if (typeof page !== 'string' || !page || item.seen.has(page)) {
           throw new BootstrapError('OSV returned an invalid pagination token.');
         }
         item.seen.add(page);
@@ -133,36 +148,112 @@ async function queryWhisperCandidates() {
   );
 }
 
-/** @param {string} output @param {number} exitCode @param {boolean} weekly */
-function readNpmReport(output, exitCode, weekly) {
-  const data = JSON.parse(output);
+/** @param {any} item */
+function validNpmFinding(item) {
+  return (
+    typeof item?.name === 'string' &&
+    typeof item.range === 'string' &&
+    Array.isArray(item.nodes) &&
+    severities.includes(item.severity)
+  );
+}
+
+/** @param {any} data */
+function validNpmInventory(data) {
   const counts = data?.metadata?.vulnerabilities;
+  const rows = data?.vulnerabilities;
+  if (!rows || typeof rows !== 'object' || Array.isArray(rows) || !counts) return false;
+  const countsBySeverity = new Map(severities.map((severity) => [severity, 0]));
+  for (const item of Object.values(rows)) {
+    if (!validNpmFinding(item)) return false;
+    countsBySeverity.set(item.severity, (countsBySeverity.get(item.severity) ?? 0) + 1);
+  }
+  return (
+    counts.total === Object.keys(rows).length &&
+    severities.every((severity) => counts[severity] === countsBySeverity.get(severity))
+  );
+}
+
+/** @param {string} output @param {number} exitCode @param {boolean} weekly */
+export function readNpmReport(output, exitCode, weekly) {
+  const data = JSON.parse(output);
   if (
-    data?.error ||
-    !counts ||
-    !Number.isInteger(counts.high) ||
-    !Number.isInteger(counts.critical) ||
-    !Number.isInteger(counts.total) ||
-    (exitCode === 1 && (weekly || counts.high + counts.critical === 0))
+    data?.auditReportVersion !== 2 ||
+    data.error ||
+    !Number.isInteger(data.metadata?.dependencies?.total) ||
+    data.metadata.dependencies.total < 1 ||
+    !validNpmInventory(data) ||
+    (exitCode === 1 &&
+      (weekly || data.metadata.vulnerabilities.high + data.metadata.vulnerabilities.critical === 0))
   ) {
     throw new BootstrapError('npm did not return a complete advisory report.');
   }
   return data;
 }
 
-/** @param {boolean} weekly */
-function auditNpm(weekly) {
+/** @param {string[]} args */
+function runNpm(args) {
   const cli = process.env.npm_execpath;
   if (!cli) throw new BootstrapError('Run the advisory audit with npm run security.');
-  const mode = weekly
-    ? ['--include=dev', '--audit-level=none']
-    : ['--omit=dev', '--audit-level=high'];
-  const result = spawnSync(process.execPath, [cli, 'audit', '--json', ...mode], {
+  return spawnSync(process.execPath, [cli, ...args], {
     cwd: repoRoot,
     encoding: 'utf8',
     maxBuffer: 10 * 1024 * 1024,
     windowsHide: true,
   });
+}
+
+/** @param {Record<string, unknown>} locked @param {Record<string, unknown>} manifest @param {string} workspace */
+export function verifyNpmManifest(locked, manifest, workspace) {
+  if (!locked || typeof locked !== 'object' || Array.isArray(locked)) {
+    throw new BootstrapError(`The npm lock inventory is malformed for ${workspace || 'the root'}.`);
+  }
+  for (const field of manifestFields) {
+    if (!isDeepStrictEqual(locked[field] ?? {}, manifest[field] ?? {})) {
+      throw new BootstrapError(`The npm lock is stale for ${workspace || 'the root'} (${field}).`);
+    }
+  }
+}
+
+function verifyNpmLock() {
+  const pinsByPath = JSON.parse(
+    readFileSync(path.join(repoRoot, 'package-lock.json'), 'utf8'),
+  ).packages;
+  if (!pinsByPath?.['']) throw new BootstrapError('The npm lock is missing its root inventory.');
+  for (const [workspace, pins] of Object.entries(pinsByPath)) {
+    if (workspace.split('/').includes('node_modules')) continue;
+    const manifest = JSON.parse(
+      readFileSync(path.join(repoRoot, workspace, 'package.json'), 'utf8'),
+    );
+    verifyNpmManifest(/** @type {Record<string, unknown>} */ (pins), manifest, workspace);
+  }
+  const lock = runNpm(['ls', '--package-lock-only', '--all', '--json', '--offline']);
+  const graph = !lock.error && lock.stdout ? JSON.parse(lock.stdout) : null;
+  if (lock.status !== 0 || !graph?.dependencies || graph.problems?.length) {
+    throw new BootstrapError('npm could not verify the dependency lock against the workspace.', [
+      ...(graph?.problems ?? [lock.stderr]).slice(0, 8),
+    ]);
+  }
+}
+
+/** @param {boolean} weekly */
+function auditNpm(weekly) {
+  verifyNpmLock();
+  const mode = weekly
+    ? ['--include=dev', '--audit-level=none']
+    : ['--omit=dev', '--audit-level=high'];
+  const result = runNpm([
+    'audit',
+    '--json',
+    '--package-lock=true',
+    '--offline=false',
+    '--prefer-offline=false',
+    '--workspaces=true',
+    '--include-workspace-root=true',
+    '--include=optional',
+    '--include=peer',
+    ...mode,
+  ]);
   if (result.error || result.status === null || result.status > 1) {
     throw new BootstrapError('npm could not complete its advisory query.', [result.stderr ?? '']);
   }
@@ -188,11 +279,13 @@ async function main() {
     options: { weekly: { type: 'boolean' }, evidence: { type: 'string' } },
   });
   const weekly = values.weekly === true;
+  const generatedAt = new Date().toISOString();
+  writeEvidence(values.evidence, { generatedAt, status: 'incomplete' });
   const { registeredCoverage, packages: optionalPackages } = optionalInventory();
   const uv = await resolveUv({ allowDownload: false });
   const exportArgs = [
     'export',
-    '--frozen',
+    '--locked',
     '--no-dev',
     '--no-emit-project',
     '--format',
@@ -229,7 +322,8 @@ async function main() {
   ]);
 
   writeEvidence(values.evidence, {
-    generatedAt: new Date().toISOString(),
+    generatedAt,
+    status: 'complete',
     npm,
     packages,
     registeredCoverage,
