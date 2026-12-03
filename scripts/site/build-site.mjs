@@ -346,7 +346,7 @@ async function main() {
       indexing: 'index',
     });
   }
-  pages.push(...renderSections(out, base, fill, !github || Boolean(released['released-2.6.0'])));
+  pages.push(...renderSections(out, base, fill, !github || Boolean(released['released-2.5.0'])));
   addNavigation(pages, base, navigation);
   writeVerifiedPages(pages, out, base);
   writeFileSync(path.join(out, 'sitemap.xml'), sitemap(pages, base));
