@@ -38,19 +38,28 @@ it('imports the selected file once, then opens it in the reader', async () => {
   expect(take).toHaveBeenCalledTimes(1);
 });
 
-it('shows library recovery and the actual reason when the native import fails', async () => {
-  const { calls } = mockApi({});
-  vi.stubGlobal('__TTSNATIVE_DESKTOP__', true);
-  vi.spyOn(desktop, 'openDocumentInfo').mockResolvedValue({ sizeBytes: 100 });
-  vi.spyOn(desktop, 'takeOpenDocument').mockRejectedValue('Free up disk space and try again.');
-  renderWithApp(<OpenDocumentPage />, openRoute);
-  expect(await screen.findByText('Free up disk space and try again.')).toBeVisible();
-  expect(screen.getByRole('link', { name: 'Go to the library' })).toHaveAttribute(
-    'href',
-    '/library',
-  );
-  expect(calls.every(({ method }) => method !== 'POST')).toBe(true);
-});
+it.each([
+  ['Free up disk space and try again.', 'Free up disk space and try again.'],
+  [
+    new Error('The selected file is no longer available.'),
+    'The selected file is no longer available.',
+  ],
+])(
+  'shows library recovery and the reason when the native import fails with %s',
+  async (error, message) => {
+    const { calls } = mockApi({});
+    vi.stubGlobal('__TTSNATIVE_DESKTOP__', true);
+    vi.spyOn(desktop, 'openDocumentInfo').mockResolvedValue({ sizeBytes: 100 });
+    vi.spyOn(desktop, 'takeOpenDocument').mockRejectedValue(error);
+    renderWithApp(<OpenDocumentPage />, openRoute);
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Go to the library' })).toHaveAttribute(
+      'href',
+      '/library',
+    );
+    expect(calls.every(({ method }) => method !== 'POST')).toBe(true);
+  },
+);
 
 it('keeps manual upload available in an ordinary browser', () => {
   mockApi({});
@@ -70,6 +79,20 @@ it('does not update an abandoned desktop import screen', async () => {
   unmount();
   await act(async () => rejectSelection('selection unavailable'));
   expect(router.state.location.pathname).toBe('/desktop-open');
+});
+
+it('leaves navigation alone when file information arrives after the import screen closes', async () => {
+  mockApi({});
+  vi.stubGlobal('__TTSNATIVE_DESKTOP__', true);
+  const selection = Promise.resolve({ sizeBytes: 120 * 1024 * 1024 });
+  vi.spyOn(desktop, 'openDocumentInfo').mockReturnValue(selection);
+  const take = vi.spyOn(desktop, 'takeOpenDocument').mockResolvedValue(documentDetail());
+  const { router, unmount } = renderWithApp(<OpenDocumentPage />, openRoute);
+  unmount();
+  await act(async () => void (await selection));
+  expect(take).toHaveBeenCalledOnce();
+  expect(router.state.location.pathname).toBe('/desktop-open');
+  expect(screen.queryByText('Large file')).not.toBeInTheDocument();
 });
 
 it('warns for a large file while continuing the native import and respects navigation', async () => {

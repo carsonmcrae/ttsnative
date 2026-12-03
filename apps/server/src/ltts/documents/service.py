@@ -326,14 +326,12 @@ class DocumentService:
                 raise DocumentExtractionError("Choose a PDF to review its pages.", code="pdf_required")
             result = self._run_extraction(path, doc_type, Path(label).stem, preview=(first, last))
             with self._preview_lock:
-                existing = next(
+                original = next(
                     (p.source.content for p in self._pdf_previews.values() if p.source.sha256 == sha256), None
                 )
-                if existing is None:
+                if original is None:
                     ensure_free_space(path.parent, size, self._settings.min_free_disk_mb)
-                    original: Source = PreviewFile(path)
-                else:
-                    original = existing
+                    original = PreviewFile(path)
         finally:
             path.unlink(missing_ok=True)
         pages = [

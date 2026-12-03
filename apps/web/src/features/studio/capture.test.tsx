@@ -188,6 +188,25 @@ describe('CaptureStep passages and imports', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(onCaptured).not.toHaveBeenCalled();
   });
+
+  it('discards a decoded file when the capture screen closes before decoding completes', async () => {
+    let finishDecode: (value: ReturnType<typeof clip>) => void = () => undefined;
+    const decode = vi.mocked(decodeToClip).mockClear();
+    decode.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishDecode = resolve;
+      }),
+    );
+    const { user, onCaptured, unmount } = renderCapture();
+    await user.upload(
+      screen.getByTestId('voice-file-input'),
+      new File(['RIFF'], 'recording.wav', { type: 'audio/wav' }),
+    );
+    await waitFor(() => expect(decode).toHaveBeenCalledOnce());
+    unmount();
+    await act(async () => finishDecode(clip()));
+    expect(onCaptured).not.toHaveBeenCalled();
+  });
 });
 
 describe('ReviewStep', () => {

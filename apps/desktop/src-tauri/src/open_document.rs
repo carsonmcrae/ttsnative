@@ -107,8 +107,7 @@ async fn upload_document(path: &Path, origin: &str) -> Result<ImportedDocument, 
     let imported = response.status().is_success();
     let result = response.bytes().await.map_err(|_| CONNECTION_LOST)?;
     if imported {
-        return serde_json::from_slice(&result)
-            .map_err(|_| "TTSNative could not read the import result.".into());
+        return serde_json::from_slice(&result).map_err(|_| "TTSNative could not read the import result.".into());
     }
     Err(serde_json::from_slice::<ImportRejection>(&result).map_or_else(
         |_| "TTSNative could not import the selected file.".into(),
@@ -131,12 +130,7 @@ pub async fn take_open_document(
     state: State<'_, AppState>,
 ) -> Result<ImportedDocument, String> {
     let origin = state.backend.origin().ok_or(CONNECTION_LOST)?;
-    let path = pending
-        .0
-        .lock()
-        .map_err(|_| UNREADABLE)?
-        .take()
-        .ok_or(NO_FILE)?;
+    let path = pending.0.lock().map_err(|_| UNREADABLE)?.take().ok_or(NO_FILE)?;
     upload_document(&path, &origin).await
 }
 

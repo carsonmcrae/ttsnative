@@ -8,7 +8,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { decodeFilePrefix } from './fileClip';
 
-function backend(worklet: boolean, duration = 2) {
+function backend(worklet: boolean, duration = 2, allocationError?: Error) {
   const port = { onmessage: vi.fn(), postMessage: vi.fn(), close: vi.fn() };
   const node = { disconnect: vi.fn(), connect: vi.fn(), onaudioprocess: vi.fn() };
   const addModule = vi.fn().mockResolvedValue(undefined);
@@ -58,7 +58,10 @@ function backend(worklet: boolean, duration = 2) {
       readonly play = vi.fn().mockResolvedValue(undefined);
     },
   );
-  const createObjectURL = vi.fn().mockReturnValue('blob:audio');
+  const createObjectURL = vi.fn(() => {
+    if (allocationError) throw allocationError;
+    return 'blob:audio';
+  });
   const revokeObjectURL = vi.fn();
   vi.stubGlobal(
     'URL',
@@ -114,6 +117,10 @@ describe('decoding a large file prefix', () => {
     expect(view.revokeObjectURL).toHaveBeenCalledWith('blob:audio');
     expect(view.port.close).toHaveBeenCalledOnce();
     expect(view.close).toHaveBeenCalledOnce();
+    view.pause.mockClear();
+    view.port.onmessage({ data: new Float32Array([1]) });
+    expect(view.pause).not.toHaveBeenCalled();
+    expect(clip.samples.at(-1)).toBe(0.125);
   });
 
   it('flushes a short source at its end and releases the decoder', async () => {
@@ -146,6 +153,13 @@ describe('decoding a large file prefix', () => {
     view.emit('error');
     await expect(view.result).rejects.toThrow('couldn’t read the recording');
     expect(view.revokeObjectURL).toHaveBeenCalledWith('blob:audio');
+  });
+
+  it('releases the audio context when the browser cannot open a temporary file URL', async () => {
+    const view = backend(true, 2, new Error('File URL could not be created.'));
+    await expect(view.result).rejects.toThrow('File URL could not be created.');
+    expect(view.close).toHaveBeenCalledOnce();
+    expect(view.revokeObjectURL).not.toHaveBeenCalled();
   });
 
   it('cancels during setup and declines an already cancelled import', async () => {
