@@ -183,11 +183,10 @@ class EngineRegistry:
             raise NotFoundError("That voice doesn't exist.", code="voice_not_found")
         else:
             engine = self.get(prefix)
-            known = {voice.id for voice in engine.voices()}
-            if voice_id not in known:
+            voice = next((voice for voice in engine.voices() if voice.id == voice_id), None)
+            if voice is None:
                 raise NotFoundError("That voice doesn't exist.", code="voice_not_found")
-            language = next((v.language_code for v in engine.voices() if v.id == voice_id), "en-us")
-            spec, revision = VoiceSpec(key=key, language_code=language), "builtin"
+            spec, revision = VoiceSpec(key=key, language_code=voice.language_code), "builtin"
         if not engine.is_ready():
             info = engine.info()
             if info.status == "needs_repair":

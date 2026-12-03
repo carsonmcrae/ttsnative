@@ -160,6 +160,8 @@ with an 800-sentence paragraph used 2,019 ms of median scripting time for 24 con
 before the change and 839 ms after. Median main-thread task time fell from 3,584 ms to 2,511 ms, and
 the median per-run 95th-percentile frame delay fell from 179 ms to 128 ms. In a 1,200-sentence control
 with shorter paragraphs, median task time fell from 1,168 ms to 738 ms across three pairs.
+A separate instrumented React pair measured 1,696 ms of commit time before and 334 ms after for
+the 24 word updates. That pair used profiling builds, which add overhead.
 
 The dense paragraph still took about one second of aggregate layout work across its 24 updates.
 All runs kept the same sentence nodes, made the same audio preparation requests, and scrolled to
@@ -176,8 +178,8 @@ throttling, a synthetic 500-document Library filtered to 50 matches in a median 
 before and 2.52 s after across runs, with a median paired change of 41 ms slower. The fixture had
 both recent and older documents, and some had saved reading progress.
 
-A follow-up used real SQLite libraries with collections, folders, progress, and local covers on
-one third of the documents. Reusing the date formatter within each Library render improved every
+A follow-up used synthetic documents in real SQLite libraries with collections, folders, progress,
+and local covers on one third of the documents. Reusing the date formatter improved every
 paired run in Chromium with 4× CPU throttling. In six pairs with 500 documents, median cold time
 to the painted Library fell from 2,549 ms to 2,446 ms and filtering fell from 272 ms to 177 ms.
 In six pairs with 1,000 documents, those medians fell from 4,616 ms to 4,272 ms and from 588 ms
@@ -200,6 +202,25 @@ cache was primed. In six unthrottled pairs, median cold Library readiness was 53
 544 ms with the prototype. The estimated active Windows renderer's private memory at cold startup
 was 54.58 MB before and 53.92 MB with the prototype. The smaller initial transfer produced an
 uncertain effect on Library startup time.
+
+## Playback during audiobook export
+
+In a Windows Chromium control with real Kokoro and the server pinned to four logical CPUs,
+Play-to-audio took 1.73 s alone, 6.07 s with one export active, and 5.66 s with one export active
+and two queued. Live requests moved ahead of the queued work once the worker was free. A real
+Kokoro clip that an export had already started took about five seconds to finish. In the normal
+sentence fixture, each next clip was prepared before the previous one ended.
+An export producing 102.2 seconds of audio took 33.9 seconds alone and 46.9 seconds alongside
+narration. In the cancellation controls, the canceled jobs released their workspaces, cache leases
+returned to zero, and the export left in the queue completed. These measurements are from isolated
+synthetic books and a real engine.
+
+Voice preparation now reads each built-in voice catalog once and checks Kokoro model readiness once
+per catalog. In 24 interleaved calls per version with the installed model, median voice-lookup time
+fell from 310 ms to 5.8 ms and the 95th percentile fell from 410 ms to 7.8 ms. The selected voices,
+language codes, and unavailable-engine errors matched. A separate real export pair reduced median
+per-request preparation from 821 ms to 234 ms. Background CPU load varied between those runs and
+the results leave end-to-end first-audio latency under export contention uncertain.
 
 ## Expectations on other hardware
 

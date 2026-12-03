@@ -183,6 +183,7 @@ class KokoroEngine(Engine):
     def voices(self) -> list[VoiceInfo]:
         voice_ids = self._voice_ids or list(GRADES)
         result = []
+        available = self.is_ready()
         for voice_id in voice_ids:
             name, language, gender, note = describe(voice_id)
             result.append(
@@ -196,7 +197,7 @@ class KokoroEngine(Engine):
                     category="built-in",
                     quality_grade=GRADES.get(voice_id),
                     description=note,
-                    available=self.is_ready(),
+                    available=available,
                     credit=KOKORO.short,
                     attribution=KOKORO.full,
                 )
