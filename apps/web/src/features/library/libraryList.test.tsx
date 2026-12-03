@@ -52,6 +52,23 @@ const included = summary('The Time Machine', {
   bundledWorkId: 'the-time-machine',
   retainedSourceBytes: 2048,
 });
+const carol = summary('A Christmas Carol', {
+  fileType: 'epub',
+  bundledWorkId: 'a-christmas-carol',
+  retainedSourceBytes: 4096,
+});
+const catalogWork = (doc: DocumentSummary, downloaded = true) => ({
+  workId: doc.bundledWorkId,
+  title: doc.title,
+  documentId: doc.id,
+  bundled: false,
+  downloaded,
+  downloadRequired: !downloaded,
+  fileBytes: 4096,
+  downloadedBytes: downloaded ? 4096 : 0,
+  libraryBytes: doc.retainedSourceBytes,
+});
+const settings = { enabled: true, downloadedCount: 1, downloadedBytes: 4096 };
 
 function renderList(documents: DocumentSummary[] = books, total = documents.length) {
   const view = renderWithApp(
@@ -299,15 +316,16 @@ describe('Library list', () => {
   });
 
   it('removes one included book and its download after confirmation and refreshes book storage', async () => {
-    const { calls } = mockApi({ 'DELETE /api/documents/': new Response(null, { status: 204 }) });
+    const { calls } = mockApi({
+      'GET /api/library/works': [catalogWork(included)],
+      'GET /api/library/works/settings': settings,
+      'DELETE /api/documents/': new Response(null, { status: 204 }),
+    });
     const { user, queryClient } = renderList([included]);
-    expect(screen.getByText(/^EPUB · 2.0 KB saved/)).toBeVisible();
-    const keys = [
-      ['library', 'works'],
-      ['library', 'included-books'],
-      ['storage', 'overview'],
-    ];
-    for (const key of keys) queryClient.setQueryData(key, {});
+    expect(await screen.findByText('4.0 KB cached EPUB')).toBeVisible();
+    expect(screen.getByText(/^EPUB · 2.0 KB retained original/)).toBeVisible();
+    const storageKey = ['storage', 'overview'];
+    queryClient.setQueryData(storageKey, {});
     const menu = screen.getByRole('button', { name: 'Options for The Time Machine' });
     await user.click(menu);
     await user.click(screen.getByRole('button', { name: 'Remove from library…' }));
@@ -318,17 +336,84 @@ describe('Library list', () => {
     const request = calls.find(({ method }) => method === 'DELETE');
     expect(request?.path).toBe(`/api/documents/${included.id}`);
     expect(request?.query.get('removeDownload')).toBe('true');
-    for (const key of keys) expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(storageKey)?.isInvalidated).toBe(true);
+    for (const path of ['/api/library/works', '/api/library/works/settings']) {
+      expect(calls.filter((call) => call.path === path)).toHaveLength(2);
+    }
   });
 
   it('reports a legacy included book without a saved EPUB and keeps removal off a paired device', async () => {
     vi.spyOn(host, 'onThisComputer').mockReturnValue(false);
-    mockApi({});
-    const { user } = renderList([{ ...included, retainedSourceBytes: 0 }]);
-    expect(screen.getByText(/^EPUB · 0 B saved/)).toBeVisible();
+    mockApi({
+      'GET /api/library/works': [catalogWork(included), catalogWork(carol, false)],
+      'GET /api/library/works/settings': settings,
+    });
+    const { user } = renderList([{ ...included, retainedSourceBytes: 0 }, carol]);
+    expect(screen.getByText(/^EPUB · 0 B retained original/)).toBeVisible();
+    expect(await screen.findByText('4.0 KB cached EPUB')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Options for The Time Machine' }));
     expect(screen.getByRole('button', { name: 'Edit details…' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Remove from library…' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete…' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove download…' })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Select' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Select The Time Machine' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Select A Christmas Carol' }));
+    const toolbar = within(screen.getByRole('toolbar', { name: 'Selected documents' }));
+    expect(toolbar.getByRole('button', { name: 'Export audio…' })).toBeEnabled();
+    for (const name of ['Remove downloads…', 'Download again…', 'Remove from library…']) {
+      expect(toolbar.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+  });
+
+  it('clears only the selected book caches and restores one original without replacing the book', async () => {
+    const cached = new Set([included.bundledWorkId, carol.bundledWorkId]);
+    const { calls } = mockApi({
+      'GET /api/library/works': () =>
+        [included, carol].map((doc) => catalogWork(doc, cached.has(doc.bundledWorkId))),
+      'GET /api/library/works/settings': settings,
+      'DELETE /api/library/works/downloads': (url: URL) => {
+        cached.delete(url.searchParams.get('workId'));
+        return settings;
+      },
+      'POST /api/library/works/the-time-machine/open': () => {
+        cached.add(included.bundledWorkId);
+        return included;
+      },
+    });
+    const { user } = renderList([included, carol, ...books]);
+    expect(await screen.findAllByText('4.0 KB cached EPUB')).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: 'Select' }));
+    for (const title of ['The Time Machine', 'A Christmas Carol', 'Wardens of Time']) {
+      await user.click(screen.getByRole('checkbox', { name: `Select ${title}` }));
+    }
+    await user.click(screen.getByRole('button', { name: 'Remove downloads…' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Remove downloads?' }));
+    expect(dialog.getByText(/Remove 8.0 KB/)).toHaveTextContent('2 included books');
+    await user.click(dialog.getByRole('button', { name: 'Remove downloads' }));
+    expect(await screen.findAllByText('4.0 KB to download')).toHaveLength(2);
+    expect(
+      calls
+        .filter(({ method }) => method === 'DELETE')
+        .map(({ path, query }) => [path, query.get('workId')]),
+    ).toEqual([
+      ['/api/library/works/downloads', included.bundledWorkId],
+      ['/api/library/works/downloads', carol.bundledWorkId],
+    ]);
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.click(screen.getByRole('button', { name: 'Options for The Time Machine' }));
+    await user.click(screen.getByRole('button', { name: 'Download again…' }));
+    const restore = within(screen.getByRole('dialog', { name: 'Download again?' }));
+    expect(restore.getByText(/Download 4.0 KB/)).toHaveTextContent('Your library copy');
+    await user.click(restore.getByRole('button', { name: 'Download again' }));
+    expect(await screen.findByText('4.0 KB cached EPUB')).toBeVisible();
+    expect(calls.find(({ method }) => method === 'POST')?.query.get('refreshDownload')).toBe(
+      'true',
+    );
+    expect(screen.getByRole('link', { name: included.title })).toHaveAttribute(
+      'href',
+      `/read/${included.id}`,
+    );
   });
 });

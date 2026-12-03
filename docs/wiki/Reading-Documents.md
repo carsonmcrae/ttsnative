@@ -434,28 +434,20 @@ several documents at once.
 
 ## Included books
 
-Turn on **Included books** in Settings on the computer to show **Explore** in the Library. Source
-installations already have the books for offline use. The Windows app comes with the World English
-Bible Updated for offline use. For the other titles, choose **Download and read** to download a
-verified EPUB from the published catalog on GitHub. TTSNative keeps the downloaded EPUB in your
-data folder.
+Turn on **Included books** in Settings to see 26 public-domain titles in **Explore**. In the
+Windows app, choose **Download and read** for offline access. Source installations already have
+these EPUBs. **Where these books come from** lists each edition's rights and source.
 
-Explore offers 26 public-domain works grouped by kind. The World English Bible Updated includes
-the Old and New Testaments and the Deuterocanon/Apocrypha. Each card gives the edition's file
-size, its rights information, and the sizes of any saved EPUBs. **Read** adds a book to your
-library, where it behaves like any other document. **Continue** opens it again. **Where these
-books come from** names each edition and source.
+The World English Bible Updated includes both testaments and the Deuterocanon/Apocrypha. Filter
+**Contents** by a chapter name like `John 3`, or search for words from a passage in this read-aloud edition.
 
-Choose **Remove download** on a book's card on the computer, or remove all downloaded book files in
-Settings to free the EPUB cache. Books already added to your library keep their text, progress,
-bookmarks and voice settings. **Continue** opens that library copy. **Download and open** restores
-the EPUB and opens the same book.
+On the computer, use **Remove download** in **Explore** or **My library**, or choose **Remove book
+downloads** in Settings. Your saved originals and personal data stay in your library. **Continue**
+opens the same book and you can restore its download. Narration uses a separate audio cache.
 
-To free both copies of an individual book, open its options in **My library** and choose **Remove
-from library…** on the computer. This also removes its progress, bookmarks and edits. Open or
-download the title again from **Explore included books** to start a fresh copy. **Hide** and
-**Show hidden books** control which titles you see in Explore. Turning Included books off hides
-Explore and leaves your library and downloaded files available for later.
+**Remove from library…** permanently deletes the book's library copy and its personal data. The
+database can reuse space without shrinking. You can download a fresh copy from Explore. **Hide**,
+**Show hidden books**, and the **Included books** switch change visibility and keep your files.
 
 ## Reading experiences
 

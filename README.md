@@ -58,7 +58,7 @@ Each version's [release notes](docs/releases/) say exactly what it has.
 - **A library you can organise** — folders, collections, favorites, genres, types and tags, filters and
   bulk actions. Explore offers 26 public-domain books, including the World English Bible and six
   titles with a curated multi-voice cast. In the Windows app, enable Included books in Settings
-  and pick a title to read. The Bible is available offline.
+  and download a title to read or listen offline.
 - **Characters and effects** — select text to read it in another voice or accent, as a loudspeaker
   announcement, a phone call or a radio broadcast, give each character a voice (reusable cast presets), or
   choose one voice for all dialogue while the narration keeps yours; exports sound the same. Blend built-in

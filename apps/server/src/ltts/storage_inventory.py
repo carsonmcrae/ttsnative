@@ -31,6 +31,7 @@ from ltts.synthesis.cache import CleanupResult
 
 type Category = Literal[
     "originals",
+    "reading_text",
     "edits",
     "audio",
     "exports",
@@ -46,6 +47,7 @@ type Category = Literal[
 ]
 CATEGORIES: tuple[Category, ...] = (
     "originals",
+    "reading_text",
     "edits",
     "audio",
     "exports",
@@ -67,6 +69,7 @@ class StorageItem(ApiModel):
     bytes: int
     touched: str | None
     removable: bool = False
+    bundled_work_id: str | None = None
 
 
 class StorageCategory(ApiModel):
@@ -213,10 +216,17 @@ class StorageInventory:
         with self.db.connect() as conn:
             conn.execute("BEGIN")
             for row in conn.execute(
-                "SELECT d.id, d.title, length(s.content), COALESCE(d.last_opened_at,d.created_at) "
-                "FROM document_sources s JOIN documents d ON s.document_id=d.id"
+                "SELECT d.id, d.title, length(s.content), COALESCE(d.last_opened_at,d.created_at), b.work_id "
+                "FROM document_sources s JOIN documents d ON s.document_id=d.id "
+                "LEFT JOIN bundled_documents b ON b.document_id=d.id"
             ):
-                snap.add("originals", *row)
+                snap.add("originals", *row[:4])
+                snap.items["originals"][row[0]].bundled_work_id = row[4]
+            for row in conn.execute(
+                "SELECT d.id, d.title, SUM(length(CAST(s.text AS BLOB))), COALESCE(d.last_opened_at,d.created_at) "
+                "FROM segments s JOIN documents d ON s.document_id=d.id GROUP BY s.document_id"
+            ):
+                snap.add("reading_text", *row)
             for row in conn.execute(
                 "SELECT d.id, d.title, SUM(length(CAST(e.before_text AS BLOB))+length(CAST(e.after_text AS BLOB))), "
                 "MAX(e.created_at) FROM paragraph_edits e JOIN documents d ON d.id=e.document_id GROUP BY d.id"
@@ -241,8 +251,10 @@ class StorageInventory:
                 continue
             job = jobs.get(parts[1]) if len(parts) > 1 and parts[0] == "exports" else None
             _add_file(snap, parts, path, info, job, used.get(path.stem))
-        payload = sum(item.bytes for key in ("originals", "edits") for item in snap.items[key].values())
-        snap.add("other", "database", "Library database, indexes and journal", max(0, db_size - payload), None)
+        payload = sum(item.bytes for key in ("originals", "reading_text", "edits") for item in snap.items[key].values())
+        snap.add(
+            "other", "database", "Library data, indexes, journal and reusable space", max(0, db_size - payload), None
+        )
         snap.unreadable = len(errors)
         return snap
 

@@ -13,15 +13,17 @@ import type { DragEvent } from 'react';
 import { memo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useUpdateShelf } from '@/api/libraryQueries';
-import type { DocumentSummary } from '@/api/types';
+import type { BundledWork, DocumentSummary } from '@/api/types';
 import { IconButton } from '@/components/ui/Button';
 import { Badge, ProgressBar } from '@/components/ui/Feedback';
 import { Popover } from '@/components/ui/Menu';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { cn } from '@/lib/cn';
 import { fileTypeLabel, formatBytes, formatDuration, pluralize } from '@/lib/format';
+import type { BookDownloadAction } from './BookDownloadDialog';
 import { MarkdownReviewDialog } from './MarkdownReviewDialog';
 import type { OrganizeAction } from './OrganizeDialogs';
+import { bookFileFacts } from './bookFiles';
 import { DOCUMENT_DRAG_TYPE } from './views';
 import { typeLabel } from './vocabulary';
 
@@ -34,6 +36,7 @@ const ICONS = {
   html: Globe,
 } as const;
 const SHOWN_TAGS = 3;
+export type DocumentAction = OrganizeAction | BookDownloadAction;
 const LANGUAGE_NAMES = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' });
 
 function sourceLanguage(language?: string | null): string | null {
@@ -50,7 +53,7 @@ export function documentFacts(doc: DocumentSummary): string[] {
   return [
     fileTypeLabel(doc.fileType),
     doc.bundledWorkId
-      ? `${formatBytes(doc.retainedSourceBytes ?? 0)} saved`
+      ? `${formatBytes(doc.retainedSourceBytes ?? 0)} retained original`
       : formatBytes(doc.sizeBytes),
     doc.pageCount ? pluralize(doc.pageCount, 'page') : pluralize(doc.sectionCount, 'section'),
     doc.estimatedSeconds < 60
@@ -99,8 +102,13 @@ const menuItem =
 
 function CardMenu({
   doc,
+  downloadAction,
   onAction,
-}: Readonly<{ doc: DocumentSummary; onAction: (action: OrganizeAction) => void }>) {
+}: Readonly<{
+  doc: DocumentSummary;
+  downloadAction: BookDownloadAction | undefined;
+  onAction: (action: DocumentAction) => void;
+}>) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -110,16 +118,24 @@ function CardMenu({
   };
   const here = onThisComputer();
   const editableMarkdown = doc.fileType === 'md' && here;
-  const items: readonly { action: OrganizeAction; label: string; danger?: boolean }[] = [
+  const items: { action: DocumentAction; label: string; danger?: boolean }[] = [
     { action: 'move', label: 'Move to folder…' },
     { action: 'collect', label: 'Collections…' },
     { action: 'edit', label: 'Edit details…' },
-    {
+  ];
+  if (here && downloadAction) {
+    items.push({
+      action: downloadAction,
+      label: downloadAction === 'remove-download' ? 'Remove download…' : 'Download again…',
+    });
+  }
+  if (here) {
+    items.push({
       action: 'delete',
       label: doc.bundledWorkId ? 'Remove from library…' : 'Delete…',
       danger: true,
-    },
-  ];
+    });
+  }
   return (
     <>
       <Popover
@@ -139,21 +155,19 @@ function CardMenu({
         }
       >
         <div className="flex min-w-44 flex-col">
-          {items
-            .filter((item) => item.action !== 'delete' || !doc.bundledWorkId || here)
-            .map((item) => (
-              <button
-                key={item.action}
-                type="button"
-                className={cn(menuItem, item.danger && 'text-danger')}
-                onClick={() => {
-                  closeMenu();
-                  onAction(item.action);
-                }}
-              >
-                {item.label}
-              </button>
-            ))}
+          {items.map((item) => (
+            <button
+              key={item.action}
+              type="button"
+              className={cn(menuItem, item.danger && 'text-danger')}
+              onClick={() => {
+                closeMenu();
+                onAction(item.action);
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
           {editableMarkdown ? (
             <button
               type="button"
@@ -177,6 +191,8 @@ function CardMenu({
 
 export const DocumentCard = memo(function DocumentCard({
   doc,
+  work,
+  canRedownload = false,
   activity,
   activityLabel,
   selectable = false,
@@ -185,17 +201,24 @@ export const DocumentCard = memo(function DocumentCard({
   onAction,
 }: Readonly<{
   doc: DocumentSummary;
+  work?: BundledWork | undefined;
+  canRedownload?: boolean;
   activity: string;
   activityLabel: string;
   selectable?: boolean;
   selected?: boolean;
   onSelectChange?: ((selected: boolean) => void) | undefined;
-  onAction: (action: OrganizeAction, doc: DocumentSummary) => void;
+  onAction: (action: DocumentAction, doc: DocumentSummary) => void;
 }>) {
   const shelf = useUpdateShelf();
   const percent = doc.progress?.percent ?? 0;
   const favorite = doc.shelf.favorite;
   const documentType = doc.shelf.documentType ? typeLabel(doc.shelf.documentType) : null;
+  const downloadAction = work?.downloaded
+    ? 'remove-download'
+    : canRedownload
+      ? 'download-again'
+      : undefined;
   const byline = [doc.author, documentType, sourceLanguage(doc.language)]
     .filter(Boolean)
     .join(' · ');
@@ -241,6 +264,11 @@ export const DocumentCard = memo(function DocumentCard({
           <p className="mt-1 text-[13px] leading-snug wrap-anywhere text-muted">
             {documentFacts(doc).join(' · ')}
           </p>
+          {work ? (
+            <p className="mt-1 text-[13px] leading-snug wrap-anywhere text-muted">
+              {bookFileFacts(work).join(' · ')}
+            </p>
+          ) : null}
         </div>
       </div>
       <div className="flex shrink-0 flex-col items-end">
@@ -252,7 +280,11 @@ export const DocumentCard = memo(function DocumentCard({
           className="relative z-10 max-sm:size-11"
           onClick={() => shelf.mutate({ documentId: doc.id, favorite: !favorite })}
         />
-        <CardMenu doc={doc} onAction={(action) => onAction(action, doc)} />
+        <CardMenu
+          doc={doc}
+          downloadAction={downloadAction}
+          onAction={(action) => onAction(action, doc)}
+        />
       </div>
       <div className="col-span-full min-w-0 space-y-2.5 border-t border-line pt-2.5">
         {doc.shelf.tags.length ? (

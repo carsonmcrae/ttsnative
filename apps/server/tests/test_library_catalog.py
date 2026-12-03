@@ -19,8 +19,10 @@ import json
 import re
 import shutil
 import zipfile
+from itertools import chain
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -29,7 +31,9 @@ from ltts.config import Settings
 from ltts.container import Services, build_services
 from ltts.documents.extract_epub import extract_epub_file
 from ltts.documents.structures import ExtractionLimits
+from ltts.errors import ConflictError, NotFoundError
 from ltts.lan.policy import costly
+from ltts.library import book_download
 from ltts.library import catalog as catalog_module
 from ltts.library.catalog import CHARS_PER_WORD, Catalog, LibraryStores, load_catalog, shipped_files
 
@@ -52,10 +56,12 @@ def test_the_catalog_is_complete_and_every_file_matches() -> None:
         assert work.rights.evidence and re.fullmatch(r"\d{4}-\d{2}-\d{2}", work.rights.verified_on)
         if work.work_id != BIBLE:
             _assert_expired_copyright(work)
-        if work.cover:
-            assert work.cover["rights"] and ("died" in work.cover["rights"] or "unknown artist" in work.cover["rights"])
         assert work.edition["source_url"].startswith("https://") and work.edition["source_sha256"]
         if work.cover:
+            if work.work_id == BIBLE:
+                assert "CC0 1.0" in work.cover["rights"] and "Original TTSNative" in work.cover["design"]
+            else:
+                assert "died" in work.cover["rights"] or "unknown artist" in work.cover["rights"]
             assert PACKAGE.joinpath(*work.cover["file"].split("/")).read_bytes()[:3] == b"\xff\xd8\xff"
         else:
             assert work.cover_note
@@ -67,11 +73,14 @@ def _assert_expired_copyright(work: catalog_module.CatalogWork) -> None:
     rights = work.rights
     assert work.first_published < 1930
     assert rights.scope.startswith("Public domain in the United States") and "95 years" in rights.us_basis
-    deaths = [p.died for p in [*work.authors, *work.contributors] if p.died]
+    people: chain[catalog_module.Author | catalog_module.Contributor] = chain(work.authors, work.contributors)
+    deaths = [person.died for person in people if person.died is not None]
+    latest = rights.latest_death
     if rights.cleared_term_years == 100:
-        assert rights.latest_death == max(deaths) and rights.latest_death + 100 < 2026 and rights.caveat is None
+        assert latest is not None and latest == max(deaths) and latest + 100 < 2026 and rights.caveat is None
     elif rights.cleared_term_years == 70:
-        assert rights.latest_death == max(deaths) and rights.latest_death + 70 < 2026 and "Mexico" in rights.caveat
+        assert latest is not None and latest == max(deaths) and latest + 70 < 2026
+        assert rights.caveat and "Mexico" in rights.caveat
     else:
         assert rights.scope == "Public domain in the United States." and rights.caveat
 
@@ -93,22 +102,98 @@ def test_every_shipped_book_reads_cleanly(work: catalog_module.CatalogWork, tmp_
     assert work.word_count > 1000
 
 
-def test_bible_can_open_in_the_optional_catalog_under_default_limits(settings: Settings, services: Services) -> None:
+def test_bible_can_open_in_the_optional_catalog_under_default_limits(
+    settings: Settings, services: Services, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package = tmp_path / "optional"
+    package.mkdir()
+    catalog_module.copy_to(package)
+    for epub in (package / "works").glob("*.epub"):
+        epub.unlink()
     stores = LibraryStores(services.document_service, services.document_repo, services.details, services.shelf)
-    optional = Catalog(settings.model_copy(update={"bundled_books": False}), services.db, stores)
+    config = settings.model_copy(update={"bundled_books": False})
+    optional = Catalog(config, services.db, stores, package)
     work = optional.work(BIBLE)
-    assert work.local_source and work.text_chars and work.text_chars > settings.max_text_chars
+    url = work.download_url
+    assert url and work.text_chars and work.text_chars > settings.max_text_chars
+    assert optional.included_status().bundled_bytes == optional.included_status().downloaded_bytes == 0
+    assert not optional.enabled()
     assert work.rights.licence_url == "https://ebible.org/engwebu/copyright.htm"
     assert work.rights.scope.startswith("Public domain by dedication.")
+    calls: list[str] = []
+
+    def download(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url))
+        assert request.url == httpx.URL(url)
+        return httpx.Response(200, content=PACKAGE.joinpath(*work.file.split("/")).read_bytes())
+
+    monkeypatch.setattr(book_download, "default_client", lambda: httpx.Client(transport=httpx.MockTransport(download)))
     optional.set_enabled(catalog_module.IncludedBooksChoice(enabled=True))
     document = optional.open(BIBLE)
     titles = [section.title for section in document.sections]
     assert len(titles) == 1402 and titles[0] == "Genesis 1" and titles[-1] == "Revelation 22"
     assert titles.index("Tobit 1") < titles.index("Matthew 1") < titles.index("John 3")
-    assert document.title == work.title and document.word_count > 900_000
+    assert document.title == work.title and document.word_count > 900_000 and document.has_cover
     status = optional.included_status()
     assert status.library_count == 1 and status.library_bytes == work.bytes
-    assert status.downloaded_count == status.downloaded_bytes == 0
+    assert status.downloaded_count == 1 and status.downloaded_bytes == work.bytes
+    restarted = Catalog(config, services.db, stores, package)
+    assert restarted.open(BIBLE, refresh_download=True).id == document.id
+    assert calls == [url]
+
+
+def test_the_same_bible_epub_uploaded_manually_has_the_ordinary_extraction_limit(loopback_client: TestClient) -> None:
+    work = next(work for work in WORKS if work.work_id == BIBLE)
+    response = loopback_client.post(
+        "/api/documents/upload",
+        params={"filename": f"{BIBLE}.epub", "verifiedTextChars": str(work.text_chars)},
+        content=PACKAGE.joinpath(*work.file.split("/")).read_bytes(),
+    )
+    assert response.status_code == 422 and response.json()["error"]["code"] == "text_limit"
+
+
+def test_existing_bible_library_copy_survives_switch_to_on_demand(
+    settings: Settings, services: Services, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    services.catalog.set_enabled(catalog_module.IncludedBooksChoice(enabled=True))
+    original = services.catalog.open(BIBLE)
+    john = next(section for section in original.sections if section.title == "John 3")
+    services.document_repo.save_progress(original.id, john.start_segment, "kokoro:alpha")
+    config = settings.model_copy(update={"bundled_books": False})
+    stores = LibraryStores(services.document_service, services.document_repo, services.details, services.shelf)
+    updated = Catalog(config, services.db, stores)
+    work = next(work for work in updated.list_all() if work.work_id == BIBLE)
+    assert work.document_id == original.id and work.download_required and not work.downloaded
+    opener = updated.open(BIBLE)
+    assert opener.progress and opener.progress.segment_index == john.start_segment
+
+    epub = PACKAGE.joinpath("works", f"{BIBLE}.epub").read_bytes()
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, content=epub))
+    monkeypatch.setattr(book_download, "default_client", lambda: httpx.Client(transport=transport))
+    refreshed = updated.open(BIBLE, refresh_download=True)
+    assert refreshed.id == original.id and refreshed.progress == opener.progress
+    assert updated.included_status().downloaded_bytes == len(epub)
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_catalog_bible_is_verified_again_immediately_before_import(
+    settings: Settings, services: Services, tmp_path: Path, missing: bool
+) -> None:
+    package = tmp_path / "installed"
+    package.mkdir()
+    catalog_module.copy_to(package)
+    stores = LibraryStores(services.document_service, services.document_repo, services.details, services.shelf)
+    installed = Catalog(settings, services.db, stores, package)
+    path = package / installed.work(BIBLE).file
+    if missing:
+        path.unlink()
+    else:
+        data = path.read_bytes()
+        path.write_bytes(bytes([data[0] ^ 1]) + data[1:])
+    with pytest.raises(ConflictError) as failure:
+        installed.open(BIBLE)
+    assert failure.value.code == "book_checksum"
+    assert installed.document_for(BIBLE) is None
 
 
 def test_verse_keeps_its_lines_in_the_poetry_editions() -> None:
@@ -188,7 +273,7 @@ def test_a_tampered_or_missing_file_leaves_the_work_out(
     kept = {w.work_id for w in tampered.works}
     assert ALICE not in kept and "the-time-machine" not in kept and "the-wonderful-wizard-of-oz" not in kept
     assert len(kept) == len(works) - 3
-    with pytest.raises(catalog_module.NotFoundError):
+    with pytest.raises(NotFoundError):
         tampered.work(ALICE)
     # A work without a cover opens without one, and its plain-cover note explains why.
     willows = tampered.open("the-wind-in-the-willows")

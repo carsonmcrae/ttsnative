@@ -9,12 +9,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useState } from 'react';
 import { FolderClosed, HardDrive } from 'lucide-react';
+import { Link } from 'react-router';
+import { useIncludedBooks } from '@/api/catalogQueries';
 import { api, describeError } from '@/api/client';
 import type { CleanupResult, StorageOverview } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Banner, ProgressBar, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Input, Select } from '@/components/ui/Field';
+import { usePlayer } from '@/features/player/PlayerProvider';
 import { formatBytes, pluralize } from '@/lib/format';
 import {
   runStorageAction,
@@ -124,6 +127,8 @@ function StorageResult({ result }: Readonly<{ result: CleanupResult }>) {
 
 export function StoragePanel() {
   const client = useQueryClient();
+  const { controller } = usePlayer();
+  const { data: included } = useIncludedBooks();
   const overview = useQuery({
     queryKey: ['storage', 'overview'],
     queryFn: ({ signal }) => api<StorageOverview>(storageUrl, { signal }),
@@ -131,7 +136,12 @@ export function StoragePanel() {
   const [pending, setPending] = useState<StorageAction | null>(null);
   const change = useMutation({
     mutationFn: runStorageAction,
-    onSuccess: async (_result, action) => {
+    onSuccess: (_result, action) => {
+      if (action.kind === 'document' && controller.getState().document?.id === action.item.id) {
+        controller.unload();
+      }
+    },
+    onSettled: async (_result, _error, action) => {
       setPending(null);
       const updated: Record<StorageAction['kind'], readonly string[]> = {
         clear: [],
@@ -148,7 +158,6 @@ export function StoragePanel() {
         ),
       );
     },
-    onError: () => setPending(null),
   });
   const data = overview.data;
   if (!data)
@@ -182,7 +191,7 @@ export function StoragePanel() {
             loading={overview.isFetching}
             onClick={() =>
               void Promise.all(
-                ['storage', 'imported-media', 'portable-backups'].map((key) =>
+                ['storage', 'library', 'imported-media', 'portable-backups'].map((key) =>
                   client.invalidateQueries({ queryKey: [key] }),
                 ),
               )
@@ -196,6 +205,19 @@ export function StoragePanel() {
           <span>Data folder: {data.dataDir}</span>
         </p>
       </div>
+      {included && included.bundledCount > 0 ? (
+        <p>
+          {pluralize(included.bundledCount, 'installation EPUB')} ·{' '}
+          {formatBytes(included.bundledBytes)} outside your data folder.{' '}
+          <Link to="/settings#included-books" className="text-accent-text underline">
+            Included books settings
+          </Link>
+        </p>
+      ) : null}
+      <p className="text-muted">
+        Original files, reading text and edits show what is stored inside the library database. Its
+        file can keep freed space for reuse after deletion.
+      </p>
       <CacheAllocation
         key={data.cacheLimitBytes}
         overview={data}

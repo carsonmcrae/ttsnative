@@ -7,6 +7,7 @@ each file's SHA-256, rewrites every edition into the text-only EPUB that ships (
 gutenberg_dickinson.py for the Project Gutenberg text, or ebible.py for Scripture), scales each cover with ffmpeg, reads every
 shipped book back through the app's own EPUB extractor to count words and chapters and to refuse any
 external reference, and writes apps/server/src/ltts/library/{catalog.json,works,covers,CREDITS.md}.
+Original covers use the checked-in JPEG, with editable artwork in scripts/library/artwork.
 Usage: ``node scripts/uv-run.mjs --cwd apps/server run --frozen python -I ../../scripts/library/build_catalog.py --sources <dir> [--only <work_id>]``.
 Use --check-credits to verify the generated Markdown from the committed catalog without source downloads.
 Does NOT belong: Downloading anything (sources are fetched by hand and recorded), choosing works
@@ -226,10 +227,31 @@ def _rights(entry: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _build_cover(
+    entry: dict[str, Any], config: dict[str, Any], cover_bytes: bytes | None, ffmpeg: str | None
+) -> dict[str, Any] | None:
+    info = entry["cover"]
+    relative = f"covers/{entry['work_id']}.jpg"
+    path = PACKAGE / relative
+    if original := info.get("original"):
+        rights = original["rights"]
+        design = f"Original TTSNative illustration ({original['source']})"
+    elif cover_bytes is not None and ffmpeg:
+        scale_cover(ffmpeg, cover_bytes, path)
+        rights = _cover_rights(info, config["built_for"])
+        design = "Standard Ebooks cover composition (CC0), scaled for the library"
+    else:
+        return None
+    data = path.read_bytes()
+    return {
+        "file": relative, "bytes": len(data), "sha256": sha256(data), "artwork": info["artwork"],
+        "artist_died": info.get("artist_died"), "rights": rights, "design": design,
+    }  # fmt: skip
+
+
 def build_work(entry: dict[str, Any], config: dict[str, Any], sources: Path, ffmpeg: str | None) -> dict[str, Any]:
     work_id = entry["work_id"]
     raw = read_checked(sources, entry["source"]["file"], entry["source"]["sha256"])
-    local_source = entry.get("local_source", False)
     if entry["source"]["kind"] == "standardebooks":
         source = read_source(str(sources / entry["source"]["file"]))
         chapters = choose_chapters(source, entry.get("selection"))
@@ -259,21 +281,14 @@ def build_work(entry: dict[str, Any], config: dict[str, Any], sources: Path, ffm
     stray = external_references(epub)
     if stray:
         raise SystemExit(f"{work_id}: external references remain: {stray[:5]}")
-    relative = f"{'editions' if local_source else 'works'}/{work_id}.epub"
+    relative = f"works/{work_id}.epub"
     out = PACKAGE / relative
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(epub)
     words, text_chars, read_chapters, warnings = measure(out)
     if warnings:
         print(f"  ! {work_id}: the extractor warned: {warnings}")
-    cover: dict[str, Any] | None = None
-    if cover_bytes is not None and ffmpeg:
-        cover_path = PACKAGE / "covers" / f"{work_id}.jpg"
-        scale_cover(ffmpeg, cover_bytes, cover_path)
-        cover = {"file": f"covers/{work_id}.jpg", "bytes": cover_path.stat().st_size, "sha256": sha256(cover_path.read_bytes()),
-                 "artwork": entry["cover"]["artwork"], "artist_died": entry["cover"].get("artist_died"),
-                 "rights": _cover_rights(entry["cover"], config["built_for"]),
-                 "design": "Standard Ebooks cover composition (CC0), scaled for the library"}  # fmt: skip
+    cover = _build_cover(entry, config, cover_bytes, ffmpeg)
     record = {
         "work_id": work_id, "title": title, "sort_title": entry["sort_title"], "authors": entry["authors"],
         "contributors": entry["contributors"], "first_published": entry["first_published"], "language": language,
@@ -285,8 +300,10 @@ def build_work(entry: dict[str, Any], config: dict[str, Any], sources: Path, ffm
         "cover": cover, "cover_note": entry["cover"].get("reason"), "rights": _rights(entry, config),
         "featured": entry["featured"], "preset_version": None,
     }  # fmt: skip
-    if local_source:
-        record.update(local_source=True, text_chars=text_chars)
+    if "download_url" in entry:
+        record["download_url"] = entry["download_url"]
+    if entry["source"]["kind"] == "ebible":
+        record["text_chars"] = text_chars
     if len(read_chapters) != len(chapters):
         raise SystemExit(f"{work_id}: wrote {len(chapters)} chapters but the extractor read {len(read_chapters)}")
     print(

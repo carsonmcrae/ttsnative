@@ -360,7 +360,7 @@
         "On the host computer, open Settings → Included books and turn on access to the collection.",
         "Use Explore included books to open or download a title. Check the credits to see where each edition came from.",
         "Settings shows the books in your library and the space used by saved EPUBs, cached downloads and editions included with the app.",
-        "To remove one book and its files, open its menu in My library on the host computer and choose Remove from library. You can open or download a fresh copy from Explore."
+        "Use a book's download controls in My library or Explore to remove a cached EPUB and keep your reading data. Choose Remove from library only when you want to delete the library copy and its personal data."
       ],
       "related": ["importing-documents", "reading-and-listening"],
       "troubleshooting": [

@@ -9,13 +9,16 @@
  */
 import { CheckSquare, Star, X } from 'lucide-react';
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
+import { useBundledWorks, useIncludedBooks } from '@/api/catalogQueries';
 import { useOrganize } from '@/api/libraryQueries';
-import type { Collection, DocumentSummary, Folder } from '@/api/types';
+import type { BundledWork, Collection, DocumentSummary, Folder } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, StatusRegion } from '@/components/ui/Feedback';
+import { onThisComputer } from '@/features/lan/LanIndicator';
 import { createRelativeDateFormatter, pluralize } from '@/lib/format';
 import { BatchExportDialog } from './BatchExportDialog';
-import { DocumentCard } from './DocumentCard';
+import { BookDownloadDialog, type BookDownloadAction } from './BookDownloadDialog';
+import { DocumentCard, type DocumentAction } from './DocumentCard';
 import type { Filters } from './LibraryFilters';
 import { applyFilters, defaultFilters, hasNarrowing, LibraryFilterBar } from './LibraryFilters';
 import type { OrganizeAction } from './OrganizeDialogs';
@@ -33,17 +36,26 @@ interface ListProps {
 
 function BulkBar({
   chosen,
+  downloads,
+  canRedownload,
+  onBookAction,
   onAction,
   onExport,
   onDone,
 }: Readonly<{
   chosen: readonly DocumentSummary[];
+  downloads: readonly BundledWork[];
+  canRedownload: boolean;
+  onBookAction: (action: BookDownloadAction, works: readonly BundledWork[]) => void;
   onAction: (action: OrganizeAction) => void;
   onExport: () => void;
   onDone: () => void;
 }>) {
   const organize = useOrganize();
   const allFavorite = chosen.length > 0 && chosen.every((doc) => doc.shelf.favorite);
+  const here = onThisComputer();
+  const cached = downloads.filter((work) => work.downloaded);
+  const available = downloads.filter((work) => work.downloadRequired);
   return (
     <div
       role="toolbar"
@@ -74,14 +86,26 @@ function BulkBar({
       >
         {allFavorite ? 'Remove favorite' : 'Favorite'}
       </Button>
-      <Button
-        size="sm"
-        variant="danger"
-        onClick={() => onAction('delete')}
-        disabled={!chosen.length}
-      >
-        Delete…
-      </Button>
+      {here && cached.length ? (
+        <Button size="sm" onClick={() => onBookAction('remove-download', cached)}>
+          Remove downloads…
+        </Button>
+      ) : null}
+      {here && canRedownload && available.length ? (
+        <Button size="sm" onClick={() => onBookAction('download-again', available)}>
+          Download again…
+        </Button>
+      ) : null}
+      {here ? (
+        <Button
+          size="sm"
+          variant="danger"
+          onClick={() => onAction('delete')}
+          disabled={!chosen.length}
+        >
+          {chosen.some((doc) => doc.bundledWorkId) ? 'Remove from library…' : 'Delete…'}
+        </Button>
+      ) : null}
       <Button size="sm" variant="ghost" icon={<X size={14} />} onClick={onDone}>
         Done
       </Button>
@@ -105,6 +129,14 @@ function NoMatches({ filters, onClear }: Readonly<{ filters: Filters; onClear: (
 }
 
 export function LibraryList({ documents, view, folders, collections, total }: Readonly<ListProps>) {
+  const hasBooks = documents.some((doc) => doc.bundledWorkId);
+  const catalog = useBundledWorks(hasBooks);
+  const { data: included } = useIncludedBooks(hasBooks);
+  const canRedownload = included?.enabled === true;
+  const workById = useMemo(
+    () => new Map(catalog.data?.map((work) => [work.workId, work])),
+    [catalog.data],
+  );
   const [filters, setFilters] = useState(defaultFilters);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -113,15 +145,29 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
     documents: DocumentSummary[];
   } | null>(null);
   const [exporting, setExporting] = useState<readonly DocumentSummary[] | null>(null);
+  const [bookDialog, setBookDialog] = useState<{
+    action: BookDownloadAction;
+    works: readonly BundledWork[];
+  } | null>(null);
   const openCardAction = useCallback(
-    (action: OrganizeAction, document: DocumentSummary) =>
-      setDialog({ action, documents: [document] }),
-    [],
+    (action: DocumentAction, document: DocumentSummary) => {
+      if (action === 'remove-download' || action === 'download-again') {
+        const work = workById.get(document.bundledWorkId ?? '');
+        if (work) setBookDialog({ action, works: [work] });
+        return;
+      }
+      setDialog({ action, documents: [document] });
+    },
+    [workById],
   );
   const filterView = useDeferredValue(filters);
   const shown = useMemo(() => applyFilters(documents, filterView), [documents, filterView]);
   const formatActivityDate = createRelativeDateFormatter();
   const chosen = documents.filter((doc) => selected.has(doc.id));
+  const selectedBooks = chosen.flatMap((doc) => {
+    const work = workById.get(doc.bundledWorkId ?? '');
+    return work ? [work] : [];
+  });
   const nothingMatches = documents.length > 0 && shown.length === 0; // searched or filtered away
   const tools = total > 1;
   const title = viewTitle(view, folders, collections);
@@ -167,6 +213,9 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
       {selecting ? (
         <BulkBar
           chosen={chosen}
+          downloads={selectedBooks}
+          canRedownload={canRedownload}
+          onBookAction={(action, works) => setBookDialog({ action, works })}
           onAction={(action) => setDialog({ action, documents: chosen })}
           onExport={() => setExporting(chosen)}
           onDone={stopSelecting}
@@ -190,10 +239,13 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
         >
           {shown.map((doc) => {
             const activity = doc.progress?.updatedAt ?? doc.createdAt;
+            const work = workById.get(doc.bundledWorkId ?? '');
             return (
               <DocumentCard
                 key={doc.id}
                 doc={doc}
+                work={work}
+                canRedownload={canRedownload && work?.downloadRequired === true}
                 activity={activity}
                 activityLabel={formatActivityDate(activity)}
                 selectable={selecting}
@@ -207,6 +259,9 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
       ) : null}
       {exporting ? (
         <BatchExportDialog documents={exporting} onClose={() => setExporting(null)} />
+      ) : null}
+      {bookDialog ? (
+        <BookDownloadDialog {...bookDialog} onClose={() => setBookDialog(null)} />
       ) : null}
       {dialog ? (
         <OrganizeDialog

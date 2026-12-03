@@ -21,8 +21,9 @@ import { Checkbox, Field, Input, Select } from '@/components/ui/Field';
 import { OptionList } from '@/components/ui/Menu';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { usePlayer } from '@/features/player/PlayerProvider';
-import { pluralize } from '@/lib/format';
+import { formatBytes, pluralize } from '@/lib/format';
 import { folderPath } from './RailDialogs';
+import { DATABASE_SPACE_REUSE, PERSONALIZATION_REMOVED } from './libraryRemoval';
 import { GENRES, WORK_TYPES } from './vocabulary';
 
 export type OrganizeAction = 'move' | 'collect' | 'edit' | 'delete';
@@ -336,50 +337,62 @@ function EditDialog({ documents, onClose }: Readonly<DialogProps>) {
   );
 }
 
-function deleteWarning(documents: readonly DocumentSummary[], removeBook: boolean): string {
-  const [only] = documents;
-  if (documents.length === 1 && only) {
-    return removeBook
-      ? `This removes “${only.title}”, its saved files, reading progress, bookmarks and edits. You can add the book again from Explore.`
-      : `“${only.title}” and its reading progress will be permanently removed from this computer.`;
-  }
-  return `${pluralize(documents.length, 'document')} and their reading progress will be permanently removed from this computer.`;
-}
-
 function DeleteDialog({ documents, onClose }: Readonly<DialogProps>) {
   const remove = useDeleteDocument();
-  const { controller, state } = usePlayer();
-  const removeBook =
-    documents.length === 1 && Boolean(documents[0]?.bundledWorkId) && onThisComputer();
-  const subject =
-    documents.length === 1 ? 'this document' : pluralize(documents.length, 'document');
+  const { controller } = usePlayer();
+  const [remaining, setRemaining] = useState(documents);
+  const books = remaining.filter((doc) => doc.bundledWorkId);
+  const onlyBooks = books.length === remaining.length;
+  const [first] = remaining;
+  const single = remaining.length === 1;
+  const subject = single ? 'this document' : pluralize(remaining.length, 'document');
+  const warning = single
+    ? `“${first?.title}” and its reading progress will be permanently removed from your library.`
+    : `${subject} and their reading progress will be permanently removed from your library.`;
+  const retained = books.reduce((total, doc) => total + (doc.retainedSourceBytes ?? 0), 0);
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<unknown>(null);
   const confirm = async () => {
     setBusy(true);
+    let completed = 0;
     try {
-      for (const doc of documents) {
-        await remove.mutateAsync({ id: doc.id, removeDownload: removeBook });
-        if (state.document?.id === doc.id) controller.unload();
+      for (const doc of remaining) {
+        await remove.mutateAsync({ id: doc.id, removeDownload: Boolean(doc.bundledWorkId) });
+        if (controller.getState().document?.id === doc.id) controller.unload();
+        completed += 1;
       }
       onClose();
-    } catch (error) {
-      setFailure(error);
+    } catch {
+      setRemaining(remaining.slice(completed));
       setBusy(false);
     }
   };
   return (
     <ConfirmDialog
       open
-      onOpenChange={onClose}
-      title={removeBook ? 'Remove this book from your library?' : `Delete ${subject}?`}
-      description={
-        <>
-          {deleteWarning(documents, removeBook)}
-          {failure ? <FailureBanner error={failure} /> : null}
-        </>
+      onOpenChange={() => {
+        if (!busy) onClose();
+      }}
+      title={
+        onlyBooks
+          ? `Remove ${single ? 'this book' : pluralize(books.length, 'book')} from your library?`
+          : `Delete ${subject}?`
       }
-      confirmLabel={removeBook ? 'Remove from library' : 'Delete'}
+      description={
+        <div className="space-y-2">
+          <p>
+            {warning} {PERSONALIZATION_REMOVED}
+          </p>
+          {books.length ? (
+            <p>
+              This removes {formatBytes(retained)} in retained book EPUBs and any cached downloads
+              for those books. You can add the books again from Explore.
+            </p>
+          ) : null}
+          <p>{DATABASE_SPACE_REUSE}</p>
+          {remove.error ? <FailureBanner error={remove.error} /> : null}
+        </div>
+      }
+      confirmLabel={onlyBooks ? 'Remove from library' : 'Delete'}
       busy={busy}
       onConfirm={() => void confirm()}
     />
@@ -393,5 +406,5 @@ export function OrganizeDialog({
   if (action === 'move') return <MoveDialog {...props} />;
   if (action === 'collect') return <CollectDialog {...props} />;
   if (action === 'edit') return <EditDialog {...props} />;
-  return <DeleteDialog {...props} />;
+  return onThisComputer() ? <DeleteDialog {...props} /> : null;
 }

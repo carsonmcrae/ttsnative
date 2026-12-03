@@ -84,6 +84,7 @@ describe('Reader navigation', () => {
   it('jumps through the contents dialog, the sidebar and the section pager', async () => {
     mockReaderApi(book);
     const { user, state } = await openReader();
+    expect(screen.queryByRole('searchbox', { name: 'Filter sections' })).toBeNull();
     expect(screen.getByText('Section 1 of 2 · Chapter One')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Contents' }));
     const dialog = await screen.findByRole('dialog', { name: 'Contents' });
@@ -98,6 +99,30 @@ describe('Reader navigation', () => {
     const sidebar = screen.getByRole('complementary', { name: 'Document contents' });
     await user.click(within(sidebar).getByRole('button', { name: /Chapter One/ }));
     await waitFor(() => expect(state().segmentIndex).toBe(0));
+  });
+
+  it('finds a section by title in long contents lists and jumps there', async () => {
+    const sections = Array.from({ length: 20 }, (_, index) => ({
+      index,
+      title: index === 19 ? 'John 3' : `Genesis ${index + 1}`,
+      startSegment: index * 3,
+      segmentCount: 3,
+    }));
+    const longBook = documentDetail({ ...book, sections, segmentCount: 60 });
+    mockReaderApi(longBook);
+    const { user, state } = await openReader(longBook);
+    const contents = within(screen.getByRole('complementary', { name: 'Document contents' }));
+    const filter = contents.getByRole('searchbox', { name: 'Filter sections' });
+    await user.type(filter, 'No such section');
+    expect(contents.getByText('0 matching sections')).toBeVisible();
+    await user.clear(filter);
+    expect(contents.getByText('Genesis 1', { exact: true })).toBeVisible();
+    await user.type(filter, '  JOHN   3');
+    expect(contents.getByText('1 matching section')).toBeVisible();
+    expect(contents.queryByText('Genesis 1', { exact: true })).toBeNull();
+    await user.click(contents.getByRole('button', { name: /John 3$/ }));
+    expect(await screen.findByText('Section 20 of 20 · John 3')).toBeVisible();
+    await waitFor(() => expect(state().segmentIndex).toBe(57));
   });
 
   it('keeps the playback position when the reader is opened again', async () => {

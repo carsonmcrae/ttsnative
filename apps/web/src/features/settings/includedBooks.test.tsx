@@ -54,8 +54,10 @@ it('hides the collection and only removes its downloaded originals after confirm
   const { user, calls } = setup(installed);
   const control = await screen.findByRole('switch', { name: 'Show included books' });
   expect(control).toBeChecked();
-  expect(screen.getByText('2 cached downloads · 1.0 KB')).toBeVisible();
-  expect(screen.getByText('3 books in your library · 2.0 KB in saved EPUBs')).toBeVisible();
+  expect(screen.getByText('2 cached downloads · 1.0 KB in removable EPUB files')).toBeVisible();
+  expect(
+    screen.getByText('3 books in your library · 2.0 KB in retained EPUB originals'),
+  ).toBeVisible();
   expect(screen.getByText('1 EPUB included with this installation · 8.0 KB')).toBeVisible();
   expect(screen.getByRole('link', { name: 'My library' })).toHaveAttribute('href', '/library');
   await user.click(control);
@@ -69,8 +71,12 @@ it('hides the collection and only removes its downloaded originals after confirm
   await user.click(
     within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove downloads' }),
   );
-  expect(await screen.findByText('0 cached downloads · 0 B')).toBeInTheDocument();
-  expect(screen.getByText('3 books in your library · 2.0 KB in saved EPUBs')).toBeVisible();
+  expect(
+    await screen.findByText('0 cached downloads · 0 B in removable EPUB files'),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText('3 books in your library · 2.0 KB in retained EPUB originals'),
+  ).toBeVisible();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(
     calls.filter(({ method }) => method !== 'GET').map(({ method, path }) => [method, path]),
@@ -85,7 +91,9 @@ it('shows the bundled availability and leaves changes to the host when paired', 
   setup({ ...installed, bundled: true });
   expect(await screen.findByText(/They are available offline/)).toBeInTheDocument();
   expect(screen.getByText(/Manage included books on the computer/)).toBeInTheDocument();
-  expect(screen.getByText('3 books in your library · 2.0 KB in saved EPUBs')).toBeVisible();
+  expect(
+    screen.getByText('3 books in your library · 2.0 KB in retained EPUB originals'),
+  ).toBeVisible();
   expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Remove book downloads' })).not.toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'My library' })).not.toBeInTheDocument();

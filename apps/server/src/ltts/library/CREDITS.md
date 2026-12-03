@@ -28,7 +28,7 @@ dedicated to the public domain (CC0 1.0).
 
 - Source: eBible.org, https://ebible.org/find/show.php?id=engwebu (revision 4ff9cfc75039).
 - Transcription: https://ebible.org/Scriptures/engwebu_readaloud.zip
-- Cover: none. The publisher’s read-aloud text has no cover artwork.
+- Cover: An original sunrise landscape by TTSNative. Dedicated to the public domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). Original TTSNative illustration (scripts/library/artwork/world-english-bible.svg).
 - Edition: The publisher’s read-aloud text is packaged as EPUB with chapter navigation. The Scripture wording and punctuation are unchanged. The source omits verse numbers, introductions, and footnotes. World English Bible is eBible.org’s trademark and identifies the faithful Scripture text.
 - Rights: eBible.org publishes the World English Bible Updated as a public-domain translation. Public domain by dedication. The publisher explicitly permits redistribution and public reading.
 

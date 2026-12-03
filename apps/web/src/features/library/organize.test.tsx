@@ -214,7 +214,10 @@ describe('Delete', () => {
       'PUT /api/documents/': {},
       ...{ [`GET /api/documents/${one.id}/sections/`]: { sectionIndex: 0, segments: [] } },
     });
-    const { user, onClose, latest } = renderDialog('delete', [one, two]);
+    const { user, onClose, latest } = renderDialog('delete', [
+      { ...one, bundledWorkId: 'alice' },
+      two,
+    ]);
     await act(() =>
       latest.player?.controller.load({ ...one, sections: [], skipped: new Set() }, 0, false),
     );
@@ -226,6 +229,9 @@ describe('Delete', () => {
       `/api/documents/${one.id}`,
       `/api/documents/${two.id}`,
     ]);
+    expect(
+      calls.filter((c) => c.method === 'DELETE').map((c) => c.query.get('removeDownload')),
+    ).toEqual(['true', null]);
     expect(latest.player?.state.document).toBeNull();
   });
 
@@ -233,8 +239,9 @@ describe('Delete', () => {
     mockApi({});
     renderDialog('delete', [{ ...one, bundledWorkId: 'alices-adventures-in-wonderland' }]);
     const dialog = screen.getByRole('dialog', { name: 'Remove this book from your library?' });
-    expect(dialog).toHaveTextContent('saved files, reading progress, bookmarks and edits');
-    expect(dialog).toHaveTextContent('You can add the book again from Explore.');
+    expect(dialog).toHaveTextContent('reading progress will be permanently removed');
+    expect(dialog).toHaveTextContent('favorites, tags, collection memberships');
+    expect(dialog).toHaveTextContent('You can add the books again from Explore.');
   });
 
   it('explains a failure and keeps the dialog open', async () => {

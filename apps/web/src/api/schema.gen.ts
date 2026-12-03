@@ -4212,6 +4212,7 @@ export type components = {
     /** @enum {string} */
     Category:
       | 'originals'
+      | 'reading_text'
       | 'edits'
       | 'audio'
       | 'exports'
@@ -6896,6 +6897,8 @@ export type components = {
     };
     /** StorageItem */
     StorageItem: {
+      /** Bundledworkid */
+      bundledWorkId?: string | null;
       /** Bytes */
       bytes: number;
       /** Id */
@@ -13647,6 +13650,7 @@ export interface operations {
       path: {
         category:
           | 'originals'
+          | 'reading_text'
           | 'edits'
           | 'audio'
           | 'exports'

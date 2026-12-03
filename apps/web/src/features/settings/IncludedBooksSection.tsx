@@ -21,6 +21,7 @@ import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { Switch } from '@/components/ui/Field';
 import { Section } from '@/components/ui/Layout';
 import { onThisComputer } from '@/features/lan/LanIndicator';
+import { allBookDownloadsWarning } from '@/features/library/bookFiles';
 import { formatBytes, pluralize } from '@/lib/format';
 
 function BookControls({ books }: Readonly<{ books: IncludedBooksStatus }>) {
@@ -63,11 +64,11 @@ function BookControls({ books }: Readonly<{ books: IncludedBooksStatus }>) {
       <div className="space-y-1 text-sm">
         <p>
           {pluralize(books.libraryCount, 'book')} in your library ·{' '}
-          {formatBytes(books.libraryBytes)} in saved EPUBs
+          {formatBytes(books.libraryBytes)} in retained EPUB originals
         </p>
         <p>
           {pluralize(books.downloadedCount, 'cached download')} ·{' '}
-          {formatBytes(books.downloadedBytes)}
+          {formatBytes(books.downloadedBytes)} in removable EPUB files
         </p>
         {books.bundledCount > 0 ? (
           <p className="text-sm">
@@ -76,9 +77,16 @@ function BookControls({ books }: Readonly<{ books: IncludedBooksStatus }>) {
           </p>
         ) : null}
       </div>
+      <p className="text-sm text-muted">
+        See{' '}
+        <Link to="/settings#storage" className="text-accent-text underline">
+          Storage
+        </Link>{' '}
+        for extracted reading text, library data and generated narration across your library.
+      </p>
       {here && books.libraryCount > 0 ? (
         <p className="text-sm text-muted">
-          To remove a book and its saved files, use its menu in{' '}
+          To remove a cached download or permanently remove a book, use its menu in{' '}
           <Link to="/library" className="text-accent-text underline">
             My library
           </Link>
@@ -95,8 +103,9 @@ function BookControls({ books }: Readonly<{ books: IncludedBooksStatus }>) {
         open={confirm}
         onOpenChange={setConfirm}
         title="Remove included book downloads?"
-        description="This clears the download cache and keeps your library copies. Download an EPUB again from Explore."
+        description={allBookDownloadsWarning(books.downloadedBytes)}
         confirmLabel="Remove downloads"
+        destructive={false}
         busy={remove.isPending}
         onConfirm={() => remove.mutate(undefined, { onSettled: () => setConfirm(false) })}
       />

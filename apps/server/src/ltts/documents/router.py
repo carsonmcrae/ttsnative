@@ -39,6 +39,7 @@ from ltts.documents.schemas import (
     WebPageRequest,
 )
 from ltts.errors import ForbiddenError
+from ltts.storage_router import require_host
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 simple_tts_router = APIRouter(prefix="/api/simple-tts", tags=["simple-tts"])
@@ -233,8 +234,7 @@ def delete_document(
     services: ServicesDep,
     remove_download: Annotated[bool, Query(alias="removeDownload")] = False,
 ) -> Response:
-    if remove_download:
-        require_local_client(request, "Remove included books on the computer running TTSNative.")
+    require_host(request, services)
     try:
         if remove_download:
             services.catalog.delete_library_copy(document_id)

@@ -131,9 +131,12 @@ are kept, and audio is generated again as you listen.
 Use **Show included books** to show or hide the public-domain collection in **Explore**. Books you
 have already opened stay in your library. The section shows how many EPUBs come with the app, how
 much space cached downloads use, and how many included books are in your library with the total size
-of their saved EPUBs. **Remove book downloads** clears the download cache. To remove a specific book
-and its files, choose **Remove from library…** from its options in **My library**. Manage these
-options on the computer running TTSNative. See [Included books](Reading-Documents#included-books).
+of their saved EPUBs. **Remove book downloads** clears the download cache and keeps library copies
+and personal data. Use the book's options in **My library** to remove one cached download or
+permanently delete its library copy. **Storage** lists reading text and saved originals separately
+from the database's other data and reusable space. Generated narration has its own cache. Manage
+downloads and library removal on the computer running TTSNative. See
+[Included books](Reading-Documents#included-books).
 
 ## Phones and tablets
 

@@ -11,19 +11,17 @@
  * Does NOT belong: Fetching (api/catalogQueries.ts) or the page's grouping (ExplorePage.tsx).
  */
 import { BookOpen, Download, EyeOff, Sparkles, Trash2, Undo2 } from 'lucide-react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { describeError } from '@/api/client';
-import {
-  useHideWork,
-  useOpenWork,
-  useRemoveBookDownloads,
-  workCoverUrl,
-} from '@/api/catalogQueries';
+import { useHideWork, useOpenWork, workCoverUrl } from '@/api/catalogQueries';
 import type { BundledWork } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { ErrorReference } from '@/components/ui/ErrorReference';
 import { Badge } from '@/components/ui/Feedback';
 import { onThisComputer } from '@/features/lan/LanIndicator';
+import { BookDownloadDialog } from '@/features/library/BookDownloadDialog';
+import { bookFileFacts } from '@/features/library/bookFiles';
 import { genreLabel, typeLabel } from '@/features/library/vocabulary';
 import { cn } from '@/lib/cn';
 import { reportError } from '@/lib/errorReports';
@@ -62,13 +60,12 @@ function WorkCover({ work, className }: Readonly<{ work: BundledWork; className?
 function WorkActions({ work }: Readonly<{ work: BundledWork }>) {
   const open = useOpenWork();
   const hide = useHideWork();
-  const remove = useRemoveBookDownloads(work.workId);
-  const failure = open.error ?? remove.error ?? hide.error;
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const failure = open.error ?? hide.error;
   const navigate = useNavigate();
   const inLibrary = Boolean(work.documentId);
   const readLabel = work.downloadRequired ? 'Download and read' : 'Read';
   const read = (refreshDownload = false) => {
-    remove.reset();
     if (work.documentId && !refreshDownload) {
       void navigate(`/read/${work.documentId}`);
       return;
@@ -108,7 +105,7 @@ function WorkActions({ work }: Readonly<{ work: BundledWork }>) {
               {inLibrary ? 'Continue' : readLabel}
             </Button>
             {inLibrary ? <Badge tone="success">In your library</Badge> : null}
-            {inLibrary && work.downloadRequired ? (
+            {inLibrary && work.downloadRequired && onThisComputer() ? (
               <Button
                 size="sm"
                 icon={<Download size={14} />}
@@ -125,7 +122,7 @@ function WorkActions({ work }: Readonly<{ work: BundledWork }>) {
               loading={hide.isPending}
               onClick={() => hide.mutate({ workId: work.workId, hidden: true })}
             >
-              Hide
+              Hide from Explore
             </Button>
           </>
         )}
@@ -134,28 +131,28 @@ function WorkActions({ work }: Readonly<{ work: BundledWork }>) {
             size="sm"
             variant="ghost"
             icon={<Trash2 size={14} />}
-            loading={remove.isPending}
-            onClick={() => {
-              open.reset();
-              remove.mutate();
-            }}
+            onClick={() => setRemoveOpen(true)}
           >
             Remove download
           </Button>
         ) : null}
       </div>
+      {removeOpen ? (
+        <BookDownloadDialog
+          action="remove-download"
+          works={[work]}
+          onClose={() => setRemoveOpen(false)}
+        />
+      ) : null}
     </>
   );
 }
 
 export function WorkCard({ work }: Readonly<{ work: BundledWork }>) {
-  const fileSize = formatBytes(work.fileBytes);
   const storage = [
-    work.downloadRequired && `${fileSize} download`,
-    work.bundled && `${fileSize} included with this installation`,
-    work.downloaded && `${formatBytes(work.downloadedBytes)} downloaded`,
-    work.documentId && `${formatBytes(work.libraryBytes)} in saved EPUB`,
-  ].filter(Boolean);
+    ...bookFileFacts(work),
+    ...(work.documentId ? [`${formatBytes(work.libraryBytes)} retained original`] : []),
+  ];
   return (
     <li
       className={cn(

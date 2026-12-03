@@ -27,7 +27,8 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from lan_support import LAN_ADDRESS, ORIGIN, FakeListener, here, paired, phone
+from lan_support import LAN_ADDRESS, ORIGIN, FakeListener, here, legacy_remote, paired, phone
+from ltts.config import Settings
 from ltts.container import Services
 from ltts.lan import listener as listener_module
 from ltts.lan import network as network_module
@@ -259,13 +260,30 @@ def test_only_the_computer_controls_included_books(client: TestClient, lan: Serv
         device.put("/api/library/works/settings", json={"enabled": False}).json()["error"]["code"]
         == "not_allowed_remotely"
     )
-    removed = device.delete("/api/library/works/downloads", params={"workId": "the-time-machine"})
-    assert removed.status_code == 403 and removed.json()["error"]["code"] == "not_allowed_remotely"
-    book = device.post("/api/library/works/the-time-machine/open").json()
+    for query in ({}, {"workId": "the-time-machine"}):
+        removed = device.delete("/api/library/works/downloads", params=query)
+        assert removed.status_code == 403 and removed.json()["error"]["code"] == "not_allowed_remotely"
+    opener = "/api/library/works/the-time-machine/open"
+    book = device.post(opener).json()
     document = f"/api/documents/{book['id']}"
-    deleted = device.delete(document, params={"removeDownload": True})
-    assert deleted.status_code == 403 and deleted.json()["error"]["code"] == "not_allowed_remotely"
+    for query in ({}, {"removeDownload": True}):
+        deleted = device.delete(document, params=query)
+        assert deleted.status_code == 403 and deleted.json()["error"]["code"] == "not_allowed_remotely"
+    assert device.post(opener, params={"refreshDownload": True}).status_code == 403
+    assert device.put("/api/library/works/the-time-machine/hidden", json={"hidden": True}).status_code == 200
     assert device.get(document).status_code == 200
+
+
+def test_legacy_remote_cannot_bypass_book_removal_restrictions(
+    client: TestClient, settings: Settings, services: Services
+) -> None:
+    book = client.post("/api/library/works/the-time-machine/open").json()
+    document = f"/api/documents/{book['id']}"
+    remote = legacy_remote(settings, services)
+    assert remote.get(document).status_code == 200
+    assert remote.delete(document).json()["error"]["code"] == "not_allowed_remotely"
+    assert remote.delete("/api/library/works/downloads").json()["error"]["code"] == "local_only"
+    assert client.get(document).status_code == 200
 
 
 def test_the_speech_api_answers_for_itself_on_the_lan_listener(client: TestClient, lan: Services) -> None:

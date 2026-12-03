@@ -107,6 +107,13 @@ export default function ExplorePage() {
         }
       />
       <LibraryTabs current="explore" />
+      <p className="mb-4 text-sm text-muted">
+        Hide from Explore keeps your library copy and files. See{' '}
+        <Link to="/settings#storage" className="text-accent-text underline">
+          Storage
+        </Link>{' '}
+        for extracted reading text and generated audio across your library.
+      </p>
       {focused ? (
         <Link to="/explore" className={buttonClasses('secondary', 'sm')}>
           Show all included books

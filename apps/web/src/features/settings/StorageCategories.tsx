@@ -20,7 +20,7 @@ import { StorageBackupCopies, StorageMedia } from './StorageManagedItems';
 
 const PAGE_SIZE = 30;
 const groups: ReadonlyArray<{ name: string; categories: readonly StorageCategory[] }> = [
-  { name: 'Your library', categories: ['originals', 'edits', 'books'] },
+  { name: 'Your library', categories: ['originals', 'reading_text', 'edits', 'books'] },
   { name: 'Audio and exports', categories: ['audio', 'exports', 'temporary', 'media'] },
   { name: 'Voices and models', categories: ['models', 'engines', 'recordings', 'voices'] },
   { name: 'Application data', categories: ['backups', 'other'] },
@@ -29,13 +29,20 @@ const groups: ReadonlyArray<{ name: string; categories: readonly StorageCategory
 const labels: Record<StorageCategory, [string, string, string?]> = {
   originals: [
     'Original imported files',
-    'Source files kept with the document they were imported from.',
+    'Source files retained in the library database, including EPUB originals.',
+  ],
+  reading_text: [
+    'Extracted reading text',
+    'Text stored in the library database for reading, searching and narration.',
   ],
   edits: [
     'Edit history',
     'Saved revisions stay with their document. Open a document to review its history.',
   ],
-  audio: ['Audio cache', 'Generated clips can be recreated during playback.'],
+  audio: [
+    'Audio cache',
+    'Generated narration across the library. Clips can be recreated during playback.',
+  ],
   exports: ['Completed exports', 'Finished files saved by TTSNative.', '/exports'],
   temporary: [
     'Incomplete exports',
@@ -52,7 +59,7 @@ const labels: Record<StorageCategory, [string, string, string?]> = {
   voices: ['Custom voices', 'Saved voice profiles, expression styles and tuning files.', '/voices'],
   books: [
     'On-demand book downloads',
-    'Counts EPUBs saved when you download a book from Explore. Some installations come with these book files. Source files kept with your library copies appear under Original imported files.',
+    'Removable cached EPUBs. Some installations come with these book files. Retained library EPUBs appear under Original imported files.',
     '/settings#included-books',
   ],
   media: [
@@ -61,7 +68,10 @@ const labels: Record<StorageCategory, [string, string, string?]> = {
     '/settings#music-effects',
   ],
   backups: ['Portable backup copies', 'Local library backup ZIPs.'],
-  other: ['Other application data', 'Library indexes, database checkpoints and other local files.'],
+  other: [
+    'Other application data',
+    'Reading progress, bookmarks and other personalization, database indexes, reusable database space and other local files.',
+  ],
 };
 
 type Actions = Readonly<{ request: (action: StorageAction) => void; busy: boolean }>;
@@ -110,7 +120,8 @@ function ItemRow({
   request,
   busy,
 }: Actions & Readonly<{ item: StorageItem; category: StorageCategory }>) {
-  const document = category === 'originals' || category === 'edits';
+  const document = category === 'originals' || category === 'edits' || category === 'reading_text';
+  const deletionLabel = item.bundledWorkId ? 'Remove from library' : 'Delete document';
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-2">
       <div className="min-w-0 [overflow-wrap:anywhere]">
@@ -140,10 +151,12 @@ function ItemRow({
         <Button
           size="sm"
           disabled={busy}
-          aria-label={`Delete ${item.name}`}
-          onClick={() => request({ kind: 'document', id: item.id, name: item.name })}
+          aria-label={
+            item.bundledWorkId ? `Remove ${item.name} from library` : `Delete ${item.name}`
+          }
+          onClick={() => request({ kind: 'document', item })}
         >
-          Delete document
+          {deletionLabel}
         </Button>
       ) : null}
     </li>
@@ -219,7 +232,7 @@ function ItemList({ category, request, busy }: Actions & Readonly<{ category: St
 }
 
 function CategoryItems({ row, request, busy }: Actions & Readonly<{ row: GroupRow }>) {
-  const { category, count } = row;
+  const { category, count, bytes } = row;
   if (category === 'backups') return <StorageBackupCopies request={request} busy={busy} />;
   const [label, description, manage] = labels[category];
   return (
@@ -235,7 +248,7 @@ function CategoryItems({ row, request, busy }: Actions & Readonly<{ row: GroupRo
           className="justify-self-start"
           size="sm"
           disabled={busy}
-          onClick={() => request({ kind: 'books' })}
+          onClick={() => request({ kind: 'books', bytes })}
         >
           Remove book downloads
         </Button>

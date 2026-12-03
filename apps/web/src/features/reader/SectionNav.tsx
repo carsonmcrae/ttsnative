@@ -2,13 +2,19 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Table of contents for chapters, sections or pages.
- * Scope: Lists sections with the one being viewed and the one being spoken marked; jumping to a
- *   section shows it and moves the playback position there.
+ * Scope: Lists sections with the one being viewed and the one being spoken marked, and filters
+ *   long contents lists by title. Jumping to a section moves the playback position there.
  * Does NOT belong: Section text (DocumentText).
  */
 import { Volume2 } from 'lucide-react';
+import { useState } from 'react';
 import type { SectionOut } from '@/api/types';
+import { StatusRegion } from '@/components/ui/Feedback';
+import { Input } from '@/components/ui/Field';
 import { cn } from '@/lib/cn';
+import { pluralize } from '@/lib/format';
+
+const FILTER_MIN_SECTIONS = 20;
 
 interface SectionNavProps {
   sections: readonly SectionOut[];
@@ -18,10 +24,30 @@ interface SectionNavProps {
 }
 
 export function SectionNav({ sections, viewed, speaking, onSelect }: Readonly<SectionNavProps>) {
+  const [filter, setFilter] = useState('');
+  const query = filter.trim().replace(/\s+/g, ' ').toLowerCase();
+  const matches = query
+    ? sections.filter(({ title }) => title.toLowerCase().includes(query))
+    : sections;
+  const ordinalWidth = `max(1.25rem, ${String(sections.length).length}ch)`;
   return (
     <nav aria-label="Contents">
+      {sections.length >= FILTER_MIN_SECTIONS ? (
+        <div className="sticky top-0 z-10 rounded-[var(--radius-md)] bg-panel pb-1">
+          <Input
+            type="search"
+            aria-label="Filter sections"
+            placeholder="Filter sections"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+          />
+          <StatusRegion className={cn(query && 'px-2.5 pt-1 text-xs text-muted')}>
+            {query && `${pluralize(matches.length, 'matching section')}`}
+          </StatusRegion>
+        </div>
+      ) : null}
       <ol className="flex flex-col gap-0.5">
-        {sections.map((section) => (
+        {matches.map((section) => (
           <li key={section.index}>
             <button
               type="button"
@@ -34,7 +60,10 @@ export function SectionNav({ sections, viewed, speaking, onSelect }: Readonly<Se
                   : 'text-muted hover:bg-surface-2 hover:text-text',
               )}
             >
-              <span className="w-5 shrink-0 text-right text-xs tabular-nums opacity-70">
+              <span
+                className="shrink-0 text-right text-xs whitespace-nowrap tabular-nums opacity-70"
+                style={{ minWidth: ordinalWidth }}
+              >
                 {section.index + 1}
               </span>
               <span className="line-clamp-2 flex-1">{section.title}</span>

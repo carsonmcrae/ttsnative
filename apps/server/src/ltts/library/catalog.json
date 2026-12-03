@@ -9755,12 +9755,20 @@
         ],
         "selection": null
       },
-      "file": "editions/world-english-bible.epub",
+      "file": "works/world-english-bible.epub",
       "bytes": 2409829,
       "sha256": "af9d497d6361b69dbce6ff297ab85df5e494521df165ff8f038828b2429fc686",
       "text_version": 1,
-      "cover": null,
-      "cover_note": "The publisher’s read-aloud text has no cover artwork.",
+      "cover": {
+        "file": "covers/world-english-bible.jpg",
+        "bytes": 29952,
+        "sha256": "b32c12f9f57cff7f386c5bce95dda848b39431d7b3f45cbd25c1c1e92a02922c",
+        "artwork": "An original sunrise landscape by TTSNative",
+        "artist_died": null,
+        "rights": "Dedicated to the public domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).",
+        "design": "Original TTSNative illustration (scripts/library/artwork/world-english-bible.svg)"
+      },
+      "cover_note": null,
       "rights": {
         "status": "public-domain-us",
         "permits": {
@@ -9786,7 +9794,7 @@
       },
       "featured": null,
       "preset_version": null,
-      "local_source": true,
+      "download_url": "https://raw.githubusercontent.com/carsonmcrae/ttsnative/25e512f67661a37341864dd37a1c96a162dc8ea7/apps/server/src/ltts/library/editions/world-english-bible.epub",
       "text_chars": 4921093
     }
   ]
