@@ -242,8 +242,9 @@ first. Neither failed submission below would have reached Microsoft with these c
   install failed. From the next version the message names the cause.
 - **Windows in S mode.** Microsoft's packaging guidance asks Store apps to run there. TTSNative's
   reader does; the voice-cloning engine can't (S mode runs nothing downloaded after install) and says
-  so. **Delete my data…** starts `cmd.exe`, which S mode also refuses; it needs another way to remove
-  the folders after the app has closed.
+  so. **Delete my data…** uses the main packaged executable to remove the two app folders after the
+  window and server close. Acceptance of the Store-signed package on S mode remains open.
+  [Microsoft's S mode test procedure](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-test-windows-s)
 - **LAN access in the Store build.** A full-trust package can listen on the network; check whether
   Windows' firewall prompt appears as it does for the direct install.
 

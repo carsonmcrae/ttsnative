@@ -156,7 +156,8 @@ Choose **No** to uninstall the app and keep all of it for a later reinstall. Upd
 
 You can also delete your data from inside the app: **Settings → About → Delete my data…** names the
 same two folders' contents, needs a tick before its button works, then closes TTSNative and deletes
-them. Files you saved elsewhere, such as downloaded MP3s, stay where they are.
+them. If Windows shows a message that some files remain, close any apps using those files, reopen
+TTSNative, and try again. Files you saved elsewhere, such as downloaded MP3s, stay where they are.
 
 ## Troubleshooting
 

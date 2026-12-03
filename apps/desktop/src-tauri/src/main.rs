@@ -341,6 +341,7 @@ fn main() {
     pending_document.enqueue(open_document_queue::arguments(std::env::args_os()));
     let builder = tauri::Builder::default()
         .manage(pending_document)
+        .manage(erase::EraseOnExit::default())
         .manage(Mutex::new(AgentNavigation {
             ready: false,
             pending: agent_ticket(std::env::args()),
@@ -392,6 +393,8 @@ fn main() {
     app.run(|app, event| {
         if let RunEvent::Exit = event {
             app.state::<AppState>().backend.stop();
+            // Tauri still holds the single-instance lock through this exit callback.
+            erase::finish(app);
         }
     });
 }

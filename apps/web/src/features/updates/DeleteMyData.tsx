@@ -55,7 +55,8 @@ export function DeleteMyData({ store }: Readonly<{ store: boolean }>) {
               This permanently deletes, for this Windows account, the documents in your library,
               your custom voices and recordings, exported audio kept by TTSNative, downloaded
               models, settings and logs. TTSNative closes to delete them. Files you saved elsewhere,
-              such as downloaded MP3s, stay where they are.
+              such as downloaded MP3s, stay where they are. Windows shows a message if any TTSNative
+              data could not be deleted.
             </p>
             <p>
               {store
