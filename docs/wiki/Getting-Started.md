@@ -24,8 +24,9 @@ with the app and play without Internet access while TTSNative is running. A phon
 needs to reach the computer running TTSNative over the local network.
 
 If you want an audible cue for app controls and completed actions, open **Settings → Playback** and
-turn on **Interface sounds**. You can preview cues before enabling them and set their volume on this
-device. [Interface sounds and narration effects](Sound-Effects#interface-sounds)
+choose **Minimal** for operation results or **Full** for interaction and operation cues. **Off** is
+the default. You can preview all 12 cues and set their volume on this device.
+[Interface sounds and narration effects](Sound-Effects#interface-sounds)
 
 ## 2. Add a document
 

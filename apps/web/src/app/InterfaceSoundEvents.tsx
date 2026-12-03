@@ -2,12 +2,13 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Give enabled interface sounds to shared and native app controls.
- * Scope: Trusted control activations after event handlers have accepted them.
+ * Scope: Trusted control activations and silent audio preparation for asynchronous outcomes.
  * Does NOT belong: Editable text, focus changes, narration or asynchronous action results.
  */
 import { useEffect } from 'react';
 import {
   prepareInterfaceCues,
+  setInterfaceCueVolume,
   stopInterfaceCues,
   type InterfaceCue,
 } from '@/lib/interfaceCueAudio';
@@ -64,11 +65,6 @@ export function interfaceInteraction(
   return 'action';
 }
 
-function clickedNavigation(target: EventTarget | null): string | undefined {
-  if (!(target instanceof Element)) return;
-  return target.closest<HTMLAnchorElement>('a[href]')?.href;
-}
-
 /** React Router prevents the native link default when it commits the requested SPA destination. */
 export function acceptedInterfaceInteraction(
   event: Pick<Event, 'defaultPrevented'>,
@@ -79,9 +75,39 @@ export function acceptedInterfaceInteraction(
   return !event.defaultPrevented || (destination === after && before !== after);
 }
 
+const OPERATION_CONTROLS =
+  'button[type="submit"], input[type="submit"], [data-interface-outcome], button[data-interface-sound="primary"], button[data-interface-sound="caution"]';
+
+export function isOutcomeGesture(event: Event): boolean {
+  const target = event.target;
+  if (!(target instanceof Element)) return false;
+  if (event.type === 'drop') {
+    return Boolean(
+      target.closest('[data-interface-file-drop]') &&
+      (event as DragEvent).dataTransfer?.files.length,
+    );
+  }
+  if (event.type === 'change') {
+    return (
+      target instanceof HTMLInputElement &&
+      target.type === 'file' &&
+      Boolean(target.files?.length) &&
+      !unavailable(target)
+    );
+  }
+  if (event.type === 'submit') return target.matches('form') && !unavailable(target);
+  const control = target.closest(CONTROLS);
+  return Boolean(
+    control &&
+    control.matches(OPERATION_CONTROLS) &&
+    !unavailable(control) &&
+    !control.matches('[aria-haspopup], [aria-expanded], [role="tab"], [role="switch"]'),
+  );
+}
+
 export function InterfaceSoundEvents() {
-  const { enabled, volume } = useInterfaceSoundSettings();
-  const audible = enabled && volume > 0;
+  const { mode, volume } = useInterfaceSoundSettings();
+  const audible = mode !== 'off' && volume > 0;
   useEffect(() => {
     const stopWhenHidden = () => {
       if (document.hidden) stopInterfaceCues();
@@ -95,15 +121,32 @@ export function InterfaceSoundEvents() {
     };
   }, []);
   useEffect(() => {
+    setInterfaceCueVolume(volume);
+  }, [volume]);
+  useEffect(() => {
+    if (audible) return stopInterfaceCues;
+  }, [audible]);
+  useEffect(() => {
     if (!audible) return;
     let queued: number | undefined;
     let sequence = 0;
-    const play = (event: Event, type: 'click' | 'change') => {
+    const play = (event: Event) => {
+      const { type, target } = event;
       if (!event.isTrusted || event.defaultPrevented || document.hidden) return;
-      const cue = interfaceInteraction(event.target, type);
-      if (!cue) return;
+      if (!(target instanceof Element)) return;
+      const operation = isOutcomeGesture(event);
+      if (mode === 'minimal' || (type !== 'click' && type !== 'change')) {
+        if (operation) void prepareInterfaceCues({ outcomesOnly: true });
+        return;
+      }
+      const cue = interfaceInteraction(target, type);
+      if (!cue) {
+        if (operation) void prepareInterfaceCues({ outcomesOnly: true });
+        return;
+      }
       const before = window.location.href;
-      const destination = type === 'click' ? clickedNavigation(event.target) : undefined;
+      const destination =
+        type === 'click' ? target.closest<HTMLAnchorElement>('a[href]')?.href : undefined;
       const id = ++sequence;
       const ready = prepareInterfaceCues();
       window.clearTimeout(queued);
@@ -116,17 +159,13 @@ export function InterfaceSoundEvents() {
         });
       }, 0);
     };
-    const click = (event: MouseEvent) => play(event, 'click');
-    const change = (event: Event) => play(event, 'change');
-    document.addEventListener('click', click, true);
-    document.addEventListener('change', change, true);
+    const interactions = ['click', 'change', 'submit', 'drop'] as const;
+    for (const event of interactions) document.addEventListener(event, play, true);
     return () => {
-      document.removeEventListener('click', click, true);
-      document.removeEventListener('change', change, true);
+      for (const event of interactions) document.removeEventListener(event, play, true);
       sequence += 1;
       window.clearTimeout(queued);
-      stopInterfaceCues();
     };
-  }, [audible]);
+  }, [audible, mode]);
   return null;
 }

@@ -55,7 +55,7 @@
         "The player starts at the largest size that fits. Hover over the player or move keyboard focus to it to find the resize grip and Close reader button.",
         "Drag the grip down or scroll down over it to shrink the player. Choose Close reader in the upper-right corner and confirm to save your place and close the book.",
         "In Settings → Playback, use Play each sentence to repeat a passage before the player advances.",
-        "Interface sounds are off by default. In Settings → Playback, you can preview all 12 cues, turn on button and action sounds, and set their volume separately from narration."
+        "In Settings → Playback → Interface sounds, choose Off, Minimal for completed actions and errors, or Full for interaction and operation cues. Off is the default. All 12 previews and a separate volume are available in every mode."
       ],
       "example": "Choose two plays per sentence for listening practice.",
       "related": [

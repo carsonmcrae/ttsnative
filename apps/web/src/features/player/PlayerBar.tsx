@@ -96,6 +96,7 @@ export function PlayerBar() {
       size={size}
       active={bookmark.bookmarked}
       disabled={bookmark.busy}
+      data-interface-outcome=""
       onClick={bookmark.toggle}
     />
   );

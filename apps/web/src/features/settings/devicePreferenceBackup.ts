@@ -9,7 +9,7 @@ import { DESKTOP_ZOOM_LEVELS } from '@/app/DesktopZoom';
 import { isIntensity } from '@/features/sfx/preferences';
 import { BACKGROUND_DESIGN_KEY, BACKGROUND_DESIGN_OPTIONS } from '@/lib/backgroundDesign';
 import { DICTATION_INPUT_KEY } from '@/lib/deviceSettings';
-import { INTERFACE_SOUNDS_KEY } from '@/lib/interfaceSounds';
+import { INTERFACE_SOUND_MODES, INTERFACE_SOUNDS_KEY } from '@/lib/interfaceSounds';
 import { readImportJson } from '@/lib/readImportJson';
 import { READING_TEXT_KEY, READING_TEXT_OPTIONS } from '@/lib/readingText';
 import { CUSTOM_THEME_ACCENTS, CUSTOM_THEME_BASES, THEME_CHOICES } from '@/lib/theme';
@@ -62,6 +62,8 @@ const boolean: Check = (value) => typeof value === 'boolean';
 const volume = range(0, 100);
 const theme = choices(...THEME_CHOICES);
 const contrast = choices('system', 'more');
+const interfaceSoundModes = fields({ mode: choices(...INTERFACE_SOUND_MODES), volume });
+const legacyInterfaceSounds = fields({ enabled: boolean, volume });
 
 interface Rule {
   key: string;
@@ -106,7 +108,7 @@ const rules = new Map<string, Rule>(
     interfaceSounds: {
       key: INTERFACE_SOUNDS_KEY,
       label: 'Interface sounds',
-      check: fields({ enabled: boolean, volume }),
+      check: (value) => interfaceSoundModes(value) || legacyInterfaceSounds(value),
     },
     music: {
       key: 'ltts.music',

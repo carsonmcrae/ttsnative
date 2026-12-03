@@ -7,71 +7,19 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  cleanUpInterfaceCueAudio,
+  deferredResumes,
+  makeSource,
+  mockAudio,
+} from '@/test/interfaceCueAudio';
+import {
   playInterfaceCue,
   prepareInterfaceCues,
   stopInterfaceCues,
   type InterfaceCue,
 } from './interfaceCueAudio';
 
-function makeSource() {
-  return {
-    buffer: null as { getChannelData: () => Float32Array } | null,
-    onended: null as (() => void) | null,
-    connect: vi.fn(),
-    disconnect: vi.fn(),
-    start: vi.fn(),
-    stop: vi.fn(),
-  };
-}
-
-function makeGain() {
-  return { gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() };
-}
-
-function mockAudio(state: AudioContextState = 'running', resume?: () => Promise<void>) {
-  const audio = {
-    state,
-    sampleRate: 24000,
-    destination: {},
-    resume: vi.fn(
-      resume ??
-        (async () => {
-          audio.state = 'running';
-        }),
-    ),
-    suspend: vi.fn(async (): Promise<void> => {
-      audio.state = 'suspended';
-    }),
-    close: vi.fn(async () => {}),
-    createBuffer: vi.fn((_channels: number, length: number) => {
-      const samples = new Float32Array(length);
-      return { getChannelData: () => samples };
-    }),
-    createBufferSource: vi.fn(makeSource),
-    createGain: vi.fn(makeGain),
-  };
-  const createContext = vi.fn(function MockAudioContext() {
-    return audio;
-  });
-  vi.stubGlobal('AudioContext', createContext);
-  return { audio, createContext };
-}
-
-function deferredResumes() {
-  const pending: Array<() => void> = [];
-  const testAudio = mockAudio(
-    'suspended',
-    () => new Promise<void>((resolve) => pending.push(resolve)),
-  );
-  return { ...testAudio, pending };
-}
-
-afterEach(() => {
-  stopInterfaceCues();
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-});
+afterEach(cleanUpInterfaceCueAudio);
 
 describe('interface cue audio', () => {
   it('allocates audio only for an audible gesture and reuses its buffer', () => {
@@ -161,7 +109,6 @@ describe('interface cue audio', () => {
   it('plays only the newest gesture after a deferred browser resume', async () => {
     const { audio, pending } = deferredResumes();
     playInterfaceCue('action', 40, true);
-    playInterfaceCue('failure', 40, false);
     playInterfaceCue('play', 65, true);
     expect(audio.resume).toHaveBeenCalledOnce();
     expect(audio.createBufferSource).not.toHaveBeenCalled();

@@ -276,7 +276,11 @@ export function DropTarget({ onFiles, busy, children, className }: Readonly<Drop
   const [zone, setZone] = useState<HTMLDivElement | null>(null);
   const dragging = useFileDrop(zone, onFiles);
   return (
-    <div ref={setZone} className={cn('relative', className)}>
+    <div
+      ref={setZone}
+      data-interface-file-drop={!busy || undefined}
+      className={cn('relative', className)}
+    >
       {children}
       {dragging ? (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-[var(--radius-xl)] border-2 border-dashed border-accent bg-accent-soft/90">

@@ -13,24 +13,39 @@ import {
 import { clampVolume } from './deviceSettings';
 import {
   playInterfaceCue,
+  setInterfaceCueVolume,
   stopInterfaceCues,
   type InterfaceCue,
   type InterfaceCueOptions,
 } from './interfaceCueAudio';
 
 export const INTERFACE_SOUNDS_KEY = 'ltts.interfaceSounds';
+export const INTERFACE_SOUND_MODES = ['off', 'minimal', 'full'] as const;
+export type InterfaceSoundMode = (typeof INTERFACE_SOUND_MODES)[number];
 
 interface InterfaceSoundSettings {
-  enabled: boolean;
+  mode: InterfaceSoundMode;
   volume: number;
 }
 
-const DEFAULTS: InterfaceSoundSettings = { enabled: false, volume: 40 };
+const DEFAULTS: InterfaceSoundSettings = { mode: 'off', volume: 40 };
 
-function decode(value: unknown): InterfaceSoundSettings {
+function isMode(value: unknown): value is InterfaceSoundMode {
+  return INTERFACE_SOUND_MODES.some((mode) => mode === value);
+}
+
+export function decodeInterfaceSoundSettings(value: unknown): InterfaceSoundSettings {
   if (!value || typeof value !== 'object') return DEFAULTS;
+  const mode =
+    'mode' in value
+      ? isMode(value.mode)
+        ? value.mode
+        : 'off'
+      : 'enabled' in value && value.enabled === true
+        ? 'full'
+        : 'off';
   return {
-    enabled: 'enabled' in value && value.enabled === true,
+    mode,
     volume:
       'volume' in value && typeof value.volume === 'number'
         ? clampVolume(value.volume)
@@ -39,12 +54,14 @@ function decode(value: unknown): InterfaceSoundSettings {
 }
 
 export function useInterfaceSoundSettings() {
-  return useAppearanceSetting(INTERFACE_SOUNDS_KEY, decode);
+  return useAppearanceSetting(INTERFACE_SOUNDS_KEY, decodeInterfaceSoundSettings);
 }
 
 export function saveInterfaceSoundSettings(settings: InterfaceSoundSettings): void {
+  const old = decodeInterfaceSoundSettings(readAppearanceSetting(INTERFACE_SOUNDS_KEY));
   saveAppearanceSetting(INTERFACE_SOUNDS_KEY, settings);
-  if (!settings.enabled || settings.volume === 0) stopInterfaceCues();
+  if (old.mode !== 'off' && settings.mode === 'off') stopInterfaceCues();
+  else setInterfaceCueVolume(settings.volume);
 }
 
 export function resetInterfaceSounds(): void {
@@ -57,8 +74,11 @@ export function playInterfaceSound(
   options?: Pick<InterfaceCueOptions, 'outcome'>,
 ): void {
   if (document.hidden) return;
-  const { enabled, volume } = decode(readAppearanceSetting(INTERFACE_SOUNDS_KEY));
-  if (enabled) playInterfaceCue(cue, volume, userGesture, options);
+  const { mode, volume } = decodeInterfaceSoundSettings(
+    readAppearanceSetting(INTERFACE_SOUNDS_KEY),
+  );
+  if (mode === 'full' || (mode === 'minimal' && ['success', 'failure', 'trash'].includes(cue)))
+    playInterfaceCue(cue, volume, userGesture, options);
 }
 
 export function previewInterfaceSound(cue: InterfaceCue, volume: number, event: MouseEvent): void {

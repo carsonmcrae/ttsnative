@@ -9,7 +9,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { DICTATION_INPUT_KEY } from '@/lib/deviceSettings';
-import { INTERFACE_SOUNDS_KEY } from '@/lib/interfaceSounds';
+import { decodeInterfaceSoundSettings, INTERFACE_SOUNDS_KEY } from '@/lib/interfaceSounds';
 import { DevicePreferenceBackups } from './DevicePreferenceBackups';
 import {
   collectDevicePreferences,
@@ -56,7 +56,7 @@ it('collects only supported preference values and retains the storage encoding o
     writingAppearance: ['ltts.writingAppearance', { canvas: 'plain', width: 'standard' }],
     readingControls: ['ttsnative.reader.reading-settings-open', true],
     narrationVolume: ['ltts.narrationVolume', 36],
-    interfaceSounds: [INTERFACE_SOUNDS_KEY, { enabled: true, volume: 27 }],
+    interfaceSounds: [INTERFACE_SOUNDS_KEY, { mode: 'minimal', volume: 27 }],
     music: ['ltts.music', { volume: 17, trackId: 'imported:ambient-1' }],
     soundEffects: ['ltts.sfx', { volume: 52, intensity: 'minimal' }],
     voiceFavorites: ['ltts.voiceFavorites', ['kokoro:af_heart', 'custom:local-voice']],
@@ -103,6 +103,19 @@ it('collects only supported preference values and retains the storage encoding o
     'private',
     'private',
   ]);
+});
+
+it.each([
+  [true, 'full'],
+  [false, 'off'],
+])('restores the earlier interface sounds setting %s', async (enabled, mode) => {
+  const changes = await previewDevicePreferences(
+    file({ interfaceSounds: { enabled, volume: 17 } }),
+  );
+  restoreDevicePreferences(changes);
+  expect(
+    decodeInterfaceSoundSettings(JSON.parse(localStorage.getItem(INTERFACE_SOUNDS_KEY)!)),
+  ).toEqual({ mode, volume: 17 });
 });
 
 it.each([

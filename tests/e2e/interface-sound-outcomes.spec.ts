@@ -6,7 +6,7 @@
  * Does NOT belong: Human listening or full narration release acceptance.
  */
 import { expect, test } from '@playwright/test';
-import { playedCues, previewCue, watchCues } from './interface-sound-probe';
+import { interfaceSoundMode, playedCues, previewCue, watchCues } from './interface-sound-probe';
 import type { JobOut } from '../../apps/web/src/api/types';
 import { expectNarrationAudio, isSegmentAudio, pasteText, play } from './helpers';
 
@@ -22,7 +22,7 @@ test('partial upload and failed deletion play the error cue without a success or
   page,
   request,
 }) => {
-  const title = 'Interface sound deletion refusal';
+  const title = `Interface sound deletion refusal ${Date.now()}`;
   const source = await request.post('/api/documents/text', {
     headers: { 'X-LTTS-Client': 'e2e' },
     data: { title, text: 'A short document that must remain in the library.' },
@@ -40,30 +40,31 @@ test('partial upload and failed deletion play the error cue without a success or
   const success = await previewCue(page, 'Success');
   const failure = await previewCue(page, 'Error');
   const trash = await previewCue(page, 'Delete');
-  const enabled = page.getByRole('switch', { name: 'Interface sounds' });
-  await enabled.click();
-  await expect(enabled).toBeChecked();
+  const mode = interfaceSoundMode(page);
+  await mode.selectOption('minimal');
+  await expect(mode).toHaveValue('minimal');
   await page
     .getByRole('navigation', { name: 'Main', exact: true })
     .getByRole('link', { name: 'Library', exact: true })
     .click();
 
   const beforeUpload = (await playedCues(page)).length;
-  await page
-    .getByTestId('file-input')
-    .first()
-    .setInputFiles([
-      {
-        name: 'interface-accepted.txt',
-        mimeType: 'text/plain',
-        buffer: Buffer.from('A real import.'),
-      },
-      {
-        name: 'interface-unsupported.xyz',
-        mimeType: 'text/plain',
-        buffer: Buffer.from('Refused.'),
-      },
-    ]);
+  const choosing = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Upload documents', exact: true }).first().click();
+  await (
+    await choosing
+  ).setFiles([
+    {
+      name: 'interface-accepted.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('A real import.'),
+    },
+    {
+      name: 'interface-unsupported.xyz',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('Refused.'),
+    },
+  ]);
   await expect(page.getByText('Added 1 of 2 documents', { exact: true })).toBeVisible();
   const outcomesAfter = async (index: number) =>
     (await playedCues(page))
@@ -71,15 +72,21 @@ test('partial upload and failed deletion play the error cue without a success or
       .map(({ fingerprint }) => fingerprint)
       .filter((fingerprint) => [success, failure, trash].includes(fingerprint));
   await expect.poll(() => outcomesAfter(beforeUpload)).toEqual([failure]);
+  expect(
+    (await playedCues(page)).slice(beforeUpload).map(({ fingerprint }) => fingerprint),
+  ).toEqual([failure]);
 
   const beforeDelete = (await playedCues(page)).length;
-  const options = page.getByRole('button', { name: `Options for ${title}` });
+  const options = page.getByRole('button', { name: `Options for ${title}`, exact: true });
   await options.click();
   await page.getByRole('button', { name: 'Delete…', exact: true }).click();
   const confirmation = page.getByRole('dialog', { name: 'Delete this document?' });
   await confirmation.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(confirmation.getByRole('alert')).toBeVisible();
   await expect.poll(() => outcomesAfter(beforeDelete)).toEqual([failure]);
+  expect(
+    (await playedCues(page)).slice(beforeDelete).map(({ fingerprint }) => fingerprint),
+  ).toEqual([failure]);
   await confirmation.getByRole('button', { name: 'Cancel' }).click();
   await expect(options).toBeVisible();
 });
@@ -137,7 +144,7 @@ test('export result cues follow a watched run and do not replay when reopening i
   const cancel = await previewCue(page, 'Pause');
   const success = await previewCue(page, 'Success');
   const failure = await previewCue(page, 'Error');
-  await page.getByRole('switch', { name: 'Interface sounds' }).click();
+  await interfaceSoundMode(page).selectOption('full');
   await page
     .getByRole('navigation', { name: 'Main', exact: true })
     .getByRole('link', { name: 'Library', exact: true })
@@ -238,7 +245,7 @@ test('interface cues leave real Kokoro buffering and paused states untouched', a
   await watchCues(page);
   await page.goto('/settings#playback');
   const menuCue = await previewCue(page, 'Menu');
-  await page.getByRole('switch', { name: 'Interface sounds' }).click();
+  await interfaceSoundMode(page).selectOption('full');
   const sentence =
     'The old ferry crossed the gray water while Mara watched the lighthouse from the upper deck, waiting for the bell that announced the end of the journey.';
   await pasteText(page, sentence, 'Buffered interface cue fixture');
@@ -279,6 +286,8 @@ test('interface cues leave real Kokoro buffering and paused states untouched', a
   await expect.poll(async () => (await narration()).time).toBeGreaterThan(0);
   await player.getByRole('button', { name: 'Pause', exact: true }).click();
   await expect.poll(async () => (await narration()).paused).toBe(true);
+  // A just-started Pause cue can intentionally coalesce an ordinary mixer click.
+  await expect.poll(async () => (await playedCues(page)).every(({ ended }) => ended)).toBe(true);
   const paused = await narration();
   await soundDuringMixer();
   expect(await narration()).toEqual(paused);

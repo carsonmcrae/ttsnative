@@ -10,6 +10,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as lan from '@/features/lan/LanIndicator';
+import { INTERFACE_SOUNDS_KEY } from '@/lib/interfaceSounds';
 import { DEFAULT_READING_TEXT, readReadingText } from '@/lib/readingText';
 import { preferences } from '@/test/render';
 import { api, failure, renderSettings, system } from '@/test/settings';
@@ -205,6 +206,7 @@ describe('Playback preferences', () => {
 
 describe('Restore defaults', () => {
   it('requires confirmation and restores device appearance after the shared server save', async () => {
+    localStorage.setItem(INTERFACE_SOUNDS_KEY, JSON.stringify({ mode: 'minimal', volume: 25 }));
     let respond!: (value: typeof preferences) => void;
     const deferred = new Promise<typeof preferences>((resolve) => {
       respond = resolve;
@@ -236,6 +238,7 @@ describe('Restore defaults', () => {
     expect(dialog).toBeVisible();
     expect(document.documentElement).toHaveClass('dark');
     expect(readReadingText().size).toBe('large');
+    expect(localStorage.getItem(INTERFACE_SOUNDS_KEY)).toContain('minimal');
     respond(preferences);
     expect(
       await screen.findByText('Appearance and playback defaults restored.'),
@@ -245,6 +248,11 @@ describe('Restore defaults', () => {
     expect(readReadingText()).toEqual(DEFAULT_READING_TEXT);
     await user.click(screen.getByRole('link', { name: 'Playback' }));
     expect(await screen.findByLabelText('Playback speed')).toHaveValue('1');
+    expect(screen.getByLabelText('Interface sounds')).toHaveValue('off');
+    expect(screen.getByRole('slider', { name: 'Interface sound volume' })).toHaveAttribute(
+      'aria-valuenow',
+      '40',
+    );
     expect(
       calls.filter(({ method }) => method !== 'GET').map(({ path, body }) => [path, body]),
     ).toEqual([['/api/preferences', '{}']]);

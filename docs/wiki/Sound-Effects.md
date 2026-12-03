@@ -19,11 +19,22 @@ the narration carries on.
 
 ## Interface sounds
 
-Open **Settings → Playback → Interface sounds** to hear short cues for app actions such as selecting
-controls, completing a task, or deleting an item. Interface sounds are off by default. The switch and
-volume are saved on this device, and you can preview all 12 cues while the switch is off. The sounds
-use your device's current output, volume and mute. The narration volume and the Reader's **Sound
-effects** channel are separate.
+Choose a preset under **Settings → Playback → Interface sounds**.
+
+- **Off** is the default. All 12 previews are still available.
+- **Minimal** plays successful and failed operation outcomes and confirmed deletions.
+- **Full** also plays supported interaction cues, such as opening menus or changing controls.
+
+The preset and its volume are saved on this device, independently of narration, music, and sound
+effects. They are included in a portable backup. Older preferences are read as Full if enabled and
+Off if disabled, with the same volume. Restoring all app and reading defaults resets interface
+sounds to Off at 40%.
+
+After you interact with an operation control, the browser can play its result when it completes.
+The app plays one cue at a time and keeps at most one waiting. A failure or confirmed deletion
+takes priority over ordinary feedback waiting to play. Rapid cues of equal priority can combine
+into one cue. The corresponding on-screen results stay available. Hiding the app clears its cue
+queue. The current output device and its system mute still apply.
 
 ## Import a sound effect
 

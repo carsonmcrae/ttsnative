@@ -73,6 +73,7 @@ const TAU = Math.PI * 2;
 const TRASH_SECONDS = 0.2;
 const IDLE_MS = 2000;
 const WAKE_DEADLINE_MS = 350;
+const VOLUME_RAMP_SECONDS = 0.008;
 
 function envelope(time: number, seconds: number, attack: number): number {
   return Math.min(time / attack, 1) * (1 - time / seconds) ** 2;
@@ -138,6 +139,12 @@ interface PlayingCue {
   gain: GainNode;
 }
 
+interface CueRequest {
+  cue: InterfaceCue;
+  level: number;
+  options: InterfaceCueOptions;
+}
+
 interface CueSession {
   context: AudioContext;
   buffers: Map<InterfaceCue, AudioBuffer>;
@@ -145,8 +152,8 @@ interface CueSession {
   idleTimer: ReturnType<typeof setTimeout> | null;
   parked: Promise<void> | null;
   waking: { settled: Promise<boolean>; cancel: () => void } | null;
-  pending: (() => void) | null;
-  queued: { priority: number; play: () => void } | null;
+  pending: CueRequest | null;
+  queued: CueRequest | null;
   retained: boolean;
 }
 
@@ -195,27 +202,24 @@ function scheduleIdle(current: CueSession): void {
   }, IDLE_MS);
 }
 
-function queuePriority(cue: InterfaceCue, options: InterfaceCueOptions): number {
+function queuePriority({ cue, options }: CueRequest): number {
   if (options.previewOnly) return 1;
   if (cue === 'trash' || cue === 'failure') return 3;
   if (options.outcome || cue === 'success') return 2;
   return 0;
 }
 
-function startCue(
-  current: CueSession,
-  cue: InterfaceCue,
-  volume: number,
-  options: InterfaceCueOptions,
-): void {
+function latestPreferred(previous: CueRequest | null, incoming: CueRequest): CueRequest {
+  return !previous || queuePriority(incoming) >= queuePriority(previous) ? incoming : previous;
+}
+
+function startCue(current: CueSession, request: CueRequest): void {
   if (current.playing) {
-    // Finish the short cue. Important outcomes outrank generic success and previews.
-    const priority = queuePriority(cue, options);
-    if (priority > 0 && priority >= (current.queued?.priority ?? 0)) {
-      current.queued = { priority, play: () => startCue(current, cue, volume, options) };
-    }
+    // Finish the short cue. Coalesce the same priority so a burst cannot build a long queue.
+    if (queuePriority(request) > 0) current.queued = latestPreferred(current.queued, request);
     return;
   }
+  const { cue, level, options } = request;
   const { context, buffers } = current;
   let candidate: PlayingCue | null = null;
   try {
@@ -236,11 +240,11 @@ function startCue(
       release(playing);
       const queued = current.queued;
       current.queued = null;
-      if (queued && !document.hidden && ready(current)) queued.play();
+      if (queued && !document.hidden && ready(current)) startCue(current, queued);
       scheduleIdle(current);
     };
     source.buffer = buffer;
-    gain.gain.value = Math.min(volume, 100) / 100;
+    gain.gain.value = level;
     source.connect(gain);
     gain.connect(context.destination);
     source.start();
@@ -260,7 +264,7 @@ function getSession(userGesture: boolean): CueSession | null {
   if (session && session.context.state !== 'closed') return session;
   if (!userGesture || typeof globalThis.AudioContext !== 'function') return null;
   stopInterfaceCues();
-  session = {
+  const current: CueSession = {
     context: new AudioContext(),
     buffers: new Map(),
     playing: null,
@@ -271,15 +275,30 @@ function getSession(userGesture: boolean): CueSession | null {
     queued: null,
     retained: false,
   };
-  return session;
+  current.context.onstatechange = () => {
+    if (!current.playing || current.context.state === 'running') return;
+    // Discard the interrupted tail and any queued outcome so recovery cannot replay stale cues.
+    current.queued = null;
+    stopPlaying(current);
+    scheduleIdle(current);
+  };
+  session = current;
+  return current;
 }
 
 function ready(current: CueSession): boolean {
   return current.context.state === 'running' && !current.parked && !current.waking;
 }
 
-function canWake(current: CueSession, userGesture: boolean): boolean {
-  return userGesture || (current.parked !== null && current.context.state === 'suspended');
+function parking(current: CueSession): boolean {
+  const { state } = current.context;
+  return current.parked !== null && (state === 'suspended' || state === 'running');
+}
+
+function canWake(current: CueSession, request: CueRequest, userGesture: boolean): boolean {
+  return (
+    userGesture || (queuePriority(request) >= 2 && (current.waking !== null || parking(current)))
+  );
 }
 
 function discardPending(current: CueSession): void {
@@ -310,7 +329,7 @@ function wake(current: CueSession): Promise<boolean> {
       if (session === current) stopInterfaceCues();
       return;
     }
-    pending?.();
+    if (pending) startCue(current, pending);
     scheduleIdle(current);
   };
   const deadline = setTimeout(() => settle(false), WAKE_DEADLINE_MS);
@@ -325,17 +344,49 @@ function wake(current: CueSession): Promise<boolean> {
   return settled;
 }
 
-/** Call synchronously from a trusted gesture. Audio plays only on a separate cue request. */
-export async function prepareInterfaceCues(): Promise<boolean> {
+/** Call synchronously from a trusted gesture. Outcomes-only arming stays silent and parks when idle. */
+export async function prepareInterfaceCues({
+  outcomesOnly = false,
+}: Readonly<{ outcomesOnly?: boolean }> = {}): Promise<boolean> {
   try {
     const current = getSession(true);
     if (!current) return false;
+    if (outcomesOnly) {
+      current.retained = true;
+      if (parking(current)) return true;
+    }
     if (!ready(current)) return await wake(current);
     scheduleIdle(current);
     return true;
   } catch {
     // Audio may be unavailable in a WebView or blocked by device policy.
     return false;
+  }
+}
+
+function cueLevel(volume: number): number {
+  return Number.isFinite(volume) ? Math.max(0, Math.min(volume, 100)) / 100 : 0;
+}
+
+/** Update the active and waiting cue gains without opening or resuming audio. */
+export function setInterfaceCueVolume(volume: number): void {
+  const level = cueLevel(volume);
+  if (level === 0) {
+    stopInterfaceCues();
+    return;
+  }
+  const current = session;
+  if (!current) return;
+  if (current.pending) current.pending.level = level;
+  if (current.queued) current.queued.level = level;
+  try {
+    current.playing?.gain.gain.setTargetAtTime(
+      level,
+      current.context.currentTime,
+      VOLUME_RAMP_SECONDS,
+    );
+  } catch {
+    // The output device may have stopped accepting audio updates.
   }
 }
 
@@ -346,13 +397,15 @@ export function playInterfaceCue(
   userGesture: boolean,
   options: InterfaceCueOptions = {},
 ): void {
-  if (!Number.isFinite(volume) || volume <= 0) return;
+  const level = cueLevel(volume);
+  if (level === 0) return;
   try {
     const current = getSession(userGesture);
     if (!current) return;
-    if (ready(current)) startCue(current, cue, volume, options);
-    else if (canWake(current, userGesture)) {
-      current.pending = () => startCue(current, cue, volume, options);
+    const request = { cue, level, options };
+    if (ready(current)) startCue(current, request);
+    else if (canWake(current, request, userGesture)) {
+      current.pending = latestPreferred(current.pending, request);
       void wake(current);
     }
   } catch {
@@ -365,6 +418,7 @@ export function stopInterfaceCues(): void {
   session = null;
   if (!current) return;
   try {
+    current.context.onstatechange = null;
     clearIdleTimer(current);
     discardPending(current);
     stopPlaying(current);

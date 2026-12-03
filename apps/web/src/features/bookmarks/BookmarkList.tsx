@@ -169,6 +169,7 @@ export function BookmarkList({ documentId, title, sections, onJump }: Readonly<B
                 label="Remove bookmark"
                 icon={<BookmarkX size={15} />}
                 disabled={remove.isPending}
+                data-interface-outcome=""
                 onClick={() =>
                   remove.mutate(bookmark.id, {
                     onSuccess: operationCallback('deleted'),

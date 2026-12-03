@@ -217,8 +217,9 @@ describe simpler sound textures, but the audit does not establish how believable
 Each file, event mapping and automatic-suggestion setting is unchanged. The existing eight
 experimental effects remain available for manual placement.
 
-The creator pages below list Creative Commons 0 and describe the original audio. These are leads
-for a listening comparison. None was downloaded or passed a listening review in this audit.
+The creator pages below list Creative Commons 0 and describe the original audio. The later
+listening comparison used official previews. The listed originals require sign-in and still need
+qualification.
 
 | Effect   | Candidate                                                                                            | Detail to check when listening                                                                |
 | -------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -267,10 +268,24 @@ horse suggest different cues from the current single howl and pass-by. Keep thos
 are later approved. The downloaded files are the exact-source CC0 previews. Original masters still
 need qualification before production use.
 
-Off, Minimal, and Full is a sensible next choice if people want confirmations without frequent
-navigation sounds. Off would remain the default. Minimal would play only completed action and
-error cues. Full would retain the current optional interaction cues. Choose whether to add those
-presets after the listening review.
+Off is the default. Minimal plays terminal success, failure and confirmed deletion, and Full also
+plays supported interaction and intermediate operation cues. In Minimal a trusted action that can
+produce an outcome arms audio silently. The idle context parks without producing a cue and can
+wake for a result. One cue plays at a time, with one waiting slot. Failure and deletion share
+priority and a later success cannot displace either from the waiting slot. Equal-priority results
+coalesce to the latest. Switching to Off, setting the level to zero, or hiding the app drops pending
+feedback. An external audio interruption also discards stale feedback until a fresh interaction.
+
+Start owner review with the short matched workflow for the three presets, then audition the dog,
+owl and glass pairs, isolated and with the same Kokoro narration. The short review and full
+panels are available together in the shared listening package. Each of the three replacement
+candidates is provisional. The source pages list CC0 1.0, and sign-in is required for the original
+WAVs. Dog offers two recorded barks in place of three synthesized bursts. The owl recording has
+natural calls and quiet gaps where the bundled clip uses descending tones with added noise. The
+glass recording includes a window break and settling shards. Its peak is 10.9 dB higher than the
+bundled clip at matched integrated loudness, so listen for a distracting transient under narration.
+All three are one-shots. Check the original waveforms and matched mixes before deciding whether to
+substitute any clip under its existing sound ID.
 
 For physical acceptance, use the same test passage on Windows, a paired iPhone in Safari, and a
 paired Android phone in Chrome. Record the browser or WebView version and audio output. Exercise

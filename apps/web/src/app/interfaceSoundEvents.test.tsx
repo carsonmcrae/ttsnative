@@ -14,10 +14,12 @@ import {
   acceptedInterfaceInteraction,
   InterfaceSoundEvents,
   interfaceInteraction,
+  isOutcomeGesture,
 } from './InterfaceSoundEvents';
 
 vi.mock('@/lib/interfaceCueAudio', () => ({
   prepareInterfaceCues: vi.fn<() => Promise<boolean>>().mockResolvedValue(true),
+  setInterfaceCueVolume: vi.fn(),
   stopInterfaceCues: vi.fn(),
 }));
 vi.mock('@/lib/interfaceSounds', () => ({
@@ -115,7 +117,7 @@ it('rejects prevented events except when an intended app navigation actually com
 
 it('arms on a trusted action but waits for handlers and plays only the newest accepted cue', async () => {
   vi.useFakeTimers();
-  vi.mocked(useInterfaceSoundSettings).mockReturnValue({ enabled: true, volume: 40 });
+  vi.mocked(useInterfaceSoundSettings).mockReturnValue({ mode: 'full', volume: 40 });
   const listen = vi.spyOn(document, 'addEventListener');
   const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
   const { rerender, unmount } = render(<InterfaceSoundEvents />);
@@ -126,11 +128,12 @@ it('arms on a trusted action but waits for handlers and plays only the newest ac
   const button = document.createElement('button');
   const input = document.createElement('input');
   const select = document.createElement('select');
-  const action = { target: button, isTrusted: true, defaultPrevented: false };
+  const action = { type: 'click', target: button, isTrusted: true, defaultPrevented: false };
   const click = () => listener('click')(action as unknown as Event);
 
   listener('click')({ ...action, isTrusted: false } as unknown as Event);
-  listener('change')({ ...action, target: input } as unknown as Event);
+  listener('click')({ ...action, target: document } as unknown as Event);
+  listener('change')({ ...action, type: 'change', target: input } as unknown as Event);
   hidden.mockReturnValue(true);
   click();
   hidden.mockReturnValue(false);
@@ -143,7 +146,7 @@ it('arms on a trusted action but waits for handlers and plays only the newest ac
 
   action.defaultPrevented = false;
   click();
-  listener('change')({ ...action, target: select } as unknown as Event);
+  listener('change')({ ...action, type: 'change', target: select } as unknown as Event);
   await act(() => vi.runOnlyPendingTimersAsync());
   expect(playInterfaceSound).toHaveBeenCalledExactlyOnceWith('toggle');
 
@@ -155,7 +158,7 @@ it('arms on a trusted action but waits for handlers and plays only the newest ac
   );
   click();
   await act(() => vi.runOnlyPendingTimersAsync());
-  vi.mocked(useInterfaceSoundSettings).mockReturnValue({ enabled: true, volume: 0 });
+  vi.mocked(useInterfaceSoundSettings).mockReturnValue({ mode: 'full', volume: 0 });
   rerender(<InterfaceSoundEvents />);
   await act(async () => resume(true));
   expect(stopInterfaceCues).toHaveBeenCalledOnce();
@@ -163,9 +166,25 @@ it('arms on a trusted action but waits for handlers and plays only the newest ac
   unmount();
 });
 
+it('arms Full for a real file selection without playing a control cue', () => {
+  vi.mocked(useInterfaceSoundSettings).mockReturnValue({ mode: 'full', volume: 40 });
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  const listen = vi.spyOn(document, 'addEventListener');
+  render(<InterfaceSoundEvents />);
+  const change = listen.mock.calls.find(
+    ([name, , capture]) => name === 'change' && capture,
+  )?.[1] as EventListener;
+  const input = document.createElement('input');
+  input.type = 'file';
+  Object.defineProperty(input, 'files', { value: [new File(['text'], 'text.txt')] });
+  change({ type: 'change', target: input, isTrusted: true } as unknown as Event);
+  expect(prepareInterfaceCues).toHaveBeenCalledExactlyOnceWith({ outcomesOnly: true });
+  expect(playInterfaceSound).not.toHaveBeenCalled();
+});
+
 it('clears audio on page hide and backgrounding, including previews while disabled', () => {
   const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
-  vi.mocked(useInterfaceSoundSettings).mockReturnValue({ enabled: false, volume: 40 });
+  vi.mocked(useInterfaceSoundSettings).mockReturnValue({ mode: 'off', volume: 40 });
   render(<InterfaceSoundEvents />);
   document.dispatchEvent(new Event('visibilitychange'));
   expect(stopInterfaceCues).not.toHaveBeenCalled();
@@ -174,4 +193,63 @@ it('clears audio on page hide and backgrounding, including previews while disabl
   expect(stopInterfaceCues).toHaveBeenCalledOnce();
   window.dispatchEvent(new Event('pagehide'));
   expect(stopInterfaceCues).toHaveBeenCalledTimes(2);
+});
+
+it('arms only operation gestures in Minimal and never requests a control cue', () => {
+  vi.mocked(useInterfaceSoundSettings).mockReturnValue({ mode: 'minimal', volume: 40 });
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  const listen = vi.spyOn(document, 'addEventListener');
+  render(
+    <>
+      <InterfaceSoundEvents />
+      <a href="/library">Library</a>
+      <Button aria-expanded="false">Menu</Button>
+      <Button variant="primary" data-interface-sound="play">
+        Play
+      </Button>
+      <Button variant="primary">Save</Button>
+      <Button variant="danger" disabled>
+        Busy
+      </Button>
+      <Button data-interface-outcome="">Remove bookmark</Button>
+    </>,
+  );
+  const onClick = listen.mock.calls.find(
+    ([name, , capture]) => name === 'click' && capture,
+  )?.[1] as EventListener;
+  const dispatch = (target: Element) =>
+    onClick({
+      type: 'click',
+      target,
+      isTrusted: true,
+      defaultPrevented: false,
+    } as unknown as Event);
+  dispatch(screen.getByRole('link'));
+  for (const name of ['Menu', 'Play', 'Busy']) dispatch(screen.getByRole('button', { name }));
+  expect(prepareInterfaceCues).not.toHaveBeenCalled();
+  for (const name of ['Save', 'Remove bookmark']) dispatch(screen.getByRole('button', { name }));
+  expect(prepareInterfaceCues).toHaveBeenCalledTimes(2);
+  expect(prepareInterfaceCues).toHaveBeenCalledWith({ outcomesOnly: true });
+  expect(playInterfaceSound).not.toHaveBeenCalled();
+});
+
+it('recognizes file and submit gestures without treating ordinary form fields as operations', () => {
+  const form = document.createElement('form');
+  const input = document.createElement('input');
+  const dropZone = document.createElement('div');
+  dropZone.setAttribute('data-interface-file-drop', '');
+  const transfer = { files: [new File(['text'], 'text.txt')] };
+  const gesture = (type: string, target: EventTarget, extras = {}) =>
+    isOutcomeGesture({ type, target, ...extras } as unknown as Event);
+  expect(gesture('submit', form)).toBe(true);
+  expect(gesture('submit', input)).toBe(false);
+  expect(gesture('change', input)).toBe(false);
+  input.type = 'file';
+  expect(gesture('change', input)).toBe(false);
+  Object.defineProperty(input, 'files', { value: transfer.files });
+  expect(gesture('change', input)).toBe(true);
+  expect(gesture('drop', dropZone, { dataTransfer: transfer })).toBe(true);
+  expect(gesture('drop', dropZone)).toBe(false);
+  expect(gesture('drop', document.createElement('div'), { dataTransfer: transfer })).toBe(false);
+  expect(gesture('click', document)).toBe(false);
 });

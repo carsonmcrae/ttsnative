@@ -9,7 +9,7 @@ docs: changed
 
 ## New
 
-- Turn on optional interface sounds for controls, completed actions and errors, with their own volume and previews on each device.
+- Choose Off, Minimal for operation results, or Full for interface sounds. All three presets include a separate volume control and 12 previews on each device.
 
 ## Improved
 

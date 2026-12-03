@@ -14,6 +14,10 @@ interface PlayedCue {
 
 const PROBE = 'ttsTestInterfaceSounds';
 
+export function interfaceSoundMode(page: Page) {
+  return page.getByRole('combobox', { name: 'Interface sounds', exact: true });
+}
+
 export async function watchCues(page: Page) {
   await page.addInitScript((key) => {
     const played: PlayedCue[] = [];

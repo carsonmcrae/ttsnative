@@ -7,7 +7,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { isSegmentAudio, pasteText, play, waitForActiveSegment } from './helpers';
-import { playedCues, watchCues } from './interface-sound-probe';
+import { interfaceSoundMode, playedCues, watchCues } from './interface-sound-probe';
 import { watchMusic } from './music-probe';
 
 const STORY =
@@ -27,7 +27,8 @@ async function watchNarration(page: Page) {
       }
       return original.call(this);
     };
-    localStorage.setItem('ltts.interfaceSounds', JSON.stringify({ enabled: true, volume: 40 }));
+    if (localStorage.getItem('ltts.interfaceSounds') === null)
+      localStorage.setItem('ltts.interfaceSounds', JSON.stringify({ mode: 'full', volume: 40 }));
   });
   return () =>
     page.evaluate(() => {
@@ -128,6 +129,33 @@ test('interface cues leave real narration, music, effects and WAV serialization 
   await mixer.getByRole('slider', { name: 'Narration volume' }).press('Home');
   await expect.poll(async () => (await narration()).volume).toBe(0);
   await page.keyboard.press('Escape');
+
+  await page
+    .getByRole('navigation', { name: 'Main', exact: true })
+    .getByRole('link', { name: 'Settings', exact: true })
+    .click();
+  await page
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('link', { name: 'Playback', exact: true })
+    .click();
+  const whileSwitching = await narration();
+  expect(whileSwitching.paused).toBe(false);
+  const mode = interfaceSoundMode(page);
+  for (const value of ['minimal', 'off', 'full']) {
+    await mode.selectOption(value);
+    await expect(mode).toHaveValue(value);
+    expect(await narration()).toMatchObject({
+      src: whileSwitching.src,
+      plays: whileSwitching.plays,
+      paused: false,
+      volume: 0,
+    });
+  }
+  await expect
+    .poll(async () => (await narration()).position)
+    .toBeGreaterThan(whileSwitching.position);
+  expect(await music.tracks()).toBe(1);
+
   await player.getByRole('button', { name: 'Pause', exact: true }).click();
   const paused = await narration();
   await openMixer();
@@ -136,7 +164,7 @@ test('interface cues leave real narration, music, effects and WAV serialization 
 
   const activeWav = await finishedWav(page, exportWithPlayback);
   await page.goto('/settings#playback');
-  await page.getByRole('switch', { name: 'Interface sounds' }).click();
+  await interfaceSoundMode(page).selectOption('off');
   const quietWav = await finishedWav(page, await beginExport(page, documentId));
   expect(activeWav.subarray(0, 4).toString()).toBe('RIFF');
   expect(activeWav.equals(quietWav)).toBe(true);

@@ -8,13 +8,14 @@
 import { Volume2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { Field, Select, Switch } from '@/components/ui/Field';
+import { Field, Select } from '@/components/ui/Field';
 import { Slider } from '@/components/ui/Slider';
 import type { InterfaceCue } from '@/lib/interfaceCueAudio';
 import {
   previewInterfaceSound,
   saveInterfaceSoundSettings,
   useInterfaceSoundSettings,
+  type InterfaceSoundMode,
 } from '@/lib/interfaceSounds';
 
 const CUE_PREVIEWS = {
@@ -32,17 +33,36 @@ const CUE_PREVIEWS = {
   trash: 'Delete',
 } satisfies Record<InterfaceCue, string>;
 
+const MODE_HINT: Record<InterfaceSoundMode, string> = {
+  off: 'Sounds play only when you preview them.',
+  minimal: 'Hear completed actions, errors and confirmed deletions.',
+  full: 'Hear controls, navigation and action results.',
+};
+
 export function InterfaceSoundSettings() {
   const settings = useInterfaceSoundSettings();
   const [cue, setCue] = useState<keyof typeof CUE_PREVIEWS>('action');
   return (
     <div className="mt-5 grid gap-4 border-t border-line pt-5" data-interface-sound="off">
-      <Switch
-        label="Interface sounds"
-        description="Play short sounds for controls and action results on this device."
-        checked={settings.enabled}
-        onCheckedChange={(enabled) => saveInterfaceSoundSettings({ ...settings, enabled })}
-      />
+      <Field label="Interface sounds" hint={MODE_HINT[settings.mode]}>
+        {({ id, describedBy }) => (
+          <Select
+            id={id}
+            aria-describedby={describedBy}
+            value={settings.mode}
+            onChange={(event) =>
+              saveInterfaceSoundSettings({
+                ...settings,
+                mode: event.target.value as InterfaceSoundMode,
+              })
+            }
+          >
+            <option value="off">Off</option>
+            <option value="minimal">Minimal</option>
+            <option value="full">Full</option>
+          </Select>
+        )}
+      </Field>
       <div className="grid gap-1.5 text-sm">
         <div className="flex items-center justify-between gap-2">
           <span className="font-medium">Interface sound volume</span>
