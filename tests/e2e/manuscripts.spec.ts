@@ -39,6 +39,7 @@ test('indents with Tab in both editors and keeps the prose after reopening @cros
   const source = page.getByRole('button', { name: 'Markdown source', exact: true });
   const visual = page.getByRole('button', { name: 'Visual editor', exact: true });
   await source.click();
+  await expect(chapter).toHaveAccessibleDescription(/Escape, then Tab/);
   await chapter.fill(original);
   await chapter.press('ControlOrMeta+a');
   await page.keyboard.press('Tab');
@@ -60,8 +61,17 @@ test('indents with Tab in both editors and keeps the prose after reopening @cros
   await chapter.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(0, 0));
   await page.keyboard.press('Tab');
   await expect(chapter).toHaveValue(`\u2003${original}`);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Shift+Tab');
+  await expect(chapter).not.toBeFocused();
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('Draft saved.')).toBeVisible();
+  await page.reload();
+  await source.click();
+  await expect(chapter).toHaveValue(`\u2003${original}`);
   await visual.click();
   await expect(chapter).toHaveAttribute('contenteditable', 'true');
+  await expect(chapter).toHaveAccessibleDescription(/Escape, then Tab/);
   const paragraphs = chapter.locator('p');
   expect(await paragraphs.first().textContent()).toBe(`\u2003${prose}`);
 
@@ -80,18 +90,14 @@ test('indents with Tab in both editors and keeps the prose after reopening @cros
   await page.keyboard.press('ControlOrMeta+Shift+z');
   expect(await paragraphs.nth(1).textContent()).toBe(reply);
 
-  await paragraphs.nth(1).evaluate((paragraph) => {
-    const text = paragraph.firstChild!;
-    document.getSelection()?.setBaseAndExtent(text, 0, text, 0);
-  });
+  await page.keyboard.press('Home');
+  await expect.poll(() => chapter.evaluate(() => window.getSelection()?.anchorOffset)).toBe(0);
   await page.keyboard.press('Tab');
   expect(await paragraphs.nth(1).textContent()).toBe(`\u2003${reply}`);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Tab');
   await expect(chapter).not.toBeFocused();
   await expect(page.getByText('Unsaved changes')).toBeVisible();
-  await source.click();
-  await expect(chapter).toHaveValue(indented);
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.getByText('Draft saved.')).toBeVisible();
   await page.reload();

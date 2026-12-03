@@ -27,6 +27,9 @@ test('keeps Tab in reading text until Escape and saves the paragraph override @c
 
   await open();
   await expect(indentation).toHaveValue('');
+  await expect(reading).toHaveAccessibleDescription(
+    /Tab indents the paragraph’s first line.*preserve the text.*Escape, then Tab/,
+  );
   await expect(reading).not.toHaveCSS('text-indent', '0px');
   await reading.focus();
   await reading.evaluate((field: HTMLTextAreaElement) =>

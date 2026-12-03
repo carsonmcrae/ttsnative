@@ -13,7 +13,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Select, Textarea } from '@/components/ui/Field';
 import { cn } from '@/lib/cn';
-import { EDITOR_TAB_HINT, editorTabMode } from '@/lib/editorTab';
+import { EDITOR_TAB_EXIT_HINT, editorTabMode } from '@/lib/editorTab';
 import { paragraphIndentHistory } from './paragraphIndentHistory';
 import type { Passage, PassageSelection } from './readerPassages';
 
@@ -224,7 +224,10 @@ function EditForm({
           label="Reading text"
           hint={
             'Use a blank line to split this paragraph, or clear the text to remove it. Your imported file is preserved.' +
-            (paragraph ? ' ' + EDITOR_TAB_HINT : '')
+            (paragraph
+              ? ' Tab indents the paragraph’s first line. Shift+Tab removes the indent. These shortcuts change the reading layout and preserve the text. ' +
+                EDITOR_TAB_EXIT_HINT
+              : '')
           }
         >
           {({ id, describedBy }) => (

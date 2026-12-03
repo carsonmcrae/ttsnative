@@ -6,8 +6,8 @@
  * Does NOT belong: Defining what an indent means for a particular document format.
  */
 
-export const EDITOR_TAB_HINT =
-  'Tab indents. Shift+Tab outdents. Press Escape, then Tab to move focus.';
+export const EDITOR_TAB_EXIT_HINT = 'Press Escape, then Tab to move focus.';
+export const EDITOR_TAB_HINT = `Tab indents. Shift+Tab outdents. ${EDITOR_TAB_EXIT_HINT}`;
 
 export function editorTabMode() {
   let exit = false;
