@@ -132,9 +132,19 @@ class DocumentRepository:
             if author:
                 conn.execute("INSERT INTO document_details (document_id,author) VALUES (?,?)", (meta["id"], author))
             conn.executemany(
-                "INSERT INTO segments VALUES (?, ?, ?, ?, ?, ?, ?)",
+                """INSERT INTO segments (document_id,idx,section_idx,paragraph_idx,kind,boundary,text,emphasis_json)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                 [
-                    (meta["id"], s.index, s.section_index, s.paragraph_index, s.kind, s.boundary, s.text)
+                    (
+                        meta["id"],
+                        s.index,
+                        s.section_index,
+                        s.paragraph_index,
+                        s.kind,
+                        s.boundary,
+                        s.text,
+                        json.dumps(s.emphasis),
+                    )
                     for s in segments
                 ],
             )

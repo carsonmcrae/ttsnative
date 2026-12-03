@@ -21,7 +21,10 @@ from pydantic import Field
 
 from ltts.common import VOICE_ID_PATTERN, ApiModel
 from ltts.container import ServicesDep
-from ltts.errors import NotFoundError
+from ltts.documents.narration_rules import PACE_TRIGGERS, NarrationRule, RuleEffects
+from ltts.documents.router import DocumentId
+from ltts.documents.styling import SegmentPlan
+from ltts.errors import ConflictError, NotFoundError
 from ltts.synthesis.cache import CachedAudio, consuming_audio
 from ltts.synthesis.scheduler import PRIORITY_PLAYBACK, PRIORITY_PREFETCH, PRIORITY_PREVIEW
 from ltts.synthesis.service import MAX_PREVIEW_CHARS, ClientGoneError
@@ -53,6 +56,13 @@ RequestLeases = Annotated[ExitStack, Depends(request_leases)]
 class PreviewRequest(ApiModel):
     text: str | None = Field(default=None, max_length=MAX_PREVIEW_CHARS)
     pace: float = Field(default=1.0, ge=0.5, le=2.0)
+
+
+class NarrationRulePreview(ApiModel):
+    rule: NarrationRule
+    voice_id: str = Field(min_length=3, max_length=120, pattern=VOICE_ID_PATTERN)
+    pace: float = Field(ge=0.5, le=2.0)
+    original: bool = False
 
 
 def _audio_response(audio: CachedAudio, words: str | None = None) -> FileResponse:
@@ -119,6 +129,31 @@ async def preview_voice(
             body.pace,
             PRIORITY_PREVIEW,
             request.is_disconnected,
+        )
+    except ClientGoneError:
+        return Response(status_code=499)
+    return _audio_response(audio)
+
+
+@router.post(
+    "/documents/{document_id}/narration-rules/preview",
+    response_class=FileResponse,
+    dependencies=[Depends(request_leases)],
+)
+async def preview_narration_rule(
+    document_id: DocumentId, body: NarrationRulePreview, request: Request, services: ServicesDep
+) -> Response:
+    services.styling.narration_rules.get(document_id)
+    if not body.original and body.rule.trigger in PACE_TRIGGERS and not services.synthesis.supports_pace(body.voice_id):
+        raise ConflictError(
+            "This voice cannot change speaking pace. Choose a voice with pace control.", code="pace_unsupported"
+        )
+    boundary = "sentence" if body.rule.trigger in PACE_TRIGGERS else "paragraph"
+    plan = SegmentPlan(body.voice_id, rules=RuleEffects() if body.original else RuleEffects.preview(body.rule))
+    text = _PREVIEW_BY_ENGINE.get(body.voice_id.partition(":")[0], PREVIEW_TEXT)
+    try:
+        audio = await services.synthesis.render(
+            plan, text, boundary, body.pace, PRIORITY_PREVIEW, request.is_disconnected
         )
     except ClientGoneError:
         return Response(status_code=499)

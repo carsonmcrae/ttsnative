@@ -25,6 +25,7 @@ from ltts.common import MB, ensure_free_space, new_id
 from ltts.config import Settings
 from ltts.documents import cleanup
 from ltts.documents.cleanup_store import Annotation, records
+from ltts.documents.emphasis import original_formats
 from ltts.documents.extract_html import decode_html
 from ltts.documents.extract_text import decode_bytes, text_paragraphs, text_to_extraction
 from ltts.documents.extractors import extract
@@ -480,7 +481,9 @@ class DocumentService:
                 "segment_count": len(segments),
                 "warnings_json": json.dumps(warnings),
                 "source_sha256": sha256,
-                "formatting": json.dumps({k: asdict(v) for k, v in extraction.formatting.items()}),
+                "formatting": json.dumps(
+                    {k: asdict(v) for k, v in original_formats(segments, extraction.formatting).items()}
+                ),
                 "edited_markdown": edited_markdown,
             },
             sections,

@@ -12,8 +12,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from docx.text.paragraph import Paragraph
+from docx.text.run import Run as DocxRun
 
-from ltts.documents.normalize import clean_inline
+from ltts.documents.emphasis import InlineText, rebase_spans
 from ltts.documents.structures import ParagraphFormat
 
 
@@ -26,22 +27,15 @@ def _list_style(style: str) -> str:
 
 
 def formatting(paragraph: Paragraph) -> ParagraphFormat | None:
-    text = paragraph.text
     style = (paragraph.style.name if paragraph.style is not None else "") or ""
     listing = _list_style(style)
-    spans: list[tuple[int, int, bool, bool]] = []
-    # Runs do not include nested hyperlink content. Use offsets only when the concatenated text
-    # is demonstrably the same reading text, with no whitespace normalization shifting an offset.
-    runs = paragraph.runs
-    if text == clean_inline(text) and "".join(run.text for run in runs) == text:
-        offset = 0
-        for run in runs:
-            end = offset + len(run.text)
-            if end > offset and (run.bold or run.italic):
-                spans.append((offset, end, bool(run.bold), bool(run.italic)))
-            offset = end
+    line = InlineText()
+    for item in paragraph.iter_inner_content():
+        for run in (item,) if isinstance(item, DocxRun) else item.runs:
+            line.add(run.text, (bool(run.bold), bool(run.italic)))
+    text, spans = line.finish()
     if spans or listing:
-        return ParagraphFormat(text=clean_inline(text), spans=spans, listing=listing)
+        return ParagraphFormat(text=text, spans=spans, listing=listing)
     return None
 
 
@@ -54,21 +48,9 @@ class Run:
 
 def runs_for(text: str, fmt: ParagraphFormat) -> list[Run]:
     """Carry exact unchanged ranges forward, extending an enclosing run across a correction."""
-    from ltts.documents.comments import changes
-
-    left, right = changes(fmt.text, text)
-    end = len(fmt.text) - right
-    delta = len(text) - len(fmt.text)
     runs: list[Run] = []
     cursor = 0
-    for old_start, old_stop, bold, italic in fmt.spans:
-        start, stop = old_start, old_stop
-        if start >= end:
-            start, stop = start + delta, stop + delta
-        elif stop > left:
-            if start > left or stop < end:
-                continue
-            stop += delta
+    for start, stop, bold, italic in rebase_spans(text, fmt):
         if cursor < start:
             runs.append(Run(text[cursor:start]))
         runs.append(Run(text[start:stop], bold, italic))

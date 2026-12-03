@@ -38,6 +38,7 @@ class Piece:
     voice: ResolvedVoice
     spec: VoiceSpec
     spoken: str
+    pace: float | None = None
 
     def extras(self) -> dict[str, Any]:
         """What besides text and voice changes this piece's sound (only what applies to its engine)."""
@@ -86,7 +87,7 @@ class RenderJob:
                 engine=piece.voice.engine.revision(),
                 voice=piece.voice.voice_id,
                 voice_revision=piece.voice.revision,
-                pace=round(self.pace, 2),
+                pace=round(piece.pace if piece.pace is not None else self.pace, 2),
                 boundary=self.boundary,
                 text=piece.spoken,
                 **piece.extras(),
@@ -94,7 +95,7 @@ class RenderJob:
             )
         parts = [
             {"engine": p.voice.engine.revision(), "voice": p.voice.voice_id, "voice_revision": p.voice.revision,
-             "text": p.spoken, **p.extras()}
+             "text": p.spoken, **({"pace": p.pace} if p.pace is not None else {}), **p.extras()}
             for p in self.pieces
         ]  # fmt: skip
         return cache_key(parts=parts, pace=round(self.pace, 2), boundary=self.boundary, **extra)
@@ -102,7 +103,7 @@ class RenderJob:
 
 def render(job: RenderJob) -> AudioClip:
     """Synthesise every piece, join them, apply the effect, then fade and add the pause."""
-    clips = [piece.voice.engine.synthesize(piece.spoken, piece.spec, job.pace) for piece in job.pieces]
+    clips = [piece.voice.engine.synthesize(piece.spoken, piece.spec, piece.pace or job.pace) for piece in job.pieces]
     if any(clip.samples.size == 0 for clip in clips):
         raise SynthesisError("The engine returned no audio for this passage.", code="empty_audio")
     rate = clips[0].sample_rate

@@ -824,6 +824,41 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/documents/{document_id}/narration-rules': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Narration Rules */
+    get: operations['narration_rules_api_documents__document_id__narration_rules_get'];
+    /** Update Narration Rules */
+    put: operations['update_narration_rules_api_documents__document_id__narration_rules_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/documents/{document_id}/narration-rules/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Preview Narration Rule */
+    post: operations['preview_narration_rule_api_documents__document_id__narration_rules_preview_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/documents/{document_id}/preset': {
     parameters: {
       query?: never;
@@ -5623,6 +5658,45 @@ export type components = {
       volume: number;
     };
     Name: string;
+    /** NarrationRule */
+    NarrationRule: {
+      /** Enabled */
+      enabled: boolean;
+      /**
+       * Trigger
+       * @enum {string}
+       */
+      trigger: 'bold' | 'italic' | 'paragraph' | 'heading';
+      /** Value */
+      value: number;
+    };
+    /** NarrationRulePreview */
+    NarrationRulePreview: {
+      /**
+       * Original
+       * @default false
+       */
+      original: boolean;
+      /** Pace */
+      pace: number;
+      rule: components['schemas']['NarrationRule'];
+      /** Voiceid */
+      voiceId: string;
+    };
+    /** NarrationRulesOut */
+    NarrationRulesOut: {
+      /** Revision */
+      revision: string;
+      /** Rules */
+      rules: components['schemas']['NarrationRule'][];
+    };
+    /** NarrationRulesUpdate */
+    NarrationRulesUpdate: {
+      /** Expectedrevision */
+      expectedRevision: string;
+      /** Rules */
+      rules: components['schemas']['NarrationRule'][];
+    };
     /** NavigationRequest */
     NavigationRequest: {
       /**
@@ -8926,6 +9000,105 @@ export interface operations {
       cookie?: never;
     };
     requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  narration_rules_api_documents__document_id__narration_rules_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NarrationRulesOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_narration_rules_api_documents__document_id__narration_rules_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['NarrationRulesUpdate'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NarrationRulesOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  preview_narration_rule_api_documents__document_id__narration_rules_preview_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['NarrationRulePreview'];
+      };
+    };
     responses: {
       /** @description Successful Response */
       200: {

@@ -19,7 +19,7 @@ from pathlib import Path
 
 from ltts.documents.extract_markdown import SectionBuilder
 from ltts.documents.extract_text import decode_bytes, read_structured_source
-from ltts.documents.html_text import BLOCKS, HEADINGS, BlockBuilder
+from ltts.documents.html_text import BLOCKS, HEADINGS, BlockBuilder, active_emphasis
 from ltts.documents.normalize import clean_inline
 from ltts.documents.structures import ExtractedSection, Extraction, ExtractionLimits
 from ltts.errors import DocumentExtractionError
@@ -153,7 +153,7 @@ class _PageReader(HTMLParser):
         flags = self._classify(tag, attrs)
         for builder in self._targets():
             if not flags & _DROPPED:
-                builder.start(tag, attrs)
+                builder.start(tag, attrs, active_emphasis(self._open))
             elif tag in BLOCKS or tag in _CLOSES_P:
                 builder.flush()  # a dropped block still separates the paragraphs around it
         if tag not in _VOID:
@@ -177,7 +177,7 @@ class _PageReader(HTMLParser):
         if self._in_title and self.title_parts is not None:
             self.title_parts.append(data)
         for builder in self._targets():
-            builder.text(data)
+            builder.text(data, active_emphasis(self._open))
 
     def close(self) -> None:
         super().close()

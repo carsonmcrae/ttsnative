@@ -24,11 +24,13 @@ from collections.abc import Awaitable, Callable
 from concurrent.futures import Future
 from dataclasses import dataclass, fields
 
-from ltts.audio import Float32Array, encode_wav, read_audio
+from ltts.audio import PAUSE_SECONDS, Float32Array, encode_wav, read_audio
 from ltts.documents.casting import CastingStore
+from ltts.documents.narration_rules import ActiveRules
 from ltts.documents.normalize import speech_text
 from ltts.documents.repository import DocumentRepository
 from ltts.documents.styling import SegmentPlan, Sound, StylingStore
+from ltts.engines.base import Engine, EngineControl
 from ltts.engines.registry import EngineRegistry, ResolvedVoice
 from ltts.errors import AppError, SynthesisError
 from ltts.synthesis.cache import AudioCache, CachedAudio, encode_word_timing
@@ -82,6 +84,7 @@ class SynthesisService:
         self._styling = styling
         self._casting = casting
         self._schedulers: dict[str, EngineScheduler] = {}
+        self._pace_controls: dict[str, EngineControl | None] = {}
         self._lock = threading.Lock()
 
     def _scheduler(self, engine_id: str) -> EngineScheduler:
@@ -91,14 +94,20 @@ class SynthesisService:
             return self._schedulers[engine_id]
 
     # -- planning --------------------------------------------------------------
-    def plan_segment(self, document_id: str, index: int, text: str, voice_id: str) -> SegmentPlan:
+    def plan_segment(
+        self, document_id: str, index: int, text: str, voice_id: str, *, rule_snapshot: ActiveRules | None = None
+    ) -> SegmentPlan:
         """Which voices read a document sentence, and how (a plain plan without styling), with the
         document's own pronunciations."""
         plan = SegmentPlan(voice_id)
         if self._styling is not None:
             characters = self._casting.voices(document_id) if self._casting else None
-            plan = self._styling.plan(document_id, index, text, voice_id, characters)
+            plan = self._styling.plan(document_id, index, text, voice_id, characters, rule_snapshot=rule_snapshot)
         return SpokenPlan(**{field.name: getattr(plan, field.name) for field in fields(plan)}, document_id=document_id)
+
+    def narration_rules_snapshot(self, document_id: str) -> ActiveRules:
+        """Keep rules consistent throughout one export run (including a resumed run)."""
+        return self._styling.narration_rules.active(document_id) if self._styling else {}
 
     def skipped(self, document_id: str) -> set[int]:
         """The sentences of a document that are never read (the cleanup's finds, or skipped by hand)."""
@@ -127,8 +136,28 @@ class SynthesisService:
             resolved = self._registry.resolve(part_voice)
             sound = plan.sound if position == 0 else None
             spec = tuned(resolved, plan.style, plan.take, plan.steady)
-            pieces.append(Piece(resolved, spec, self._spoken(part_text, resolved, sound, plan)))
-        return RenderJob(tuple(pieces), boundary, pace, plan.effect, plan.pause_ms)
+            adjusted = self._adjust_pace(resolved.engine, pace, plan.rules.pace_scale)
+            pieces.append(Piece(resolved, spec, self._spoken(part_text, resolved, sound, plan), adjusted))
+        pause_ms = plan.pause_ms
+        if pause_ms is None and plan.rules.extra_pause_ms:
+            pause_ms = round(1000 * PAUSE_SECONDS.get(boundary, 0.3)) + plan.rules.extra_pause_ms
+        return RenderJob(tuple(pieces), boundary, pace, plan.effect, pause_ms)
+
+    def _pace_control(self, engine: Engine) -> EngineControl | None:
+        # Capabilities are static for an engine. Its status check can inspect files on disk.
+        if engine.id not in self._pace_controls:
+            self._pace_controls[engine.id] = next((c for c in engine.info().controls if c.name == "pace"), None)
+        return self._pace_controls[engine.id]
+
+    def supports_pace(self, voice_id: str) -> bool:
+        return self._pace_control(self._registry.resolve(voice_id).engine) is not None
+
+    def _adjust_pace(self, engine: Engine, pace: float, scale: float) -> float | None:
+        """The supported pace for one voice, or None to keep the reader's pace."""
+        if scale == 1 or (control := self._pace_control(engine)) is None:
+            return None
+        adjusted = round(min(control.maximum, max(control.minimum, pace * scale)), 2)
+        return adjusted if adjusted != pace else None
 
     def key_for(self, voice: str | SegmentPlan, text: str, boundary: str, pace: float) -> str:
         """The cache key a render would use; it changes whenever the audio would (text, voice, styling, engine)."""

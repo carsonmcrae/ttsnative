@@ -35,6 +35,7 @@ from ltts.config import REPO_ROOT, Settings
 from ltts.container import Services, build_services
 from ltts.engines.base import Audition, SpeakerIdentity
 from ltts.engines.chatterbox import ChatterboxEngine
+from ltts.engines.kokoro import KokoroEngine
 
 pytestmark = pytest.mark.inference
 
@@ -108,6 +109,40 @@ def test_kokoro_voices_and_pace(real: TestClient, voice: str) -> None:
     fast, _ = decode(real.post(f"/api/voices/{voice}/preview", json={**text, "pace": 1.5}))
     assert_speech(normal, rate, min_s=1.5)
     assert len(fast) < len(normal) * 0.85  # native pace control really speeds up speech
+
+
+def test_kokoro_questions_keep_punctuation_in_playback_and_export(real: TestClient) -> None:
+    source = "«Is that your **book**？» She turned away.\n\n“Is that your books?”\n\n“Is that Jess’s *book*⁉”"
+    added = real.post("/api/documents/upload", params={"filename": "questions.md"}, content=source.encode("utf-8"))
+    assert added.status_code == 201, added.text
+    doc = added.json()
+    assert doc["segmentCount"] == 4
+    voice = "kokoro:af_heart"
+    services = cast(Services, real.app.state.services)  # type: ignore[attr-defined]
+    engine = cast(KokoroEngine, services.engines.get("kokoro"))
+    tokenizer = engine._ensure_loaded().tokenizer
+    cases = [(0, "«Is that your book？»", 'bˈʊk?"'), (2, "“Is that your books?”", 'bˈʊks?"'),
+             (3, "“Is that Jess’s book⁉”", 'bˈʊk!?"')]  # fmt: skip
+    for index, expected, ending in cases:
+        written, boundary = services.document_repo.segment(doc["id"], index)
+        assert written == expected
+        plan = services.synthesis.plan_segment(doc["id"], index, written, voice)
+        (piece,) = services.synthesis.job(plan, written, boundary, 1.0).pieces
+        assert tokenizer.phonemize(piece.spoken, lang="en-us").endswith(ending)
+
+    request = {"documentId": doc["id"], "voiceId": voice, "format": "wav"}
+    started = real.post("/api/exports", json=request)
+    assert started.status_code == 202, started.text
+    job_id = started.json()["id"]
+    job = wait_job(real, job_id, stall_s=60)
+    assert job["status"] == "succeeded", job
+    exported, _ = decode(real.get(f"/api/exports/{job_id}/download"))
+    clips = []
+    for index in range(doc["segmentCount"]):
+        clip, rate = decode(real.get(f"/api/documents/{doc['id']}/segments/{index}/audio", params={"voice": voice}))
+        assert_speech(clip, rate)
+        clips.append(clip)
+    np.testing.assert_array_equal(exported, np.concatenate(clips))
 
 
 @pytest.fixture

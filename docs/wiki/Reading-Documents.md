@@ -223,6 +223,38 @@ how it's styled. A sentence's own voice comes first, then the character's voice,
 for quoted speech, and your reading voice. Exports use the same voices as playback. Deleting a
 custom voice hands its sentences back to the reading voice.
 
+## Narration rules
+
+Open a book and choose **Reading settings → Narration rules → Add rule**. Pick a trigger and an
+action, then save it for that book. You can edit, disable, or delete each rule. **Reset to defaults**
+clears the automatic rules. **Preview rule** and **Preview ordinary** use the same sample and reading voice.
+
+| Trigger            | Action                                                                                   |
+| ------------------ | ---------------------------------------------------------------------------------------- |
+| Bold text          | Read sentences containing authored bold text at 0.5× to 2× the selected speaking pace.   |
+| Italic text        | Read sentences containing authored italic text at 0.5× to 2× the selected speaking pace. |
+| Paragraph boundary | Add 0 to 10 seconds after a paragraph, including at the end of a section.                |
+| Heading            | Add 0 to 10 seconds after a heading.                                                     |
+
+You can create one rule per trigger. An explicit sentence delivery style takes priority over either
+pace rule. With both pace rules enabled, bold takes priority when the same sentence also contains
+italics. An explicit sentence pause takes priority over either automatic pause. A passage can use
+both a pace rule and a pause rule. The reader keeps the original words, pronunciations, and cast.
+
+Pace rules apply to the whole sentence to keep the voice continuous. Kokoro and Piper support them.
+When a sentence mixes voices, any voice without speaking pace control uses the normal delivery.
+Pause rules work with any voice. **Indent paragraphs** separately changes the display on this device.
+
+New imports retain authored bold and italic formatting from Markdown, HTML, EPUB, and directly
+formatted Word runs. Reimport an older book to pick up formatting cues it did not retain. Visual
+formatting inferred from PDF or from custom CSS is outside these rules. A reading-text edit that
+rewrites several formatted runs can drop uncertain matches. Restoring the original text restores
+its authored ranges.
+
+Playback and new audio exports use the book's saved rules. Each export run uses the rule settings
+it starts with. Resuming an export checks its saved clips against the current rules. Library
+backups keep the rules with the book. A new or revised reading copy starts with its own defaults.
+
 ## Fixing a word's pronunciation
 
 When a voice says a name or word wrongly, select it in the text and choose **Fix pronunciation**

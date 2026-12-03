@@ -66,17 +66,21 @@ def _iter_blocks(document: DocxDocument) -> tuple[list[tuple[str, int | None]], 
     return items, formats
 
 
-def _sections(items: list[tuple[str, int | None]], first_title: str) -> list[ExtractedSection]:
+def _sections(
+    items: list[tuple[str, int | None]], formats: dict[int, ParagraphFormat], first_title: str
+) -> list[ExtractedSection]:
     sections: list[ExtractedSection] = []
     current = ExtractedSection(title=first_title)
-    for raw_text, level in items:
+    for index, (raw_text, level) in enumerate(items):
         text = clean_inline(raw_text)
+        fmt = formats.get(index)
+        block = Block("heading" if level else "paragraph", text, emphasis=fmt.spans if fmt and fmt.text == text else [])
         if _starts_section(level):
             if current.blocks:
                 sections.append(current)
-            current = ExtractedSection(title=text[:200], blocks=[Block("heading", text)])
+            current = ExtractedSection(title=text[:200], blocks=[block])
         else:
-            current.blocks.append(Block("heading" if level else "paragraph", text))
+            current.blocks.append(block)
     if current.blocks:
         sections.append(current)
     return sections
@@ -92,5 +96,5 @@ def extract_docx_file(path: Path, title: str | None, limits: ExtractionLimits) -
 
     core_title = (document.core_properties.title or "").strip() or None
     items, formats = _iter_blocks(document)
-    sections = _sections(items, core_title or title or "Document")
+    sections = _sections(items, formats, core_title or title or "Document")
     return Extraction(title=core_title or title, sections=sections, formatting=formats)

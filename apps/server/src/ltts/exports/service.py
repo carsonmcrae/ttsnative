@@ -292,9 +292,10 @@ class ExportService:
         """Make sure every sentence is saved with its current audio; returns each sentence's key."""
         keys: dict[int, str] = {}
         reused = made = 0
+        rules = self._synthesis.narration_rules_snapshot(req.document_id)
         for done, row in enumerate(rows):
             ctx.check()
-            plan = self._synthesis.plan_segment(req.document_id, row.index, row.text, req.voice_id)
+            plan = self._synthesis.plan_segment(req.document_id, row.index, row.text, req.voice_id, rule_snapshot=rules)
             key = self._synthesis.key_for(plan, row.text, row.boundary, req.pace)
             keys[row.index] = key
             if workspace.has(row.index, key):

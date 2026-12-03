@@ -1,0 +1,218 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Carson McRae
+"""Purpose: Verify per-book narration rules through import, playback, previews, and WAV export."""
+
+from io import BytesIO
+from typing import Any
+
+import numpy as np
+import pytest
+import soundfile as sf
+from fastapi.testclient import TestClient
+from httpx import Response
+
+from conftest import SAMPLE_RATE, FakeEngine, wait_job
+from ltts.container import Services
+from ltts.documents.narration_rules import RuleEffects
+from ltts.documents.styling import PartPlan, SegmentPlan
+from ltts.engines.base import SPEAKING_PACE
+from ltts.lan.policy import brief, open_to_unpaired, refused_remotely
+from ltts.synthesis.render import render
+from ltts.synthesis.service import ClientGoneError
+
+VOICE = "kokoro:alpha"
+MARKDOWN = b"# Chapter\n\nA **bold** choice. An *italic* choice. A ***combined*** choice.\n\nA new paragraph."
+
+
+def upload(client: TestClient, text: bytes = MARKDOWN) -> str:
+    response = client.post("/api/documents/upload", params={"filename": "Draft.md"}, content=text)
+    assert response.status_code == 201, response.text
+    return str(response.json()["id"])
+
+
+def rule(trigger: str, value: float, *, enabled: bool = True) -> dict[str, Any]:
+    return {"trigger": trigger, "value": value, "enabled": enabled}
+
+
+def save(client: TestClient, url: str, *rules: dict[str, Any]) -> dict[str, Any]:
+    current = client.get(url).json()
+    response = client.put(url, json={"rules": rules, "expectedRevision": current["revision"]})
+    assert response.status_code == 200, response.text
+    return dict(response.json())
+
+
+def clip(client: TestClient, doc: str, index: int, voice: str = VOICE, pace: float = 1.0) -> Response:
+    response = client.get(f"/api/documents/{doc}/segments/{index}/audio", params={"voice": voice, "pace": pace})
+    assert response.status_code == 200, response.text
+    return response
+
+
+def samples(response: Response) -> np.ndarray:
+    audio, rate = sf.read(BytesIO(response.content), dtype="int16")
+    assert rate == SAMPLE_RATE
+    return audio
+
+
+@pytest.fixture
+def pace_voice(engines: dict[str, FakeEngine], monkeypatch: pytest.MonkeyPatch) -> FakeEngine:
+    engine = engines["kokoro"]
+    info = engine.info
+    monkeypatch.setattr(engine, "info", lambda: info().model_copy(update={"controls": [SPEAKING_PACE]}))
+    return engine
+
+
+def test_book_rules_are_independent_and_guard_concurrent_updates(client: TestClient, services: Services) -> None:
+    first = f"/api/documents/{upload(client)}/narration-rules"
+    second = f"/api/documents/{upload(client, b'A different draft.')}/narration-rules"
+    empty = client.get(first).json()
+    assert empty["rules"] == []
+    saved = save(client, first, rule("italic", 0.75, enabled=False), rule("bold", 1.2))
+    assert client.get(first).json() == saved and client.get(second).json() == empty
+    assert [row["trigger"] for row in saved["rules"]] == ["bold", "italic"]
+    assert client.put(first, json={"expectedRevision": empty["revision"], "rules": []}).status_code == 409
+    assert save(client, first) == empty
+    assert client.get(f"/api/documents/{'0' * 32}/narration-rules").status_code == 404
+    assert (
+        client.put(
+            f"/api/documents/{'0' * 32}/narration-rules", json={"expectedRevision": empty["revision"], "rules": []}
+        ).status_code
+        == 404
+    )
+
+    save(client, first, rule("heading", 0))
+    assert client.delete(first.removesuffix("/narration-rules")).status_code == 204
+    with services.db.connect() as conn:
+        assert conn.execute("SELECT count(*) FROM document_narration_rules").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize(
+    "rules",
+    [
+        [rule("bold", 1.23)],
+        [rule("italic", 3)],
+        [rule("paragraph", 10001)],
+        [rule("heading", 0.5)],
+        [rule("bold", 1.2), rule("bold", 0.8)],
+        [rule("unknown", 1)],
+    ],
+)
+def test_only_supported_combinations_are_accepted(client: TestClient, rules: list[dict[str, Any]]) -> None:
+    url = f"/api/documents/{upload(client)}/narration-rules"
+    revision = client.get(url).json()["revision"]
+    assert client.put(url, json={"rules": rules, "expectedRevision": revision}).status_code == 422
+    assert client.get(url).json() == {"rules": [], "revision": revision}
+
+
+def test_playback_export_and_cache_share_the_rules(client: TestClient, pace_voice: FakeEngine) -> None:
+    doc = upload(client)
+    url = f"/api/documents/{doc}/narration-rules"
+    ordinary = [clip(client, doc, index) for index in range(5)]
+    assert [call[2] for call in pace_voice.calls] == [1.0] * 5
+    save(client, url, rule("bold", 1.25), rule("italic", 0.75), rule("paragraph", 400), rule("heading", 200))
+    styled = [clip(client, doc, index) for index in range(5)]
+    assert [call[2] for call in pace_voice.calls[5:]] == [1.0, 1.25, 0.75, 1.25, 1.0]
+    assert all(a.headers["X-Audio-Url"] != b.headers["X-Audio-Url"] for a, b in zip(ordinary, styled, strict=True))
+    assert len(samples(styled[0])) - len(samples(ordinary[0])) == SAMPLE_RATE // 5
+    assert len(samples(styled[4])) - len(samples(ordinary[4])) == 2 * SAMPLE_RATE // 5
+
+    job = wait_job(
+        client, client.post("/api/exports", json={"documentId": doc, "voiceId": VOICE, "format": "wav"}).json()["id"]
+    )
+    assert job["status"] == "succeeded"
+    exported = client.get(f"/api/exports/{job['id']}/download")
+    assert exported.status_code == 200
+    assert len(pace_voice.calls) == 10  # export reused the exact playback clips
+    np.testing.assert_array_equal(samples(exported), np.concatenate([samples(audio) for audio in styled]))
+
+    save(client, url, rule("bold", 1.25, enabled=False), rule("italic", 0.75))
+    assert clip(client, doc, 1).headers["X-Audio-Url"] == ordinary[1].headers["X-Audio-Url"]
+    assert clip(client, doc, 2).headers["X-Audio-Url"] == styled[2].headers["X-Audio-Url"]
+    assert clip(client, doc, 3).headers["X-Audio-Url"] != styled[3].headers["X-Audio-Url"]
+    assert pace_voice.calls[-1][2] == 0.75
+    save(client, url, rule("paragraph", 0))
+    assert clip(client, doc, 4).headers["X-Audio-Url"] == ordinary[4].headers["X-Audio-Url"]
+
+
+def test_manual_style_and_pause_win_without_touching_voices(
+    client: TestClient, services: Services, pace_voice: FakeEngine, engines: dict[str, FakeEngine]
+) -> None:
+    doc = upload(client)
+    url = f"/api/documents/{doc}/narration-rules"
+    save(client, url, rule("italic", 0.75), rule("paragraph", 800))
+    manual = client.put(f"/api/documents/{doc}/styles", json={"indexes": [3], "style": "calm", "pauseMs": 0})
+    assert manual.status_code == 200
+    text, boundary = services.document_repo.segment(doc, 3)
+    plan = services.synthesis.plan_segment(doc, 3, text, VOICE)
+    assert (plan.style, plan.pause_ms, plan.rules) == ("calm", 0, RuleEffects())
+    manual_audio = clip(client, doc, 3)
+    assert float(manual_audio.headers["X-Audio-Duration"]) == pytest.approx(len(text) / 30, abs=0.001)
+    assert pace_voice.calls[-1][2] == 1.0
+
+    client.put(f"/api/documents/{doc}/styles", json={"indexes": [2], "voiceId": "chatterbox:alpha"})
+    clip(client, doc, 2)
+    assert engines["chatterbox"].calls[-1][:3] == ("An italic choice.", "alpha", 1.0)
+    snapshot = services.synthesis.narration_rules_snapshot(doc)
+    save(client, url)
+    text, boundary = services.document_repo.segment(doc, 4)
+    saved_plan = services.synthesis.plan_segment(doc, 4, text, VOICE, rule_snapshot=snapshot)
+    assert services.synthesis.job(saved_plan, text, boundary, 1).pause_ms == 2000
+    # An export may still be holding a sentence removed by an edit while it was rendering.
+    assert services.synthesis.plan_segment(doc, 9, "Former text.", VOICE, rule_snapshot=snapshot).rules == RuleEffects()
+    empty_snapshot = services.synthesis.narration_rules_snapshot(doc)
+    save(client, url, rule("paragraph", 100))
+    assert services.synthesis.plan_segment(doc, 4, text, VOICE, rule_snapshot=empty_snapshot).rules == RuleEffects()
+
+
+def test_preview_compares_draft_rule_to_original_and_rejects_unsupported_pace(
+    client: TestClient, pace_voice: FakeEngine
+) -> None:
+    doc = upload(client)
+    url = f"/api/documents/{doc}/narration-rules/preview"
+    body = {"rule": rule("bold", 1.5, enabled=False), "voiceId": VOICE, "pace": 1.6}
+    adjusted = client.post(url, json=body)
+    original = client.post(url, json={**body, "original": True})
+    assert adjusted.status_code == original.status_code == 200
+    assert [call[2] for call in pace_voice.calls] == [2.0, 1.6]
+    assert len(samples(adjusted)) < len(samples(original))
+    assert client.post(url, json={**body, "pace": 2.0}).headers["X-Audio-Url"] == adjusted.headers["X-Audio-Url"]
+    unsupported = client.post(url, json={**body, "voiceId": "chatterbox:alpha"})
+    assert unsupported.status_code == 409 and unsupported.json()["error"]["code"] == "pace_unsupported"
+    pause = {**body, "rule": rule("heading", 450)}
+    gap = client.post(url, json=pause)
+    ordinary = client.post(url, json={**pause, "original": True})
+    assert len(samples(gap)) - len(samples(ordinary)) == 10_800
+    assert client.get(url.removesuffix("/preview")).json()["rules"] == []
+    assert not refused_remotely("GET", url.removesuffix("/preview"))
+    assert not refused_remotely("PUT", url.removesuffix("/preview"))
+    assert not refused_remotely("POST", url)
+    assert not open_to_unpaired("POST", url) and brief("POST", url)
+
+
+def test_preview_disconnect_releases_request(
+    client: TestClient, services: Services, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    doc = upload(client)
+
+    async def gone(*_args: Any) -> None:
+        raise ClientGoneError
+
+    monkeypatch.setattr(services.synthesis, "render", gone)
+    response = client.post(
+        f"/api/documents/{doc}/narration-rules/preview",
+        json={"rule": rule("paragraph", 400), "voiceId": VOICE, "pace": 1.0},
+    )
+    assert response.status_code == 499
+
+
+def test_mixed_cast_uses_automatic_pace_only_on_capable_voices(
+    services: Services, pace_voice: FakeEngine, engines: dict[str, FakeEngine]
+) -> None:
+    parts = (PartPlan("She asked,", VOICE), PartPlan("Is that your book?", "chatterbox:alpha"))
+    regular = services.synthesis.job(SegmentPlan(VOICE, parts=parts), "", "sentence", 1.0)
+    adjusted = services.synthesis.job(
+        SegmentPlan(VOICE, parts=parts, rules=RuleEffects(pace_scale=0.8)), "", "sentence", 1.0
+    )
+    assert regular.key() != adjusted.key()
+    render(adjusted)
+    assert pace_voice.calls[-1][:3] == ("She asked,", "alpha", 0.8)
+    assert engines["chatterbox"].calls[-1][:3] == ("Is that your book?", "alpha", 1.0)

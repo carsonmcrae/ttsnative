@@ -3,14 +3,16 @@ bump: minor
 desktop: changed
 browser: changed
 phone: changed
-website: unchanged
+website: pending-release
 docs: changed
 ---
 
 ## New
 
 - Indent the first line of each paragraph from a book's Reading settings.
+- Preview and save narration rules for each book to adjust the pace of sentences with bold or italic text and add pauses after paragraphs or headings in playback and audio exports.
 
 ## Fixed
 
 - Questions ending in a link keep their question mark when read aloud.
+- Imported Unicode question marks keep their question delivery instead of disappearing or being spoken as the names of punctuation marks.

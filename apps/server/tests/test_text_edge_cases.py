@@ -11,9 +11,13 @@ Does NOT belong: The basic happy paths (test_text_processing.py) or format-speci
 from __future__ import annotations
 
 import time
+from pathlib import Path
 
 import pytest
 
+from book_builders import LIMITS, write
+from builders import make_docx, make_epub, make_pdf
+from ltts.documents.extractors import extract
 from ltts.documents.normalize import speech_text
 from ltts.documents.segmenter import (
     MAX_SEGMENT_CHARS,
@@ -22,7 +26,7 @@ from ltts.documents.segmenter import (
     segment_extraction,
     split_sentences,
 )
-from ltts.documents.structures import Block, ExtractedSection, Extraction
+from ltts.documents.structures import Block, DocumentType, ExtractedSection, Extraction
 
 EM = "\N{EM DASH}"
 EN = "\N{EN DASH}"
@@ -59,6 +63,7 @@ def test_dashes_become_pauses_or_ranges(text: str, spoken: str) -> None:
         ("Is that https://example.org/page?", "Is that link?"),
         ("“Is that Jess’s book?”", '"Is that Jess\'s book?"'),
         ("“Are those the authors’ books?”", '"Are those the authors\' books?"'),
+        ("“Is that https://example.org/page?q=books⁉”", '"Is that link!?"'),
         ("Hi , there !", "Hi, there!"),
         ("Wait ; really : yes .", "Wait; really: yes."),
         ("ok\N{LINE SEPARATOR},", "ok,"),  # any Unicode whitespace before punctuation goes
@@ -101,6 +106,43 @@ def test_split_sentences_edge_cases() -> None:
     assert split_sentences("Ask?! Yes.") == ["Ask?!", "Yes."]
     assert split_sentences("See e.g. this. Then go.") == ["See e.g. this.", "Then go."]
     assert split_sentences('He said "Stop." Then left.') == ['He said "Stop."', "Then left."]
+    assert split_sentences("Who? “Me.”") == ["Who?", "“Me.”"]
+    assert split_sentences("“Is that your book!? ”") == ["“Is that your book!? ”"]
+    assert split_sentences("« Is that yours ? » She turned away.") == ["« Is that yours ? »", "She turned away."]
+
+
+@pytest.mark.parametrize(
+    ("mark", "spoken"), [("?", "?"), ("？", "?"), ("﹖", "?"), ("؟", "?"),
+                         ("⁇", "?"), ("‽", "?!"), ("⁈", "?!"), ("⁉", "!?")]
+)  # fmt: skip
+def test_imported_questions_keep_their_boundaries_and_spoken_punctuation(mark: str, spoken: str) -> None:
+    dialogue = f"«Is that Jess’s book{mark}»"
+    assert split_sentences(f"{dialogue} She turned away.") == [dialogue, "She turned away."]
+    assert split_sentences(f"{dialogue} she asked.") == [f"{dialogue} she asked."]
+    assert speech_text(dialogue) == f'"Is that Jess\'s book{spoken}"'
+
+
+def test_book_formats_keep_dialogue_punctuation_in_extracted_text(tmp_path: Path) -> None:
+    question = "«Is that Jess’s book⁉»"
+    following = "She turned away."
+    prose = f"{question} {following}"
+    body = f"<p>{prose}</p>"
+    paths = (
+        (DocumentType.DOCX, make_docx(tmp_path / "dialogue.docx", [("Normal", prose)])),
+        (DocumentType.EPUB, write(tmp_path, "dialogue.epub", make_epub([("Dialogue", body)]))),
+        (DocumentType.HTML, write(tmp_path, "dialogue.html", body.encode("utf-8"))),
+    )
+    for kind, path in paths:
+        segments, _ = segment_extraction(extract(path, kind, None, LIMITS))
+        assert [part.text for part in segments[-2:]] == [question, following]
+        assert speech_text(segments[-2].text) == '"Is that Jess\'s book!?"'
+
+    pdf_question = '"Is that Jess\'s book?"'
+    pdf = write(tmp_path, "dialogue.pdf", make_pdf([[f"{pdf_question} {following}"]]))
+    segments, _ = segment_extraction(extract(pdf, DocumentType.PDF, None, LIMITS))
+    # PDF's default Helvetica maps that apostrophe glyph to the typographic apostrophe.
+    assert [part.text for part in segments] == ['"Is that Jess’s book?"', following]
+    assert speech_text(segments[0].text) == pdf_question
 
 
 def test_split_sentences_stays_linear_on_punctuation_and_word_runs() -> None:

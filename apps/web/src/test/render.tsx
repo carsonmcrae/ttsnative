@@ -261,6 +261,7 @@ export function readerRoutes(doc: DocumentDetail = documentDetail()) {
     [`GET /api/documents/${doc.id}/media`]: [],
     [`GET /api/documents/${doc.id}/comments`]: [],
     [`GET /api/documents/${doc.id}/sound-effects`]: { effects: [], analyses: [] },
+    [`GET /api/documents/${doc.id}/narration-rules`]: { rules: [], revision: 'initial' },
     'GET /api/sound-effects/library': soundLibrary,
     [`GET /api/documents/${doc.id}/sections/`]: (url: URL) =>
       url.pathname.endsWith('/characters')

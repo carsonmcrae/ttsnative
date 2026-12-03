@@ -376,6 +376,14 @@ MIGRATIONS: tuple[str, ...] = (
     "ALTER TABLE document_sources ADD COLUMN edited_markdown TEXT;",
     # 25: private Writing Desk revision metadata and deduplicated chapter history.
     MANUSCRIPT_HISTORY_SCHEMA,
+    # 26: optional book narration rules and the authored emphasis spans they match.
+    """
+    ALTER TABLE segments ADD COLUMN emphasis_json TEXT NOT NULL DEFAULT '[]';
+    CREATE TABLE IF NOT EXISTS document_narration_rules (
+        document_id TEXT PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,
+        rules_json TEXT NOT NULL
+    );
+    """,
 )
 
 

@@ -125,6 +125,7 @@ def _register_routes(app: FastAPI) -> None:
     from ltts.dictation import router as dictation_router
     from ltts.documents.details_router import router as details_router
     from ltts.documents.edit_router import router as document_edits_router
+    from ltts.documents.narration_rules_router import router as narration_rules_router
     from ltts.documents.router import router as documents_router
     from ltts.documents.router import simple_tts_router
     from ltts.documents.share import router as share_router
@@ -168,6 +169,7 @@ def _register_routes(app: FastAPI) -> None:
         preferences_router,
         pronunciation_router,
         styling_router,
+        narration_rules_router,
         details_router,
         document_edits_router,
         shelf_router,

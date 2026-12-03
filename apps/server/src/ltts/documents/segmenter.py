@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import re
 
+from ltts.documents.emphasis import locate_emphasis
+from ltts.documents.normalize import DIRECTIONAL_CLOSERS, SENTENCE_CLOSERS, SENTENCE_ENDS
 from ltts.documents.structures import Block, Boundary, Extraction, SectionInfo, Segment
 
 SEGMENTER_VERSION = 1
@@ -30,7 +32,11 @@ PAUSE_MARK = chr(0x100000)  # ends its sentence
 _MARK_CHARS = f"{PAUSE_MARK}{chr(FIRST_MARK)}-{chr(FIRST_MARK + MAX_MARKS - 1)}"
 # A run of sentence punctuation is only tried from its first character: a match can never start inside
 # the run, and trying each later position would make a long run ("!!!!…") cost quadratic time.
-_CANDIDATE = re.compile(r"(?<![.!?…])[.!?…]+[\"'”’)\]" + _MARK_CHARS + r"]*\s+")
+_ENDS = re.escape(SENTENCE_ENDS)
+_CLOSE = re.escape(SENTENCE_CLOSERS) + _MARK_CHARS
+_DIRECTIONAL = re.escape(DIRECTIONAL_CLOSERS)
+# A directional closer also belongs to the quotation when the typesetter put a space inside it.
+_CANDIDATE = re.compile(rf"(?<![{_ENDS}])[{_ENDS}]+[{_CLOSE}]*\s+(?:[{_DIRECTIONAL}][{_CLOSE}]*(?:\s+|$))?")
 _CLAUSE = re.compile(r"(?<=[;:,—])\s+")
 _NON_SPACE = re.compile(r"\S")
 
@@ -150,7 +156,7 @@ def _block_segments(
     """One block's segments: sentence pauses inside it, then ``last_boundary`` after its last part."""
     pieces = [block.text] if block.kind == "heading" else split_sentences(block.text)
     parts = [part for sentence in pieces for part in _split_long(sentence)]
-    return [
+    segments = [
         Segment(
             first_index + i,
             section_index,
@@ -162,6 +168,8 @@ def _block_segments(
         )
         for i, text in enumerate(parts)
     ]
+    locate_emphasis(block.text, segments, block.emphasis)
+    return segments
 
 
 def _renumber_sections(segments: list[Segment], sections: list[SectionInfo]) -> None:

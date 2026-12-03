@@ -29,8 +29,9 @@ from ltts.documents.edit_blocks import (
     text_of,
 )
 from ltts.documents.edit_models import EditorState, EditOut, EditRequest, RestoreRequest
+from ltts.documents.emphasis import restore_emphasis
 from ltts.documents.normalize import clean_text, word_count
-from ltts.documents.structures import BlockKind
+from ltts.documents.structures import BlockKind, ParagraphFormat
 from ltts.errors import ConflictError, NotFoundError
 
 
@@ -95,6 +96,12 @@ def _apply(conn: sqlite3.Connection, loc: Location, text: str, limit: int | None
     if before == after:
         return
     new = pieces(conn, loc, kind, after)
+    original = conn.execute(
+        "SELECT json_extract(formatting, ?) FROM document_sources WHERE document_id=?",
+        (f'$."{loc.root}"', loc.document),
+    ).fetchone()
+    if original and original[0]:
+        restore_emphasis(new, ParagraphFormat(**json.loads(original[0])))
     delta = len(new) - len(old)
     section = sections[loc.section]
     count = section["segment_count"] + delta
@@ -109,9 +116,19 @@ def _apply(conn: sqlite3.Connection, loc: Location, text: str, limit: int | None
     recorded = edit_cleanup.capture(conn, loc, start, start + len(old))
     remap(conn, loc.document, start, old, new)
     conn.executemany(
-        "INSERT INTO segments VALUES (?,?,?,?,?,?,?)",
+        """INSERT INTO segments (document_id,idx,section_idx,paragraph_idx,kind,boundary,text,emphasis_json)
+           VALUES (?,?,?,?,?,?,?,?)""",
         [
-            (loc.document, start + i, loc.section, s.paragraph_index, s.kind, s.boundary, s.text)
+            (
+                loc.document,
+                start + i,
+                loc.section,
+                s.paragraph_index,
+                s.kind,
+                s.boundary,
+                s.text,
+                json.dumps(s.emphasis),
+            )
             for i, s in enumerate(new)
         ],
     )

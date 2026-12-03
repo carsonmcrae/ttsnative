@@ -34,6 +34,8 @@ BlockKind = Literal["heading", "paragraph"]
 Boundary = Literal["sentence", "line", "paragraph", "section"]
 # A PDF's running header or footer, page number, or footnote text at the foot of a page.
 Furniture = Literal["header", "footer", "page_number", "footnote_text"]
+# Offsets in the underlying text, followed by bold and italic flags.
+EmphasisSpan = tuple[int, int, bool, bool]
 
 
 @dataclass(slots=True)
@@ -44,6 +46,7 @@ class Block:
     # The block ends with a line break inside its paragraph (``<br>``): the next block continues the
     # same paragraph, so verse keeps its lines without a paragraph's pause or gap between them.
     line_break: bool = False
+    emphasis: list[EmphasisSpan] = field(default_factory=list)
 
 
 @dataclass(slots=True)
@@ -56,7 +59,7 @@ class ExtractedSection:
 @dataclass(slots=True)
 class ParagraphFormat:
     text: str
-    spans: list[tuple[int, int, bool, bool]] = field(default_factory=list)
+    spans: list[EmphasisSpan] = field(default_factory=list)
     listing: str = ""
     table: int | None = None
     cells: list[str] = field(default_factory=list)
@@ -96,6 +99,7 @@ class Segment:
     boundary: Boundary
     text: str
     furniture: Furniture | None = None
+    emphasis: list[EmphasisSpan] = field(default_factory=list)
 
 
 @dataclass(slots=True)

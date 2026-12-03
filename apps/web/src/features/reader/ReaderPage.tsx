@@ -33,6 +33,7 @@ import { readingWord } from '@/lib/wordTiming';
 import { AdjustSectionDialog } from './AdjustSectionDialog';
 import { CastButton } from './CastDialog';
 import { DocumentNotices } from './CleanupNote';
+import { NarrationRules } from './NarrationRules';
 import { ReaderDocumentTools } from './ReaderDocumentTools';
 import { ReaderPanels } from './ReaderPanels';
 import { ReaderHeader, SectionBody, SectionPager } from './ReaderParts';
@@ -113,7 +114,7 @@ function useReaderPosition(doc: DocumentDetail, requestedSentence: number | null
   };
   const resumeAt = isLoaded ? state.segmentIndex : (doc.progress?.segmentIndex ?? 0);
   const stylingChanged = () => {
-    if (isLoaded) void controller.refreshAudio();
+    if (controller.getState().document?.id === doc.id) void controller.refreshAudio();
   };
   const playingThis = isLoaded && isNarrating(state.status);
   return {
@@ -155,6 +156,16 @@ function useReaderMarks(
   return { bookmarked, styled, effectLabels };
 }
 
+function useParagraphIndent(documentId: string) {
+  const key = `ttsnative.reader.indent-paragraphs.${documentId}`;
+  const [enabled, setEnabled] = useState(() => readDeviceSetting(key) === true);
+  const change = (indent: boolean) => {
+    setEnabled(indent);
+    saveDeviceSetting(key, indent);
+  };
+  return [enabled, change] as const;
+}
+
 function ReaderSettings({
   doc,
   playback,
@@ -171,34 +182,53 @@ function ReaderSettings({
   onJump: (index: number, section: number) => void;
 }>) {
   const section = doc.sections[playback.viewed];
-  if (!section) return null;
   // A PDF chapter's opening page is not a precise location for the rest of that chapter.
   const singlePdfPage = doc.fileType === 'pdf' && doc.pageCount === 1 && doc.sections.length === 1;
   return (
-    <ReadingExperience
-      documentId={doc.id}
-      bundledWorkId={doc.bundledWorkId}
-      displaySettings={
-        <label className="mb-3 flex min-h-11 cursor-pointer items-center gap-2">
-          <input
-            type="checkbox"
-            checked={indentParagraphs}
-            onChange={(event) => onIndentParagraphs(event.target.checked)}
-          />
-          Indent paragraphs
-        </label>
-      }
-      section={section}
-      originalPage={singlePdfPage ? (section.page ?? undefined) : undefined}
-      playerHasDocument={playback.isLoaded}
-      narratorId={playback.state.voiceId}
-      dialogueVoiceId={playback.styling.data?.dialogueVoiceId}
-      styled={styled}
-      skipped={playback.skipped}
-      onJump={(index) => onJump(index, section.index)}
-      onChanged={playback.stylingChanged}
-      onVoice={(voiceId) => void playback.controller.setVoice(voiceId)}
-    />
+    <>
+      <DefaultVoicesBanner />
+      <DocumentNotices
+        documentId={doc.id}
+        warnings={doc.warnings}
+        onJump={onJump}
+        onChanged={playback.stylingChanged}
+      />
+      {section ? (
+        <ReadingExperience
+          documentId={doc.id}
+          bundledWorkId={doc.bundledWorkId}
+          displaySettings={
+            <>
+              <label className="mb-3 flex min-h-11 cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={indentParagraphs}
+                  onChange={(event) => onIndentParagraphs(event.target.checked)}
+                />
+                Indent paragraphs
+              </label>
+              <NarrationRules
+                documentId={doc.id}
+                voiceId={playback.state.voiceId}
+                pace={playback.state.pace}
+                onChanged={playback.stylingChanged}
+                onPreview={() => playback.controller.pause()}
+              />
+            </>
+          }
+          section={section}
+          originalPage={singlePdfPage ? (section.page ?? undefined) : undefined}
+          playerHasDocument={playback.isLoaded}
+          narratorId={playback.state.voiceId}
+          dialogueVoiceId={playback.styling.data?.dialogueVoiceId}
+          styled={styled}
+          skipped={playback.skipped}
+          onJump={(index) => onJump(index, section.index)}
+          onChanged={playback.stylingChanged}
+          onVoice={(voiceId) => void playback.controller.setVoice(voiceId)}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -221,10 +251,7 @@ function Reader({
   const playback = useReaderPosition(doc, requestedSentence);
   const { activeIndex, state, viewed } = playback;
   const preferences = usePreferences();
-  const indentKey = `ttsnative.reader.indent-paragraphs.${doc.id}`;
-  const [indentParagraphs, setIndentParagraphs] = useState(
-    () => readDeviceSetting(indentKey) === true,
-  );
+  const [indentParagraphs, setIndentParagraphs] = useParagraphIndent(doc.id);
   const [tocOpen, setTocOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [commentJump, setCommentJump] = useState<number | null>(null);
@@ -291,22 +318,12 @@ function Reader({
           }
           playing={playback.playingThis}
         />
-        <DefaultVoicesBanner />
-        <DocumentNotices
-          documentId={doc.id}
-          warnings={doc.warnings}
-          onJump={jumpTo}
-          onChanged={playback.stylingChanged}
-        />
         <ReaderSettings
           doc={doc}
           playback={playback}
           styled={styled}
           indentParagraphs={indentParagraphs}
-          onIndentParagraphs={(enabled) => {
-            setIndentParagraphs(enabled);
-            saveDeviceSetting(indentKey, enabled);
-          }}
+          onIndentParagraphs={setIndentParagraphs}
           onJump={(index, section) => {
             jumpTo(index, section);
             setNavigationTarget({ index, section });

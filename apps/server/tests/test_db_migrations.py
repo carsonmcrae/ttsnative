@@ -27,7 +27,7 @@ from ltts.config import Settings
 from ltts.container import build_services
 from ltts.db import MIGRATIONS, Database
 
-CURRENT = 25
+CURRENT = 26
 OWNED = {
     14: {"folders", "document_shelf", "document_genres", "document_tags", "collections", "collection_documents"},
     15: {"bundled_documents", "hidden_works"},
@@ -39,6 +39,7 @@ OWNED = {
     22: {"imported_media", "media_assignments"},
     23: {"manuscripts"},
     25: {"manuscript_revisions", "manuscript_chapter_bodies", "manuscript_revision_chapters"},
+    26: {"document_narration_rules"},
 }
 ADDED = set().union(*OWNED.values())
 DOC = "d" * 32
@@ -120,7 +121,7 @@ def _rows(path: Path) -> dict[str, list[tuple[object, ...]]]:
         return rows
 
 
-@pytest.mark.parametrize("version", [1, 5, 13, 16, 19, 20])
+@pytest.mark.parametrize("version", [1, 5, 13, 16, 19, 20, 25])
 def test_a_database_people_already_have_upgrades_with_its_rows_intact(
     version: int, settings: Settings, engines: dict[str, FakeEngine]
 ) -> None:
@@ -139,6 +140,7 @@ def test_a_database_people_already_have_upgrades_with_its_rows_intact(
         # Every row is still there with every value it had; later migrations only append columns with defaults.
         assert [row[: len(rows[0])] if rows else row for row in after[table]] == rows, table
     assert [row[1:] for row in after["discovery_segment_refs"]] == [(DOC, 0), (DOC, 1)]
+    assert [row[-1] for row in after["segments"]] == ["[]", "[]"]
     for table in ADDED - {"discovery_segment_refs"}:
         assert after[table] == []  # nothing is organised or bundled on a person's behalf
 

@@ -76,16 +76,17 @@ _ROUTES: dict[str, dict[str, tuple[str, ...]]] = {
             _DOCUMENT_COVER, "/{id}/details", "/{id}/search", "/{id}/sections/{index}",
             "/{id}/segments/{index}/audio", "/{id}/styles", "/{id}/preset", "/{id}/sound-effects",
             "/{id}/sections/{index}/characters",
-            "/{id}/media", "/{id}/media/{id}/audio",
+            "/{id}/media", "/{id}/media/{id}/audio", "/{id}/narration-rules",
         ),
         "POST": (
             "/text", "/upload", "/{id}/bookmarks", "/{id}/cast-presets", "/{id}/cast-presets/{id}/apply",
             "/{id}/cleanup/apply", "/{id}/cleanup/undo", "/{id}/segments/{index}/takes", "/{id}/preset/apply",
             "/{id}/sound-effects", "/{id}/sound-effects/analyse", "/{id}/sound-effects/review",
+            "/{id}/narration-rules/preview",
         ),
         "PUT": (
             "/{id}/cast", "/{id}/cast/review/{index}", "/{id}/characters", "/{id}/characters/aliases", _DOCUMENT_COVER,
-            "/{id}/details", "/{id}/progress", "/{id}/styles", "/{id}/shelf",
+            "/{id}/details", "/{id}/progress", "/{id}/styles", "/{id}/shelf", "/{id}/narration-rules",
         ),
         "PATCH": ("/{id}/bookmarks/{id}", "/{id}/sections/{index}", "/{id}/sound-effects/{id}"),
         "DELETE": ("/{id}/bookmarks/{id}", _DOCUMENT_COVER, "/{id}/preset", "/{id}/sound-effects/{id}"),
@@ -122,7 +123,7 @@ _COSTLY = re.compile(
 COSTLY_PER_WINDOW = 20
 COSTLY_WINDOW_S = 600.0
 # Seconds of synthesis each, asked for freely in moderation: a voice's preview, or another take of one sentence.
-_BRIEF = re.compile(rf"^/api/(voices/[^/]+/preview|documents/{_ID}/segments/[0-9]+/takes)/?$")
+_BRIEF = re.compile(rf"^/api/(voices/[^/]+/preview|documents/{_ID}/(segments/[0-9]+/takes|narration-rules/preview))/?$")
 BRIEF_PER_WINDOW = 60
 
 
