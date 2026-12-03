@@ -37,7 +37,8 @@ it.each([
 ])('previews and applies only the selected %s reset', async (scope, message, resetText) => {
   const { calls } = api();
   const { user } = renderSettings();
-  await user.click(screen.getByRole('radio', { name: 'Dark' }));
+  await user.click(screen.getByRole('radio', { name: 'Neutral Dark' }));
+  await user.click(screen.getByText('Reading appearance'));
   await user.click(screen.getByRole('radio', { name: 'Large' }));
   await user.click(screen.getByRole('button', { name: 'Restore defaults…' }));
   const dialog = screen.getByRole('dialog', { name: 'Restore app and reading defaults?' });
@@ -45,7 +46,7 @@ it.each([
   await user.click(within(dialog).getByRole('button', { name: 'Restore defaults' }));
   expect(await screen.findByText(message)).toBeVisible();
   expect(
-    screen.getByRole('radio', { name: scope === 'appearance' ? 'System' : 'Dark' }),
+    screen.getByRole('radio', { name: scope === 'appearance' ? 'System' : 'Neutral Dark' }),
   ).toBeChecked();
   expect(readReadingText().size).toBe(resetText ? 'medium' : 'large');
   const mutations = calls

@@ -320,8 +320,8 @@
     {
       "id": "appearance-and-highlighting",
       "title": "Customize the reading view and highlighting",
-      "summary": "Adjust reading text, theme, contrast, tracking and Windows app zoom.",
-      "terms": "accessibility dyslexia font typography spacing zoom high contrast dark light karaoke follow word sentence highlight visual tracking",
+      "summary": "Preview app themes and personalize reading text, highlighting, and the Writing Desk canvas.",
+      "terms": "accessibility dyslexia font typography spacing zoom high contrast dark light paper sepia night custom accent writing canvas margin alignment karaoke follow word sentence highlight visual tracking",
       "target": "appearance",
       "steps": [
         "In Settings → Appearance, try the themes, higher contrast, text size, spacing or typeface with the preview.",
@@ -331,6 +331,8 @@
       "example": "Choose sentence-only tracking and relaxed line spacing if word-by-word motion is distracting.",
       "related": ["reading-and-listening", "phone-and-tablet"],
       "troubleshooting": [
+        "Paper changes the whole app. Expand Reading appearance or Writing Desk appearance to adjust the text and page separately.",
+        "To keep a layout for just one book, open Reading settings in the Reader and turn on Customize appearance for this book.",
         "If individual words never highlight, that voice or passage may lack reliable word timings. Try Sentence highlighting.",
         "If the interface itself is too small, use App zoom in the Windows app or the browser’s zoom control."
       ],

@@ -82,9 +82,9 @@ for chapters and bookmarks, and **Reading preferences**. Open **Reading controls
 **Hide reading toolbar** or **Show reading toolbar**. Choose **Show audio player** for seeking,
 voice, speed, bookmarks and the mixer.
 
-Use **Reading preferences** for text width, size, typeface, line, letter and paragraph spacing,
-and highlighting. Choose the app theme, Light, Dark or Sepia. The device remembers the view and
-appearance, and the book keeps its [paragraph indentation](#paragraph-indentation).
+Use **Reading preferences** for text width, size, typeface, spacing, and highlighting.
+**App theme** changes the palette across TTSNative. Immersive mode uses the same appearance
+settings as the standard Reader, including your book’s [paragraph indentation](#paragraph-indentation).
 
 In **Reading controls**, choose **Enter fullscreen** or **Exit fullscreen** where available.
 Choose **Exit immersive reading mode** to return to the full Reader. **Escape** dismisses open
@@ -357,14 +357,16 @@ background music that plays quietly under the narration once you turn it on. See
 
 ## Reading text
 
-Settings → Appearance changes how the text looks on this device: **Text size** (Small to Extra
-large), **Line spacing** (Compact, Normal, Relaxed), **Typeface** (Serif or Sans serif) and **Letter
-and word spacing** (Normal or Wider, which many readers with dyslexia find easier), with a preview.
-**Contrast → High** darkens text and lines and outlines the sentence being read; it also turns on by
-itself when your system asks for more contrast. In Windows high-contrast themes the app uses your
-theme's colours. **Playback highlighting** lets you choose sentence and individual-word tracking,
-sentence highlighting alone, or turn visual highlighting off. Word tracking uses measured timings
-where the voice provides them.
+Open **Settings → Appearance → Reading appearance** to preview the device defaults for font,
+text size, and spacing. **Page and chapter layout** also has controls for the reading column, margins,
+alignment, heading style, and first-line indentation. Choose the app-wide **Paper** theme for a warm
+page and classic chapter headings. [Appearance settings](Settings-and-Models#appearance)
+
+In a book’s **Reading settings**, turn on **Customize appearance for this book** to choose a
+different layout on this device. Turn it off to use the device settings again. The Reader keeps
+authored formatting and saved paragraph overrides. **Playback highlighting** lets you choose
+sentence and individual-word tracking, sentence highlighting alone, or turn visual highlighting
+off. Word tracking uses measured timings where the voice provides them.
 
 ### Paragraph indentation
 

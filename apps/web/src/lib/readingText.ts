@@ -1,135 +1,117 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: How the reader's text looks on this device: size, line spacing, letter spacing and typeface.
- * Scope: Reads and saves the choice in localStorage (per device, like the theme), and turns it into
- *   the style and attributes the reading text uses.
- * Does NOT belong: The controls (Settings → Appearance) or the text itself (DocumentText).
+ * Purpose: Typography, layout and highlighting preferences for the Reader.
+ * Scope: Device defaults and optional book typography, plus the variables used by the prose.
+ * Does NOT belong: App-wide theme colors or source-document formatting.
  */
 import type { CSSProperties } from 'react';
-import { useCallback, useState } from 'react';
+import {
+  readAppearanceOptions,
+  readAppearanceSetting,
+  saveAppearanceSetting,
+  useAppearanceSetting,
+} from './appearanceSetting';
 
-export type TextSize = 'small' | 'medium' | 'large' | 'xlarge';
-export type LineSpacing = 'compact' | 'normal' | 'relaxed';
-export type Typeface = 'serif' | 'sans';
-export type LetterSpacing = 'normal' | 'wide';
-export type HighlightMode = 'words' | 'sentence' | 'off';
+export const READING_LAYOUT_OPTIONS = {
+  size: { small: 'Small', medium: 'Medium', large: 'Large', xlarge: 'Extra large' },
+  spacing: { compact: 'Compact', normal: 'Normal', relaxed: 'Relaxed' },
+  typeface: { serif: 'Serif', sans: 'Sans serif', system: 'System sans' },
+  weight: { regular: 'Regular', medium: 'Medium' },
+  letters: { normal: 'Normal', wide: 'Wider' },
+  alignment: { default: 'Default', left: 'Left', justify: 'Justified' },
+  column: { narrow: 'Narrow', standard: 'Standard', wide: 'Wide' },
+  margins: { theme: 'Theme default', compact: 'Compact', roomy: 'Roomy' },
+  paragraphs: { theme: 'Theme default', compact: 'Compact', relaxed: 'Relaxed' },
+  indent: { none: 'Document default', 'first-line': 'First line' },
+  headings: { theme: 'Theme default', modern: 'Modern', classic: 'Classic' },
+} as const;
 
-export interface ReadingText {
-  size: TextSize;
-  spacing: LineSpacing;
-  typeface: Typeface;
-  highlight: HighlightMode;
-  letters: LetterSpacing; // wider letter and word spacing helps some readers, including many with dyslexia
-}
+export const READING_TEXT_OPTIONS = {
+  ...READING_LAYOUT_OPTIONS,
+  highlight: { words: 'Sentence and words', sentence: 'Sentence', off: 'Off' },
+} as const;
+export type HighlightMode = keyof typeof READING_TEXT_OPTIONS.highlight;
+export type ReadingLayout = {
+  -readonly [K in keyof typeof READING_LAYOUT_OPTIONS]: keyof (typeof READING_LAYOUT_OPTIONS)[K];
+};
+export type ReadingText = ReadingLayout & { highlight: HighlightMode };
 
-export const DEFAULT_READING_TEXT: ReadingText = {
+const DEFAULT_READING_LAYOUT: ReadingLayout = {
   size: 'medium',
   spacing: 'normal',
   typeface: 'serif',
+  weight: 'regular',
   letters: 'normal',
-  highlight: 'words',
-};
-const SIZES: readonly { value: TextSize; label: string }[] = [
-  { value: 'small', label: 'Small' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'large', label: 'Large' },
-  { value: 'xlarge', label: 'Extra large' },
-];
-const SPACINGS: readonly { value: LineSpacing; label: string }[] = [
-  { value: 'compact', label: 'Compact' },
-  { value: 'normal', label: 'Normal' },
-  { value: 'relaxed', label: 'Relaxed' },
-];
-const TYPEFACES: readonly { value: Typeface; label: string }[] = [
-  { value: 'serif', label: 'Serif' },
-  { value: 'sans', label: 'Sans serif' },
-];
-const LETTER_OPTIONS: readonly { value: LetterSpacing; label: string }[] = [
-  { value: 'normal', label: 'Normal' },
-  { value: 'wide', label: 'Wider' },
-];
-const HIGHLIGHTS: readonly { value: HighlightMode; label: string }[] = [
-  { value: 'words', label: 'Sentence and words' },
-  { value: 'sentence', label: 'Sentence' },
-  { value: 'off', label: 'Off' },
-];
-/** Reading preferences shared by Settings and the Reader's appearance dialog. */
-export const READING_CHOICES = {
-  size: SIZES,
-  spacing: SPACINGS,
-  typeface: TYPEFACES,
-  letters: LETTER_OPTIONS,
-  highlight: HIGHLIGHTS,
+  alignment: 'default',
+  column: 'standard',
+  margins: 'theme',
+  paragraphs: 'theme',
+  indent: 'none',
+  headings: 'theme',
 };
 
-const STORAGE_KEY = 'ltts.readingText';
-const SCALES: Record<TextSize, number> = { small: 0.9, medium: 1, large: 1.15, xlarge: 1.32 };
-const LEADING: Record<LineSpacing, number> = { compact: 1.55, normal: 1.8, relaxed: 2.05 };
-// Tracking and word spacing in em, within what readability guidance (WCAG 1.4.12) allows for.
-const LETTERS: Record<LetterSpacing, readonly [number, number]> = {
-  normal: [0, 0],
-  wide: [0.06, 0.16],
-};
+export const DEFAULT_READING_TEXT: ReadingText = { ...DEFAULT_READING_LAYOUT, highlight: 'words' };
+export const READING_TEXT_KEY = 'ltts.readingText';
+const SCALES = { small: 0.9, medium: 1, large: 1.15, xlarge: 1.32 } as const;
+const LEADING = { compact: 1.55, normal: 1.8, relaxed: 2.05 } as const;
+const LETTERS = { normal: [0, 0], wide: [0.06, 0.16] } as const;
+const COLUMNS = { narrow: '54ch', standard: '68ch', wide: '84ch' } as const;
+const MARGINS = {
+  theme: 'var(--reader-theme-padding, 0px)',
+  compact: 'min(0.75rem, 3vw)',
+  roomy: 'min(2.75rem, 5vw)',
+} as const;
+const PARAGRAPHS = {
+  theme: 'var(--reader-theme-paragraph-space, 1.1em)',
+  compact: '0.55em',
+  relaxed: '1.45em',
+} as const;
+const ALIGNMENTS = { default: 'start', left: 'left', justify: 'justify' } as const;
 
-function pick<T extends string>(value: unknown, allowed: Record<T, unknown>, fallback: T): T {
-  return typeof value === 'string' && Object.hasOwn(allowed, value) ? (value as T) : fallback;
+function decodeReadingText(value: unknown): ReadingText {
+  return readAppearanceOptions(value, DEFAULT_READING_TEXT, READING_TEXT_OPTIONS);
 }
 
 export function readReadingText(): ReadingText {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Record<string, unknown>;
-    return {
-      size: pick(saved.size, SCALES, DEFAULT_READING_TEXT.size),
-      spacing: pick(saved.spacing, LEADING, DEFAULT_READING_TEXT.spacing),
-      typeface: pick(saved.typeface, { serif: 1, sans: 1 }, DEFAULT_READING_TEXT.typeface),
-      letters: pick(saved.letters, LETTERS, DEFAULT_READING_TEXT.letters),
-      highlight: pick(
-        saved.highlight,
-        { words: 1, sentence: 1, off: 1 },
-        DEFAULT_READING_TEXT.highlight,
-      ),
-    };
-  } catch {
-    return DEFAULT_READING_TEXT;
-  }
+  return decodeReadingText(readAppearanceSetting(READING_TEXT_KEY));
 }
 
-function saveReadingText(choice: ReadingText): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(choice));
-  } catch {
-    // Storage unavailable: the setting still applies until the page closes.
-  }
+export function useReadingText() {
+  const text = useAppearanceSetting(READING_TEXT_KEY, decodeReadingText);
+  const update = (change: Partial<ReadingText>) =>
+    saveAppearanceSetting(READING_TEXT_KEY, { ...readReadingText(), ...change });
+  const restore = () => saveAppearanceSetting(READING_TEXT_KEY, DEFAULT_READING_TEXT);
+  return [text, update, restore] as const;
 }
 
-/** The reading-text choice, a setter, and its default reset on this device. */
-export function useReadingText(): [
-  ReadingText,
-  (change: Partial<ReadingText>) => void,
-  () => void,
-] {
-  const [text, setText] = useState(readReadingText);
-  const update = useCallback((change: Partial<ReadingText>) => {
-    setText((current) => {
-      const next = { ...current, ...change };
-      saveReadingText(next);
-      return next;
-    });
-  }, []);
-  const restore = useCallback(() => {
-    saveReadingText(DEFAULT_READING_TEXT);
-    setText(DEFAULT_READING_TEXT);
-  }, []);
-  return [text, update, restore];
+function decodeBookLayout(value: unknown): ReadingLayout | null {
+  return value && typeof value === 'object'
+    ? readAppearanceOptions(value, DEFAULT_READING_LAYOUT, READING_LAYOUT_OPTIONS)
+    : null;
 }
 
-/** Style for `.reader-text`: the scale and line height it reads from CSS variables. */
-export function readingTextStyle(text: ReadingText): CSSProperties {
+export function useBookReadingLayout(documentId: string) {
+  const key = 'ltts.readingLayout.book.' + documentId;
+  const layout = useAppearanceSetting(key, decodeBookLayout);
+  return [layout, (value: ReadingLayout | null) => saveAppearanceSetting(key, value)] as const;
+}
+
+export function readingLayoutDefaults(text: ReadingText): ReadingLayout {
+  return readAppearanceOptions(text, DEFAULT_READING_LAYOUT, READING_LAYOUT_OPTIONS);
+}
+
+export function readingTextStyle(text: ReadingLayout): CSSProperties {
+  const [tracking, wordSpacing] = LETTERS[text.letters];
   return {
     '--reader-scale': SCALES[text.size],
     '--reader-leading': LEADING[text.spacing],
-    '--reader-tracking': `${LETTERS[text.letters][0]}em`,
-    '--reader-word-spacing': `${LETTERS[text.letters][1]}em`,
+    '--reader-tracking': tracking + 'em',
+    '--reader-word-spacing': wordSpacing + 'em',
+    '--reader-weight': text.weight === 'medium' ? 500 : 400,
+    '--reader-column': COLUMNS[text.column],
+    '--reader-padding': MARGINS[text.margins],
+    '--reader-paragraph-space': PARAGRAPHS[text.paragraphs],
+    '--reader-align': ALIGNMENTS[text.alignment],
   } as CSSProperties;
 }

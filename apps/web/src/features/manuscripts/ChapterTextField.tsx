@@ -13,6 +13,7 @@ import { Banner } from '@/components/ui/Feedback';
 import { Field, Textarea } from '@/components/ui/Field';
 import { EDITOR_TAB_HINT, editorTabMode } from '@/lib/editorTab';
 import { indentMarkdownTextarea } from '@/lib/markdownIndent';
+import { useWritingAppearance, writingAppearanceStyle } from '@/lib/writingAppearance';
 import { prepareVisualChapter } from './chapterMarkdown';
 import { CHAPTER_TEXT_LIMIT } from './manuscriptData';
 import { VisualChapter } from './VisualChapter';
@@ -24,6 +25,7 @@ type ChapterTextProps = Readonly<{
 }>;
 
 export function ChapterTextField({ value, disabled, onChange }: ChapterTextProps) {
+  const [appearance] = useWritingAppearance();
   const [requestedMode, setRequestedMode] = useState<'visual' | 'source'>('visual');
   const [edited, setEdited] = useState<string | null>(null);
   const prepared = useMemo(
@@ -33,7 +35,11 @@ export function ChapterTextField({ value, disabled, onChange }: ChapterTextProps
   const visual = requestedMode === 'visual' && prepared !== null;
 
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div
+      className="writing-desk-text flex min-w-0 flex-col gap-2"
+      data-writing-canvas={appearance.canvas}
+      style={writingAppearanceStyle(appearance)}
+    >
       <fieldset aria-label="Chapter editor mode" className="flex min-w-0 flex-wrap gap-1">
         <Button
           size="sm"
@@ -217,7 +223,7 @@ export function ChapterMarkdownField({ value, disabled, onChange }: ChapterTextP
             aria-describedby={describedBy}
             rows={16}
             maxLength={CHAPTER_TEXT_LIMIT}
-            className="min-h-64 resize-y font-serif text-base"
+            className="writing-editor min-h-64 resize-y font-serif text-base"
             value={value}
             disabled={disabled}
             onBlur={tabMode.reset}

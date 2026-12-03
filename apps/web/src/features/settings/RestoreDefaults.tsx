@@ -18,12 +18,14 @@ const scopes = {
   all: {
     label: 'All app and reading preferences',
     completion: 'Appearance and playback defaults restored.',
-    preview: 'Restore device appearance and reading text, playback and the default voice.',
+    preview:
+      'Restore device appearance, reading and writing appearance, playback and the default voice.',
   },
   appearance: {
     label: 'Appearance',
     completion: 'Appearance defaults restored.',
-    preview: 'Restore system theme, standard contrast and 100% app zoom on this device.',
+    preview:
+      'Restore system theme, custom colors, standard contrast and 100% app zoom on this device.',
   },
   reading: {
     label: 'Reading preferences',

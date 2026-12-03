@@ -363,9 +363,9 @@ describe('Settings', () => {
     mockApi({ ...base, 'GET /api/system': json({ error: { code: 'x', message: 'x' } }, 500) });
     const user = userEvent.setup();
     renderWithApp(<SettingsPage />);
-    await user.click(await screen.findByRole('radio', { name: 'Dark' }));
+    await user.click(await screen.findByRole('radio', { name: 'Neutral Dark' }));
     expect(document.documentElement).toHaveClass('dark');
-    await user.click(screen.getByRole('radio', { name: 'Light' }));
+    await user.click(screen.getByRole('radio', { name: 'Neutral Light' }));
     expect(document.documentElement).not.toHaveClass('dark');
     await user.click(screen.getByRole('link', { name: 'Engines & models' }));
     expect(await screen.findByText(/Using 337 MB/)).toBeInTheDocument();

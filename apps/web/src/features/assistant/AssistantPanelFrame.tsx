@@ -44,7 +44,7 @@ export function AssistantPanelFrame({
       id="ttsnative-assistant"
       aria-labelledby={ASSISTANT_HEADING_ID}
       open={showing}
-      className="absolute inset-x-3 bottom-3 z-30 m-0 max-h-[calc(100%_-_1.5rem)] w-auto max-w-none overflow-y-auto rounded-xl border border-line bg-surface p-0 text-inherit shadow-soft sm:left-auto sm:h-(--assistant-height) sm:w-[min(calc(100%_-_1.5rem),var(--assistant-width))]"
+      className="absolute inset-x-3 bottom-3 z-30 m-0 max-h-[calc(100%_-_1.5rem)] w-auto max-w-none overflow-y-auto rounded-xl border border-line bg-panel p-0 text-inherit shadow-soft sm:left-auto sm:h-(--assistant-height) sm:w-[min(calc(100%_-_1.5rem),var(--assistant-width))]"
       style={style}
     >
       <header className="sticky top-0 z-10 flex items-center gap-2 border-b border-line bg-surface px-3 py-2 sm:pl-7">

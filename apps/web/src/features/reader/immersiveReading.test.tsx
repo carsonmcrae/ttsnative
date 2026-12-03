@@ -7,10 +7,15 @@
  */
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { saveDeviceSetting } from '@/lib/deviceSettings';
 import { documentDetail, mockReaderApi, renderWithApp } from '@/test/render';
 import ReaderPage from './ReaderPage';
+
+afterEach(() => {
+  delete document.documentElement.dataset.theme;
+  document.documentElement.classList.remove('dark');
+});
 
 async function openReader() {
   const user = userEvent.setup();
@@ -36,18 +41,17 @@ it('restores Reader focus and persists the page preferences shared with the ordi
 
   await user.click(screen.getByRole('button', { name: 'Reading preferences' }));
   const dialog = within(await screen.findByRole('dialog', { name: 'Reading preferences' }));
-  await user.selectOptions(dialog.getByLabelText('Reading appearance'), 'sepia');
-  await user.selectOptions(dialog.getByLabelText('Text width'), 'narrow');
+  await user.selectOptions(dialog.getByLabelText('App theme'), 'sepia');
+  await user.click(dialog.getByText('Page and chapter layout', { exact: true }));
+  await user.selectOptions(dialog.getByLabelText('Reading width'), 'narrow');
   await user.selectOptions(dialog.getByLabelText('Paragraph spacing'), 'relaxed');
-  await user.selectOptions(dialog.getByLabelText('Typeface'), 'sans');
+  await user.click(dialog.getByRole('radio', { name: 'Sans serif' }));
   await user.click(dialog.getByRole('checkbox', { name: 'Indent paragraphs in this book' }));
   await user.keyboard('{Escape}');
 
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(container.querySelector('[data-immersive-reader]')).toHaveAttribute(
-    'data-reading-appearance',
-    'sepia',
-  );
+  expect(container.querySelector('[data-immersive-reader]')).not.toBeNull();
+  expect(document.documentElement).toHaveAttribute('data-theme', 'sepia');
   expect(sentence.closest('.reader-text')).toHaveAttribute('data-typeface', 'sans');
   expect(sentence.closest('p')).toHaveClass('indent-[1.5em]');
   expect(screen.getByText('Sentence 2.')).toBe(sentence);
@@ -60,10 +64,10 @@ it('restores Reader focus and persists the page preferences shared with the ordi
 
   unmount();
   const reopened = await openReader();
-  const savedPage = reopened.container.querySelector('[data-immersive-reader]');
-  expect(savedPage).toHaveAttribute('data-reading-appearance', 'sepia');
-  expect(savedPage).toHaveAttribute('data-reading-width', 'narrow');
-  expect(savedPage).toHaveAttribute('data-paragraph-spacing', 'relaxed');
+  const savedProse = reopened.sentence.closest<HTMLElement>('.reader-text')!;
+  expect(localStorage.getItem('ltts.theme')).toBe('sepia');
+  expect(savedProse.style.getPropertyValue('--reader-column')).toBe('54ch');
+  expect(savedProse.style.getPropertyValue('--reader-paragraph-space')).toBe('1.45em');
   const reopenedTrigger = screen.getByRole('button', { name: 'Reading controls' });
   expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
   await reopened.user.click(reopenedTrigger);
@@ -74,18 +78,51 @@ it('restores Reader focus and persists the page preferences shared with the ordi
   expect(reopenedTrigger).toHaveAttribute('aria-expanded', 'false');
   await reopened.user.keyboard('{Escape}');
   expect(screen.getByRole('button', { name: 'Immersive reading mode' })).toHaveFocus();
-  expect(reopened.sentence.closest('.reader-text')).toHaveAttribute('data-typeface', 'sans');
+  expect(reopened.sentence.closest('.reader-text')).toBe(savedProse);
+  expect(savedProse).toHaveAttribute('data-typeface', 'sans');
 });
 
-it('uses safe page settings for unrecognized saved values', async () => {
+it('uses shared reading defaults for unrecognized saved values', async () => {
   saveDeviceSetting('ttsnative.reader.immersive', true);
-  saveDeviceSetting('ttsnative.reader.immersive.appearance', 4);
-  saveDeviceSetting('ttsnative.reader.immersive.width', 'removed');
-  const { container } = await openReader();
-  const page = container.querySelector('[data-immersive-reader]');
-  expect(page).toHaveAttribute('data-reading-appearance', 'app');
-  expect(page).toHaveAttribute('data-reading-width', 'standard');
-  expect(page).toHaveAttribute('data-paragraph-spacing', 'normal');
+  saveDeviceSetting('ltts.readingText', { column: 'removed', paragraphs: 'removed' });
+  const { sentence } = await openReader();
+  const prose = sentence.closest<HTMLElement>('.reader-text')!;
+  expect(prose.style.getPropertyValue('--reader-column')).toBe('68ch');
+  expect(prose.style.getPropertyValue('--reader-paragraph-space')).toBe(
+    'var(--reader-theme-paragraph-space, 1.1em)',
+  );
+});
+
+it('keeps a book’s typography separate from device defaults and playback highlighting', async () => {
+  saveDeviceSetting('ttsnative.reader.immersive', true);
+  saveDeviceSetting('ltts.readingText', { size: 'large', column: 'wide' });
+  const { user, sentence } = await openReader();
+  const prose = sentence.closest<HTMLElement>('.document-prose')!;
+  const paragraph = sentence.closest('p');
+  await user.click(screen.getByRole('button', { name: 'Reading preferences' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Reading preferences' }));
+  const layout = () => dialog.getByText('Page and chapter layout', { exact: true });
+  const override = dialog.getByRole('switch', { name: 'Customize appearance for this book' });
+
+  await user.click(layout());
+  await user.selectOptions(dialog.getByLabelText('First-line indentation'), 'first-line');
+  expect(paragraph).toHaveClass('indent-[1.5em]');
+  await user.click(override);
+  expect(dialog.getByText('Uses this book’s layout on this device.')).toBeVisible();
+  expect(dialog.getByRole('radio', { name: 'Large' })).toBeChecked();
+  expect(dialog.queryByLabelText('First-line indentation')).toBeNull();
+  await user.selectOptions(dialog.getByLabelText('Reading width'), 'narrow');
+  expect(prose.style.getPropertyValue('--reader-column')).toBe('54ch');
+  expect(localStorage.getItem('ltts.readingText')).toContain('"column":"wide"');
+  const current = prose.querySelector('[aria-current="true"]');
+  expect(current).toHaveAttribute('data-active', 'true');
+  await user.selectOptions(dialog.getByLabelText('Playback highlighting'), 'off');
+  expect(current).toHaveAttribute('data-active', 'false');
+
+  await user.click(override);
+  expect(prose.style.getPropertyValue('--reader-column')).toBe('84ch');
+  expect(dialog.getByLabelText('Playback highlighting')).toHaveValue('off');
+  expect(prose.contains(sentence)).toBe(true);
 });
 
 it('keeps the same passage at its viewport offset when the Reader reflows', async () => {

@@ -32,7 +32,8 @@ afterEach(() => {
 
 it('collects only supported preference values and retains the storage encoding on restore', async () => {
   const settings = {
-    theme: ['ltts.theme', 'dark'],
+    theme: ['ltts.theme', 'custom'],
+    customTheme: ['ltts.theme.custom', { base: 'paper', accent: 'teal' }],
     contrast: ['ltts.contrast', 'more'],
     readingText: [
       'ltts.readingText',
@@ -42,8 +43,12 @@ it('collects only supported preference values and retains the storage encoding o
         highlight: 'sentence',
         typeface: 'sans',
         letters: 'wide',
+        alignment: 'justify',
+        column: 'narrow',
+        indent: 'first-line',
       },
     ],
+    writingAppearance: ['ltts.writingAppearance', { canvas: 'plain', width: 'standard' }],
     readingControls: ['ttsnative.reader.reading-settings-open', true],
     narrationVolume: ['ltts.narrationVolume', 36],
     music: ['ltts.music', { volume: 17, trackId: 'imported:ambient-1' }],
@@ -74,7 +79,7 @@ it('collects only supported preference values and retains the storage encoding o
   });
   const reads = vi.spyOn(Storage.prototype, 'getItem');
   const backup = collectDevicePreferences();
-  expect(backup).toMatchObject({ count: 15, skipped: 0 });
+  expect(backup).toMatchObject({ count: 17, skipped: 0 });
   expect(reads.mock.calls.map(([key]) => key)).toEqual(expected.map(({ key }) => key));
   expect(JSON.parse(backup.text)).toEqual({
     format: FORMAT,
@@ -117,6 +122,7 @@ it.each([
   ],
   ['nested unknown property', contents({ music: { volume: 55, token: 'private' } }), 'unsupported'],
   ['nested invalid data', contents({ readingText: { size: 'unknown' } }), 'unsupported'],
+  ['unknown custom theme accent', contents({ customTheme: { accent: '#ffffff' } }), 'unsupported'],
   ['empty preference object', contents({ recordingCleanup: {} }), 'unsupported'],
   ['scalar volume string', contents({ narrationVolume: '30' }), 'unsupported'],
   ['out of range volume', contents({ narrationVolume: 102 }), 'unsupported'],

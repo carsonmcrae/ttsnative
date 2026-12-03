@@ -4,6 +4,11 @@ Open **Writing desk** from the Library or the Documents sidebar. Give the manusc
 
 Use **Visual** for bold, italic, headings, lists, and other everyday formatting. Switch to **Markdown** to edit the source. If the visual editor cannot preserve the chapter's markup, TTSNative keeps it in Markdown and explains why. The chapter saves after a pause. Wait for the saved status before opening a reading copy or downloading the manuscript.
 
+Open **Settings → Appearance → Writing Desk appearance** to preview the editing canvas. Choose a
+page or plain canvas and adjust the typeface, text size, line spacing, and manuscript width.
+The app-wide **Paper** theme gives the default canvas a page treatment. Your draft and its export
+formatting remain as authored. [Appearance settings](../wiki/Settings-and-Models.md#appearance)
+
 In either editor, press **Tab** to indent and **Shift+Tab** to outdent. Select several lines to indent them together. In the Visual editor, these keys also nest or unnest list items. Press **Escape**, then **Tab** or **Shift+Tab**, to move keyboard focus out of the editor while keeping your changes.
 
 Open **Version history** to compare earlier saved text and restore it as a new revision. If the browser closes before a save completes, reopen that chapter on the same device to review the recovered draft. When a chapter was edited elsewhere, reload the saved revision or review the local draft before trying again.

@@ -55,7 +55,7 @@ const historyActions = [
 ] as const;
 
 const editorClass =
-  'min-h-64 rounded-lg border border-line px-4 py-3 font-serif leading-relaxed outline-none focus:border-accent ' +
+  'writing-editor min-h-64 rounded-lg border border-line px-4 py-3 font-serif leading-relaxed outline-none focus:border-accent ' +
   '[&_p+p]:mt-3 [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_h4]:text-base [&_h1,&_h2,&_h3,&_h4,&_h5,&_h6]:my-3 [&_h1,&_h2,&_h3,&_h4,&_h5,&_h6]:font-semibold ' +
   '[&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:my-2 [&_blockquote]:border-l-2 [&_blockquote]:border-line-strong [&_blockquote]:pl-3 [&_code]:font-mono [&_pre]:my-2 [&_pre]:overflow-x-auto [&_pre]:whitespace-pre';
 

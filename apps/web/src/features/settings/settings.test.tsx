@@ -22,6 +22,7 @@ describe('Reading text', () => {
     api();
     const { user } = renderSettings();
     const appearance = await screen.findByRole('region', { name: 'Appearance' });
+    await user.click(within(appearance).getByText('Reading appearance'));
     await user.click(within(appearance).getByRole('radio', { name: 'Large' }));
     await user.click(within(appearance).getByRole('radio', { name: 'Relaxed' }));
     await user.click(within(appearance).getByRole('radio', { name: 'Sans serif' }));
@@ -36,6 +37,7 @@ describe('Reading text', () => {
     await user.selectOptions(highlighting, 'off');
     fireEvent.change(highlighting, { target: { value: 'invalid' } });
     expect(JSON.parse(localStorage.getItem('ltts.readingText') ?? '{}')).toEqual({
+      ...DEFAULT_READING_TEXT,
       size: 'large',
       spacing: 'relaxed',
       typeface: 'sans',
@@ -47,8 +49,9 @@ describe('Reading text', () => {
   it('restores only the device appearance defaults', async () => {
     const { calls } = api();
     const { user } = renderSettings();
-    await user.click(screen.getByRole('radio', { name: 'Dark' }));
+    await user.click(screen.getByRole('radio', { name: 'Neutral Dark' }));
     await user.click(screen.getByRole('radio', { name: 'High' }));
+    await user.click(screen.getByText('Reading appearance'));
     await user.click(screen.getByRole('radio', { name: 'Large' }));
     localStorage.setItem('another-setting', 'preserved');
     await user.click(screen.getByRole('button', { name: 'Restore appearance defaults' }));
@@ -79,11 +82,8 @@ describe('Reading text', () => {
       JSON.stringify({ size: 'huge', spacing: 'compact', typeface: 7 }),
     );
     expect(readReadingText()).toEqual({
-      size: 'medium',
+      ...DEFAULT_READING_TEXT,
       spacing: 'compact',
-      typeface: 'serif',
-      letters: 'normal',
-      highlight: 'words',
     });
     localStorage.setItem('ltts.readingText', '{not json');
     expect(readReadingText()).toEqual(DEFAULT_READING_TEXT);
@@ -93,11 +93,9 @@ describe('Reading text', () => {
     api();
     const { user } = renderSettings();
     const appearance = await screen.findByRole('region', { name: 'Appearance' });
+    await user.click(within(appearance).getByText('Reading appearance'));
     await user.click(within(appearance).getByRole('radio', { name: 'Extra large' }));
-    expect(within(appearance).getByRole('radio', { name: 'Extra large' })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
+    expect(within(appearance).getByRole('radio', { name: 'Extra large' })).toBeChecked();
   });
 });
 
@@ -215,7 +213,8 @@ describe('Restore defaults', () => {
     });
     const { user } = renderSettings();
     const settings = screen.getByRole('region', { name: 'Appearance' });
-    await user.click(within(settings).getByRole('radio', { name: 'Dark' }));
+    await user.click(within(settings).getByRole('radio', { name: 'Neutral Dark' }));
+    await user.click(within(settings).getByText('Reading appearance'));
     await user.click(within(settings).getByRole('radio', { name: 'Large' }));
     const restore = screen.getByRole('button', { name: 'Restore defaults…' });
     await user.click(restore);
@@ -248,14 +247,60 @@ describe('Restore defaults', () => {
   it('keeps appearance in place when the shared restore fails', async () => {
     api({ 'PUT /api/preferences': failure() });
     const { user } = renderSettings();
-    await user.click(screen.getByRole('radio', { name: 'Dark' }));
+    await user.click(screen.getByRole('radio', { name: 'Neutral Dark' }));
     await user.click(screen.getByRole('button', { name: 'Restore defaults…' }));
     const dialog = screen.getByRole('dialog', { name: 'Restore app and reading defaults?' });
     await user.click(within(dialog).getByRole('button', { name: 'Restore defaults' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('The server is restarting.');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Neutral Dark' })).toBeChecked();
   });
+});
+
+it('previews a custom theme and resets its colors independently', async () => {
+  api();
+  const { user } = renderSettings();
+  const root = document.documentElement;
+  await user.click(screen.getByRole('radio', { name: 'Custom' }));
+  const base = screen.getByLabelText('Base palette');
+  const accent = screen.getByLabelText('Accent color');
+  await user.selectOptions(base, 'night');
+  await user.selectOptions(accent, 'berry');
+  fireEvent.change(base, { target: { value: 'unsupported' } });
+  fireEvent.change(accent, { target: { value: 'unsupported' } });
+  expect(root).toHaveAttribute('data-theme', 'custom');
+  expect(root).toHaveAttribute('data-theme-base', 'night');
+  expect(root).toHaveAttribute('data-theme-accent', 'berry');
+  await user.click(screen.getByRole('button', { name: 'Reset custom theme' }));
+  expect(root).toHaveAttribute('data-theme-base', 'paper');
+  expect(root).toHaveAttribute('data-theme-accent', 'default');
+  expect(screen.getByRole('radio', { name: 'Custom' })).toBeChecked();
+});
+
+it('previews and resets the Writing Desk independently of the reading layout and theme', async () => {
+  api();
+  const { user } = renderSettings();
+  await user.click(screen.getByRole('radio', { name: 'Paper' }));
+  await user.click(screen.getByText('Reading appearance'));
+  await user.click(screen.getByText('Page and chapter layout'));
+  await user.selectOptions(screen.getByLabelText('First-line indentation'), 'first-line');
+  const reading = screen.getByLabelText('Reading text preview');
+  expect(within(reading).getByText(/The keeper climbed/)).toHaveClass('indent-[1.5em]');
+
+  await user.click(screen.getByText('Writing Desk appearance'));
+  await user.selectOptions(screen.getByLabelText('Writing canvas'), 'plain');
+  await user.selectOptions(screen.getByLabelText('Editor text size'), 'large');
+  const writing = screen.getByLabelText('Writing canvas preview').parentElement;
+  expect(writing).toHaveAttribute('data-writing-canvas', 'plain');
+  expect(writing?.style.getPropertyValue('--writing-size')).toBe('1.2rem');
+  await user.click(screen.getByRole('button', { name: 'Reset Writing Desk appearance' }));
+  expect(writing).toHaveAttribute('data-writing-canvas', 'theme');
+  expect(writing?.style.getPropertyValue('--writing-size')).toBe('1rem');
+  expect(readReadingText().indent).toBe('first-line');
+  expect(document.documentElement).toHaveAttribute('data-theme', 'paper');
+
+  await user.click(screen.getByRole('button', { name: 'Reset reading appearance' }));
+  expect(readReadingText()).toEqual(DEFAULT_READING_TEXT);
 });
 
 describe('System sections', () => {

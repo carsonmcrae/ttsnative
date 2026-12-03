@@ -34,7 +34,7 @@ test('pre-update Settings creates, verifies and downloads a complete archive', a
 test('device preferences can be restored if the local app address changes', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/settings#appearance');
-  await page.getByRole('radio', { name: 'Dark', exact: true }).click();
+  await page.getByRole('radio', { name: 'Neutral Dark', exact: true }).click();
   await page.goto('/settings?backup=update#backup-recovery');
   const section = page.getByRole('region', { name: 'Device preferences' });
   const downloading = page.waitForEvent('download');

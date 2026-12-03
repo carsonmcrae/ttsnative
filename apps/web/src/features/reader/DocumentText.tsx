@@ -13,12 +13,12 @@
  * Does NOT belong: Section navigation or player controls.
  */
 import type { KeyboardEvent, ReactNode } from 'react';
-import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useMemo, useRef } from 'react';
 import { MessageSquare } from 'lucide-react';
 import type { IgnoredRange, SegmentOut } from '@/api/types';
 import {
-  readReadingText,
   readingTextStyle,
+  useReadingText,
   type HighlightMode,
   type ReadingText,
 } from '@/lib/readingText';
@@ -169,7 +169,6 @@ function CommentIndicator({
 
 export interface DocumentTextProps {
   segments: readonly SegmentOut[];
-  readingText?: ReadingText;
   activeIndex: number | null;
   word?: ReadingWord | undefined;
   bookmarked: ReadonlySet<number>;
@@ -184,6 +183,7 @@ export interface DocumentTextProps {
   onOpenComment?: ((commentId: string) => void) | undefined;
   autoScroll: boolean;
   indentParagraphs?: boolean;
+  readingText?: ReadingText;
   requestedSentence?: number | null;
   navigationTarget?: { index: number } | null;
   onSelect: (index: number) => void;
@@ -315,7 +315,6 @@ const SentenceGroup = memo(function SentenceGroup({
 
 export function DocumentText({
   segments,
-  readingText: choice,
   activeIndex,
   word,
   bookmarked,
@@ -327,13 +326,14 @@ export function DocumentText({
   onOpenComment,
   autoScroll,
   indentParagraphs = false,
+  readingText: textOverride,
   requestedSentence,
   navigationTarget,
   onSelect,
 }: Readonly<DocumentTextProps>) {
   const { blocks, groupByIndex } = useMemo(() => groupBlocks(segments), [segments]);
-  const [savedText] = useState(readReadingText);
-  const readingText = choice ?? savedText;
+  const [deviceText] = useReadingText();
+  const readingText = textOverride ?? deviceText;
   const bookmarkLabel = useId();
   const styleLabel = useId();
   const effectLabel = useId();
@@ -444,9 +444,10 @@ export function DocumentText({
   return (
     <div
       ref={container}
-      className="reader-text mx-auto"
+      className="reader-text document-prose mx-auto"
       style={readingTextStyle(readingText)}
       data-typeface={readingText.typeface}
+      data-heading-style={readingText.headings}
     >
       <span id={bookmarkLabel} hidden>
         Bookmarked
@@ -476,14 +477,11 @@ export function DocumentText({
           />
         ));
         return block.kind === 'heading' ? (
-          <h2
-            key={block.key}
-            className="mt-10 mb-4 font-sans text-[1.35em] leading-snug font-semibold tracking-tight first:mt-0"
-          >
+          <h2 key={block.key} className="reader-heading">
             {content}
           </h2>
         ) : (
-          <p key={block.key} className={indented ? 'mb-[1.1em] indent-[1.5em]' : 'mb-[1.1em]'}>
+          <p key={block.key} className={indented ? 'indent-[1.5em]' : undefined}>
             {content}
           </p>
         );

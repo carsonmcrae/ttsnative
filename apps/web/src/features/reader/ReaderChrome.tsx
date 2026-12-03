@@ -10,26 +10,26 @@ import type { ComponentProps, ReactNode } from 'react';
 import type { DocumentDetail } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { DefaultVoicesBanner } from '@/features/engines/EngineSetup';
+import { BookAppearanceSettings, ParagraphIndentation } from './BookAppearanceSettings';
 import { CastButton } from './CastDialog';
 import { DocumentNotices } from './CleanupNote';
 import { NarrationRules } from './NarrationRules';
 import { ReaderHeader } from './ReaderParts';
 import { ReadingExperience } from './ReadingExperience';
 import type { useReaderPosition } from './useReaderPosition';
+import type { ReaderAppearance } from './useReaderAppearance';
 
 function ReaderSettings({
   doc,
   playback,
   styled,
-  indentParagraphs,
-  onIndentParagraphs,
+  appearance,
   onJump,
 }: Readonly<{
   doc: DocumentDetail;
   playback: ReturnType<typeof useReaderPosition>;
   styled: ReadonlyMap<number, string>;
-  indentParagraphs: boolean;
-  onIndentParagraphs: (enabled: boolean) => void;
+  appearance: ReaderAppearance;
   onJump: (index: number, section: number) => void;
 }>) {
   const section = doc.sections[playback.viewed];
@@ -50,14 +50,15 @@ function ReaderSettings({
           bundledWorkId={doc.bundledWorkId}
           displaySettings={
             <>
-              <label className="mb-3 flex min-h-11 cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={indentParagraphs}
-                  onChange={(event) => onIndentParagraphs(event.target.checked)}
-                />
-                Indent paragraphs
-              </label>
+              <BookAppearanceSettings
+                defaults={appearance.deviceText}
+                layout={appearance.bookLayout}
+                onChange={appearance.setBookLayout}
+              />
+              <ParagraphIndentation
+                indentation={appearance.indentation}
+                label="Indent paragraphs"
+              />
               <NarrationRules
                 documentId={doc.id}
                 voiceId={playback.state.voiceId}
@@ -87,8 +88,7 @@ export function ReaderChrome({
   doc,
   playback,
   styled,
-  indentParagraphs,
-  onIndentParagraphs,
+  appearance,
   onContents,
   onSearch,
   onPlay,
@@ -130,8 +130,7 @@ export function ReaderChrome({
         doc={doc}
         playback={playback}
         styled={styled}
-        indentParagraphs={indentParagraphs}
-        onIndentParagraphs={onIndentParagraphs}
+        appearance={appearance}
         onJump={onWarningJump}
       />
       <div className="mb-6 flex flex-wrap items-center justify-between gap-2">

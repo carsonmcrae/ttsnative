@@ -47,7 +47,7 @@ export function Popover({
           sideOffset={8}
           collisionPadding={12}
           className={cn(
-            'z-50 max-h-[var(--radix-popover-content-available-height)] max-w-[var(--radix-popover-content-available-width)] scrollbar-thin overflow-y-auto overscroll-contain rounded-[var(--radius-lg)] border border-line bg-surface p-1.5 shadow-overlay outline-none',
+            'z-50 max-h-[var(--radix-popover-content-available-height)] max-w-[var(--radix-popover-content-available-width)] scrollbar-thin overflow-y-auto overscroll-contain rounded-[var(--radius-lg)] border border-line bg-panel p-1.5 shadow-overlay outline-none',
             className,
           )}
           style={{ animation: 'ltts-fade-in 120ms ease-out' }}

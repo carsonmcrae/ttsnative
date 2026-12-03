@@ -26,17 +26,14 @@ import { ErrorStrip } from '@/features/player/PlayerParts';
 import type { useReaderPosition } from './useReaderPosition';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
-import { Select } from '@/components/ui/Field';
-import { READING_CHOICES, type ReadingText } from '@/lib/readingText';
-import {
-  PAGE_OPTIONS,
-  useReaderFullscreen,
-  type useImmersiveMode,
-  type useImmersivePage,
-} from './useImmersiveReading';
+import { READING_TEXT_OPTIONS } from '@/lib/readingText';
+import { THEME_LABELS, useTheme } from '@/lib/theme';
+import { BookAppearanceSettings, ParagraphIndentation } from './BookAppearanceSettings';
+import { AppearanceSelect } from './ReadingAppearanceFields';
+import { useReaderFullscreen, type useImmersiveMode } from './useImmersiveReading';
+import type { ReaderAppearance } from './useReaderAppearance';
 
 type Mode = ReturnType<typeof useImmersiveMode>['mode'];
-type Page = ReturnType<typeof useImmersivePage>;
 
 export function ImmersiveHeader({
   doc,
@@ -300,117 +297,42 @@ function ImmersiveControls({
   );
 }
 
-function ReadingSelect<T extends string>({
-  label,
-  value,
-  choices,
-  onChange,
-}: Readonly<{
-  label: string;
-  value: T;
-  choices: readonly { value: T; label: string }[];
-  onChange: (value: T) => void;
-}>) {
+function ImmersiveTheme() {
+  const [theme, setTheme] = useTheme();
   return (
-    <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
-      {label}
-      <Select
-        className="min-h-11 w-full"
-        value={value}
-        onChange={(event) => {
-          const option = choices.find((item) => item.value === event.target.value);
-          if (option) onChange(option.value);
-        }}
-      >
-        {choices.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </Select>
-    </label>
+    <AppearanceSelect label="App theme" options={THEME_LABELS} value={theme} onChange={setTheme} />
   );
 }
-
-const choices = <T extends string>(options: Record<T, string>) =>
-  (Object.keys(options) as T[]).map((value) => ({ value, label: options[value] }));
 
 export function ImmersivePreferences({
   open,
   onOpenChange,
-  page,
-  text,
-  onText,
-  indent,
-  onIndent,
+  appearance,
 }: Readonly<{
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  page: Page;
-  text: ReadingText;
-  onText: (change: Partial<ReadingText>) => void;
-  indent: boolean;
-  onIndent: (enabled: boolean) => void;
+  appearance: ReaderAppearance;
 }>) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title="Reading preferences">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <ReadingSelect
-          label="Reading appearance"
-          value={page.appearance}
-          choices={choices(PAGE_OPTIONS.appearance)}
-          onChange={page.setAppearance}
+      <div className="grid gap-4">
+        <ImmersiveTheme />
+        <BookAppearanceSettings
+          defaults={appearance.deviceText}
+          layout={appearance.bookLayout}
+          onChange={appearance.setBookLayout}
+          onDefaultsChange={appearance.setDeviceText}
         />
-        <ReadingSelect
-          label="Text width"
-          value={page.width}
-          choices={choices(PAGE_OPTIONS.width)}
-          onChange={page.setWidth}
-        />
-        <ReadingSelect
-          label="Text size"
-          value={text.size}
-          choices={READING_CHOICES.size}
-          onChange={(size) => onText({ size })}
-        />
-        <ReadingSelect
-          label="Typeface"
-          value={text.typeface}
-          choices={READING_CHOICES.typeface}
-          onChange={(typeface) => onText({ typeface })}
-        />
-        <ReadingSelect
-          label="Line spacing"
-          value={text.spacing}
-          choices={READING_CHOICES.spacing}
-          onChange={(spacing) => onText({ spacing })}
-        />
-        <ReadingSelect
-          label="Paragraph spacing"
-          value={page.paragraphs}
-          choices={choices(PAGE_OPTIONS.paragraphs)}
-          onChange={page.setParagraphs}
-        />
-        <ReadingSelect
-          label="Letter and word spacing"
-          value={text.letters}
-          choices={READING_CHOICES.letters}
-          onChange={(letters) => onText({ letters })}
-        />
-        <ReadingSelect
+        <AppearanceSelect
           label="Playback highlighting"
-          value={text.highlight}
-          choices={READING_CHOICES.highlight}
-          onChange={(highlight) => onText({ highlight })}
+          options={READING_TEXT_OPTIONS.highlight}
+          value={appearance.deviceText.highlight}
+          onChange={(highlight) => appearance.setDeviceText({ highlight })}
         />
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
-          <input
-            type="checkbox"
-            checked={indent}
-            onChange={(event) => onIndent(event.target.checked)}
-          />
-          Indent paragraphs in this book
-        </label>
+        <ParagraphIndentation
+          indentation={appearance.indentation}
+          label="Indent paragraphs in this book"
+        />
       </div>
     </Dialog>
   );

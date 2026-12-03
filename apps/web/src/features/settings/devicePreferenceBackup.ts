@@ -9,6 +9,9 @@ import { DESKTOP_ZOOM_LEVELS } from '@/app/DesktopZoom';
 import { isIntensity } from '@/features/sfx/preferences';
 import { DICTATION_INPUT_KEY } from '@/lib/deviceSettings';
 import { readImportJson } from '@/lib/readImportJson';
+import { READING_TEXT_KEY, READING_TEXT_OPTIONS } from '@/lib/readingText';
+import { CUSTOM_THEME_ACCENTS, CUSTOM_THEME_BASES, THEME_CHOICES } from '@/lib/theme';
+import { WRITING_APPEARANCE_KEY, WRITING_APPEARANCE_OPTIONS } from '@/lib/writingAppearance';
 
 const FORMAT = 'ttsnative-device-preferences';
 const VERSION = 1;
@@ -39,13 +42,21 @@ function fields(shape: Readonly<Record<string, Check>>): Check {
   };
 }
 
+function optionFields(options: Readonly<Record<string, Readonly<Record<string, string>>>>): Check {
+  return fields(
+    Object.fromEntries(
+      Object.entries(options).map(([name, labels]) => [name, choices(...Object.keys(labels))]),
+    ),
+  );
+}
+
 function identifier(value: unknown): value is string {
   return typeof value === 'string' && /^[a-z0-9_.:-]{1,160}$/iu.test(value);
 }
 
 const boolean: Check = (value) => typeof value === 'boolean';
 const volume = range(0, 100);
-const theme = choices('system', 'light', 'dark');
+const theme = choices(...THEME_CHOICES);
 const contrast = choices('system', 'more');
 
 interface Rule {
@@ -58,17 +69,24 @@ interface Rule {
 const rules = new Map<string, Rule>(
   Object.entries({
     theme: { key: 'ltts.theme', label: 'Theme', check: theme, plain: true },
+    customTheme: {
+      key: 'ltts.theme.custom',
+      label: 'Custom theme',
+      check: fields({
+        base: choices(...CUSTOM_THEME_BASES),
+        accent: choices(...CUSTOM_THEME_ACCENTS),
+      }),
+    },
     contrast: { key: 'ltts.contrast', label: 'Contrast', check: contrast, plain: true },
     readingText: {
-      key: 'ltts.readingText',
+      key: READING_TEXT_KEY,
       label: 'Reading text',
-      check: fields({
-        size: choices('small', 'medium', 'large', 'xlarge'),
-        spacing: choices('compact', 'normal', 'relaxed'),
-        typeface: choices('serif', 'sans'),
-        highlight: choices('words', 'sentence', 'off'),
-        letters: choices('normal', 'wide'),
-      }),
+      check: optionFields(READING_TEXT_OPTIONS),
+    },
+    writingAppearance: {
+      key: WRITING_APPEARANCE_KEY,
+      label: 'Writing Desk appearance',
+      check: optionFields(WRITING_APPEARANCE_OPTIONS),
     },
     readingControls: {
       key: 'ttsnative.reader.reading-settings-open',

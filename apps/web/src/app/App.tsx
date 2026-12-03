@@ -23,6 +23,7 @@ import { ToastProvider } from '@/components/ui/Toast';
 import { PlayerProvider } from '@/features/player/PlayerProvider';
 import { SfxProvider } from '@/features/sfx/SfxProvider';
 import { useTheme } from '@/lib/theme';
+import { useContrast } from '@/lib/contrast';
 import { AppShell } from './AppShell';
 import { PageError } from './PageError';
 
@@ -246,6 +247,7 @@ export function createQueryClient(): QueryClient {
 
 function Providers({ client, children }: Readonly<{ client: QueryClient; children: ReactNode }>) {
   useTheme();
+  useContrast();
   return (
     <QueryClientProvider client={client}>
       <ToastProvider>

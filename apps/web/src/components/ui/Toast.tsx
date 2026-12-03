@@ -34,7 +34,7 @@ const ICONS: Record<ToastTone, ReactNode> = {
 };
 
 const CARD =
-  'pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-[var(--radius-lg)] border border-line bg-surface p-3.5 shadow-raised';
+  'pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-[var(--radius-lg)] border border-line bg-panel p-3.5 shadow-raised';
 const CARD_STYLE = { animation: 'ltts-fade-in 160ms ease-out' };
 
 /** Errors are alerts. Other toasts use a polite status with room for a separate description. */

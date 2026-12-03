@@ -75,7 +75,7 @@ export function DesktopTitleBar({ nativeWindow = true }: Readonly<{ nativeWindow
       data-desktop-title-bar={nativeWindow ? 'native' : 'browser'}
       data-tauri-drag-region={dragRegion}
       className={cn(
-        'relative flex h-10 shrink-0 items-center justify-between border-b border-line bg-surface select-none',
+        'relative flex h-10 shrink-0 items-center justify-between border-b border-line bg-sidebar select-none',
         nativeWindow ? '[--title-gutter:8.25rem]' : '[--title-gutter:6rem]',
       )}
     >
@@ -133,7 +133,7 @@ export function DesktopTitleBar({ nativeWindow = true }: Readonly<{ nativeWindow
           </button>
           <button
             type="button"
-            className={CAPTION_CONTROL + ' hover:bg-red-700 hover:text-white'}
+            className={CAPTION_CONTROL + ' hover:bg-danger hover:text-danger-fg'}
             aria-label="Close window"
             title="Close"
             onClick={() => void desktop.windowAction('close')}

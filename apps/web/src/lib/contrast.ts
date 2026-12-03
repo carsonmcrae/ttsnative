@@ -15,12 +15,8 @@ export const DEFAULT_CONTRAST: ContrastChoice = 'system';
 const STORAGE_KEY = 'ltts.contrast';
 const QUERY = '(prefers-contrast: more)';
 
-function readChoice(): ContrastChoice {
-  try {
-    return globalThis.localStorage.getItem(STORAGE_KEY) === 'more' ? 'more' : DEFAULT_CONTRAST;
-  } catch {
-    return DEFAULT_CONTRAST;
-  }
+function decodeChoice(value: string | null): ContrastChoice {
+  return value === 'more' ? 'more' : DEFAULT_CONTRAST;
 }
 
 function apply(choice: ContrastChoice): void {
@@ -29,5 +25,5 @@ function apply(choice: ContrastChoice): void {
 }
 
 export function useContrast(): [ContrastChoice, (choice: ContrastChoice) => void] {
-  return useDeviceChoice(STORAGE_KEY, QUERY, readChoice, apply);
+  return useDeviceChoice(STORAGE_KEY, QUERY, decodeChoice, apply);
 }

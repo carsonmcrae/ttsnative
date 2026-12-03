@@ -16,7 +16,6 @@ import { buttonClasses } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState, Skeleton, StatusRegion } from '@/components/ui/Feedback';
 import { usePageTitle } from '@/components/ui/Layout';
-import { useReadingText } from '@/lib/readingText';
 import { AgentReader } from '@/features/agent/AgentReader';
 import { useFailedAgentRead } from '@/features/agent/useAgentRead';
 import { useEffectLabels } from '@/features/sfx/useEffectLabels';
@@ -27,11 +26,11 @@ import { ReaderDocumentTools } from './ReaderDocumentTools';
 import { ReaderPanels } from './ReaderPanels';
 import { ReaderNarrationText } from './ReaderNarrationText';
 import { SectionPager } from './ReaderParts';
-import { readDeviceSetting, saveDeviceSetting } from '@/lib/deviceSettings';
 import { SearchDialog } from './SearchDialog';
 import { describeStyle } from './stylingLabels';
 import { DocumentToolButtons, useDocumentTools } from './useDocumentTools';
-import { useImmersiveMode, useImmersivePage } from './useImmersiveReading';
+import { useImmersiveMode } from './useImmersiveReading';
+import { useReaderAppearance } from './useReaderAppearance';
 import { usePassageSpeaker } from './usePassageSpeaker';
 import { useReaderPosition } from './useReaderPosition';
 
@@ -54,16 +53,6 @@ function useReaderMarks(
   return { bookmarked, styled, effectLabels };
 }
 
-function useParagraphIndent(documentId: string) {
-  const key = `ttsnative.reader.indent-paragraphs.${documentId}`;
-  const [enabled, setEnabled] = useState(() => readDeviceSetting(key) === true);
-  const change = (indent: boolean) => {
-    setEnabled(indent);
-    saveDeviceSetting(key, indent);
-  };
-  return [enabled, change] as const;
-}
-
 interface PassageLocation {
   index: number;
   section: number;
@@ -83,7 +72,7 @@ function Reader(props: Readonly<ReaderProps>) {
   const playback = useReaderPosition(doc, requestedSentence);
   const { activeIndex, state, viewed } = playback;
   const preferences = usePreferences();
-  const [indentParagraphs, setIndentParagraphs] = useParagraphIndent(doc.id);
+  const appearance = useReaderAppearance(doc.id);
   const [tocOpen, setTocOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [commentJump, setCommentJump] = useState<number | null>(null);
@@ -91,8 +80,6 @@ function Reader(props: Readonly<ReaderProps>) {
   const [adjusting, setAdjusting] = useState<SectionOut | undefined>();
   const textRoot = useRef<HTMLDivElement>(null);
   const { mode, entry, trigger } = useImmersiveMode(textRoot);
-  const page = useImmersivePage();
-  const [readingText, setReadingText] = useReadingText();
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const speakerCorrection = usePassageSpeaker(doc.id, textRoot, playback.stylingChanged);
   const closeContents = useCallback(() => setTocOpen(false), []);
@@ -132,9 +119,6 @@ function Reader(props: Readonly<ReaderProps>) {
     <div
       className="mx-auto flex max-w-6xl gap-8 px-4 py-6 sm:px-8 sm:py-8"
       data-immersive-reader={mode.active ? '' : undefined}
-      data-reading-appearance={mode.active ? page.appearance : undefined}
-      data-reading-width={mode.active ? page.width : undefined}
-      data-paragraph-spacing={mode.active ? page.paragraphs : undefined}
       data-immersive-player={mode.playerOpen ? '' : undefined}
     >
       <aside
@@ -169,8 +153,7 @@ function Reader(props: Readonly<ReaderProps>) {
           doc={doc}
           playback={playback}
           styled={styled}
-          indentParagraphs={indentParagraphs}
-          onIndentParagraphs={setIndentParagraphs}
+          appearance={appearance}
           onContents={() => setTocOpen(true)}
           onSearch={() => setSearchOpen(true)}
           onPlay={play}
@@ -190,13 +173,13 @@ function Reader(props: Readonly<ReaderProps>) {
         />
         <ReaderNarrationText
           key={viewed}
-          readingText={readingText}
           textRoot={textRoot}
           requestedSentence={commentJump ?? requestedSentence}
           navigationTarget={navigationTarget?.section === viewed ? navigationTarget : null}
           documentId={doc.id}
           sectionIndex={viewed}
-          indentParagraphs={indentParagraphs}
+          indentParagraphs={appearance.indentation.enabled}
+          readingText={appearance.readingText}
           activeIndex={activeIndex}
           word={playback.word}
           bookmarked={bookmarked}
@@ -232,11 +215,7 @@ function Reader(props: Readonly<ReaderProps>) {
       <ImmersivePreferences
         open={preferencesOpen}
         onOpenChange={setPreferencesOpen}
-        page={page}
-        text={readingText}
-        onText={setReadingText}
-        indent={indentParagraphs}
-        onIndent={setIndentParagraphs}
+        appearance={appearance}
       />
       <SearchDialog
         documentId={doc.id}
@@ -258,7 +237,7 @@ function Reader(props: Readonly<ReaderProps>) {
         <ReaderDocumentTools
           key={tool.mode === 'comments' ? 'comment:' + (tool.requested ?? '') : tool.mode}
           doc={doc}
-          defaultIndent={indentParagraphs}
+          defaultIndent={appearance.indentation.enabled}
           tool={tool}
           comments={tools.comments}
           showIndicators={tools.showIndicators}

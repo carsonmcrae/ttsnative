@@ -8,13 +8,22 @@ integrations, and networking settings stay in place.
 
 ## Appearance
 
-Choose the **System**, **Light** or **Dark** theme, **Standard** or **High** contrast, and the
-reading text's **Text size**, **Line spacing**, **Typeface** and **Letter and word spacing** (with a
-preview). **Playback highlighting** tracks the sentence and timed words, the sentence alone, or
-turns off visual highlighting. Each browser saves its own settings. **Restore appearance defaults**
-returns them to their standard values. In the Windows app, **App zoom** changes the interface
-size and reflows the layout. Use **Ctrl+plus** or **Ctrl+minus** to change it and **Ctrl+0** to
-return to 100%. Browsers have their own zoom controls.
+Choose **System** to follow your device’s light or dark setting, or pick **Neutral Light**,
+**Neutral Dark**, **Paper**, **Sepia**, **Night**, **High Contrast Light**, or **High Contrast Dark**.
+Your choice applies immediately across the app, including the Library, player, Reader,
+Writing Desk, and Voice Studio. **Custom** combines a base palette with an accent color.
+Use **Contrast → High** to strengthen outlines and highlights in any palette. **Standard** follows
+your system’s contrast setting.
+
+Expand **Reading appearance** to preview changes to typography, spacing, and [page layout](Reading-Documents#reading-text).
+Use **Playback highlighting** to choose sentence and timed words, sentence alone, or off.
+Expand **Writing Desk appearance** to personalize the editor’s page, typeface, size, and spacing.
+These controls affect display. Your manuscript keeps its formatting when you export it.
+
+Each browser and Windows app profile remembers its own settings. **Restore appearance defaults**
+resets the theme, contrast, zoom, and device-wide reading and writing appearance. In the Windows app,
+**App zoom** changes the interface size and reflows the layout. Use **Ctrl+plus** or **Ctrl+minus**
+to change it and **Ctrl+0** to return to 100%. Browsers have their own zoom controls.
 
 ## Playback
 

@@ -9,6 +9,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import type { SegmentOut } from '@/api/types';
+import { DEFAULT_READING_TEXT, type ReadingText } from '@/lib/readingText';
 import { DocumentText } from './DocumentText';
 
 it('keeps a long paragraph continuous as highlighting and keyboard focus cross groups', async () => {
@@ -23,13 +24,14 @@ it('keeps a long paragraph continuous as highlighting and keyboard focus cross g
   }));
   const onSelect = vi.fn();
   const bookmarked = new Set([32]);
-  const text = (activeIndex: number, index: number) => (
+  const text = (activeIndex: number, index: number, appearance?: ReadingText) => (
     <DocumentText
       segments={segments}
       activeIndex={activeIndex}
       word={{ index, count: 2 }}
       bookmarked={bookmarked}
       autoScroll={false}
+      {...(appearance ? { readingText: appearance } : {})}
       onSelect={onSelect}
     />
   );
@@ -44,9 +46,26 @@ it('keeps a long paragraph continuous as highlighting and keyboard focus cross g
     expect(previous.closest('p')).toHaveClass('indent-[1.5em]');
     expect(previous.parentElement?.querySelector('br')).not.toBeNull();
     expect(previous.querySelector('[data-active-word]')).toHaveTextContent('Verse');
-    rerender(text(32, 1));
+    rerender(
+      text(32, 1, {
+        ...DEFAULT_READING_TEXT,
+        weight: 'medium',
+        typeface: 'system',
+        alignment: 'left',
+        column: 'wide',
+        margins: 'roomy',
+        paragraphs: 'compact',
+        headings: 'classic',
+      }),
+    );
     expect(selection.anchorNode).toBe(untouched);
     expect(selection.toString()).toBe('Verse');
+    const prose = container.querySelector<HTMLElement>('.document-prose')!;
+    expect(prose).toHaveAttribute('data-typeface', 'system');
+    expect(prose).toHaveAttribute('data-heading-style', 'classic');
+    expect(prose.style.getPropertyValue('--reader-column')).toBe('84ch');
+    expect(prose.style.getPropertyValue('--reader-weight')).toBe('500');
+    expect(next.closest('p')).toHaveClass('indent-[1.5em]');
     expect(previous).toHaveAttribute('tabindex', '-1');
     expect(previous.querySelector('[data-active-word]')).toBeNull();
     expect(next).toHaveAttribute('aria-current', 'true');

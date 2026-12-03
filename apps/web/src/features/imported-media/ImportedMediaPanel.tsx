@@ -74,7 +74,7 @@ function MediaEditor({ item, documentId }: Readonly<{ item: ImportedMedia; docum
         <audio
           key={item.revision}
           aria-label={`Preview ${item.name}`}
-          className="w-full max-w-md dark:[color-scheme:dark]"
+          className="w-full max-w-md"
           controls
           preload="none"
           src={audioUrl(item)}

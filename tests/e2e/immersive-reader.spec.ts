@@ -153,23 +153,31 @@ test('supports a keyboard-accessible toolbar, Zen, fullscreen and device prefere
   await expect(progress(page)).toBeVisible();
   await expect(actions(page)).toBeHidden();
   const preferences = await openPreferences(page);
-  const initialSize = Number.parseFloat(
-    await column(page).evaluate((text) => getComputedStyle(text).fontSize),
-  );
+  await preferences.getByRole('switch', { name: 'Customize appearance for this book' }).click();
+  const fontSize = () =>
+    column(page).evaluate((text) => Number.parseFloat(getComputedStyle(text).fontSize));
+  const initialSize = await fontSize();
   const initialWidth = (await column(page).boundingBox())!.width;
-  await preferences.getByLabel('Reading appearance').selectOption('dark');
+  await preferences.getByLabel('App theme').selectOption('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
-  await preferences.getByLabel('Text width').selectOption('narrow');
+  await preferences.getByText('Page and chapter layout', { exact: true }).click();
+  await preferences.getByLabel('Reading width').selectOption('narrow');
   await expect
     .poll(async () => (await column(page).boundingBox())!.width)
     .toBeLessThan(initialWidth);
-  await preferences.getByLabel('Text size').selectOption('xlarge');
+  const sizes = preferences.getByRole('group', { name: 'Text size', exact: true });
+  await sizes.getByText('Large', { exact: true }).click();
+  await expect(sizes.getByRole('radio', { name: 'Large', exact: true })).toBeChecked();
+  await expect.poll(fontSize).toBeGreaterThan(initialSize);
+  const previousSize = await fontSize();
+  const largest = sizes.getByRole('radio', { name: 'Extra large', exact: true });
+  await largest.press('Space');
+  await expect(largest).toBeChecked();
   await page.keyboard.press('Escape');
   await expect(preferences).toBeHidden();
   await expect(reader(page)).toBeVisible();
-  expect(
-    Number.parseFloat(await column(page).evaluate((text) => getComputedStyle(text).fontSize)),
-  ).toBeGreaterThan(initialSize);
+  await expect.poll(fontSize).toBeGreaterThan(previousSize);
 
   await page.setViewportSize({ width: 1024, height: 768 });
   await expectNoHorizontalOverflow(page);
@@ -185,9 +193,7 @@ test('supports a keyboard-accessible toolbar, Zen, fullscreen and device prefere
   await page.keyboard.press('Escape');
   await expect(enterButton(page)).toBeFocused();
   await expect(reader(page)).toHaveCount(0);
-  expect(
-    Number.parseFloat(await column(page).evaluate((text) => getComputedStyle(text).fontSize)),
-  ).toBeGreaterThan(initialSize);
+  await expect.poll(fontSize).toBeGreaterThan(previousSize);
 
   await enterButton(page).click();
   await page.reload();
@@ -195,10 +201,19 @@ test('supports a keyboard-accessible toolbar, Zen, fullscreen and device prefere
   await expect(controlsButton(page)).toHaveAttribute('aria-expanded', 'false');
   await page.setViewportSize({ width: 768, height: 1024 });
   const saved = await openPreferences(page);
-  await expect(saved.getByLabel('Text size')).toHaveValue('xlarge');
-  await expect(saved.getByLabel('Text width')).toHaveValue('narrow');
-  await expect(saved.getByLabel('Reading appearance')).toHaveValue('dark');
-  await saved.getByLabel('Reading appearance').selectOption('sepia');
+  await expect(
+    saved.getByRole('switch', { name: 'Customize appearance for this book' }),
+  ).toBeChecked();
+  await expect(
+    saved
+      .getByRole('group', { name: 'Text size', exact: true })
+      .getByRole('radio', { name: 'Extra large', exact: true }),
+  ).toBeChecked();
+  await saved.getByText('Page and chapter layout', { exact: true }).click();
+  await expect(saved.getByLabel('Reading width')).toHaveValue('narrow');
+  await expect(saved.getByLabel('App theme')).toHaveValue('dark');
+  await saved.getByLabel('App theme').selectOption('sepia');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'sepia');
   await saved.getByRole('button', { name: 'Close', exact: true }).click();
   await expectNoHorizontalOverflow(page);
   await screenshot(page, testInfo, 'immersive-tablet-portrait-sepia');

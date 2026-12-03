@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Device-local immersive layout and reversible Reader presentation changes.
- * Scope: Remember the mode and its page settings, preserve the visible passage through reflow,
+ * Scope: Remember the mode and toolbar, preserve the visible passage through reflow,
  *   and keep the escape and focus behavior local to the mounted Reader.
  * Does NOT belong: Narration state, the text renderer, or dialogs' own keyboard handling.
  */
@@ -19,43 +19,6 @@ import { readDeviceSetting, saveDeviceSetting } from '@/lib/deviceSettings';
 
 const MODE_KEY = 'ttsnative.reader.immersive';
 const TOOLBAR_KEY = 'ttsnative.reader.immersive.toolbar';
-export const PAGE_OPTIONS = {
-  appearance: { app: 'Match app', light: 'Light', dark: 'Dark', sepia: 'Sepia' },
-  width: { narrow: 'Narrow', standard: 'Standard', wide: 'Wide' },
-  paragraphs: { compact: 'Compact', normal: 'Normal', relaxed: 'Relaxed' },
-};
-type PageAppearance = keyof (typeof PAGE_OPTIONS)['appearance'];
-type PageWidth = keyof (typeof PAGE_OPTIONS)['width'];
-type ParagraphSpacing = keyof (typeof PAGE_OPTIONS)['paragraphs'];
-
-function usePageChoice<T extends string>(name: string, options: Record<T, string>, fallback: T) {
-  const key = `ttsnative.reader.immersive.${name}`;
-  const [value, setValue] = useState(() => {
-    const saved = readDeviceSetting(key);
-    return typeof saved === 'string' && Object.hasOwn(options, saved) ? (saved as T) : fallback;
-  });
-  const change = (next: T) => {
-    setValue(next);
-    saveDeviceSetting(key, next);
-  };
-  return [value, change] as const;
-}
-
-export function useImmersivePage() {
-  const [appearance, setAppearance] = usePageChoice<PageAppearance>(
-    'appearance',
-    PAGE_OPTIONS.appearance,
-    'app',
-  );
-  const [width, setWidth] = usePageChoice<PageWidth>('width', PAGE_OPTIONS.width, 'standard');
-  const [paragraphs, setParagraphs] = usePageChoice<ParagraphSpacing>(
-    'paragraphs',
-    PAGE_OPTIONS.paragraphs,
-    'normal',
-  );
-  return { appearance, setAppearance, width, setWidth, paragraphs, setParagraphs };
-}
-
 interface ReadingAnchor {
   scroller: HTMLElement;
   passage: Element;
@@ -69,10 +32,12 @@ function visiblePassage(root: HTMLElement | null): ReadingAnchor | undefined {
   const viewport = scroller.getBoundingClientRect();
   const column = text.getBoundingClientRect();
   const top = Math.max(viewport.top + 54, column.top + 1);
+  const inset = Number.parseFloat(getComputedStyle(text).paddingLeft) || 0;
+  const x = column.left + inset + 12;
   for (const distance of [0, 24, 56]) {
     const y = top + distance;
     if (y >= Math.min(viewport.bottom, column.bottom)) break;
-    const passage = document.elementFromPoint(column.left + 12, y)?.closest('.reader-seg, p, h2');
+    const passage = document.elementFromPoint(x, y)?.closest('.reader-seg, p, h2');
     if (passage && text.contains(passage)) {
       return { scroller, passage, offset: passage.getBoundingClientRect().top - viewport.top };
     }

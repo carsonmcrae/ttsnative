@@ -168,7 +168,7 @@ function Sidebar({ onSearch }: Readonly<{ onSearch: () => void }>) {
     <aside
       data-immersive-shell-chrome
       data-collapsed={collapsed}
-      className="group hidden w-(--app-sidebar-width) shrink-0 flex-col gap-4 border-r border-line bg-surface px-2.5 py-3 md:flex"
+      className="group hidden w-(--app-sidebar-width) shrink-0 flex-col gap-4 border-r border-line bg-sidebar px-2.5 py-3 md:flex"
     >
       <div className="flex min-h-9 items-center justify-between px-1 group-data-[collapsed=true]:flex-col group-data-[collapsed=true]:gap-2 group-data-[collapsed=true]:px-0">
         <Brand />
@@ -246,7 +246,7 @@ function Shell() {
             <div className="flex min-w-0 flex-1 flex-col">
               <div
                 data-immersive-shell-chrome
-                className="flex items-center gap-2 border-b border-line bg-surface px-3 py-1 md:hidden"
+                className="flex items-center gap-2 border-b border-line bg-sidebar px-3 py-1 md:hidden"
               >
                 <div className="min-w-0 flex-1">
                   <SearchTrigger onOpen={openSearch} />
@@ -283,7 +283,7 @@ function Shell() {
               <nav
                 data-immersive-shell-chrome
                 aria-label="Main"
-                className="grid grid-cols-7 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+                className="grid grid-cols-7 border-t border-line bg-sidebar pb-[env(safe-area-inset-bottom)] md:hidden"
               >
                 {NAV.filter((item) => !item.hostOnly).map((item) => (
                   <NavLink
@@ -293,7 +293,7 @@ function Shell() {
                     className={({ isActive }) =>
                       cn(
                         'relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium',
-                        isActive ? 'text-accent-text' : 'text-muted',
+                        isActive ? 'bg-accent-soft text-accent-text' : 'text-muted',
                       )
                     }
                   >
