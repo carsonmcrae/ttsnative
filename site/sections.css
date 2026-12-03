@@ -483,3 +483,16 @@ summary {
 .home-voice-samples {
   padding-block-end: clamp(2rem, 5vw, 4rem);
 }
+
+.home-voice-samples .samples {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+
+.home-voice-samples .samples li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.home-voice-samples .samples audio {
+  width: 100%;
+}

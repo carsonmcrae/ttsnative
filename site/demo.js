@@ -10,6 +10,21 @@
  */
 (() => {
   const $ = (id) => document.getElementById(id);
+  const samples = [...document.querySelectorAll('.home-voice-samples audio')];
+
+  function pauseSamples(except) {
+    for (const sample of samples) {
+      if (sample !== except && !sample.paused) sample.pause();
+    }
+  }
+
+  for (const sample of samples) {
+    sample.addEventListener('play', () => {
+      if (sample.paused) return;
+      pauseSamples(sample);
+      $('speech-stop')?.click();
+    });
+  }
 
   function setupCopyButtons() {
     for (const button of document.querySelectorAll('[data-copy]')) {
@@ -229,6 +244,7 @@
         status.textContent = 'Online playback canceled.';
         return;
       }
+      pauseSamples();
       starts.push(now);
       const parts = sentences(words, voice.lang);
       const session = { paused: false, speed: Number(rate.value) };

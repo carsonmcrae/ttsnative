@@ -167,7 +167,7 @@ test.describe('website @site @cross-browser', () => {
     await page.setViewportSize({ width: 390, height: 780 });
     await page.goto(`${BASE}/`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Free online text-to-speech');
-    await page.getByRole('link', { name: 'Try the browser reader', exact: true }).click();
+    await page.getByRole('link', { name: 'Try your text', exact: true }).click();
     await expect(page).toHaveURL(BASE + '/#try');
     await expect(page.getByRole('region', { name: 'Browser reader' })).toBeInViewport();
     const app = page

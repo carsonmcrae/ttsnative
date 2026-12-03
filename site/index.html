@@ -34,8 +34,8 @@
         <header class="home-intro">
           <h1 id="hero-title">Free online text-to-speech</h1>
           <p class="lead">
-            Try text-to-speech (TTS) right in your browser. Paste text and listen without signing
-            up.
+            Paste your own text to use your browser’s voices, or hear what Kokoro sounds like in the
+            TTSNative Windows app.
           </p>
           <p>
             Use the free, open-source app for
@@ -44,14 +44,18 @@
             audio offline.
           </p>
           <div class="actions">
-            <a class="btn primary" href="#try">Try the browser reader</a>
+            <a class="btn primary" href="#try">Try your text</a>
+            <a class="btn" href="#home-samples">Hear Kokoro samples</a>
             <a class="btn" href="%BASE_URL%/install/">Get the Windows app</a>
           </div>
         </header>
         <section id="try" class="reader-panel" aria-labelledby="try-title">
           <h2 id="try-title">Browser reader</h2>
           <form id="speech" class="demo" novalidate>
-            <p id="speech-help" class="fine">On-device voices keep your text on this device.</p>
+            <p id="speech-help" class="fine">
+              This reader uses voices provided by your browser. On-device voices keep your text on
+              this device.
+            </p>
             <div class="reader-text-label">
               <label for="speech-text">Text to read</label>
               <span id="speech-count" class="fine"></span>
@@ -88,17 +92,17 @@ Paste a passage and press Speak. Follow along as each sentence is read to you.</
               <button class="btn" type="button" id="speech-pause" disabled>Pause</button>
               <button class="btn" type="button" id="speech-stop" disabled>Stop</button>
             </div>
-            <p class="fine"><a href="#home-samples">Hear voices from the Windows app</a></p>
+            <p class="fine"><a href="#home-samples">Hear Kokoro voices from the Windows app</a></p>
             <p id="speech-readalong" class="readalong" aria-hidden="true" hidden></p>
             <output id="speech-status" class="fine status-line" aria-live="polite"></output>
           </form>
         </section>
       </div>
       <section class="wrap home-voice-samples" aria-labelledby="home-samples">
-        <h2 id="home-samples">Hear TTSNative’s voices</h2>
+        <h2 id="home-samples">Hear TTSNative’s Kokoro voices</h2>
         <p>
-          These seven recordings were made with Kokoro in the TTSNative Windows app. Play any sample
-          to hear the voice without downloading a speech model.
+          Play a recording to hear how these voices sound in the Windows app. Try Heart and Bella
+          for US English, Emma and George for UK English, or sample Spanish and French.
         </p>
         <ul class="samples">
           <li>
@@ -108,24 +112,6 @@ Paste a passage and press Speak. Follow along as each sentence is read to you.</
               preload="none"
               src="audio/af_heart.mp3"
               aria-label="Heart voice sample"
-            ></audio>
-          </li>
-          <li>
-            <span>Emma <small>UK English</small></span>
-            <audio
-              controls
-              preload="none"
-              src="audio/bf_emma.mp3"
-              aria-label="Emma voice sample"
-            ></audio>
-          </li>
-          <li>
-            <span>Dora <small>Spanish</small></span>
-            <audio
-              controls
-              preload="none"
-              src="audio/ef_dora.mp3"
-              aria-label="Dora voice sample"
             ></audio>
           </li>
           <li>
@@ -147,12 +133,30 @@ Paste a passage and press Speak. Follow along as each sentence is read to you.</
             ></audio>
           </li>
           <li>
+            <span>Emma <small>UK English</small></span>
+            <audio
+              controls
+              preload="none"
+              src="audio/bf_emma.mp3"
+              aria-label="Emma voice sample"
+            ></audio>
+          </li>
+          <li>
             <span>George <small>UK English</small></span>
             <audio
               controls
               preload="none"
               src="audio/bm_george.mp3"
               aria-label="George voice sample"
+            ></audio>
+          </li>
+          <li>
+            <span>Dora <small>Spanish</small></span>
+            <audio
+              controls
+              preload="none"
+              src="audio/ef_dora.mp3"
+              aria-label="Dora voice sample"
             ></audio>
           </li>
           <li>
@@ -166,7 +170,7 @@ Paste a passage and press Speak. Follow along as each sentence is read to you.</
           </li>
         </ul>
         <p>
-          <a href="%BASE_URL%/install/">Get the Windows app to use these voices with your text</a>
+          <a class="btn primary" href="%BASE_URL%/install/">Get these voices in the Windows app</a>
         </p>
       </section>
       <section id="guides" class="band" aria-labelledby="explore-title">
