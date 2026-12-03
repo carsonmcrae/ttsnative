@@ -70,6 +70,8 @@ export class PlaybackController {
   private readonly listeners = new Set<Listener>();
   private readonly cache = new Map<number, CacheEntry>();
   private generation = 0;
+  // Pause cancels a play attempt while allowing any pending sentence to finish preparing.
+  private pauseVersion = 0;
   private completedPlays = 0;
   /** Cache key of the audio currently loaded into the media element. */
   private loadedKey: string | null = null;
@@ -147,6 +149,7 @@ export class PlaybackController {
   }
 
   pause(savePosition = true): void {
+    this.pauseVersion += 1;
     this.deps.media.pause();
     if (this.state.status === 'playing' || this.state.status === 'loading')
       this.set({ status: 'paused' });
@@ -419,13 +422,15 @@ export class PlaybackController {
   }
 
   private async startMedia(generation: number): Promise<void> {
+    const pauseVersion = this.pauseVersion;
     try {
       this.set({ autoplayBlocked: false });
       this.deps.media.playbackRate = this.state.rate;
       await this.deps.media.play();
-      if (generation === this.generation) this.set({ status: 'playing', autoplayBlocked: false });
+      if (generation !== this.generation || pauseVersion !== this.pauseVersion) return;
+      this.set({ status: 'playing', autoplayBlocked: false });
     } catch (error) {
-      if (generation !== this.generation) return;
+      if (generation !== this.generation || pauseVersion !== this.pauseVersion) return;
       // Browsers reject play() without a user gesture; stay ready instead of erroring.
       if (error instanceof DOMException && error.name === 'NotAllowedError')
         this.set({ status: 'paused', autoplayBlocked: true });
@@ -436,7 +441,12 @@ export class PlaybackController {
   }
 
   private onEnded(): void {
-    if (this.loadedKey === null || this.deps.media.ended === false) return;
+    if (
+      this.loadedKey === null ||
+      this.state.status === 'paused' ||
+      this.deps.media.ended === false
+    )
+      return;
     const { segmentIndex, sentenceRepetitions } = this.state;
     this.completedPlays += 1;
     if (this.completedPlays < sentenceRepetitions && !this.sleepsBefore(segmentIndex)) {

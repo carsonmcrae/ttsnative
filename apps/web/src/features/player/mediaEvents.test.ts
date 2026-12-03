@@ -86,6 +86,56 @@ describe('PlaybackController and its audio element', () => {
     expect(controller.getState().status).toBe('paused');
   });
 
+  it.each(['resolves', 'rejects with AbortError'])(
+    'stays paused when a pending play() %s after Pause',
+    async (outcome) => {
+      const { audio, controller, statuses, saveProgress } = start();
+      let settlePlay!: () => void;
+      audio.play.mockImplementationOnce(() => {
+        audio.paused = false;
+        return new Promise<void>((resolve, reject) => {
+          settlePlay =
+            outcome === 'resolves'
+              ? resolve
+              : () => reject(new DOMException('Paused', 'AbortError'));
+        });
+      });
+      const starting = controller.load(BOOK, 1, true);
+      await vi.waitFor(() => expect(audio.play).toHaveBeenCalledOnce());
+      expect(controller.getState().status).toBe('loading');
+      audio.currentTime = 1.25;
+      statuses.length = 0;
+      controller.pause();
+      for (const type of ['play', 'timeupdate', 'pause', 'ended']) {
+        audio.dispatchEvent(new Event(type));
+      }
+      settlePlay();
+      await starting;
+
+      expect(controller.getState()).toMatchObject({
+        status: 'paused',
+        segmentIndex: 1,
+        currentTime: 1.25,
+        error: null,
+        autoplayBlocked: false,
+      });
+      expect(statuses).not.toContain('playing');
+      expect(audio.paused).toBe(true);
+      expect(audio.play).toHaveBeenCalledOnce();
+      expect(saveProgress).toHaveBeenCalledTimes(2);
+      expect(saveProgress).toHaveBeenLastCalledWith('book', 1, 'kokoro:af_heart');
+
+      await controller.play();
+      expect(audio.src).toBe('/audio/1');
+      expect(audio.load).not.toHaveBeenCalled();
+      expect(controller.getState()).toMatchObject({
+        status: 'playing',
+        segmentIndex: 1,
+        currentTime: 1.25,
+      });
+    },
+  );
+
   it('ignores delayed media events that disagree with the new source or arrive after it was cleared', async () => {
     const { audio, controller } = start();
     await controller.load(BOOK, 0, true);
@@ -93,9 +143,13 @@ describe('PlaybackController and its audio element', () => {
     audio.dispatchEvent(new Event('ended'));
     audio.dispatchEvent(new Event('pause'));
     expect(controller.getState()).toMatchObject({ segmentIndex: 1, status: 'playing' });
+    // The clip reached its end, but the queued event arrives after the user pauses.
+    audio.ended = true;
+    audio.currentTime = 5;
     controller.pause();
     audio.dispatchEvent(new Event('play'));
-    expect(controller.getState().status).toBe('paused');
+    audio.dispatchEvent(new Event('ended'));
+    expect(controller.getState()).toMatchObject({ segmentIndex: 1, status: 'paused' });
     await controller.seek(2);
     audio.currentTime = 42;
     for (const type of ['play', 'ended', 'timeupdate']) audio.dispatchEvent(new Event(type));
