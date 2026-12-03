@@ -260,13 +260,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md), [testing](docs/g
 
 ## Roadmap
 
-- Multilingual voice cloning (Chatterbox Multilingual) and a lighter CPU cloning option
-- Better English pronunciation with the misaki G2P used to train Kokoro
-- Improve a saved studio voice later with new takes, comparing before replacing it
-- Voices and effects for part of a sentence ([ADR-17](docs/architecture/decisions.md))
-- Easier HTTPS setup for phones and tablets ([current setup](docs/wiki/Other-Devices.md#share-a-document-from-android))
-- More expressive questions and exclamations for studio voices, if an engine shows it in a blind test
-  (Chatterbox Turbo has no expression control; see the [studio voice audit](docs/research/studio-voice-audit.md))
+See the [TTSNative backlog](docs/backlog.md) for deferred features, known gaps, and verification
+still needed.
 
 ## Responsible use
 

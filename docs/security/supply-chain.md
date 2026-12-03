@@ -291,6 +291,10 @@ contain opentelemetry-api 1.45.2, the patched release for GHSA-mf5v-w3w3-f6cg.
 
 ### picomatch 4.0.7 (2026-11-17 assessment)
 
+**Update (2026-12-03).** GitHub withdrew [GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)
+on November 18 after determining it was not a security issue. The assessment below records what
+was known on November 17.
+
 Dependabot #71 concerns [GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)
 (CVE-2026-112366): repeated single-branch extglob patterns can cause exponential regular-expression
 backtracking against crafted strings. The advisory affects every version through 4.0.7 and lists no
@@ -316,9 +320,7 @@ matches GitHub's [default development-dependency auto-triage rule](https://docs.
 and [published criteria](https://docs.github.com/en/code-security/reference/supply-chain-security/criteria-for-preset-rules),
 although the alert API does not identify the applied rule. The normal security command's
 `npm audit --omit=dev` excludes this dependency, so a passing production audit does not clear this
-advisory. Recheck the advisory, upstream fix and npm releases before the next dependency update;
-adopt a published compatible patch when available, with the usual lock review and build/test
-verification.
+advisory at the time of the assessment.
 
 ## Updating a model
 
