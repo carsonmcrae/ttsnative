@@ -10,15 +10,13 @@ record. GitHub reported no open repository issues during the review.
 
 ## Known gaps and cleanup
 
-- **Store data removal in Windows S mode.** Replace the `cmd.exe` cleanup path used by **Delete my
-  data…** with a package-native path that can run after the Store app exits in S mode. Use an
-  isolated S-mode guest to verify confirmation, safe app-owned paths, handling of locked files
-  and reparse points, and survival of an external sentinel. [Windows distribution](guides/windows-distribution.md#open-questions)
 - **Dependency workarounds.** Revisit the ESLint accessibility and TypeScript peer overrides, torch
   and torchaudio compatibility, and the worker's transitive pre-commit chain and Perth
-  `pkg_resources` shim when their upstream conditions change. For the Linux-only glib exception,
-  qualify Tauri 2.13.0 and check all resolved glib paths after its cooldown ends on 2026-12-12.
-  [Supply chain](security/supply-chain.md) · [Dependabot settings](../.github/dependabot.yml) · [Worker compatibility](../apps/chatterbox-worker/src/ltts_chatterbox_worker/compat.py) · [Tauri 2.13.0](https://github.com/tauri-apps/tauri/releases/tag/tauri-v2.13.0)
+  `pkg_resources` shim when their upstream conditions change. On 2026-12-03, the JSX accessibility
+  plugin's ESLint 10 pull request was still open and `openapi-typescript` 7.13.0 still declared
+  TypeScript 5 as its peer. For the Linux-only glib exception, qualify Tauri 2.13.0 and check all
+  resolved glib paths after its cooldown ends on 2026-12-12.
+  [Supply chain](security/supply-chain.md) · [ESLint 10 support](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/pull/1081) · [OpenAPI TypeScript peer](https://github.com/openapi-ts/openapi-typescript/blob/openapi-typescript%407.13.0/packages/openapi-typescript/package.json) · [Dependabot settings](../.github/dependabot.yml) · [Worker compatibility](../apps/chatterbox-worker/src/ltts_chatterbox_worker/compat.py) · [Tauri 2.13.0](https://github.com/tauri-apps/tauri/releases/tag/tauri-v2.13.0)
 - **Test coverage gaps.** Add worker unit coverage and real-model Chatterbox CI where runner
   resources allow. Extend native macOS and Linux coverage where current CI exercises only a subset.
   [Testing](guides/testing.md#what-the-coverage-numbers-mean) · [Dictation acceptance](guides/dictation-acceptance.md)
@@ -27,9 +25,18 @@ record. GitHub reported no open repository issues during the review.
 
 ## Verification still needed
 
+- **Store data removal in Windows S mode.** Use a Store-signed build in a disposable Windows
+  environment with S-mode policy enforced. Verify confirmation, shutdown, deletion from the package's
+  effective Local and Roaming data locations, the locked-file warning and retry, and survival of an
+  external sentinel across a reparse boundary. Ordinary Windows evidence is recorded below. No
+  configured S-mode guest was available on 2026-12-03.
+  [Windows distribution](guides/windows-distribution.md#open-questions) · [Microsoft's S-mode test policy](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-test-windows-s)
 - **Installed Windows Open With.** Exercise shell registration, startup and rapid forwarded
-  file opens on a disposable Windows installation built from the shared branch. The FIFO and
-  recovery behavior have focused native and frontend coverage. [Installer smoke test](../scripts/desktop/smoke-test.mjs) · [Queue tests](../apps/desktop/src-tauri/src/open_document_queue.rs)
+  file opens on a disposable Windows installation built from the shared branch. Include recovery
+  from a missing file and preservation of a pre-existing synthetic library. The FIFO and recovery
+  behavior have focused native and frontend coverage. The 2026-12-03 attempt found neither an exact
+  installer artifact nor an eligible disposable Windows guest.
+  [Installer smoke test](../scripts/desktop/smoke-test.mjs) · [Queue tests](../apps/desktop/src-tauri/src/open_document_queue.rs)
 - **Store-channel preservation and networking.** Upgrade an officially acquired Store installation
   with a signed candidate. Verify restart, failure recovery, backup restore and reopened data. Check
   the Store app's LAN firewall prompt separately. The 2.5.0 direct-channel trials already cover
@@ -56,7 +63,9 @@ record. GitHub reported no open repository issues during the review.
   [Music measurements](architecture/background-music.md) · [Sound effects review](research/sound-effects-report.md#remaining-blockers-and-readiness) · [Voice audition](readiness/2.4.0/voices-and-feature-review.md#private-voice-audition)
 - **External interoperability.** Verify playback and highlighting in an independent Media Overlay
   reader, send and reopen an export on a real Audiobookshelf instance, and verify the agent helper
-  on physical FAT32/exFAT media.
+  on physical FAT32/exFAT media. No self-contained Audiobookshelf runtime or running container
+  endpoint was available on 2026-12-03. The available volumes were fixed NTFS, so physical
+  FAT32/exFAT verification remains open.
   [2.2.0 evidence gaps](readiness/2.2.0/feature-matrix.md#evidence-gaps) · [Output compatibility](readiness/2.3.0/acceptance.md#output-compatibility-follow-up)
 - **Long-session renderer memory.** Revisit during installed release acceptance if growth stays
   sustained without a plateau, memory runs out, playback degrades, or lower-memory machines
@@ -128,6 +137,26 @@ record. GitHub reported no open repository issues during the review.
 
 ## Resolved in development
 
+- **Native Windows data removal.** The app closes WebView2, stops the backend, and clears its two
+  data folders in-process while holding the single-instance lock. A system dialog reports
+  incomplete deletion. Nine native tests passed in each of the Store and direct configurations,
+  including locked files, retries, replaced directories, junctions, and external sentinels. Three
+  confirmation UI tests passed. On ordinary Windows, a Store-featured WebView2 build with a distinct
+  app identity verified cancellation and successful removal of both synthetic data roots. With a
+  file locked, the native warning appeared, the rest of the synthetic data was removed, and the
+  external sentinel survived. The diagnostic harness verified the dialog title and process owner.
+  [Fix](https://github.com/carsonmcrae/ttsnative/commit/e8d89d508bd5b04d343164222e1a8c0a1b7a4425) · [Native tests](../apps/desktop/src-tauri/src/erase_files_tests.rs) · [Confirmation tests](../apps/web/src/features/updates/store.test.tsx)
+- **Chatterbox preview recovery.** After a failed preview, the next narration request restores the
+  selected voice. The regression reproduced the stale preview voice with synthetic model state and
+  checked that narration restored its original voice. The focused worker suite passed 63 tests.
+  [Fix](https://github.com/carsonmcrae/ttsnative/commit/be1b9114fbfd1c6b07e84be2383a0e6e3b461879) · [Worker regression](../apps/server/tests/test_worker_conditioning.py)
+- **Worker replies and forced shutdown.** The voice worker client skips malformed UTF-8 and
+  non-object JSON on stdout, and keeps reading valid replies. It also waits up to five seconds for
+  an unresponsive worker to exit after forced termination. Synthetic subprocess tests reproduced
+  a reply timeout and premature return after termination. The fixed client preserved a valid
+  Unicode reply and observed worker exit before returning. The 30 focused tests covered every
+  statement and branch in the client. These regressions used synthetic workers.
+  [Fix](https://github.com/carsonmcrae/ttsnative/commit/4b5ffaf6de71ae31e38aacdef447c21876f8de9d) · [Protocol tests](../apps/server/tests/test_engines_cli.py) · [Shutdown tests](../apps/server/tests/test_worker_client_edges.py)
 - **Reader selection controls and app navigation.** The floating controls stay inside the visible
   Reader and clear of Search and the playback dock. They move beside the selection when room
   allows and scroll internally in short windows. Keyboard actions use the current selection even
