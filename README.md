@@ -50,6 +50,8 @@ Each version's [release notes](docs/releases/) say exactly what it has.
 - **Reader** — PDF, DOCX, EPUB, MOBI, FB2, HTML, Markdown, TXT, a web page by its address or pasted text
   (with optional speech marks such as `{pause 2s}`). Sentence-by-sentence read-along, chapter and page
   navigation, resume where you left off, keyboard shortcuts and lock-screen media controls.
+  Starting in 2.6.0, [Immersive Reading Mode](docs/wiki/Reading-Documents.md#immersive-reading-mode)
+  gives the book a centered reading column and keeps narration running as you switch views.
 - **Study and listening aids** — search inside a document, bookmarks with notes (exported as Markdown), a
   sleep timer, adjustable text size, spacing and typeface, a searchable and sortable library, and a fix for
   chapters that start in the wrong place.

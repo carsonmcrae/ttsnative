@@ -7,8 +7,17 @@
  *   sentences and sentences with a sound effect marked) and `SectionPager`.
  * Does NOT belong: Player coordination (ReaderPage) or sentence rendering (DocumentText).
  */
-import { ArrowLeft, ChevronLeft, ChevronRight, ListTree, Pause, Play, Search } from 'lucide-react';
-import { memo } from 'react';
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  ListTree,
+  Maximize2,
+  Pause,
+  Play,
+  Search,
+} from 'lucide-react';
+import { memo, type RefObject } from 'react';
 import { Link } from 'react-router';
 import { describeError } from '@/api/client';
 import { useSection } from '@/api/queries';
@@ -24,6 +33,8 @@ interface HeaderProps {
   onSearch: () => void;
   onPlay: () => void;
   playing: boolean;
+  onImmersive: () => void;
+  immersiveEntry: RefObject<HTMLButtonElement | null>;
 }
 
 /** The header's play button label: pause while narrating, otherwise resume or start. */
@@ -38,6 +49,8 @@ export function ReaderHeader({
   onSearch,
   onPlay,
   playing,
+  onImmersive,
+  immersiveEntry,
 }: Readonly<HeaderProps>) {
   const resuming = Boolean(doc.progress && doc.progress.segmentIndex > 0);
   return (
@@ -65,7 +78,7 @@ export function ReaderHeader({
             <p className="mt-2 truncate text-xs text-subtle">{doc.filename}</p>
           ) : null}
         </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
           <IconButton
             label="Search this document"
             icon={<Search size={18} />}
@@ -91,6 +104,14 @@ export function ReaderHeader({
             onClick={onPlay}
           >
             {playLabel(playing, resuming)}
+          </Button>
+          <Button
+            ref={immersiveEntry}
+            icon={<Maximize2 size={16} aria-hidden="true" />}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={onImmersive}
+          >
+            Immersive reading mode
           </Button>
         </div>
       </div>

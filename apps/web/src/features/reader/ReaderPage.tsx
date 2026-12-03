@@ -5,34 +5,33 @@
  * Scope: Player document, section navigation, reading settings, tools, and the viewed section.
  * Does NOT belong: Playback internals or sentence rendering.
  */
-import { ListTree, PenLine } from 'lucide-react';
+import { ListTree } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { ApiError, describeError } from '@/api/client';
 import { useDocument, usePreferences, useVoices } from '@/api/queries';
 import { useBookmarks } from '@/api/readingQueries';
 import type { DocumentDetail, SectionOut } from '@/api/types';
-import { Button, buttonClasses } from '@/components/ui/Button';
+import { buttonClasses } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState, Skeleton, StatusRegion } from '@/components/ui/Feedback';
 import { usePageTitle } from '@/components/ui/Layout';
-import { DefaultVoicesBanner } from '@/features/engines/EngineSetup';
+import { useReadingText } from '@/lib/readingText';
 import { AgentReader } from '@/features/agent/AgentReader';
 import { useFailedAgentRead } from '@/features/agent/useAgentRead';
 import { useEffectLabels } from '@/features/sfx/useEffectLabels';
 import { AdjustSectionDialog } from './AdjustSectionDialog';
-import { CastButton } from './CastDialog';
-import { DocumentNotices } from './CleanupNote';
-import { NarrationRules } from './NarrationRules';
+import { ImmersiveHeader, ImmersivePreferences } from './ImmersiveControls';
+import { ReaderChrome } from './ReaderChrome';
 import { ReaderDocumentTools } from './ReaderDocumentTools';
 import { ReaderPanels } from './ReaderPanels';
 import { ReaderNarrationText } from './ReaderNarrationText';
-import { ReaderHeader, SectionPager } from './ReaderParts';
+import { SectionPager } from './ReaderParts';
 import { readDeviceSetting, saveDeviceSetting } from '@/lib/deviceSettings';
-import { ReadingExperience } from './ReadingExperience';
 import { SearchDialog } from './SearchDialog';
 import { describeStyle } from './stylingLabels';
 import { DocumentToolButtons, useDocumentTools } from './useDocumentTools';
+import { useImmersiveMode, useImmersivePage } from './useImmersiveReading';
 import { usePassageSpeaker } from './usePassageSpeaker';
 import { useReaderPosition } from './useReaderPosition';
 
@@ -65,70 +64,9 @@ function useParagraphIndent(documentId: string) {
   return [enabled, change] as const;
 }
 
-function ReaderSettings({
-  doc,
-  playback,
-  styled,
-  indentParagraphs,
-  onIndentParagraphs,
-  onJump,
-}: Readonly<{
-  doc: DocumentDetail;
-  playback: ReturnType<typeof useReaderPosition>;
-  styled: ReadonlyMap<number, string>;
-  indentParagraphs: boolean;
-  onIndentParagraphs: (enabled: boolean) => void;
-  onJump: (index: number, section: number) => void;
-}>) {
-  const section = doc.sections[playback.viewed];
-  // A PDF chapter's opening page is not a precise location for the rest of that chapter.
-  const singlePdfPage = doc.fileType === 'pdf' && doc.pageCount === 1 && doc.sections.length === 1;
-  return (
-    <>
-      <DefaultVoicesBanner />
-      <DocumentNotices
-        documentId={doc.id}
-        warnings={doc.warnings}
-        onJump={onJump}
-        onChanged={playback.stylingChanged}
-      />
-      {section ? (
-        <ReadingExperience
-          documentId={doc.id}
-          bundledWorkId={doc.bundledWorkId}
-          displaySettings={
-            <>
-              <label className="mb-3 flex min-h-11 cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={indentParagraphs}
-                  onChange={(event) => onIndentParagraphs(event.target.checked)}
-                />
-                Indent paragraphs
-              </label>
-              <NarrationRules
-                documentId={doc.id}
-                voiceId={playback.state.voiceId}
-                pace={playback.state.pace}
-                onChanged={playback.stylingChanged}
-                onPreview={() => playback.controller.pause()}
-              />
-            </>
-          }
-          section={section}
-          originalPage={singlePdfPage ? (section.page ?? undefined) : undefined}
-          playerHasDocument={playback.isLoaded}
-          narratorId={playback.state.voiceId}
-          dialogueVoiceId={playback.styling.data?.dialogueVoiceId}
-          styled={styled}
-          skipped={playback.skipped}
-          onJump={(index) => onJump(index, section.index)}
-          onChanged={playback.stylingChanged}
-          onVoice={(voiceId) => void playback.controller.setVoice(voiceId)}
-        />
-      ) : null}
-    </>
-  );
+interface PassageLocation {
+  index: number;
+  section: number;
 }
 
 interface ReaderProps {
@@ -139,13 +77,8 @@ interface ReaderProps {
   onClearComment: () => void;
 }
 
-function Reader({
-  doc,
-  requestedSentence,
-  character,
-  requestedComment,
-  onClearComment,
-}: Readonly<ReaderProps>) {
+function Reader(props: Readonly<ReaderProps>) {
+  const { doc, requestedSentence, character, requestedComment, onClearComment } = props;
   usePageTitle(doc.title);
   const playback = useReaderPosition(doc, requestedSentence);
   const { activeIndex, state, viewed } = playback;
@@ -154,12 +87,13 @@ function Reader({
   const [tocOpen, setTocOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [commentJump, setCommentJump] = useState<number | null>(null);
-  const [navigationTarget, setNavigationTarget] = useState<{
-    index: number;
-    section: number;
-  } | null>(null);
+  const [navigationTarget, setNavigationTarget] = useState<PassageLocation | null>(null);
   const [adjusting, setAdjusting] = useState<SectionOut | undefined>();
   const textRoot = useRef<HTMLDivElement>(null);
+  const { mode, entry, trigger } = useImmersiveMode(textRoot);
+  const page = useImmersivePage();
+  const [readingText, setReadingText] = useReadingText();
+  const [preferencesOpen, setPreferencesOpen] = useState(false);
   const speakerCorrection = usePassageSpeaker(doc.id, textRoot, playback.stylingChanged);
   const closeContents = useCallback(() => setTocOpen(false), []);
   const { activeTool: tool, ...tools } = useDocumentTools({
@@ -190,11 +124,21 @@ function Reader({
       comments={tools.contentComments}
     />
   );
-  const multiSection = doc.sections.length > 1;
-
+  const previous = doc.sections[viewed - 1];
+  const next = doc.sections[viewed + 1];
+  const play = () =>
+    playback.playingThis ? playback.controller.pause() : playback.playFrom(playback.resumeAt);
   return (
-    <div className="mx-auto flex max-w-6xl gap-8 px-4 py-6 sm:px-8 sm:py-8">
+    <div
+      className="mx-auto flex max-w-6xl gap-8 px-4 py-6 sm:px-8 sm:py-8"
+      data-immersive-reader={mode.active ? '' : undefined}
+      data-reading-appearance={mode.active ? page.appearance : undefined}
+      data-reading-width={mode.active ? page.width : undefined}
+      data-paragraph-spacing={mode.active ? page.paragraphs : undefined}
+      data-immersive-player={mode.playerOpen ? '' : undefined}
+    >
       <aside
+        hidden={mode.active}
         className="sticky top-6 hidden max-h-[calc(100dvh-12rem)] w-64 shrink-0 scrollbar-thin self-start overflow-y-auto lg:block"
         aria-label="Document contents"
       >
@@ -207,63 +151,46 @@ function Reader({
           stylesReady={playback.styling.isSuccess}
           stylesFailed={playback.styling.isError}
         />
-        <ReaderHeader
+        <ImmersiveHeader
           doc={doc}
+          playback={playback}
+          mode={mode}
+          trigger={trigger}
+          previous={previous}
+          next={next}
+          onJump={jumpTo}
+          onPlay={play}
           onContents={() => setTocOpen(true)}
           onSearch={() => setSearchOpen(true)}
-          onPlay={() =>
-            playback.playingThis
-              ? playback.controller.pause()
-              : playback.playFrom(playback.resumeAt)
-          }
-          playing={playback.playingThis}
+          onPreferences={() => setPreferencesOpen(true)}
         />
-        <ReaderSettings
+        <ReaderChrome
+          hidden={mode.active}
           doc={doc}
           playback={playback}
           styled={styled}
           indentParagraphs={indentParagraphs}
           onIndentParagraphs={setIndentParagraphs}
-          onJump={(index, section) => {
+          onContents={() => setTocOpen(true)}
+          onSearch={() => setSearchOpen(true)}
+          onPlay={play}
+          onImmersive={() => mode.switchMode(true)}
+          immersiveEntry={entry}
+          onWarningJump={(index, section) => {
             jumpTo(index, section);
             setNavigationTarget({ index, section });
           }}
+          onJump={jumpTo}
+          character={character}
+          onCorrectSpeaker={speakerCorrection.open}
+          onAdjust={() => setAdjusting(doc.sections[viewed])}
+          documentTools={
+            tools.local ? <DocumentToolButtons sectionIndex={viewed} onOpen={tools.open} /> : null
+          }
         />
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[13px] font-medium text-muted">
-            {multiSection
-              ? `Section ${viewed + 1} of ${doc.sections.length} · ${doc.sections[viewed]?.title}`
-              : null}
-          </p>
-          <div className="flex flex-wrap gap-1">
-            <CastButton
-              character={character}
-              documentId={doc.id}
-              styling={playback.styling.data}
-              activeIndex={activeIndex}
-              voiceId={state.voiceId}
-              pace={state.pace}
-              sections={doc.sections}
-              onChanged={playback.stylingChanged}
-              onPreview={() => playback.controller.pause()}
-              onJump={jumpTo}
-              onCorrectSpeaker={speakerCorrection.open}
-            />
-            {multiSection ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<PenLine size={14} />}
-                onClick={() => setAdjusting(doc.sections[viewed])}
-              >
-                Adjust this section
-              </Button>
-            ) : null}
-            {tools.local ? <DocumentToolButtons sectionIndex={viewed} onOpen={tools.open} /> : null}
-          </div>
-        </div>
         <ReaderNarrationText
           key={viewed}
+          readingText={readingText}
           textRoot={textRoot}
           requestedSentence={commentJump ?? requestedSentence}
           navigationTarget={navigationTarget?.section === viewed ? navigationTarget : null}
@@ -290,8 +217,8 @@ function Reader({
           }}
         />
         <SectionPager
-          previous={doc.sections[viewed - 1]}
-          next={doc.sections[viewed + 1]}
+          previous={previous}
+          next={next}
           onSelect={(section) => {
             playback.setViewed(section.index);
             setCommentJump(null);
@@ -302,6 +229,15 @@ function Reader({
       <Dialog open={tocOpen} onOpenChange={setTocOpen} title="Contents" size="lg">
         {panels}
       </Dialog>
+      <ImmersivePreferences
+        open={preferencesOpen}
+        onOpenChange={setPreferencesOpen}
+        page={page}
+        text={readingText}
+        onText={setReadingText}
+        indent={indentParagraphs}
+        onIndent={setIndentParagraphs}
+      />
       <SearchDialog
         documentId={doc.id}
         sections={doc.sections}

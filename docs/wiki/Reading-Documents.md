@@ -72,6 +72,25 @@ The change is saved with the document, and the player and the longer pause betwe
 it at once. Documents added before chapter detection improved can be fixed this way without
 uploading them again.
 
+## Immersive Reading Mode
+
+From TTSNative 2.6.0, choose **Immersive reading mode** in the Reader for a centered, scrolling
+column. Narration, highlighting, your place and selection actions carry through as you switch.
+
+The compact toolbar shows progress and offers play and pause, section navigation, **Contents**
+for chapters and bookmarks, and **Reading preferences**. Open **Reading controls** to choose
+**Hide reading toolbar** or **Show reading toolbar**. Choose **Show audio player** for seeking,
+voice, speed, bookmarks and the mixer.
+
+Use **Reading preferences** for text width, size, typeface, line, letter and paragraph spacing,
+and highlighting. Choose the app theme, Light, Dark or Sepia. The device remembers the view and
+appearance, and the book keeps its [paragraph indentation](#paragraph-indentation).
+
+In **Reading controls**, choose **Enter fullscreen** or **Exit fullscreen** where available.
+Choose **Exit immersive reading mode** to return to the full Reader. **Escape** dismisses open
+controls or leaves fullscreen first, then returns to the full Reader. See
+[Reading experiences](#reading-experiences) for the **Immersive** audio preset.
+
 ## Scanned PDFs
 
 TTSNative reads a PDF's text layer first. For pages with little or no text, it can use optional

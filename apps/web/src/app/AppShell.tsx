@@ -166,6 +166,7 @@ function Sidebar({ onSearch }: Readonly<{ onSearch: () => void }>) {
   }
   return (
     <aside
+      data-immersive-shell-chrome
       data-collapsed={collapsed}
       className="group hidden w-(--app-sidebar-width) shrink-0 flex-col gap-4 border-r border-line bg-surface px-2.5 py-3 md:flex"
     >
@@ -229,7 +230,10 @@ function Shell() {
       <UpdatesProvider>
         {/* overflow-clip, not hidden: a hidden box can still be scrolled by scrollIntoView or focus,
           which slid the whole shell up and left the sidebar ending mid-screen. */}
-        <div className="flex h-dvh flex-col overflow-clip [--app-sidebar-width:0px] md:[--app-sidebar-width:15rem] md:has-[aside[data-collapsed=true]]:[--app-sidebar-width:3.75rem]">
+        <div
+          data-app-shell
+          className="flex h-dvh flex-col overflow-clip [--app-sidebar-width:0px] md:[--app-sidebar-width:15rem] md:has-[aside[data-collapsed=true]]:[--app-sidebar-width:3.75rem]"
+        >
           <a
             href="#main"
             className="sr-only z-50 rounded-md bg-accent px-3 py-2 text-accent-fg focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
@@ -240,16 +244,21 @@ function Shell() {
           <div className="flex min-h-0 flex-1">
             <Sidebar onSearch={openSearch} />
             <div className="flex min-w-0 flex-1 flex-col">
-              <div className="flex items-center gap-2 border-b border-line bg-surface px-3 py-1 md:hidden">
+              <div
+                data-immersive-shell-chrome
+                className="flex items-center gap-2 border-b border-line bg-surface px-3 py-1 md:hidden"
+              >
                 <div className="min-w-0 flex-1">
                   <SearchTrigger onOpen={openSearch} />
                 </div>
                 <WebsiteLink />
               </div>
               <ConnectionBanner />
-              <UpdateNotice />
-              <OptionalSetupNotice />
-              <WhatsNew version={appVersion()} />
+              <div data-immersive-shell-chrome>
+                <UpdateNotice />
+                <OptionalSetupNotice />
+                <WhatsNew version={appVersion()} />
+              </div>
               <div className="relative flex min-h-0 flex-1 flex-col">
                 <ChapterInsertionProvider>
                   <main
@@ -257,15 +266,22 @@ function Shell() {
                     tabIndex={-1}
                     className="relative min-h-0 flex-1 scrollbar-thin overflow-y-auto focus:outline-none"
                   >
-                    <WalkthroughCard />
-                    <GuideSpotlight />
+                    <div data-immersive-shell-chrome>
+                      <WalkthroughCard />
+                      <GuideSpotlight />
+                    </div>
                     <Outlet />
                   </main>
-                  <AssistantLauncher />
+                  <div data-immersive-shell-chrome>
+                    <AssistantLauncher />
+                  </div>
                 </ChapterInsertionProvider>
               </div>
-              <PlayerBar />
+              <div data-app-player className="shrink-0">
+                <PlayerBar />
+              </div>
               <nav
+                data-immersive-shell-chrome
                 aria-label="Main"
                 className="grid grid-cols-7 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
               >

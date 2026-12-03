@@ -26,14 +26,7 @@ import { SENTENCE_REPETITIONS } from '@/features/player/controller';
 import { usePlayer } from '@/features/player/PlayerProvider';
 import { SPEEDS } from '@/features/player/useShortcuts';
 import { type ContrastChoice, DEFAULT_CONTRAST, useContrast } from '@/lib/contrast';
-import type {
-  HighlightMode,
-  LetterSpacing,
-  LineSpacing,
-  TextSize,
-  Typeface,
-} from '@/lib/readingText';
-import { readingTextStyle, useReadingText } from '@/lib/readingText';
+import { READING_CHOICES, readingTextStyle, useReadingText } from '@/lib/readingText';
 import type { ThemeChoice } from '@/lib/theme';
 import { DEFAULT_THEME, useTheme } from '@/lib/theme';
 
@@ -43,30 +36,6 @@ const THEMES: readonly { value: ThemeChoice; label: string; icon: ReactNode }[] 
   { value: 'dark', label: 'Dark', icon: <Moon size={16} /> },
 ];
 
-const SIZES: readonly { value: TextSize; label: string }[] = [
-  { value: 'small', label: 'Small' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'large', label: 'Large' },
-  { value: 'xlarge', label: 'Extra large' },
-];
-const SPACINGS: readonly { value: LineSpacing; label: string }[] = [
-  { value: 'compact', label: 'Compact' },
-  { value: 'normal', label: 'Normal' },
-  { value: 'relaxed', label: 'Relaxed' },
-];
-const TYPEFACES: readonly { value: Typeface; label: string }[] = [
-  { value: 'serif', label: 'Serif' },
-  { value: 'sans', label: 'Sans serif' },
-];
-const LETTERS: readonly { value: LetterSpacing; label: string }[] = [
-  { value: 'normal', label: 'Normal' },
-  { value: 'wide', label: 'Wider' },
-];
-const HIGHLIGHTS: readonly { value: HighlightMode; label: string }[] = [
-  { value: 'words', label: 'Sentence and words' },
-  { value: 'sentence', label: 'Sentence' },
-  { value: 'off', label: 'Off' },
-];
 const CONTRASTS: readonly { value: ContrastChoice; label: string }[] = [
   { value: 'system', label: 'Standard' },
   { value: 'more', label: 'High' },
@@ -201,13 +170,13 @@ export function AppearanceSection({
                 aria-describedby={describedBy}
                 value={text.highlight}
                 onChange={(event) => {
-                  const highlight = HIGHLIGHTS.find(
+                  const highlight = READING_CHOICES.highlight.find(
                     (option) => option.value === event.target.value,
                   );
                   if (highlight) setText({ highlight: highlight.value });
                 }}
               >
-                {HIGHLIGHTS.map((option) => (
+                {READING_CHOICES.highlight.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
@@ -220,25 +189,25 @@ export function AppearanceSection({
           <p className="text-sm font-medium">Reading text</p>
           <ChoiceGroup
             label="Text size"
-            options={SIZES}
+            options={READING_CHOICES.size}
             value={text.size}
             onChange={(size) => setText({ size })}
           />
           <ChoiceGroup
             label="Line spacing"
-            options={SPACINGS}
+            options={READING_CHOICES.spacing}
             value={text.spacing}
             onChange={(spacing) => setText({ spacing })}
           />
           <ChoiceGroup
             label="Typeface"
-            options={TYPEFACES}
+            options={READING_CHOICES.typeface}
             value={text.typeface}
             onChange={(typeface) => setText({ typeface })}
           />
           <ChoiceGroup
             label="Letter and word spacing"
-            options={LETTERS}
+            options={READING_CHOICES.letters}
             value={text.letters}
             onChange={(letters) => setText({ letters })}
           />

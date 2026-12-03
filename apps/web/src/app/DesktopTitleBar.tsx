@@ -72,6 +72,7 @@ export function DesktopTitleBar({ nativeWindow = true }: Readonly<{ nativeWindow
     document.data?.title ?? PAGE_NAMES[pathname.slice(1).split('/', 1).join('')] ?? 'TTSNative';
   return (
     <header
+      data-desktop-title-bar={nativeWindow ? 'native' : 'browser'}
       data-tauri-drag-region={dragRegion}
       className={cn(
         'relative flex h-10 shrink-0 items-center justify-between border-b border-line bg-surface select-none',
@@ -79,7 +80,7 @@ export function DesktopTitleBar({ nativeWindow = true }: Readonly<{ nativeWindow
       )}
     >
       <div className="relative z-10 flex h-full items-center" data-tauri-drag-region={dragRegion}>
-        <nav aria-label="Page history" className="flex px-1">
+        <nav data-immersive-shell-chrome aria-label="Page history" className="flex px-1">
           <button
             type="button"
             className={CONTROL}

@@ -13,10 +13,15 @@
  * Does NOT belong: Section navigation or player controls.
  */
 import type { KeyboardEvent, ReactNode } from 'react';
-import { memo, useCallback, useEffect, useId, useMemo, useRef } from 'react';
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { MessageSquare } from 'lucide-react';
 import type { IgnoredRange, SegmentOut } from '@/api/types';
-import { readingTextStyle, useReadingText, type HighlightMode } from '@/lib/readingText';
+import {
+  readReadingText,
+  readingTextStyle,
+  type HighlightMode,
+  type ReadingText,
+} from '@/lib/readingText';
 import type { ReadingWord } from '@/lib/wordTiming';
 import { extendSentenceSelection } from './readerSelection';
 import { SentenceWords } from './SentenceWords';
@@ -164,6 +169,7 @@ function CommentIndicator({
 
 export interface DocumentTextProps {
   segments: readonly SegmentOut[];
+  readingText?: ReadingText;
   activeIndex: number | null;
   word?: ReadingWord | undefined;
   bookmarked: ReadonlySet<number>;
@@ -309,6 +315,7 @@ const SentenceGroup = memo(function SentenceGroup({
 
 export function DocumentText({
   segments,
+  readingText: choice,
   activeIndex,
   word,
   bookmarked,
@@ -325,7 +332,8 @@ export function DocumentText({
   onSelect,
 }: Readonly<DocumentTextProps>) {
   const { blocks, groupByIndex } = useMemo(() => groupBlocks(segments), [segments]);
-  const [readingText] = useReadingText();
+  const [savedText] = useState(readReadingText);
+  const readingText = choice ?? savedText;
   const bookmarkLabel = useId();
   const styleLabel = useId();
   const effectLabel = useId();

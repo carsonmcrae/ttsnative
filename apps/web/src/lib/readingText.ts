@@ -30,6 +30,39 @@ export const DEFAULT_READING_TEXT: ReadingText = {
   letters: 'normal',
   highlight: 'words',
 };
+const SIZES: readonly { value: TextSize; label: string }[] = [
+  { value: 'small', label: 'Small' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'large', label: 'Large' },
+  { value: 'xlarge', label: 'Extra large' },
+];
+const SPACINGS: readonly { value: LineSpacing; label: string }[] = [
+  { value: 'compact', label: 'Compact' },
+  { value: 'normal', label: 'Normal' },
+  { value: 'relaxed', label: 'Relaxed' },
+];
+const TYPEFACES: readonly { value: Typeface; label: string }[] = [
+  { value: 'serif', label: 'Serif' },
+  { value: 'sans', label: 'Sans serif' },
+];
+const LETTER_OPTIONS: readonly { value: LetterSpacing; label: string }[] = [
+  { value: 'normal', label: 'Normal' },
+  { value: 'wide', label: 'Wider' },
+];
+const HIGHLIGHTS: readonly { value: HighlightMode; label: string }[] = [
+  { value: 'words', label: 'Sentence and words' },
+  { value: 'sentence', label: 'Sentence' },
+  { value: 'off', label: 'Off' },
+];
+/** Reading preferences shared by Settings and the Reader's appearance dialog. */
+export const READING_CHOICES = {
+  size: SIZES,
+  spacing: SPACINGS,
+  typeface: TYPEFACES,
+  letters: LETTER_OPTIONS,
+  highlight: HIGHLIGHTS,
+};
+
 const STORAGE_KEY = 'ltts.readingText';
 const SCALES: Record<TextSize, number> = { small: 0.9, medium: 1, large: 1.15, xlarge: 1.32 };
 const LEADING: Record<LineSpacing, number> = { compact: 1.55, normal: 1.8, relaxed: 2.05 };

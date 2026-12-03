@@ -14,7 +14,8 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-:root {
+:root,
+[data-app-shell]:has([data-immersive-reader][data-reading-appearance='light']) {
   /* Contrast targets: text ≥ 7:1, muted ≥ 4.5:1, subtle ≥ 4.5:1 against --bg and --surface. */
   --bg: #f7f6f3;
   --surface: #ffffff;
@@ -44,7 +45,8 @@
 
 /* High contrast (Settings → Appearance, or the OS asking for more contrast): text and lines darker,
    highlights outlined, so nothing depends on a faint tint. */
-.contrast-more {
+.contrast-more,
+.contrast-more [data-app-shell]:has([data-immersive-reader][data-reading-appearance='light']) {
   --muted: #2f2c27;
   --subtle: #3b3833;
   --line: #8c877d;
@@ -56,7 +58,8 @@
   --highlight-line: #312e81;
 }
 
-.dark {
+.dark,
+[data-app-shell]:has([data-immersive-reader][data-reading-appearance='dark']) {
   --bg: #121316;
   --surface: #1a1b1f;
   --surface-2: #222328;
@@ -83,7 +86,8 @@
   --shadow-color: 0 0 0;
 }
 
-.dark.contrast-more {
+.dark.contrast-more,
+.contrast-more [data-app-shell]:has([data-immersive-reader][data-reading-appearance='dark']) {
   --text: #ffffff;
   --muted: #dad8d3;
   --subtle: #c9c7c1;
@@ -95,6 +99,110 @@
   --accent-text: #c9c6ff;
   --highlight: rgb(170 166 255 / 0.3);
   --highlight-line: #c9c6ff;
+}
+
+[data-app-shell]:has([data-immersive-reader]) {
+  --app-sidebar-width: 0px;
+  background: var(--bg);
+}
+
+[data-app-shell]:has([data-immersive-reader])
+  :is([data-immersive-shell-chrome], [data-desktop-title-bar='browser']),
+[data-app-shell]:has([data-immersive-reader]:not([data-immersive-player])) [data-app-player] {
+  display: none;
+}
+
+[data-app-shell]:has([data-immersive-reader][data-reading-appearance='sepia']) {
+  --bg: #f6eddc;
+  --surface: #fcf5e7;
+  --surface-2: #f0e4cc;
+  --surface-3: #e7d8bb;
+  --line: #dacbb0;
+  --line-strong: #b7a58a;
+  --text: #30251c;
+  --muted: #60503e;
+  --subtle: #6b5845;
+  --accent: #805129;
+  --accent-hover: #6c411f;
+  --accent-fg: #ffffff;
+  --accent-soft: #efe0c9;
+  --accent-text: #734725;
+  --highlight: rgb(138 87 39 / 0.18);
+  --highlight-line: #966132;
+  --success: #255b3a;
+  --success-soft: #e5ead5;
+  --warning: #7b400a;
+  --warning-soft: #f9e5cb;
+  --danger: #922d23;
+  --danger-soft: #f6e0d1;
+  --overlay: rgb(52 35 22 / 0.45);
+  --shadow-color: 67 48 25;
+}
+
+.contrast-more [data-app-shell]:has([data-immersive-reader][data-reading-appearance='sepia']) {
+  --line: #8b745a;
+  --line-strong: #60503e;
+  --highlight-line: #634024;
+}
+
+[data-immersive-reader] {
+  --reader-measure: 62ch;
+  --paragraph-gap: 1em;
+  max-width: none;
+  padding: 0 clamp(1rem, 5vw, 4rem) max(3.5rem, env(safe-area-inset-bottom));
+}
+
+[data-immersive-reader][data-reading-width='narrow'] {
+  --reader-measure: 49ch;
+}
+
+[data-immersive-reader][data-reading-width='wide'] {
+  --reader-measure: 76ch;
+}
+
+[data-immersive-reader][data-paragraph-spacing='compact'] {
+  --paragraph-gap: 0.6em;
+}
+
+[data-immersive-reader][data-paragraph-spacing='relaxed'] {
+  --paragraph-gap: 1.5em;
+}
+
+[data-immersive-reader] .reader-text {
+  max-width: var(--reader-measure);
+  overflow-wrap: anywhere;
+}
+
+[data-immersive-reader] .reader-text > p {
+  margin-bottom: var(--paragraph-gap);
+}
+
+[data-immersive-reader] .reader-text > h2 {
+  font-family: inherit;
+}
+
+.immersive-toolbar {
+  pointer-events: auto;
+  padding: 0.125rem 0 0.25rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.immersive-progress {
+  height: 0.2rem;
+  border: 0;
+  border-radius: 999px;
+  accent-color: var(--accent);
+}
+
+.immersive-book-title {
+  max-width: min(32ch, 100%);
+  margin: clamp(0.5rem, 2vh, 1.5rem) auto clamp(1.75rem, 5vh, 3.5rem);
+  color: var(--text);
+  font: 650 clamp(1.7rem, 1.35rem + 1.5vw, 2.65rem) / 1.16 var(--font-serif);
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 @theme inline {
