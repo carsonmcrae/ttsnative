@@ -86,8 +86,10 @@ export function blogTests(siteUrl: () => string) {
       const response = await route.fetch();
       const html = await response.text();
       const cards = html.match(/<article class="post-card">[\s\S]*?<\/article>/g) ?? [];
-      const extra = cards[0].repeat(Math.max(0, 11 - cards.length));
-      await route.fulfill({ response, body: html.replace(cards[0], cards[0] + extra) });
+      const [firstCard] = cards;
+      if (!firstCard) throw new Error('The pagination fixture needs a published article.');
+      const extra = firstCard.repeat(Math.max(0, 11 - cards.length));
+      await route.fulfill({ response, body: html.replace(firstCard, firstCard + extra) });
     });
     await page.goto(url);
     await expect(page.locator('.post-card')).toHaveCount(10);

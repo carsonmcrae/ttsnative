@@ -15,14 +15,15 @@ export async function fakeSpeech(page: Page, hasDeviceVoice = true, extraVoices 
   const options = { includeDeviceVoice: hasDeviceVoice, extra: extraVoices };
   await page.addInitScript(({ includeDeviceVoice, extra }) => {
     const spoken: { text: string; rate: number; voice: string }[] = [];
+    const onlineVoice = {
+      name: 'Cloud Natural Voice',
+      lang: 'en-US',
+      localService: false,
+      voiceURI: 'cloud',
+      default: false,
+    };
     const voices = [
-      {
-        name: 'Cloud Natural Voice',
-        lang: 'en-US',
-        localService: false,
-        voiceURI: 'cloud',
-        default: false,
-      },
+      onlineVoice,
       {
         name: 'Device Voice',
         lang: 'en-US',
@@ -33,7 +34,7 @@ export async function fakeSpeech(page: Page, hasDeviceVoice = true, extraVoices 
     ];
     for (let index = 0; index < extra; index++) {
       voices.push({
-        ...voices[0],
+        ...onlineVoice,
         name: 'Online voice with a long descriptive name ' + index,
         voiceURI: 'extra-' + index,
       });
@@ -142,13 +143,16 @@ export function playbackTests(siteUrl: () => string) {
     await expect(heart).toHaveJSProperty('paused', true);
 
     await page.evaluate(async () => {
-      const recordings = document.querySelectorAll<HTMLAudioElement>('.home-voice-samples audio');
+      const [first, second] = Array.from(
+        document.querySelectorAll<HTMLAudioElement>('.home-voice-samples audio'),
+      );
+      if (!first || !second) throw new Error('The handoff fixture needs two recordings.');
       // Queue both play events in one turn, before either handler runs.
-      recordings[1].pause();
-      const superseded = recordings[0].play().catch((error: DOMException) => {
+      second.pause();
+      const superseded = first.play().catch((error: DOMException) => {
         if (error.name !== 'AbortError') throw error;
       });
-      await Promise.all([superseded, recordings[1].play()]);
+      await Promise.all([superseded, second.play()]);
     });
     await expect(heart).toHaveJSProperty('paused', true);
     await expect(bella).toHaveJSProperty('paused', false);
