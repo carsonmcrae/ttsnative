@@ -46,6 +46,13 @@ def _ignore(client: TestClient, doc: str, text: str, *phrases: str) -> None:
         ("The bluebell rang?", "blue", "The bell rang?"),
         ("The bell rang 😀 just once!", "😀", "The bell rang just once!"),
         ("“Is that yours⁉”", "⁉", "“Is that yours”"),
+        ('She said, "Are you [really] coming?"', " [really] ", 'She said, "Are you coming?"'),
+        ("Before [“discard this”] after.", "discard this", "Before after."),
+        ("([Note]), the rest appears.", "Note", "the rest appears."),
+        ("Hello, world.", "Hello", "world."),
+        ("“Hello, world!”", "Hello", "“world!”"),
+        ("He arrived, eventually.", "eventually", "He arrived."),
+        ("He arrived, eventually", "eventually", "He arrived"),
     ],
 )
 def test_omission_joins_fragments_without_changing_other_text(text: str, ignored: str, expected: str) -> None:

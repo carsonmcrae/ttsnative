@@ -19,6 +19,7 @@ from httpx import Response
 
 from conftest import SAMPLE_RATE, FakeEngine, wait_job
 from export_support import pause_after_saving
+from ltts.audio import PAUSE_SECONDS
 from ltts.container import Services
 from ltts.documents.narration_rules import RuleEffects
 from ltts.documents.styling import PartPlan, SegmentPlan
@@ -277,3 +278,44 @@ def test_mixed_cast_uses_automatic_pace_only_on_capable_voices(
     render(adjusted)
     assert pace_voice.calls[-1][:3] == ("She asked,", "alpha", 0.8)
     assert engines["chatterbox"].calls[-1][:3] == ("Is that your book?", "alpha", 1.0)
+
+
+def test_prefetched_exclusions_keep_pronunciation_and_rules(
+    client: TestClient, pace_voice: FakeEngine, services: Services
+) -> None:
+    document = upload(client, b"Before [Bael] *Kael* departs.")
+    base = f"/api/documents/{document}"
+    save(client, base + "/narration-rules", rule("italic", 0.75), rule("paragraph", 500))
+    for word, spoken in (("Kael", "Kayl"), ("Bael", "Bayl")):
+        response = client.post("/api/pronunciations", json={"word": word, "sayAs": spoken, "documentId": document})
+        assert response.status_code == 201, response.text
+
+    original = clip(client, document, 0)
+    ordinary_text, _, ordinary_pace, _ = pace_voice.calls[-1]
+    assert ordinary_text == "Before [Bayl] Kayl departs." and ordinary_pace == 0.75
+    url = base + "/ignored-text"
+    revision = client.get(url, params={"sectionIndex": 0}).json()["revision"]
+    body = {
+        "sectionIndex": 0,
+        "expectedRevision": revision,
+        "ignored": True,
+        "ranges": [{"index": 0, "start": 7, "end": 13, "expectedText": "Before [Bael] Kael departs."}],
+    }
+    changed = client.put(url, json=body)
+    assert changed.status_code == 200, changed.text
+    prefetched = client.get(base + "/segments/0/audio", params={"voice": VOICE, "prefetch": True})
+    assert prefetched.status_code == 200, prefetched.text
+    assert pace_voice.calls[-1][0] == "Before Kayl departs."
+    assert pace_voice.calls[-1][2] == ordinary_pace
+    assert prefetched.headers["X-Audio-Url"] == clip(client, document, 0).headers["X-Audio-Url"]
+    assert prefetched.headers["X-Audio-Url"] != original.headers["X-Audio-Url"]
+    written, boundary = services.document_repo.segment(document, 0)
+    plan = services.synthesis.plan_segment(document, 0, written, VOICE)
+    assert services.synthesis.job(plan, written, boundary, 1).pause_seconds == pytest.approx(
+        PAUSE_SECONDS[boundary] + 0.5
+    )
+
+    restored = client.put(url, json={**body, "expectedRevision": changed.json()["revision"], "ignored": False})
+    assert restored.status_code == 200, restored.text
+    assert original.content == clip(client, document, 0).content
+    assert len(pace_voice.calls) == 2

@@ -37,7 +37,6 @@ def _shift(conn: sqlite3.Connection, document: str, table: str, column: str, end
 
 def remap(conn: sqlite3.Connection, document: str, start: int, old: list[sqlite3.Row], new: list[Segment]) -> None:
     end, delta = start + len(old), len(new) - len(old)
-    ignored = move_ignored_ranges(conn, document, start, old, new)
     old_counts, new_counts = Counter(r["text"] for r in old), Counter(s.text for s in new)
     positions = {seg.text: start + i for i, seg in enumerate(new)}
     mapping = {
@@ -55,6 +54,7 @@ def remap(conn: sqlite3.Connection, document: str, start: int, old: list[sqlite3
                 and left + right >= max(5, 0.75 * max(len(row["text"]), len(seg.text)))
             ):
                 mapping[row["idx"]] = (start + seg.index, False)
+    ignored = move_ignored_ranges(conn, document, start, old, new, mapping)
     # Temporary indexes below the largest possible negative index used by _shift; all existing
     # indexes are nonnegative when a transaction begins. Restore held anchors only after shifting.
     conn.execute("CREATE TEMP TABLE IF NOT EXISTS moved_anchor (old INTEGER PRIMARY KEY, new INTEGER, exact INTEGER)")

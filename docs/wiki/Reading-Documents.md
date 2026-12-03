@@ -266,8 +266,9 @@ From a focused sentence, use **Shift + Right Arrow** to select from the beginnin
 
 Choose **Read aloud again** on marked text, or restore it with the keyboard from **Ignored text** in
 the current section. Omissions stay with the book in backups and on paired phones. A reimport has
-its own omissions. Pause an active export before changing omissions. Before editing text that
-overlaps an omission, restore it to narration, then edit and select the new text.
+its own omissions. Pause an active export before changing omissions. Corrections around an unchanged
+sentence keep its omissions. If an edit overlaps an omission or makes its location ambiguous,
+restore it to narration, then edit and select the new text.
 
 ## Fixing a word's pronunciation
 

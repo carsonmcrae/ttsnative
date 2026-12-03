@@ -35,16 +35,17 @@ const segments: SegmentOut[] = [
   },
 ];
 
-function fixture(initial: IgnoredRange[] = []) {
+function fixture(initial: IgnoredRange[] = [], refreshAfterSave?: Promise<void>) {
   let ranges = initial;
   let revision = 'first';
   let skipped = false;
   const updates: IgnoredTextUpdate[] = [];
   const fetch = mockReaderApi(book, {
     [`GET ${path}/sections/0`]: { sectionIndex: 0, segments },
-    [`GET ${path}/styles`]: () => ({
-      segments: skipped ? [{ index: 0, skip: 'manual' }] : [],
-    }),
+    [`GET ${path}/styles`]: async () => {
+      if (updates.length > 0) await refreshAfterSave;
+      return { segments: skipped ? [{ index: 0, skip: 'manual' }] : [] };
+    },
     [`GET ${path}/ignored-text`]: () => ({ ranges, revision }),
     [`PUT ${path}/ignored-text`]: (_url: URL, init: RequestInit) => {
       const update = JSON.parse(String(init.body)) as IgnoredTextUpdate;
@@ -102,7 +103,7 @@ it('ignores only the selected occurrence and leaves a keyboard restore action', 
   await user.keyboard('{Enter}');
   await user.tab();
   expect(
-    screen.getByRole('button', { name: 'Read “book” aloud again in sentence 1' }),
+    screen.getByRole('button', { name: 'Read aloud again for “book” in sentence 1' }),
   ).toHaveFocus();
   await user.keyboard('{Enter}');
   expect(await screen.findByText('Selection restored to narration.')).toBeInTheDocument();
@@ -141,6 +142,37 @@ it('keeps exact UTF-16 boundaries when a selection crosses sentences and highlig
     { index: 0, start: emojiOffset, end: text.length, expectedText: text },
     { index: 1, start: 0, end: 2, expectedText: '“Yes?”' },
   ]);
+});
+
+it('preserves a newer selection while an earlier exclusion refreshes the reader', async () => {
+  let finishRefresh = () => {};
+  const refresh = new Promise<void>((resolve) => {
+    finishRefresh = resolve;
+  });
+  const { user, updates } = fixture([], refresh);
+  const sentence = await screen.findByRole('button', { name: text });
+  const ignore = () => screen.getByRole('button', { name: 'Ignore in narration' });
+  const first = text.indexOf('book');
+  select(sentence.firstChild!, first, first + 4);
+  await user.click(ignore());
+  const tail = await waitFor(() => {
+    const sibling = sentence.querySelector('[data-ignored-text]')?.nextSibling;
+    expect(sibling).toBeDefined();
+    return sibling!;
+  });
+
+  const offset = finalBook - first - 4;
+  select(tail, offset, offset + 4);
+  expect(ignore()).toBeDisabled();
+  await act(async () => finishRefresh());
+  await waitFor(() => expect(ignore()).toBeEnabled());
+  expect(document.getSelection()?.toString()).toBe('book');
+  await user.click(ignore());
+  await waitFor(() =>
+    expect(updates[1]?.ranges).toEqual([
+      { index: 0, start: finalBook, end: finalBook + 4, expectedText: text },
+    ]),
+  );
 });
 
 it('uses the existing sentence skip display for a whole selected sentence', async () => {

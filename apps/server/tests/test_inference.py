@@ -155,7 +155,7 @@ def test_kokoro_questions_keep_punctuation_in_playback_and_export(real: TestClie
 def test_kokoro_ignored_text_matches_playback_and_export(real: TestClient, tmp_path: Path) -> None:
     voice = "kokoro:bm_george"
     ignored = "[page 12]"
-    written = f"“She found {ignored} the missing letter?”"
+    written = f"“She found (({ignored})) the missing letter?”"
     source = real.post("/api/documents/text", json={"text": written})
     assert source.status_code == 201, source.text
     document = source.json()["id"]

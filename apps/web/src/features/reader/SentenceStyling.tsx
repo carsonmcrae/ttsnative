@@ -12,7 +12,14 @@
  *   FixPronunciationDialog), the Sounds panel's own placement, or the cast dialog.
  */
 import { AudioLines, Drama, Sparkles, Volume2 } from 'lucide-react';
-import { type ReactNode, type RefObject, useEffect, useState } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { IgnoreSelection, SentenceStyle, SfxSound } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { FixPronunciationDialog } from '@/features/pronunciation/FixPronunciationDialog';
@@ -67,6 +74,56 @@ function useSelectedSentences(root: RefObject<HTMLElement | null>): Selected | n
     return () => document.removeEventListener('selectionchange', update);
   }, [root]);
   return selected;
+}
+
+/** Fit above the whole selection when possible, accounting for wrapped controls on phones. */
+function SelectionTools({
+  selection,
+  children,
+}: Readonly<{ selection: Selected; children: ReactNode }>) {
+  const tools = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const toolbar = tools.current;
+    if (!toolbar) return undefined;
+    const position = () => {
+      const current = document.getSelection();
+      const range = current?.rangeCount ? current.getRangeAt(0) : undefined;
+      if (!range || typeof range.getBoundingClientRect !== 'function') return;
+      const { top, bottom, left, width } = range.getBoundingClientRect();
+      const size = toolbar.getBoundingClientRect();
+      if (size.height === 0) return;
+      const gap = 8;
+      const availableBelow = window.innerHeight - bottom;
+      const above = top - size.height - gap;
+      const below = bottom + gap;
+      const preferredTop = above >= gap || top > availableBelow ? above : below;
+      const maxTop = window.innerHeight - size.height - gap;
+      toolbar.style.top = `${Math.max(gap, Math.min(maxTop, preferredTop))}px`;
+      const side = size.width / 2 + gap;
+      toolbar.style.left = `${Math.max(side, Math.min(window.innerWidth - side, left + width / 2))}px`;
+    };
+    position();
+    const resize = new ResizeObserver(position);
+    resize.observe(toolbar);
+    window.addEventListener('resize', position);
+    window.addEventListener('scroll', position, true);
+    return () => {
+      resize.disconnect();
+      window.removeEventListener('resize', position);
+      window.removeEventListener('scroll', position, true);
+    };
+  }, [selection]);
+  return (
+    <div
+      ref={tools}
+      role="group"
+      aria-label="Text selection tools"
+      className="fixed z-40 flex max-h-[calc(100dvh-1rem)] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap justify-center gap-2 overflow-y-auto"
+      style={{ top: selection.top, left: selection.left }}
+    >
+      {children}
+    </div>
+  );
 }
 
 /** How many sentences after its own an effect may last (the server's `sfx.store.MAX_SPAN`). */
@@ -143,19 +200,7 @@ export function SelectionStyler({
   return (
     <>
       {selected && !editing && !sounding && fixing === null ? (
-        <div
-          className="fixed z-40 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap justify-center gap-2"
-          style={{
-            top: selected.top,
-            left:
-              extra || narration
-                ? Math.min(
-                    Math.max(selected.left, 280),
-                    Math.max(window.innerWidth - 280, window.innerWidth / 2),
-                  )
-                : selected.left,
-          }}
-        >
+        <SelectionTools selection={selected}>
           {narration}
           <Button
             size="sm"
@@ -197,7 +242,7 @@ export function SelectionStyler({
             </Button>
           ) : null}
           {extra}
-        </div>
+        </SelectionTools>
       ) : null}
       {fixing === null ? null : (
         <FixPronunciationDialog

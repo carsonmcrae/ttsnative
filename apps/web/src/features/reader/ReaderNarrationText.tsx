@@ -13,6 +13,7 @@ import type { DocumentStyles, IgnoredRange, IgnoreSelection } from '@/api/types'
 import { Button } from '@/components/ui/Button';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { SectionBody } from './ReaderParts';
+import { selectedSentenceRanges } from './readerSelection';
 import { SelectionStyler } from './SentenceStyling';
 
 type SelectionControls = Pick<
@@ -38,6 +39,26 @@ function groupBySentence(ranges: readonly IgnoredRange[]) {
 
 function overlaps(a: IgnoredRange, b: IgnoredRange) {
   return a.start < b.end && b.start < a.end;
+}
+
+/** A newly made selection must survive the completion of an earlier save. */
+function canRefocusSentence(root: HTMLElement, original: readonly IgnoreSelection[]) {
+  const native = document.getSelection();
+  if (native?.isCollapsed !== false) return true;
+  const current = selectedSentenceRanges(root);
+  return (
+    current.length > 0 &&
+    current.length === original.length &&
+    current.every((range, index) => {
+      const previous = original[index]!;
+      return (
+        range.index === previous.index &&
+        range.start === previous.start &&
+        range.end === previous.end &&
+        range.expectedText === previous.expectedText
+      );
+    })
+  );
 }
 
 function SelectionActions({
@@ -112,31 +133,43 @@ function RestoreTextList({
     () => new Map(section.data?.segments.map(({ index, text }) => [index, text])),
     [section.data],
   );
+  const groups = useMemo(() => [...groupBySentence(ranges)], [ranges]);
   return (
     <details className="my-3 rounded-md border border-line px-3 py-2 text-sm">
       <summary className="cursor-pointer font-medium">Ignored text ({ranges.length})</summary>
       <ul className="mt-2 divide-y divide-line">
-        {ranges.map((range) => {
-          const expectedText = texts.get(range.index);
+        {groups.map(([index, passages]) => {
+          const expectedText = texts.get(index);
           if (expectedText === undefined) return null;
-          const selected = expectedText.slice(range.start, range.end);
-          return (
-            <li
-              key={`${range.index}-${range.start}`}
-              className="flex flex-wrap items-center justify-between gap-2 py-2"
-            >
-              <span className="min-w-0 wrap-anywhere">“{selected}”</span>
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-label={`Read “${selected}” aloud again in sentence ${range.index + 1}`}
-                disabled={busy}
-                onClick={() => onRestore({ ...range, expectedText })}
+          return passages.map((range, position) => {
+            const selected = expectedText.slice(range.start, range.end);
+            const location = `sentence ${index + 1}`;
+            const passage =
+              passages.length > 1 ? `, passage ${position + 1} of ${passages.length}` : '';
+            return (
+              <li
+                key={`${index}-${range.start}`}
+                className="flex flex-wrap items-center justify-between gap-2 py-2"
               >
-                Read aloud again
-              </Button>
-            </li>
-          );
+                <div className="min-w-0 wrap-anywhere">
+                  <p>“{selected}”</p>
+                  <p className="text-xs text-muted first-letter:uppercase">
+                    {location}
+                    {passage}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={`Read aloud again for “${selected}” in ${location}${passage}`}
+                  disabled={busy}
+                  onClick={() => onRestore({ ...range, expectedText })}
+                >
+                  Read aloud again
+                </Button>
+              </li>
+            );
+          });
         })}
       </ul>
     </details>
@@ -157,16 +190,18 @@ export function ReaderNarrationText({
   const ignored = useMemo(() => (ranges ? groupBySentence(ranges) : undefined), [ranges]);
   const apply = (selected: IgnoreSelection[], omit: boolean) => {
     if (!query.data || save.isPending) return;
+    const original = textRoot.current ? selectedSentenceRanges(textRoot.current) : [];
     setNotice('');
     save.mutate(
       { ranges: selected, ignored: omit, expectedRevision: query.data.revision, sectionIndex },
       {
         onSuccess: () => {
           const first = selected[0];
-          const sentence = textRoot.current?.querySelector<HTMLElement>(
+          const reader = textRoot.current;
+          const sentence = reader?.querySelector<HTMLElement>(
             `.reader-seg[data-index="${first?.index}"]`,
           );
-          if (sentence) {
+          if (sentence && reader && canRefocusSentence(reader, original)) {
             document.getSelection()?.removeAllRanges();
             sentence.focus({ preventScroll: true });
           }

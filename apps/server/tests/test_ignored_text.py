@@ -7,14 +7,19 @@ Does NOT belong: Audio rendering details and reader UI interactions.
 """
 
 import json
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
 
 from conftest import FakeEngine, wait_job
-from ltts.container import Services
+from lan_support import FakeListener, paired, phone
+from ltts.app import create_app
+from ltts.config import Settings
+from ltts.container import Services, build_services
 from ltts.db import Database
 from ltts.documents.ignored_text import IgnoredTextStore
 from ltts.lan.policy import open_to_unpaired, refused_remotely
@@ -149,6 +154,12 @@ def test_whole_skip_and_derived_skip_remain_reversible(client: TestClient, engin
     read = client.put(book + "/styles", json={"indexes": [0], "skip": False})
     assert read.json()["segments"] == []
     assert _get(client, book)["ranges"] == []
+    # A deliberate whole-sentence skip can be removed without undoing a previous partial omission.
+    partial = _target(0, text, 0, 1)
+    saved = _put(client, book, partial).json()["ranges"]
+    assert client.put(book + "/styles", json={"indexes": [0], "skip": True}).status_code == 200
+    assert client.put(book + "/styles", json={"indexes": [0], "skip": False}).status_code == 200
+    assert _get(client, book)["ranges"] == saved
 
 
 def test_text_edits_rebase_and_undo_or_reject_overlapping_ranges(client: TestClient) -> None:
@@ -170,6 +181,96 @@ def test_text_edits_rebase_and_undo_or_reject_overlapping_ranges(client: TestCli
     assert _shown(client, book) == text
 
 
+def test_two_corrections_around_an_unchanged_ignored_sentence(client: TestClient) -> None:
+    sentence = "Keep [page 12] here."
+    book = _book(client, f"The old introduction. {sentence} The old ending.")
+    selection = _target(1, sentence, 5, 14)
+    assert _put(client, book, selection).status_code == 200
+
+    changed = client.post(
+        book + "/edits",
+        json={
+            "expectedVersion": 0,
+            "sectionIndex": 0,
+            "paragraphIndex": 0,
+            "text": f"A new introduction. An extra sentence. {sentence} A different ending.",
+        },
+    )
+    assert changed.status_code == 200, changed.text
+    assert _get(client, book)["ranges"] == [{"index": 2, "start": 5, "end": 14}]
+    assert client.post(book + "/edits/restore", json={"expectedVersion": 1}).status_code == 200
+    assert _get(client, book)["ranges"] == [{"index": 1, "start": 5, "end": 14}]
+
+
+def test_repeated_annotated_sentences_survive_equivalent_paragraph_spacing(client: TestClient) -> None:
+    sentence = "Keep [page 12] here."
+    book = _book(client, f"Introduction. {sentence} {sentence}")
+    edit = {"expectedVersion": 0, "sectionIndex": 0, "paragraphIndex": 0}
+    split = client.post(book + "/edits", json={**edit, "text": f"Introduction.\n\n{sentence} {sentence}"})
+    assert split.status_code == 200, split.text
+    assert _put(client, book, _target(2, sentence, 5, 14)).status_code == 200
+
+    spaced = client.post(book + "/edits", json={**edit, "expectedVersion": 1, "text": "Introduction.\n\n"})
+    assert spaced.status_code == 200, spaced.text
+    assert _get(client, book)["ranges"] == [{"index": 2, "start": 5, "end": 14}]
+    merged = client.post(book + "/edits/restore", json={"expectedVersion": spaced.json()["version"], "editId": 1})
+    assert merged.status_code == 200, merged.text
+    segments = client.get(book + "/sections/0").json()["segments"]
+    assert len({row["paragraphIndex"] for row in segments}) == 1
+    assert _get(client, book)["ranges"] == [{"index": 2, "start": 5, "end": 14}]
+
+
+def test_ambiguity_and_deletion_leave_other_ignored_ranges_intact(client: TestClient) -> None:
+    repeated = "Repeat [note] here."
+    other = "Read [this] too."
+    book = _book(client, f"{repeated} {repeated}\n\n{other}")
+    first = _target(0, repeated, 7, 13)
+    second = _target(2, other, 5, 11)
+    assert _put(client, book, first, second).status_code == 200
+
+    edit = {"expectedVersion": 0, "sectionIndex": 0, "paragraphIndex": 0}
+    for text in (repeated, ""):
+        result = client.post(book + "/edits", json={**edit, "text": text})
+        assert result.status_code == 409
+        assert result.json()["error"]["code"] == "ignored_text_overlap"
+    assert _get(client, book)["ranges"] == [
+        {"index": 0, "start": 7, "end": 13},
+        {"index": 2, "start": 5, "end": 11},
+    ]
+    assert _put(client, book, first, ignored=False).status_code == 200
+    assert client.post(book + "/edits", json={**edit, "text": ""}).status_code == 200
+    assert _shown(client, book) == other
+    assert _get(client, book)["ranges"] == [{"index": 0, "start": 5, "end": 11}]
+
+
+def test_combining_mark_selection_survives_app_restart_and_a_paired_client_can_restore_it(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    text = "🐧 q\u0301 rests."
+    target = _target(0, text, 2, 4)
+    first = build_services(settings, isolate_extraction=False, engine_factory=lambda _s, _m: [FakeEngine()])
+    app = create_app(settings, services=first)
+    with TestClient(app, headers={"X-LTTS-Client": "web"}) as client:
+        book = _book(client, text)
+        saved = _put(client, book, target)
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["ranges"] == [{"index": 0, "start": 3, "end": 5}]
+        doc = book.rsplit("/", 1)[1]
+        assert first.ignored_text.for_segment(doc, 0, text) == ((2, 4),)
+
+    reopened = build_services(settings, isolate_extraction=False, engine_factory=lambda _s, _m: [FakeEngine()])
+    app = create_app(settings, services=reopened)
+    with TestClient(app, headers={"X-LTTS-Client": "web"}) as client:
+        monkeypatch.setattr(reopened.lan, "listener", FakeListener())
+        with closing(phone(client)) as unpaired:
+            assert unpaired.get(book + "/ignored-text", params={"sectionIndex": 0}).status_code == 401
+        with closing(paired(client, reopened)) as device:
+            assert _get(device, book)["ranges"] == saved.json()["ranges"]
+            assert _shown(device, book) == text
+            assert _put(device, book, target, ignored=False).json()["ranges"] == []
+        assert _get(client, book)["ranges"] == []
+
+
 def test_ignored_text_survives_portable_restore_and_preserves_active_export_snapshot(
     client: TestClient, services: Services
 ) -> None:
@@ -186,6 +287,7 @@ def test_ignored_text_survives_portable_restore_and_preserves_active_export_snap
     assert saved.export_snapshot(doc) == ({0: ((9, 15),)}, set())
     assert saved.for_segment(doc, 0, "A different sentence.") == ()
     other = _book(client, text + " Another chapter.")
+    assert _put(client, other, selection, revision=_get(client, book)["revision"]).status_code == 409
     assert _get(client, other)["ranges"] == []
 
     with services.db.connect() as conn:
