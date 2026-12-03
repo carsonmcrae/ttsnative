@@ -129,8 +129,11 @@ record. GitHub reported no open repository issues during the review.
 
 - **Windows file associations.** The desktop app queues up to 32 pending files and imports them in
   arrival order. Missing files leave later imports available, and excess selections get a recovery
-  message. Six focused Rust tests and the Open With web coverage check passed. Installed acceptance is
-  tracked above. [Fix](https://github.com/carsonmcrae/ttsnative/commit/b87b1837497944de791f97e0a3265980b9184688) · [Open With tests](../apps/web/src/features/library/documentEntry.test.tsx)
+  message. The loopback client initializes the existing Rustls provider before the first import.
+  Seven focused Rust tests passed in both desktop configurations, alongside the Open With web
+  coverage check. An isolated Windows WebView2 run verified cold start, single-instance forwarding,
+  overlapping launches, exact imported text, and recovery from a missing file. Installed
+  acceptance is tracked above. [Queue fix](https://github.com/carsonmcrae/ttsnative/commit/b87b1837497944de791f97e0a3265980b9184688) · [Loopback importer](../apps/desktop/src-tauri/src/open_document.rs) · [Open With tests](../apps/web/src/features/library/documentEntry.test.tsx)
 - **Imported book metadata.** New FB2, zipped FB2, and legacy MOBI imports carry source author and
   language through the API and Library. An author edit or clear survives backup and restore.
   Reimport creates a separate document. Older records keep their saved author, with the source
@@ -140,7 +143,7 @@ record. GitHub reported no open repository issues during the review.
   passed with the reviewed worker advisory exception retained. [Fix](https://github.com/carsonmcrae/ttsnative/commit/ad7546f27240f13351bac298a157027f9df98552) · [Supply chain](security/supply-chain.md)
 - **Scoped minimatch override.** Updated the TypeScript ESLint family to 8.73.0 and removed the
   override. All three affected minimatch copies stayed at 11.0.9. A clean install, ESLint, and
-  a development-inclusive npm audit passed. [Fix](https://github.com/carsonmcrae/ttsnative/commit/39dba2aa7fcabf07df04d58223e74b13bf9cbb65) · [Supply chain](security/supply-chain.md)
+  a development-inclusive npm audit passed. [Fix](https://github.com/carsonmcrae/ttsnative/commit/d85e0e3dac3d996220c48303f95f0ee121dd5fd9) · [Supply chain](security/supply-chain.md)
 - **Chatterbox adapter retry.** A failed partial adapter merge now restores the base weights
   before retrying or switching voices. Regression tests reproduced the partial merge and exercised
   all three recovery paths with synthetic weights. [Fix](https://github.com/carsonmcrae/ttsnative/commit/323f6b1225aca448344eb7d37c598456cd7fe403) · [Worker regression](../apps/server/tests/test_worker_adapters.py)

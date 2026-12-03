@@ -104,6 +104,7 @@ fn open_selected(path: &Path) -> Result<(&str, File, u64), String> {
 }
 
 async fn upload_document(
+    client: &Client,
     path: &Path,
     origin: &str,
     progress: &Channel<ImportProgress>,
@@ -112,12 +113,6 @@ async fn upload_document(
     let _ = progress.send(ImportProgress { size_bytes: len });
     let mut url = Url::parse(&format!("{origin}/api/documents/upload")).map_err(|_| CONNECTION_LOST)?;
     url.query_pairs_mut().append_pair("filename", name);
-    let client = Client::builder()
-        .no_proxy()
-        .redirect(Policy::none())
-        .connect_timeout(Duration::from_secs(5))
-        .build()
-        .map_err(|_| CONNECTION_LOST)?;
     let response = client
         .post(url)
         .header("X-LTTS-Client", "web")
@@ -139,6 +134,19 @@ async fn upload_document(
     ))
 }
 
+fn import_client() -> reqwest::Result<Client> {
+    // The updater enables rustls-no-provider for the entire crate but only initializes its
+    // provider during an update request. reqwest needs it even for this plain HTTP connection.
+    if rustls::crypto::CryptoProvider::get_default().is_none() {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    }
+    Client::builder()
+        .no_proxy()
+        .redirect(Policy::none())
+        .connect_timeout(Duration::from_secs(5))
+        .build()
+}
+
 /// The webview receives progress and results and supplies no path or destination.
 #[tauri::command]
 pub async fn import_open_documents(
@@ -151,12 +159,16 @@ pub async fn import_open_documents(
         pending.retry_route();
         return Err(CONNECTION_LOST.into());
     };
+    let client = import_client().map_err(|_| {
+        pending.retry_route();
+        CONNECTION_LOST
+    })?;
     let mut results = ImportResults::default();
     loop {
         let selection = pending.queue.lock().map_err(|_| UNREADABLE)?.take_next();
         match selection {
             Selection::File(path) => {
-                results.record(&path, upload_document(&path, &origin, &on_progress).await);
+                results.record(&path, upload_document(&client, &path, &origin, &on_progress).await);
             }
             Selection::Finished { overflowed } => {
                 results.overflowed = overflowed;
@@ -169,6 +181,11 @@ pub async fn import_open_documents(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_client_constructs_without_an_updater_request() {
+        assert!(import_client().is_ok());
+    }
 
     #[test]
     fn missing_file_failure_leaves_later_import_results_available() {

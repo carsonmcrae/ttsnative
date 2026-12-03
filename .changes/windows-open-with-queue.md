@@ -15,3 +15,4 @@ docs: changed
 
 - Process Windows Open With arguments in a bounded native queue. Keep the loopback import path and
   report unreadable files and excess selections after importing the other accepted files.
+- Ensure the loopback import client can start before any updater request and in Store builds.
