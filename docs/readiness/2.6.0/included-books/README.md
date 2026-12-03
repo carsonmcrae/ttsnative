@@ -1,14 +1,24 @@
 # Included books acceptance
 
-Active Development owns these checks on the release candidate and records the exact installer,
-Windows version, catalog tag and results in the integrated acceptance record.
+Active Development owns these checks, coordinates the maintainer's tag creation, and records the
+exact installer, Windows version, catalog tag and results in the integrated acceptance record.
 
 ## Before release
 
-- [ ] **Durable catalog source.** The maintainer publishes the protected `v2.6.0-books.1` Git tag
-      on the post-squash `main` commit containing the matching Bible EPUB. Verify the real public
-      download for all catalog titles using the [release guide](../../../guides/release-process.md#book-catalog-downloads).
-      Keep the `v2.3.0` tag for earlier installations.
+- [ ] **Verify the catalog tag target before creation.** Record the exact post-merge `main` commit
+      and verify the EPUB committed at `apps/server/src/ltts/library/works/world-english-bible.epub`.
+      It must be 2,409,829 bytes with SHA-256
+      `af9d497d6361b69dbce6ff297ab85df5e494521df165ff8f038828b2429fc686`.
+- [ ] **Create the protected catalog tag.** The maintainer creates and pushes `v2.6.0-books.1` on
+      the verified commit. Confirm the public tag resolves to that same commit. Protected tags
+      stay at their original commits and are used only once. Preserve all existing catalog tags,
+      including `v2.3.0`, for older installations.
+- [ ] **Verify all public book downloads before accepting the Windows candidate.** Require 26/26
+      successful public downloads with exact byte counts and SHA-256 checksums. Record the
+      verifier output using the [release guide](../../../guides/release-process.md#book-catalog-downloads).
+      Active Development decides whether to automate this gate in candidate preparation. Until
+      then, require the recorded manual verification before accepting the candidate. The final
+      publication workflow repeats the check.
 - [ ] **Fresh Windows installation.** Open the World English Bible Updated through Explore in a
       fresh installed Windows app. Confirm the request goes to the protected catalog tag and the
       2,409,829-byte EPUB matches SHA-256
@@ -27,6 +37,10 @@ Windows version, catalog tag and results in the integrated acceptance record.
       initial import, open and reopen, chapter navigation, extended narration, seeking and stopping,
       switching documents, and memory recovery after closing the reader. The edition has 1,402
       chapters, 52,845 segments, 940,111 words and 4,921,093 extracted characters before joining.
+- [ ] **Deletion compatibility and phone restrictions.** Confirm legacy authenticated clients
+      can still delete ordinary imported documents. Verify paired phones are refused when trying
+      to delete documents or manage book downloads, and that combined book-and-cache removal
+      requires host authorization.
 
 ## Focused browser evidence
 
