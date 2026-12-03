@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Purpose: Omit selected character ranges from speech while keeping their source text intact."""
+"""Purpose: Omit selected character ranges from speech while keeping their source text intact.
+
+Scope: Clip ranges to voice slices, repair joins, and identify text with nothing left to say.
+Does NOT belong: Storing ranges or synthesizing audio.
+"""
 
 from __future__ import annotations
 

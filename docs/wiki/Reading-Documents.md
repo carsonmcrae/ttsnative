@@ -236,21 +236,17 @@ clears the automatic rules. **Preview rule** and **Preview ordinary** use the sa
 | Paragraph boundary | Add 0 to 10 seconds after a paragraph, including at the end of a section.                |
 | Heading            | Add 0 to 10 seconds after a heading.                                                     |
 
-You can create one rule per trigger. An explicit sentence delivery style takes priority over either
-pace rule. With both pace rules enabled, bold takes priority when the same sentence also contains
-italics. An explicit sentence pause takes priority over either automatic pause. A passage can use
-both a pace rule and a pause rule. The reader keeps the original words, pronunciations, and cast.
-
-Bold and italic rules adjust the pace of the whole matching sentence, including its unformatted
-words. Kokoro and Piper support these pace changes. When a sentence mixes voices, any voice without
-speaking pace control uses its usual delivery. Pause rules work with any voice. Use
-[paragraph indentation](#paragraph-indentation) to change the reading layout.
+You can create one rule per trigger. Sentence delivery styles override pace rules, and explicit
+sentence pauses override automatic pauses. Bold takes priority if both pace rules match. Pace and
+pause rules can apply together. Pace changes cover the whole sentence, including unformatted words.
+In sentences with mixed voices, Kokoro and Piper support pace changes, and other voices use their
+usual delivery. Pauses work with any voice. Rules preserve the original words, pronunciations, and
+cast. Use [paragraph indentation](#paragraph-indentation) to change the reading layout.
 
 New imports retain authored bold and italic formatting from Markdown, HTML, EPUB, and directly
-formatted Word runs. Reimport an older book to pick up formatting cues it did not retain. Visual
-formatting inferred from PDF or from custom CSS is outside these rules. A reading-text edit that
-rewrites several formatted runs can drop uncertain matches. Restoring the original text restores
-its authored ranges.
+formatted Word runs. Reimport older books to pick up missing formatting. Formatting from PDFs or
+custom CSS falls outside these rules. Editing several formatted runs can drop uncertain matches.
+Restoring the original text recovers its authored ranges.
 
 Playback and new audio exports use the book's saved rules. Each export run uses the rule settings
 it starts with. Resuming an export checks its saved clips against the current rules. Library
@@ -258,21 +254,18 @@ backups keep the rules with the book. A new or revised reading copy starts with 
 
 ## Ignore part of a sentence in narration
 
-Highlight the exact word, phrase, or symbol in the reader and choose **Ignore in narration** from
-the selection tools. For example, in “She found [page 12] the missing letter,” select just
-“[page 12].” The narrator reads “She found the missing letter.” The selected words stay visible,
-searchable, and available to copy and download. The omission applies to playback and new audio
-exports of that book. For a full sentence, the reader also offers **Skip** in **Voice & effect**.
+Select a word, phrase, or symbol and choose **Ignore in narration**. In “She found [page 12] the
+missing letter,” select “[page 12]” to hear “She found the missing letter.” Omitted text stays
+visible, searchable, and available to copy and download. Playback and new audio exports omit it
+from speech. For a whole sentence, use **Skip** in **Voice & effect**.
 
 From a focused sentence, use **Shift + Right Arrow** to select from the beginning or
 **Shift + Left Arrow** to select from the end. Press **Tab** to reach the selection tools.
 
-Select the marked text and choose **Read aloud again**, or open **Ignored text** in the current
-section to restore an entry with the keyboard. Saved omissions stay with the book and its library
-backup, including when you read on a paired phone. Reimporting creates a fresh copy with its own
-omissions. Pause an active audio export before changing
-the book's omissions. If a reading-text edit overlaps an omission, restore that passage to
-narration first, then edit and select the new text.
+Choose **Read aloud again** on marked text, or restore it with the keyboard from **Ignored text** in
+the current section. Omissions stay with the book in backups and on paired phones. A reimport has
+its own omissions. Pause an active export before changing omissions. Before editing text that
+overlaps an omission, restore it to narration, then edit and select the new text.
 
 ## Fixing a word's pronunciation
 
@@ -377,24 +370,19 @@ where the voice provides them.
 
 ### Paragraph indentation
 
-In **Reading settings**, turn on **Indent paragraphs** to indent the first line of each paragraph
-by default. The book saves this display preference on the current device.
-
-On the computer running TTSNative, choose **Edit text** in the reader and select a paragraph.
-Set **Paragraph indentation** before selecting **Save edit**.
+Turn on **Reading settings → Indent paragraphs** to set the book's first-line indent default on this
+device. On the computer running TTSNative, choose **Edit text** in the reader, select a paragraph,
+set **Paragraph indentation**, and choose **Save edit**.
 
 - **Use book default** follows **Indent paragraphs** on the device where you read.
 - **Indent** indents the first line even with the book default off.
 - **No indent** keeps the first line flush even with the book default on.
 
-The individual choice is saved with that book in the library and appears when you read on a paired
-phone. Splitting a paragraph gives the new paragraphs its indentation choice. Removing a paragraph
-also removes its saved choice. Undoing a split in **Edit history** brings the paragraph back
-together with its previous indentation. Restoring the original text returns the restored
-paragraphs to **Use book default**.
-
-Library backups include saved indentation choices. These choices control the reading layout.
-Use [narration rules](#narration-rules) for automatic pauses after paragraphs.
+Individual choices stay with the book, including on paired phones and in backups. Splitting a
+paragraph passes its choice to the new paragraphs. Removing a paragraph removes its choice.
+Undoing a split in **Edit history** restores the previous paragraph and indentation. Restoring the
+original text returns restored paragraphs to **Use book default**. For automatic pauses after
+paragraphs, use [narration rules](#narration-rules).
 
 ## Resume
 

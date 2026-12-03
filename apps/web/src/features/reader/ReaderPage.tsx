@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: The reading view for one document.
- * Scope: Load and follow the document in the player, coordinate section navigation, and
- *   compose reading settings, document tools, and the viewed section.
+ * Scope: Player document, section navigation, reading settings, tools, and the viewed section.
+ * Does NOT belong: Playback internals or sentence rendering.
  */
 import { ListTree, PenLine } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';

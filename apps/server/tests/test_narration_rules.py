@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Purpose: Verify per-book narration rules through import, playback, previews, and exports."""
+"""Purpose: Verify per-book narration rules through import, playback, previews, and exports.
+
+Scope: Revision checks, rule precedence, preview audio, cache reuse, and export cues.
+Does NOT belong: Parser-specific emphasis extraction or reader UI interactions.
+"""
 
 import zipfile
 from io import BytesIO

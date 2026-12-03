@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Purpose: Test manual paragraph indentation, its revision history and its independence from audio."""
+"""Purpose: Test manual paragraph indentation, its revision history and its independence from audio.
+
+Scope: Changes, split and merge, undo, heading validation, and portable recovery.
+Does NOT belong: Reader rendering or engine-specific timing.
+"""
 
 from pathlib import Path
 from typing import Any

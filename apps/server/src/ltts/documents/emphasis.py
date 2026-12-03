@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Keep authored bold and italic ranges aligned to readable text and safe text corrections."""
+"""Purpose: Keep authored bold and italic ranges aligned to reading text.
+
+Scope: Normalize inline runs and carry their offsets through segmentation and text revisions.
+Does NOT belong: Parsing individual document formats or applying narration rules.
+"""
 
 from __future__ import annotations
 

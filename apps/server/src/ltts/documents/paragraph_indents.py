@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Purpose: Keep display-only indentation on physical paragraphs throughout a text revision."""
+"""Purpose: Keep display-only indentation on physical paragraphs throughout a text revision.
+
+Scope: Carry, update, undo, and store per-paragraph indentation overrides.
+Does NOT belong: Changing spoken delivery or rendering the reader.
+"""
 
 from __future__ import annotations
 

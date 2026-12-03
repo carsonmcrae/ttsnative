@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Purpose: Read, add, and restore precise speech-only text selections."""
+"""Purpose: Read, add, and restore precise speech-only text selections.
+
+Scope: Document API routes for a section's ignored ranges and updates.
+Does NOT belong: Range storage, edit remapping, or speech preparation.
+"""
 
 from typing import Annotated
 

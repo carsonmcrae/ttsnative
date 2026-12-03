@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Authored emphasis follows the spoken text through import, segmentation and revisions."""
+"""Purpose: Verify authored emphasis stays aligned with reading text.
+
+Scope: Imported ranges, sentence and line boundaries, and edits and undo.
+Does NOT belong: Engine delivery or audio exports.
+"""
 
 import io
 import json

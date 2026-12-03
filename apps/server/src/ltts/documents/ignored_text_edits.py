@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Purpose: Rebase speech-only ranges through an unambiguous paragraph correction."""
+"""Purpose: Rebase speech-only ranges through an unambiguous paragraph correction.
+
+Scope: Map stored offsets to revised sentences and reject edits that overlap an omission.
+Does NOT belong: Creating omissions through the API or removing text from speech.
+"""
 
 from __future__ import annotations
 

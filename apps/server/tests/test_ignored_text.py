@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Purpose: Verify exact ignored selections through the document API, revision history and backups."""
+"""Purpose: Verify exact ignored selections through the document API, revision history and backups.
+
+Scope: Unicode offsets, skip and restore, conflicting edits, and portable recovery.
+Does NOT belong: Audio rendering details and reader UI interactions.
+"""
 
 import json
 from pathlib import Path

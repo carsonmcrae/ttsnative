@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Purpose: Verify ignored phrases are excluded by the shared synthesis and export path."""
+"""Purpose: Verify ignored phrases are excluded by the shared synthesis and export path.
+
+Scope: Text joins, cast and pause preservation, silent clips, and resumed exports.
+Does NOT belong: Range editing or rendering ignored text in the reader.
+"""
 
 import numpy as np
 import pytest

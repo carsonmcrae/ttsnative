@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Purpose: Read and update a book's narration rules through the document API."""
+"""Purpose: Read and update a book's narration rules through the document API.
+
+Scope: Get saved rules and replace them with a revision-checked update.
+Does NOT belong: Rule matching or preview audio.
+"""
 
 from fastapi import APIRouter
 

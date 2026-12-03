@@ -3,9 +3,8 @@
 /**
  * Purpose: Framework-free playback engine for continuous, progressive document narration.
  * Scope: Sentence playback, prefetch, skip handling, progress, voice and pace changes, and sleep.
- *   The generation counter prevents outdated async requests from replacing the current audio.
+ * Does NOT belong: React bindings or reader UI.
  */
-
 import type { WordTime } from '@/lib/wordTiming';
 import type { ControllerDeps, PlayerError, SegmentAudio } from './controllerDependencies';
 
