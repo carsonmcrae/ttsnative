@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Dialog';
 import { StatusRegion } from '@/components/ui/Feedback';
 import { Field, Select } from '@/components/ui/Field';
+import { resetInterfaceSounds } from '@/lib/interfaceSounds';
 import { usePlaybackPreferences } from './PreferenceSections';
 
 const scopes = {
@@ -19,7 +20,7 @@ const scopes = {
     label: 'All app and reading preferences',
     completion: 'Appearance and playback defaults restored.',
     preview:
-      'Restore device appearance, reading and writing appearance, playback and the default voice.',
+      'Restore device appearance, reading and writing appearance, playback, interface sounds and the default voice.',
   },
   appearance: {
     label: 'Appearance',
@@ -71,7 +72,10 @@ export function RestoreDefaults({
     } else {
       void restore(
         () => {
-          if (scope === 'all') restoreAppearance();
+          if (scope === 'all') {
+            restoreAppearance();
+            resetInterfaceSounds();
+          }
           if (scope === 'reading') restoreReading();
           complete();
         },

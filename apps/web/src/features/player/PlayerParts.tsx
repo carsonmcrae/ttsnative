@@ -85,6 +85,7 @@ export function Transport({
       />
       <IconButton
         label={playing ? 'Pause' : 'Play'}
+        data-interface-sound={playing ? 'pause' : 'play'}
         variant="primary"
         size="lg"
         className="rounded-full"

@@ -17,10 +17,10 @@ elsewhere, with the licence notice. Anyone can rebuild the files, bit for bit, f
 | Waves on the shore (`waves.mp3`)             | nature     | 12.0 s | Slow waves breaking and washing back.         |
 | A crackling fire (`fire-crackle.mp3`)        | nature     | 8.0 s  | A fire with a low glow, crackles and pops.    |
 | Crickets at night (`crickets.mp3`)           | nature     | 8.5 s  | A few crickets chirping.                      |
-| Birdsong (`birdsong.mp3`)                    | nature     | 6.5 s  | Two birds trading short phrases.              |
-| An owl's hoot (`owl.mp3`)                    | animals    | 3.2 s  | Two soft hoots.                               |
+| Birdsong (`birdsong.mp3`)                    | nature     | 6.5 s  | Fourteen short synthetic chirps.              |
+| An owl's hoot (`owl.mp3`)                    | animals    | 3.2 s  | Two soft, descending hoot-like tones.         |
 | A wolf's howl (`wolf-howl.mp3`)              | animals    | 5.0 s  | A single long howl.                           |
-| A dog barking (`dog-bark.mp3`)               | animals    | 2.6 s  | Three barks.                                  |
+| A dog barking (`dog-bark.mp3`)               | animals    | 2.6 s  | Three synthetic bark-like bursts.             |
 | Horse's hooves (`horse-hooves.mp3`)          | animals    | 5.5 s  | A horse galloping past.                       |
 | A creaking door (`door-creak.mp3`)           | doors      | 2.4 s  | An old door opening slowly on dry hinges.     |
 | A door closing (`door-close.mp3`)            | doors      | 1.7 s  | A door closed with a soft thump and a latch.  |
@@ -30,7 +30,7 @@ elsewhere, with the licence notice. Anyone can rebuild the files, bit for bit, f
 | Footsteps on stone (`footsteps-stone.mp3`)   | footsteps  | 4.7 s  | Six steps on stone with a little echo.        |
 | Footsteps on gravel (`footsteps-gravel.mp3`) | footsteps  | 4.44 s | Six crunching steps on gravel.                |
 | Running footsteps (`footsteps-run.mp3`)      | footsteps  | 3.5 s  | Ten quick, light steps.                       |
-| A ticking clock (`clock-tick.mp3`)           | household  | 4.0 s  | A clock ticking once a second.                |
+| A ticking clock (`clock-tick.mp3`)           | household  | 4.0 s  | Alternating tick and tock, 0.5 seconds apart. |
 | A clock chiming (`clock-chime.mp3`)          | household  | 6.5 s  | A clock striking three.                       |
 | A tolling bell (`bell-toll.mp3`)             | fantasy    | 7.0 s  | A large bell tolling twice.                   |
 | Clashing swords (`sword-clash.mp3`)          | fantasy    | 2.0 s  | Two strikes of steel on steel.                |
@@ -40,7 +40,7 @@ elsewhere, with the licence notice. Anyone can rebuild the files, bit for bit, f
 | An explosion (`explosion.mp3`)               | impacts    | 4.2 s  | A blast with a long rumble and debris.        |
 | A passing car (`car-pass.mp3`)               | vehicles   | 5.5 s  | A car approaching and driving past.           |
 | A passing train (`train-pass.mp3`)           | vehicles   | 10.0 s | A train clattering past with a whistle.       |
-| A murmuring crowd (`crowd-murmur.mp3`)       | ambience   | 9.5 s  | Many voices talking, none of them clear.      |
+| A murmuring crowd (`crowd-murmur.mp3`)       | ambience   | 9.5 s  | Layered noise in a crowd-like loop.           |
 | A city in the distance (`city-distant.mp3`)  | ambience   | 9.5 s  | Far-off traffic and a horn.                   |
 | Humming machinery (`machine-hum.mp3`)        | mechanical | 6.5 s  | A steady electrical hum with a faint tick.    |
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Observe small, locally stored appearance preferences without remounting consumers.
+ * Purpose: Observe small device-local preferences without remounting consumers.
  * Scope: Same-window updates, other tabs, and a session fallback if the browser blocks storage.
  * Does NOT belong: Schema validation or the presentation of a preference.
  */

@@ -9,6 +9,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { DICTATION_INPUT_KEY } from '@/lib/deviceSettings';
+import { INTERFACE_SOUNDS_KEY } from '@/lib/interfaceSounds';
 import { DevicePreferenceBackups } from './DevicePreferenceBackups';
 import {
   collectDevicePreferences,
@@ -55,6 +56,7 @@ it('collects only supported preference values and retains the storage encoding o
     writingAppearance: ['ltts.writingAppearance', { canvas: 'plain', width: 'standard' }],
     readingControls: ['ttsnative.reader.reading-settings-open', true],
     narrationVolume: ['ltts.narrationVolume', 36],
+    interfaceSounds: [INTERFACE_SOUNDS_KEY, { enabled: true, volume: 27 }],
     music: ['ltts.music', { volume: 17, trackId: 'imported:ambient-1' }],
     soundEffects: ['ltts.sfx', { volume: 52, intensity: 'minimal' }],
     voiceFavorites: ['ltts.voiceFavorites', ['kokoro:af_heart', 'custom:local-voice']],
@@ -83,7 +85,7 @@ it('collects only supported preference values and retains the storage encoding o
   });
   const reads = vi.spyOn(Storage.prototype, 'getItem');
   const backup = collectDevicePreferences();
-  expect(backup).toMatchObject({ count: 18, skipped: 0 });
+  expect(backup).toMatchObject({ count: 19, skipped: 0 });
   expect(reads.mock.calls.map(([key]) => key)).toEqual(expected.map(({ key }) => key));
   expect(JSON.parse(backup.text)).toEqual({
     format: FORMAT,
@@ -126,6 +128,7 @@ it.each([
   ],
   ['nested unknown property', contents({ music: { volume: 55, token: 'private' } }), 'unsupported'],
   ['nested invalid data', contents({ readingText: { size: 'unknown' } }), 'unsupported'],
+  ['invalid interface volume', contents({ interfaceSounds: { volume: -5 } }), 'unsupported'],
   ['unknown custom theme accent', contents({ customTheme: { accent: '#ffffff' } }), 'unsupported'],
   ['empty preference object', contents({ recordingCleanup: {} }), 'unsupported'],
   ['scalar volume string', contents({ narrationVolume: '30' }), 'unsupported'],

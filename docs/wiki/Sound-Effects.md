@@ -17,6 +17,13 @@ Effects never change the narration: they play on a separate audio path with thei
 limiter, so a loud effect cannot clip or drown the voice. If a sound fails to load, it is skipped and
 the narration carries on.
 
+## Interface sounds
+
+Open **Settings → Playback → Interface sounds** to hear short cues for app actions such as selecting
+controls, completing a task, or deleting an item. Interface sounds are off by default. The switch and
+volume are saved on this device, and you can preview the cues before using them. The Reader's
+**Sound effects** channel controls the scene sounds in your book independently.
+
 ## Import a sound effect
 
 On the computer running TTSNative, open **Settings → Music & sound effects**.
@@ -80,17 +87,14 @@ ambience stops when you leave its sentences and starts again when you return.
 
 ## The sounds
 
-The bundled library has 36 sounds across weather, nature, animals, doors, footsteps, household,
-fantasy, impacts, vehicles, atmosphere and machines. Every one was synthesised from a recipe in the
-repository, so there are no recordings and nothing to license beyond the project's MIT licence;
-`apps/web/public/sfx/CREDITS.md` lists them. Importing your own sounds is not supported yet.
+The bundled library has 36 synthesized sounds across weather, nature, animals, doors, footsteps,
+household, fantasy, impacts, vehicles, atmosphere and machines. All 36 use the project's MIT licence.
 
-Eight of them are marked **Experimental** in the library: the dog, owl, wolf, horse, birdsong,
-crowd, breaking glass and clashing swords, whose real sources the synthesis cannot yet make
-convincing. They are never suggested automatically, and a reading experience never places them;
-you can still add one by hand if it suits your book. Sounds never play louder than the narration:
-by default they sit well under it, and even at the loudest settings an effect only reaches the
-narration's own level.
+Dog, owl, wolf, horse, birdsong, crowd, breaking glass and clashing swords are marked
+**Experimental**. These clips approximate their named sounds and are available for manual placement.
+Preview a clip under **Reader → Sounds → Add an effect** before choosing it for a scene. Use an
+[imported WAV](#import-a-sound-effect) if you prefer a recording. The default volume keeps effects
+below the narration, and the limiter caps the loudest settings at the narration's level.
 
 ## Where your arrangement lives
 

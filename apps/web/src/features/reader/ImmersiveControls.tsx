@@ -134,6 +134,7 @@ function PrimaryControls({
         />
         <IconButton
           label={playing ? 'Pause' : 'Play'}
+          data-interface-sound={playing ? 'pause' : 'play'}
           icon={
             playing ? <Pause size={19} aria-hidden="true" /> : <Play size={19} aria-hidden="true" />
           }

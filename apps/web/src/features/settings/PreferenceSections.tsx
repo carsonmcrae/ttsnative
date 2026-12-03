@@ -30,6 +30,7 @@ import { DEFAULT_CUSTOM_THEME, DEFAULT_THEME, useCustomTheme, useTheme } from '@
 import { useWritingAppearance } from '@/lib/writingAppearance';
 import { BackgroundDesignControls } from './BackgroundDesignControls';
 import { DocumentAppearanceControls } from './DocumentAppearanceControls';
+import { InterfaceSoundSettings } from './InterfaceSoundSettings';
 import { ContrastControls, ThemeControls } from './ThemeControls';
 
 export function useAppearancePreferences() {
@@ -165,6 +166,7 @@ export function PlaybackSection() {
       ) : null}
       {preferences.isPending ? <StatusRegion>Loading playback preferences…</StatusRegion> : null}
       {preferences.data ? <PlaybackOptions prefs={preferences.data} /> : null}
+      <InterfaceSoundSettings />
     </Section>
   );
 }

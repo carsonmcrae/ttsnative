@@ -12,7 +12,7 @@
  */
 import { FileAudio } from 'lucide-react';
 import { FailureBanner } from '@/components/ui/RecoverableError';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ApiError } from '@/api/client';
 import { useExportDetail, useStartExport } from '@/api/exportQueries';
@@ -23,6 +23,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { Banner } from '@/components/ui/Feedback';
 import { ExportStatus, FfmpegHelp } from '@/features/exports/ExportStatus';
 import { RESUMABLE } from '@/features/exports/exportText';
+import { playInterfaceSound } from '@/lib/interfaceSounds';
 import { AudiobookDetails, useDetailsDraft } from './AudiobookDetails';
 import type { ExportChoices } from './ExportOptions';
 import { choicesToRequest, ExportOptions } from './ExportOptions';
@@ -76,8 +77,19 @@ export function ExportDialog({
   const startingNow = useRef(false); // guards the moment before `starting` re-renders
   const start = useStartExport();
   const job = useJob(jobId);
+  const lastReportedStatus = useRef<{ id: string; status: string } | null>(null);
   const stopped = job.data ? RESUMABLE.has(job.data.status) : false;
   const saved = useExportDetail(jobId, stopped);
+
+  const status = job.data?.status;
+  useEffect(() => {
+    if (!open || !jobId || !status) return;
+    if (lastReportedStatus.current?.id === jobId && lastReportedStatus.current.status === status)
+      return;
+    lastReportedStatus.current = { id: jobId, status };
+    if (status === 'succeeded') playInterfaceSound('success');
+    if (status === 'failed') playInterfaceSound('failure');
+  }, [jobId, open, status]);
 
   const current: ExportChoices = {
     ...choices,
@@ -100,6 +112,7 @@ export function ExportDialog({
       });
       setJobId(created.id);
     } catch (error) {
+      playInterfaceSound('failure');
       setProblem(error);
     } finally {
       startingNow.current = false;

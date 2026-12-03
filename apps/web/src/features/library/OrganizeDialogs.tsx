@@ -13,6 +13,7 @@ import { FailureBanner } from '@/components/ui/RecoverableError';
 import { describeError } from '@/api/client';
 import { useCreateCollection, useOrganize, useTags, useUpdateShelf } from '@/api/libraryQueries';
 import { useDeleteDocument } from '@/api/queries';
+import { playInterfaceSound } from '@/lib/interfaceSounds';
 import type { Collection, DocumentSummary, Folder, Genre, WorkType } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog, Dialog } from '@/components/ui/Dialog';
@@ -360,8 +361,10 @@ function DeleteDialog({ documents, onClose }: Readonly<DialogProps>) {
         if (controller.getState().document?.id === doc.id) controller.unload();
         completed += 1;
       }
+      playInterfaceSound('trash');
       onClose();
     } catch {
+      playInterfaceSound('failure');
       setRemaining(remaining.slice(completed));
       setBusy(false);
     }

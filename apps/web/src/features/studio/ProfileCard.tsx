@@ -150,6 +150,7 @@ export function ProfileCard({
           designed
             ? 'The saved voice and its cached audio were removed.'
             : 'The recording and its generated audio were removed.',
+          'trash',
         );
       },
     });

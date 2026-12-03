@@ -40,7 +40,7 @@
       "id": "reading-and-listening",
       "title": "Read, listen and find your place",
       "summary": "Play from a sentence, move through chapters, search a book and save bookmarks.",
-      "terms": "play pause listen narrator chapter heading contents bookmark note continue resume sleep timer text reading position audio immersive reading mode focus sepia fullscreen zen reading zoom magnify",
+      "terms": "play pause listen narrator chapter heading contents bookmark note continue resume sleep timer text reading position audio immersive reading mode focus sepia fullscreen zen reading zoom magnify interface sounds button clicks success delete cues",
       "target": "playback",
       "steps": [
         "Open a document in Library. Choose Play to resume, or select the sentence where you want the narration to start.",
@@ -54,7 +54,8 @@
         "Use the player to change speed, start a sleep timer, or mix background music and sound effects where available.",
         "The player starts at the largest size that fits. Hover over the player or move keyboard focus to it to find the resize grip and Close reader button.",
         "Drag the grip down or scroll down over it to shrink the player. Choose Close reader in the upper-right corner and confirm to save your place and close the book.",
-        "In Settings → Playback, use Play each sentence to repeat a passage before the player advances."
+        "In Settings → Playback, use Play each sentence to repeat a passage before the player advances.",
+        "Interface sounds are off by default. In Settings → Playback, you can turn on button and action sounds, set the volume, and preview a cue."
       ],
       "example": "Choose two plays per sentence for listening practice.",
       "related": [

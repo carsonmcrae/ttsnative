@@ -14,6 +14,14 @@ import { Spinner } from './Spinner';
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'subtle';
 type Size = 'sm' | 'md' | 'lg';
 
+const CUES: Record<Variant, string> = {
+  primary: 'primary',
+  secondary: 'action',
+  subtle: 'action',
+  ghost: 'quiet',
+  danger: 'caution',
+};
+
 const VARIANTS: Record<Variant, string> = {
   primary: 'bg-accent text-accent-fg hover:bg-accent-hover shadow-soft',
   secondary: 'bg-surface text-text border border-line-strong hover:bg-surface-2 shadow-soft',
@@ -70,6 +78,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       className={buttonClasses(variant, size, className)}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
+      data-interface-sound={CUES[variant]}
       {...rest}
     >
       {loading ? <Spinner size={size === 'sm' ? 14 : 16} /> : icon}
@@ -98,6 +107,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       type={type ?? 'button'}
       aria-label={label}
       title={label}
+      data-interface-sound={CUES[variant]}
       className={cn(
         buttonClasses(variant, size),
         'px-0',

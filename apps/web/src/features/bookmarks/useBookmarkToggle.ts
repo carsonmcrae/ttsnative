@@ -22,7 +22,7 @@ export function useBookmarkToggle(documentId: string | null, segmentIndex: numbe
   const toggle = () => {
     if (existing) {
       remove.mutate(existing.id, {
-        onSuccess: () => toast.notify('success', 'Bookmark removed'),
+        onSuccess: () => toast.notify('success', 'Bookmark removed', undefined, 'trash'),
         onError: fail,
       });
     } else {

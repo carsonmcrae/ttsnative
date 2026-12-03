@@ -200,3 +200,47 @@ dismissed suggestions never return.
   and the music and effects tests open the mixer through one helper.
 - **Ready for a pull request?** Yes, as an opt-in feature that is off by default and plays nothing
   until a reader accepts a suggestion; the branch is local until the owner authorises a push.
+
+## December 3 catalog audit
+
+All 36 shipped MP3s decoded as 48 kHz mono, with distinct SHA-256 hashes and sizes and durations
+matching their manifest. Eleven are loops. The mix checks cover peak and loudness bounds.
+These checks establish which audio plays and at what level. Recognizing the intended event still
+requires listening, especially beneath narration.
+
+The five corrected library descriptions now match the recipes. Clock Tick alternates a tick and a
+tock at half-second intervals, with eight transients in the four-second loop. The dog clip has
+three short bursts at roughly 0.20, 0.62 and 1.45 seconds, combining pitch sweeps and filtered noise.
+The owl has two descending tones with added noise, and Birdsong produces 14 short glides. Crowd
+Murmur layers 40 filtered noise signals. For rain, water and some household effects the recipes
+describe simpler sound textures, but the audit does not establish how believable those cues are.
+Each file, event mapping and automatic-suggestion setting is unchanged. The existing eight
+experimental effects remain available for manual placement.
+
+The creator pages below list Creative Commons 0 and describe the original audio. These are leads
+for a listening comparison. None was downloaded or passed a listening review in this audit.
+
+| Effect   | Candidate                                                                                            | Detail to check when listening                                                                |
+| -------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Dog      | [Two field-recorded barks by ivolipa](https://freesound.org/people/ivolipa/sounds/328729/)           | Keep the bark recognizable at the default mix level.                                          |
+| Owl      | [Edited outdoor hoots by DreamSavvyr](https://freesound.org/people/DreamSavvyr/sounds/787733/)       | Choose two clearly audible hoots.                                                             |
+| Wolf     | [Sanctuary recording by Paresh](https://freesound.org/people/Paresh/sounds/158780/)                  | This is a group. Look for an isolated howl before retaining the singular label.               |
+| Horse    | [Recorded gallop by Max_Headroom](https://freesound.org/people/Max_Headroom/sounds/175356/)          | The horse circles the microphone. Check the gallop and snort before choosing the description. |
+| Birdsong | [Garden recording by WhisperingEarth](https://freesound.org/people/WhisperingEarth/sounds/798842/)   | Trim a passage dominated by birds.                                                            |
+| Crowd    | [Theatre foyer recording by trezz77](https://freesound.org/people/trezz77/sounds/546676/)            | Check for intelligible conversation and audible loop boundaries.                              |
+| Glass    | [Recorded windowpane break by hifijohn](https://freesound.org/people/hifijohn/sounds/341070/)        | Keep the initial break and the settling shards.                                               |
+| Swords   | [Recorded composite clash by loudernoises](https://freesound.org/people/loudernoises/sounds/334169/) | Check that the strike reads distinctly as steel.                                              |
+
+The local [listening panel](sound-effects-listening.html) can play the shipped clips alone or against
+a narration file chosen on the device. A replacement needs a matched-level comparison, a record of
+its per-file source and licence, and checks for the file, mix and loop where applicable. Existing
+documents refer to stable sound IDs, so a replacement under an existing ID must serve the same event.
+
+## Interface feedback references
+
+macOS has a separate switch for interface sounds, including moving items to the Trash, and lets
+people audition and adjust alerts. Discord lets users control audible notifications independently
+of visual feedback. TTSNative uses that separation for its optional controls, with a short cue for
+confirmed deletion and distinct success and error sounds alongside the existing visible feedback.
+[macOS Sound settings](https://support.apple.com/en-euro/guide/mac-help/mchl9777ee30/27/mac/27) ·
+[Discord Notifications settings](https://support.discord.com/hc/en-us/articles/218892547--Mobile-Notifications-Settings-101)

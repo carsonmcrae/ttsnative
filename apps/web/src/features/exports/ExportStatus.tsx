@@ -23,6 +23,7 @@ import { Banner, ProgressBar } from '@/components/ui/Feedback';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { reportError } from '@/lib/errorReports';
 import { formatBytes, formatDuration, pluralize } from '@/lib/format';
+import { afterInterfaceSound } from '@/lib/interfaceSounds';
 import { EXPORT_HELP_URL, exportResult, isSingleAudioFile, savedText, TOUCH } from './exportText';
 import { SendToShelf } from './SendToShelf';
 
@@ -200,7 +201,9 @@ function DeleteExport({ job }: Readonly<{ job: JobOut }>) {
         }
         confirmLabel="Delete file"
         busy={remove.isPending}
-        onConfirm={() => remove.mutate(job.id, { onSuccess: () => setOpen(false) })}
+        onConfirm={() =>
+          remove.mutate(job.id, { onSuccess: afterInterfaceSound('trash', () => setOpen(false)) })
+        }
       />
     </>
   );

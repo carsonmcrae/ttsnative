@@ -9,6 +9,7 @@
 import { CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { playInterfaceSound } from '@/lib/interfaceSounds';
 import { IconButton } from './Button';
 import { ErrorReference } from './ErrorReference';
 
@@ -22,7 +23,7 @@ interface ToastItem {
 }
 
 interface ToastApi {
-  notify: (tone: ToastTone, title: string, description?: string) => void;
+  notify: (tone: ToastTone, title: string, description?: string, cue?: 'trash') => void;
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
@@ -68,9 +69,10 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
   );
 
   const notify = useCallback<ToastApi['notify']>(
-    (tone, title, description) => {
+    (tone, title, description, cue) => {
       const id = nextId.current++;
       setItems((current) => [...current.slice(-3), { id, tone, title, description }]);
+      if (tone !== 'info') playInterfaceSound(tone === 'success' ? (cue ?? 'success') : 'failure');
       if (tone !== 'error') globalThis.setTimeout(() => dismiss(id), AUTO_DISMISS_MS);
     },
     [dismiss],
