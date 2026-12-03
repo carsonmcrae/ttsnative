@@ -212,7 +212,12 @@ function ImmersiveControls({
               aria-expanded={mode.controlsOpen}
               aria-controls={id}
               title="Reading controls"
-              className="min-h-[44px] min-w-[44px] gap-1.5 rounded-full bg-bg px-2.5 text-xs text-muted shadow-none"
+              variant={mode.toolbarVisible ? 'ghost' : 'secondary'}
+              className={
+                mode.toolbarVisible
+                  ? 'size-[44px] px-0'
+                  : 'min-h-[44px] min-w-[44px] gap-1.5 rounded-full bg-bg px-2.5 text-xs text-muted shadow-none'
+              }
               icon={
                 mode.toolbarVisible ? (
                   <Ellipsis size={19} aria-hidden="true" />

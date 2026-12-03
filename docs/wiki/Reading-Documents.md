@@ -74,13 +74,12 @@ uploading them again.
 
 ## Immersive Reading Mode
 
-From TTSNative 2.6.0, choose **Immersive reading mode** in the Reader for a centered, scrolling
+From TTSNative 2.6.0, choose the **Immersive reading mode** icon in the Reader for a centered, scrolling
 column. Narration, highlighting, your place and selection actions carry through as you switch.
 
-The compact toolbar shows progress and offers play and pause, section navigation, **Contents**
-for chapters and bookmarks, and **Reading preferences**. Open **Reading controls** to choose
-**Hide reading toolbar** or **Show reading toolbar**. Choose **Show audio player** for seeking,
-voice, speed, bookmarks and the mixer.
+The compact toolbar shows progress and offers playback, **Contents**, and **Reading preferences**.
+Use **Reading controls** to hide or show it. Choose **Show audio player** to seek, change voices or
+speed, add bookmarks, and adjust the mixer.
 
 Use **Reading preferences** for text width, size, typeface, spacing, and highlighting.
 **App theme** changes the palette across TTSNative. Immersive mode uses the same appearance

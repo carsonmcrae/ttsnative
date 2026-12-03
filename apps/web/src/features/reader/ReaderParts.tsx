@@ -105,14 +105,14 @@ export function ReaderHeader({
           >
             {playLabel(playing, resuming)}
           </Button>
-          <Button
+          <IconButton
             ref={immersiveEntry}
-            icon={<Maximize2 size={16} aria-hidden="true" />}
+            label="Immersive reading mode"
+            icon={<Maximize2 size={18} aria-hidden="true" />}
+            variant="secondary"
             onMouseDown={(event) => event.preventDefault()}
             onClick={onImmersive}
-          >
-            Immersive reading mode
-          </Button>
+          />
         </div>
       </div>
     </header>

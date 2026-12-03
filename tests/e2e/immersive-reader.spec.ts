@@ -120,6 +120,7 @@ test('supports a keyboard-accessible toolbar, Zen, fullscreen and device prefere
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await openBook(page);
+  await expect(enterButton(page)).toHaveText('');
   const indent = page.locator('.reader-text p').first();
   const originalIndent = await indent.evaluate(
     (paragraph) => getComputedStyle(paragraph).textIndent,
@@ -128,6 +129,7 @@ test('supports a keyboard-accessible toolbar, Zen, fullscreen and device prefere
 
   await enterButton(page).press('Enter');
   await expect(controlsButton(page)).toBeFocused();
+  await expect(controlsButton(page)).toHaveCSS('border-top-width', '0px');
   await expect(controlsButton(page)).toHaveAttribute('aria-expanded', 'false');
   await expect(exitButton(page)).toBeHidden();
   await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toBeHidden();
