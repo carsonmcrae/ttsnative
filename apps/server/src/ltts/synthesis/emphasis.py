@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Purpose: Apply local emphasis to measured word timings without resynthesizing a phrase."""
+"""Purpose: Apply local emphasis to measured word timings without resynthesizing a phrase.
+
+Scope: Map authored ranges to spoken words and apply tapered, bounded gain to their audio.
+Does NOT belong: Voice inference, word timing production, or sentence-wide pace settings.
+"""
 
 from __future__ import annotations
 

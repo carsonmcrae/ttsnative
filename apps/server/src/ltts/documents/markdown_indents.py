@@ -4,6 +4,7 @@
 
 Scope: Recover authored em spaces on parsed paragraphs before inline parsing. The original
 source, code blocks, and CommonMark's ASCII indentation rules remain intact.
+Does NOT belong: Persistence or indentation in other document formats.
 """
 
 import re

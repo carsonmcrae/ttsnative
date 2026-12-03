@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Purpose: Verify exact word projection and bounded, click-free audio emphasis."""
+"""Purpose: Verify exact word projection and bounded, click-free audio emphasis.
+
+Scope: Omitted words, cast offsets, and gain confined to timed audio samples.
+Does NOT belong: Installed-engine playback and export tests (``test_inference.py``).
+"""
 
 import numpy as np
 import pytest
