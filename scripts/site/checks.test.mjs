@@ -205,6 +205,18 @@ test('the production-mode build keeps new claims gated and advertises the two ve
   assert.ok(home.includes('"softwareVersion": "2.3.0"'));
   assert.match(home, /id="speech"/);
   assert.match(home, /aria-current="page">Home/);
+  const homeLinks = new Set(
+    [...home.matchAll(/<a\b[^>]*\shref="([^"]+)"/gi)].map((match) => match[1]),
+  );
+  for (const slug of [
+    'offline-text-to-speech',
+    'pdf-accessibility',
+    'convert-epub-pdf-to-audiobook',
+  ]) {
+    const url = base + '/guides/' + slug + '/';
+    assert.ok(homeLinks.has(url), 'Discoverable from the homepage: ' + url);
+    assert.ok(sitemapXml.includes('<loc>' + url + '</loc>'), 'Included in the sitemap: ' + url);
+  }
   assert.match(features, /"@type":"VideoObject"/);
   assert.match(features, /<a class="skip" href="#main">Skip to content<\/a>\s*<header/);
   assert.doesNotMatch(features, /Simple TTS for a quick listen|Harbor Narrator/);

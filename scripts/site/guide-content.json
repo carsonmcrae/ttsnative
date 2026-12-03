@@ -195,8 +195,8 @@
     },
     {
       "slug": "pdf-accessibility",
-      "title": "Listen to PDFs with highlighting and handle scanned pages",
-      "description": "Learn how to check a PDF’s text layer, prepare image-only pages and follow narration with a readable layout.",
+      "title": "Read a PDF aloud on Windows, including scanned pages",
+      "description": "Use TTSNative to listen to a PDF with sentence highlighting. Check the text layer and prepare scanned pages so they can be read aloud.",
       "audience": "For students, proofreaders and anyone who benefits from hearing a document while following its text.",
       "steps": [
         "Try selecting a sentence in your current PDF viewer. If the page has selectable text, add it to Library. Read the import warnings and check a page with columns, footnotes or unusual layout.",

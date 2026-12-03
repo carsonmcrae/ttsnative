@@ -140,6 +140,17 @@ audit. Compare post-deployment performance on the same origin and network condit
 5. Use first-party aggregated referrer or campaign data for identifiable AI-search links if the
    host makes it available. Record unavailable reporting as unknown. Keep only aggregate counts
    and public routes. The site and app add no tracking, fingerprinting, or telemetry for this work.
+   Use Google's Generative AI report for clicks and impressions within Search. Those figures also
+   appear in overall Search performance. Use Bing's AI Performance report for citations and grounding
+   queries, with web clicks tracked separately.
+
+Track the homepage for broad queries such as “text to speech,” “TTS,” and “free text to speech.”
+Track the guide URLs for “offline text to speech Windows,” “read PDF aloud,” and “convert EPUB to
+audiobook.” Record the exact dates covered by each report and compare the same search type and
+date ranges. GitHub's traffic report counts visits and clones for the repository. Keep those
+separate from traffic arriving at `ttsnative.com`.
+
+[Google Search AI reporting](https://developers.google.com/search/blog/2026/12/search-generative-ai-insights) · [Bing AI Performance](https://www.bing.com/webmasters/help/ai-performance-9f8e7d6c)
 
 ```powershell
 node scripts/site/build-site.mjs --out .tools/site-candidate --base-url https://ttsnative.com --releases github --expect-installer 2.3.0

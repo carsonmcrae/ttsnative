@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://ttsnative.com/"><strong>Website</strong></a> ·
-  <a href="https://ttsnative.com/#download"><strong>Get TTSNative for Windows</strong></a> ·
+  <a href="https://ttsnative.com/install/"><strong>Get TTSNative for Windows</strong></a> ·
   <a href="#quick-start"><strong>Install from source</strong></a> ·
   <a href="https://github.com/carsonmcrae/ttsnative/wiki"><strong>User guide</strong></a> ·
   <a href="https://github.com/carsonmcrae/ttsnative/releases/latest"><strong>Latest release</strong></a> ·
@@ -34,16 +34,16 @@ a narration voice from a recording of yourself, with your consent built in.
 TTSNative is free and open source (MIT). It was called **Local TTS** until version 2.0.
 
 **Which version has what.** The badge above names the newest published release, which you can
-[download for Windows 11](https://ttsnative.com/#download). The Windows installer first came with
+[download for Windows 11](https://ttsnative.com/install/). The Windows installer first came with
 [2.1.0](docs/releases/2.1.0.md) and sound effects with [2.2.0](docs/releases/2.2.0.md). This page
 describes the code on `main`, which a source install runs, so it can be ahead of the newest release.
 Each version's [release notes](docs/releases/) say exactly what it has.
 
 <p align="center">
-  <a href="https://ttsnative.com/#overview"><img src="docs/media/ttsnative-promo-poster.webp" alt="TTSNative showcase video: any document, read aloud" width="860" /></a>
+  <a href="https://ttsnative.com/features/#overview"><img src="docs/media/ttsnative-promo-poster.webp" alt="TTSNative showcase video: any document, read aloud" width="860" /></a>
   <br />
-  <a href="https://ttsnative.com/#overview"><strong>▶ Watch the overview (0:45)</strong></a> (the voice-over is spoken by TTSNative)
-  · <a href="https://ttsnative.com/#demo"><strong>▶ Watch the demo (2:23)</strong></a> (recorded from the running app, with its real narration)
+  <a href="https://ttsnative.com/features/#overview"><strong>▶ Watch the overview (0:45)</strong></a> (the voice-over is spoken by TTSNative)
+  · <a href="https://ttsnative.com/features/#demo"><strong>▶ Watch the demo (2:23)</strong></a> (recorded from the running app, with its real narration)
 </p>
 
 ![The reader narrating a document with the current sentence highlighted](docs/images/reader-light.png)
@@ -106,7 +106,7 @@ Each version's [release notes](docs/releases/) say exactly what it has.
 
 ## Quick start
 
-**Windows 11 (x64):** [get the app from the Microsoft Store or download the direct installer](https://ttsnative.com/#download).
+**Windows 11 (x64):** [get the app from the Microsoft Store or download the direct installer](https://ttsnative.com/install/).
 Both include the default voices for offline reading and your data stays in your user folder. The Store
 updates its copy. The direct installer can trigger a Windows SmartScreen warning, and updates are
 verified by the app. See the [Windows app guide](docs/wiki/Windows-App.md).
@@ -154,13 +154,13 @@ Limits (configurable): 25 MB per file, 2 million characters, 2,000 PDF pages.
 
 ## Platforms
 
-| Platform                | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows 11, Windows app | [Published](https://ttsnative.com/#download) since 2.1.0. Every change to it is built and tested by CI on GitHub's Windows Server 2025 runners: an installer smoke test (silent install, real speech, an MP3 export, every page), data kept across a close and a crash, and the update path (a bad signature or broken download refused, a verified update installed). The interactive installer and SmartScreen prompt are checked by hand before each major or minor release ([details](docs/guides/windows-app-testing.md)). |
-| Windows, macOS, Linux   | From source. Server unit and API tests run in CI on Ubuntu 24.04, Windows Server 2025 and macOS 15; web tests and the Playwright journeys on Ubuntu. The full app was not manually tested on macOS or Linux.                                                                                                                                                                                                                                                                                                                    |
-| Chrome / Edge, Firefox  | ✅ End-to-end tested                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Safari                  | Tested with Playwright's WebKit build; not verified on real Apple hardware                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Phones                  | Layout and playback tested with Pixel 7 and iPhone 13 emulation; see [LAN access](docs/guides/lan-access.md) to try it on a real phone and [what works where](docs/wiki/What-Works-Where.md)                                                                                                                                                                                                                                                                                                                                    |
+| Platform                | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Windows 11, Windows app | [Published](https://ttsnative.com/install/) since 2.1.0. Every change to it is built and tested by CI on GitHub's Windows Server 2025 runners: an installer smoke test (silent install, real speech, an MP3 export, every page), data kept across a close and a crash, and the update path (a bad signature or broken download refused, a verified update installed). The interactive installer and SmartScreen prompt are checked by hand before each major or minor release ([details](docs/guides/windows-app-testing.md)). |
+| Windows, macOS, Linux   | From source. Server unit and API tests run in CI on Ubuntu 24.04, Windows Server 2025 and macOS 15; web tests and the Playwright journeys on Ubuntu. The full app was not manually tested on macOS or Linux.                                                                                                                                                                                                                                                                                                                   |
+| Chrome / Edge, Firefox  | ✅ End-to-end tested                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Safari                  | Tested with Playwright's WebKit build; not verified on real Apple hardware                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Phones                  | Layout and playback tested with Pixel 7 and iPhone 13 emulation; see [LAN access](docs/guides/lan-access.md) to try it on a real phone and [what works where](docs/wiki/What-Works-Where.md)                                                                                                                                                                                                                                                                                                                                   |
 
 ## Voices and models
 

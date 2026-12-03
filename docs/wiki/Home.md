@@ -12,9 +12,9 @@ voice model is installed. Install the [Windows app](Windows-App) on Windows 11, 
 
 ## Watch it
 
-- [Demo video](https://ttsnative.com/#demo)
+- [Demo video](https://ttsnative.com/features/#demo)
   (2:23): recorded from the running app, with its real narration.
-- [Showcase video](https://ttsnative.com/#overview)
+- [Showcase video](https://ttsnative.com/features/#overview)
   (0:45): an overview whose voice-over is spoken by TTSNative.
 
 ## Start here

@@ -20,7 +20,7 @@ Import an EPUB or a text-based PDF you have permission to use. Start playback an
 
 Media
 
-• App walkthrough with captions: https://ttsnative.com/#demo
+• App walkthrough with captions: https://ttsnative.com/features/#demo
 • Reader screenshot — follow along as the app reads: https://ttsnative.com/images/reader-light.png
 • Library screenshot — find imported documents: https://ttsnative.com/images/library.png
 • Voice sample — Heart, a built-in English voice: https://ttsnative.com/audio/af_heart.mp3
