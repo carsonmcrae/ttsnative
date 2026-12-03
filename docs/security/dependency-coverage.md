@@ -79,20 +79,25 @@ inactive app-owned downloads and require an explicit user action.
 
 ## Windows acceptance
 
-Run these checks on both the signed Direct installer and the Store-certified package when the
-integrated candidate is available.
+Active Development owns publication acceptance for the signed Direct installer and the
+Store-certified package. Source qualification is supporting evidence. Acceptance requires
+results from the installed packages on both channels.
 
-1. Confirm the two reconciliation receipts bind the certified package bytes, protected candidate
-   tag and exact commit. The package stage attests the Store upload. Existing acceptance also
-   verifies the Store-installed files and signing footprint.
-2. Exercise a clean install and upgrades with pre-existing Chatterbox CPU, Chatterbox CUDA and
-   Voice Designer installations. Read the active workers' interpreter and PyTorch versions.
+1. Exercise clean installation and an upgrade from published 2.5.0 on both channels.
+   Verify the installed CPython 3.12.16 and uv 0.13.8 versions.
+2. Run the document-import security regression checks against the installed server, including
+   ordinary DOCX and EPUB imports, bounded bzip2 and LZMA cases, and recovery after archive
+   limit errors.
+3. Exercise installation and upgrades with pre-existing Chatterbox CPU, Chatterbox CUDA and
+   Voice Designer environments. Read the active workers' interpreter and PyTorch versions.
    Verify narration and a saved voice on each installed engine.
-3. Interrupt repair or start it offline with an older download cached. Try the current build with
+4. Interrupt repair or start it offline with an older download cached. Try the current build with
    an older restored runtime record. Check that the stale worker does not start, retry with
    approved artifacts, and verify installed versions, saved voices and shared cache retention.
-4. On the first candidate prepared with the inventory workflow, verify both receipts are
-   available for promotion. The old candidate format did not produce those receipts.
+5. Require both reconciliation receipts for promotion. Verify that they bind the certified
+   package hashes, protected candidate tag, exact source commit, and build attestations.
+   Verify the Store-installed files and signing footprint.
+6. Run integrated advisory audits and complete the full release validation.
 
 See [Windows release security history](release-security-history.md) for preserved installer
 provenance, historical exposure and rollback policy.

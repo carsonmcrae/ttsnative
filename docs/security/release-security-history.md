@@ -57,9 +57,13 @@ For each retained artifact, preserve the version and channel, release URL and so
 length, original SHA-256 and detached signature or Store identity proof, runtime manifest, and
 available SBOM, attestations, and recovery evidence. Hold executable bytes apart from recordings,
 libraries, credentials, and real user data. Verify a recovered copy against the original checksum
-and applicable signature before executing it. Publish changed binaries under a new version with
+and applicable signature before executing it. A valid signature authenticates the original bytes.
+Earlier signed installers can still contain known vulnerabilities. Publish changed binaries under a new version with
 their own evidence. A version-specific retention, notice, removal, tag, updater, or channel change
 requires the maintainer's explicit decision. See [Release process](../guides/release-process.md).
+
+The maintainer owns the historical security record. The installer retention and rollback workstream
+uses it for version-specific warnings before installation, rollback, and update deferral.
 
 ## Before a rollback or temporary deferral
 

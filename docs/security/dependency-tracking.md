@@ -1,9 +1,30 @@
 # Dependency advisory tracking
 
-Reviewed December 3, 2026. The TTSNative maintainer owns triage and release decisions. Dates are
-review points in Central time. Reassess sooner when an upstream fix ships, the dependency graph or
-trust boundary changes, or a new platform is included in a release. The audit retains findings
-independently of their release disposition.
+Reviewed December 3, 2026. The TTSNative maintainer owns ongoing security maintenance, triage,
+and release decisions. Active Development owns [packaged Windows acceptance](dependency-coverage.md#windows-acceptance).
+Dates are in Central time. Reassess sooner when a relevant upstream fix becomes eligible, the
+dependency graph or trust boundary changes, or a new platform is included in a release.
+
+| Next review       | Accountable owner    | Work to qualify                                                                                                                     |
+| ----------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| December 10, 2026 | TTSNative maintainer | Patched optional interpreters for Chatterbox CPU, Chatterbox CUDA, and Voice Designer, including CPython 3.11.18 where appropriate. |
+| December 12, 2026 | TTSNative maintainer | Tauri and Chrono dependency changes after the applicable cooldown.                                                                  |
+| December 17, 2026 | TTSNative maintainer | Qwen, Accelerate, Transformers, and upstream review of [Qwen PR #402](https://github.com/QwenLM/Qwen3-TTS/pull/402).                |
+| January 4, 2027   | TTSNative maintainer | The zbus migration and the resolved lockfile and target-specific graphs.                                                            |
+
+For each optional interpreter candidate, verify provenance, clean installation, upgrade of an
+existing environment, saved-reference compatibility, CPU or CUDA inference as appropriate, and
+rejection of restored stale runtimes. Record the installed version, reachable input paths,
+remaining advisories, and release disposition. Library-level offline settings constrain the
+inference libraries. Operating-system network isolation requires a separate system policy.
+
+The maintainer follows upstream Qwen PR #402 through review. Keep downstream changes limited to
+upstream feedback or a demonstrated technical issue. Shipping the locally modified wheel requires
+separate maintainer approval.
+
+[Scorecard alert #28](https://github.com/carsonmcrae/ttsnative/security/code-scanning/28) stays open
+until a successful fresh scan of `main` verifies that its findings are resolved. Audits preserve
+findings independently of their release disposition.
 
 **Release rule.** Block on broken provenance or hash verification, a compromised runtime trust
 boundary, and a successful upgrade that activates a disallowed runtime. An informational dependency
@@ -145,8 +166,11 @@ prerelease line before rc2. CPython bounds ZIP decompressor output in the fixed 
 The qualified 3.12.16 interpreter accepted ordinary bzip2 and LZMA document members and
 recovered after the application refused a smaller archive budget. Zstandard ZIP support
 is absent from that interpreter. Both Chatterbox extras and Voice Designer used 3.11.16 in
-the tested installations. They have separate update paths and remain in the optional
-interpreter review. [PSF version ranges and fix references](https://github.com/psf/advisory-database/blob/main/advisories/python/PSF-2026-39.json)
+the tested installations. They have separate update paths. The optional interpreter finding
+remains tracked for the reviewed audio and text inference paths with app-controlled model artifacts.
+Packaged server acceptance remains a release gate because the server handles untrusted archives.
+Reassess that disposition if an optional worker gains a reachable untrusted archive path.
+[PSF version ranges and fix references](https://github.com/psf/advisory-database/blob/main/advisories/python/PSF-2026-39.json)
 
 | CVE and reference                                                                                | Affected pinned interpreter and app exposure                                                                                                                                                                                                                               | Qualification                                                                                                                        |
 | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
