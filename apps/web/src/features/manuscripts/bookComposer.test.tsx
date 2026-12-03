@@ -7,7 +7,7 @@
  */
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, beforeAll, expect, it } from 'vitest';
 import {
   documentDetail,
   json,
@@ -58,6 +58,10 @@ async function open(routes: Record<string, unknown> = {}) {
   return { ...api, ...app, user };
 }
 
+beforeAll(async () => {
+  await import('./ManuscriptEditor');
+});
+
 afterEach(() => localStorage.clear());
 
 it('retains draft text, source selection and one editor across workspace switches', async () => {
@@ -67,12 +71,21 @@ it('retains draft text, source selection and one editor across workspace switche
   fireEvent.change(editor, { target: { value: 'An unsaved draft under moonlight.' } });
   editor.setSelectionRange(3, 10);
 
-  await user.click(button('Open Book Composer'));
+  await user.click(button('Open writing workspace'));
   expect(text()).toBe(editor);
   expect(editor).toHaveValue('An unsaved draft under moonlight.');
   expect([editor.selectionStart, editor.selectionEnd]).toEqual([3, 10]);
   expect(outline()).toHaveTextContent('5 words');
+  expect(details).toThrow();
+  await user.click(button('Details'));
   expect(details()).toHaveTextContent('1 min');
+  fireEvent.change(within(details()).getByLabelText('Manuscript title'), {
+    target: { value: ' ' },
+  });
+  expect(screen.getByRole('heading', { name: 'Untitled manuscript' })).toBeVisible();
+  fireEvent.change(within(details()).getByLabelText('Manuscript title'), {
+    target: { value: manuscript.title },
+  });
   await user.selectOptions(within(details()).getByLabelText('Page width'), 'narrow');
   expect(editor.closest('.writing-desk-text')).toHaveStyle('--writing-width: 52ch');
   await user.selectOptions(within(details()).getByLabelText('Typeface'), 'mono');
@@ -95,8 +108,10 @@ it('retains draft text, source selection and one editor across workspace switche
 });
 
 it('offers keyboard and drag organization and finds or replaces Markdown in either scope', async () => {
-  const { user } = await open();
-  await user.click(button('Open Book Composer'));
+  const { user, calls } = await open({
+    ['PUT ' + base]: { ...manuscript, revision: 2 },
+  });
+  await user.click(button('Open writing workspace'));
   const item = (index: number) => within(outline()).getAllByRole('listitem')[index]!;
   const transfer = { setData: () => undefined };
   fireEvent.dragOver(item(0), { dataTransfer: transfer });
@@ -143,6 +158,12 @@ it('offers keyboard and drag organization and finds or replaces Markdown in eith
   expect(text()).toHaveTextContent('We carried a $& lamp to camp.');
   await user.click(within(outline()).getByRole('button', { name: /Arrival/ }));
   expect(text().querySelector('strong')).toHaveTextContent('lantern');
+  await user.click(button('Save draft'));
+  await waitFor(() =>
+    expect(calls.find(({ method }) => method === 'PUT')?.query.get('protect_previous')).toBe(
+      'true',
+    ),
+  );
 });
 
 it('validates the chapter size before replacing any literal matches', async () => {
@@ -158,7 +179,7 @@ it('validates the chapter size before replacing any literal matches', async () =
   ).toEqual({ tooLong: 'Departure' });
 
   const { user } = await open({ ['GET ' + base]: { ...manuscript, chapters: selected } });
-  await user.click(button('Open Book Composer'));
+  await user.click(button('Open writing workspace'));
   await user.click(button('Find and replace'));
   await user.type(screen.getByLabelText('Text to find'), 'lantern');
   await user.click(button('Find matches'));
@@ -171,7 +192,10 @@ it('validates the chapter size before replacing any literal matches', async () =
 });
 
 it('plays chapter and full-book previews through the app player and marks an old copy', async () => {
-  const copy = documentDetail({ id: 'd'.repeat(32), title: 'Field Notes — reading copy (rev. 1)' });
+  const copy = documentDetail({
+    id: 'd'.repeat(32),
+    title: 'Field Notes — narration preview (rev. 1)',
+  });
   const earlier = { ...manuscript, chapters: [{ ...chapters[0]!, text: '' }, chapters[1]!] };
   let fail = false;
   let deliver!: (document: typeof copy) => void;
@@ -185,7 +209,7 @@ it('plays chapter and full-book previews through the app player and marks an old
             deliver = resolve;
           }),
   });
-  await user.click(button('Open Book Composer'));
+  await user.click(button('Open writing workspace'));
   expect(button('Listen to saved chapter')).toBeDisabled();
   await user.click(button('Listen to saved manuscript'));
   await waitFor(() =>
@@ -211,11 +235,15 @@ it('plays chapter and full-book previews through the app player and marks an old
   await waitFor(() => expect(media.play).toHaveBeenCalledTimes(2));
   const previewCalls = calls.filter(({ path }) => path === base + '/read');
   expect(
-    previewCalls.map(({ query }) => [query.get('expected_revision'), query.get('chapter_id')]),
+    previewCalls.map(({ query }) => [
+      query.get('expected_revision'),
+      query.get('chapter_id'),
+      query.get('authoring_preview'),
+    ]),
   ).toEqual([
-    ['1', null],
-    ['1', chapters[1]!.id],
-    ['1', chapters[1]!.id],
+    ['1', null, 'true'],
+    ['1', chapters[1]!.id, 'true'],
+    ['1', chapters[1]!.id, 'true'],
   ]);
   await user.click(button('Markdown source'));
   fireEvent.change(text(), { target: { value: 'Another change while listening.' } });

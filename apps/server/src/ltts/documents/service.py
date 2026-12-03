@@ -21,7 +21,8 @@ from typing import NamedTuple, cast
 from ltts.common import MB, ensure_free_space, new_id
 from ltts.config import Settings
 from ltts.documents import cleanup
-from ltts.documents.cleanup_store import Annotation, records
+from ltts.documents.authoring_preview import AuthoringPreview
+from ltts.documents.cleanup_store import records
 from ltts.documents.details import MAX_AUTHOR_CHARS
 from ltts.documents.emphasis import original_formats
 from ltts.documents.extract_html import decode_html
@@ -61,7 +62,7 @@ from ltts.documents.structures import (
     SectionInfo,
     Segment,
 )
-from ltts.documents.styling import KINDS
+from ltts.documents.styling import checked_annotations
 from ltts.documents.url_import import fetch_page
 from ltts.errors import BusyError, ConflictError, DocumentExtractionError, UnsupportedDocumentError
 
@@ -93,14 +94,6 @@ _BUSY_WAIT_S = 30.0
 _RECENT_PREVIEWS = MAX_PDF_REVIEW_RANGES
 _RECENT_MARKDOWN_DRAFTS = 4
 _SIMPLE_TTS_EXTENSIONS = frozenset({".txt", ".md", ".markdown", ".pdf", ".docx", ".epub"})
-
-
-def _checked(rows: list[Annotation]) -> list[Annotation]:
-    """The cleanup's annotations, checked like any other before they are stored."""
-    for _, kind, value in rows:
-        if not KINDS[kind](value):
-            raise ValueError(f"invalid {kind} annotation")
-    return rows
 
 
 class DocumentService:
@@ -182,6 +175,7 @@ class DocumentService:
         title: str | None = None,
         author: str | None = None,
         verified_text_chars: int | None = None,
+        preview: AuthoringPreview | None = None,
     ) -> DocumentDetail:
         """Import a file. A checksum-verified catalog edition may carry its measured text size."""
         try:
@@ -192,7 +186,7 @@ class DocumentService:
             extraction = self._run_extraction(path, doc_type, Path(label).stem, max_text_chars=text_limit)
             if title is not None:
                 extraction = replace(extraction, title=title)
-            return self._store(extraction, _Source(doc_type, label, size, sha256, path), author=author)
+            return self._store(extraction, _Source(doc_type, label, size, sha256, path), author=author, preview=preview)
         finally:
             path.unlink(missing_ok=True)
 
@@ -442,6 +436,7 @@ class DocumentService:
         *,
         author: str | None = None,
         edited_markdown: str | None = None,
+        preview: AuthoringPreview | None = None,
     ) -> DocumentDetail:
         doc_type, filename, size, sha256, content = source
         segments, sections = segment_extraction(extraction)
@@ -486,8 +481,9 @@ class DocumentService:
             },
             sections,
             segments,
-            _checked(records(findings)),
+            checked_annotations(records(findings)),
             source=content,
+            preview=preview,
         )
         for annotation in marked:
             assert self._marks is not None  # noqa: S101 - annotations only come from speech marks
@@ -496,4 +492,4 @@ class DocumentService:
             "document stored",
             extra={"document_id": document_id, "type": doc_type.value, "segments": len(segments)},
         )
-        return self._repo.get(document_id)
+        return self._repo.get(document_id, opened=preview is None)

@@ -24,9 +24,14 @@
 
 [data-app-shell]:has(:is([data-immersive-reader], [data-composer-focus]))
   :is([data-immersive-shell-chrome], [data-desktop-title-bar='browser']),
+[data-app-shell]:has([data-book-composer]) [data-immersive-shell-chrome],
 :fullscreen [data-app-shell]:has([data-immersive-reader]) [data-desktop-title-bar='native'],
 [data-app-shell]:has([data-immersive-reader]:not([data-immersive-player])) [data-app-player] {
   display: none;
+}
+
+[data-app-shell]:has([data-book-composer]) {
+  --app-sidebar-width: 0px;
 }
 
 [data-immersive-reader] {

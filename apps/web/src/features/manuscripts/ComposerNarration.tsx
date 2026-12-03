@@ -40,7 +40,7 @@ export function ComposerNarration({
     mutationFn: ({ revision, chapterId }: PreviewRequest) =>
       api<DocumentDetail>('/api/manuscripts/' + saved.id + '/read', {
         method: 'POST',
-        query: { expected_revision: revision, chapter_id: chapterId },
+        query: { expected_revision: revision, chapter_id: chapterId, authoring_preview: true },
       }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: keys.documents, exact: true });

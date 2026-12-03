@@ -30,7 +30,7 @@ Use **Download** to choose Word, Markdown, EPUB, HTML, or plain text. Word inclu
 
 ## Work in Book Composer
 
-From an open manuscript, choose **Open Book Composer** to expand the same draft. You can return to Writing Desk with the current chapter and unsaved edits still in place. Use the chapter outline to navigate and reorder the manuscript. Use search to find phrases across chapters, or replace text in the current chapter or across the manuscript. In a Markdown chapter, replacements apply to the stored source, including any matching markup. Close the outline and details when you want more writing space.
+From an open manuscript, choose **Open writing workspace** to expand the same draft. You can return to Writing Desk with the current chapter and unsaved edits still in place. Use the chapter outline to navigate and reorder the manuscript. Use **Find and replace** to search or replace text in one chapter or across the manuscript. Replacements apply to the stored Markdown source, including any matching markup. Choose **Details** for manuscript metadata, chapter estimates and writing appearance, or **Focus mode** for more space to write.
 
 Preview a saved chapter while editing in Composer. The player follows the saved revision and tells you when the draft has changed since that preview. To assign voices and pronunciation, add narration cues, or export a full audiobook, use **Open reading copy** from a saved revision and work in the Library Reader. The reading copy and its audio stay associated with that revision. [Export an audiobook](../wiki/Exporting-Audio.md)
 

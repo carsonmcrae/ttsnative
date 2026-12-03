@@ -18,9 +18,10 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import TypeAdapter
 
 from ltts.common import ensure_free_space, new_id
-from ltts.container import ServicesDep
+from ltts.container import Services, ServicesDep
 from ltts.db import BEGIN_IMMEDIATE
-from ltts.documents.schemas import DocumentDetail
+from ltts.documents.authoring_preview import AuthoringPreview
+from ltts.documents.schemas import MAX_TITLE_CHARS, DocumentDetail
 from ltts.errors import AppError, ConflictError, ForbiddenError, NotFoundError
 from ltts.manuscript_export import DOWNLOAD_TYPES, ManuscriptDownload, markdown_manuscript, render_manuscript
 from ltts.manuscript_history import archive, archived_revision, revision_metadata, revisions
@@ -37,6 +38,7 @@ from ltts.manuscript_models import (
     RevisionReason,
     count_manuscript_words,
 )
+from ltts.manuscript_recovery_queue import destructive_edit, queue_recovery
 from ltts.manuscript_store import chapter_data, current_manuscript, insert_manuscript, manuscript_saved_at
 from ltts.storage_router import local_peer
 
@@ -99,7 +101,12 @@ def get_manuscript(manuscript_id: ManuscriptId, services: ServicesDep) -> Manusc
 
 
 @router.put("/{manuscript_id}")
-def save_manuscript(manuscript_id: ManuscriptId, body: ManuscriptWrite, services: ServicesDep) -> Manuscript:
+def save_manuscript(
+    manuscript_id: ManuscriptId,
+    body: ManuscriptWrite,
+    services: ServicesDep,
+    protect_previous: Annotated[bool, Query(description="Preserve a recovery point before a bulk edit.")] = False,
+) -> Manuscript:
     if len({chapter.id for chapter in body.chapters}) != len(body.chapters):
         raise AppError("Each chapter needs its own identifier.", code="duplicate_chapter")
     if sum(len(chapter.text) for chapter in body.chapters) > services.settings.max_text_chars:
@@ -121,6 +128,8 @@ def save_manuscript(manuscript_id: ManuscriptId, body: ManuscriptWrite, services
                 "word_count": words,
             }
         )
+        if protect_previous or destructive_edit(current, item):
+            queue_recovery(conn, current)
         item = _replace(conn, current, reason, item, "saved")
     services.manuscript_protection.saved()
     return item
@@ -184,6 +193,7 @@ def restore_manuscript_revision(
         if revision == current.revision:
             return current
         replacement = archived_revision(conn, current, revision)
+        queue_recovery(conn, current)
         item = _replace(conn, current, reason, replacement, "restored")
     services.manuscript_protection.saved()
     return item
@@ -209,6 +219,7 @@ def read_manuscript(
     services: ServicesDep,
     chapter_id: Annotated[str | None, Query(pattern=r"^[0-9a-f]{32}$")] = None,
     expected_revision: Annotated[int | None, Query(ge=1)] = None,
+    authoring_preview: Annotated[bool, Query()] = False,
 ) -> DocumentDetail:
     item = get_manuscript(manuscript_id, services)
     if expected_revision is not None:
@@ -223,6 +234,33 @@ def read_manuscript(
     if not any(chapter.text.strip() for chapter in item.chapters):
         raise AppError("Write some text before opening a reading copy.", code="empty_manuscript")
     source = codecs.BOM_UTF8 + markdown_manuscript(item, cover=False).encode()
+    digest = hashlib.sha256(source).hexdigest()
+    if not authoring_preview:
+        return _ingest_reading_copy(services, item, source, digest, f"{label} — reading copy (rev. {item.revision})")
+    identity = f"{item.revision}/{item.updated_at}/{digest}"
+    preview = AuthoringPreview(f"{item.id}/{chapter_id or 'whole'}", identity)
+    suffix = f" — narration preview (rev. {item.revision})"
+    title = label[: MAX_TITLE_CHARS - len(suffix)].rstrip() + suffix
+    with preview.lock():
+        if document_id := preview.reusable_document(services.db):
+            try:
+                existing = services.document_repo.get(document_id, opened=False)
+            except NotFoundError:
+                pass  # The owner removed the preview after the lookup.
+            else:
+                if not existing.has_cover:
+                    return existing
+        return _ingest_reading_copy(services, item, source, digest, title, preview)
+
+
+def _ingest_reading_copy(
+    services: Services,
+    item: Manuscript,
+    source: bytes,
+    digest: str,
+    title: str,
+    preview: AuthoringPreview | None = None,
+) -> DocumentDetail:
     folder = services.settings.path("tmp")
     ensure_free_space(folder, len(source), services.settings.min_free_disk_mb)
     path = folder / f"{new_id()}.md"
@@ -232,9 +270,10 @@ def read_manuscript(
             path,
             item.title.replace("/", "–").replace("\\", "–") + ".md",
             len(source),
-            hashlib.sha256(source).hexdigest(),
-            title=f"{label} — reading copy (rev. {item.revision})",
+            digest,
+            title=title,
             author=item.author,
+            preview=preview,
         )
     finally:
         path.unlink(missing_ok=True)

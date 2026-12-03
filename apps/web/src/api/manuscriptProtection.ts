@@ -45,6 +45,10 @@ export function openManuscriptBackupFolder() {
   return api(root + '/open', { method: 'POST' });
 }
 
+export function chooseManuscriptBackupFolder() {
+  return api<{ directory: string | null }>(root + '/choose-directory', { method: 'POST' });
+}
+
 export function listManuscriptSnapshots(signal: AbortSignal) {
   return api<ManuscriptSnapshot[]>(root + '/snapshots', { signal });
 }

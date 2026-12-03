@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi import Path as RoutePath
 from fastapi.concurrency import run_in_threadpool
 
-from ltts.common import MB, save_request_body
+from ltts.common import MB, ApiModel, save_request_body
 from ltts.container import ServicesDep
 from ltts.errors import ConflictError
 from ltts.manuscript_backup import ManualBackup, ProtectionSettings, ProtectionStatus, SnapshotInfo, snapshot_info
@@ -28,6 +28,10 @@ router = APIRouter(
     prefix="/api/recovery/manuscripts", tags=["manuscript protection"], dependencies=[Depends(require_host)]
 )
 SnapshotId = Annotated[str, RoutePath(pattern=r"^[0-9a-f]{32}-[0-9a-f]{32}$")]
+
+
+class DirectoryChoice(ApiModel):
+    directory: str | None
 
 
 @router.get("")
@@ -44,6 +48,11 @@ def protection_settings(body: ProtectionSettings, services: ServicesDep) -> Prot
 def show_backup_directory(services: ServicesDep) -> Response:
     services.manuscript_protection.open_directory()
     return Response(status_code=204)
+
+
+@router.post("/choose-directory")
+def choose_backup_directory(services: ServicesDep) -> DirectoryChoice:
+    return DirectoryChoice(directory=services.manuscript_protection.choose_directory())
 
 
 @router.post("/backup")

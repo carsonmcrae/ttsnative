@@ -2877,6 +2877,23 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/recovery/manuscripts/choose-directory': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Choose Backup Directory */
+    post: operations['choose_backup_directory_api_recovery_manuscripts_choose_directory_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/recovery/manuscripts/inspect-upload': {
     parameters: {
       query?: never;
@@ -4846,6 +4863,11 @@ export type components = {
       /** Skipped */
       skipped: number;
     };
+    /** DirectoryChoice */
+    DirectoryChoice: {
+      /** Directory */
+      directory: string | null;
+    };
     /** DiscoveryResults */
     DiscoveryResults: {
       /** Hits */
@@ -6442,6 +6464,8 @@ export type components = {
     };
     /** ProtectionStatus */
     ProtectionStatus: {
+      /** Canchoosedirectory */
+      canChooseDirectory: boolean;
       /** Directory */
       directory: string | null;
       /** Enabled */
@@ -7061,6 +7085,8 @@ export type components = {
       author: string;
       /** Backedupat */
       backedUpAt?: string | null;
+      /** Bytes */
+      bytes?: number | null;
       /** Chaptercount */
       chapterCount?: number | null;
       /**
@@ -12740,7 +12766,10 @@ export interface operations {
   };
   save_manuscript_api_manuscripts__manuscript_id__put: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Preserve a recovery point before a bulk edit. */
+        protect_previous?: boolean;
+      };
       header?: never;
       path: {
         manuscript_id: string;
@@ -12811,6 +12840,7 @@ export interface operations {
   read_manuscript_api_manuscripts__manuscript_id__read_post: {
     parameters: {
       query?: {
+        authoring_preview?: boolean;
         chapter_id?: string | null;
         expected_revision?: number | null;
       };
@@ -13903,6 +13933,26 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  choose_backup_directory_api_recovery_manuscripts_choose_directory_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DirectoryChoice'];
         };
       };
     };

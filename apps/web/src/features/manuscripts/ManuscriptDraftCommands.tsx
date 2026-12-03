@@ -35,8 +35,8 @@ export function DraftCommands({ editor }: Readonly<{ editor: Editor }>) {
   const hasText = draft.chapters.some(({ text }) => text.trim());
   const needsSave = busy || dirty;
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
+    <div data-draft-commands className="flex flex-col gap-2">
+      <div data-draft-actions className="flex flex-wrap items-center gap-2">
         <Button
           variant="primary"
           icon={<Save size={16} />}
@@ -88,7 +88,19 @@ export function DraftCommands({ editor }: Readonly<{ editor: Editor }>) {
   );
 }
 
-export function CrashRecovery({ editor }: Readonly<{ editor: Editor }>) {
+export function ManuscriptDraftFeedback({ editor }: Readonly<{ editor: Editor }>) {
+  const { save, read, exporting, conflict } = editor;
+  const error = [save.error, read.error, exporting.error].find(Boolean);
+  return (
+    <>
+      <CrashRecovery editor={editor} />
+      {conflict ? <DraftRecovery editor={editor} /> : null}
+      {error && !conflict ? <Banner tone="error">{describeError(error)}</Banner> : null}
+    </>
+  );
+}
+
+function CrashRecovery({ editor }: Readonly<{ editor: Editor }>) {
   const [confirm, setConfirm] = useState(false);
   const { recovery } = editor;
   if (recovery) {
@@ -129,7 +141,7 @@ export function CrashRecovery({ editor }: Readonly<{ editor: Editor }>) {
   ) : null;
 }
 
-export function DraftRecovery({ editor }: Readonly<{ editor: Editor }>) {
+function DraftRecovery({ editor }: Readonly<{ editor: Editor }>) {
   const [confirm, setConfirm] = useState(false);
   const { busy, copy, draft, reload } = editor;
   return (

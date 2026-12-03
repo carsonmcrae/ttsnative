@@ -24,8 +24,8 @@ from ltts.documents.cleanup import SUPERSCRIPT_DIGITS, Findings, describe, find,
 from ltts.documents.cleanup_store import is_record
 from ltts.documents.extract_pdf import extract_pdf_file
 from ltts.documents.segmenter import segment_extraction
-from ltts.documents.service import _checked
 from ltts.documents.structures import Block, ExtractedSection, Extraction, ExtractionLimits
+from ltts.documents.styling import checked_annotations
 
 ONE, TWO, THREE, FOUR = (SUPERSCRIPT_DIGITS[n] for n in range(1, 5))
 LIMITS = ExtractionLimits(1_000_000, 50, 500, 20 * 1024 * 1024, 200)
@@ -253,6 +253,6 @@ def test_the_cleanups_records_are_checked_before_they_are_stored() -> None:
     assert is_record(json.dumps({"skip": "header"})) and is_record(json.dumps({"citations": [["[3]", ""]]}))
     assert not is_record("not json") and not is_record("{}") and not is_record("[]")  # nothing, or not a record
     rows = [(0, "cleanup", json.dumps({"skip": "header"})), (0, "skip", "header")]
-    assert _checked(rows) == rows
+    assert checked_annotations(rows) == rows
     with pytest.raises(ValueError, match="invalid cleanup annotation"):
-        _checked([(0, "cleanup", "{}")])
+        checked_annotations([(0, "cleanup", "{}")])

@@ -102,6 +102,18 @@ it('keeps a paragraph-leading indent outside its opening emphasis markup', async
   expect(
     screen.getByRole('textbox', { name: 'Chapter text' }).querySelector('strong')?.textContent,
   ).toBe('Mara');
+  const reopened = screen.getByRole<HTMLElement & { editor: Editor }>('textbox', {
+    name: 'Chapter text',
+  });
+  reopened.editor.view.setProps({ handleScrollToSelection: () => true });
+  act(() => reopened.editor.commands.setTextSelection(1));
+  fireEvent.keyDown(reopened, { key: 'Tab', shiftKey: true });
+  fireEvent.keyDown(reopened, { key: 'Escape' });
+  expect(fireEvent.keyDown(reopened, { key: 'Tab' })).toBe(true);
+  await click('Markdown source');
+  expect(screen.getByRole('textbox', { name: 'Chapter text' })).toHaveValue(
+    '**Mara** lit the lantern.',
+  );
 });
 
 it('formats real content and supports undo and redo without exposing Markdown markers', async () => {

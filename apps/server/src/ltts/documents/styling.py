@@ -30,7 +30,7 @@ from ltts.common import VOICE_ID_PATTERN, ApiModel
 from ltts.db import Database
 from ltts.documents.cast_aliases import read_aliases
 from ltts.documents.cleanup import SKIP_REASONS, SkipReason
-from ltts.documents.cleanup_store import MARKERS, is_pairs, is_record
+from ltts.documents.cleanup_store import MARKERS, Annotation, is_pairs, is_record
 from ltts.documents.delivery import Line, Sentence, analyse
 from ltts.documents.ignored_text import IgnoredTextStore, restore_empty_sentence
 from ltts.documents.narration_rules import MAX_PAUSE_MS, ActiveRules, NarrationRulesStore, RuleEffects
@@ -79,6 +79,14 @@ KINDS: dict[str, Callable[[str], bool]] = {
 }
 _FIELDS = {"voice_id": "voice", "effect": "effect", "sound": "sound", "style": "style", "take": "take",
            "pause_ms": "pause"}  # fmt: skip
+
+
+def checked_annotations(rows: list[Annotation]) -> list[Annotation]:
+    """Check import-time annotations against the same constraints as edits."""
+    for _, kind, value in rows:
+        if not KINDS[kind](value):
+            raise ValueError(f"invalid {kind} annotation")
+    return rows
 
 
 class SegmentStyleOut(ApiModel):

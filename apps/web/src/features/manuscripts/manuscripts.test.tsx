@@ -7,7 +7,7 @@
  */
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import * as lan from '@/features/lan/LanIndicator';
 import { documentDetail, json, mockApi, renderWithApp } from '@/test/render';
 import ManuscriptsPage from './ManuscriptsPage';
@@ -33,6 +33,10 @@ const INITIAL: Manuscript = {
 };
 const PATH = BASE + '/' + INITIAL.id;
 const ROUTE = '/write/' + INITIAL.id;
+
+beforeAll(async () => {
+  await import('./ManuscriptEditor');
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -412,14 +416,17 @@ it('restores an explicitly chosen historical version while retaining saved metad
   expect(calls.find(({ method }) => method === 'POST')?.body).toBe('{"expectedRevision":2}');
 });
 
-it('recovers an unsaved browser draft and makes it durable through autosave', async () => {
+it('recovers a browser draft after reload interrupts a save and commits it through autosave', async () => {
   const { state, routes } = savedDraft();
-  const previous = open(routes);
+  const interrupted = holdResponse();
+  const previous = open({ ...routes, [`PUT ${PATH}`]: () => interrupted.pending });
   await screen.findByLabelText('Chapter text');
   await previous.user.click(screen.getByRole('checkbox', { name: 'Autosave' }));
   fireEvent.change(await editSource(previous.user), { target: { value: 'The window rattled.' } });
-  expect(previous.calls.some(({ method }) => method === 'PUT')).toBe(false);
+  await previous.user.click(save());
+  expect(await screen.findByText('Saving draft…')).toBeVisible();
   previous.unmount();
+  interrupted.send(json({ error: { code: 'offline', message: 'Connection closed.' } }, 503));
 
   const restarted = open(routes);
   expect(await screen.findByText('Unsaved draft available')).toBeVisible();

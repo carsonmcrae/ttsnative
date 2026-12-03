@@ -10,13 +10,11 @@ Does NOT belong: Draft editing, Library backups or rendering archive members.
 from __future__ import annotations
 
 import logging
-import re
 import sqlite3
 import threading
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import date, datetime
-from functools import lru_cache
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
@@ -29,22 +27,29 @@ from ltts.errors import AppError, ConflictError, NotFoundError
 from ltts.manuscript_backup_archive import (
     EXTENSION,
     SnapshotManifest,
-    inspect_snapshot,
     restore_snapshot,
-    verify_snapshot,
     write_snapshot,
 )
+from ltts.manuscript_backup_index import (
+    ARCHIVE_ID,
+    MANUSCRIPT_PREFIX,
+    automatic_retention,
+    indexed_snapshots,
+    known_good_snapshot,
+    manuscript_folder,
+    snapshot_files,
+)
 from ltts.manuscript_backup_paths import default_directory, file_stat, safe_directory, safe_subdirectory, show_directory
+from ltts.manuscript_backup_picker import can_choose_directory, choose_directory
 from ltts.manuscript_history import archived_revision
 from ltts.manuscript_models import ChapterId, Manuscript
+from ltts.manuscript_recovery_queue import PROTECTION_KEY, queued_revisions, resolve_recovery
 from ltts.manuscript_store import current_manuscript, insert_manuscript, manuscript_saved_at
 
 _LOG = logging.getLogger("ltts.manuscript_backup")
-_KEY = "manuscript-protection"
-_ID = re.compile(r"[0-9a-f]{32}")
-_PREFIX = "Manuscript-"
 _INTERVAL_SECONDS = 10
 _COALESCE_SECONDS = 2
+_SHUTDOWN_SECONDS = 5  # Leave time for sidecar shutdown before the Windows host's eight-second cutoff.
 _UNAVAILABLE = "The backup folder is unavailable. Reconnect the drive or check the folder’s permissions."
 State = Literal["pending", "current", "failed", "disabled"]
 
@@ -76,6 +81,7 @@ class ProtectionStatus(ApiModel):
     directory: str | None
     error: str | None
     manuscripts: list[BookProtection]
+    can_choose_directory: bool
 
 
 class SnapshotInfo(ApiModel):
@@ -90,9 +96,10 @@ class SnapshotInfo(ApiModel):
     word_count: int | None = None
     manual: bool = False
     compatible: bool = False
+    bytes: int | None = None
 
 
-def snapshot_info(manifest: SnapshotManifest) -> SnapshotInfo:
+def snapshot_info(manifest: SnapshotManifest, *, size_bytes: int | None = None) -> SnapshotInfo:
     return SnapshotInfo(
         id=f"{manifest.manuscript_id}-{manifest.id}",
         manuscript_id=manifest.manuscript_id,
@@ -105,83 +112,8 @@ def snapshot_info(manifest: SnapshotManifest) -> SnapshotInfo:
         word_count=manifest.word_count,
         manual=manifest.manual,
         compatible=True,
+        bytes=size_bytes,
     )
-
-
-def _folder(root: Path, manuscript_id: str) -> Path:
-    if _ID.fullmatch(manuscript_id) is None:
-        raise ConflictError("This manuscript has an invalid identifier.", code="manuscript_backup_invalid")
-    return root / f"{_PREFIX}{manuscript_id}"
-
-
-def _snapshots(folder: Path) -> Iterator[Path]:
-    safe_subdirectory(folder)
-    for path in folder.glob(f"*{EXTENSION}"):
-        if _ID.fullmatch(path.name.removesuffix(EXTENSION)) and file_stat(path) is not None:
-            yield path
-
-
-@lru_cache(maxsize=4000)
-def _metadata_cached(path: Path, identity: tuple[int, ...]) -> SnapshotManifest:
-    del identity
-    manifest = inspect_snapshot(path)
-    if path.name != f"{manifest.id}{EXTENSION}" or path.parent.name != f"{_PREFIX}{manifest.manuscript_id}":
-        raise ConflictError("The backup identifiers do not match.", code="manuscript_backup_invalid")
-    return manifest
-
-
-def _identity(path: Path) -> tuple[int, ...]:
-    info = file_stat(path)
-    if info is None:
-        raise ConflictError("The backup file is unavailable.", code="manuscript_backup_missing")
-    return info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_ino, info.st_dev
-
-
-def _metadata(path: Path) -> SnapshotManifest:
-    return _metadata_cached(path, _identity(path))
-
-
-def _indexed(folder: Path) -> Iterator[tuple[Path, SnapshotManifest]]:
-    for path in _snapshots(folder):
-        try:
-            yield path, _metadata(path)
-        except ConflictError:
-            continue
-
-
-@lru_cache(maxsize=256)
-def _verified(path: Path, fingerprint: tuple[int, ...], max_text_chars: int) -> SnapshotManifest:
-    # A changed stat token causes a fresh validation. Cache only metadata, never chapter prose.
-    del fingerprint
-    return verify_snapshot(path, max_text_chars)
-
-
-def _known_good(path: Path, max_text_chars: int) -> SnapshotManifest | None:
-    try:
-        return _verified(path, _identity(path), max_text_chars)
-    except ConflictError:
-        return None
-
-
-def _automatic_retention(ordered: Iterable[tuple[Path, SnapshotManifest]]) -> Iterator[Path]:
-    """Keep eight recent automatic snapshots, fourteen day buckets and eight week buckets."""
-    days: set[date] = set()
-    weeks: set[tuple[int, int]] = set()
-    recent = 0
-    for path, manifest in ordered:
-        if manifest.manual:
-            continue
-        recent += 1
-        day = manifest.backed_up_at.date()
-        year, week, _ = day.isocalendar()
-        keep_day = day not in days and len(days) < 14
-        keep_week = (year, week) not in weeks and len(weeks) < 8
-        if keep_day:
-            days.add(day)
-        if keep_week:
-            weeks.add((year, week))
-        if recent > 8 and not (keep_day or keep_week):
-            yield path
 
 
 @dataclass(frozen=True)
@@ -218,7 +150,9 @@ class ManuscriptProtection:
         self._stop.set()
         self._wake.set()
         if self._worker is not None:
-            self._worker.join(timeout=1)
+            self._worker.join(timeout=_SHUTDOWN_SECONDS)
+            if self._worker.is_alive():
+                _LOG.info("Manuscript protection has pending work and will resume on next launch.")
 
     def saved(self) -> None:
         """Wake the worker after commit. The database remains the source of pending revisions."""
@@ -241,7 +175,7 @@ class ManuscriptProtection:
 
     def _configuration(self) -> ProtectionSettings:
         with self.db.connect() as conn:
-            row = conn.execute("SELECT value_json FROM preferences WHERE key=?", (_KEY,)).fetchone()
+            row = conn.execute("SELECT value_json FROM preferences WHERE key=?", (PROTECTION_KEY,)).fetchone()
         return ProtectionSettings.model_validate_json(row[0]) if row else ProtectionSettings()
 
     def _path(self, config: ProtectionSettings) -> Path:
@@ -263,7 +197,7 @@ class ManuscriptProtection:
             with self.db.connect() as conn:
                 conn.execute(
                     "INSERT OR REPLACE INTO preferences (key,value_json) VALUES (?,?)",
-                    (_KEY, request.model_dump_json()),
+                    (PROTECTION_KEY, request.model_dump_json()),
                 )
             with self._state:
                 self._errors.clear()
@@ -283,14 +217,18 @@ class ManuscriptProtection:
 
     def _newest(self, folder: Path) -> Iterator[tuple[Path, SnapshotManifest]]:
         return iter(
-            sorted(_indexed(folder), key=lambda record: (record[1].backed_up_at, record[1].manual), reverse=True)
+            sorted(
+                indexed_snapshots(folder),
+                key=lambda record: (record[1].revision, record[1].backed_up_at, record[1].manual, record[1].id),
+                reverse=True,
+            )
         )
 
     def _successful(self, root: Path, book: BookRevision) -> SnapshotManifest | None:
         fallback = None
-        for path, manifest in self._newest(_folder(root, book.id)):
+        for path, manifest in self._newest(manuscript_folder(root, book.id)):
             if fallback is None or book.matches(manifest):
-                checked = _known_good(path, self.settings.max_text_chars)
+                checked = known_good_snapshot(path, self.settings.max_text_chars)
                 if checked is not None:
                     if book.matches(checked):
                         return checked
@@ -299,29 +237,61 @@ class ManuscriptProtection:
 
     def _run_book(self, root: Path, book: BookRevision, *, manual: bool) -> None:
         backup = self._successful(root, book)
-        if backup and book.matches(backup) and (not manual or backup.manual):
-            return
         with self.db.connect() as conn:
             conn.execute("BEGIN")
+            pending = queued_revisions(conn, book.id)
+            current = backup if backup is not None and book.matches(backup) and (not manual or backup.manual) else None
+            if current is not None and not pending:
+                return
             item, _ = current_manuscript(conn, book.id)
-            predecessor = self._predecessor(conn, item, backup, manual=manual)
-        folder = safe_subdirectory(_folder(root, book.id), create=True)
-        if predecessor is not None:
-            write_snapshot(folder, predecessor, manual=False, reserve_mb=self.settings.min_free_disk_mb)
-        published = write_snapshot(folder, item, manual=manual, reserve_mb=self.settings.min_free_disk_mb)
-        for obsolete in _automatic_retention(self._newest(folder)):
-            if obsolete.name != f"{published.id}{EXTENSION}":
+            previous = self._predecessor(conn, item, backup, pending, manual=manual)
+        folder = safe_subdirectory(manuscript_folder(root, book.id), create=True)
+        protected = {self._publish_earlier(root, folder, item, revision) for revision in pending}
+        if previous is not None:
+            write_snapshot(folder, previous, manual=False, reserve_mb=self.settings.min_free_disk_mb)
+        if current is None:
+            current = write_snapshot(folder, item, manual=manual, reserve_mb=self.settings.min_free_disk_mb)
+        protected.add(current.id + EXTENSION)
+        self._prune(folder, protected)
+
+    def _publish_earlier(self, root: Path, folder: Path, item: Manuscript, revision: int) -> str:
+        with self.db.connect() as conn:
+            conn.execute("BEGIN")
+            saved = self._archived(conn, item, revision)
+        protected = ""
+        if saved is not None:
+            previous = BookRevision(saved.id, saved.title, saved.revision, saved.updated_at)
+            backup = self._successful(root, previous)
+            if backup is None or not previous.matches(backup):
+                backup = write_snapshot(folder, saved, manual=False, reserve_mb=self.settings.min_free_disk_mb)
+            protected = backup.id + EXTENSION
+        with self.db.connect() as conn:
+            conn.execute(BEGIN_IMMEDIATE)
+            resolve_recovery(conn, item.id, revision)
+        return protected
+
+    def _prune(self, folder: Path, protected: set[str]) -> None:
+        records = list(self._newest(folder))
+        if next(automatic_retention(records), None) is None:
+            return  # No possible pruning. Avoid expanding older archives during routine saves.
+        valid = ((path, info) for path, info in records if known_good_snapshot(path, self.settings.max_text_chars))
+        for obsolete in automatic_retention(valid):
+            if obsolete.name not in protected:
                 obsolete.unlink(missing_ok=True)
 
     @staticmethod
     def _predecessor(
-        conn: sqlite3.Connection, item: Manuscript, backup: SnapshotManifest | None, *, manual: bool
+        conn: sqlite3.Connection, item: Manuscript, backup: SnapshotManifest | None, pending: list[int], *, manual: bool
     ) -> Manuscript | None:
         # A burst of saves can include a deletion. Keep the immediate earlier draft even if its
         # commit would otherwise be hidden by coalescing.
         revision = item.revision - 1
-        if manual or revision < 1 or (backup is not None and backup.revision == revision):
+        if manual or revision < 1 or revision in pending or (backup is not None and backup.revision == revision):
             return None
+        return ManuscriptProtection._archived(conn, item, revision)
+
+    @staticmethod
+    def _archived(conn: sqlite3.Connection, item: Manuscript, revision: int) -> Manuscript | None:
         try:
             return archived_revision(conn, item, revision)
         except NotFoundError:
@@ -375,12 +345,19 @@ class ManuscriptProtection:
                 self._book_status(root, book, config.enabled, errors.get((root, book.id), root_error)) for book in books
             ]
             error = root_error or next((errors[root, book.id] for book in books if (root, book.id) in errors), None)
-            return ProtectionStatus(enabled=config.enabled, directory=directory, error=error, manuscripts=statuses)
+            return ProtectionStatus(
+                enabled=config.enabled,
+                directory=directory,
+                error=error,
+                manuscripts=statuses,
+                can_choose_directory=can_choose_directory(),
+            )
         except (OSError, ConflictError):
             return ProtectionStatus(
                 enabled=config.enabled,
                 directory=directory,
                 error=_UNAVAILABLE,
+                can_choose_directory=can_choose_directory(),
                 manuscripts=[
                     self._status_item(book, None, "failed" if config.enabled else "disabled") for book in books
                 ],
@@ -417,6 +394,15 @@ class ManuscriptProtection:
         except OSError as exc:
             raise ConflictError(_UNAVAILABLE, code="manuscript_backup_unavailable") from exc
 
+    def choose_directory(self) -> str | None:
+        candidate = choose_directory()
+        if candidate is None:
+            return None
+        try:
+            return str(safe_directory(Path(candidate), self.settings))
+        except OSError as exc:
+            raise ConflictError(_UNAVAILABLE, code="manuscript_backup_unavailable") from exc
+
     def snapshots(self) -> list[SnapshotInfo]:
         try:
             return self._snapshot_list()
@@ -426,20 +412,22 @@ class ManuscriptProtection:
     def _snapshot_list(self) -> list[SnapshotInfo]:
         root = self._root(self._configuration())
         items = []
-        for folder in root.glob(f"{_PREFIX}*"):
-            manuscript_id = folder.name.removeprefix(_PREFIX)
-            if _ID.fullmatch(manuscript_id) is None:
+        for folder in root.glob(f"{MANUSCRIPT_PREFIX}*"):
+            manuscript_id = folder.name.removeprefix(MANUSCRIPT_PREFIX)
+            if ARCHIVE_ID.fullmatch(manuscript_id) is None:
                 continue
-            for path in _snapshots(folder):
-                try:
-                    items.append(snapshot_info(_metadata(path)))
-                except ConflictError:
+            for path, size_bytes in snapshot_files(folder):
+                valid = known_good_snapshot(path, self.settings.max_text_chars)
+                if valid is not None:
+                    items.append(snapshot_info(valid, size_bytes=size_bytes))
+                else:
                     items.append(
                         SnapshotInfo(
                             id=f"{manuscript_id}-{path.name.removesuffix(EXTENSION)}",
                             manuscript_id=manuscript_id,
                             title="Unavailable manuscript backup",
                             author="",
+                            bytes=size_bytes,
                         )
                     )
         return sorted(items, key=lambda item: item.backed_up_at.isoformat() if item.backed_up_at else "", reverse=True)
@@ -453,9 +441,9 @@ class ManuscriptProtection:
     def _read(self, snapshot_id: str) -> Manuscript:
         manuscript_id, _, archive_id = snapshot_id.partition("-")
         root = self._root(self._configuration())
-        folder = safe_subdirectory(_folder(root, manuscript_id))
+        folder = safe_subdirectory(manuscript_folder(root, manuscript_id))
         # Both components are fixed-width IDs; never treat the supplied identifier as a path.
-        if _ID.fullmatch(archive_id) is None:
+        if ARCHIVE_ID.fullmatch(archive_id) is None:
             raise NotFoundError("That manuscript backup is unavailable.", code="manuscript_backup_missing")
         path = folder / f"{archive_id}{EXTENSION}"
         if file_stat(path) is None:

@@ -26,6 +26,7 @@ afterEach(() => {
 const root = '/api/recovery/manuscripts';
 const fixture: Protection = {
   enabled: true,
+  canChooseDirectory: true,
   directory: 'D:/Test backups',
   error: null,
   manuscripts: [
@@ -40,6 +41,7 @@ const fixture: Protection = {
   ],
 };
 const snapshot: ManuscriptSnapshot = {
+  bytes: 1_024,
   id: 'test-snapshot',
   manuscriptId: 'book-id',
   title: 'The Distant Bell',
@@ -104,11 +106,43 @@ it('updates destination and automatic protection and can request manual backup w
   expect(calls.some(({ path, method }) => path === root + '/open' && method === 'POST')).toBe(true);
 });
 
+it('fills a native folder choice for review and keeps the typed destination on cancel', async () => {
+  const user = userEvent.setup();
+  let chosen: string | null = 'E:/Manuscript archives';
+  let unavailable = false;
+  const { calls } = mockApi({
+    ['GET ' + root]: fixture,
+    ['POST ' + root + '/choose-directory']: () =>
+      unavailable
+        ? json(
+            { error: { code: 'unavailable', message: 'Windows could not open the picker.' } },
+            409,
+          )
+        : { directory: chosen },
+  });
+  renderWithApp(<ManuscriptProtection />);
+  const choose = await screen.findByRole('button', { name: 'Choose folder' });
+  const field = screen.getByRole('textbox', { name: 'Manuscript backup folder' });
+  await user.click(choose);
+  await waitFor(() => expect(field).toHaveValue(chosen));
+  chosen = null;
+  await user.click(choose);
+  await waitFor(() => expect(choose).toBeEnabled());
+  expect(field).toHaveValue('E:/Manuscript archives');
+  unavailable = true;
+  await user.click(choose);
+  expect(await screen.findByText('Windows could not open the picker.')).toBeVisible();
+  expect(calls.some(({ method }) => method === 'PUT')).toBe(false);
+});
+
 it('shows recoverable and incompatible snapshots and opens the verified recovered draft', async () => {
   const user = userEvent.setup();
   mockApi({
     ['GET ' + root]: fixture,
-    ['GET ' + root + '/snapshots']: [{ ...snapshot, id: 'damaged', compatible: false }, snapshot],
+    ['GET ' + root + '/snapshots']: [
+      { ...snapshot, id: 'damaged', compatible: false, bytes: null },
+      snapshot,
+    ],
     ['POST ' + root + '/snapshots/' + snapshot.id + '/restore']: {
       id: 'restored-id',
       title: 'The Distant Bell (recovered)',
@@ -117,6 +151,7 @@ it('shows recoverable and incompatible snapshots and opens the verified recovere
   renderWithApp(<ManuscriptProtection />);
   await user.click(await screen.findByRole('button', { name: 'Show folder backups' }));
   const damaged = await screen.findByText('Damaged backup or unsupported format');
+  expect(screen.getByText(/1\.0 KB in listed backups/)).toBeVisible();
   expect(within(damaged.closest('li')!).getByRole('button')).toBeDisabled();
   const buttons = screen.getAllByRole('button', { name: 'Review recovery' });
   await user.click(buttons[1]!);
@@ -206,13 +241,14 @@ it('lists an empty folder, then reports when the destination goes offline', asyn
   const user = userEvent.setup();
   let offline = false;
   mockApi({
-    ['GET ' + root]: fixture,
+    ['GET ' + root]: { ...fixture, canChooseDirectory: false },
     ['GET ' + root + '/snapshots']: () =>
       offline ? json({ error: { code: 'offline', message: 'Folder offline' } }, 409) : [],
   });
   const { queryClient } = renderWithApp(<ManuscriptProtection />);
   await user.click(await screen.findByRole('button', { name: 'Show folder backups' }));
   await screen.findByText('No manuscript backups in this folder.');
+  expect(screen.queryByRole('button', { name: 'Choose folder' })).not.toBeInTheDocument();
   offline = true;
   await act(() => queryClient.invalidateQueries({ queryKey: [...protectionKey, 'snapshots'] }));
   await screen.findByText('Folder offline');

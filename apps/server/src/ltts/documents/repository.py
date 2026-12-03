@@ -21,6 +21,7 @@ from typing import cast
 
 from ltts.common import utc_now
 from ltts.db import Database
+from ltts.documents.authoring_preview import AuthoringPreview
 from ltts.documents.edit_blocks import move_section_anchors
 from ltts.documents.originals import Source, StoredMarkdown, markdown_source, save_source
 from ltts.documents.schemas import (
@@ -113,6 +114,7 @@ class DocumentRepository:
         segments: list[Segment],
         annotations: Sequence[tuple[int, str, str]] = (),
         source: Source | None = None,
+        preview: AuthoringPreview | None = None,
     ) -> None:
         """Store a document with its sentences and their ``(sentence, kind, value)`` annotations (checked already)."""
         with self._db.connect() as conn:
@@ -163,6 +165,8 @@ class DocumentRepository:
                 "INSERT INTO paragraph_indents (document_id, paragraph_idx, indentation) VALUES (?, ?, ?)",
                 ((meta["id"], index, indentation) for index, indentation in indents.items()),
             )
+            if preview is not None:
+                preview.record(conn, str(meta["id"]))
 
     def list_all(self) -> list[DocumentSummary]:
         with self._db.connect() as conn:

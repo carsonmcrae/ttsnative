@@ -214,31 +214,33 @@ export function ChapterMarkdownField({ value, disabled, selection, onChange }: C
     >
       {({ id, describedBy }) => (
         <>
-          <fieldset aria-label="Chapter formatting" className="flex min-w-0 flex-wrap gap-1">
-            {FORMATS.map((format) => (
-              <Button
-                key={format.label}
-                size="sm"
-                variant="ghost"
-                icon={<format.Icon aria-hidden="true" size={15} />}
-                aria-controls={id}
-                disabled={disabled}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => formatSelection(format)}
-              >
-                {format.label}
-              </Button>
-            ))}
-          </fieldset>
-          {disabled ? null : (
-            <DictationButton
-              controls={id}
-              onText={(passage) => {
-                const { text, caret } = insertDictation(field.current!, passage);
-                applyEdit({ text, start: caret, end: caret }, 'none');
-              }}
-            />
-          )}
+          <div className="writing-chapter-tools contents">
+            <fieldset aria-label="Chapter formatting" className="flex min-w-0 flex-wrap gap-1">
+              {FORMATS.map((format) => (
+                <Button
+                  key={format.label}
+                  size="sm"
+                  variant="ghost"
+                  icon={<format.Icon aria-hidden="true" size={15} />}
+                  aria-controls={id}
+                  disabled={disabled}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => formatSelection(format)}
+                >
+                  {format.label}
+                </Button>
+              ))}
+            </fieldset>
+            {disabled ? null : (
+              <DictationButton
+                controls={id}
+                onText={(passage) => {
+                  const { text, caret } = insertDictation(field.current!, passage);
+                  applyEdit({ text, start: caret, end: caret }, 'none');
+                }}
+              />
+            )}
+          </div>
           <Textarea
             ref={field}
             id={id}

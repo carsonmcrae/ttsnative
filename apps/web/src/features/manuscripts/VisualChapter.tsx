@@ -179,32 +179,34 @@ export function VisualChapter({
 
   return (
     <div className="flex flex-col gap-2">
-      <fieldset aria-label="Chapter formatting" className="flex min-w-0 flex-wrap gap-1">
-        {[...formatActions, ...historyActions].map(({ label, Icon, mark, run }) => (
-          <Button
-            key={label}
-            size="sm"
-            variant="ghost"
-            icon={<Icon aria-hidden="true" size={15} />}
-            disabled={disabled}
-            aria-pressed={mark === 'undo' || mark === 'redo' ? undefined : pressed.includes(mark)}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => {
-              const editor = view.current!;
-              editor.view.focus();
-              run(editor);
-            }}
-          >
-            {label}
-          </Button>
-        ))}
-      </fieldset>
-      {disabled ? null : (
-        <DictationButton
-          controls={fieldId}
-          onText={(passage) => dictateIntoChapter(view.current, passage)}
-        />
-      )}
+      <div className="writing-chapter-tools contents">
+        <fieldset aria-label="Chapter formatting" className="flex min-w-0 flex-wrap gap-1">
+          {[...formatActions, ...historyActions].map(({ label, Icon, mark, run }) => (
+            <Button
+              key={label}
+              size="sm"
+              variant="ghost"
+              icon={<Icon aria-hidden="true" size={15} />}
+              disabled={disabled}
+              aria-pressed={mark === 'undo' || mark === 'redo' ? undefined : pressed.includes(mark)}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                const editor = view.current!;
+                editor.view.focus();
+                run(editor);
+              }}
+            >
+              {label}
+            </Button>
+          ))}
+        </fieldset>
+        {disabled ? null : (
+          <DictationButton
+            controls={fieldId}
+            onText={(passage) => dictateIntoChapter(view.current, passage)}
+          />
+        )}
+      </div>
       <p id={`${fieldId}-tab-hint`} className="text-xs text-muted">
         {EDITOR_TAB_HINT}
       </p>

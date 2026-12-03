@@ -5,7 +5,7 @@
  * Scope: Writing Desk and Composer title, display modes and shared commands.
  * Does NOT belong: Chapter editing or saving the draft.
  */
-import { ArrowLeft, Maximize2, Minimize2, Search } from 'lucide-react';
+import { ArrowLeft, Maximize2, Minimize2, PanelLeft, PanelRight, Search } from 'lucide-react';
 import { Link } from 'react-router';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
@@ -68,9 +68,15 @@ export function ManuscriptWorkspaceHeader({
   const { draft, dirty, busy } = editor;
 
   return (
-    <header className={cn('flex flex-col items-start', expanded ? 'gap-2' : 'gap-3')}>
-      <div className="flex w-full flex-wrap items-center justify-between gap-x-5 gap-y-2">
-        <Link to="/write" className={buttonClasses('ghost', 'sm', '-ml-2')}>
+    <header
+      className={cn('flex flex-col', expanded ? 'composer-header gap-2' : 'items-start gap-3')}
+    >
+      <div className="composer-masthead flex w-full flex-wrap items-center gap-x-4 gap-y-2">
+        <Link
+          to="/write"
+          hidden={expanded}
+          className={buttonClasses('ghost', 'sm', 'mr-auto -ml-2')}
+        >
           <ArrowLeft size={15} /> All manuscripts
         </Link>
         <Button
@@ -82,20 +88,27 @@ export function ManuscriptWorkspaceHeader({
             onLayoutChange({ ...layout, expanded: !expanded, focus: false });
           }}
         >
-          {expanded ? 'Return to Writing Desk' : 'Open Book Composer'}
+          {expanded ? 'Return to Writing Desk' : 'Open writing workspace'}
         </Button>
-      </div>
-      <div className="min-w-0">
-        {expanded ? <p className="mb-1 text-sm font-medium text-muted">Book Composer</p> : null}
-        <h1 className="max-w-full text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl">
-          {draft.title.trim() || 'Untitled manuscript'}
-        </h1>
+        {expanded ? (
+          <h1 className="min-w-0 flex-1 font-serif text-xl font-semibold tracking-tight wrap-anywhere sm:text-2xl">
+            {draft.title.trim() || 'Untitled manuscript'}
+          </h1>
+        ) : null}
       </div>
       {expanded ? null : (
-        <ManuscriptFacts saved={editor.saved} chapterCount={draft.chapters.length} />
+        <>
+          <h1 className="max-w-full text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl">
+            {draft.title.trim() || 'Untitled manuscript'}
+          </h1>
+          <ManuscriptFacts saved={editor.saved} chapterCount={draft.chapters.length} />
+        </>
       )}
       <DraftCommands editor={editor} />
-      <div hidden={!expanded} className="flex w-full flex-wrap items-start gap-x-4 gap-y-1">
+      <div
+        hidden={!expanded}
+        className="composer-tools flex w-full flex-wrap items-start justify-between gap-x-4 gap-y-1"
+      >
         <div className="flex flex-wrap gap-1" role="group" aria-label="Composer workspace">
           <Button size="sm" variant="ghost" icon={<Search size={15} />} onClick={onFind}>
             Find and replace
@@ -103,6 +116,7 @@ export function ManuscriptWorkspaceHeader({
           <Button
             size="sm"
             variant="ghost"
+            icon={<PanelLeft size={15} />}
             aria-pressed={!focus && outline}
             disabled={focus}
             onClick={() => onLayoutChange({ ...layout, outline: !outline })}
@@ -112,6 +126,7 @@ export function ManuscriptWorkspaceHeader({
           <Button
             size="sm"
             variant="ghost"
+            icon={<PanelRight size={15} />}
             aria-pressed={!focus && details}
             disabled={focus}
             onClick={() => onLayoutChange({ ...layout, details: !details })}

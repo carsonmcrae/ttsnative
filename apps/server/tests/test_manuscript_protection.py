@@ -22,6 +22,7 @@ from fastapi.testclient import TestClient
 from ltts import manuscript_backup, manuscript_backup_archive, manuscript_backup_paths
 from ltts.app import create_app
 from ltts.container import Services, build_services
+from ltts.manuscript_backup_picker import can_choose_directory
 
 PROTECTION = "/api/recovery/manuscripts"
 MANUSCRIPTS = "/api/manuscripts"
@@ -62,7 +63,13 @@ def test_protection_roundtrip_and_history(client: TestClient, services: Services
     protection.sync()
     location = tmp_path / "manuscript-backups"
     state = backup_status(client)
-    assert state == {"enabled": True, "directory": str(location), "error": None, "manuscripts": []}
+    assert state == {
+        "enabled": True,
+        "directory": str(location),
+        "error": None,
+        "manuscripts": [],
+        "canChooseDirectory": can_choose_directory(),
+    }
     assert location.is_dir()
 
     original = start(client)
@@ -340,6 +347,7 @@ def test_remote_clients_cannot_use_manuscript_protection(services: Services) -> 
     with TestClient(app, client=("192.0.2.3", 54321), headers={"X-LTTS-Client": "web"}) as remote:
         assert remote.get(PROTECTION).status_code == 403
         assert remote.put(PROTECTION, json={"enabled": False}).status_code == 403
+        assert remote.post(f"{PROTECTION}/choose-directory").status_code == 403
         assert remote.post(f"{PROTECTION}/inspect-upload", content=b"archive").status_code == 403
 
 

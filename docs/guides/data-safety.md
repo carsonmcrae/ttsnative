@@ -15,20 +15,31 @@ computer running the app. On Windows the default is **TTSNative → Manuscript B
 the account’s Windows Documents folder, including when Windows redirects Documents. Existing drafts
 become eligible on first launch after upgrading. The host needs to be running to finish pending work.
 
-In **Settings → Backup & recovery → Manuscript protection**, view or open the folder, enter the path
-of a different folder or drive, or choose **Use default folder**. Turn automatic backups off or on
-with the checkbox. **Back up manuscripts now** makes a manual backup of saved drafts. Existing
+In **Settings → Backup & recovery → Manuscript protection**, open the current folder, use **Choose
+folder** where Windows can show a folder picker, or enter the path of a different folder or drive.
+Select **Save backup folder** to apply the new path. **Use default folder** returns to the Documents
+location. Turn automatic backups off or on with the checkbox. **Back up manuscripts now** retries
+unavailable backups and makes a manual backup of saved drafts. Existing
 archives stay in their original folder when you change the destination or turn off automatic
 protection. Application uninstall, repair, rollback and **Delete my data** leave those archives in place.
 
 Writing Desk reports the local save separately from external protection. While a backup is pending,
 the latest local save may be ahead of the last archived revision. If backup becomes unavailable,
-check the folder or reconnect the drive. The host can retry after the destination comes back.
-Keep a manual backup for a milestone you want to retain.
+check the folder or reconnect the drive. On normal shutdown the app makes a short final backup
+attempt. If that attempt is interrupted or the destination is unavailable, reopening the app lets
+it pick up pending work from the committed library. Wait for **External backup current** before
+disconnecting a drive or relying on the folder as your only copy.
+
+After a chapter deletion, substantial text replacement, version restore, or confirmed Find and
+replace, the app can also save the committed version from before the change. The pending queue is
+bounded. If the library is lost before a revision reaches the external folder, that revision and
+its pending recovery point may only have existed in the library. Keep a manual backup for a
+milestone you want to retain.
 
 Automatic history keeps eight recent snapshots plus up to fourteen daily and eight weekly recovery
-points. Manual snapshots are retained for you to manage. To remove a backup, open the folder in
-your file manager and check the selected archive before deleting it.
+points. Manual snapshots are retained for you to manage. **Show folder backups** reports the
+total size of the listed archives. To remove a backup, open the folder in your file manager and check
+the selected archive before deleting it.
 
 ### Recover a saved draft
 
@@ -48,6 +59,9 @@ is convenient while the library is intact. The external folder provides another 
 library has been lost.
 
 The ZIP contains private manuscript text in a readable form. Anyone with access to it can read it.
+If Windows redirects Documents to OneDrive, or you select a folder watched by another sync client,
+that service may copy the archives. TTSNative writes them to the configured file path.
+[How OneDrive backs up Documents](https://support.microsoft.com/en-us/onedrive/back-up-your-folders-with-onedrive)
 Custom voices, recordings, reading-copy settings and exported audiobooks travel with your
 [portable library backups](#portable-backups). An independent directory on the same drive can help
 after app removal or library damage. Use a separate drive or include your manuscript backup folder

@@ -22,6 +22,7 @@ import { closeOnly, ConfirmDialog } from '@/components/ui/Dialog';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { FilePicker } from '@/components/ui/FilePicker';
 import { manuscriptDate, manuscriptKeys } from '@/features/manuscripts/manuscriptData';
+import { formatBytes } from '@/lib/format';
 
 type Recovery = { snapshot: ManuscriptSnapshot; source: string | File };
 
@@ -60,6 +61,7 @@ function SnapshotList({
     queryKey: [...snapshotsKey, directory],
     queryFn: ({ signal }) => listManuscriptSnapshots(signal),
   });
+  const snapshotBytes = listing.data?.reduce((size, entry) => size + (entry.bytes ?? 0), 0) ?? 0;
   return (
     <div id="manuscript-backup-history" className="space-y-2">
       {listing.isFetching ? <StatusRegion>Checking folder backups…</StatusRegion> : null}
@@ -68,20 +70,29 @@ function SnapshotList({
         <p className="text-muted">No manuscript backups in this folder.</p>
       ) : null}
       {listing.data?.length ? (
-        <ul className="divide-y divide-line rounded-[var(--radius-md)] border border-line">
-          {listing.data.map((snapshot) => (
-            <li key={snapshot.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
-              <SnapshotDetails snapshot={snapshot} />
-              <Button
-                size="sm"
-                disabled={waiting || !snapshot.compatible}
-                onClick={() => onSelect(snapshot)}
+        <>
+          <p className="text-muted">
+            {formatBytes(snapshotBytes)} in listed backups. To manage older manual backups, use Open
+            backup folder and check the archive before removing it.
+          </p>
+          <ul className="divide-y divide-line rounded-[var(--radius-md)] border border-line">
+            {listing.data.map((snapshot) => (
+              <li
+                key={snapshot.id}
+                className="flex flex-wrap items-center justify-between gap-2 p-3"
               >
-                Review recovery
-              </Button>
-            </li>
-          ))}
-        </ul>
+                <SnapshotDetails snapshot={snapshot} />
+                <Button
+                  size="sm"
+                  disabled={waiting || !snapshot.compatible}
+                  onClick={() => onSelect(snapshot)}
+                >
+                  Review recovery
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </>
       ) : null}
     </div>
   );

@@ -28,7 +28,7 @@ test('protects a composed manuscript and recovers a previous draft as a separate
   await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
   const chapter = page.getByRole('textbox', { name: 'Chapter text' });
   await chapter.fill(firstText);
-  await page.getByRole('button', { name: 'Open Book Composer' }).click();
+  await page.getByRole('button', { name: 'Open writing workspace' }).click();
   await expect(chapter).toHaveValue(firstText);
   await page.getByRole('button', { name: 'Add chapter', exact: true }).click();
   await page.getByLabel('Chapter title').fill('The Crossing');

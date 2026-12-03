@@ -165,7 +165,7 @@ test('Book Composer keeps one live draft across workspaces and separates its nar
   await page.getByLabel('Chapter title').fill('Morning survey');
   await chapter.fill('A **lantern** marked the path. A heron circled the inlet.');
   await chapter.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(4, 11));
-  await page.getByRole('button', { name: 'Open Book Composer' }).click();
+  await page.getByRole('button', { name: 'Open writing workspace' }).click();
   await expect(chapter).toHaveValue(/\*\*lantern\*\*/);
   expect(
     await chapter.evaluate((field: HTMLTextAreaElement) => [
@@ -234,6 +234,51 @@ test('Book Composer keeps one live draft across workspaces and separates its nar
   const wav = await readFile(await (await audioFile).path());
   expect(wav.subarray(0, 4).toString('ascii')).toBe('RIFF');
   expect(wav.subarray(8, 12).toString('ascii')).toBe('WAVE');
+});
+
+test('protects the winning revision and holds another tab’s bulk edit as an unsaved draft', async ({
+  page,
+}) => {
+  await page.goto('/write');
+  await startManuscript(page, 'Notes from the West Pier');
+  const original = page.getByRole('textbox', { name: 'Chapter text' });
+  await original.fill('A lantern burned in the west window.');
+  await expect(page.getByText('Unsaved changes', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Open writing workspace' }).click();
+  await expect(original).toContainText('A lantern burned in the west window.');
+  await expect(page.getByText('Draft saved.')).toBeVisible();
+
+  const second = await page.context().newPage();
+  try {
+    await second.goto(page.url());
+    const stale = second.getByRole('textbox', { name: 'Chapter text' });
+    await expect(stale).toContainText('lantern');
+    await second.getByRole('checkbox', { name: 'Autosave' }).uncheck();
+    await second.getByRole('button', { name: 'Open writing workspace' }).click();
+    await second.getByRole('button', { name: 'Find and replace' }).click();
+    const find = second.getByRole('dialog', { name: 'Find and replace' });
+    await find.getByLabel('Text to find').fill('lantern');
+    await find.getByRole('button', { name: 'Find matches' }).click();
+    await find.getByLabel('Replace with').fill('candle');
+    await find.getByRole('button', { name: 'Replace all matches' }).click();
+    await second.getByRole('button', { name: 'Replace matches', exact: true }).click();
+    await expect(stale).toContainText('candle');
+
+    await original.fill('The lantern went out before dawn.');
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.getByText('Draft saved.')).toBeVisible();
+    const staleSave = second.getByRole('button', { name: 'Save draft' });
+    if (await staleSave.isEnabled()) await staleSave.click();
+    await expect(second.getByText('This manuscript changed in another window')).toBeVisible();
+    await expect(stale).toContainText('A candle burned in the west window.');
+    await expect(staleSave).toBeDisabled();
+
+    await expect(page.getByText('External backup current', { exact: false })).toBeVisible();
+    await page.reload();
+    await expect(original).toContainText('The lantern went out before dawn.');
+  } finally {
+    await second.close();
+  }
 });
 
 test('edits visually, keeps source during mode switches, and restores earlier prose', async ({

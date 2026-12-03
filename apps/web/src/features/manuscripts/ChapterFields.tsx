@@ -43,7 +43,7 @@ export function ChapterFields({
       data-chapter-fields
       className="flex min-w-0 flex-col gap-4 rounded-[var(--radius-lg)] border border-line bg-surface p-4 sm:p-5"
     >
-      <div className="flex items-center justify-between gap-2">
+      <div data-chapter-heading className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">Chapter {index + 1}</h2>
         <div className="flex items-center gap-1">
           <IconButton
@@ -66,7 +66,7 @@ export function ChapterFields({
           />
         </div>
       </div>
-      <Field label="Chapter title" error={titleError}>
+      <Field label="Chapter title" error={titleError} className="chapter-title-field">
         {({ id, describedBy, invalid }) => (
           <Input
             id={id}

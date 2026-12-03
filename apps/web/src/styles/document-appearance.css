@@ -105,17 +105,172 @@
   outline-offset: 2px;
 }
 
-[data-book-composer] .writing-editor {
-  min-height: max(23rem, 44dvh);
-}
-
-[data-book-composer] [data-chapter-fields] {
-  gap: 0.625rem;
-  padding: 1rem;
-}
-
 @media (forced-colors: active) {
   .writing-desk-text .writing-editor:focus-visible {
     outline: 3px solid Highlight;
+  }
+}
+
+.composer-header {
+  container-type: inline-size;
+}
+
+.composer-masthead {
+  padding-block-end: 0.55rem;
+  border-block-end: 1px solid var(--line);
+}
+
+.composer-header [data-draft-actions] {
+  gap: 0.375rem;
+}
+
+.composer-header [data-draft-actions] > button {
+  min-height: 2.125rem;
+  height: auto;
+  padding-block: 0.25rem;
+  font-size: 0.8125rem;
+}
+
+@container (min-width: 71rem) {
+  .composer-header [data-draft-commands] {
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.composer-tools {
+  border-block-start: 1px solid var(--line);
+  padding-block-start: 0.4rem;
+}
+
+.composer-stage {
+  align-items: start;
+}
+
+[data-composer-focus] .composer-stage {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+}
+
+[data-composer-outline] {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.5rem 0;
+}
+
+.composer-stage [data-chapter-fields] {
+  gap: 0.55rem;
+  padding: clamp(0.9rem, 2vw, 2rem);
+  background: var(--document);
+  box-shadow: var(--shadow-soft);
+}
+
+.composer-stage [data-chapter-heading] {
+  justify-content: flex-end;
+}
+
+.composer-stage [data-chapter-heading] h2,
+.composer-stage .chapter-title-field label,
+.composer-stage .writing-desk-text label:has(+ .writing-chapter-tools) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.composer-stage .chapter-title-field {
+  width: min(100%, 46rem);
+  margin-inline: auto;
+}
+
+.composer-stage .chapter-title-field input {
+  height: auto;
+  padding: 0.45rem 0.125rem;
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  font: 620 clamp(1.65rem, 2.6vw, 2.35rem) / 1.25 var(--font-serif);
+}
+
+.composer-stage .chapter-title-field input:is(:hover, :focus-visible) {
+  border-color: var(--line-strong);
+}
+
+.composer-stage .writing-desk-text {
+  --writing-theme-width: 70ch;
+  --writing-theme-padding: clamp(0.7rem, 2vw, 1.65rem);
+}
+
+.composer-stage .writing-desk-text fieldset {
+  max-width: 100%;
+}
+
+.composer-stage .writing-desk-text fieldset[aria-label='Chapter editor mode'] {
+  border-block-start: 1px solid var(--line);
+  padding-block-start: 0.5rem;
+}
+
+.composer-stage .writing-chapter-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.625rem;
+  row-gap: 0.25rem;
+}
+
+.composer-stage .writing-desk-text :is(fieldset, .writing-chapter-tools) button {
+  padding-inline: 0.5rem;
+}
+
+.composer-stage .writing-desk-text[data-writing-canvas='theme'] .writing-editor {
+  background: transparent;
+  box-shadow: none;
+}
+
+.composer-stage .writing-editor {
+  min-height: max(24rem, 52dvh);
+  border-color: transparent;
+  font-size: calc(var(--writing-size, 1rem) * 1.125);
+}
+
+@media (min-width: 64rem) {
+  .manuscript-with-outline {
+    grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr);
+  }
+
+  .composer-stage.manuscript-with-outline {
+    grid-template-columns: minmax(10rem, 13rem) minmax(0, 1fr);
+  }
+
+  .composer-stage [data-chapter-fields] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .composer-stage [data-chapter-heading] {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .composer-stage .chapter-title-field {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .composer-stage .writing-desk-text {
+    grid-column: 1 / -1;
+  }
+
+  .composer-stage .composer-rail {
+    position: sticky;
+    top: 0.5rem;
+    max-height: calc(100dvh - 4rem);
+    overflow: auto;
   }
 }

@@ -98,3 +98,30 @@ provide neither a renderer CPU utilization rate nor total or peak browser RAM. T
 synthetic prose compresses readily, so the storage deltas are specific to these fixtures. Model
 inference, sustained narration while editing, and resource cleanup after a long session were
 outside this browser measurement.
+
+## Replaying an unchanged chapter
+
+The hardening benchmark made twenty requests to prepare the same saved revision of a synthetic
+2,200-word chapter in each of two fresh Windows test libraries. Each request also fetched the
+same playable segment through the shared synthesis path. Both used the same Markdown import,
+SQLite storage and deterministic test engine. The baseline used the ordinary reading-copy path,
+which was the original Composer preview behavior. The second used authoring-preview reuse. Database
+growth measures the main SQLite file after checkpointing. RSS is sampled after each play request.
+
+| Measure                                               | New reading copy each time | Authoring-preview reuse |
+| ----------------------------------------------------- | -------------------------: | ----------------------: |
+| Library documents created                             |                         20 |                       1 |
+| Retained source bytes                                 |                    237,120 |                  11,856 |
+| SQLite file growth, bytes                             |                  1,720,320 |                 110,592 |
+| Generated audio entries                               |                          1 |                       1 |
+| Generated audio bytes                                 |                     88,684 |                  88,684 |
+| Median repeat time to prepare preview, ms             |                      107.3 |                    22.8 |
+| Median repeat time through the first WAV response, ms |                      253.8 |                   145.6 |
+| Process CPU time across twenty requests, ms           |                      2,406 |                   1,250 |
+| Highest sampled RSS above pre-run baseline, MiB       |                        3.6 |                     2.9 |
+
+The shared speech cache already handled identical segment audio under different document IDs, so
+both paths synthesized one clip. Reusing a preview removes repeated source and segment imports.
+These single-run measurements include in-process client overhead and exercise one segment, no
+physical playback or model inference. Distinct previewed revisions may still create additional
+snapshots so older playback, export and Reader work remain available.

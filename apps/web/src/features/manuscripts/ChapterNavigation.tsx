@@ -37,6 +37,7 @@ export function ChapterNavigation({
   return (
     <nav
       aria-label={outline ? 'Manuscript outline' : 'Chapters'}
+      data-composer-outline={outline ? '' : undefined}
       className="min-w-0 self-start rounded-[var(--radius-lg)] border border-line bg-surface p-3"
     >
       <div className="flex items-center justify-between gap-2 px-1 pb-2">
@@ -90,7 +91,7 @@ export function ChapterNavigation({
                 {chapter.title.trim() || 'Untitled chapter'}
                 {outline ? (
                   <small className="block text-xs text-muted">
-                    {chapterMetrics(chapter).words.toLocaleString()} words
+                    {formatWords(chapterMetrics(chapter).words)}
                   </small>
                 ) : null}
               </span>
@@ -103,4 +104,8 @@ export function ChapterNavigation({
       </ol>
     </nav>
   );
+}
+
+function formatWords(count: number) {
+  return count.toLocaleString() + (count === 1 ? ' word' : ' words');
 }

@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { describeError } from '@/api/client';
 import {
   backUpManuscripts,
+  chooseManuscriptBackupFolder,
   openManuscriptBackupFolder,
   protectionKey,
   protectionLabels,
@@ -47,6 +48,13 @@ function BackupFolder({
   setEditedDirectory: (path: string) => void;
   onAction: (action: Action) => void;
 }>) {
+  const picker = useMutation({
+    mutationFn: chooseManuscriptBackupFolder,
+    onSuccess: ({ directory: chosen }) => {
+      if (chosen !== null) setEditedDirectory(chosen);
+    },
+  });
+  const locked = busy || picker.isPending;
   return (
     <form
       className="grid max-w-3xl gap-2"
@@ -60,7 +68,7 @@ function BackupFolder({
     >
       <Field
         label="Manuscript backup folder"
-        hint="Enter an absolute folder path on this computer or a connected drive."
+        hint="Choose a folder or enter its full path, then save the new location."
       >
         {({ id, describedBy }) => (
           <Input
@@ -69,19 +77,24 @@ function BackupFolder({
             value={directory}
             onChange={(event) => setEditedDirectory(event.currentTarget.value)}
             spellCheck={false}
-            disabled={busy}
+            disabled={locked}
           />
         )}
       </Field>
       <div className="flex flex-wrap gap-2">
+        {result.canChooseDirectory ? (
+          <Button disabled={locked} loading={picker.isPending} onClick={() => picker.mutate()}>
+            Choose folder
+          </Button>
+        ) : null}
         <Button
           type="submit"
-          disabled={busy || !directory.trim() || directory.trim() === result.directory}
+          disabled={locked || !directory.trim() || directory.trim() === result.directory}
         >
           Save backup folder
         </Button>
         <Button
-          disabled={busy}
+          disabled={locked}
           onClick={() =>
             onAction({
               kind: 'settings',
@@ -92,13 +105,14 @@ function BackupFolder({
           Use default folder
         </Button>
         <Button
-          disabled={busy || !result.directory}
+          disabled={locked || !result.directory}
           icon={<FolderOpen size={16} />}
           onClick={() => onAction({ kind: 'open' })}
         >
           Open backup folder
         </Button>
       </div>
+      {picker.error ? <Banner tone="error">{describeError(picker.error)}</Banner> : null}
     </form>
   );
 }
@@ -136,7 +150,8 @@ export function ManuscriptProtection() {
         </h3>
         <p className="mt-1 max-w-prose text-muted">
           TTSNative saves recoverable copies of your manuscripts outside the application folder.
-          Choose a separate drive to protect against losing the main drive.
+          Choose a separate drive to protect against losing the main drive. A folder under OneDrive
+          or another sync service may copy these readable archives to that service.
         </p>
       </div>
       {protection.isPending ? <StatusRegion>Checking backup settings…</StatusRegion> : null}

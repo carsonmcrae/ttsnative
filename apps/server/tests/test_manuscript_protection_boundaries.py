@@ -25,6 +25,7 @@ from fastapi.testclient import TestClient
 
 from ltts import manuscript_backup
 from ltts import manuscript_backup_archive as archive
+from ltts import manuscript_backup_index as index
 from ltts import manuscript_backup_paths as paths
 from ltts.config import Settings
 from ltts.container import Services
@@ -161,13 +162,13 @@ def test_manifest_filenames_and_backup_retention(
     ordered = [(Path(str(i)), manifest.model_copy(update={"backed_up_at": now - timedelta(days=i)})) for i in range(80)]
     manual = Path("manual")
     ordered.insert(9, (manual, manifest.model_copy(update={"manual": True})))
-    discarded = set(manuscript_backup._automatic_retention(ordered))
+    discarded = set(index.automatic_retention(ordered))
     assert discarded
     assert manual not in discarded
     assert all(Path(str(i)) not in discarded for i in range(14))
     assert all(Path(str(i)) in discarded for i in range(61, 80))
     same_day = [(Path(str(i)), manifest) for i in range(12)]
-    assert set(manuscript_backup._automatic_retention(same_day)) == {Path(str(i)) for i in range(8, 12)}
+    assert set(index.automatic_retention(same_day)) == {Path(str(i)) for i in range(8, 12)}
 
 
 def test_damaged_or_mismatched_snapshots_are_not_current(services: Services, tmp_path: Path) -> None:
@@ -181,12 +182,15 @@ def test_damaged_or_mismatched_snapshots_are_not_current(services: Services, tmp
     folder.mkdir(parents=True)
     archive.write_snapshot(folder, sample(), manual=False, reserve_mb=0)
     path = next(folder.iterdir())
-    path.rename(folder / ("c" * 32 + archive.EXTENSION))
+    mismatched = path.rename(folder / ("c" * 32 + archive.EXTENSION))
+    renamed = folder / ("My own archive" + archive.EXTENSION)
+    renamed.write_bytes(mismatched.read_bytes())
     (root / "Manuscript-other").mkdir()
     (folder / ("d" * 32 + archive.EXTENSION)).mkdir()
     (folder / "ignored.txt").touch()
     assert protection.status().manuscripts[0].state == "pending"
     assert [item.compatible for item in protection.snapshots()] == [False]
+    assert protection.read_upload(renamed)[1] == sample()  # A user-renamed file remains independently restorable.
     with pytest.raises(ConflictError, match="identifiers"):
         protection.read(f"{sample().id}-{'c' * 32}")
 
@@ -426,7 +430,7 @@ def test_snapshot_lost_after_directory_scan_is_unavailable(
     path, _ = snapshot
     path.unlink()
     with pytest.raises(ConflictError, match="unavailable"):
-        manuscript_backup._metadata(path)
+        index.snapshot_metadata(path)
 
 
 def test_invalid_backup_ids_and_deleted_book_during_scan(

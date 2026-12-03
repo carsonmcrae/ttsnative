@@ -82,6 +82,11 @@ package manager"). Release readiness has its own gate
   and recovery path. Keep the backup compatible, or introduce a format version and test recovery of
   the older versions still supported. Include ordering, authored formatting and metadata in the
   recovery comparison.
+- Plan author-created data across primary persistence, internal revision history, external
+  manuscript snapshots, and Complete portable library backups. Verify recovery with a clean
+  installation. Document older-version behavior, unsupported formats and migration expectations
+  before changing the backup contract. This applies to scenes, outlines, character and research
+  notes, and manuscript-linked narration.
 - Automatic protection uses committed manuscript revisions. A backup failure must leave local
   saving available. Publish only complete, verified archives outside the install and data folders.
   Keep a recoverable last copy and require explicit confirmation for any user-requested deletion.

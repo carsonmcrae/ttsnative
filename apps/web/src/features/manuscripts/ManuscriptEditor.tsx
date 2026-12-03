@@ -6,15 +6,13 @@
  * Does NOT belong: Persisting drafts, audio playback or backup generation.
  */
 import { useState } from 'react';
-import { describeError } from '@/api/client';
-import { Banner } from '@/components/ui/Feedback';
 import { cn } from '@/lib/cn';
 import { ChapterFields } from './ChapterFields';
 import { useEditableChapter } from './ChapterInsertion';
 import { ChapterNavigation } from './ChapterNavigation';
 import { ComposerDetails } from './ComposerDetails';
 import { type Manuscript, type ManuscriptChapter } from './manuscriptData';
-import { CrashRecovery, DraftRecovery } from './ManuscriptDraftCommands';
+import { ManuscriptDraftFeedback } from './ManuscriptDraftCommands';
 import type { ChapterSelection } from './manuscriptFind';
 import { ManuscriptFindDialog } from './ManuscriptFindDialog';
 import { ManuscriptMetadata } from './ManuscriptMetadata';
@@ -24,13 +22,13 @@ import { useManuscriptDraft } from './useManuscriptDraft';
 
 export default function ManuscriptEditor({ initial }: Readonly<{ initial: Manuscript }>) {
   const editor = useManuscriptDraft(initial);
-  const { busy, dirty, draft, setDraft, conflict, save, read, exporting } = editor;
+  const { busy, dirty, draft, setDraft, conflict, save } = editor;
   const [activeId, setActiveId] = useState(initial.chapters[0]!.id);
   const [layout, setLayout] = useState<WorkspaceLayout>({
     expanded: false,
     focus: false,
     outline: true,
-    details: true,
+    details: false,
   });
   const { expanded, focus, outline, details } = layout;
   const [findOpen, setFindOpen] = useState(false);
@@ -41,7 +39,6 @@ export default function ManuscriptEditor({ initial }: Readonly<{ initial: Manusc
   );
   const chapter = draft.chapters[index]!;
   useEditableChapter(initial.id, chapter, busy, setDraft);
-  const error = [save.error, read.error, exporting.error].find(Boolean);
   const outlineVisible = !expanded || (!focus && outline);
   const detailsVisible = expanded && !focus && details;
   const replaceChapters = (chapters: ManuscriptChapter[]) => setDraft({ ...draft, chapters });
@@ -77,7 +74,7 @@ export default function ManuscriptEditor({ initial }: Readonly<{ initial: Manusc
     <div
       className={cn(
         'mx-auto flex w-full flex-col px-4 sm:px-8',
-        expanded ? 'max-w-[109rem] gap-4 py-5' : 'max-w-6xl gap-6 py-8',
+        expanded ? 'max-w-[109rem] gap-4 py-4' : 'max-w-6xl gap-6 py-8',
       )}
       data-book-composer={expanded ? '' : undefined}
       data-composer-focus={focus ? '' : undefined}
@@ -89,9 +86,7 @@ export default function ManuscriptEditor({ initial }: Readonly<{ initial: Manusc
         onLayoutChange={setLayout}
         onFind={() => setFindOpen(true)}
       />
-      <CrashRecovery editor={editor} />
-      {conflict ? <DraftRecovery editor={editor} /> : null}
-      {error && !conflict ? <Banner tone="error">{describeError(error)}</Banner> : null}
+      <ManuscriptDraftFeedback editor={editor} />
       {!expanded ? (
         <ManuscriptMetadata
           draft={draft}
@@ -102,12 +97,12 @@ export default function ManuscriptEditor({ initial }: Readonly<{ initial: Manusc
       ) : null}
       <div
         className={cn(
-          'grid gap-4',
-          outlineVisible && 'lg:grid-cols-[minmax(11rem,15rem)_minmax(0,1fr)]',
-          focus && 'mx-auto w-full max-w-5xl',
+          'grid min-w-0 gap-4',
+          expanded && 'composer-stage',
+          outlineVisible && 'manuscript-with-outline',
         )}
       >
-        <div hidden={!outlineVisible} className="min-w-0">
+        <div hidden={!outlineVisible} className="composer-rail min-w-0">
           <ChapterNavigation
             chapters={draft.chapters}
             activeId={chapter.id}
@@ -123,7 +118,7 @@ export default function ManuscriptEditor({ initial }: Readonly<{ initial: Manusc
         <div
           className={cn(
             'grid min-w-0 items-start gap-4',
-            detailsVisible && 'xl:grid-cols-[minmax(0,1fr)_minmax(12rem,14rem)]',
+            detailsVisible && 'xl:grid-cols-[minmax(0,1fr)_minmax(13rem,15rem)]',
           )}
         >
           <ChapterFields
@@ -154,13 +149,13 @@ export default function ManuscriptEditor({ initial }: Readonly<{ initial: Manusc
         <ManuscriptFindDialog
           chapters={draft.chapters}
           activeId={chapter.id}
-          disabled={busy}
+          disabled={busy || conflict}
           onClose={() => setFindOpen(false)}
           onOpenMatch={(id, selection) => {
             setActiveId(id);
             setMatch({ id, selection });
           }}
-          onReplace={replaceChapters}
+          onReplace={(chapters) => setDraft((current) => ({ ...current, chapters }), true)}
         />
       ) : null}
       <UnsavedDraftDialog
