@@ -19,6 +19,7 @@
     <meta property="og:url" content="%BASE_URL%/blog/" />
     <!-- head:shared -->
     <link rel="stylesheet" href="%BASE_URL%/blog/blog.css" />
+    <script src="blog.js" defer></script>
   </head>
   <body>
     <main id="main" class="wrap blog-page">
@@ -28,45 +29,119 @@
           Notes from Carson McRae on building TTSNative and making documents easier to listen to.
         </p>
       </header>
-      <!-- if:released-2.5.0 -->
-      <article class="post-card">
-        <div class="post-card-body">
-          <div class="post-meta">
-            <span>Carson McRae</span>
-            <time datetime="2026-12-02T16:30:00-06:00">December 2, 2026 at 4:30 PM CT</time>
+      <div class="blog-controls" id="blog-controls" hidden>
+        <label for="post-search"
+          >Search articles
+          <input id="post-search" type="search" />
+        </label>
+        <label for="post-sort"
+          >Sort by date
+          <select id="post-sort">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+          </select>
+        </label>
+      </div>
+      <p id="post-results" role="status"></p>
+      <div class="post-list" id="post-list">
+        <article class="post-card">
+          <div class="post-card-body">
+            <div class="post-meta">
+              <img src="carson-mcrae.webp" width="48" height="48" alt="" />
+              <span>Carson McRae</span>
+              <time datetime="2026-12-03T10:00:00-06:00">December 3, 2026 at 10:00 AM CT</time>
+            </div>
+            <h2>
+              <a href="read-your-writing-aloud/"
+                >How to proofread by listening to your writing aloud</a
+              >
+            </h2>
+            <p>
+              Your eyes know what you meant to write. A text-to-speech reader has only the words you
+              actually put on the page.
+            </p>
+            <a
+              class="btn"
+              href="read-your-writing-aloud/"
+              aria-label="Read the article: How to proofread by listening to your writing aloud"
+            >
+              Read the article <span aria-hidden="true">→</span>
+            </a>
           </div>
-          <h2>
-            <a href="tts-for-writers/">How I use TTSNative to write, revise and hear a draft</a>
-          </h2>
-          <p>
-            From a chapter draft to a reading copy or audiobook, with less switching between apps.
-          </p>
-        </div>
-        <img src="carson-mcrae.webp" width="480" height="456" alt="Carson McRae" />
-      </article>
-      <!-- /if:released-2.5.0 -->
-      <article class="post-card">
-        <div class="post-card-body">
-          <div class="post-meta">
-            <span>Carson McRae</span>
-            <time datetime="2026-12-01T16:20:00-06:00">December 1, 2026 at 4:20 PM CT</time>
+          <img
+            src="read-your-writing-aloud/cover.webp"
+            width="900"
+            height="600"
+            alt="headphones and a marked-up page"
+          />
+        </article>
+        <!-- if:released-2.5.0 -->
+        <article class="post-card">
+          <div class="post-card-body">
+            <div class="post-meta">
+              <img src="carson-mcrae.webp" width="48" height="48" alt="" />
+              <span>Carson McRae</span>
+              <time datetime="2026-12-02T16:30:00-06:00">December 2, 2026 at 4:30 PM CT</time>
+            </div>
+            <h2>
+              <a href="tts-for-writers/">How I use TTSNative to write, revise and hear a draft</a>
+            </h2>
+            <p>
+              From a chapter draft to a reading copy or audiobook, with less switching between apps.
+            </p>
+            <a
+              class="btn"
+              href="tts-for-writers/"
+              aria-label="Read the article: How I use TTSNative to write, revise and hear a draft"
+            >
+              Read the article <span aria-hidden="true">→</span>
+            </a>
           </div>
-          <h2>
-            <a href="listen-to-documents-offline/">Why I built TTSNative to read documents aloud</a>
-          </h2>
-          <p>
-            I wanted to hear my book draft read back to me. That’s how I ended up building a free,
-            offline text-to-speech app.
-          </p>
-          <a
-            class="btn"
-            href="listen-to-documents-offline/"
-            aria-label="Read the article: Why I built TTSNative to read documents aloud"
-            >Read the article <span aria-hidden="true">→</span></a
-          >
-        </div>
-        <img src="carson-mcrae.webp" width="480" height="456" alt="Carson McRae" />
-      </article>
+          <img
+            src="tts-for-writers/cover.webp"
+            width="900"
+            height="600"
+            alt="a draft and notebook next to a laptop"
+          />
+        </article>
+        <!-- /if:released-2.5.0 -->
+        <article class="post-card">
+          <div class="post-card-body">
+            <div class="post-meta">
+              <img src="carson-mcrae.webp" width="48" height="48" alt="" />
+              <span>Carson McRae</span>
+              <time datetime="2026-12-01T16:20:00-06:00">December 1, 2026 at 4:20 PM CT</time>
+            </div>
+            <h2>
+              <a href="listen-to-documents-offline/"
+                >Why I built TTSNative to read documents aloud</a
+              >
+            </h2>
+            <p>
+              I wanted to hear my book draft read back to me. That’s how I ended up building a free,
+              offline text-to-speech app.
+            </p>
+            <a
+              class="btn"
+              href="listen-to-documents-offline/"
+              aria-label="Read the article: Why I built TTSNative to read documents aloud"
+            >
+              Read the article <span aria-hidden="true">→</span>
+            </a>
+          </div>
+          <img
+            src="listen-to-documents-offline/cover.webp"
+            width="900"
+            height="600"
+            alt="an open manuscript and headphones lit by a desk lamp"
+          />
+        </article>
+      </div>
+      <nav class="blog-pagination" id="post-pagination" aria-label="Article pages" hidden>
+        <button class="btn" id="post-previous" type="button">Previous</button>
+        <span id="post-page"></span>
+        <button class="btn" id="post-next" type="button">Next</button>
+      </nav>
     </main>
   </body>
 </html>

@@ -15,6 +15,7 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { formatDate, readReleases } from '../../scripts/lib/releases.mjs';
 import { seriousViolations } from './helpers';
+import { blogTests } from './site-blog';
 
 /**
  * A local build treats every finished notes file in docs/releases as released, newest first, so the
@@ -82,7 +83,7 @@ async function fakeSpeech(page: Page, hasDeviceVoice = true) {
     const spoken: { text: string; rate: number; voice: string }[] = [];
     const voices = [
       {
-        name: 'Cloud Voice',
+        name: 'Cloud Natural Voice',
         lang: 'en-US',
         localService: false,
         voiceURI: 'cloud',
@@ -241,34 +242,25 @@ test.describe('website @site @cross-browser', () => {
     await expect(page).toHaveURL(BASE + '/guides/');
   });
 
-  test('the blog leads to a crawlable article and back to the browser reader', async ({ page }) => {
-    const article = `${BASE}/blog/listen-to-documents-offline/`;
-    await page.goto(`${BASE}/`);
-    await page
-      .getByRole('navigation', { name: 'Main' })
-      .getByRole('link', { name: 'Blog' })
-      .click();
-    await expect(page.getByRole('heading', { name: 'Blog', level: 1 })).toBeVisible();
-    await page
-      .getByRole('link', { name: 'Why I built TTSNative to read documents aloud', exact: true })
-      .click();
-    await expect(page).toHaveURL(article);
-    await expect(
-      page.getByRole('heading', {
-        name: 'Why I built TTSNative to read documents aloud',
-        level: 1,
-      }),
-    ).toBeVisible();
-    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', article);
-    const markup = await page.locator('script[type="application/ld+json"]').textContent();
-    expect(markup).toContain('"@type": "BlogPosting"');
-    const sitemap = await page.request.get(`${BASE}/sitemap.xml`);
-    const urls = await sitemap.text();
-    expect(urls).toContain(`<loc>${BASE}/blog/</loc>`);
-    expect(urls).toContain(`<loc>${article}</loc>`);
-    await page.getByRole('link', { name: 'Open the browser reader' }).click();
-    await expect(page).toHaveURL(`${BASE}/#try`);
-    await expect(page.getByRole('region', { name: 'Browser reader' })).toBeVisible();
+  blogTests(() => BASE);
+
+  test('online voices are opt-in and revoking access stops online speech', async ({ page }) => {
+    await fakeSpeech(page, false);
+    await page.goto(BASE + '/#try');
+    const toggle = page.getByRole('checkbox', { name: 'Show online voices' });
+    const voices = page.getByLabel('Browser voice');
+    await expect(toggle).not.toBeChecked();
+    await expect(voices).toBeDisabled();
+    await toggle.check();
+    await expect(voices.locator('option')).toHaveText(['Cloud Natural Voice · en-US · Online']);
+    await page.getByLabel('Text to read').fill('Read this sample.');
+    await page.getByRole('button', { name: 'Speak' }).click();
+    expect(
+      await page.evaluate(() => (window as unknown as { spoken: unknown[] }).spoken),
+    ).toContainEqual({ text: 'Read this sample.', rate: 1, voice: 'Cloud Natural Voice' });
+    await toggle.uncheck();
+    await expect(page.locator('#speech-status')).toHaveText('Online voice stopped.');
+    await expect(voices).toBeDisabled();
   });
 
   test('the speech demo opens a local file and speaks only with on-device voices', async ({

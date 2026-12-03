@@ -174,6 +174,13 @@ function renderSections(out, base, fill, writersPublished) {
       kind: /** @type {const} */ ('blog'),
     },
   ];
+  sections.push({
+    page: 'blog/read-your-writing-aloud/index.html',
+    title: 'How to proofread by listening to your writing aloud',
+    description:
+      'Catch repeated words, awkward sentences, and stiff dialogue by listening to your draft with free text-to-speech.',
+    kind: 'blog',
+  });
   const writersPost = 'blog/tts-for-writers/index.html';
   if (writersPublished) {
     sections.push({
@@ -186,6 +193,7 @@ function renderSections(out, base, fill, writersPublished) {
   } else {
     rmSync(path.join(out, writersPost));
     rmSync(path.join(out, 'blog/tts-for-writers/writing-desk.png'));
+    rmSync(path.join(out, 'blog/tts-for-writers/cover.webp'));
   }
   return sections.map((post) => {
     const html = fill(readFileSync(path.join(out, post.page), 'utf8'), post.page);

@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   Purpose: The TTSNative website: what the app does, a browser speech demo, and how to install it.
-  Scope: The homepage browser reader runs without third-party requests.
+  Scope: The browser reader keeps speech on-device by default and supports opt-in online voices.
     The build (scripts/site/build-site.mjs) adds the videos, screenshots and logos, fills in
     %BASE_URL%, and drops sections whose files are missing (marked with "requires" comments).
   Does NOT belong: The app itself (apps/web) or the user guide (the wiki).
@@ -49,9 +49,7 @@
         <section id="try" class="reader-panel" aria-labelledby="try-title">
           <h2 id="try-title">Browser reader</h2>
           <form id="speech" class="demo" novalidate>
-            <p id="speech-help" class="fine">
-              Uses your device’s voices. Text stays on this device.
-            </p>
+            <p id="speech-help" class="fine">On-device voices keep your text on this device.</p>
             <label for="speech-text">Text to read</label>
             <textarea id="speech-text" rows="6" maxlength="10000" aria-describedby="speech-help">
 Paste a passage and press Speak. Follow along as each sentence is read to you.</textarea>
@@ -76,11 +74,22 @@ Paste a passage and press Speak. Follow along as each sentence is read to you.</
                 <input id="speech-rate" type="range" min="0.5" max="2" step="0.1" value="1" />
               </div>
             </div>
+            <div id="speech-online-option" hidden>
+              <label for="speech-online">
+                <input id="speech-online" type="checkbox" aria-describedby="speech-online-help" />
+                Show online voices
+              </label>
+              <p id="speech-online-help" class="fine">
+                Your browser sends text to its speech provider when you speak with an online voice.
+                Available voices depend on your browser.
+              </p>
+            </div>
             <div class="actions">
               <button class="btn primary" type="submit" id="speech-play" disabled>Speak</button>
               <button class="btn" type="button" id="speech-pause" disabled>Pause</button>
               <button class="btn" type="button" id="speech-stop" disabled>Stop</button>
             </div>
+            <p class="fine"><a href="#home-samples">Hear voices from the Windows app</a></p>
             <p id="speech-readalong" class="readalong" aria-hidden="true" hidden></p>
             <output id="speech-status" class="fine status-line" aria-live="polite"></output>
           </form>
@@ -89,8 +98,8 @@ Paste a passage and press Speak. Follow along as each sentence is read to you.</
       <section class="wrap home-voice-samples" aria-labelledby="home-samples">
         <h2 id="home-samples">Hear TTSNative’s voices</h2>
         <p>
-          These samples come from the Windows app. The browser reader above uses your device’s
-          installed voices for your own text.
+          These recordings come from the Windows app. Listen to different accents and delivery
+          styles before choosing a voice in the app.
         </p>
         <ul class="samples">
           <li>
@@ -120,8 +129,44 @@ Paste a passage and press Speak. Follow along as each sentence is read to you.</
               aria-label="Dora voice sample"
             ></audio>
           </li>
+          <li>
+            <span>Bella <small>US English</small></span>
+            <audio
+              controls
+              preload="none"
+              src="audio/af_bella.mp3"
+              aria-label="Bella voice sample"
+            ></audio>
+          </li>
+          <li>
+            <span>Michael <small>US English</small></span>
+            <audio
+              controls
+              preload="none"
+              src="audio/am_michael.mp3"
+              aria-label="Michael voice sample"
+            ></audio>
+          </li>
+          <li>
+            <span>George <small>UK English</small></span>
+            <audio
+              controls
+              preload="none"
+              src="audio/bm_george.mp3"
+              aria-label="George voice sample"
+            ></audio>
+          </li>
+          <li>
+            <span>Siwis <small>French</small></span>
+            <audio
+              controls
+              preload="none"
+              src="audio/ff_siwis.mp3"
+              aria-label="Siwis voice sample"
+            ></audio>
+          </li>
         </ul>
-        <p><a href="%BASE_URL%/features/#voices">Hear more voice samples</a></p>
+        <p><a href="%BASE_URL%/features/#voices">Explore voices in the app</a></p>
       </section>
       <section id="guides" class="band" aria-labelledby="explore-title">
         <div class="wrap">

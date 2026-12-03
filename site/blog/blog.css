@@ -29,9 +29,9 @@
 }
 
 .post-card > img {
+  display: block;
   width: 100%;
   height: 100%;
-  max-height: 25rem;
   object-fit: cover;
   object-position: center 45%;
 }
@@ -124,5 +124,58 @@
   .post-card > img {
     grid-row: 1;
     max-height: 13rem;
+  }
+}
+
+.post-list,
+.blog-controls {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.blog-controls {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: end;
+}
+
+.blog-controls label {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+.blog-controls input,
+.blog-controls select {
+  width: 100%;
+  padding: 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.blog-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-block-start: 1.5rem;
+}
+
+.blog-controls[hidden],
+.blog-pagination[hidden],
+#post-results:empty {
+  display: none;
+}
+
+.post-card .post-meta img {
+  width: 2rem;
+  height: 2rem;
+}
+
+@media (max-width: 620px) {
+  .blog-controls {
+    grid-template-columns: 1fr;
   }
 }

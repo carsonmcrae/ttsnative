@@ -95,6 +95,7 @@ export function fillPageDiscovery(html, base, { page, title, description, kind }
   const type = kind ? pageTypes[kind] : 'WebPage';
   const authored = type === 'TechArticle' || type === 'BlogPosting';
   const published = /<meta property="article:published_time" content="([^"]+)"/.exec(html)?.[1];
+  const image = /<meta property="og:image" content="([^"]+)"/.exec(html)?.[1];
   const data = jsonLd([
     {
       '@type': type,
@@ -106,9 +107,7 @@ export function fillPageDiscovery(html, base, { page, title, description, kind }
       isPartOf: { '@id': `${base}/#website` },
       about: { '@id': `${base}/#software` },
       ...(authored ? { author: { '@id': `${base}/#maintainer` }, headline: title } : {}),
-      ...(type === 'BlogPosting'
-        ? { datePublished: published, image: `${base}/blog/carson-mcrae.webp` }
-        : {}),
+      ...(type === 'BlogPosting' ? { datePublished: published, image } : {}),
     },
     ...(authored ? [maintainer(base)] : []),
   ]);

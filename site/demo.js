@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /*
  * Purpose: The website's browser speech demo and its copy buttons.
- * Scope: Lists on-device browser voices, opens local plain text files, and speaks the text
+ * Scope: Lists local and opt-in online browser voices, opens local plain text files, and speaks the text
  *   sentence by sentence at the chosen speed with the Web Speech API while
  *   highlighting the sentence being read (as the app does), stops, announces progress to screen
  *   readers, and explains when the browser can't speak. Copy buttons copy a code block.
@@ -32,13 +32,14 @@
     }
   }
 
-  /** On-device voices only, with the page's language first. */
+  /** Prefer the page language and enhanced voices. */
   function rank(voices) {
     const lang = (document.documentElement.lang || 'en').toLowerCase();
     const score = (v) => (v.lang.toLowerCase().startsWith(lang) ? 0 : 1);
-    return voices
-      .filter((voice) => voice.localService)
-      .sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name));
+    const enhanced = (voice) => Number(/\b(natural|neural|premium|enhanced)\b/i.test(voice.name));
+    return voices.sort(
+      (a, b) => score(a) - score(b) || enhanced(b) - enhanced(a) || a.name.localeCompare(b.name),
+    );
   }
 
   /** The text split into sentences; one piece where the browser can't segment text. */
@@ -123,6 +124,8 @@
         'This browser can’t speak text aloud. Try a current Chrome, Edge, Firefox or Safari, or install TTSNative.';
       return;
     }
+    const online = $('speech-online');
+    const onlineOption = $('speech-online-option');
     let voices = [];
     let reading = null;
     const starts = [];
@@ -130,11 +133,14 @@
     const chosen = () => voices[Number(select.value)];
     const load = () => {
       const previous = chosen()?.voiceURI;
-      voices = rank(synth.getVoices());
+      const available = synth.getVoices();
+      onlineOption.hidden = available.every((voice) => voice.localService);
+      voices = rank(available.filter((voice) => voice.localService || online.checked));
       select.replaceChildren(
         ...voices.map((voice, index) => {
           const name = voice.name.replace(/^Microsoft (.+?) - .+$/, '$1');
-          return new Option(`${name} · ${voice.lang}`, String(index));
+          const source = voice.localService ? '' : ' · Online';
+          return new Option(`${name} · ${voice.lang}${source}`, String(index));
         }),
       );
       select.disabled = voices.length === 0;
@@ -146,13 +152,20 @@
         if (index >= 0) select.value = String(index);
       }
     };
+    online.checked = false;
     load();
+    online.addEventListener('change', () => {
+      if (!reading) status.textContent = '';
+      if (reading?.online && !online.checked) stopReading('Online voice stopped.');
+      load();
+    });
     synth.addEventListener?.('voiceschanged', load);
     setTimeout(() => {
       if (voices.length === 0) {
         select.innerHTML = '<option>No voices found</option>';
-        status.textContent =
-          'No on-device voice is available. Install a system speech voice or use the TTSNative app.';
+        status.textContent = onlineOption.hidden
+          ? 'No on-device voice is available. Install a system speech voice or use the TTSNative app.'
+          : 'No on-device voice is available. Enable online voices or install a system voice.';
       }
     }, 3000);
 
@@ -235,7 +248,7 @@
       }
       starts.push(now);
       const parts = sentences(words, voice.lang);
-      const session = { paused: false, speed: Number(rate.value) };
+      const session = { paused: false, speed: Number(rate.value), online: !voice.localService };
       reading = session;
       play.disabled = true;
       stop.disabled = false;
