@@ -18,6 +18,18 @@
       },
       "detail": [
         {
+          "heading": "Read an EPUB aloud and pick up where you left off",
+          "text": "Import a DRM-free EPUB from Library, open Contents, and choose a chapter. Pick an installed voice and press Play. Use the highlighted sentence to check the pace. Close the reader after a short test and reopen the same book from Library to resume at its saved position."
+        },
+        {
+          "heading": "Choose between the browser reader and the Windows app",
+          "text": "The free browser reader reads pasted text or a plain text file with voices your browser provides. For EPUB, PDF or Word import, saved reading positions, or audio export, use the Windows app. Hear sample voices from the app before choosing which experience to try.",
+          "source": {
+            "label": "Listen to Windows app voice samples",
+            "href": "%BASE_URL%/features/#voices"
+          }
+        },
+        {
           "heading": "What runs on your computer",
           "text": "With the models installed, file extraction, speech generation and MP3 and WAV export run locally. Your library, recordings and cached audio live on the host. Internet access is needed for new downloads and web imports, and for transfers to an Audiobookshelf server outside your local network."
         },
@@ -66,6 +78,14 @@
       "related": ["character-voices", "pronunciation", "pdf-accessibility"],
       "later": "Batch export can queue multiple selected books from Library. Each document can keep its saved reading voice and chapter range or use an override in the batch.",
       "detail": [
+        {
+          "heading": "Convert a PDF to MP3",
+          "text": "Import a PDF with selectable text and listen to one page to check the reading order. In the player, open Export audio, choose MP3 and Current section only for a test, then start the job. In Exports, download the finished MP3 and listen in your usual player. When it sounds right, export the whole document. For an image-only scan, prepare the text before exporting.",
+          "source": {
+            "label": "Check the PDF text layer and prepare scanned pages",
+            "href": "%BASE_URL%/guides/pdf-accessibility/"
+          }
+        },
         {
           "heading": "Which file to choose",
           "text": "Choose MP3 for a small, widely playable file or WAV for lossless audio. Use M4B to keep chapters in a supported audiobook player. M4B requires FFmpeg installed locally. A read-along EPUB 3 embeds narration and works with readers that support EPUB Media Overlays."
@@ -199,7 +219,7 @@
       "description": "Use TTSNative to listen to a PDF with sentence highlighting. Check the text layer and prepare scanned pages so they can be read aloud.",
       "audience": "For students, proofreaders and anyone who benefits from hearing a document while following its text.",
       "steps": [
-        "Try selecting a sentence in your current PDF viewer. If the page has selectable text, add it to Library. Read the import warnings and check a page with columns, footnotes or unusual layout.",
+        "Try selecting and copying a sentence in your PDF viewer. If it copies as readable text, add the PDF to Library. If you only have a picture of the page, use the scanned PDF instructions below before listening.",
         "Open the document in the reader. Press Play and follow the highlighted sentence. Use speed controls or select a sentence to start from there.",
         "Try larger reading text or more contrast under Settings → Appearance. Listen to one page first to check whether the extracted paragraphs follow the original reading order."
       ],
@@ -207,8 +227,8 @@
       "help": ["scanned-pdfs", "appearance-and-highlighting"],
       "detail": [
         {
-          "heading": "Image-only scans",
-          "text": "A scanned PDF can contain a picture of each page with no text layer. In version 2.3.0, use an OCR tool to create a searchable PDF or export its text before importing it. Check names, numbers, headers, columns and incomplete words after recognition."
+          "heading": "Check one difficult page before importing the whole PDF",
+          "text": "Try a page with two columns, a heading or a footnote. Compare what the app reads with the original. For a scan, review names and numbers as well as reading order. TTSNative 2.4.0 and later can recognize text with Tesseract installed on the host. In older releases, use an OCR tool to create a searchable PDF or export its text before importing it."
         },
         {
           "heading": "When to choose another source",

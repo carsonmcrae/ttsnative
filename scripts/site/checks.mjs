@@ -13,7 +13,7 @@ import { publicPath } from './discovery.mjs';
 const RELEASE_FLAG = /^released-\d+\.\d+\.\d+$/;
 const FEATURE_FLAGS = new Set(['release', 'download', 'no-download', 'store', 'no-store']);
 const CRAWLER_TAGS = new Set(['robots', 'googlebot', 'bingbot', 'oai-searchbot', 'perplexitybot']);
-const TOKENS = /%(?:BASE_URL|ROOT|APP_SUMMARY|PAGE_[A-Z]+|LATEST_[A-Z]+|WIN_[A-Z]+|STORE_URL)%/;
+const TOKENS = /%(?:BASE_URL|ROOT|HOME_SUMMARY|PAGE_[A-Z]+|LATEST_[A-Z]+|WIN_[A-Z]+|STORE_URL)%/;
 const CONDITIONS = /<!--\s*\/?if:\s*([^\s>]+)/g;
 
 /** @param {string} html */

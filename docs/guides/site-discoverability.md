@@ -150,6 +150,20 @@ audiobook.” Record the exact dates covered by each report and compare the same
 date ranges. GitHub's traffic report counts visits and clones for the repository. Keep those
 separate from traffic arriving at `ttsnative.com`.
 
+Group landing pages by the destination a searcher actually reached:
+
+| Destination                              | Measure without adding a tracker                                                                                                                                                         |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Homepage and browser reader              | Search clicks to the canonical homepage measure arrival. A homepage click does not show whether someone pressed Speak.                                                                   |
+| Install instructions and workflow guides | Search clicks to each canonical URL measure arrival. Keep direct search visits separate from internal clicks.                                                                            |
+| Official downloads and GitHub            | Compare aggregate GitHub website referrals and published release asset counts over the same window, where available. An asset download does not show whether somebody installed the app. |
+
+Save separate exports for finalized and provisional search windows. Report visible branded and
+nonbranded query clicks alongside an unattributed remainder. Treat browser playback, internal
+navigation, and successful installation as unmeasured unless first-party aggregate evidence is
+available. A later measurement decision can consider anonymous aggregate counts without text,
+device identifiers, cross-site scripts, or cookies. The current site adds no instrumentation.
+
 [Google Search AI reporting](https://developers.google.com/search/blog/2026/12/search-generative-ai-insights) · [Bing AI Performance](https://www.bing.com/webmasters/help/ai-performance-9f8e7d6c)
 
 ```powershell

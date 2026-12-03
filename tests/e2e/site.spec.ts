@@ -16,6 +16,7 @@ import path from 'node:path';
 import { formatDate, readReleases } from '../../scripts/lib/releases.mjs';
 import { seriousViolations } from './helpers';
 import { blogTests } from './site-blog';
+import { guideTests } from './site-guides';
 
 /**
  * A local build treats every finished notes file in docs/releases as released, newest first, so the
@@ -155,20 +156,20 @@ async function fakeSpeech(page: Page, hasDeviceVoice = true) {
 
 test.describe('website @site @cross-browser', () => {
   test('calls to action reach their pages, and social links use the base URL', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 780 });
     await page.goto(`${BASE}/`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Free text-to-speech');
-    await expect(page.getByRole('region', { name: 'Browser reader' })).toBeVisible();
-    for (const [name, destination, heading] of [
-      ['Get TTSNative', '/install/', 'Install TTSNative'],
-      ['Explore the app', '/features/', 'TTSNative features'],
-    ] as const) {
-      const link = page.getByRole('main').getByRole('link', { name, exact: true });
-      await expect(link).toHaveAttribute('href', BASE + destination);
-      await link.click();
-      await expect(page).toHaveURL(BASE + destination);
-      await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
-      await page.goBack();
-    }
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Free online text-to-speech');
+    await page.getByRole('link', { name: 'Try the browser reader', exact: true }).click();
+    await expect(page).toHaveURL(BASE + '/#try');
+    await expect(page.getByRole('region', { name: 'Browser reader' })).toBeInViewport();
+    const app = page
+      .getByRole('main')
+      .getByRole('link', { name: 'Get the Windows app', exact: true });
+    await expect(app).toHaveAttribute('href', BASE + '/install/');
+    await app.click();
+    await expect(page).toHaveURL(BASE + '/install/');
+    await expect(page.getByRole('heading', { name: 'Install TTSNative', level: 1 })).toBeVisible();
+    await page.goBack();
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `${BASE}/`);
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
       'content',
@@ -197,8 +198,10 @@ test.describe('website @site @cross-browser', () => {
     expect(response.ok()).toBeTruthy();
     const html = await response.text();
     expect(html).toMatch(/<title>[^<]*Text-to-Speech[^<]*Windows[^<]*TTSNative<\/title>/i);
-    expect(html).toContain('Free text-to-speech</h1>');
-    expect(html).toMatch(/<meta name="description" content="[^"]*browser[^"]*offline on Windows/i);
+    expect(html).toContain('Free online text-to-speech</h1>');
+    expect(html).toMatch(
+      /<meta name="description" content="[^"]*browser voices[^"]*Windows 11 app for offline/i,
+    );
     const data = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)?.[1];
     expect(data).toBeDefined();
     const structured = JSON.parse(data!);
@@ -213,35 +216,10 @@ test.describe('website @site @cross-browser', () => {
         }),
       ]),
     );
-    expect(html).not.toContain('%APP_SUMMARY%');
+    expect(html).not.toContain('%HOME_SUMMARY%');
   });
 
-  test('public guides are linked, crawlable and fit a narrow screen', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 780 });
-    await page.goto(BASE + '/');
-    await page.getByRole('banner').getByRole('link', { name: 'Guides', exact: true }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      'Guides for local text-to-speech',
-    );
-    const guide = BASE + '/guides/character-voices/';
-    await page.locator('main a[href="' + guide + '"]').click();
-    await expect(page).toHaveURL(guide);
-    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', guide);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/character|dialogue/i);
-    await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
-    const response = await page.request.get(guide);
-    const html = await response.text();
-    expect(response.ok()).toBeTruthy();
-    expect(html).toContain('"@type": "TechArticle"');
-    expect(html).toContain('How to get started');
-    expect(html).toContain('Source and documentation on GitHub');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      390,
-    );
-    await page.getByRole('link', { name: 'All guides' }).click();
-    await expect(page).toHaveURL(BASE + '/guides/');
-  });
-
+  guideTests(() => BASE);
   blogTests(() => BASE);
 
   test('online voices are opt-in and revoking access stops online speech', async ({ page }) => {
