@@ -6,13 +6,12 @@
  * Does NOT belong: Playback internals or sentence rendering.
  */
 import { ListTree, PenLine } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { ApiError, describeError } from '@/api/client';
 import { useDocument, usePreferences, useVoices } from '@/api/queries';
 import { useBookmarks } from '@/api/readingQueries';
-import { useDocumentStyles } from '@/api/stylingQueries';
-import type { DocumentDetail, DocumentStyles, SectionOut } from '@/api/types';
+import type { DocumentDetail, SectionOut } from '@/api/types';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState, Skeleton, StatusRegion } from '@/components/ui/Feedback';
@@ -20,10 +19,7 @@ import { usePageTitle } from '@/components/ui/Layout';
 import { DefaultVoicesBanner } from '@/features/engines/EngineSetup';
 import { AgentReader } from '@/features/agent/AgentReader';
 import { useFailedAgentRead } from '@/features/agent/useAgentRead';
-import type { PlayerDocument } from '@/features/player/controller';
-import { usePlayer } from '@/features/player/PlayerProvider';
 import { useEffectLabels } from '@/features/sfx/useEffectLabels';
-import { readingWord } from '@/lib/wordTiming';
 import { AdjustSectionDialog } from './AdjustSectionDialog';
 import { CastButton } from './CastDialog';
 import { DocumentNotices } from './CleanupNote';
@@ -38,104 +34,7 @@ import { SearchDialog } from './SearchDialog';
 import { describeStyle } from './stylingLabels';
 import { DocumentToolButtons, useDocumentTools } from './useDocumentTools';
 import { usePassageSpeaker } from './usePassageSpeaker';
-
-function toPlayerDocument(doc: DocumentDetail, skipped: ReadonlySet<number>): PlayerDocument {
-  return {
-    id: doc.id,
-    title: doc.title,
-    segmentCount: doc.segmentCount,
-    estimatedSeconds: doc.estimatedSeconds,
-    sections: doc.sections,
-    skipped,
-  };
-}
-
-function sectionOf(doc: Pick<DocumentDetail, 'sections'>, segment: number): number {
-  return (
-    doc.sections.find((s) => segment >= s.startSegment && segment < s.startSegment + s.segmentCount)
-      ?.index ?? 0
-  );
-}
-
-/** Narration is under way: playing, or fetching the next sentence to play. */
-const isNarrating = (status: string) => status === 'playing' || status === 'loading';
-
-function skippedSentences(styles: DocumentStyles | undefined): Set<number> {
-  return new Set((styles?.segments ?? []).filter(({ skip }) => skip).map(({ index }) => index));
-}
-
-function useReaderPosition(doc: DocumentDetail, requestedSentence: number | null) {
-  const { controller, state } = usePlayer();
-  const isLoaded = state.document?.id === doc.id;
-  const activeIndex = isLoaded ? state.segmentIndex : null;
-  const speaking = isLoaded ? (controller.sectionAt(state.segmentIndex)?.index ?? null) : null;
-  const [viewed, setViewed] = useState(() =>
-    sectionOf(doc, requestedSentence ?? doc.progress?.segmentIndex ?? 0),
-  );
-  const [followed, setFollowed] = useState(speaking);
-  const styling = useDocumentStyles(doc.id);
-  const styleByIndex = useMemo(
-    () => new Map((styling.data?.segments ?? []).map((style) => [style.index, style])),
-    [styling.data],
-  );
-  const skipped = useMemo(() => skippedSentences(styling.data), [styling.data]);
-  const playerDoc = useMemo(() => toPlayerDocument(doc, skipped), [doc, skipped]);
-
-  // Follow the narration at a section boundary, including while the next sentence loads.
-  if (speaking !== followed) {
-    setFollowed(speaking);
-    if (speaking !== null && isNarrating(state.status)) setViewed(speaking);
-  }
-
-  useEffect(() => {
-    if (requestedSentence !== null || state.document?.id !== doc.id)
-      void controller.load(playerDoc, requestedSentence ?? doc.progress?.segmentIndex ?? 0, false);
-    // Only when the document changes; the player owns the position afterwards.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc.id, requestedSentence]);
-
-  // A corrected section changes the document; the player keeps following the new boundaries.
-  useEffect(() => controller.refresh(playerDoc), [controller, playerDoc]);
-
-  const jumpTo = (segmentIndex: number, sectionIndex: number) => {
-    setViewed(sectionIndex);
-    if (isLoaded) void controller.seek(segmentIndex);
-    else void controller.load(playerDoc, segmentIndex, false);
-  };
-  const playFrom = (index: number) => {
-    if (isLoaded && index === state.segmentIndex && state.status !== 'playing')
-      void controller.play();
-    else void controller.load(playerDoc, index, true);
-  };
-  const resumeAt = isLoaded ? state.segmentIndex : (doc.progress?.segmentIndex ?? 0);
-  const narrationChanged = (styles: DocumentStyles | undefined, indexes?: readonly number[]) => {
-    const loaded = controller.getState().document;
-    if (loaded?.id !== doc.id) return;
-    if (styles) controller.refresh({ ...loaded, skipped: skippedSentences(styles) });
-    void controller.refreshAudio(indexes);
-  };
-  const stylingChanged = () => narrationChanged(undefined);
-  const playingThis = isLoaded && isNarrating(state.status);
-  return {
-    controller,
-    state,
-    activeIndex,
-    speaking,
-    viewed,
-    setViewed,
-    styling,
-    styleByIndex,
-    skipped,
-    playerDoc,
-    jumpTo,
-    playFrom,
-    resumeAt,
-    stylingChanged,
-    narrationChanged,
-    playingThis,
-    isLoaded,
-  };
-}
+import { useReaderPosition } from './useReaderPosition';
 
 function useReaderMarks(
   documentId: string,
@@ -262,13 +161,14 @@ function Reader({
   const [adjusting, setAdjusting] = useState<SectionOut | undefined>();
   const textRoot = useRef<HTMLDivElement>(null);
   const speakerCorrection = usePassageSpeaker(doc.id, textRoot, playback.stylingChanged);
+  const closeContents = useCallback(() => setTocOpen(false), []);
   const { activeTool: tool, ...tools } = useDocumentTools({
     documentId: doc.id,
     viewed,
     textRoot,
     requested: requestedComment,
     onClearRequest: onClearComment,
-    onBeforeOpen: () => setTocOpen(false),
+    onBeforeOpen: closeContents,
   });
   const { bookmarked, styled, effectLabels } = useReaderMarks(doc.id, playback.styleByIndex);
 
@@ -371,7 +271,7 @@ function Reader({
           sectionIndex={viewed}
           indentParagraphs={indentParagraphs}
           activeIndex={activeIndex}
-          word={playback.isLoaded ? readingWord(state.wordTimes, state.currentTime) : undefined}
+          word={playback.word}
           bookmarked={bookmarked}
           styled={styled}
           skipped={playback.skipped}

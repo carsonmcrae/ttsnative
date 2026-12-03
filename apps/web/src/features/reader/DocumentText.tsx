@@ -13,10 +13,10 @@
  * Does NOT belong: Section navigation or player controls.
  */
 import type { KeyboardEvent, ReactNode } from 'react';
-import { useEffect, useId, useMemo, useRef } from 'react';
+import { memo, useCallback, useEffect, useId, useMemo, useRef } from 'react';
 import { MessageSquare } from 'lucide-react';
 import type { IgnoredRange, SegmentOut } from '@/api/types';
-import { readingTextStyle, useReadingText } from '@/lib/readingText';
+import { readingTextStyle, useReadingText, type HighlightMode } from '@/lib/readingText';
 import type { ReadingWord } from '@/lib/wordTiming';
 import { extendSentenceSelection } from './readerSelection';
 import { SentenceWords } from './SentenceWords';
@@ -183,6 +183,130 @@ export interface DocumentTextProps {
   onSelect: (index: number) => void;
 }
 
+interface SentenceGroupData {
+  segments: readonly SegmentOut[];
+  followed: boolean;
+}
+
+// Dense paragraphs use fragments of bounded size. They still render as one paragraph in the DOM.
+const SENTENCES_PER_GROUP = 32;
+
+function groupBlocks(segments: readonly SegmentOut[]) {
+  const groupByIndex = new Map<number, SentenceGroupData>();
+  const blocks = toBlocks(segments).map(({ key, kind, segments: sentences }) => {
+    const groups: SentenceGroupData[] = [];
+    for (let first = 0; first < sentences.length; first += SENTENCES_PER_GROUP) {
+      const end = first + SENTENCES_PER_GROUP;
+      const group = { segments: sentences.slice(first, end), followed: end < sentences.length };
+      groups.push(group);
+      for (const segment of group.segments) groupByIndex.set(segment.index, group);
+    }
+    return { key, kind, groups, indentation: sentences[0]?.indentation };
+  });
+  return { blocks, groupByIndex };
+}
+
+interface SentencePresentation {
+  bookmarked: DocumentTextProps['bookmarked'];
+  styled: DocumentTextProps['styled'];
+  skipped: DocumentTextProps['skipped'];
+  ignored: DocumentTextProps['ignored'];
+  effects: DocumentTextProps['effects'];
+  commentIndicators: DocumentTextProps['commentIndicators'];
+  onOpenComment: DocumentTextProps['onOpenComment'];
+  highlight: HighlightMode;
+  bookmarkLabel: string;
+  styleLabel: string;
+  effectLabel: string;
+  ignoredLabel: string;
+  selectionHint: string;
+}
+
+interface SentenceGroupProps {
+  group: SentenceGroupData;
+  presentation: SentencePresentation;
+  activeIndex: number | null;
+  tabStop: number | null;
+  word: ReadingWord | undefined;
+  onSelect: SentenceProps['onSelect'];
+  onMove: SentenceProps['onMove'];
+}
+
+const SentenceGroup = memo(function SentenceGroup({
+  group,
+  presentation,
+  activeIndex,
+  tabStop,
+  word,
+  onSelect,
+  onMove,
+}: Readonly<SentenceGroupProps>) {
+  const {
+    bookmarked,
+    styled,
+    skipped,
+    ignored,
+    effects,
+    commentIndicators,
+    onOpenComment,
+    highlight,
+    bookmarkLabel,
+    styleLabel,
+    effectLabel,
+    ignoredLabel,
+    selectionHint,
+  } = presentation;
+  const tabStopHint = ignored ? selectionHint : '';
+  return (
+    <>
+      {group.segments.map((segment, position) => {
+        const style = styled?.get(segment.index);
+        const effect = effects?.get(segment.index);
+        const notes = commentIndicators?.get(segment.index);
+        const omitted = ignored?.get(segment.index);
+        const described = [
+          bookmarked.has(segment.index) ? bookmarkLabel : '',
+          style ? `${styleLabel}-${segment.index}` : '',
+          effect ? `${effectLabel}-${segment.index}` : '',
+          omitted?.length ? ignoredLabel : '',
+          segment.index === tabStop ? tabStopHint : '',
+        ].filter(Boolean);
+        return (
+          <span key={segment.index}>
+            {style ? (
+              <span id={`${styleLabel}-${segment.index}`} hidden>
+                {style}
+              </span>
+            ) : null}
+            {effect ? (
+              <span id={`${effectLabel}-${segment.index}`} hidden>
+                {effect}
+              </span>
+            ) : null}
+            <Sentence
+              segment={segment}
+              active={segment.index === activeIndex}
+              ignored={omitted}
+              highlight={highlight !== 'off'}
+              word={segment.index === activeIndex && highlight === 'words' ? word : undefined}
+              bookmarked={bookmarked.has(segment.index)}
+              effect={effect}
+              describedBy={described.length ? described.join(' ') : undefined}
+              styled={style}
+              skipped={skipped?.has(segment.index) ?? false}
+              tabStop={segment.index === tabStop}
+              onSelect={onSelect}
+              onMove={onMove}
+            />
+            <CommentIndicator notes={notes} onOpen={onOpenComment} />
+            {group.followed || position < group.segments.length - 1 ? separator(segment) : null}
+          </span>
+        );
+      })}
+    </>
+  );
+});
+
 export function DocumentText({
   segments,
   activeIndex,
@@ -200,13 +324,46 @@ export function DocumentText({
   navigationTarget,
   onSelect,
 }: Readonly<DocumentTextProps>) {
-  const blocks = useMemo(() => toBlocks(segments), [segments]);
+  const { blocks, groupByIndex } = useMemo(() => groupBlocks(segments), [segments]);
   const [readingText] = useReadingText();
   const bookmarkLabel = useId();
   const styleLabel = useId();
   const effectLabel = useId();
   const ignoredLabel = useId();
   const selectionHint = useId();
+  const highlight = readingText.highlight;
+  const presentation = useMemo(
+    () => ({
+      bookmarked,
+      styled,
+      skipped,
+      ignored,
+      effects,
+      commentIndicators,
+      onOpenComment,
+      highlight,
+      bookmarkLabel,
+      styleLabel,
+      effectLabel,
+      ignoredLabel,
+      selectionHint,
+    }),
+    [
+      bookmarked,
+      styled,
+      skipped,
+      ignored,
+      effects,
+      commentIndicators,
+      onOpenComment,
+      highlight,
+      bookmarkLabel,
+      styleLabel,
+      effectLabel,
+      ignoredLabel,
+      selectionHint,
+    ],
+  );
   const container = useRef<HTMLDivElement>(null);
   const lastUserScroll = useRef(0);
 
@@ -264,14 +421,17 @@ export function DocumentText({
   }, [navigationTarget]);
 
   // The text is one tab stop: the sentence being spoken, or the first one in this section.
-  const tabStop = segments.some((segment) => segment.index === activeIndex)
-    ? activeIndex
-    : segments[0]?.index;
-  const focusNeighbour = (index: number, step: number) => {
-    const target = segments[segments.findIndex((segment) => segment.index === index) + step];
-    if (!target) return;
-    container.current?.querySelector<HTMLElement>(`[data-index="${target.index}"]`)?.focus();
-  };
+  const activeGroup = activeIndex === null ? undefined : groupByIndex.get(activeIndex);
+  const tabStop = activeGroup ? activeIndex : (segments[0]?.index ?? null);
+  const tabGroup = tabStop === null ? undefined : groupByIndex.get(tabStop);
+  const focusNeighbour = useCallback(
+    (index: number, step: number) => {
+      const target = segments[segments.findIndex((segment) => segment.index === index) + step];
+      if (!target) return;
+      container.current?.querySelector<HTMLElement>(`[data-index="${target.index}"]`)?.focus();
+    },
+    [segments],
+  );
 
   return (
     <div
@@ -293,56 +453,20 @@ export function DocumentText({
         </span>
       ) : null}
       {blocks.map((block) => {
-        const override = block.segments[0]?.indentation;
-        const indented = override == null ? indentParagraphs : override === 'indent';
-        const content = block.segments.map((segment, position) => {
-          const style = styled?.get(segment.index);
-          const effect = effects?.get(segment.index);
-          const notes = commentIndicators?.get(segment.index);
-          const omitted = ignored?.get(segment.index);
-          const described = [
-            bookmarked.has(segment.index) ? bookmarkLabel : '',
-            style ? `${styleLabel}-${segment.index}` : '',
-            effect ? `${effectLabel}-${segment.index}` : '',
-            omitted?.length ? ignoredLabel : '',
-            ignored && segment.index === tabStop ? selectionHint : '',
-          ].filter(Boolean);
-          return (
-            <span key={segment.index}>
-              {style ? (
-                <span id={`${styleLabel}-${segment.index}`} hidden>
-                  {style}
-                </span>
-              ) : null}
-              {effect ? (
-                <span id={`${effectLabel}-${segment.index}`} hidden>
-                  {effect}
-                </span>
-              ) : null}
-              <Sentence
-                segment={segment}
-                active={segment.index === activeIndex}
-                ignored={omitted}
-                highlight={readingText.highlight !== 'off'}
-                word={
-                  segment.index === activeIndex && readingText.highlight === 'words'
-                    ? word
-                    : undefined
-                }
-                bookmarked={bookmarked.has(segment.index)}
-                effect={effect}
-                describedBy={described.length ? described.join(' ') : undefined}
-                styled={style}
-                skipped={skipped?.has(segment.index) ?? false}
-                tabStop={segment.index === tabStop}
-                onSelect={onSelect}
-                onMove={focusNeighbour}
-              />
-              <CommentIndicator notes={notes} onOpen={onOpenComment} />
-              {position < block.segments.length - 1 ? separator(segment) : null}
-            </span>
-          );
-        });
+        const indented =
+          block.indentation == null ? indentParagraphs : block.indentation === 'indent';
+        const content = block.groups.map((group, index) => (
+          <SentenceGroup
+            key={index}
+            group={group}
+            presentation={presentation}
+            activeIndex={group === activeGroup ? activeIndex : null}
+            tabStop={group === tabGroup ? tabStop : null}
+            word={group === activeGroup ? word : undefined}
+            onSelect={onSelect}
+            onMove={focusNeighbour}
+          />
+        ));
         return block.kind === 'heading' ? (
           <h2
             key={block.key}

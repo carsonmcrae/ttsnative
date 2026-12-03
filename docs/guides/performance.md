@@ -154,6 +154,19 @@ prototype. Three pairs favored each version. The 100-sentence control was approx
 the two versions each made four audio preparation requests. The run-to-run variation leaves the
 prototype's effect on rendering latency uncertain.
 
+The follow-up limits React updates to the affected groups of sentences and keeps the full chapter
+in the DOM. In six alternating Chromium 159 pairs with 4× CPU throttling, a 2,500-sentence chapter
+with an 800-sentence paragraph used 2,019 ms of median scripting time for 24 controlled word updates
+before the change and 839 ms after. Median main-thread task time fell from 3,584 ms to 2,511 ms, and
+the median per-run 95th-percentile frame delay fell from 179 ms to 128 ms. In a 1,200-sentence control
+with shorter paragraphs, median task time fell from 1,168 ms to 738 ms across three pairs.
+
+The dense paragraph still took about one second of aggregate layout work across its 24 updates.
+All runs kept the same sentence nodes, made the same audio preparation requests, and scrolled to
+each of the five seek targets. Sampled event-listener counts after the word updates were lower in
+all six dense-chapter pairs. JavaScript heap samples varied with normal garbage collection. After
+navigating away, the chapter's sentences were removed from the DOM in both versions.
+
 ## Filtering a large Library
 
 The Library reuses card rendering when the card's inputs stay the same. It still refreshes the

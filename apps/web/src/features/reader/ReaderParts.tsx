@@ -8,6 +8,7 @@
  * Does NOT belong: Player coordination (ReaderPage) or sentence rendering (DocumentText).
  */
 import { ArrowLeft, ChevronLeft, ChevronRight, ListTree, Pause, Play, Search } from 'lucide-react';
+import { memo } from 'react';
 import { Link } from 'react-router';
 import { describeError } from '@/api/client';
 import { useSection } from '@/api/queries';
@@ -104,7 +105,11 @@ interface BodyProps extends Omit<DocumentTextProps, 'segments'> {
   skipped: ReadonlySet<number>;
 }
 
-export function SectionBody({ documentId, sectionIndex, ...reading }: Readonly<BodyProps>) {
+export const SectionBody = memo(function SectionBody({
+  documentId,
+  sectionIndex,
+  ...reading
+}: Readonly<BodyProps>) {
   const section = useSection(documentId, sectionIndex);
   if (section.isPending) {
     return (
@@ -123,7 +128,7 @@ export function SectionBody({ documentId, sectionIndex, ...reading }: Readonly<B
     );
   }
   return <DocumentText segments={section.data.segments} {...reading} />;
-}
+});
 
 interface PagerProps {
   previous: SectionOut | undefined;
