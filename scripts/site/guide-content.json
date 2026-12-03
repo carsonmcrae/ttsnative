@@ -23,7 +23,7 @@
         },
         {
           "heading": "Choose between the browser reader and the Windows app",
-          "text": "The free browser reader reads pasted text or a plain text file with voices your browser provides. For EPUB, PDF or Word import, saved reading positions, or audio export, use the Windows app. Hear sample voices from the app before choosing which experience to try.",
+          "text": "The free browser reader reads pasted text with voices your browser provides. For EPUB, PDF or Word import, saved reading positions, or audio export, use the Windows app. Hear sample voices from the app before choosing which experience to try.",
           "source": {
             "label": "Listen to Windows app voice samples",
             "href": "%BASE_URL%/features/#voices"

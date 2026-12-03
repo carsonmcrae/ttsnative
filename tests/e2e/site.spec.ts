@@ -222,40 +222,40 @@ test.describe('website @site @cross-browser', () => {
   guideTests(() => BASE);
   blogTests(() => BASE);
 
-  test('online voices are opt-in and revoking access stops online speech', async ({ page }) => {
+  test('online voice playback requires confirmation', async ({ page }) => {
     await fakeSpeech(page, false);
     await page.goto(BASE + '/#try');
-    const toggle = page.getByRole('checkbox', { name: 'Show online voices' });
-    const voices = page.getByLabel('Browser voice');
-    await expect(toggle).not.toBeChecked();
-    await expect(voices).toBeDisabled();
-    await toggle.check();
-    await expect(voices.locator('option')).toHaveText(['Cloud Natural Voice · en-US · Online']);
+    await expect(page.getByLabel('Browser voice').locator('option')).toHaveText([
+      'Cloud Natural Voice · en-US · Online',
+    ]);
     await page.getByLabel('Text to read').fill('Read this sample.');
-    await page.getByRole('button', { name: 'Speak' }).click();
+    const speak = page.getByRole('button', { name: 'Speak' });
+    page.once('dialog', (dialog) => dialog.dismiss());
+    await speak.click();
+    await expect(page.locator('#speech-status')).toHaveText('Online playback canceled.');
+    expect(await page.evaluate(() => (window as unknown as { spoken: unknown[] }).spoken)).toEqual(
+      [],
+    );
+    page.once('dialog', (dialog) => dialog.accept());
+    await speak.click();
     expect(
       await page.evaluate(() => (window as unknown as { spoken: unknown[] }).spoken),
     ).toContainEqual({ text: 'Read this sample.', rate: 1, voice: 'Cloud Natural Voice' });
-    await toggle.uncheck();
-    await expect(page.locator('#speech-status')).toHaveText('Online voice stopped.');
-    await expect(voices).toBeDisabled();
   });
 
-  test('the speech demo opens a local file and speaks only with on-device voices', async ({
-    page,
-  }) => {
+  test('the reader defaults to on-device speech and enforces text limits', async ({ page }) => {
     await fakeSpeech(page);
     await page.goto(`${BASE}/#try`);
     const voice = page.getByLabel('Browser voice');
     await expect(voice).toBeEnabled();
-    await expect(voice.locator('option')).toHaveText(['Device Voice · en-US']);
-
-    await page.getByLabel('Open a text file').setInputFiles({
-      name: 'reading.txt',
-      mimeType: 'text/plain',
-      buffer: Buffer.from('Hello from the website.'),
-    });
-    await expect(page.getByLabel('Text to read')).toHaveValue('Hello from the website.');
+    await expect(voice.locator('option')).toHaveText([
+      'Device Voice · en-US',
+      'Cloud Natural Voice · en-US · Online',
+    ]);
+    await expect(page.locator('input[type=file]')).toHaveCount(0);
+    const text = page.getByLabel('Text to read');
+    await text.fill('Hello from the website.');
+    await expect(page.locator('#speech-count')).toHaveText('23 / 10,000');
     await page.getByLabel(/Speed/).fill('1.5');
     await expect(page.getByText('1.5×')).toBeVisible();
     await page.getByRole('button', { name: 'Speak' }).click();
@@ -275,20 +275,21 @@ test.describe('website @site @cross-browser', () => {
     await page.getByRole('button', { name: 'Stop' }).click();
     await expect(page.locator('#speech-status')).toHaveText('Stopped.');
 
-    await page.getByLabel('Text to read').fill('  ');
+    await text.fill('  a ');
     await page.getByRole('button', { name: 'Speak' }).click();
-    await expect(page.locator('#speech-status')).toHaveText('Type something to read first.');
-  });
-
-  test('the browser reader stays disabled if it can find only online voices', async ({ page }) => {
-    await fakeSpeech(page, false);
-    await page.goto(`${BASE}/#try`);
-    await expect(page.getByLabel('Browser voice')).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Speak' })).toBeDisabled();
-    await expect(page.locator('#speech-status')).toContainText('No on-device voice is available.');
-    await expect(page.getByLabel('Browser voice').locator('option')).toHaveText([
-      'No voices found',
-    ]);
+    await expect(page.locator('#speech-status')).toHaveText(
+      'Enter at least 3 characters to speak.',
+    );
+    await text.fill('a sentence '.repeat(1000));
+    await expect(page.locator('#speech-count')).toHaveText('10,000 / 10,000');
+    expect(await text.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+    await text.evaluate((node) => {
+      (node as HTMLTextAreaElement).value = 'a'.repeat(10001);
+    });
+    await page.getByRole('button', { name: 'Speak' }).click();
+    await expect(page.locator('#speech-status')).toHaveText(
+      'Shorten the passage before speaking it.',
+    );
   });
 
   test('the demo reads sentence by sentence and highlights the one being read', async ({

@@ -26,15 +26,16 @@ on separate schedules. [Google Search Console URL Inspection](https://support.go
 ## Pages and search intent
 
 The homepage reader answers the broad text-to-speech query with a task visitors can complete
-immediately. It uses only voices the browser identifies as on-device and accepts pasted text or a
-local plain text file. GitHub Pages serves static files, so the reader requires no hosted inference,
-model downloads or API credentials. TTSNative's Kokoro voices, document formats and audio export
-remain available in the installed app.
+immediately. The reader accepts pasted text and defaults to an on-device voice when one is
+available. Online voices appear in the same picker and require confirmation before the browser sends
+the passage to its speech provider. GitHub Pages serves static files, and TTSNative operates no
+website speech endpoint or database. The Windows app provides Kokoro voices, document import, and
+audio export.
 
-The homepage limits readings to 10,000 characters, queues one speech chunk at a time, and allows
+The homepage accepts passages of 3 to 10,000 characters, queues one speech chunk at a time, and allows
 six starts per minute in an open page. These are browser-side controls. They do not limit requests to
 static assets on GitHub Pages, and the site has no speech endpoint to protect. The reader's content
-security policy blocks network connections and form submission.
+security policy blocks page-script network connections and form submission, and browser speech uses the selected provider separately.
 
 The top navigation links to the standalone Features, Guides, Blog, Install and About pages. Keep the
 existing homepage fragments as links to their new destinations, and leave `/download/` available as

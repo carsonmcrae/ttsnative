@@ -34,8 +34,8 @@
         <header class="home-intro">
           <h1 id="hero-title">Free online text-to-speech</h1>
           <p class="lead">
-            Try text-to-speech (TTS) right in your browser. Paste text or open a plain text file and
-            listen without signing up.
+            Try text-to-speech (TTS) right in your browser. Paste text and listen without signing
+            up.
           </p>
           <p>
             Use the free, open-source app for
@@ -52,22 +52,26 @@
           <h2 id="try-title">Browser reader</h2>
           <form id="speech" class="demo" novalidate>
             <p id="speech-help" class="fine">On-device voices keep your text on this device.</p>
-            <label for="speech-text">Text to read</label>
-            <textarea id="speech-text" rows="6" maxlength="10000" aria-describedby="speech-help">
-Paste a passage and press Speak. Follow along as each sentence is read to you.</textarea>
-            <div class="reader-file">
-              <label for="speech-file">Open a text file</label>
-              <input id="speech-file" type="file" accept=".txt,text/plain" />
-              <span class="fine">.txt · up to 10,000 characters</span>
+            <div class="reader-text-label">
+              <label for="speech-text">Text to read</label>
+              <span id="speech-count" class="fine"></span>
             </div>
+            <textarea
+              id="speech-text"
+              rows="6"
+              required
+              minlength="3"
+              maxlength="10000"
+              aria-describedby="speech-help speech-limits"
+            >
+Paste a passage and press Speak. Follow along as each sentence is read to you.</textarea>
+            <p id="speech-limits" class="fine">Enter 3–10,000 characters.</p>
             <div class="demo-row">
               <div>
                 <label for="speech-voice">Browser voice</label>
-                <div class="reader-select">
-                  <select id="speech-voice" disabled>
-                    <option>Loading voices…</option>
-                  </select>
-                </div>
+                <select id="speech-voice" aria-describedby="speech-online-help" disabled>
+                  <option>Loading voices…</option>
+                </select>
               </div>
               <div>
                 <label for="speech-rate"
@@ -76,16 +80,9 @@ Paste a passage and press Speak. Follow along as each sentence is read to you.</
                 <input id="speech-rate" type="range" min="0.5" max="2" step="0.1" value="1" />
               </div>
             </div>
-            <div id="speech-online-option" hidden>
-              <label for="speech-online">
-                <input id="speech-online" type="checkbox" aria-describedby="speech-online-help" />
-                Show online voices
-              </label>
-              <p id="speech-online-help" class="fine">
-                Your browser sends text to its speech provider when you speak with an online voice.
-                Available voices depend on your browser.
-              </p>
-            </div>
+            <p id="speech-online-help" class="fine" hidden>
+              Online voices send your text to your browser’s speech provider after you confirm.
+            </p>
             <div class="actions">
               <button class="btn primary" type="submit" id="speech-play" disabled>Speak</button>
               <button class="btn" type="button" id="speech-pause" disabled>Pause</button>

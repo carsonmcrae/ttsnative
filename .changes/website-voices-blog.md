@@ -4,9 +4,9 @@ desktop: unchanged
 browser: unchanged
 phone: unchanged
 website: changed
-docs: unchanged
+docs: changed
 ---
 
 ## Technical
 
-- Expand the website’s voice audition and add opt-in online browser voices. Add blog search, date sorting, pagination, article artwork, and a proofreading guide.
+- Expand the website’s voice audition and offer on-device and online browser voices in one picker, with confirmation for online playback. Add blog search, date sorting, pagination, article artwork, and a proofreading guide. The homepage reader accepts pasted text with a character count and length limits.

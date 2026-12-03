@@ -13,7 +13,7 @@
   const previous = byId('post-previous');
   const next = byId('post-next');
   const results = byId('post-results');
-  const pageSize = 2;
+  const pageSize = 10;
   let page = 1;
   const posts = [...list.querySelectorAll('.post-card')].map((card) => ({
     card,

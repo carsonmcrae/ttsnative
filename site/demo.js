@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /*
  * Purpose: The website's browser speech demo and its copy buttons.
- * Scope: Lists local and opt-in online browser voices, opens local plain text files, and speaks the text
+ * Scope: Lists local and online browser voices, validates pasted text, and speaks the text
  *   sentence by sentence at the chosen speed with the Web Speech API while
  *   highlighting the sentence being read (as the app does), stops, announces progress to screen
  *   readers, and explains when the browser can't speak. Copy buttons copy a code block.
@@ -104,7 +104,7 @@
   function setupSpeech() {
     const form = $('speech');
     if (!form) return;
-    const [text, select, rate, rateValue, play, pause, stop, status, file, readAlongBox] = [
+    const [text, select, rate, rateValue, play, pause, stop, status, readAlongBox] = [
       'speech-text',
       'speech-voice',
       'speech-rate',
@@ -113,59 +113,62 @@
       'speech-pause',
       'speech-stop',
       'speech-status',
-      'speech-file',
       'speech-readalong',
     ].map($);
+    const count = $('speech-count');
+    const formatCount = new Intl.NumberFormat(document.documentElement.lang);
+    const updateCount = () => {
+      count.textContent =
+        formatCount.format(text.value.length) + ' / ' + formatCount.format(text.maxLength);
+    };
+    text.addEventListener('input', updateCount);
+    updateCount();
     const readAlong = readAlongView(readAlongBox);
     const synth = globalThis.speechSynthesis;
     if (!synth || typeof globalThis.SpeechSynthesisUtterance !== 'function') {
-      select.innerHTML = '<option>Not available</option>';
+      select.replaceChildren(new Option('Not available'));
       status.textContent =
         'This browser can’t speak text aloud. Try a current Chrome, Edge, Firefox or Safari, or install TTSNative.';
       return;
     }
-    const online = $('speech-online');
-    const onlineOption = $('speech-online-option');
+    const onlineHelp = $('speech-online-help');
     let voices = [];
     let reading = null;
+    let selectedVoice;
     const starts = [];
     const maxStartsPerMinute = 6;
     const chosen = () => voices[Number(select.value)];
+    select.addEventListener('change', () => {
+      selectedVoice = chosen()?.voiceURI;
+    });
     const load = () => {
-      const previous = chosen()?.voiceURI;
-      const available = synth.getVoices();
-      onlineOption.hidden = available.every((voice) => voice.localService);
-      voices = rank(available.filter((voice) => voice.localService || online.checked));
-      select.replaceChildren(
-        ...voices.map((voice, index) => {
-          const name = voice.name.replace(/^Microsoft (.+?) - .+$/, '$1');
-          const source = voice.localService ? '' : ' · Online';
-          return new Option(`${name} · ${voice.lang}${source}`, String(index));
-        }),
-      );
+      voices = rank([...synth.getVoices()]);
+      const onDevice = Object.assign(document.createElement('optgroup'), { label: 'On device' });
+      const online = Object.assign(document.createElement('optgroup'), { label: 'Online' });
+      voices.forEach((voice, index) => {
+        const name = voice.name.replace(/^Microsoft (.+?) - .+$/, '$1');
+        const source = voice.localService ? '' : ' · Online';
+        const group = voice.localService ? onDevice : online;
+        group.append(new Option(name + ' · ' + voice.lang + source, String(index)));
+      });
+      select.replaceChildren(...[onDevice, online].filter((group) => group.children.length));
+      onlineHelp.hidden = online.children.length === 0;
       select.disabled = voices.length === 0;
       play.disabled = select.disabled || Boolean(reading);
       if (select.disabled) {
-        select.add(new Option('No on-device voices yet'));
-      } else if (previous) {
-        const index = voices.findIndex((voice) => voice.voiceURI === previous);
+        select.add(new Option('Loading voices…'));
+      } else if (selectedVoice) {
+        const index = voices.findIndex((voice) => voice.voiceURI === selectedVoice);
         if (index >= 0) select.value = String(index);
       }
     };
-    online.checked = false;
     load();
-    online.addEventListener('change', () => {
-      if (!reading) status.textContent = '';
-      if (reading?.online && !online.checked) stopReading('Online voice stopped.');
-      load();
-    });
     synth.addEventListener?.('voiceschanged', load);
     setTimeout(() => {
       if (voices.length === 0) {
-        select.innerHTML = '<option>No voices found</option>';
-        status.textContent = onlineOption.hidden
-          ? 'No on-device voice is available. Install a system speech voice or use the TTSNative app.'
-          : 'No on-device voice is available. Enable online voices or install a system voice.';
+        select.replaceChildren(new Option('No voices found'));
+        status.textContent =
+          'No browser voices are available. Install a system voice or use TTSNative.';
       }
     }, 3000);
 
@@ -198,44 +201,17 @@
     globalThis.addEventListener('pagehide', () => {
       if (reading) stopReading('Stopped.');
     });
-    file.addEventListener('change', async () => {
-      const selected = file.files[0];
-      if (!selected) return;
-      try {
-        // Four bytes per UTF-8 character is a safe upper bound before decoding.
-        const limit = text.maxLength;
-        if (selected.size > limit * 4) throw new RangeError('Text file exceeds the byte limit.');
-        const content = await selected.text();
-        if (content.length > limit) throw new RangeError('Text file exceeds the character limit.');
-        if (!content.trim()) {
-          status.textContent = 'This text file is empty.';
-          return;
-        }
-        if (!stop.disabled) stop.click();
-        text.value = content;
-        readAlongBox.hidden = true;
-        status.textContent = 'Text file opened.';
-      } catch (error) {
-        status.textContent =
-          error instanceof RangeError
-            ? `Choose a text file with ${text.maxLength.toLocaleString()} characters or fewer.`
-            : 'The browser couldn’t open this text file.';
-      } finally {
-        file.value = '';
-      }
-    });
-
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       const voice = chosen();
       if (!voice || reading) return;
       const words = text.value.trim();
-      if (!words) {
-        status.textContent = 'Type something to read first.';
+      if (words.length < text.minLength) {
+        status.textContent = 'Enter at least ' + text.minLength + ' characters to speak.';
         text.focus();
         return;
       }
-      if (words.length > text.maxLength) {
+      if (text.value.length > text.maxLength) {
         status.textContent = 'Shorten the passage before speaking it.';
         return;
       }
@@ -246,9 +222,16 @@
         status.textContent = `Too many starts. Try again in ${wait} seconds.`;
         return;
       }
+      if (
+        !voice.localService &&
+        !window.confirm('Send this text to your browser’s speech provider for online playback?')
+      ) {
+        status.textContent = 'Online playback canceled.';
+        return;
+      }
       starts.push(now);
       const parts = sentences(words, voice.lang);
-      const session = { paused: false, speed: Number(rate.value), online: !voice.localService };
+      const session = { paused: false, speed: Number(rate.value) };
       reading = session;
       play.disabled = true;
       stop.disabled = false;

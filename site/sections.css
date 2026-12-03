@@ -420,65 +420,15 @@ summary {
     padding: 22px 20px;
   }
 }
-.reader-file {
+.reader-text-label {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-  padding-block: 0.25rem;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
 }
 
-.reader-file label {
-  width: 100%;
-}
-
-.reader-file input {
-  max-inline-size: 100%;
-  font: inherit;
-  font-size: 0.84rem;
-  color: var(--muted);
-}
-
-.reader-file input::file-selector-button {
-  min-height: 40px;
-  margin-inline-end: 0.65rem;
-  padding-inline: 0.85rem;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--band);
-  color: var(--text);
-  font: inherit;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.reader-file input::file-selector-button:hover,
-.reader-select select:hover {
-  border-color: var(--accent);
-}
-
-.reader-select {
-  position: relative;
-  min-width: 0;
-}
-
-.reader-select select {
-  appearance: none;
-  padding-inline-end: 2.3rem;
-  text-overflow: ellipsis;
-}
-
-.reader-select::after {
-  content: '';
-  position: absolute;
-  inset-inline-end: 1rem;
-  inset-block-start: calc(50% - 0.25rem);
-  width: 0.5rem;
-  height: 0.5rem;
-  border: solid var(--muted);
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-  pointer-events: none;
+#speech-count {
+  font-variant-numeric: tabular-nums;
 }
 
 .home-voice-samples {

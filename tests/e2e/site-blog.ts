@@ -40,7 +40,7 @@ export function blogTests(siteUrl: () => string) {
     await expect(page.getByRole('region', { name: 'Browser reader' })).toBeVisible();
   });
 
-  test('the blog sorts, searches and paginates its article cards', async ({ page }) => {
+  test('the blog sorts and searches its article cards', async ({ page }) => {
     const BASE = siteUrl();
     await page.setViewportSize({ width: 390, height: 780 });
     await page.goto(BASE + '/blog/');
@@ -49,17 +49,14 @@ export function blogTests(siteUrl: () => string) {
     const staticCards = source.match(/<article class="post-card">[\s\S]*?<\/article>/g) ?? [];
     expect(staticCards.length).toBeGreaterThanOrEqual(3);
     for (const card of staticCards) expect(card).toContain('Read the article');
-    await expect(cards).toHaveCount(2);
+    await expect(cards).toHaveCount(Math.min(staticCards.length, 10));
+    await expect(page.getByRole('navigation', { name: 'Article pages' })).toBeHidden();
     await expect(cards.first()).toContainText('December 3, 2026');
     await expect(cards.nth(1).getByRole('link', { name: /^Read the article/ })).toHaveAttribute(
       'href',
       'tts-for-writers/',
     );
-    await page.getByRole('button', { name: 'Next' }).click();
-    await expect(cards).toHaveCount(1);
-    await expect(cards.first()).toContainText('December 1, 2026');
     await page.getByLabel('Sort by date').selectOption('oldest');
-    await expect(cards).toHaveCount(2);
     await expect(cards.first()).toContainText('December 1, 2026');
     await page.getByLabel('Search articles').fill('proofread listening');
     await expect(cards).toHaveCount(1);
@@ -82,5 +79,20 @@ export function blogTests(siteUrl: () => string) {
     await page.goto(BASE + '/blog/');
     await page.getByLabel('Search articles').fill('no-match-here');
     await expect(page.getByRole('status')).toHaveText('No articles match your search.');
+  });
+  test('the blog shows ten posts per page', async ({ page }) => {
+    const url = siteUrl() + '/blog/';
+    await page.route(url, async (route) => {
+      const response = await route.fetch();
+      const html = await response.text();
+      const cards = html.match(/<article class="post-card">[\s\S]*?<\/article>/g) ?? [];
+      const extra = cards[0].repeat(Math.max(0, 11 - cards.length));
+      await route.fulfill({ response, body: html.replace(cards[0], cards[0] + extra) });
+    });
+    await page.goto(url);
+    await expect(page.locator('.post-card')).toHaveCount(10);
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByText(/Page 2 of/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Previous' })).toBeEnabled();
   });
 }
