@@ -248,11 +248,12 @@ installs unmeasured. Compare guide indexing and nonbranded impressions before in
 changes. The baseline is too short and branded to estimate a conversion rate.
 
 ```powershell
-node scripts/site/build-site.mjs --out .tools/site-candidate --base-url https://ttsnative.com --releases github --expect-installer 2.3.0
+$publishedVersion = '2.5.0' # Use the version of the published installer you want to verify.
+node scripts/site/build-site.mjs --out .tools/site-candidate --base-url https://ttsnative.com --releases github --expect-installer $publishedVersion
 node scripts/site/indexnow.mjs .tools/site-before .tools/site-candidate
 ```
 
-Set `--expect-installer` to the version actually published when running a future release check.
+`$publishedVersion` is the expected public installer version, independent of the checkout version.
 Keep the previous generated site directory as `.tools/site-before`. Build locally before the live
 URL checks. The website build fails when the requested release and validated installer disagree.
 IndexNow and webmaster sitemap submissions are optional owner-operated steps after approval.

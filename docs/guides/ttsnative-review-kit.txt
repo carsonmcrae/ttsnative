@@ -23,11 +23,13 @@ Evaluate without installing
 • Captioned walkthrough of an earlier running build: https://ttsnative.com/features/#demo
   Jump to 0:10 for sentence highlighting, 1:03 for voice comparison, and 1:55 for chapter export.
 • How the walkthrough was recorded: https://github.com/carsonmcrae/ttsnative/blob/main/docs/media/README.md
-• Reader screenshot — follow along as the app reads: https://ttsnative.com/images/reader-light.png
+• Reader screenshot from 2.4.0 — follow along as the app reads: https://ttsnative.com/images/reader-light.png
 • Library screenshot — find imported documents: https://ttsnative.com/images/library.png
 • App-generated voice samples: https://ttsnative.com/features/#voices
 • Direct audio sample — Heart, a built-in English voice: https://ttsnative.com/audio/af_heart.mp3
 • Historical case study from the maintainer: https://carsonmcrae.github.io/ttsnative-case-study/
+
+The video and screenshots demonstrate workflows. Use the linked 2.5.0 release notes for current capabilities and request the version-matched input and audio sample for a reproducible comparison.
 
 Privacy and setup
 
