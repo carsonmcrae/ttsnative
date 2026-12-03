@@ -247,6 +247,74 @@ known advisories.
 - **Licences:** see [license-inventory.md](license-inventory.md) for what the installer ships and the
   GPL/LGPL source offer.
 
+## Scorecard vulnerabilities and optional runtimes
+
+On December 3, 2026, [Scorecard alert #28](https://github.com/carsonmcrae/ttsnative/security/code-scanning/28)
+was open on `main` at `a000645`. The [Scorecard run](https://github.com/carsonmcrae/ttsnative/actions/runs/47143276925)
+uploaded one repository-level `VulnerabilitiesID` result for seven advisory IDs. The pinned action's
+[policy](https://github.com/ossf/scorecard-action/blob/23f22cd43608bae7a1f1fa2603d7314dee9538a5/policies/template.yml)
+requires 10/10 for that check to stop reporting. The development branch fixes
+[GHSA-rrmf-rvhw-rf47](https://github.com/advisories/GHSA-rrmf-rvhw-rf47) in Chatterbox and Voice Designer
+with PyTorch 2.13.0. Scorecard scans the Chatterbox `uv.lock`. Voice Designer's separate Windows manifest
+was audited directly against OSV.
+
+### Rust advisories still in the desktop lock
+
+The [direct installer build](https://github.com/carsonmcrae/ttsnative/actions/runs/47035987919/job/144012385308)
+and [Store build](https://github.com/carsonmcrae/ttsnative/actions/runs/47035987919/job/144012385245)
+for the 2.5.0 candidate downloaded `chrono` but compiled none of the six affected crates. The
+[Windows Cargo audit](https://github.com/carsonmcrae/ttsnative/actions/runs/47035763480/job/144011421615)
+passed with no advisory ignores. The development branch still locks the same versions for these
+six crates. A direct OSV query of all 494 registry packages in the development `Cargo.lock` found
+the same six advisories after grouping aliases. The Linux and BSD dependency paths need their own
+checks before distributing native builds.
+
+| Advisory                                                                   | Locked crate and owner                                                                                 | Exposure and supported path                                                                                                                                                                                                                                                                              |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543.html) | `chrono` 0.4.45 through optional `serde_with` 3.24.0 support in `tauri-utils` 2.10.2                   | The Windows build does not select the Chrono feature. RustSec lists all versions as unmaintained. The upstream owners can remove the optional dependency or replace it with `jiff` or `time`. Check the feature graph again if Tauri changes.                                                            |
+| [RUSTSEC-2024-0429](https://rustsec.org/advisories/RUSTSEC-2024-0429.html) | `glib` 0.18.5 through the Linux/BSD GTK and WebKit paths in Tauri, Wry, Tao, menu and indicator crates | The advisory covers unsoundness in the affected GLib iterator. `glib` 0.20.0 and later are patched. Qualify the full Tauri 2.13.0 graph after its December 12 cooldown. Its upstream lock uses `glib` 0.22.11. Check every resolved path and validate windowing and desktop integration before updating. |
+| [RUSTSEC-2024-0370](https://rustsec.org/advisories/RUSTSEC-2024-0370.html) | `proc-macro-error` 1.0.4 through `glib-macros` 0.18.5 and `gtk3-macros` 0.18.2                         | Unmaintained build dependency on the Linux/BSD GTK paths. RustSec lists no patched release. The macro crates in Tauri 2.13.0's upstream lock no longer require it. Verify its removal from TTSNative's lock during the same upgrade.                                                                     |
+| [RUSTSEC-2026-0371](https://rustsec.org/advisories/RUSTSEC-2026-0371.html) | `zbus_names` 4.3.4 through `zbus` and `zbus_macros` 5.19.0                                             | Unmaintained D-Bus name library. It moved into `zbus` 6 as `names`. Both the opener and single-instance plugin paths must migrate.                                                                                                                                                                       |
+| [RUSTSEC-2026-0370](https://rustsec.org/advisories/RUSTSEC-2026-0370.html) | `zvariant` 5.15.0 through `zbus`, `zbus_macros` and `zbus_names`                                       | Unmaintained D-Bus wire library. It moved into `zbus` 6 as `wire`. Both plugin paths must migrate.                                                                                                                                                                                                       |
+| [RUSTSEC-2026-0372](https://rustsec.org/advisories/RUSTSEC-2026-0372.html) | `zvariant_derive` 5.15.0 through `zvariant`                                                            | Unmaintained build dependency for D-Bus derives. The macros moved into `zbus` 6. Both plugin paths must migrate.                                                                                                                                                                                         |
+
+`tauri-plugin-opener` 2.7.3 brings in D-Bus on Linux/BSD. `tauri-plugin-single-instance` 2.5.5 brings it
+in on Linux. Both currently require `zbus` 5.x. Follow the
+[upstream migration](https://github.com/tauri-apps/plugins-workspace/issues/3716) and validate opener
+behavior and single-instance forwarding after both paths can upgrade. The
+[Tauri 2.13.0 upstream lock](https://github.com/tauri-apps/tauri/blob/tauri-v2.13.0/Cargo.lock)
+is evidence for the GTK candidate. TTSNative still needs to resolve and audit its own lock.
+
+### Voice Designer dependencies with upstream constraints
+
+The Windows pack installs PyTorch 2.13.0 on CUDA 12.6 and keeps TorchAudio 2.11.0. It also updates
+setuptools to 84.2.0 and wheel to 0.46.3 and installs the pinned `packaging` before offline source
+builds. These changes address the reported PyTorch, setuptools and wheel advisories in that pack.
+On December 3, 2026, the source app installed the pack from hash-verified files on Windows and
+`uv pip check` passed for all 90 packages. The RTX 3080 generated a synthetic audition, then a new
+app instance generated speech using the saved voice. Both outputs passed automated WAV checks.
+
+The published Qwen package still requires Accelerate 1.12.0 and Transformers 4.57.3. Upgrading either
+beyond those pins requires a supported Qwen update or a separately qualified replacement.
+[Published Qwen package](https://pypi.org/project/qwen-tts/0.1.1/) · [Accelerate advisory](https://osv.dev/vulnerability/GHSA-4j2p-28q2-5m79)
+
+The patched Pillow 13.0.0 needs a compatible Gradio version.
+Gradio 6.32.0 accepts Pillow 13 but requires Hugging Face Hub 1.16 or later, which conflicts with
+Transformers 4.57.3's requirement for Hub below 1.0. The combined runtime must resolve cleanly before
+changing those pins. These findings are separate from the seven in Scorecard #28.
+
+The installed worker loads hash-verified, unsharded safetensors from fixed local paths. It disables
+Hub network access and remote model code and does not start the upstream Gradio demo. These constraints
+reduce exposure to the reported model-loading and image paths. The affected packages remain installed.
+
+### Verifying closure
+
+After the maintainer integrates the dependency fixes, check the next successful Scorecard upload on
+`main` for the integrated commit. With only the PyTorch finding cleared, the six Rust advisories can
+still produce `VulnerabilitiesID` and keep #28 open. Verify automatic closure only after the same
+`supply-chain/local` category uploads a result without that finding. Check the analyzed commit,
+category and alert instances if a clean upload leaves #28 open.
+
 ## Updating dependencies
 
 1. Let Dependabot propose updates (or bump manually), never adopting a release younger than 14 days.

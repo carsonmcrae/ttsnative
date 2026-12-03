@@ -71,7 +71,8 @@ WHEELS = Artifact(
     "See the optional runtime dependency credits.",
     tuple(requirement.file for requirement in REQUIREMENTS),
 )
-BUILD_REQUIREMENTS = frozenset({"setuptools", "wheel"})
+# Wheel imports packaging while building the pinned source distributions offline.
+BUILD_REQUIREMENTS = frozenset({"packaging", "setuptools", "wheel"})
 # A managed Python interpreter is also fetched if this app has not already installed it.
 PYTHON_DOWNLOAD_ALLOWANCE = 45_000_000
 MODEL_DOWNLOAD_BYTES = MODELS["VoiceDesign"].total_bytes + sum(

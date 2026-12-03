@@ -10,13 +10,16 @@ record. GitHub reported no open repository issues during the review.
 
 ## Known gaps and cleanup
 
-- **Dependency workarounds.** Revisit the ESLint accessibility and TypeScript peer overrides,
-  qualify patched PyTorch for Voice Designer’s separate runtime, and revisit the worker's transitive
-  pre-commit dependency and Perth `pkg_resources` shim when upstream changes make that possible. On 2026-12-03, the JSX accessibility
+- **Dependency workarounds.** Revisit the ESLint accessibility and TypeScript peer overrides and the
+  worker's transitive pre-commit dependency and Perth `pkg_resources` shim when upstream changes
+  make that possible. On 2026-12-03, the JSX accessibility
   plugin's ESLint 10 pull request was still open and `openapi-typescript` 7.13.0 still declared
   TypeScript 5 as its peer. For the Linux-only glib exception, qualify Tauri 2.13.0 and check all
   resolved glib paths after its cooldown ends on 2026-12-12.
   [Supply chain](security/supply-chain.md) · [ESLint 10 support](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/pull/1081) · [OpenAPI TypeScript peer](https://github.com/openapi-ts/openapi-typescript/blob/openapi-typescript%407.13.0/packages/openapi-typescript/package.json) · [Dependabot settings](../.github/dependabot.yml) · [Worker compatibility](../apps/chatterbox-worker/src/ltts_chatterbox_worker/compat.py) · [Tauri 2.13.0](https://github.com/tauri-apps/tauri/releases/tag/tauri-v2.13.0)
+- **Scorecard dependency follow-ups.** Revisit the D-Bus and Chrono paths when upstream changes.
+  Voice Designer still needs a compatible upgrade for
+  Accelerate, Transformers and Pillow. [Advisory assessment](security/supply-chain.md#scorecard-vulnerabilities-and-optional-runtimes)
 - **Test coverage gaps.** Add worker unit coverage and real-model Chatterbox CI where runner
   resources allow. Extend native macOS and Linux coverage where current CI exercises only a subset.
   [Testing](guides/testing.md#what-the-coverage-numbers-mean) · [Dictation acceptance](guides/dictation-acceptance.md)

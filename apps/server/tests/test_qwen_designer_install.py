@@ -163,7 +163,10 @@ def pack(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace
     build = fixture_file("wheel-fixture.whl", "build", "files.pythonhosted.org")
     wheel = Artifact("windows-runtime", pins.ENGINE_ID, "fixture", "", "fixture", (build,))
     monkeypatch.setattr(installer, "WHEELS", wheel)
-    monkeypatch.setattr(installer, "REQUIREMENTS", (pins.Requirement("setuptools", "1.0", build),))
+    build_packages = ("packaging", "setuptools", "wheel")
+    monkeypatch.setattr(
+        installer, "REQUIREMENTS", tuple(pins.Requirement(name, "1.0", build) for name in build_packages)
+    )
     monkeypatch.setattr(installer, "STAGING_BYTES", 64)
     monkeypatch.setattr(installer, "_compatible", lambda: None)
     monkeypatch.setattr(installer, "find_uv", lambda: "verified-uv.exe")
@@ -194,7 +197,7 @@ def pack(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace
             python.write_bytes(b"isolated fixture python")
         if "-r" in argv or "sync" in argv:
             lock = Path(argv[-1]).read_text(encoding="utf-8")
-            assert lock == f"setuptools==1.0 --hash=sha256:{build.sha256}\n"
+            assert lock.splitlines() == [f"{name}==1.0 --hash=sha256:{build.sha256}" for name in build_packages]
 
     def prepare(_app_runtime: Path, candidate: Path) -> Path:
         runtime = candidate / "verified-cpp"
