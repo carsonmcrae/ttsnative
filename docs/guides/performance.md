@@ -176,6 +176,15 @@ throttling, a synthetic 500-document Library filtered to 50 matches in a median 
 before and 2.52 s after across runs, with a median paired change of 41 ms slower. The fixture had
 both recent and older documents, and some had saved reading progress.
 
+A follow-up used real SQLite libraries with collections, folders, progress, and local covers on
+one third of the documents. Reusing the date formatter within each Library render improved every
+paired run in Chromium with 4× CPU throttling. In six pairs with 500 documents, median cold time
+to the painted Library fell from 2,549 ms to 2,446 ms and filtering fell from 272 ms to 177 ms.
+In six pairs with 1,000 documents, those medians fell from 4,616 ms to 4,272 ms and from 588 ms
+to 348 ms. Cold readiness at the 90th percentile fell from 2,787 ms to 2,669 ms at 500 documents
+and from 4,878 ms to 4,507 ms at 1,000. Layout, node counts, and sampled JavaScript heap stayed in
+the same range. React rendering and layout remain the principal costs when opening the full list.
+
 ## Startup and release notes
 
 A release-note prototype kept the current note available at startup and moved the historical notes

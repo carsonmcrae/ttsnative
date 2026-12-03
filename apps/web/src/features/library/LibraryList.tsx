@@ -13,7 +13,7 @@ import { useOrganize } from '@/api/libraryQueries';
 import type { Collection, DocumentSummary, Folder } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, StatusRegion } from '@/components/ui/Feedback';
-import { formatRelativeDate, pluralize } from '@/lib/format';
+import { createRelativeDateFormatter, pluralize } from '@/lib/format';
 import { BatchExportDialog } from './BatchExportDialog';
 import { DocumentCard } from './DocumentCard';
 import type { Filters } from './LibraryFilters';
@@ -120,6 +120,7 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
   );
   const filterView = useDeferredValue(filters);
   const shown = useMemo(() => applyFilters(documents, filterView), [documents, filterView]);
+  const formatActivityDate = createRelativeDateFormatter();
   const chosen = documents.filter((doc) => selected.has(doc.id));
   const nothingMatches = documents.length > 0 && shown.length === 0; // searched or filtered away
   const tools = total > 1;
@@ -194,7 +195,7 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
                 key={doc.id}
                 doc={doc}
                 activity={activity}
-                activityLabel={formatRelativeDate(activity)}
+                activityLabel={formatActivityDate(activity)}
                 selectable={selecting}
                 selected={selected.has(doc.id)}
                 onSelectChange={selecting ? (on) => select(doc.id, on) : undefined}

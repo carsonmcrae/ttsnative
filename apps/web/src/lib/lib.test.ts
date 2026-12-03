@@ -12,6 +12,7 @@ import { stepSpeed } from '@/features/player/useShortcuts';
 import { analyzeSamples } from './audio/analysis';
 import { encodeWav, encodeWavBuffer, mixToMono, resampleLinear } from './audio/wav';
 import {
+  createRelativeDateFormatter,
   fileTypeLabel,
   formatBytes,
   formatClock,
@@ -45,6 +46,16 @@ describe('format', () => {
     expect(formatRelativeDate('2026-09-01T08:00:00Z', now)).toMatch(/2026/);
     expect(pluralize(1, 'page')).toBe('1 page');
     expect(pluralize(2000, 'page')).toBe('2,000 pages');
+  });
+
+  it('keeps the local calendar dates and invalid labels when formatting multiple activity dates', () => {
+    const format = createRelativeDateFormatter(new Date('2026-10-19T12:00:00Z'));
+    expect(format('2026-10-18T08:00:00Z')).toBe('Yesterday');
+    const options = { month: 'short', day: 'numeric', year: 'numeric' } as const;
+    const dates = ['2026-09-01T00:30:00Z', '2026-08-29T00:30:00Z', 'invalid'];
+    expect(dates.map(format)).toEqual(
+      dates.map((iso) => new Date(iso).toLocaleDateString(undefined, options)),
+    );
   });
 });
 
