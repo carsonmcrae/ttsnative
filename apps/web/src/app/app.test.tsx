@@ -52,8 +52,12 @@ async function renderNavigation(path = '/library') {
     'GET /api/library/works/settings': {
       enabled: true,
       bundled: true,
+      bundledCount: 1,
+      bundledBytes: 1024,
       downloadedCount: 0,
       downloadedBytes: 0,
+      libraryCount: 0,
+      libraryBytes: 0,
     },
     'GET /api/exports': [],
     'GET /api/integrations/audiobookshelf': { configured: false, hasKey: false },

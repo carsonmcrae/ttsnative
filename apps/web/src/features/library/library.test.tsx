@@ -73,8 +73,12 @@ describe('Adding documents', () => {
       'GET /api/library/works/settings': {
         enabled: true,
         bundled: true,
+        bundledCount: 1,
+        bundledBytes: 1024,
         downloadedCount: 0,
         downloadedBytes: 0,
+        libraryCount: 0,
+        libraryBytes: 0,
       },
     });
     renderLibrary();

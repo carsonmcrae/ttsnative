@@ -28,8 +28,8 @@ const overview = {
 function setup(overrides: Record<string, unknown> = {}) {
   const { calls } = mockApi({ ['GET ' + url]: overview, ...overrides });
   const user = userEvent.setup();
-  renderWithApp(<StorageSection />);
-  return { user, calls };
+  const { queryClient } = renderWithApp(<StorageSection />);
+  return { user, calls, queryClient };
 }
 afterEach(() => {
   vi.restoreAllMocks();
@@ -323,7 +323,7 @@ it('shows loading, retry and empty states for managed copies and upload history'
 
 it('confirms whole-document and download deletion separately from original-file retention', async () => {
   const id = 'd'.repeat(32);
-  const { user, calls } = setup({
+  const { user, calls, queryClient } = setup({
     ['GET ' + url]: {
       ...overview,
       categories: [
@@ -355,11 +355,17 @@ it('confirms whole-document and download deletion separately from original-file 
   );
   await user.click(document.getByRole('button', { name: 'Delete document' }));
   expect(await screen.findByText('Document deleted.')).toBeVisible();
+  const catalogKeys = [
+    ['library', 'works'],
+    ['library', 'included-books'],
+  ];
+  for (const key of catalogKeys) queryClient.setQueryData(key, {});
   await user.click(screen.getByRole('button', { name: /On-demand book downloads/ }));
   await user.click(screen.getByRole('button', { name: 'Remove book downloads' }));
   const books = within(screen.getByRole('dialog', { name: 'Remove included book downloads?' }));
   await user.click(books.getByRole('button', { name: 'Remove downloads' }));
   expect(await screen.findByText('Included book downloads removed.')).toBeVisible();
+  for (const key of catalogKeys) expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
   expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.path)).toEqual([
     '/api/documents/' + id,
     '/api/library/works/downloads',

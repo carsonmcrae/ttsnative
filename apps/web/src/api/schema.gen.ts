@@ -4638,6 +4638,8 @@ export type components = {
       /** Pagecount */
       pageCount: number | null;
       progress?: components['schemas']['ReadingProgress'] | null;
+      /** Retainedsourcebytes */
+      retainedSourceBytes?: number | null;
       /** Sectioncount */
       sectionCount: number;
       /** Sections */
@@ -4730,6 +4732,8 @@ export type components = {
       /** Pagecount */
       pageCount: number | null;
       progress?: components['schemas']['ReadingProgress'] | null;
+      /** Retainedsourcebytes */
+      retainedSourceBytes?: number | null;
       /** Sectioncount */
       sectionCount: number;
       /** Segmentcount */
@@ -5217,12 +5221,20 @@ export type components = {
     IncludedBooksStatus: {
       /** Bundled */
       bundled: boolean;
+      /** Bundledbytes */
+      bundledBytes: number;
+      /** Bundledcount */
+      bundledCount: number;
       /** Downloadedbytes */
       downloadedBytes: number;
       /** Downloadedcount */
       downloadedCount: number;
       /** Enabled */
       enabled: boolean;
+      /** Librarybytes */
+      libraryBytes: number;
+      /** Librarycount */
+      libraryCount: number;
     };
     /** InstallOption */
     InstallOption: {
@@ -7278,6 +7290,8 @@ export type components = {
     WorkOut: {
       /** Authors */
       authors: string[];
+      /** Bundled */
+      bundled: boolean;
       /** Chaptercount */
       chapterCount: number;
       /** Contentnotes */
@@ -7311,6 +7325,8 @@ export type components = {
        * @default false
        */
       downloaded: boolean;
+      /** Downloadedbytes */
+      downloadedBytes: number;
       /**
        * Downloadrequired
        * @default false
@@ -7323,6 +7339,8 @@ export type components = {
       /** Estimatedseconds */
       estimatedSeconds: number;
       featured: components['schemas']['Featured'] | null;
+      /** Filebytes */
+      fileBytes: number;
       /** Firstpublished */
       firstPublished: number;
       /** Genres */
@@ -7349,6 +7367,8 @@ export type components = {
       hasCover: boolean;
       /** Hidden */
       hidden: boolean;
+      /** Librarybytes */
+      libraryBytes: number;
       /** Rightscaveat */
       rightsCaveat: string | null;
       /** Rightsscope */
@@ -8018,7 +8038,9 @@ export interface operations {
   };
   delete_document_api_documents__document_id__delete: {
     parameters: {
-      query?: never;
+      query?: {
+        removeDownload?: boolean;
+      };
       header?: never;
       path: {
         document_id: string;

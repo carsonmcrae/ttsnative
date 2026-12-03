@@ -227,8 +227,20 @@ def save_progress(document_id: DocumentId, body: ProgressUpdate, services: Servi
 
 
 @router.delete("/{document_id}", status_code=204)
-def delete_document(document_id: DocumentId, services: ServicesDep) -> Response:
-    services.document_repo.delete(document_id)
-    services.details.remove_cover(document_id)
-    services.storage.invalidate()
+def delete_document(
+    document_id: DocumentId,
+    request: Request,
+    services: ServicesDep,
+    remove_download: Annotated[bool, Query(alias="removeDownload")] = False,
+) -> Response:
+    if remove_download:
+        require_local_client(request, "Remove included books on the computer running TTSNative.")
+    try:
+        if remove_download:
+            services.catalog.delete_library_copy(document_id)
+        else:
+            services.document_repo.delete(document_id)
+        services.details.remove_cover(document_id)
+    finally:
+        services.storage.invalidate()
     return Response(status_code=204)

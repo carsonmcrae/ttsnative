@@ -27,6 +27,7 @@ limits, and the app says so on the phone (for example, **Do this on the computer
 | Preview and correct selected PDF pages                                   | ✓           | ✓                       | ✗ (4)           | –       |
 | Import a web page by its address                                         | ✓           | ✓                       | ✗ (2)           | –       |
 | Open or hide the included books (Explore)                                | ✓           | ✓                       | ✓ (1)           | –       |
+| Remove an included book or its cached download                           | ✓           | ✓                       | ✗ (3)           | –       |
 | Organise the library: folders, collections, favorites, genres, tags      | ✓           | ✓                       | ✓               | –       |
 | Delete a document                                                        | ✓           | ✓                       | ✗ (3)           | –       |
 | Bookmarks and notes, search, sleep timer, chapter fixes                  | ✓           | ✓                       | ✓               | –       |

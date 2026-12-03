@@ -94,7 +94,7 @@ export default function ExplorePage() {
         description={
           books.data?.bundled
             ? 'Public-domain books supplied with this installation and ready offline. Open one to add it to your library.'
-            : 'Browse the public-domain catalog. Download a book to add it to your library and read it offline.'
+            : 'Browse the public-domain catalog. Open a book to add it to your library and read it offline.'
         }
         actions={
           <Button

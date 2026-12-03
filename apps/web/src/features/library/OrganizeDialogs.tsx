@@ -19,6 +19,7 @@ import { ConfirmDialog, Dialog } from '@/components/ui/Dialog';
 import { Banner } from '@/components/ui/Feedback';
 import { Checkbox, Field, Input, Select } from '@/components/ui/Field';
 import { OptionList } from '@/components/ui/Menu';
+import { onThisComputer } from '@/features/lan/LanIndicator';
 import { usePlayer } from '@/features/player/PlayerProvider';
 import { pluralize } from '@/lib/format';
 import { folderPath } from './RailDialogs';
@@ -335,12 +336,11 @@ function EditDialog({ documents, onClose }: Readonly<DialogProps>) {
   );
 }
 
-/** What deleting `documents` removes; an included book stays in Explore. */
-function deleteWarning(documents: readonly DocumentSummary[]): string {
+function deleteWarning(documents: readonly DocumentSummary[], removeBook: boolean): string {
   const [only] = documents;
   if (documents.length === 1 && only) {
-    return only.bundledWorkId
-      ? `“${only.title}” and its reading progress will be removed from your library. The book stays in Explore, so you can open it again later.`
+    return removeBook
+      ? `This removes “${only.title}”, its saved files, reading progress, bookmarks and edits. You can add the book again from Explore.`
       : `“${only.title}” and its reading progress will be permanently removed from this computer.`;
   }
   return `${pluralize(documents.length, 'document')} and their reading progress will be permanently removed from this computer.`;
@@ -349,13 +349,17 @@ function deleteWarning(documents: readonly DocumentSummary[]): string {
 function DeleteDialog({ documents, onClose }: Readonly<DialogProps>) {
   const remove = useDeleteDocument();
   const { controller, state } = usePlayer();
+  const removeBook =
+    documents.length === 1 && Boolean(documents[0]?.bundledWorkId) && onThisComputer();
+  const subject =
+    documents.length === 1 ? 'this document' : pluralize(documents.length, 'document');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const confirm = async () => {
     setBusy(true);
     try {
       for (const doc of documents) {
-        await remove.mutateAsync(doc.id);
+        await remove.mutateAsync({ id: doc.id, removeDownload: removeBook });
         if (state.document?.id === doc.id) controller.unload();
       }
       onClose();
@@ -368,16 +372,14 @@ function DeleteDialog({ documents, onClose }: Readonly<DialogProps>) {
     <ConfirmDialog
       open
       onOpenChange={onClose}
-      title={
-        documents.length === 1 ? 'Delete this document?' : `Delete ${documents.length} documents?`
-      }
+      title={removeBook ? 'Remove this book from your library?' : `Delete ${subject}?`}
       description={
         <>
-          {deleteWarning(documents)}
+          {deleteWarning(documents, removeBook)}
           {failure ? <FailureBanner error={failure} /> : null}
         </>
       }
-      confirmLabel="Delete"
+      confirmLabel={removeBook ? 'Remove from library' : 'Delete'}
       busy={busy}
       onConfirm={() => void confirm()}
     />

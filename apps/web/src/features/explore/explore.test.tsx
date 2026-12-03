@@ -47,6 +47,10 @@ const work = (overrides: Partial<BundledWork>): BundledWork => ({
   hidden: false,
   downloadRequired: false,
   downloaded: false,
+  bundled: true,
+  fileBytes: 8192,
+  downloadedBytes: 0,
+  libraryBytes: 0,
   ...overrides,
 });
 
@@ -72,6 +76,7 @@ const poems = work({
   rightsScope: 'Public domain in the United States.',
   rightsCaveat: 'Rights elsewhere depend on the editor, whose dates are not recorded.',
   documentId: 'd'.repeat(32),
+  libraryBytes: 4096,
 });
 const hiddenWork = work({
   workId: 'up-from-slavery',
@@ -81,7 +86,16 @@ const hiddenWork = work({
   description: null,
 });
 const works = [work({}), alice, poems, hiddenWork];
-const preference = { enabled: true, bundled: true, downloadedCount: 0, downloadedBytes: 0 };
+const preference = {
+  enabled: true,
+  bundled: true,
+  bundledCount: 3,
+  bundledBytes: 24_576,
+  downloadedCount: 0,
+  downloadedBytes: 0,
+  libraryCount: 1,
+  libraryBytes: 4096,
+};
 
 function renderExplore(routes: Record<string, unknown> = {}, route = '/explore') {
   const api = mockApi({
@@ -124,11 +138,18 @@ describe('Explore', () => {
   it('asks for a download only on a card that needs one', async () => {
     const { user, calls, queryClient } = renderExplore({
       'GET /api/library/works/settings': { ...preference, bundled: false },
-      'GET /api/library/works': [work({ downloadRequired: true }), poems],
+      'GET /api/library/works': [
+        work({ bundled: false, downloadRequired: true }),
+        { ...poems, libraryBytes: 0 },
+      ],
       'POST /api/library/works/': documentDetail(),
     });
     expect(await screen.findByText('The Time Machine', { selector: 'h3' })).toBeVisible();
     expect(screen.getByText(/Browse the public-domain catalog/)).toBeVisible();
+    expect(screen.getByText('8.0 KB download')).toBeVisible();
+    expect(
+      screen.getByText('8.0 KB included with this installation · 0 B in saved EPUB'),
+    ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Continue' })).toBeVisible();
     expect(calls.some(({ method }) => method === 'POST')).toBe(false);
     const storageKey = ['storage', 'books'] as const;
@@ -147,7 +168,15 @@ describe('Explore', () => {
     let blocked = true;
     const { user, calls, router } = renderExplore({
       'GET /api/library/works/settings': { ...preference, bundled: false },
-      'GET /api/library/works': () => [{ ...poems, downloaded: cached, downloadRequired: !cached }],
+      'GET /api/library/works': () => [
+        {
+          ...poems,
+          bundled: false,
+          downloaded: cached,
+          downloadRequired: !cached,
+          downloadedBytes: cached ? 2048 : 0,
+        },
+      ],
       'DELETE /api/library/works/downloads': () => {
         if (blocked)
           return json({ error: { code: 'busy', message: 'That download is in use.' } }, 409);
@@ -157,11 +186,13 @@ describe('Explore', () => {
       'POST /api/library/works/': documentDetail({ id: 'd'.repeat(32) }),
     });
     const remove = await screen.findByRole('button', { name: 'Remove download' });
+    expect(screen.getByText('2.0 KB downloaded · 4.0 KB in saved EPUB')).toBeVisible();
     await user.click(remove);
     expect(await screen.findByRole('alert')).toHaveTextContent('That download is in use.');
     blocked = false;
     await user.click(remove);
     const again = await screen.findByRole('button', { name: 'Download and open' });
+    expect(screen.getByText('8.0 KB download · 4.0 KB in saved EPUB')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Continue' })).toBeVisible();
     expect(
       calls

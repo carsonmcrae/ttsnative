@@ -261,6 +261,11 @@ def test_only_the_computer_controls_included_books(client: TestClient, lan: Serv
     )
     removed = device.delete("/api/library/works/downloads", params={"workId": "the-time-machine"})
     assert removed.status_code == 403 and removed.json()["error"]["code"] == "not_allowed_remotely"
+    book = device.post("/api/library/works/the-time-machine/open").json()
+    document = f"/api/documents/{book['id']}"
+    deleted = device.delete(document, params={"removeDownload": True})
+    assert deleted.status_code == 403 and deleted.json()["error"]["code"] == "not_allowed_remotely"
+    assert device.get(document).status_code == 200
 
 
 def test_the_speech_api_answers_for_itself_on_the_lan_listener(client: TestClient, lan: Services) -> None:

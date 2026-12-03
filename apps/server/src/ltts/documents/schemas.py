@@ -68,6 +68,7 @@ class DocumentSummary(ApiModel):
     has_cover: bool = False
     shelf: ShelfFacets  # folder, favourite, type, genres, tags, collections
     bundled_work_id: str | None = None  # set when the document is one of the books that ship with the app
+    retained_source_bytes: int | None = None  # actual stored EPUB bytes for an included book
 
 
 class DocumentDetail(DocumentSummary):

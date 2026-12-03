@@ -441,23 +441,27 @@ several documents at once.
 ## Included books
 
 Turn on **Included books** in Settings on the computer to show **Explore** in the Library. Source
-installations already have the books for offline use. On the packaged Windows app, choose **Download
-and read** on any book to download that individual EPUB from the published catalog on GitHub and
-verify it against the catalog's checksum. The app keeps the downloaded book in your data folder.
+installations already have the books for offline use. The Windows app comes with the World English
+Bible Updated for offline use. For the other titles, choose **Download and read** to download a
+verified EPUB from the published catalog on GitHub. TTSNative keeps the downloaded EPUB in your
+data folder.
 
-Explore offers 25 public-domain works grouped by kind, each with its cover, description, content notes and where its
-rights stand: every book is public domain in the United States, and each card says where else it is
-known to be free from the author's death year, naming the countries where a longer term still runs. **Read**
-adds a book to your library, where it behaves like any other document (progress, bookmarks, voices,
-export); **Continue** opens it again. **Hide** removes a book from Explore without touching your
-library, and **Show hidden books** brings it back. **Where these books come from** names each edition
-and source.
+Explore offers 26 public-domain works grouped by kind. The World English Bible Updated includes
+the Old and New Testaments and the Deuterocanon/Apocrypha. Each card gives the edition's file
+size, its rights information, and the sizes of any saved EPUBs. **Read** adds a book to your
+library, where it behaves like any other document. **Continue** opens it again. **Where these
+books come from** names each edition and source.
 
 Choose **Remove download** on a book's card on the computer, or remove all downloaded book files in
 Settings to free the EPUB cache. Books already added to your library keep their text, progress,
 bookmarks and voice settings. **Continue** opens that library copy. **Download and open** restores
-the EPUB and opens the same book. Turning Included books off hides Explore and leaves your library
-and downloaded files available for later.
+the EPUB and opens the same book.
+
+To free both copies of an individual book, open its options in **My library** and choose **Remove
+from library…** on the computer. This also removes its progress, bookmarks and edits. Open or
+download the title again from **Explore included books** to start a fresh copy. **Hide** and
+**Show hidden books** control which titles you see in Explore. Turning Included books off hides
+Explore and leaves your library and downloaded files available for later.
 
 ## Reading experiences
 
@@ -496,4 +500,5 @@ print**, then **Save as PDF** in the system print dialog. The system dialog cont
 Open the document's menu on its card in the Library, choose **Delete…** and confirm; with several
 documents selected, **Delete** in the selection bar removes them together. The document, its reading
 progress, bookmarks and every choice made for it (voices, sentence styling, sound effects) are
-permanently removed from your computer. An included book can be opened again from Explore.
+permanently removed from your computer. For an individual included book, use **Remove from
+library…** and return to Explore to open it again.

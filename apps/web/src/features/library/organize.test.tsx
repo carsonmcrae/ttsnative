@@ -49,7 +49,7 @@ function renderDialog(
 ) {
   const onClose = vi.fn();
   const latest: { player: ReturnType<typeof usePlayer> | null } = { player: null };
-  renderWithApp(
+  const { queryClient } = renderWithApp(
     <>
       <OrganizeDialog
         action={action}
@@ -61,7 +61,7 @@ function renderDialog(
       <PlayerSpy onPlayer={(player) => (latest.player = player)} />
     </>,
   );
-  return { user: userEvent.setup(), onClose, latest };
+  return { user: userEvent.setup(), onClose, latest, queryClient };
 }
 
 describe('Move to folder', () => {
@@ -229,23 +229,26 @@ describe('Delete', () => {
     expect(latest.player?.state.document).toBeNull();
   });
 
-  it('says that a bundled book stays in Explore', () => {
+  it('explains what removing an included book deletes and where to get it again', () => {
     mockApi({});
     renderDialog('delete', [{ ...one, bundledWorkId: 'alices-adventures-in-wonderland' }]);
-    expect(screen.getByRole('dialog', { name: 'Delete this document?' })).toHaveTextContent(
-      'The book stays in Explore, so you can open it again later.',
-    );
+    const dialog = screen.getByRole('dialog', { name: 'Remove this book from your library?' });
+    expect(dialog).toHaveTextContent('saved files, reading progress, bookmarks and edits');
+    expect(dialog).toHaveTextContent('You can add the book again from Explore.');
   });
 
   it('explains a failure and keeps the dialog open', async () => {
     mockApi({
       'DELETE /api/documents/': () => json({ error: { code: 'x', message: 'Still in use.' } }, 409),
     });
-    const { user, onClose } = renderDialog('delete', [one]);
+    const { user, onClose, queryClient } = renderDialog('delete', [one]);
+    const storageKey = ['storage', 'overview'];
+    queryClient.setQueryData(storageKey, {});
     const dialog = screen.getByRole('dialog', { name: 'Delete this document?' });
     expect(dialog).toHaveTextContent('“Wardens” and its reading progress');
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Still in use.');
     expect(onClose).not.toHaveBeenCalled();
+    expect(queryClient.getQueryState(storageKey)?.isInvalidated).toBe(true);
   });
 });

@@ -354,12 +354,13 @@
       "id": "included-books",
       "title": "Download or remove included books",
       "summary": "Enable the public-domain catalog and manage titles stored on the host.",
-      "terms": "included books classics public domain explore download redownload space remove hide cache credits library",
+      "terms": "included books classics public domain bible explore download redownload space remove hide cache credits library",
       "target": "books",
       "steps": [
         "On the host computer, open Settings → Included books and turn on access to the collection.",
         "Use Explore included books to open or download a title. Check the credits to see where each edition came from.",
-        "Remove downloaded originals when you need space. An imported Library copy and its progress are managed separately."
+        "Settings shows the books in your library and the space used by saved EPUBs, cached downloads and editions included with the app.",
+        "To remove one book and its files, open its menu in My library on the host computer and choose Remove from library. You can open or download a fresh copy from Explore."
       ],
       "related": ["importing-documents", "reading-and-listening"],
       "troubleshooting": [

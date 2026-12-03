@@ -6,6 +6,7 @@
  * Does NOT belong: Opening, crediting or deleting books from the user's library.
  */
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { FailureBanner } from '@/components/ui/RecoverableError';
 import {
   useIncludedBooks,
@@ -54,27 +55,47 @@ function BookControls({ books }: Readonly<{ books: IncludedBooksStatus }>) {
           This installation comes with the book files. They are available offline in Explore.
         </p>
       ) : (
-        <>
-          <p className="text-sm text-muted">
-            The first time you open an included book, TTSNative downloads its EPUB and adds a copy
-            to your library.
-          </p>
-          <p className="text-sm">
-            {pluralize(books.downloadedCount, 'download')} · {formatBytes(books.downloadedBytes)}
-          </p>
-          {here && books.downloadedCount > 0 ? (
-            <Button size="sm" onClick={() => setConfirm(true)} disabled={busy}>
-              Remove book downloads
-            </Button>
-          ) : null}
-        </>
+        <p className="text-sm text-muted">
+          Open a book in Explore to add it to your library. Books marked for download also save an
+          EPUB in the download cache.
+        </p>
       )}
+      <div className="space-y-1 text-sm">
+        <p>
+          {pluralize(books.libraryCount, 'book')} in your library ·{' '}
+          {formatBytes(books.libraryBytes)} in saved EPUBs
+        </p>
+        <p>
+          {pluralize(books.downloadedCount, 'cached download')} ·{' '}
+          {formatBytes(books.downloadedBytes)}
+        </p>
+        {books.bundledCount > 0 ? (
+          <p className="text-sm">
+            {pluralize(books.bundledCount, 'EPUB')} included with this installation ·{' '}
+            {formatBytes(books.bundledBytes)}
+          </p>
+        ) : null}
+      </div>
+      {here && books.libraryCount > 0 ? (
+        <p className="text-sm text-muted">
+          To remove a book and its saved files, use its menu in{' '}
+          <Link to="/library" className="text-accent-text underline">
+            My library
+          </Link>
+          .
+        </p>
+      ) : null}
+      {here && books.downloadedCount > 0 ? (
+        <Button size="sm" onClick={() => setConfirm(true)} disabled={busy}>
+          Remove book downloads
+        </Button>
+      ) : null}
       {error ? <FailureBanner error={error} /> : null}
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}
         title="Remove included book downloads?"
-        description="This frees the space used by downloaded book files. Books already in your library stay there. TTSNative can download an original again when needed."
+        description="This clears the download cache and keeps your library copies. Download an EPUB again from Explore."
         confirmLabel="Remove downloads"
         busy={remove.isPending}
         onConfirm={() => remove.mutate(undefined, { onSettled: () => setConfirm(false) })}

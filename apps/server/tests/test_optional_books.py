@@ -66,20 +66,38 @@ def _storage_totals(client: TestClient, category: str) -> tuple[int, int]:
 
 
 def test_explore_books_supplied_with_the_app_are_not_on_demand_downloads(client: TestClient) -> None:
-    assert len(client.get(BASE).json()) == 25
-    assert client.get(f"{BASE}/settings").json()["bundled"]
+    works = client.get(BASE).json()
+    assert len(works) == 26
+    status = client.get(f"{BASE}/settings").json()
+    assert status["bundled"] and status["bundledCount"] == len(works)
+    assert status["bundledBytes"] == sum(work["fileBytes"] for work in works)
     assert _storage_totals(client, "books") == (0, 0)
     assert _storage_totals(client, "originals") == (0, 0)
     assert client.post(f"{BASE}/{BOOK}/open").status_code == 201
     assert _storage_totals(client, "books") == (0, 0)
     originals, source_bytes = _storage_totals(client, "originals")
     assert originals == 1 and source_bytes > 0
+    status = client.get(f"{BASE}/settings").json()
+    assert status["downloadedCount"] == status["downloadedBytes"] == 0
+    assert status["libraryCount"] == 1 and status["libraryBytes"] == source_bytes
 
 
 def test_windows_opts_in_and_can_remove_or_get_epubs_again(packaged: TestClient, downloads: list[httpx.URL]) -> None:
     initial = packaged.get(f"{BASE}/settings").json()
-    assert initial == {"enabled": False, "bundled": False, "downloadedCount": 0, "downloadedBytes": 0}
-    assert len(packaged.get(BASE).json()) == 25 and not downloads
+    works = packaged.get(BASE).json()
+    assert len(works) == 26 and not downloads
+    offline = next(work for work in works if work["workId"] == "world-english-bible")
+    assert initial == {
+        "enabled": False,
+        "bundled": False,
+        "bundledCount": 1,
+        "bundledBytes": offline["fileBytes"],
+        "downloadedCount": 0,
+        "downloadedBytes": 0,
+        "libraryCount": 0,
+        "libraryBytes": 0,
+    }
+    assert offline["bundled"] and not offline["downloadRequired"]
     assert packaged.get(f"{BASE}/{BOOK}/cover").status_code == 200
     open_book = f"{BASE}/{BOOK}/open"
     assert packaged.post(open_book).json()["error"]["code"] == "books_disabled"
@@ -92,7 +110,10 @@ def test_windows_opts_in_and_can_remove_or_get_epubs_again(packaged: TestClient,
     assert cached["downloadedCount"] == 1 and cached["downloadedBytes"] > 0
     assert _storage_totals(packaged, "books") == (1, cached["downloadedBytes"])
     assert _storage_totals(packaged, "originals") == (1, cached["downloadedBytes"])
-    assert not next(item for item in packaged.get(BASE).json() if item["workId"] == BOOK)["downloadRequired"]
+    work = next(item for item in packaged.get(BASE).json() if item["workId"] == BOOK)
+    assert not work["downloadRequired"] and not work["bundled"]
+    assert work["fileBytes"] == work["libraryBytes"] == work["downloadedBytes"] == cached["libraryBytes"]
+    assert response.json()["retainedSourceBytes"] == cached["libraryBytes"]
 
     assert packaged.delete(document_path).status_code == 204
     cached_copy = packaged.post(open_book).json()
@@ -100,6 +121,7 @@ def test_windows_opts_in_and_can_remove_or_get_epubs_again(packaged: TestClient,
     document_path = "/api/documents/" + cached_copy["id"]
     cleared = packaged.delete(f"{BASE}/downloads").json()
     assert cleared["downloadedCount"] == 0 and cleared["downloadedBytes"] == 0
+    assert cleared["libraryCount"] == 1 and cleared["libraryBytes"] == cached["libraryBytes"]
     assert _storage_totals(packaged, "books") == (0, 0)
     assert _storage_totals(packaged, "originals") == (1, cached["downloadedBytes"])
     assert packaged.get(document_path).status_code == 200
@@ -115,6 +137,9 @@ def test_tampered_local_book_can_be_downloaded_again(
     folder = settings.resolved_data_dir / "included-books"
     folder.mkdir()
     path = folder / f"{BOOK}.epub"
+    path.mkdir()
+    assert packaged.get(f"{BASE}/settings").json()["downloadedCount"] == 0
+    path.rmdir()
     path.write_bytes(b"Something else")
     assert _storage_totals(packaged, "books") == (1, path.stat().st_size)
     response = packaged.post(f"{BASE}/{BOOK}/open")
@@ -138,10 +163,44 @@ def test_one_download_can_be_removed_and_replaced_without_changing_other_books_o
     assert cleared["downloadedCount"] == 1
     works = {work["workId"]: work for work in packaged.get(BASE).json()}
     assert not works[BOOK]["downloaded"] and works["a-christmas-carol"]["downloaded"]
+    assert works[BOOK]["downloadedBytes"] == 0 < works[BOOK]["libraryBytes"]
     reopened = packaged.post(opener, params={"refreshDownload": True}).json()
     assert reopened["id"] == first["id"] and reopened["progress"]["segmentIndex"] == 1
     assert len(downloads) == 3
     assert packaged.get(f"/api/documents/{second['id']}").status_code == 200
+
+    first_path = f"/api/documents/{first['id']}"
+    assert packaged.delete(first_path, params={"removeDownload": True}).status_code == 204
+    assert packaged.get(first_path).status_code == 404
+    removed = packaged.get(f"{BASE}/settings").json()
+    assert removed["downloadedCount"] == removed["libraryCount"] == 1
+    assert removed["downloadedBytes"] == removed["libraryBytes"] == second["retainedSourceBytes"]
+    works = {work["workId"]: work for work in packaged.get(BASE).json()}
+    assert works[BOOK]["downloadRequired"] and works[BOOK]["documentId"] is None and not works[BOOK]["hidden"]
+    readded = packaged.post(opener).json()
+    assert len(downloads) == 4 and readded["id"] != first["id"] and readded["progress"] is None
+    assert packaged.get(f"/api/documents/{second['id']}").status_code == 200
+
+
+def test_legacy_book_keeps_its_library_count_without_a_retained_epub(
+    loopback_client: TestClient, services: Services
+) -> None:
+    client = loopback_client
+    book = client.post(f"{BASE}/{BOOK}/open").json()
+    other = client.post("/api/documents/text", json={"text": "My notes."}).json()
+    with services.db.connect() as conn:
+        conn.execute("DELETE FROM document_sources WHERE document_id = ?", (book["id"],))
+    status = client.get(f"{BASE}/settings").json()
+    assert status["libraryCount"] == 1 and status["libraryBytes"] == 0
+    document_path = f"/api/documents/{book['id']}"
+    assert client.get(document_path).json()["retainedSourceBytes"] == 0
+    # A title retired from Explore still has a library copy that can be removed.
+    with services.db.connect() as conn:
+        conn.execute("UPDATE bundled_documents SET work_id = ? WHERE document_id = ?", ("retired", book["id"]))
+    assert client.delete(document_path, params={"removeDownload": True}).status_code == 204
+    ordinary_path = f"/api/documents/{other['id']}"
+    assert client.delete(ordinary_path, params={"removeDownload": True}).status_code == 404
+    assert client.get(ordinary_path).status_code == 200
 
 
 @pytest.mark.parametrize(

@@ -27,7 +27,7 @@ import { onThisComputer } from '@/features/lan/LanIndicator';
 import { genreLabel, typeLabel } from '@/features/library/vocabulary';
 import { cn } from '@/lib/cn';
 import { reportError } from '@/lib/errorReports';
-import { formatDuration, pluralize } from '@/lib/format';
+import { formatBytes, formatDuration, pluralize } from '@/lib/format';
 
 function genreNames(work: BundledWork): string {
   return work.genres.map(genreLabel).join(', ');
@@ -149,6 +149,13 @@ function WorkActions({ work }: Readonly<{ work: BundledWork }>) {
 }
 
 export function WorkCard({ work }: Readonly<{ work: BundledWork }>) {
+  const fileSize = formatBytes(work.fileBytes);
+  const storage = [
+    work.downloadRequired && `${fileSize} download`,
+    work.bundled && `${fileSize} included with this installation`,
+    work.downloaded && `${formatBytes(work.downloadedBytes)} downloaded`,
+    work.documentId && `${formatBytes(work.libraryBytes)} in saved EPUB`,
+  ].filter(Boolean);
   return (
     <li
       className={cn(
@@ -169,6 +176,7 @@ export function WorkCard({ work }: Readonly<{ work: BundledWork }>) {
           {pluralize(work.chapterCount, 'chapter')} · ~{formatDuration(work.estimatedSeconds)}{' '}
           listen
         </p>
+        <p className="mt-1 text-[13px] text-muted">{storage.join(' · ')}</p>
         {work.description ? (
           <p className="mt-2 line-clamp-3 text-sm leading-relaxed">{work.description}</p>
         ) : null}

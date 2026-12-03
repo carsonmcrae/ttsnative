@@ -49,7 +49,9 @@ function sourceLanguage(language?: string | null): string | null {
 export function documentFacts(doc: DocumentSummary): string[] {
   return [
     fileTypeLabel(doc.fileType),
-    formatBytes(doc.sizeBytes),
+    doc.bundledWorkId
+      ? `${formatBytes(doc.retainedSourceBytes ?? 0)} saved`
+      : formatBytes(doc.sizeBytes),
     doc.pageCount ? pluralize(doc.pageCount, 'page') : pluralize(doc.sectionCount, 'section'),
     doc.estimatedSeconds < 60
       ? '< 1 min listen'
@@ -106,12 +108,17 @@ function CardMenu({
     setOpen(false);
     trigger.current?.focus({ preventScroll: true });
   };
-  const editableMarkdown = doc.fileType === 'md' && onThisComputer();
+  const here = onThisComputer();
+  const editableMarkdown = doc.fileType === 'md' && here;
   const items: readonly { action: OrganizeAction; label: string; danger?: boolean }[] = [
     { action: 'move', label: 'Move to folder…' },
     { action: 'collect', label: 'Collections…' },
     { action: 'edit', label: 'Edit details…' },
-    { action: 'delete', label: 'Delete…', danger: true },
+    {
+      action: 'delete',
+      label: doc.bundledWorkId ? 'Remove from library…' : 'Delete…',
+      danger: true,
+    },
   ];
   return (
     <>
@@ -132,19 +139,21 @@ function CardMenu({
         }
       >
         <div className="flex min-w-44 flex-col">
-          {items.map((item) => (
-            <button
-              key={item.action}
-              type="button"
-              className={cn(menuItem, item.danger && 'text-danger')}
-              onClick={() => {
-                closeMenu();
-                onAction(item.action);
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
+          {items
+            .filter((item) => item.action !== 'delete' || !doc.bundledWorkId || here)
+            .map((item) => (
+              <button
+                key={item.action}
+                type="button"
+                className={cn(menuItem, item.danger && 'text-danger')}
+                onClick={() => {
+                  closeMenu();
+                  onAction(item.action);
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
           {editableMarkdown ? (
             <button
               type="button"

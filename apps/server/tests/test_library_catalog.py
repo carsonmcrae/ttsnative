@@ -35,6 +35,7 @@ from ltts.library.catalog import CHARS_PER_WORD, Catalog, LibraryStores, load_ca
 
 LIMITS = ExtractionLimits(10_000_000, 10_000, 10_000, 200 * 1024 * 1024, 500)
 ALICE = "alices-adventures-in-wonderland"
+BIBLE = "world-english-bible"
 POE_POEMS = "poe-selected-poems"
 WORKS = catalog_module.load_catalog()[1]
 PACKAGE = catalog_module._package()  # the tests read the shipped data directly
@@ -42,22 +43,15 @@ PACKAGE = catalog_module._package()  # the tests read the shipped data directly
 
 def test_the_catalog_is_complete_and_every_file_matches() -> None:
     version, works = load_catalog()
-    assert version >= 1 and 15 <= len(works) <= 25
+    assert version >= 2 and len(works) == 26
     assert len({w.work_id for w in works}) == len(works)
     shipped = {path.name for path in shipped_files()}
     for work in works:
         assert Path(work.file).name in shipped
-        assert work.authors and work.title and work.sort_title and work.first_published < 1930
+        assert work.authors and work.title and work.sort_title
         assert work.rights.evidence and re.fullmatch(r"\d{4}-\d{2}-\d{2}", work.rights.verified_on)
-        rights = work.rights
-        assert rights.scope.startswith("Public domain in the United States") and "95 years" in rights.us_basis
-        deaths = [p.died for p in [*work.authors, *work.contributors] if p.died]
-        if rights.cleared_term_years == 100:  # clear of the longest term in force: nothing left unresolved
-            assert rights.latest_death == max(deaths) and rights.latest_death + 100 < 2026 and rights.caveat is None
-        elif rights.cleared_term_years == 70:  # clear of the common term: longer ones are named
-            assert rights.latest_death == max(deaths) and rights.latest_death + 70 < 2026 and "Mexico" in rights.caveat
-        else:  # someone died too recently or has no dates: the United States only, and it says why
-            assert rights.scope == "Public domain in the United States." and rights.caveat
+        if work.work_id != BIBLE:
+            _assert_expired_copyright(work)
         if work.cover:
             assert work.cover["rights"] and ("died" in work.cover["rights"] or "unknown artist" in work.cover["rights"])
         assert work.edition["source_url"].startswith("https://") and work.edition["source_sha256"]
@@ -67,6 +61,19 @@ def test_the_catalog_is_complete_and_every_file_matches() -> None:
             assert work.cover_note
     total = sum(path.stat().st_size for path in shipped_files())
     assert total < 8 * 1024 * 1024, f"the catalog has grown to {total / 1024 / 1024:.1f} MB"
+
+
+def _assert_expired_copyright(work: catalog_module.CatalogWork) -> None:
+    rights = work.rights
+    assert work.first_published < 1930
+    assert rights.scope.startswith("Public domain in the United States") and "95 years" in rights.us_basis
+    deaths = [p.died for p in [*work.authors, *work.contributors] if p.died]
+    if rights.cleared_term_years == 100:
+        assert rights.latest_death == max(deaths) and rights.latest_death + 100 < 2026 and rights.caveat is None
+    elif rights.cleared_term_years == 70:
+        assert rights.latest_death == max(deaths) and rights.latest_death + 70 < 2026 and "Mexico" in rights.caveat
+    else:
+        assert rights.scope == "Public domain in the United States." and rights.caveat
 
 
 @pytest.mark.parametrize("work", WORKS, ids=[w.work_id for w in WORKS])
@@ -84,6 +91,24 @@ def test_every_shipped_book_reads_cleanly(work: catalog_module.CatalogWork, tmp_
                 page = book.read(name).decode("utf-8")
                 assert "<img" not in page and "<script" not in page and 'href="http' not in page, name
     assert work.word_count > 1000
+
+
+def test_bible_can_open_in_the_optional_catalog_under_default_limits(settings: Settings, services: Services) -> None:
+    stores = LibraryStores(services.document_service, services.document_repo, services.details, services.shelf)
+    optional = Catalog(settings.model_copy(update={"bundled_books": False}), services.db, stores)
+    work = optional.work(BIBLE)
+    assert work.local_source and work.text_chars and work.text_chars > settings.max_text_chars
+    assert work.rights.licence_url == "https://ebible.org/engwebu/copyright.htm"
+    assert work.rights.scope.startswith("Public domain by dedication.")
+    optional.set_enabled(catalog_module.IncludedBooksChoice(enabled=True))
+    document = optional.open(BIBLE)
+    titles = [section.title for section in document.sections]
+    assert len(titles) == 1402 and titles[0] == "Genesis 1" and titles[-1] == "Revelation 22"
+    assert titles.index("Tobit 1") < titles.index("Matthew 1") < titles.index("John 3")
+    assert document.title == work.title and document.word_count > 900_000
+    status = optional.included_status()
+    assert status.library_count == 1 and status.library_bytes == work.bytes
+    assert status.downloaded_count == status.downloaded_bytes == 0
 
 
 def test_verse_keeps_its_lines_in_the_poetry_editions() -> None:

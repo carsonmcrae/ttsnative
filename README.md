@@ -56,9 +56,9 @@ Each version's [release notes](docs/releases/) say exactly what it has.
   sleep timer, adjustable text size, spacing and typeface, a searchable and sortable library, and a fix for
   chapters that start in the wrong place.
 - **A library you can organise** — folders, collections, favorites, genres, types and tags, filters and
-  bulk actions. Explore offers 25 public-domain books with their rights recorded, six with a curated
-  multi-voice cast. Source installations include the books. In the Windows app, enable Included books
-  in Settings and download the titles you want to read.
+  bulk actions. Explore offers 26 public-domain books, including the World English Bible and six
+  titles with a curated multi-voice cast. In the Windows app, enable Included books in Settings
+  and pick a title to read. The Bible is available offline.
 - **Characters and effects** — select text to read it in another voice or accent, as a loudspeaker
   announcement, a phone call or a radio broadcast, give each character a voice (reusable cast presets), or
   choose one voice for all dialogue while the narration keeps yours; exports sound the same. Blend built-in

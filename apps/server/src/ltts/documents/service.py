@@ -158,7 +158,7 @@ class DocumentService:
         try:
             limits = self._extraction_limits(preview)
             if max_text_chars is not None:
-                limits = replace(limits, max_text_chars=min(limits.max_text_chars, max_text_chars))
+                limits = replace(limits, max_text_chars=max_text_chars)
             if not self._isolate:
                 return extract(path, doc_type, title, limits)
             return extract_isolated(
@@ -172,7 +172,7 @@ class DocumentService:
         finally:
             self._slots.release()
 
-    def ingest_file(
+    def ingest_file(  # noqa: PLR0913 - Keep the provenance and optional metadata explicit.
         self,
         path: Path,
         filename: str,
@@ -181,12 +181,15 @@ class DocumentService:
         *,
         title: str | None = None,
         author: str | None = None,
+        verified_text_chars: int | None = None,
     ) -> DocumentDetail:
+        """Import a file. A checksum-verified catalog edition may carry its measured text size."""
         try:
             self._check_capacity()
             label = display_filename(filename, MAX_TITLE_CHARS)
             doc_type = detect_type(path, label)
-            extraction = self._run_extraction(path, doc_type, Path(label).stem)
+            text_limit = max(self._settings.max_text_chars, verified_text_chars or 0)
+            extraction = self._run_extraction(path, doc_type, Path(label).stem, max_text_chars=text_limit)
             if title is not None:
                 extraction = replace(extraction, title=title)
             return self._store(extraction, _Source(doc_type, label, size, sha256, path), author=author)

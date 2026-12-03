@@ -1,6 +1,6 @@
 {
   "//": "Purpose: The curated list of public-domain works the catalog is built from, with their sources and rights facts. Scope: Read by scripts/library/build_catalog.py; one entry per work with the downloaded file and its SHA-256, which pieces of a collection ship, what is left out, authors and contributors with their dates, genres and type, a content note where needed, the cover decision and the rights record. Does NOT belong: Anything computed from the files (word counts, revisions, checksums of what ships): catalog.json holds those.",
-  "catalog_version": 1,
+  "catalog_version": 2,
   "built_for": "2026-10-21",
   "standard_ebooks": {
     "base_url": "https://standardebooks.org/ebooks/",
@@ -940,6 +940,56 @@
       "changes": [
         "The Project Gutenberg start and end markers and the transcriber's note removed, as the Project Gutenberg licence allows for stripped text; the Project Gutenberg name is not used on the book.",
         "Poems set as verse with their stanzas; the editors' section headings kept."
+      ]
+    },
+    {
+      "work_id": "world-english-bible",
+      "source": {
+        "kind": "ebible",
+        "id": "engwebu",
+        "url": "https://ebible.org/find/show.php?id=engwebu",
+        "mirror": "https://ebible.org/Scriptures/engwebu_readaloud.zip",
+        "file": "engwebu_readaloud.zip",
+        "released": "2026-11-24",
+        "sha256": "4ff9cfc75039542f3c96356beb21dedf3c5127ca142604b49e8b9f35eb22d52a"
+      },
+      "title": "The Bible (World English Bible Updated)",
+      "sort_title": "Bible, The",
+      "authors": [
+        {
+          "name": "World English Bible translation team",
+          "sort_name": "World English Bible translation team"
+        }
+      ],
+      "contributors": [],
+      "first_published": 2020,
+      "document_type": "other",
+      "genres": ["other"],
+      "description": "The Old and New Testaments and the Deuterocanon/Apocrypha in a public-domain translation into modern American English.",
+      "content_notes": [],
+      "cover": {
+        "use": false,
+        "reason": "The publisher’s read-aloud text has no cover artwork."
+      },
+      "featured": null,
+      "local_source": true,
+      "dedication": {
+        "us_basis": "The translation team dedicated this text to the public domain.",
+        "scope": "Public domain by dedication. The publisher explicitly permits redistribution and public reading.",
+        "basis": "eBible.org publishes the World English Bible Updated as a public-domain translation.",
+        "licence": "Public-domain dedication by the World English Bible translation team",
+        "licence_url": "https://ebible.org/engwebu/copyright.htm",
+        "evidence": [
+          "https://ebible.org/engwebu/copyright.htm",
+          "https://worldenglish.bible/",
+          "copr.htm in the pinned eBible.org read-aloud archive, dated 2026-11-24"
+        ],
+        "verified_on": "2026-12-03",
+        "attribution": "World English Bible Updated Scripture text from eBible.org.",
+        "trademark_note": "World English Bible is eBible.org’s trademark and identifies the faithful Scripture text."
+      },
+      "changes": [
+        "The publisher’s read-aloud text is packaged as EPUB with chapter navigation. The Scripture wording and punctuation are unchanged. The source omits verse numbers, introductions, and footnotes."
       ]
     }
   ]

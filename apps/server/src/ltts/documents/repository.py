@@ -45,10 +45,12 @@ _DOCUMENT_GONE = "That document no longer exists."
 # is passed as :document_id.
 _SUMMARY_SQL = """
 SELECT d.*, p.segment_idx AS p_segment, p.voice_id AS p_voice, p.updated_at AS p_updated, dd.author AS author,
-       dd.language AS language, bd.work_id AS bundled_work_id
+       dd.language AS language, bd.work_id AS bundled_work_id,
+       CASE WHEN bd.work_id IS NOT NULL THEN COALESCE(length(ds.content), 0) END AS retained_source_bytes
 FROM documents d LEFT JOIN progress p ON p.document_id = d.id
 LEFT JOIN document_details dd ON dd.document_id = d.id
 LEFT JOIN bundled_documents bd ON bd.document_id = d.id
+LEFT JOIN document_sources ds ON ds.document_id = bd.document_id
 WHERE (:document_id IS NULL OR d.id = :document_id)
 ORDER BY COALESCE(p.updated_at, d.created_at) DESC
 """
@@ -88,6 +90,7 @@ def _summary(row: sqlite3.Row, unspoken: Unread, shelf: ShelfFacets, has_cover: 
         has_cover=has_cover,
         shelf=shelf,
         bundled_work_id=row["bundled_work_id"],
+        retained_source_bytes=row["retained_source_bytes"],
     )
 
 

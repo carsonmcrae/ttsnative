@@ -12,11 +12,15 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentSummary } from '@/api/types';
+import * as host from '@/features/lan/LanIndicator';
 import { documentDetail, mockApi, renderWithApp } from '@/test/render';
 import { LibraryList } from './LibraryList';
 import { ALL, DOCUMENT_DRAG_TYPE } from './views';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 const summary = (
   title: string,
@@ -42,6 +46,12 @@ const books = [
   summary('Atlas 10', { filename: null, fileType: 'txt', pageCount: null, sectionCount: 1, estimatedSeconds: 35, progress: null }, { genres: ['science'] }),
   summary('Atlas 9', { filename: 'notes-on-maps.docx', hasCover: true, progress: { segmentIndex: 1, voiceId: null, updatedAt: '2026-10-02T00:00:00+00:00', percent: 100 } }, { tags: ['Maps'] }),
 ]; // prettier-ignore
+
+const included = summary('The Time Machine', {
+  fileType: 'epub',
+  bundledWorkId: 'the-time-machine',
+  retainedSourceBytes: 2048,
+});
 
 function renderList(documents: DocumentSummary[] = books, total = documents.length) {
   const view = renderWithApp(
@@ -286,5 +296,39 @@ describe('Library list', () => {
     const confirm = await screen.findByRole('dialog', { name: 'Delete this document?' });
     await user.click(within(confirm).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('removes one included book and its download after confirmation and refreshes book storage', async () => {
+    const { calls } = mockApi({ 'DELETE /api/documents/': new Response(null, { status: 204 }) });
+    const { user, queryClient } = renderList([included]);
+    expect(screen.getByText(/^EPUB · 2.0 KB saved/)).toBeVisible();
+    const keys = [
+      ['library', 'works'],
+      ['library', 'included-books'],
+      ['storage', 'overview'],
+    ];
+    for (const key of keys) queryClient.setQueryData(key, {});
+    const menu = screen.getByRole('button', { name: 'Options for The Time Machine' });
+    await user.click(menu);
+    await user.click(screen.getByRole('button', { name: 'Remove from library…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Remove this book from your library?' });
+    expect(calls.some(({ method }) => method === 'DELETE')).toBe(false);
+    await user.click(within(dialog).getByRole('button', { name: 'Remove from library' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const request = calls.find(({ method }) => method === 'DELETE');
+    expect(request?.path).toBe(`/api/documents/${included.id}`);
+    expect(request?.query.get('removeDownload')).toBe('true');
+    for (const key of keys) expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+
+  it('reports a legacy included book without a saved EPUB and keeps removal off a paired device', async () => {
+    vi.spyOn(host, 'onThisComputer').mockReturnValue(false);
+    mockApi({});
+    const { user } = renderList([{ ...included, retainedSourceBytes: 0 }]);
+    expect(screen.getByText(/^EPUB · 0 B saved/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Options for The Time Machine' }));
+    expect(screen.getByRole('button', { name: 'Edit details…' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Remove from library…' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete…' })).not.toBeInTheDocument();
   });
 });

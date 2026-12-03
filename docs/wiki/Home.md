@@ -2,7 +2,7 @@
 
 TTSNative reads documents aloud with natural voices, privately, on your own computer. Add a PDF,
 Word document, EPUB, Kindle (MOBI), FB2, HTML, Markdown or text file, a web page or pasted text, or
-open one of the 25 included public-domain books, press Play and follow along as each sentence is
+open one of the 26 included public-domain books, press Play and follow along as each sentence is
 highlighted. Optionally, you can create a narration voice from your own recordings: a
 short clip for a quick voice, or a guided session for a studio voice.
 

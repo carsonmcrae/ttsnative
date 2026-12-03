@@ -129,10 +129,11 @@ are kept, and audio is generated again as you listen.
 ## Included books
 
 Use **Show included books** to show or hide the public-domain collection in **Explore**. Books you
-have already opened stay in your library. If your installation downloads books on demand, this
-category reports the number and size of the downloaded originals. **Remove book downloads** frees
-that space. You can download the originals again from Explore. Manage these options on the computer
-running TTSNative.
+have already opened stay in your library. The section shows how many EPUBs come with the app, how
+much space cached downloads use, and how many included books are in your library with the total size
+of their saved EPUBs. **Remove book downloads** clears the download cache. To remove a specific book
+and its files, choose **Remove from library…** from its options in **My library**. Manage these
+options on the computer running TTSNative. See [Included books](Reading-Documents#included-books).
 
 ## Phones and tablets
 

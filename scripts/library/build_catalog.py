@@ -4,7 +4,7 @@
 
 Scope: Reads scripts/library/sources.json and the downloaded sources (``--sources <dir>``), checks
 each file's SHA-256, rewrites every edition into the text-only EPUB that ships (epub_rewrite.py, or
-gutenberg_dickinson.py for the Project Gutenberg text), scales each cover with ffmpeg, reads every
+gutenberg_dickinson.py for the Project Gutenberg text, or ebible.py for Scripture), scales each cover with ffmpeg, reads every
 shipped book back through the app's own EPUB extractor to count words and chapters and to refuse any
 external reference, and writes apps/server/src/ltts/library/{catalog.json,works,covers,CREDITS.md}.
 Usage: ``node scripts/uv-run.mjs --cwd apps/server run --frozen python -I ../../scripts/library/build_catalog.py --sources <dir> [--only <work_id>]``.
@@ -28,6 +28,7 @@ from typing import Any
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from ebible import bible_chapters  # noqa: E402
 from epub_rewrite import choose_chapters, external_references, read_source, source_cover, write_epub  # noqa: E402
 from gutenberg_dickinson import dickinson_chapters  # noqa: E402
 
@@ -69,12 +70,13 @@ def scale_cover(ffmpeg: str, original: bytes, out: Path) -> None:
         )  # fmt: skip
 
 
-def measure(epub_path: Path) -> tuple[int, list[dict[str, str]], list[str]]:
-    """Words, chapters and warnings as the app itself reads the shipped book."""
+def measure(epub_path: Path) -> tuple[int, int, list[dict[str, str]], list[str]]:
+    """Words, text characters, chapters and warnings as the app itself reads the shipped book."""
     extraction = extract_epub_file(epub_path, None, LIMITS)
     words = sum(word_count(block.text) for section in extraction.sections for block in section.blocks)
+    text_chars = sum(len(block.text) for section in extraction.sections for block in section.blocks)
     chapters = [{"title": section.title} for section in extraction.sections]
-    return words, chapters, list(extraction.warnings)
+    return words, text_chars, chapters, list(extraction.warnings)
 
 
 def _edition(entry: dict[str, Any], config: dict[str, Any], source_meta: dict[str, Any], raw: bytes) -> dict[str, Any]:
@@ -101,12 +103,15 @@ def _edition(entry: dict[str, Any], config: dict[str, Any], source_meta: dict[st
             if entry.get("selection")
             else None,
         }
+    is_bible = source["kind"] == "ebible"
+    source_id = source["id"] if is_bible else source["number"]
     return {
-        "edition_id": f"gutenberg:{source['number']}@{source['sha256'][:12]}",
-        "source": "Project Gutenberg (text taken as public domain, with its licence and trademark removed)",
+        "edition_id": f"{source['kind']}:{source_id}@{source['sha256'][:12]}",
+        "source": "eBible.org" if is_bible
+        else "Project Gutenberg (text taken as public domain, with its licence and trademark removed)",
         "source_url": source["url"],
         "source_revision": source["sha256"][:12],
-        "source_released": None,
+        "source_released": source.get("released"),
         "source_file": source["file"],
         "source_sha256": source["sha256"],
         "source_bytes": len(raw),
@@ -191,6 +196,9 @@ def _cover_rights(cover: dict[str, Any], built_for: str) -> str:
 
 
 def _rights(entry: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
+    permits = {"redistribution": True, "modification": True, "commercial": True, "performance": True}
+    if dedication := entry.get("dedication"):
+        return {"status": "public-domain-us", "permits": permits, "attribution_required": False, **dedication}
     people = [*entry["authors"], *entry["contributors"]]
     base = config["standard_ebooks"]["licence"] if entry["source"]["kind"] == "standardebooks" else None
     evidence = base["evidence"] if base else entry["rights_evidence"]
@@ -207,7 +215,7 @@ def _rights(entry: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
         "licence_url": base["url"] if base else "https://www.gutenberg.org/policy/license.html",
         "evidence": evidence,
         "verified_on": config["built_for"],
-        "permits": {"redistribution": True, "modification": True, "commercial": True, "performance": True},
+        "permits": permits,
         "attribution_required": False,
         "attribution": "Edition prepared by Standard Ebooks volunteers (a courtesy credit, not a requirement)."
         if base
@@ -221,6 +229,7 @@ def _rights(entry: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
 def build_work(entry: dict[str, Any], config: dict[str, Any], sources: Path, ffmpeg: str | None) -> dict[str, Any]:
     work_id = entry["work_id"]
     raw = read_checked(sources, entry["source"]["file"], entry["source"]["sha256"])
+    local_source = entry.get("local_source", False)
     if entry["source"]["kind"] == "standardebooks":
         source = read_source(str(sources / entry["source"]["file"]))
         chapters = choose_chapters(source, entry.get("selection"))
@@ -235,23 +244,26 @@ def build_work(entry: dict[str, Any], config: dict[str, Any], sources: Path, ffm
         language = source.language
         cover_bytes = source_cover(source) if entry["cover"]["use"] else None
     else:
-        chapters = dickinson_chapters(raw.decode("utf-8"))
+        chapters = bible_chapters(raw) if entry["source"]["kind"] == "ebible" else dickinson_chapters(raw.decode("utf-8"))
         title, description, language, cover_bytes = entry["title"], entry["description"], "en-US", None
         source_meta = {}
+    edition = _edition(entry, config, source_meta, raw)
     meta = {
         "work_id": work_id, "title": title, "language": language, "description": description,
         "creators": [a["name"] for a in entry["authors"]],
         "contributors": [f"{c['name']} ({c['role']})" for c in entry["contributors"]],
-        "sources": [_edition(entry, config, source_meta, raw)["source_url"], *source_meta.get("transcriptions", [])],
-        "rights": RIGHTS_TEXT,
+        "sources": [edition["source_url"], *source_meta.get("transcriptions", [])],
+        "rights": entry["dedication"]["basis"] if "dedication" in entry else RIGHTS_TEXT,
     }  # fmt: skip
     epub = write_epub(meta, chapters)
     stray = external_references(epub)
     if stray:
         raise SystemExit(f"{work_id}: external references remain: {stray[:5]}")
-    out = PACKAGE / "works" / f"{work_id}.epub"
+    relative = f"{'editions' if local_source else 'works'}/{work_id}.epub"
+    out = PACKAGE / relative
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(epub)
-    words, read_chapters, warnings = measure(out)
+    words, text_chars, read_chapters, warnings = measure(out)
     if warnings:
         print(f"  ! {work_id}: the extractor warned: {warnings}")
     cover: dict[str, Any] | None = None
@@ -268,11 +280,13 @@ def build_work(entry: dict[str, Any], config: dict[str, Any], sources: Path, ffm
         "document_type": entry["document_type"], "genres": entry["genres"], "description": description,
         "content_notes": entry["content_notes"], "word_count": words,
         "chapters": [{"id": c.stem, "title": c.title} for c in chapters],
-        "chapters_read": len(read_chapters), "edition": _edition(entry, config, source_meta, raw),
-        "file": f"works/{work_id}.epub", "bytes": len(epub), "sha256": sha256(epub), "text_version": 1,
+        "chapters_read": len(read_chapters), "edition": edition,
+        "file": relative, "bytes": len(epub), "sha256": sha256(epub), "text_version": 1,
         "cover": cover, "cover_note": entry["cover"].get("reason"), "rights": _rights(entry, config),
         "featured": entry["featured"], "preset_version": None,
     }  # fmt: skip
+    if local_source:
+        record.update(local_source=True, text_chars=text_chars)
     if len(read_chapters) != len(chapters):
         raise SystemExit(f"{work_id}: wrote {len(chapters)} chapters but the extractor read {len(read_chapters)}")
     print(
@@ -286,10 +300,9 @@ def credits(records: list[dict[str, Any]]) -> str:
     lines = [
         "# Credits for the bundled books",
         "",
-        "Every work here is in the public domain in the United States (first published before 1930). Where",
-        "else it is free depends on when its author and contributors died; each entry says so, with the",
-        "countries where the term is longer. Each entry also says where its text came",
-        "from, what changed, and whose painting is on the cover. Standard Ebooks and Project Gutenberg are",
+        "Every work here is in the public domain in the United States through copyright expiration or",
+        "the rights holder's dedication. Each entry records its rights, text source, and cover artwork.",
+        "Standard Ebooks and Project Gutenberg are",
         "credited as sources out of courtesy; neither name is used as a publisher of these files, and their",
         "own pages, logos and licences were removed from what ships. The changes and this file are",
         "dedicated to the public domain (CC0 1.0).",
@@ -310,9 +323,10 @@ def credits(records: list[dict[str, Any]]) -> str:
         elif r.get("cover_note"):
             lines.append(f"- Cover: none. {r['cover_note']}")
         rights = r["rights"]
-        lines.append(
-            f"- Rights: {rights['basis']} {rights['scope']}" + (f" {rights['caveat']}" if rights["caveat"] else "")
-        )
+        if r["edition"]["source"] == "eBible.org":
+            lines.append(f"- Edition: {' '.join(r['edition']['changes'])} {rights['trademark_note']}")
+        caveat = rights.get("caveat")
+        lines.append(f"- Rights: {rights['basis']} {rights['scope']}" + (f" {caveat}" if caveat else ""))
         lines.append("")
     return "\n".join(lines)
 
