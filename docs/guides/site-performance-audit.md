@@ -121,3 +121,73 @@ still requires confirmation before the browser can use its provider. The generat
 contained no browser model, inference runtime, source maps or development prototype. Focused
 artifact inspection and a credential-pattern scan found no expected secret formats. Static media
 keeps public URLs. GitHub Pages remains the sole site host and the publishing workflow is unchanged.
+
+## Final follow-up
+
+The production-mode build with verified Windows release 2.5.0 is now **17.63 MB**, down from
+21.14 MB. MP4s account for **15.22 MB**, down from 18.73 MB. The seven MP3 files remain 453 KB
+and the main videos and samples still load only after interaction.
+
+| Video                |   Previous size |     Chosen size | Saved |
+| -------------------- | --------------: | --------------: | ----: |
+| Windows walkthrough  | 9,172,598 bytes | 6,833,036 bytes | 25.5% |
+| Promotional overview | 7,610,443 bytes | 6,440,462 bytes | 15.4% |
+
+FFmpeg compared several H.264 quality settings on the existing source files. The CRF 20
+walkthrough trial was 7.51 MB, the CRF 23 trial was 5.95 MB, and the CRF 23 and 25 overview
+trials were 6.78 and 5.61 MB. Some trials signaled H.264 Level 5.0. The selected encodes retain
+each original H.264 High profile and level, 1920×1080, 30 fps, frame count and AAC bitstream.
+The walkthrough uses a maximum four-second keyframe interval. The overview keeps its two-second
+interval. The public URLs, posters, durations, and VideoObject metadata remain the same.
+
+Side-by-side checks covered the reading pane, voice cards, export dialog, end card, motion graphics,
+and fades. Sampled comparison scores were mean VMAF 96.06 / SSIM 0.99984 for the walkthrough and mean VMAF
+95.56 / SSIM 0.99953 for the overview. The same AAC packet hashes confirm the speech and music
+were copied without re-encoding. Desktop Edge, Edge at a 390 px viewport and desktop Firefox played
+and sought both final files and exposed their caption tracks. Physical mobile playback was outside
+this check. Full transfers of both primary videos now total **13.27 MB**, about 21% less.
+
+### Caption coverage and keyboard walkthrough
+
+The full audio tracks were cross-checked against the timed WebVTT with local speech recognition,
+the recorder's text, and scene frames. All recognized speech overlapped a caption cue. The
+walkthrough waveform check also found no audible interval over 220 ms outside its speech cues at
+the chosen threshold. The existing overview's seven speech cues matched the voice-over and the
+walkthrough now has 26 cues. Three placeholder cues now give the words for Alloy, Kore, and the
+synthetic Voice Studio sample, with the truncated previews marked by ellipses. A final visual cue
+describes the walkthrough's end card, and each transcript has an identifiable label and a short
+description of the key visual actions. The descriptive transcripts do not constitute a separate
+synchronized audio-description track.
+
+In the local in-app browser, the keyboard path reached the reader, entered custom text, selected
+Mark from the native voice picker, started and stopped local speech, played Heart and switched to
+Bella, reached the Windows install choices, and opened the Features walkthrough transcript.
+Playback and control names were verified in the DOM and accessibility tree. NVDA's log confirmed
+the Speaking, Stopped, and invalid-length announcements. Invalid text returned focus to the
+field. This was a targeted workflow check rather than a conformance test.
+
+### Repeated LCP comparison
+
+Using the same local gzip server, fresh contexts, and alternating order, Edge compared the
+pre-audit and post-audit homepage and Install page. Desktop used three runs per variant and mobile
+used five with latency 150 ms, 1.6 Mbps down, and 4× CPU slowdown.
+
+| Page     | Desktop median before → after | Mobile median before → after | Highest mobile layout shift before → after |
+| -------- | ----------------------------: | ---------------------------: | -----------------------------------------: |
+| Homepage |                  216 → 216 ms |             1,164 → 1,196 ms |                              0.064 → 0.001 |
+| Install  |                  220 → 228 ms |             1,268 → 1,296 ms |                              0.223 → 0.001 |
+
+The mobile ranges overlapped widely. Changes of 28–32 ms within those ranges did not show a
+meaningful LCP regression. The layout stability improvements held, so no further rendering
+changes were made.
+
+### Build guardrails
+
+The build checks the 25 MB total and 12 MB individual-file budgets before an artifact can be
+uploaded. It also rejects browser model weights, WASM and recognizable runtime and prototype
+files. The largest current file is the 6.83 MB walkthrough, leaving room below each review
+threshold. Staging scans every static HTML template, including the shared head and blog, plus
+generated guides. It collects named references, while existing broken-link checks validate the
+rendered pages. The production-mode candidate included both videos, both posters, both caption
+tracks, guide tutorials, and all seven on-demand samples. GitHub Pages remains the sole website
+host. A video-heavy month remains the main bandwidth risk.

@@ -21,6 +21,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
@@ -40,7 +41,14 @@ import {
 } from './releases.mjs';
 import { fillStore, storeListing } from './store.mjs';
 import { fillHomeDiscovery, fillPageDiscovery, robotsText } from './discovery.mjs';
-import { brokenLinks, checkReleaseFlags, pageProblems, sitemap } from './checks.mjs';
+import {
+  brokenLinks,
+  checkPublicAssets,
+  checkReleaseFlags,
+  pageProblems,
+  referencedMedia,
+  sitemap,
+} from './checks.mjs';
 import { renderPublicGuides } from './guides.mjs';
 import { fillPublicVideos } from './videos.mjs';
 
@@ -105,33 +113,20 @@ async function releaseInfo() {
 function copyMedia(out, guides) {
   const media = path.join(repoRoot, 'docs', 'media');
   mkdirSync(path.join(out, 'media'), { recursive: true });
-  // Only the screenshots the pages use: docs/images also holds ones meant for the README.
+  const templates = path.join(repoRoot, 'site');
   const sources = [
-    ...['index.html', '404.html', 'features/index.html'].map((page) =>
-      readFileSync(path.join(out, page), 'utf8'),
-    ),
+    ...readdirSync(templates, { recursive: true })
+      .filter((file) => file.endsWith('.html'))
+      .map((file) => readFileSync(path.join(templates, file), 'utf8')),
     ...guides.map((guide) => guide.html),
   ];
-  const publishedMedia = new Set([
-    'social-preview.png',
-    ...sources.flatMap((html) =>
-      [...html.matchAll(/media\/([\w.-]+\.(?:mp4|webp|vtt))/g)].map((m) => String(m[1])),
-    ),
-  ]);
+  const publishedMedia = referencedMedia(sources, 'media', 'mp4|webm|webp|vtt|png|jpe?g|svg|mp3');
   for (const file of readdirSync(media)) {
     if (publishedMedia.has(file))
       copyFileSync(path.join(media, file), path.join(out, 'media', file));
   }
-  const wanted = new Set(
-    sources.flatMap((html) => [...html.matchAll(/images\/([\w.-]+)/g)].map((m) => String(m[1]))),
-  );
-  const tutorials = new Set(
-    sources.flatMap((html) =>
-      [...html.matchAll(/tutorials\/([a-z0-9-]+\.(?:mp4|webp|vtt))/g)].map((match) =>
-        String(match[1]),
-      ),
-    ),
-  );
+  const wanted = referencedMedia(sources, 'images', 'webp|png|jpe?g|svg');
+  const tutorials = referencedMedia(sources, 'tutorials', 'mp4|webp|vtt');
   if (tutorials.size) mkdirSync(path.join(out, 'tutorials'), { recursive: true });
   for (const file of tutorials) {
     copyFileSync(
@@ -365,6 +360,11 @@ async function main() {
   writeVerifiedPages(pages, out, base);
   writeFileSync(path.join(out, 'sitemap.xml'), sitemap(pages, base));
   writeFileSync(path.join(out, 'robots.txt'), robotsText(base));
+  const publicAssets = readdirSync(out, { recursive: true }).flatMap((file) => {
+    const stat = statSync(path.join(out, file));
+    return stat.isFile() ? [{ file, size: stat.size }] : [];
+  });
+  checkPublicAssets(publicAssets);
   const offered = installer ? `Windows installer ${installer.version}` : 'no Windows installer';
   console.log(
     `Site built in ${path.relative(repoRoot, out) || out} for ${base} (${releases.length} releases, ${offered})`,

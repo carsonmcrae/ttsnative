@@ -8,20 +8,19 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import {
-  mkdtempSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { brokenLinks, checkReleaseFlags, pageProblems, sitemap } from './checks.mjs';
+import {
+  brokenLinks,
+  checkPublicAssets,
+  checkReleaseFlags,
+  pageProblems,
+  referencedMedia,
+  sitemap,
+} from './checks.mjs';
 import { fillPageDiscovery, robotsText } from './discovery.mjs';
 import { applyConditions, dropUnreleased, releasedFlags } from './releases.mjs';
 
@@ -220,28 +219,10 @@ test('the production-mode build keeps new claims gated and advertises the two ve
     assert.match(tag, /\bsrc="audio\/[^"]+\.mp3"/);
   }
   const files = readdirSync(output, { recursive: true });
-  // The December audit measured a 21.1 MB artifact and a 9.2 MB largest video.
-  let bytes = 0;
-  for (const file of files) {
-    const stat = statSync(path.join(output, file));
-    if (!stat.isFile()) continue;
-    assert.ok(stat.size <= 12_000_000, 'Review public assets larger than 12 MB: ' + file);
-    bytes += stat.size;
-  }
-  assert.ok(bytes <= 25_000_000, 'Review Pages bandwidth before exceeding 25 MB per build');
   assert.ok(!files.includes(path.join('media', 'backup-recovery.mp4')));
   const walkthroughs = [...features.matchAll(/<video\b[^>]+>/gi)].map(([tag]) => tag);
   assert.equal(walkthroughs.length, 2);
   for (const tag of walkthroughs) assert.match(tag, /\bpreload="none"/);
-  assert.deepEqual(
-    files.filter((file) =>
-      /(?:kokoro|ort-wasm|onnxruntime|phonemizer|transformers|prototype)[^/]*\.(?:m?js|map)$|\.(?:onnx|wasm|bin|safetensors)$/i.test(
-        file,
-      ),
-    ),
-    [],
-    'The published site must contain no browser model or inference runtime',
-  );
   assert.match(home, /aria-current="page">Home/);
   const homeLinks = new Set(
     [...home.matchAll(/<a\b[^>]*\shref="([^"]+)"/gi)].map((match) => match[1]),
@@ -266,4 +247,36 @@ test('the production-mode build keeps new claims gated and advertises the two ve
   assert.doesNotMatch(guide, /Available in TTSNative 2\.4\.0 and later|released-2\.4\.0/);
   assert.match(guide, /"@type": "TechArticle"/);
   assert.match(guide, /Get TTSNative for Windows/);
+});
+
+test('allows normal media and rejects unreviewed asset growth or inference files', () => {
+  const recording = { file: 'media/walkthrough.mp4', size: 9_172_598 };
+  assert.doesNotThrow(() => checkPublicAssets([recording]));
+  assert.throws(() => checkPublicAssets([{ ...recording, size: 12_000_001 }]), /larger than 12 MB/);
+  assert.throws(() => checkPublicAssets(Array.from({ length: 3 }, () => recording)), /25 MB/);
+  for (const file of [
+    'models/model.onnx',
+    'runtime/ort-wasm.wasm',
+    'prototype.js',
+    'local-voice-prototype.html',
+    'models/model.gguf',
+    'kokoro-worker.mjs',
+  ]) {
+    assert.throws(
+      () => checkPublicAssets([{ file, size: 1 }]),
+      /Unapproved model or inference asset/,
+    );
+  }
+});
+
+test('finds media referenced by blog pages, guides and the shared head', () => {
+  const sources = [
+    '<video poster="../media/blog-preview.webp" src="../media/blog-demo.mp4">',
+    '<track src="%BASE_URL%/media/guide-demo.vtt">',
+    '<meta property="og:image" content="%BASE_URL%/media/social-preview.png">',
+  ];
+  assert.deepEqual(
+    [...referencedMedia(sources, 'media', 'webp|mp4|vtt|png')],
+    ['blog-preview.webp', 'blog-demo.mp4', 'guide-demo.vtt', 'social-preview.png'],
+  );
 });

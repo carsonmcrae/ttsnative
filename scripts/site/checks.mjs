@@ -227,3 +227,33 @@ export function sitemap(pages, base) {
     '',
   ].join('\n');
 }
+
+/** @param {{ file: string, size: number }[]} entries */
+export function checkPublicAssets(entries) {
+  let bytes = 0;
+  for (const { file, size } of entries) {
+    const name = path.basename(file);
+    if (
+      /(?:kokoro|ort-wasm|onnxruntime|phonemizer|transformers).*\.(?:m?js|map)$/i.test(name) ||
+      /(?:^|[-.])prototype.*\.(?:html|m?js|map)$/i.test(name) ||
+      /\.(?:onnx|wasm|bin|safetensors|gguf|tflite)$/i.test(name)
+    ) {
+      throw new Error('Unapproved model or inference asset in the public build: ' + file);
+    }
+    if (size > 12_000_000) throw new Error('Review public assets larger than 12 MB: ' + file);
+    bytes += size;
+  }
+  if (bytes > 25_000_000)
+    throw new Error('Review Pages bandwidth before exceeding 25 MB per build');
+}
+
+/** @param {string[]} sources @param {string} folder @param {string} extensions */
+export function referencedMedia(sources, folder, extensions) {
+  const ref = new RegExp(
+    '(?:["\\s:/])' + folder + '/([\\w.-]+\\.(?:' + extensions + '))(?=[?#"\\s]|$)',
+    'g',
+  );
+  return new Set(
+    sources.flatMap((html) => [...html.matchAll(ref)].map((match) => String(match[1]))),
+  );
+}
