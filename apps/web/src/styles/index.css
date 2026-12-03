@@ -17,12 +17,12 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-[data-app-shell]:has([data-immersive-reader]) {
+[data-app-shell]:has(:is([data-immersive-reader], [data-composer-focus])) {
   --app-sidebar-width: 0px;
   background: var(--bg);
 }
 
-[data-app-shell]:has([data-immersive-reader])
+[data-app-shell]:has(:is([data-immersive-reader], [data-composer-focus]))
   :is([data-immersive-shell-chrome], [data-desktop-title-bar='browser']),
 :fullscreen [data-app-shell]:has([data-immersive-reader]) [data-desktop-title-bar='native'],
 [data-app-shell]:has([data-immersive-reader]:not([data-immersive-player])) [data-app-player] {

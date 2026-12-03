@@ -87,9 +87,11 @@ def create_app(
         if settings.warm_up_engines:
             threading.Thread(target=_warm_up, args=(services,), name="warm-up", daemon=True).start()
         agent.start()
+        services.manuscript_protection.start()
         try:
             yield
         finally:
+            services.manuscript_protection.close()
             agent.close()
         await services.lan.disable()  # stop listening on the network before anything else goes
         for engine in services.engines.all():
@@ -141,6 +143,7 @@ def _register_routes(app: FastAPI) -> None:
     from ltts.library.router import presets_router
     from ltts.library.router import router as catalog_router
     from ltts.local_assistant import router as assistant_router
+    from ltts.manuscript_backup_router import router as manuscript_backup_router
     from ltts.manuscripts import router as manuscripts_router
     from ltts.media_router import router as media_router
     from ltts.optional_setup import router as setup_router
@@ -190,6 +193,7 @@ def _register_routes(app: FastAPI) -> None:
         storage_router,
         media_router,
         manuscripts_router,
+        manuscript_backup_router,
         portable_router,
         recovery_router,
     )

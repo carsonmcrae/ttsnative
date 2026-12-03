@@ -310,6 +310,12 @@ observed results and any unavailable paths. Test returning to the newer library 
 For an unsupported rollback, document the verified recovery alternative and leave unpublished or
 untested paths unavailable. [Windows trial procedure](windows-preservation-trial.md#verify-earlier-version-recovery)
 
+For the first release with automatic manuscript protection, verify first-launch creation of the
+external folder and protection of an existing draft on the current candidate. Include a synthetic
+archive and its SHA-256 in the Direct and Store upgrade, repair, uninstall, reinstall and rollback
+trials. Compare it after application data erasure as well. Restore it with a compatible new profile
+and compare the saved text, chapter order and metadata. [Manuscript protection contract](data-safety.md#automatic-manuscript-protection)
+
 ## Historical releases
 
 `docs/releases/1.0.0.md` and `2.0.0.md` hold plain-language notes for the two earlier releases (both

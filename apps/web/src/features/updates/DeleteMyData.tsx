@@ -10,6 +10,7 @@
  */
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { closeOnly, ConfirmDialog } from '@/components/ui/Dialog';
 import { Banner } from '@/components/ui/Feedback';
@@ -53,10 +54,21 @@ export function DeleteMyData({ store }: Readonly<{ store: boolean }>) {
           <div className="flex flex-col gap-3">
             <p>
               This permanently deletes, for this Windows account, the documents in your library,
-              your custom voices and recordings, exported audio kept by TTSNative, downloaded
-              models, settings and logs. TTSNative closes to delete them. Files you saved elsewhere,
-              such as downloaded MP3s, stay where they are. Windows shows a message if any TTSNative
-              data could not be deleted.
+              your saved manuscripts, custom voices and recordings, exported audio kept by
+              TTSNative, downloaded models, settings and logs. TTSNative closes to delete them.
+              Files you saved elsewhere, such as downloaded MP3s, stay where they are. Windows shows
+              a message if any TTSNative data could not be deleted.
+            </p>
+            <p>
+              External manuscript backups stay in their folder. To manage those files, use{' '}
+              <Link
+                to="/settings#backup-recovery"
+                className="text-accent-text underline"
+                onClick={close}
+              >
+                Backup &amp; recovery
+              </Link>{' '}
+              to open the folder before erasing application data.
             </p>
             <p>
               {store

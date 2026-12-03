@@ -105,6 +105,15 @@
   outline-offset: 2px;
 }
 
+[data-book-composer] .writing-editor {
+  min-height: max(23rem, 44dvh);
+}
+
+[data-book-composer] [data-chapter-fields] {
+  gap: 0.625rem;
+  padding: 1rem;
+}
+
 @media (forced-colors: active) {
   .writing-desk-text .writing-editor:focus-visible {
     outline: 3px solid Highlight;

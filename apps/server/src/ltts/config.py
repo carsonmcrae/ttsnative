@@ -41,6 +41,7 @@ class Settings(BaseSettings):
 
     env: Literal["development", "production", "test"] = "production"
     data_dir: Path = REPO_ROOT / "data"
+    manuscript_backup_dir: Path | None = Field(default=None, description="Overrides the host Documents default")
     error_log_dir: Path | None = Field(default=None, description="Defaults to <data_dir>/logs")
     models_dir: Path | None = Field(default=None, description="Defaults to <data_dir>/models")
     engines_dir: Path | None = Field(default=None, description="Defaults to <data_dir>/engines")

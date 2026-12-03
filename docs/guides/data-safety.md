@@ -8,6 +8,51 @@ The database contains private reading material. Keep the recovery folder under y
 
 [Watch the 11-second Settings demonstration](../media/backup-recovery.mp4) · [Read the timed captions](../media/backup-recovery.vtt). The recording creates a checkpoint, verifies it and restores it to a separate folder. Local filesystem paths are blurred for privacy.
 
+## Automatic manuscript protection
+
+TTSNative automatically backs up committed Writing Desk revisions to an independent folder on the
+computer running the app. On Windows the default is **TTSNative → Manuscript Backups** under
+the account’s Windows Documents folder, including when Windows redirects Documents. Existing drafts
+become eligible on first launch after upgrading. The host needs to be running to finish pending work.
+
+In **Settings → Backup & recovery → Manuscript protection**, view or open the folder, enter the path
+of a different folder or drive, or choose **Use default folder**. Turn automatic backups off or on
+with the checkbox. **Back up manuscripts now** makes a manual backup of saved drafts. Existing
+archives stay in their original folder when you change the destination or turn off automatic
+protection. Application uninstall, repair, rollback and **Delete my data** leave those archives in place.
+
+Writing Desk reports the local save separately from external protection. While a backup is pending,
+the latest local save may be ahead of the last archived revision. If backup becomes unavailable,
+check the folder or reconnect the drive. The host can retry after the destination comes back.
+Keep a manual backup for a milestone you want to retain.
+
+Automatic history keeps eight recent snapshots plus up to fourteen daily and eight weekly recovery
+points. Manual snapshots are retained for you to manage. To remove a backup, open the folder in
+your file manager and check the selected archive before deleting it.
+
+### Recover a saved draft
+
+1. Open **Manuscript protection** and choose **Show folder backups**. Review the title, date and
+   revision. For a ZIP from another folder or computer, choose the file and select
+   **Inspect manuscript ZIP**.
+2. Select **Recover manuscript** after reviewing the backup information. An existing book keeps
+   its current draft and recovery opens a separate manuscript.
+3. Open the recovered manuscript to check the text, chapter order and author. To recover a deleted
+   chapter, copy its Markdown into a new chapter in your current manuscript.
+
+You can read a manuscript ZIP without TTSNative. Its numbered Markdown files preserve the chapter
+source, including formatting. A versioned manifest records the stable manuscript and chapter IDs,
+chapter order, titles, author and save information and checksums detect damage. TTSNative verifies
+the archive before recovery. Use a compatible version to restore it. The app’s own version history
+is convenient while the library is intact. The external folder provides another way back after the
+library has been lost.
+
+The ZIP contains private manuscript text in a readable form. Anyone with access to it can read it.
+Custom voices, recordings, reading-copy settings and exported audiobooks travel with your
+[portable library backups](#portable-backups). An independent directory on the same drive can help
+after app removal or library damage. Use a separate drive or include your manuscript backup folder
+in your own system backups for protection against drive loss.
+
 ## Portable backups
 
 Choose **Essential library** to keep documents and their saved original files, writing drafts and revisions, comments and their anchors, bookmarks, casts, reading positions, covers, voices, recordings, downloaded included books and imported sounds. **Complete with exports** also keeps finished audiobooks and saved sentences for unfinished exports. Both scopes exclude generated playback clips, downloaded engines and models, per-device settings, and credentials. Reconnect integrations and pair devices again on a new installation.

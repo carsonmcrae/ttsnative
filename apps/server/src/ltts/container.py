@@ -37,6 +37,7 @@ from ltts.lan.service import LanService
 from ltts.library.catalog import Catalog, LibraryStores
 from ltts.library.preset_service import PresetService, PresetStores
 from ltts.library.presets import load_presets
+from ltts.manuscript_backup import ManuscriptProtection
 from ltts.modelstore.store import ModelStore
 from ltts.pronunciation.store import PronunciationStore
 from ltts.secrets import SecretStore
@@ -68,6 +69,7 @@ class Services:
     settings: Settings
     db: Database
     jobs: JobManager
+    manuscript_protection: ManuscriptProtection
     document_repo: DocumentRepository
     document_service: DocumentService
     model_store: ModelStore
@@ -167,6 +169,7 @@ def build_services(
         settings=settings,
         db=db,
         jobs=jobs,
+        manuscript_protection=ManuscriptProtection(settings, db),
         document_repo=documents,
         document_service=document_service,
         model_store=store,

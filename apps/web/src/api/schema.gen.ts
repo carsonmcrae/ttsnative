@@ -2803,6 +2803,143 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/recovery/manuscripts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Protection Status */
+    get: operations['protection_status_api_recovery_manuscripts_get'];
+    /** Protection Settings */
+    put: operations['protection_settings_api_recovery_manuscripts_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/recovery/manuscripts/backup': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Back Up Manuscripts */
+    post: operations['back_up_manuscripts_api_recovery_manuscripts_backup_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/recovery/manuscripts/inspect-upload': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Inspect Uploaded Backup */
+    post: operations['inspect_uploaded_backup_api_recovery_manuscripts_inspect_upload_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/recovery/manuscripts/open': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Show Backup Directory */
+    post: operations['show_backup_directory_api_recovery_manuscripts_open_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/recovery/manuscripts/restore-upload': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Restore Uploaded Backup */
+    post: operations['restore_uploaded_backup_api_recovery_manuscripts_restore_upload_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/recovery/manuscripts/snapshots': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Backup Snapshots */
+    get: operations['backup_snapshots_api_recovery_manuscripts_snapshots_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/recovery/manuscripts/snapshots/{snapshot_id}/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Preview Backup */
+    get: operations['preview_backup_api_recovery_manuscripts_snapshots__snapshot_id__preview_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/recovery/manuscripts/snapshots/{snapshot_id}/restore': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Restore Backup */
+    post: operations['restore_backup_api_recovery_manuscripts_snapshots__snapshot_id__restore_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/setup/components': {
     parameters: {
       query?: never;
@@ -4113,6 +4250,24 @@ export type components = {
       segmentIndex: number;
       /** Text */
       text: string;
+    };
+    /** BookProtection */
+    BookProtection: {
+      /** Backuprevision */
+      backupRevision: number | null;
+      /** Id */
+      id: string;
+      /** Lastsuccessfulat */
+      lastSuccessfulAt: string | null;
+      /** Revision */
+      revision: number;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: 'pending' | 'current' | 'failed' | 'disabled';
+      /** Title */
+      title: string;
     };
     /** CacheLimit */
     CacheLimit: {
@@ -5592,6 +5747,11 @@ export type components = {
       /** Targetschema */
       targetSchema: number;
     };
+    /** ManualBackup */
+    ManualBackup: {
+      /** Manuscriptid */
+      manuscriptId?: string | null;
+    };
     /** Manuscript */
     Manuscript: {
       /** Author */
@@ -6208,6 +6368,27 @@ export type components = {
       /** Word */
       word: string;
     };
+    /** ProtectionSettings */
+    ProtectionSettings: {
+      /** Directory */
+      directory?: string | null;
+      /**
+       * Enabled
+       * @default true
+       */
+      enabled: boolean;
+    };
+    /** ProtectionStatus */
+    ProtectionStatus: {
+      /** Directory */
+      directory: string | null;
+      /** Enabled */
+      enabled: boolean;
+      /** Error */
+      error: string | null;
+      /** Manuscripts */
+      manuscripts: components['schemas']['BookProtection'][];
+    };
     /** QualityIssue */
     QualityIssue: {
       /** Code */
@@ -6778,6 +6959,37 @@ export type components = {
     SimpleTtsText: {
       /** Text */
       text: string;
+    };
+    /** SnapshotInfo */
+    SnapshotInfo: {
+      /** Author */
+      author: string;
+      /** Backedupat */
+      backedUpAt?: string | null;
+      /** Chaptercount */
+      chapterCount?: number | null;
+      /**
+       * Compatible
+       * @default false
+       */
+      compatible: boolean;
+      /** Id */
+      id: string;
+      /**
+       * Manual
+       * @default false
+       */
+      manual: boolean;
+      /** Manuscriptid */
+      manuscriptId: string;
+      /** Revision */
+      revision?: number | null;
+      /** Savedat */
+      savedAt?: string | null;
+      /** Title */
+      title: string;
+      /** Wordcount */
+      wordCount?: number | null;
     };
     /** SoundOut */
     SoundOut: {
@@ -12401,7 +12613,10 @@ export interface operations {
   };
   read_manuscript_api_manuscripts__manuscript_id__read_post: {
     parameters: {
-      query?: never;
+      query?: {
+        chapter_id?: string | null;
+        expected_revision?: number | null;
+      };
       header?: never;
       path: {
         manuscript_id: string;
@@ -13405,6 +13620,232 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['RecoveredCopy'];
+        };
+      };
+    };
+  };
+  protection_status_api_recovery_manuscripts_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProtectionStatus'];
+        };
+      };
+    };
+  };
+  protection_settings_api_recovery_manuscripts_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProtectionSettings'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProtectionStatus'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  back_up_manuscripts_api_recovery_manuscripts_backup_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ManualBackup'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProtectionStatus'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  inspect_uploaded_backup_api_recovery_manuscripts_inspect_upload_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SnapshotInfo'];
+        };
+      };
+    };
+  };
+  show_backup_directory_api_recovery_manuscripts_open_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  restore_uploaded_backup_api_recovery_manuscripts_restore_upload_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Manuscript'];
+        };
+      };
+    };
+  };
+  backup_snapshots_api_recovery_manuscripts_snapshots_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SnapshotInfo'][];
+        };
+      };
+    };
+  };
+  preview_backup_api_recovery_manuscripts_snapshots__snapshot_id__preview_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        snapshot_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Manuscript'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  restore_backup_api_recovery_manuscripts_snapshots__snapshot_id__restore_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        snapshot_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Manuscript'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };

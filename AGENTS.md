@@ -75,3 +75,16 @@ package manager"). Release readiness has its own gate
   them. Don't upload, commit or delete them without the owner's explicit say-so.
 - Never claim something was heard, tested on a device or verified when it wasn't; say what was
   automated, simulated or blocked.
+
+## Manuscript protection
+
+- Every feature that persists author-created manuscript data must review the external backup format
+  and recovery path. Keep the backup compatible, or introduce a format version and test recovery of
+  the older versions still supported. Include ordering, authored formatting and metadata in the
+  recovery comparison.
+- Automatic protection uses committed manuscript revisions. A backup failure must leave local
+  saving available. Publish only complete, verified archives outside the install and data folders.
+  Keep a recoverable last copy and require explicit confirmation for any user-requested deletion.
+- Retain external manuscript copies during application updates, repair, rollback, reset, uninstall
+  and application data erasure. Manage host paths only on the computer running TTSNative. See the
+  [data safety guide](docs/guides/data-safety.md#automatic-manuscript-protection).

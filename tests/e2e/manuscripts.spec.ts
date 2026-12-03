@@ -8,6 +8,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
+import { expectNarrationAudio, isSegmentAudio } from './helpers';
 
 async function startManuscript(page: Page, title: string) {
   await page.getByRole('button', { name: 'New manuscript' }).click();
@@ -151,6 +152,88 @@ test('writes, reloads, exports and opens a manuscript reading copy', async ({ pa
   await expect(
     page.locator('.reader-seg').filter({ hasText: 'Evening rain settles over the harbour.' }),
   ).toBeVisible();
+});
+
+test('Book Composer keeps one live draft across workspaces and separates its narration snapshot', async ({
+  page,
+}, testInfo) => {
+  await page.goto('/write');
+  await startManuscript(page, 'Field Notes at Low Tide');
+  await page.getByRole('checkbox', { name: 'Autosave' }).uncheck();
+  const chapter = page.getByRole('textbox', { name: 'Chapter text' });
+  await page.getByRole('button', { name: 'Markdown source' }).click();
+  await page.getByLabel('Chapter title').fill('Morning survey');
+  await chapter.fill('A **lantern** marked the path. A heron circled the inlet.');
+  await chapter.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(4, 11));
+  await page.getByRole('button', { name: 'Open Book Composer' }).click();
+  await expect(chapter).toHaveValue(/\*\*lantern\*\*/);
+  expect(
+    await chapter.evaluate((field: HTMLTextAreaElement) => [
+      field.selectionStart,
+      field.selectionEnd,
+    ]),
+  ).toEqual([4, 11]);
+  await expect(page.getByText('Unsaved changes', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Add chapter' }).click();
+  await page.getByLabel('Chapter title').fill('Evening survey');
+  await chapter.fill('We carried a lantern back to camp.');
+  await page.getByRole('button', { name: 'Move chapter up' }).click();
+  const outline = page.getByRole('navigation', { name: 'Manuscript outline' });
+  await expect(outline.getByRole('listitem').first()).toContainText('Evening survey');
+  await page.getByRole('button', { name: 'Focus mode' }).click();
+  await expect(outline).toHaveCount(0);
+  await expect(chapter).toHaveText('We carried a lantern back to camp.');
+  await page.getByRole('button', { name: 'Focus mode' }).click();
+
+  await page.getByRole('button', { name: 'Find and replace' }).click();
+  const find = page.getByRole('dialog', { name: 'Find and replace' });
+  await find.getByLabel('Text to find').fill('lantern');
+  await find.getByRole('button', { name: 'Find matches' }).click();
+  await expect(find.getByRole('status')).toHaveText('2 matches');
+  await page.screenshot({ path: testInfo.outputPath('composer-find.png') });
+  await find.getByLabel('Replace with').fill('lamp');
+  await find.getByRole('button', { name: 'Replace all matches' }).click();
+  await page.getByRole('button', { name: 'Replace matches', exact: true }).click();
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('Draft saved.')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('book-composer.png') });
+
+  const preview = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      /\/api\/manuscripts\/[^/]+\/read\?/.test(response.url()),
+  );
+  const narration = page.waitForResponse((response) => isSegmentAudio(response, 0));
+  await page.getByRole('button', { name: 'Listen to saved chapter' }).click();
+  expect((await preview).status()).toBe(201);
+  expectNarrationAudio(await narration);
+  await expect(page.getByRole('region', { name: 'Audio player' })).toBeVisible();
+  await chapter.fill('We carried a lamp and a notebook back to camp.');
+  await expect(page.getByText(/Your latest changes are newer than this preview/)).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('composer-stale-preview.png') });
+  await page.getByRole('button', { name: 'Return to Writing Desk' }).click();
+  await expect(chapter).toContainText('lamp and a notebook');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('Draft saved.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Chapter title')).toHaveValue('Evening survey');
+  await expect(chapter).toContainText('lamp and a notebook');
+  const markdown = await download(page, 'Markdown (.md)');
+  expect(await readFile(await markdown.path(), 'utf8')).toContain('A **lamp** marked the path.');
+
+  await page.getByRole('button', { name: 'Open reading copy' }).click();
+  await expect(page).toHaveURL(/\/read\/[0-9a-f]{32}$/);
+  const player = page.getByRole('region', { name: 'Audio player' });
+  await player.getByRole('button', { name: 'Export audio' }).first().click();
+  const exportDialog = page.getByRole('dialog', { name: 'Export audio' });
+  await exportDialog.getByLabel('Format').selectOption('wav');
+  await exportDialog.getByRole('button', { name: 'Start export' }).click();
+  const audioFile = page.waitForEvent('download', { timeout: 90_000 });
+  await exportDialog.getByRole('link', { name: 'Download' }).click({ timeout: 90_000 });
+  const wav = await readFile(await (await audioFile).path());
+  expect(wav.subarray(0, 4).toString('ascii')).toBe('RIFF');
+  expect(wav.subarray(8, 12).toString('ascii')).toBe('WAVE');
 });
 
 test('edits visually, keeps source during mode switches, and restores earlier prose', async ({

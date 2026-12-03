@@ -16,18 +16,27 @@ import { indentMarkdownTextarea } from '@/lib/markdownIndent';
 import { useWritingAppearance, writingAppearanceStyle } from '@/lib/writingAppearance';
 import { prepareVisualChapter } from './chapterMarkdown';
 import { CHAPTER_TEXT_LIMIT } from './manuscriptData';
+import type { ChapterSelection } from './manuscriptFind';
 import { VisualChapter } from './VisualChapter';
 
 type ChapterTextProps = Readonly<{
   value: string;
   disabled?: boolean | undefined;
+  selection?: ChapterSelection | undefined;
   onChange: (text: string) => void;
 }>;
 
-export function ChapterTextField({ value, disabled, onChange }: ChapterTextProps) {
+export function ChapterTextField({ value, disabled, selection, onChange }: ChapterTextProps) {
   const [appearance] = useWritingAppearance();
   const [requestedMode, setRequestedMode] = useState<'visual' | 'source'>('visual');
   const [edited, setEdited] = useState<string | null>(null);
+  const [lastSelection, setLastSelection] = useState<ChapterSelection | undefined>();
+  const [openMatch, setOpenMatch] = useState<ChapterSelection | undefined>();
+  if (selection !== lastSelection) {
+    setLastSelection(selection);
+    setOpenMatch(selection);
+    if (selection) setRequestedMode('source');
+  }
   const prepared = useMemo(
     () => (edited === value ? undefined : prepareVisualChapter(value)),
     [edited, value],
@@ -47,7 +56,10 @@ export function ChapterTextField({ value, disabled, onChange }: ChapterTextProps
           aria-pressed={visual}
           icon={<NotebookPen size={15} />}
           disabled={disabled || prepared === null}
-          onClick={() => setRequestedMode('visual')}
+          onClick={() => {
+            setOpenMatch(undefined);
+            setRequestedMode('visual');
+          }}
         >
           Visual editor
         </Button>
@@ -85,6 +97,7 @@ export function ChapterTextField({ value, disabled, onChange }: ChapterTextProps
         <ChapterMarkdownField
           value={value}
           disabled={disabled}
+          selection={openMatch}
           onChange={(text) => {
             setRequestedMode('source');
             onChange(text);
@@ -140,7 +153,7 @@ function lineEdit(text: string, start: number, end: number, format: Format): Edi
   };
 }
 
-export function ChapterMarkdownField({ value, disabled, onChange }: ChapterTextProps) {
+export function ChapterMarkdownField({ value, disabled, selection, onChange }: ChapterTextProps) {
   const field = useRef<HTMLTextAreaElement>(null);
   const [tabMode] = useState(editorTabMode);
   const pendingEdit = useRef<
@@ -154,6 +167,15 @@ export function ChapterMarkdownField({ value, disabled, onChange }: ChapterTextP
     if (edit?.text === value)
       field.current?.setSelectionRange(edit.start, edit.end, edit.direction);
   }, [value]);
+
+  useLayoutEffect(() => {
+    if (!selection) return;
+    const frame = requestAnimationFrame(() => {
+      field.current?.focus();
+      field.current?.setSelectionRange(selection.start, selection.end);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selection]);
 
   function applyEdit(edit: Edit, direction: HTMLTextAreaElement['selectionDirection']) {
     if (edit.text.length > CHAPTER_TEXT_LIMIT) {

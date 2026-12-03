@@ -155,37 +155,40 @@ function ManuscriptRoute({ id }: Readonly<{ id: string }>) {
   });
   if (item.data) {
     return (
-      <Suspense fallback={<Skeleton className="h-72" />}>
+      <Suspense fallback={<Skeleton className="mx-auto my-8 h-72 w-full max-w-5xl" />}>
         <ManuscriptEditor key={id} initial={item.data} />
       </Suspense>
     );
   }
-  if (item.isPending) return <Skeleton className="h-72" />;
+  if (item.isPending) return <Skeleton className="mx-auto my-8 h-72 w-full max-w-5xl" />;
   return (
-    <Banner
-      tone="error"
-      title="Couldn’t open the manuscript"
-      report={reportError(item.error, 'query')}
-    >
-      <p>{describeError(item.error)}</p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button onClick={() => void item.refetch()}>Retry</Button>
-        <Link to="/write" className={buttonClasses('ghost')}>
-          All manuscripts
-        </Link>
-      </div>
-    </Banner>
+    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8">
+      <Banner
+        tone="error"
+        title="Couldn’t open the manuscript"
+        report={reportError(item.error, 'query')}
+      >
+        <p>{describeError(item.error)}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button onClick={() => void item.refetch()}>Retry</Button>
+          <Link to="/write" className={buttonClasses('ghost')}>
+            All manuscripts
+          </Link>
+        </div>
+      </Banner>
+    </div>
   );
 }
 
 export default function ManuscriptsPage() {
   usePageTitle('Writing desk');
   const { manuscriptId } = useParams();
-  const writingDesk = manuscriptId ? <ManuscriptRoute id={manuscriptId} /> : <ManuscriptShelf />;
+  const local = onThisComputer();
+  if (local && manuscriptId) return <ManuscriptRoute id={manuscriptId} />;
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-8">
-      {onThisComputer() ? (
-        writingDesk
+      {local ? (
+        <ManuscriptShelf />
       ) : (
         <EmptyState icon={<FilePenLine size={25} />} title="Open the writing desk on your computer">
           Drafts are available on the computer running TTSNative.

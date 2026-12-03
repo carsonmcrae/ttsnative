@@ -73,3 +73,10 @@ Until a candidate passes installed testing, its downgrade pairs remain **compati
 The [installed trial procedure](windows-preservation-trial.md#verify-earlier-version-recovery) lists
 the evidence to record. Follow the [release compatibility rules](release-process.md#persisted-data-and-recovery-compatibility)
 when updating this record.
+
+The development Book Composer shares the existing Writing Desk database schema. Its independent
+manuscript archives use `ttsnative.manuscript/1`, which 2.5.0 and earlier builds cannot restore
+as a complete book. The numbered chapter Markdown remains readable and can be imported individually
+where Markdown import is supported. Recovery to a fresh compatible profile has been verified with
+synthetic manuscripts. Installed upgrade, repair, uninstall, channel switching and rollback checks
+for the external folder remain part of candidate acceptance.

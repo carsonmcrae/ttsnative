@@ -115,7 +115,9 @@ it('creates a manuscript from the empty shelf and validates its title', async ()
   await waitFor(() => expect(router.state.location.pathname).toBe(ROUTE));
   expect(await screen.findByRole('heading', { name: INITIAL.title })).toBeInTheDocument();
   expect(
-    calls.filter(({ method }) => method === 'POST').map(({ body }) => JSON.parse(String(body))),
+    calls
+      .filter(({ method, path }) => method === 'POST' && path === '/api/manuscripts')
+      .map(({ body }) => JSON.parse(String(body))),
   ).toEqual([{ title: INITIAL.title }, { title: INITIAL.title }]);
 });
 

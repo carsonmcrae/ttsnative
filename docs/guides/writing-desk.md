@@ -1,6 +1,6 @@
 # Write a manuscript in TTSNative
 
-Open **Writing desk** from the Library or the Documents sidebar. Give the manuscript a title, then write in its first chapter. Add chapters as your draft grows and use the chapter list to change their order. Add an author, subtitle, language, or description in **Manuscript details**.
+Open **Writing desk** from the Library or the Documents sidebar. Give the manuscript a title, then write in its first chapter. Add chapters as your draft grows and use the chapter controls to change their order. You can also add the author's name.
 
 Use **Visual** for bold, italic, headings, lists, and other everyday formatting. Switch to **Markdown** to edit the source. If the visual editor cannot preserve the chapter's markup, TTSNative keeps it in Markdown and explains why. The chapter saves after a pause. Wait for the saved status before opening a reading copy or downloading the manuscript.
 
@@ -27,6 +27,14 @@ paragraphs. Saved rules apply to playback and audio exports of that book.
 To set a custom pause, select a sentence in the reading copy, open **Voice and effect**, then choose **Custom duration** under **Pause after it**. Enter 0 to 10 seconds and choose **Apply**. The pause applies to playback and new audio exports of that copy.
 
 Use **Download** to choose Word, Markdown, EPUB, HTML, or plain text. Word includes a title page, chapter headings, and page breaks. Markdown keeps original chapter markup, including two-space hard breaks. HTML can be printed to PDF from your browser. Saved manuscripts and their revision history are included in local checkpoints and portable backups. [Manuscript format fidelity](manuscript-format-fidelity.md)
+
+## Work in Book Composer
+
+From an open manuscript, choose **Open Book Composer** to expand the same draft. You can return to Writing Desk with the current chapter and unsaved edits still in place. Use the chapter outline to navigate and reorder the manuscript. Use search to find phrases across chapters, or replace text in the current chapter or across the manuscript. In a Markdown chapter, replacements apply to the stored source, including any matching markup. Close the outline and details when you want more writing space.
+
+Preview a saved chapter while editing in Composer. The player follows the saved revision and tells you when the draft has changed since that preview. To assign voices and pronunciation, add narration cues, or export a full audiobook, use **Open reading copy** from a saved revision and work in the Library Reader. The reading copy and its audio stay associated with that revision. [Export an audiobook](../wiki/Exporting-Audio.md)
+
+After you save, the external backup status shows whether the saved revision has reached your manuscript backup folder. Open **Settings → Backup & recovery → Manuscript protection** to choose that folder, make a manual backup, or recover an earlier revision. [Automatic manuscript protection](data-safety.md#automatic-manuscript-protection)
 
 ## Dictate offline
 

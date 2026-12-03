@@ -70,6 +70,8 @@ FILE_POST_PATHS = frozenset(
         "/api/agent/v1/documents/upload",
         "/api/media",
         "/api/recovery/archives/restore-upload",
+        "/api/recovery/manuscripts/inspect-upload",
+        "/api/recovery/manuscripts/restore-upload",
         "/api/voice-profiles",
         "/api/voice-profiles/analyze",
         "/api/voice-profiles/cleanup-preview",

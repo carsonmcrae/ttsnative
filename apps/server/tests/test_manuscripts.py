@@ -21,6 +21,7 @@ import pytest
 from defusedxml import ElementTree
 from fastapi.testclient import TestClient
 
+from conftest import wait_job
 from ltts.common import new_id
 from ltts.container import Services
 from ltts.recovery_sqlite import DATABASE
@@ -110,11 +111,42 @@ def test_saved_manuscript_is_recoverable_without_changing_current_draft(client: 
     assert client.get(address).json()["chapters"] == newer
 
 
+def test_composer_previews_only_the_requested_saved_chapter(client: TestClient) -> None:
+    item = _started(client)
+    address = f"{PATH}/{item['id']}"
+    chapter = item["chapters"][0]
+    second = {"id": new_id(), "title": "At dusk", "text": "We met by the **red bridge**."}
+    saved = client.put(address, json=_update(item, chapters=[chapter, second]))
+    assert saved.status_code == 200
+    assert client.post(address + "/read", params={"expected_revision": 1}).status_code == 409
+    assert client.post(address + "/read", params={"chapter_id": new_id()}).status_code == 404
+    assert client.post(address + "/read", params={"chapter_id": chapter["id"]}).json()["error"]["code"] == (
+        "empty_manuscript"
+    )
+
+    response = client.post(address + "/read", params={"expected_revision": 2, "chapter_id": second["id"]})
+    assert response.status_code == 201, response.text
+    copy = response.json()
+    assert copy["title"] == "The Lantern — At dusk — reading copy (rev. 2)"
+    assert [entry["title"] for entry in copy["sections"]] == ["At dusk"]
+    details = client.get(f"/api/documents/{copy['id']}/sections/0").json()
+    assert any(segment["text"] == "We met by the red bridge." for segment in details["segments"])
+    audio = client.get(f"/api/documents/{copy['id']}/segments/0/audio", params={"voice": "kokoro:alpha"})
+    assert audio.status_code == 200 and audio.content.startswith(b"RIFF")
+    queued = client.post("/api/exports", json={"documentId": copy["id"], "voiceId": "kokoro:alpha", "format": "wav"})
+    assert queued.status_code == 202
+    job = wait_job(client, queued.json()["id"])
+    assert job["status"] == "succeeded", job
+    exported = client.get(f"/api/exports/{job['id']}/download")
+    assert exported.status_code == 200 and exported.content.startswith(b"RIFF")
+    assert client.get(address).json() == saved.json()
+
+
 def test_saved_revisions_can_be_compared_and_restored_without_dropping_current(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     moments = iter(f"2026-12-02T19:00:0{index}+00:00" for index in range(4))
-    monkeypatch.setattr("ltts.manuscripts.utc_now", lambda: next(moments))
+    monkeypatch.setattr("ltts.manuscripts.manuscript_saved_at", lambda: next(moments))
     item = _started(client)
     address = f"{PATH}/{item['id']}"
     assert item["createdAt"] == item["updatedAt"] and not item["createdAtInferred"]
@@ -370,7 +402,7 @@ def test_authored_indent_survives_reading_copy_and_download_round_trips(client: 
 def test_manuscript_creation_limit_is_checked_before_writing(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("ltts.manuscripts._TABLE_LIMIT", 1)
+    monkeypatch.setattr("ltts.manuscript_store._TABLE_LIMIT", 1)
     _started(client)
     assert client.post(PATH, json={"title": "Another draft"}).json()["error"]["code"] == "manuscript_limit"
 
