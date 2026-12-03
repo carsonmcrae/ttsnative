@@ -16,3 +16,4 @@ docs: changed
 
 - Questions ending in a link keep their question mark when read aloud.
 - Imported Unicode question marks keep their question delivery instead of disappearing or being spoken as the names of punctuation marks.
+- End export subtitles and read-along EPUB highlights when the sentence finishes, before a narration pause.

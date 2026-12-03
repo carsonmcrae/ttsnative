@@ -280,24 +280,25 @@ class ExportService:
         # It may have waited a long time for its turn: check the space again before generating.
         needed = max(0, capacity.footprint(rows, req) - workspace.bytes_used())
         capacity.ensure_room(self._root(), needed, self._reserve(), resumable=True)
-        keys = self._synthesise(ctx, req, rows, workspace)
+        clips = self._synthesise(ctx, req, rows, workspace)
         ctx.update(0.97, "Putting the audiobook together…", force=True)
-        result = self._build(ctx, req, title, rows, keys, workspace)
+        result = self._build(ctx, req, title, rows, clips, workspace)
         workspace.clear_parts()
         return result
 
     def _synthesise(
         self, ctx: JobContext, req: ExportRequest, rows: list[Row], workspace: ExportWorkspace
-    ) -> dict[int, str]:
-        """Make sure every sentence is saved with its current audio; returns each sentence's key."""
-        keys: dict[int, str] = {}
+    ) -> dict[int, tuple[str, float]]:
+        """Save the current audio and report each clip's cache key and trailing pause."""
+        clips: dict[int, tuple[str, float]] = {}
         reused = made = 0
         rules = self._synthesis.narration_rules_snapshot(req.document_id)
         for done, row in enumerate(rows):
             ctx.check()
             plan = self._synthesis.plan_segment(req.document_id, row.index, row.text, req.voice_id, rule_snapshot=rules)
-            key = self._synthesis.key_for(plan, row.text, row.boundary, req.pace)
-            keys[row.index] = key
+            planned = self._synthesis.job(plan, row.text, row.boundary, req.pace)
+            key = planned.key()
+            clips[row.index] = key, planned.pause_seconds
             if workspace.has(row.index, key):
                 reused += 1
             else:
@@ -308,7 +309,7 @@ class ExportService:
                 workspace.save(row.index, key, samples, rate)
                 made += 1
             ctx.update(0.96 * (done + 1) / len(rows), _progress(done + 1, len(rows), reused))
-        return keys
+        return clips
 
     def _render(self, ctx: JobContext, req: ExportRequest, plan: SegmentPlan, row: Row) -> CachedAudio:
         """One sentence's audio; a pause or cancel stops the wait and drops the queued request."""
@@ -326,7 +327,7 @@ class ExportService:
         req: ExportRequest,
         title: str,
         rows: list[Row],
-        keys: dict[int, str],
+        clips: dict[int, tuple[str, float]],
         workspace: ExportWorkspace,
     ) -> dict[str, Any]:
         folder = self.folder(ctx.job_id)
@@ -334,8 +335,10 @@ class ExportService:
         base = safe_filename(title)
         titles = {s.index: s.title for s in self._documents.get(req.document_id).sections}
 
-        def audio(row: Row) -> tuple[Float32Array, int]:
-            return workspace.read(workspace.part(row.index, keys[row.index]))
+        def audio(row: Row) -> tuple[Float32Array, int, float]:
+            key, pause_seconds = clips[row.index]
+            samples, rate = workspace.read(workspace.part(row.index, key))
+            return samples, rate, pause_seconds
 
         audio_format = {"m4b": "wav", "epub": "mp3"}.get(req.format, req.format)
         per_chapter = req.layout == "chapters" or req.format == "epub"

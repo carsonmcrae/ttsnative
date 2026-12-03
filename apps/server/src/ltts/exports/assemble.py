@@ -19,7 +19,7 @@ from pathlib import Path
 
 import soundfile as sf
 
-from ltts.audio import ENCODINGS, PAUSE_SECONDS, Float32Array
+from ltts.audio import ENCODINGS, Float32Array
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,13 +78,12 @@ class Track:
     seconds: float = 0.0
     cues: list[Cue] = field(default_factory=list)
 
-    def add(self, samples: Float32Array, rate: int, row: Row) -> None:
+    def add(self, samples: Float32Array, rate: int, row: Row, pause_seconds: float) -> None:
         self.handle.write(samples)
-        length = len(samples) / rate
-        # The cue ends where the sentence does, before the pause that follows it.
-        spoken = max(length - PAUSE_SECONDS.get(row.boundary, 0.3), 0.1)
+        # Match the whole-frame pause added by synthesis. Captions and EPUB overlays end with the speech.
+        spoken = max((len(samples) - int(rate * pause_seconds)) / rate, 0.1)
         self.cues.append(Cue(row.index, self.seconds, self.seconds + spoken, " ".join(row.text.split())))
-        self.seconds += length
+        self.seconds += len(samples) / rate
 
     def write_captions(self) -> Path:
         path = self.path.with_suffix(".srt")
@@ -131,12 +130,12 @@ class Assembled:
 
 def assemble(
     rows: Sequence[Row],
-    audio: Callable[[Row], tuple[Float32Array, int]],
+    audio: Callable[[Row], tuple[Float32Array, int, float]],
     folder: Path,
     layout: Layout,
     check: Callable[[], None] = lambda: None,
 ) -> Assembled:
-    """Write ``rows`` (their audio from ``audio``) into one track, or one per chapter."""
+    """Write each row's audio, using its trailing pause to place its cue."""
     title, titles, audio_format, per_chapter = layout.title, layout.titles, layout.audio_format, layout.per_chapter
     tracks: dict[int, Track] = {}
     chapters: dict[int, Chapter] = {}
@@ -144,12 +143,12 @@ def assemble(
     try:
         for row in rows:
             check()
-            samples, rate = audio(row)
+            samples, rate, pause_seconds = audio(row)
             key = row.section if per_chapter else -1
             if key not in tracks:
                 name, tags = _naming(per_chapter, title, titles.get(row.section, ""), row.section)
                 tracks[key] = _open(folder / f"{name}.{audio_format}", rate, audio_format, tags, row.section)
-            tracks[key].add(samples, rate, row)
+            tracks[key].add(samples, rate, row, pause_seconds)
             length = len(samples) / rate
             current = chapters.get(row.section)
             start = current.start if current else elapsed

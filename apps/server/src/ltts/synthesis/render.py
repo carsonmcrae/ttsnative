@@ -21,7 +21,7 @@ from typing import Any
 
 import numpy as np
 
-from ltts.audio import Float32Array, finalize_segment, resample
+from ltts.audio import PAUSE_SECONDS, Float32Array, finalize_segment, resample
 from ltts.effects import Effect, apply_effect
 from ltts.engines.base import AudioClip, VoiceSpec
 from ltts.engines.registry import ResolvedVoice
@@ -75,6 +75,11 @@ class RenderJob:
     def voice_id(self) -> str:
         return self.pieces[0].voice.voice_id
 
+    @property
+    def pause_seconds(self) -> float:
+        """The pause appended after the audible sentence, including any override."""
+        return PAUSE_SECONDS.get(self.boundary, 0.3) if self.pause_ms is None else self.pause_ms / 1000
+
     def key(self) -> str:
         extra: dict[str, Any] = {}
         if self.effect:
@@ -114,6 +119,5 @@ def render(job: RenderJob) -> AudioClip:
         joined.append(resample(clip.samples, clip.sample_rate, rate))
     samples = np.concatenate(joined).astype(np.float32)
     raw = apply_effect(job.effect, samples, rate) if job.effect else samples
-    pause = None if job.pause_ms is None else job.pause_ms / 1000
     words = clips[0].word_times if len(clips) == 1 and not job.effect else ()
-    return AudioClip(finalize_segment(raw, rate, job.boundary, pause), rate, words)
+    return AudioClip(finalize_segment(raw, rate, job.boundary, job.pause_seconds), rate, words)

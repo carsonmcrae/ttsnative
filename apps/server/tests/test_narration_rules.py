@@ -1,17 +1,20 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Purpose: Verify per-book narration rules through import, playback, previews, and WAV export."""
+"""Purpose: Verify per-book narration rules through import, playback, previews, and exports."""
 
+import zipfile
 from io import BytesIO
 from typing import Any
 
 import numpy as np
 import pytest
 import soundfile as sf
+from defusedxml import ElementTree
 from fastapi.testclient import TestClient
 from httpx import Response
 
 from conftest import SAMPLE_RATE, FakeEngine, wait_job
+from export_support import pause_after_saving
 from ltts.container import Services
 from ltts.documents.narration_rules import RuleEffects
 from ltts.documents.styling import PartPlan, SegmentPlan
@@ -131,6 +134,60 @@ def test_playback_export_and_cache_share_the_rules(client: TestClient, pace_voic
     assert pace_voice.calls[-1][2] == 0.75
     save(client, url, rule("paragraph", 0))
     assert clip(client, doc, 4).headers["X-Audio-Url"] == ordinary[4].headers["X-Audio-Url"]
+
+
+def test_resumed_export_captions_exclude_added_pauses_and_reuse_unchanged_parts(
+    client: TestClient, services: Services, pace_voice: FakeEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    doc = upload(client, b"First train. A second train.\n\nLast stop.")
+    announce = pause_after_saving(monkeypatch, services, after=2)
+    started = client.post("/api/exports", json={"documentId": doc, "voiceId": VOICE, "format": "wav", "captions": True})
+    assert started.status_code == 202
+    job_id = started.json()["id"]
+    announce(job_id)
+    assert wait_job(client, job_id)["status"] == "paused"
+    assert len(pace_voice.calls) == 2
+
+    save(client, f"/api/documents/{doc}/narration-rules", rule("paragraph", 2500))
+    assert client.post(f"/api/exports/{job_id}/resume").status_code == 202
+    assert wait_job(client, job_id)["status"] == "succeeded"
+    assert [call[0] for call in pace_voice.calls] == [
+        "First train.",
+        "A second train.",
+        "A second train.",
+        "Last stop.",
+    ]
+    response = client.get(f"/api/exports/{job_id}/download")
+    with zipfile.ZipFile(BytesIO(response.content)) as archive:
+        srt = next(name for name in archive.namelist() if name.endswith(".srt"))
+        timings = [line for line in archive.read(srt).decode().splitlines() if " --> " in line]
+    assert timings == [
+        "00:00:00,000 --> 00:00:00,400",
+        "00:00:00,680 --> 00:00:01,180",
+        "00:00:04,300 --> 00:00:04,633",
+    ]
+
+
+def test_read_along_cues_exclude_heading_pause_and_honor_manual_zero(client: TestClient) -> None:
+    doc = upload(client, b"# First train\n\nA second train.\n\nLast stop.")
+    save(client, f"/api/documents/{doc}/narration-rules", rule("heading", 2500), rule("paragraph", 2000))
+    manual = client.put(f"/api/documents/{doc}/styles", json={"indexes": [1], "pauseMs": 0})
+    assert manual.status_code == 200
+    started = client.post("/api/exports", json={"documentId": doc, "voiceId": VOICE, "format": "epub"})
+    assert started.status_code == 202
+    job_id = started.json()["id"]
+    assert wait_job(client, job_id)["status"] == "succeeded"
+    response = client.get(f"/api/exports/{job_id}/download")
+    with zipfile.ZipFile(BytesIO(response.content)) as archive:
+        overlay = ElementTree.fromstring(archive.read("OEBPS/smil/c001.smil"))
+    timings = [
+        (audio.get("clipBegin"), audio.get("clipEnd")) for audio in overlay.iter("{http://www.w3.org/ns/SMIL}audio")
+    ]
+    assert timings == [
+        ("0:00:00.000", "0:00:00.367"),
+        ("0:00:03.487", "0:00:03.987"),
+        ("0:00:03.987", "0:00:04.320"),
+    ]
 
 
 def test_manual_style_and_pause_win_without_touching_voices(
