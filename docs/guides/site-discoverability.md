@@ -119,6 +119,60 @@ The preview was served from loopback without compression. The live site was serv
 CDN with gzip. These unthrottled samples describe delivery and viewport behavior at the time of the
 audit. Compare post-deployment performance on the same origin and network conditions.
 
+## Browser-local Kokoro evaluation
+
+A localhost prototype used Kokoro.js 1.2.1, Transformers.js 3.8.1 and the Apache-2.0
+Kokoro 82M v1.0 q8 ONNX model at revision `1939ad2a8e416c0acfeecc08a694d14ef25f2231`.
+It generated Heart and Bella audio from typed English text inside a dedicated Edge worker. The
+model's SHA-256 matched the upstream LFS object. The worker fetched model, voice and runtime assets
+from localhost and rejected other origins. The passage stayed in worker messages and audio stayed
+in memory. The production reader and Pages workflow do not load any part of this prototype.
+[Model assets](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231)
+· [Kokoro.js runtime](https://github.com/hexgrad/kokoro/blob/main/kokoro.js/README.md)
+
+| Metric                                                    | Edge q8 WASM | Edge q8 WebGPU |
+| --------------------------------------------------------- | -----------: | -------------: |
+| Worker setup with a loopback download                     |       1.53 s |         1.81 s |
+| First Heart synthesis                                     |      14.01 s |        16.38 s |
+| Warm Heart synthesis                                      |      12.96 s |        12.92 s |
+| Bella synthesis with the network disconnected after setup |      18.69 s |        14.03 s |
+| Renderer working set immediately after setup              |       628 MB |         629 MB |
+
+The passage produced roughly 13 seconds of speech. Measurements are single-run desktop observations
+on a Ryzen 9 5950X with 64 GB of RAM and a GeForce RTX 3080. Working set is the sum for Edge renderer processes,
+including a roughly 84 MB idle baseline. It excludes GPU-process memory and is a snapshot rather
+than a peak. Loopback time excludes consumer-network latency. WASM was single-threaded. The WebGPU adapter
+reported NVIDIA Ampere. The q8 WebGPU run assigned some operations to the CPU, so the result does not predict the performance of
+different WebGPU model formats or hardware. Phone performance and listening quality remain unverified.
+
+With immutable HTTP caching alone, the 92.36 MB model and 21.60 MB WASM file downloaded again
+after navigation, and a disconnected reopen failed. With a separate versioned Cache Storage
+experiment on the same browser context, model setup after navigation took 1.28 s and a disconnected
+reopen took 1.32 s, with zero additional requests in either case. This does not establish
+persistence across browser restarts, eviction, or private browsing.
+
+The 92.36 MB weights, 21.60 MB WASM runtime, 2.21 MB worker, loader and tokenizer files, and two
+0.52 MB voices totaled 117.26 MB before HTTP compression. At that size, roughly 850 uncached setups
+would consume the entire documented 100 GB monthly GitHub Pages soft bandwidth allowance, before
+other website traffic. Local gzip reduced the main assets to about 68 MB before voice vectors and
+other small files. That compression was measured on disk and depends on the host serving it. The upstream WebGPU-recommended fp32 model alone is 325.53 MB.
+[GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
+
+Keep the prototype out of the public build until there is a distribution path with a reviewed
+browser-only dependency set, corresponding source and notices for the embedded eSpeak NG, and an
+asset host that can sustain cold downloads. The stock npm dependency graph pulls in a Node-only
+image dependency with high-severity advisories. That finding concerns the build dependency graph,
+rather than the browser's text path. eSpeak NG's licence remains relevant even though the npm
+wrapper lists Apache-2.0. [eSpeak NG source and licence](https://github.com/espeak-ng/espeak-ng)
+
+A browser release candidate would use pinned same-origin worker code and a versioned asset manifest
+with expected lengths and SHA-256 hashes. If the model bytes use a separate approved origin, limit
+worker requests to that origin and its specific asset locations, verify bytes before caching, and
+test CORS on the final responses. Use a user-triggered download with progress and retry, keep only
+versioned model assets in cache, preserve browser-voice fallback, and revoke audio URLs or stop
+the worker when a request becomes obsolete. Validate a fresh offline reopen and benchmark a
+physical phone before promising either. These checks do not require sending writing to a server.
+
 ## Owner setup and measurement
 
 1. Verify `https://ttsnative.com/` in Google Search Console and Bing Webmaster Tools. Use an

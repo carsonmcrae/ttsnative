@@ -18,6 +18,10 @@
   align-self: center;
 }
 
+.post-card-body .btn {
+  gap: 0.35em;
+}
+
 .post-card-body h2 {
   max-width: 19ch;
   margin-block: 0.65rem;
@@ -147,6 +151,7 @@
 .blog-controls input,
 .blog-controls select {
   width: 100%;
+  min-block-size: 3.125rem;
   padding: 0.65rem;
   border: 1px solid var(--line);
   border-radius: 0.5rem;

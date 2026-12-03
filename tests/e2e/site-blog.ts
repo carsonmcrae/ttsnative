@@ -93,6 +93,11 @@ export function blogTests(siteUrl: () => string) {
     await expect(page.locator('.post-card')).toHaveCount(10);
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByText(/Page 2 of/)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Previous' })).toBeEnabled();
+    await page.getByLabel('Sort by date').selectOption('oldest');
+    await expect(page.getByText(/Page 1 of/)).toBeVisible();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByLabel('Search articles').fill('documents aloud');
+    await expect(page.getByRole('navigation', { name: 'Article pages' })).toBeHidden();
+    await expect(page.locator('.post-card')).toHaveCount(1);
   });
 }
