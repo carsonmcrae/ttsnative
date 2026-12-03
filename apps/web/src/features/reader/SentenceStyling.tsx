@@ -40,8 +40,6 @@ interface Selected {
   first: number;
   last: number;
   text: string;
-  top: number;
-  left: number;
 }
 
 function useSelectedSentences(root: RefObject<HTMLElement | null>): Selected | null {
@@ -56,18 +54,12 @@ function useSelectedSentences(root: RefObject<HTMLElement | null>): Selected | n
         setSelected(null);
         return;
       }
-      const range = document.getSelection()?.getRangeAt(0);
-      const rect =
-        typeof range?.getBoundingClientRect === 'function' ? range.getBoundingClientRect() : null;
-      const left = rect ? rect.left + rect.width / 2 : 0;
       setSelected({
         ranges,
         indexes,
         first,
         last: more.at(-1) ?? first,
         text: document.getSelection()?.toString() ?? '',
-        top: Math.max((rect?.top ?? 0) - 48, 8),
-        left: Math.min(Math.max(left, 160), window.innerWidth - 160),
       });
     };
     document.addEventListener('selectionchange', update);
@@ -76,50 +68,92 @@ function useSelectedSentences(root: RefObject<HTMLElement | null>): Selected | n
   return selected;
 }
 
-/** Fit above the whole selection when possible, accounting for wrapped controls on phones. */
+const TOOL_GAP = 8;
+
+function positionTools(toolbar: HTMLDivElement, reader: HTMLElement, text: HTMLElement) {
+  const selection = document.getSelection();
+  const range = selection?.rangeCount ? selection.getRangeAt(0) : undefined;
+  if (!range || typeof range.getBoundingClientRect !== 'function') return;
+
+  const viewport = window.visualViewport ?? {
+    offsetTop: 0,
+    offsetLeft: 0,
+    width: window.innerWidth,
+    height: window.innerHeight,
+  };
+  const scrollport = reader.getBoundingClientRect();
+  const column = text.getBoundingClientRect();
+  const selected = range.getBoundingClientRect();
+  // The main scrollport excludes app navigation and the player. The text column excludes Contents.
+  const top = Math.max(scrollport.top, viewport.offsetTop) + TOOL_GAP;
+  const bottom = Math.min(scrollport.bottom, viewport.offsetTop + viewport.height) - TOOL_GAP;
+  const left = Math.max(scrollport.left, column.left, viewport.offsetLeft) + TOOL_GAP;
+  const right =
+    Math.min(scrollport.right, column.right, viewport.offsetLeft + viewport.width) - TOOL_GAP;
+
+  // Apply the bounds before measuring so wrapped rows and the scrollable fallback fit the Reader.
+  toolbar.style.maxWidth = `${Math.max(0, right - left)}px`;
+  toolbar.style.maxHeight = `${Math.max(0, bottom - top)}px`;
+  const { width, height } = toolbar.getBoundingClientRect();
+  const spaceAbove = selected.top - TOOL_GAP - top;
+  const spaceBelow = bottom - selected.bottom - TOOL_GAP;
+  const above = spaceAbove >= height || (spaceBelow < height && spaceAbove >= spaceBelow);
+  const preferredTop = above ? selected.top - height - TOOL_GAP : selected.bottom + TOOL_GAP;
+  toolbar.style.top = `${Math.max(top, Math.min(bottom - height, preferredTop))}px`;
+  const center = selected.left + selected.width / 2;
+  toolbar.style.left = `${Math.max(left + width / 2, Math.min(right - width / 2, center))}px`;
+}
+
+/** Keep the controls beside the selection inside the visible Reader column. */
 function SelectionTools({
   selection,
+  root,
   children,
-}: Readonly<{ selection: Selected; children: ReactNode }>) {
+}: Readonly<{
+  selection: Selected;
+  root: RefObject<HTMLElement | null>;
+  children: ReactNode;
+}>) {
   const tools = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const toolbar = tools.current;
-    if (!toolbar) return undefined;
-    const position = () => {
-      const current = document.getSelection();
-      const range = current?.rangeCount ? current.getRangeAt(0) : undefined;
-      if (!range || typeof range.getBoundingClientRect !== 'function') return;
-      const { top, bottom, left, width } = range.getBoundingClientRect();
-      const size = toolbar.getBoundingClientRect();
-      if (size.height === 0) return;
-      const gap = 8;
-      const availableBelow = window.innerHeight - bottom;
-      const above = top - size.height - gap;
-      const below = bottom + gap;
-      const preferredTop = above >= gap || top > availableBelow ? above : below;
-      const maxTop = window.innerHeight - size.height - gap;
-      toolbar.style.top = `${Math.max(gap, Math.min(maxTop, preferredTop))}px`;
-      const side = size.width / 2 + gap;
-      toolbar.style.left = `${Math.max(side, Math.min(window.innerWidth - side, left + width / 2))}px`;
+    const reader = toolbar?.closest('main');
+    const text = root.current;
+    if (!toolbar || !reader || !text) return undefined;
+    const position = () => positionTools(toolbar, reader, text);
+    let frame: number | undefined;
+    const schedule = () => {
+      if (frame !== undefined) return;
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        position();
+      });
     };
     position();
-    const resize = new ResizeObserver(position);
-    resize.observe(toolbar);
-    window.addEventListener('resize', position);
-    window.addEventListener('scroll', position, true);
+    const resize = new ResizeObserver(schedule);
+    for (const element of [reader, toolbar.parentElement!, text, toolbar]) {
+      resize.observe(element);
+    }
+    const viewport = window.visualViewport;
+    reader.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    viewport?.addEventListener('resize', schedule);
+    viewport?.addEventListener('scroll', schedule);
     return () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
       resize.disconnect();
-      window.removeEventListener('resize', position);
-      window.removeEventListener('scroll', position, true);
+      reader.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      viewport?.removeEventListener('resize', schedule);
+      viewport?.removeEventListener('scroll', schedule);
     };
-  }, [selection]);
+  }, [root, selection]);
   return (
     <div
       ref={tools}
       role="group"
       aria-label="Text selection tools"
-      className="fixed z-40 flex max-h-[calc(100dvh-1rem)] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap justify-center gap-2 overflow-y-auto"
-      style={{ top: selection.top, left: selection.left }}
+      className="fixed z-40 flex w-max -translate-x-1/2 flex-wrap content-start justify-center gap-2 overflow-y-auto overscroll-contain"
     >
       {children}
     </div>
@@ -200,7 +234,7 @@ export function SelectionStyler({
   return (
     <>
       {selected && !editing && !sounding && fixing === null ? (
-        <SelectionTools selection={selected}>
+        <SelectionTools selection={selected} root={root}>
           {narration}
           <Button
             size="sm"

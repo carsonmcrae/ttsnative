@@ -35,6 +35,64 @@ async function chooseText(paragraph: Locator, start: number, end: number) {
   );
 }
 
+test('wrapped Reader selection tools stay below sticky Search while scrolling', async ({
+  page,
+}) => {
+  const passage =
+    '“The quiet harbor is safe,” Ada said beside the lighthouse at the edge of the bay.';
+  const entries = Array.from({ length: 21 }, (_, index) =>
+    index === 8
+      ? passage
+      : `Entry ${index + 1}: The ferry crossed the inlet slowly in the orange light.`,
+  );
+  await page.setViewportSize({ width: 390, height: 600 });
+  await pasteText(page, entries.join('\n\n'), 'Reader selection toolbar');
+  const paragraph = page.getByRole('button', { name: passage, exact: true });
+  const toolbar = page.getByRole('group', { name: 'Text selection tools' });
+  const search = page.getByRole('button', { name: 'Search TTSNative' });
+  const alignPassage = (offset: number) =>
+    paragraph.evaluate((element, offset) => {
+      const reader = element.closest('main')!;
+      reader.scrollTop +=
+        element.getBoundingClientRect().top - reader.getBoundingClientRect().top - offset;
+    }, offset);
+  const measure = () =>
+    toolbar.evaluate((element) => {
+      const tools = element.getBoundingClientRect();
+      const reader = element.closest('main')!.getBoundingClientRect();
+      const range = document.getSelection()!.getRangeAt(0).getBoundingClientRect();
+      const rows = new Set(
+        Array.from(element.querySelectorAll('button'), (button) => button.offsetTop),
+      );
+      return {
+        fits:
+          tools.top >= reader.top &&
+          tools.bottom <= reader.bottom &&
+          tools.left >= reader.left &&
+          tools.right <= reader.right,
+        below: tools.top >= range.bottom,
+        wraps: rows.size > 1,
+      };
+    });
+
+  await alignPassage(180);
+  await chooseText(paragraph, 0, passage.length);
+  await expect(toolbar).toBeVisible();
+  await alignPassage(60);
+  await expect.poll(measure).toEqual({ fits: true, below: true, wraps: true });
+  await search.click({ trial: true });
+
+  // Even when neither side has enough room, scrolling inside the toolbar reaches the actions.
+  await page.setViewportSize({ width: 320, height: 420 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '125%';
+  });
+  await alignPassage(12);
+  await expect.poll(async () => (await measure()).fits).toBe(true);
+  await toolbar.getByRole('button', { name: 'Sound effect', exact: true }).click({ trial: true });
+  expect(await page.evaluate(() => document.getSelection()?.toString())).toBe(passage);
+});
+
 test('excludes and restores only the last word through keyboard controls', async ({ page }) => {
   await pasteText(page, sentence, 'Keyboard narration exclusions');
   const paragraph = page.getByRole('button', { name: sentence, exact: true });

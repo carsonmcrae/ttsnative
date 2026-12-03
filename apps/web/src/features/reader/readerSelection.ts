@@ -64,4 +64,7 @@ export function extendSentenceSelection(element: HTMLElement, forward: boolean, 
     selection.addRange(caret);
   }
   selection.modify('extend', forward ? 'forward' : 'backward', byWord ? 'word' : 'character');
+  // The browser queues its selectionchange event. Publish the app's keyboard change now so
+  // a subsequent Tab and activation use the updated range.
+  document.dispatchEvent(new Event('selectionchange'));
 }
