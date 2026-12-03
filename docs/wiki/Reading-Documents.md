@@ -238,12 +238,11 @@ clears the automatic rules. **Preview rule** and **Preview ordinary** use the sa
 | Paragraph boundary | Add 0 to 10 seconds after a paragraph, including at the end of a section.                |
 | Heading            | Add 0 to 10 seconds after a heading.                                                     |
 
-You can create one rule per trigger. Sentence delivery styles override pace rules, and explicit
-sentence pauses override automatic pauses. Bold takes priority if both pace rules match. Pace and
-pause rules can apply together. Pace changes cover the whole sentence, including unformatted words.
-In sentences with mixed voices, Kokoro and Piper support pace changes, and other voices use their
-usual delivery. Pauses work with any voice. Rules preserve the original words, pronunciations, and
-cast. Use [paragraph indentation](#paragraph-indentation) to change the reading layout.
+Add one rule per trigger. Manual sentence styles and pauses override the matching rules. Bold wins
+if both pace rules match. Pace and pause rules can work together while preserving words,
+pronunciation, and cast. Kokoro and Piper apply pace to the whole sentence, including unformatted
+words. Other voices use their usual delivery in mixed sentences. Pauses work with every voice.
+Use [paragraph indentation](#paragraph-indentation) to change the reading layout.
 
 New imports retain authored bold and italic formatting from Markdown, HTML, EPUB, and directly
 formatted Word runs. Reimport older books to pick up missing formatting. Formatting from PDFs or
@@ -264,11 +263,10 @@ from speech. For a whole sentence, use **Skip** in **Voice & effect**.
 From a focused sentence, use **Shift + Right Arrow** to select from the beginning or
 **Shift + Left Arrow** to select from the end. Press **Tab** to reach the selection tools.
 
-Choose **Read aloud again** on marked text, or restore it with the keyboard from **Ignored text** in
-the current section. Omissions stay with the book in backups and on paired phones. A reimport has
-its own omissions. Pause an active export before changing omissions. Corrections around an unchanged
-sentence keep its omissions. If an edit overlaps an omission or makes its location ambiguous,
-restore it to narration, then edit and select the new text.
+Choose **Read aloud again** on marked text, or use the keyboard in the section's **Ignored text** list.
+Omissions stay with the book in backups and on paired phones. Reimport starts a fresh copy. Pause an
+active export before changing omissions. Edits around an unchanged sentence keep its omissions.
+If an edit overlaps or makes an omission ambiguous, restore narration, edit, and select the new text.
 
 ## Fixing a word's pronunciation
 
