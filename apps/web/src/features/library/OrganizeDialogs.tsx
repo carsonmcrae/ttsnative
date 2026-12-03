@@ -13,7 +13,7 @@ import { FailureBanner } from '@/components/ui/RecoverableError';
 import { describeError } from '@/api/client';
 import { useCreateCollection, useOrganize, useTags, useUpdateShelf } from '@/api/libraryQueries';
 import { useDeleteDocument } from '@/api/queries';
-import { playInterfaceSound } from '@/lib/interfaceSounds';
+import { runOperationBatch } from '@/lib/operationSounds';
 import type { Collection, DocumentSummary, Folder, Genre, WorkType } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog, Dialog } from '@/components/ui/Dialog';
@@ -353,18 +353,17 @@ function DeleteDialog({ documents, onClose }: Readonly<DialogProps>) {
   const [busy, setBusy] = useState(false);
   const confirm = async () => {
     setBusy(true);
-    let completed = 0;
-    try {
-      for (const doc of remaining) {
+    const unfinished = await runOperationBatch(
+      remaining,
+      async (doc) => {
         await remove.mutateAsync({ id: doc.id, removeDownload: Boolean(doc.bundledWorkId) });
         if (controller.getState().document?.id === doc.id) controller.unload();
-        completed += 1;
-      }
-      playInterfaceSound('trash');
-      onClose();
-    } catch {
-      playInterfaceSound('failure');
-      setRemaining(remaining.slice(completed));
+      },
+      'deleted',
+    );
+    if (unfinished.length === 0) onClose();
+    else {
+      setRemaining(unfinished);
       setBusy(false);
     }
   };

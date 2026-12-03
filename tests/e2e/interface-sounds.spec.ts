@@ -6,48 +6,7 @@
  * Does NOT belong: Auditory quality judgments or hardware playback verification.
  */
 import { expect, test, type Page } from '@playwright/test';
-
-interface PlayedCue {
-  fingerprint: string;
-  ended: boolean;
-}
-
-const PROBE = 'ttsTestInterfaceSounds';
-
-async function watchCues(page: Page) {
-  await page.addInitScript((key) => {
-    const played: PlayedCue[] = [];
-    Reflect.set(window, key, played);
-    const nativeStart = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (
-      this: AudioBufferSourceNode,
-      ...args: Parameters<typeof nativeStart>
-    ) {
-      nativeStart.apply(this, args);
-      if (!this.buffer) return;
-      const samples = this.buffer.getChannelData(0);
-      let hash = 0;
-      for (let offset = 0; offset < samples.length; offset += 19) {
-        hash = Math.imul(hash ^ Math.round(samples[offset]! * 32768), 16777619);
-      }
-      const cue = { fingerprint: `${samples.length}:${hash}`, ended: false };
-      played.push(cue);
-      this.addEventListener('ended', () => (cue.ended = true), { once: true });
-    };
-  }, PROBE);
-}
-
-function playedCues(page: Page): Promise<PlayedCue[]> {
-  return page.evaluate((key) => Reflect.get(window, key) as PlayedCue[], PROBE);
-}
-
-async function previewCue(page: Page, name: string): Promise<string> {
-  const count = (await playedCues(page)).length;
-  await page.getByLabel('Sound to preview').selectOption({ label: name });
-  await page.getByRole('button', { name: 'Preview sound' }).click();
-  await expect.poll(async () => (await playedCues(page))[count]?.ended).toBe(true);
-  return (await playedCues(page))[count]!.fingerprint;
-}
+import { playedCues, previewCue, watchCues } from './interface-sound-probe';
 
 const mainLink = (page: Page, name: string) =>
   page
@@ -63,6 +22,7 @@ test('interface sounds preview while off and distinguish navigation, success and
   const volume = page.getByRole('slider', { name: 'Interface sound volume' });
   await expect(enabled).not.toBeChecked();
   await expect.poll(() => playedCues(page)).toEqual([]);
+  await expect(page.getByLabel('Sound to preview').locator('option')).toHaveCount(12);
 
   const navigation = await previewCue(page, 'Navigation');
   const success = await previewCue(page, 'Success');
@@ -128,6 +88,38 @@ test('interface sounds preview while off and distinguish navigation, success and
   await mainLink(page, 'Library').click();
   await expect(page).toHaveURL(/\/library$/u);
   expect(await playedCues(page)).toEqual([]);
+});
+
+test('prevented and programmatic interactions stay silent and a keyboard click sounds once', async ({
+  page,
+}) => {
+  await watchCues(page);
+  await page.goto('/settings#playback');
+  await page.getByRole('switch', { name: 'Interface sounds' }).click();
+  await page.evaluate(() => {
+    const fixture = document.createElement('div');
+    fixture.style.cssText =
+      'position: fixed; bottom: 0; z-index: 90; background: white; color: black';
+    const input = document.createElement('input');
+    input.setAttribute('aria-label', 'Quiet text field');
+    const allowed = document.createElement('button');
+    allowed.textContent = 'Accepted sound test';
+    const blocked = document.createElement('button');
+    blocked.textContent = 'Canceled sound test';
+    document.addEventListener('click', (event) => {
+      if (event.target === blocked) event.preventDefault();
+    });
+    fixture.append(input, allowed, blocked);
+    document.body.append(fixture);
+    allowed.click();
+  });
+  await page.getByRole('textbox', { name: 'Quiet text field' }).pressSequentially('quiet');
+  await page.getByRole('button', { name: 'Canceled sound test' }).click();
+  await page.getByRole('button', { name: 'Accepted sound test' }).press('Enter');
+  await expect
+    .poll(async () => (await playedCues(page)).filter((cue) => cue.ended))
+    .toHaveLength(1);
+  expect(await playedCues(page)).toHaveLength(1);
 });
 
 test('touch starts an enabled interface cue without starting narration @mobile', async ({

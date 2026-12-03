@@ -12,7 +12,7 @@
  */
 import { FileAudio } from 'lucide-react';
 import { FailureBanner } from '@/components/ui/RecoverableError';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ApiError } from '@/api/client';
 import { useExportDetail, useStartExport } from '@/api/exportQueries';
@@ -22,8 +22,9 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Banner } from '@/components/ui/Feedback';
 import { ExportStatus, FfmpegHelp } from '@/features/exports/ExportStatus';
+import { useForegroundExportSound } from '@/features/exports/useForegroundExportSound';
 import { RESUMABLE } from '@/features/exports/exportText';
-import { playInterfaceSound } from '@/lib/interfaceSounds';
+import { announceOperation } from '@/lib/operationSounds';
 import { AudiobookDetails, useDetailsDraft } from './AudiobookDetails';
 import type { ExportChoices } from './ExportOptions';
 import { choicesToRequest, ExportOptions } from './ExportOptions';
@@ -77,19 +78,9 @@ export function ExportDialog({
   const startingNow = useRef(false); // guards the moment before `starting` re-renders
   const start = useStartExport();
   const job = useJob(jobId);
-  const lastReportedStatus = useRef<{ id: string; status: string } | null>(null);
+  const watchExport = useForegroundExportSound(job.data, open);
   const stopped = job.data ? RESUMABLE.has(job.data.status) : false;
   const saved = useExportDetail(jobId, stopped);
-
-  const status = job.data?.status;
-  useEffect(() => {
-    if (!open || !jobId || !status) return;
-    if (lastReportedStatus.current?.id === jobId && lastReportedStatus.current.status === status)
-      return;
-    lastReportedStatus.current = { id: jobId, status };
-    if (status === 'succeeded') playInterfaceSound('success');
-    if (status === 'failed') playInterfaceSound('failure');
-  }, [jobId, open, status]);
 
   const current: ExportChoices = {
     ...choices,
@@ -110,9 +101,11 @@ export function ExportDialog({
         ...choicesToRequest(current, currentSection),
         useCover: true,
       });
+      announceOperation('started');
+      watchExport(created);
       setJobId(created.id);
     } catch (error) {
-      playInterfaceSound('failure');
+      announceOperation('failed');
       setProblem(error);
     } finally {
       startingNow.current = false;
@@ -161,8 +154,12 @@ export function ExportDialog({
         {job.data ? (
           <ExportStatus
             job={job.data}
+            observing={open}
             saved={stopped ? saved.data : undefined}
-            onResumed={(resumed) => setJobId(resumed.id)}
+            onResumed={(resumed) => {
+              watchExport(resumed);
+              setJobId(resumed.id);
+            }}
           />
         ) : null}
         {jobId ? (

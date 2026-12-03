@@ -112,9 +112,11 @@ it('requires review of the named completed export and shows deletion errors', as
   expect(within(confirm).getByText(/Chapter one.wav/)).toBeVisible();
   await user.click(within(confirm).getByRole('button', { name: 'Remove file' }));
   expect(await screen.findByText('This export changed.')).toBeVisible();
-  expect(calls.filter((c) => c.method === 'POST').map((c) => JSON.parse(String(c.body)))).toEqual([
-    { category: 'exports', itemId: item.id },
-  ]);
+  expect(
+    calls
+      .filter((c) => c.method === 'POST' && c.path === url + '/cleanup')
+      .map((c) => JSON.parse(String(c.body))),
+  ).toEqual([{ category: 'exports', itemId: item.id }]);
 });
 
 it('retries partial inventory, pages retained originals and keeps file removal off source records', async () => {

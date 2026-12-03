@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Field, Select, Switch } from '@/components/ui/Field';
 import { Slider } from '@/components/ui/Slider';
+import type { InterfaceCue } from '@/lib/interfaceCueAudio';
 import {
   previewInterfaceSound,
   saveInterfaceSoundSettings,
@@ -18,15 +19,18 @@ import {
 
 const CUE_PREVIEWS = {
   action: 'Button click',
+  primary: 'Primary action',
+  quiet: 'Quiet button',
   navigation: 'Navigation',
   toggle: 'Toggle',
   menu: 'Menu',
+  caution: 'Caution',
   play: 'Play',
   pause: 'Pause',
   success: 'Success',
   failure: 'Error',
   trash: 'Delete',
-} as const;
+} satisfies Record<InterfaceCue, string>;
 
 export function InterfaceSoundSettings() {
   const settings = useInterfaceSoundSettings();
@@ -52,6 +56,9 @@ export function InterfaceSoundSettings() {
           valueText={(value) => `${value}%`}
           onChange={(volume) => saveInterfaceSoundSettings({ ...settings, volume })}
         />
+        <p className="text-[13px] text-muted">
+          Uses your device’s sound output and mute. Narration volume is separate.
+        </p>
       </div>
       <div className="grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
         <Field label="Sound to preview">

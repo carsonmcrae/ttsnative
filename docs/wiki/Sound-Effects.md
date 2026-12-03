@@ -21,8 +21,9 @@ the narration carries on.
 
 Open **Settings → Playback → Interface sounds** to hear short cues for app actions such as selecting
 controls, completing a task, or deleting an item. Interface sounds are off by default. The switch and
-volume are saved on this device, and you can preview the cues before using them. The Reader's
-**Sound effects** channel controls the scene sounds in your book independently.
+volume are saved on this device, and you can preview all 12 cues while the switch is off. The sounds
+use your device's current output, volume and mute. The narration volume and the Reader's **Sound
+effects** channel are separate.
 
 ## Import a sound effect
 

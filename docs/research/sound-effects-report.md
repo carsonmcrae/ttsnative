@@ -244,3 +244,37 @@ of visual feedback. TTSNative uses that separation for its optional controls, wi
 confirmed deletion and distinct success and error sounds alongside the existing visible feedback.
 [macOS Sound settings](https://support.apple.com/en-euro/guide/mac-help/mchl9777ee30/27/mac/27) ·
 [Discord Notifications settings](https://support.discord.com/hc/en-us/articles/218892547--Mobile-Notifications-Settings-101)
+
+## Listening acceptance
+
+Compare the 12 controls on speakers and headphones at the same system volume. Start with the
+anonymous clips, then compare the short workflow at 20%, 40%, and 65% and listen to the rapid
+interaction sequence. Be specific about cues that sound alike, interrupt speech, or become tiring.
+The interface slider controls a separate local channel. Playback's narration slider affects the
+voice, and the system output volume and mute affect both.
+
+In paired native Chrome runs of 400 cue requests, median source allocations fell from 170.5 to 53.
+Both versions retained 12 buffers (260,932 sample bytes), peaked at one connected source, and had
+zero connected nodes after playback. Idle audio-service CPU fell from 94 ms to 20 ms over roughly
+nine and a half seconds. Renderer private memory and post-GC JavaScript heap were similar. The
+revised context suspends after idle, and a preview-only context closes. In a separate matched rapid
+fixture, the change reduced abrupt cutoffs from eight to zero with the same −22.4 dBFS output peak.
+
+The matched narration pack covers eight source previews and all 36 current effects, with four real
+Kokoro WAV stems. The isolated A/B pairs are within 0.05 LUFS, and their highest peak is −6.20 dBTP.
+Dog, owl, and glass are the first replacement candidates to audition. A pack of wolves and a circling
+horse suggest different cues from the current single howl and pass-by. Keep those separate if they
+are later approved. The downloaded files are the exact-source CC0 previews. Original masters still
+need qualification before production use.
+
+Off, Minimal, and Full is a sensible next choice if people want confirmations without frequent
+navigation sounds. Off would remain the default. Minimal would play only completed action and
+error cues. Full would retain the current optional interaction cues. Choose whether to add those
+presets after the listening review.
+
+For physical acceptance, use the same test passage on Windows, a paired iPhone in Safari, and a
+paired Android phone in Chrome. Record the browser or WebView version and audio output. Exercise
+speaker and Bluetooth transitions, device mute and mobile silent mode, backgrounding and return,
+and a paused and an active narration. On Windows, also check a screen reader speaking longer
+labels during navigation and outcomes. Document any platform differences. Browser emulation and
+waveform checks cannot establish audibility or subjective comfort on those devices.

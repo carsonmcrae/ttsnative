@@ -10,6 +10,7 @@
  * Does NOT belong: Playback (the player refetches audio itself) or presentation.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { operationCallback } from '@/lib/operationSounds';
 import { cleanupKey, refreshSpokenCounts } from './cleanupQueries';
 import { ApiError, api } from './client';
 import { keys } from './queries';
@@ -158,7 +159,10 @@ export function useDeletePreset() {
   return useMutation({
     mutationFn: (presetId: string) =>
       api<void>(`/api/cast-presets/${presetId}`, { method: 'DELETE' }),
-    onSuccess: () => client.invalidateQueries({ queryKey: presetsKey }),
+    onSuccess: operationCallback('deleted', () =>
+      client.invalidateQueries({ queryKey: presetsKey }),
+    ),
+    onError: operationCallback('failed'),
   });
 }
 

@@ -11,6 +11,7 @@ import type { BundledWork } from '@/api/types';
 import { ConfirmDialog } from '@/components/ui/Dialog';
 import { FailureBanner } from '@/components/ui/RecoverableError';
 import { formatBytes, pluralize } from '@/lib/format';
+import { runOperationBatch } from '@/lib/operationSounds';
 
 export type BookDownloadAction = 'remove-download' | 'download-again';
 
@@ -38,16 +39,17 @@ export function BookDownloadDialog({
   const failure = remove.error ?? open.error;
   const confirm = async () => {
     setBusy(true);
-    let completed = 0;
-    try {
-      for (const work of remaining) {
+    const unfinished = await runOperationBatch(
+      remaining,
+      async (work) => {
         if (removing) await remove.mutateAsync(work.workId);
         else await open.mutateAsync({ workId: work.workId, refreshDownload: true });
-        completed += 1;
-      }
-      onClose();
-    } catch {
-      setRemaining(remaining.slice(completed));
+      },
+      removing ? 'deleted' : 'completed',
+    );
+    if (unfinished.length === 0) onClose();
+    else {
+      setRemaining(unfinished);
       setBusy(false);
     }
   };

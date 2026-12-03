@@ -20,6 +20,11 @@ export type InterfaceCue =
   | 'play'
   | 'pause';
 
+export interface InterfaceCueOptions {
+  previewOnly?: boolean;
+  outcome?: boolean;
+}
+
 type Note = readonly [start: number, length: number, pitch: number, level: number];
 
 const NOTES: Record<Exclude<InterfaceCue, 'trash'>, readonly Note[]> = {
@@ -66,6 +71,8 @@ const NOTES: Record<Exclude<InterfaceCue, 'trash'>, readonly Note[]> = {
 
 const TAU = Math.PI * 2;
 const TRASH_SECONDS = 0.2;
+const IDLE_MS = 2000;
+const WAKE_DEADLINE_MS = 350;
 
 function envelope(time: number, seconds: number, attack: number): number {
   return Math.min(time / attack, 1) * (1 - time / seconds) ** 2;
@@ -129,14 +136,18 @@ function makeBuffer(context: AudioContext, cue: InterfaceCue): AudioBuffer {
 interface PlayingCue {
   source: AudioBufferSourceNode;
   gain: GainNode;
-  outcome: boolean;
 }
 
 interface CueSession {
   context: AudioContext;
   buffers: Map<InterfaceCue, AudioBuffer>;
   playing: PlayingCue | null;
-  request: number;
+  idleTimer: ReturnType<typeof setTimeout> | null;
+  parked: Promise<void> | null;
+  waking: { settled: Promise<boolean>; cancel: () => void } | null;
+  pending: (() => void) | null;
+  queued: { priority: number; play: () => void } | null;
+  retained: boolean;
 }
 
 let session: CueSession | null = null;
@@ -159,9 +170,52 @@ function stopPlaying(current: CueSession): void {
   }
 }
 
-function startCue(current: CueSession, cue: InterfaceCue, volume: number): void {
-  const outcome = cue === 'success' || cue === 'failure' || cue === 'trash';
-  if (current.playing?.outcome && !outcome) return;
+function clearIdleTimer(current: CueSession): void {
+  if (current.idleTimer !== null) clearTimeout(current.idleTimer);
+  current.idleTimer = null;
+}
+
+function scheduleIdle(current: CueSession): void {
+  if (current.playing || current.idleTimer !== null) return;
+  current.idleTimer = setTimeout(() => {
+    current.idleTimer = null;
+    if (!current.retained || current.context.state !== 'running') {
+      stopInterfaceCues();
+      return;
+    }
+    // The app can wake a context it parked itself. It leaves external interruptions alone.
+    const failed = () => {
+      if (session === current) stopInterfaceCues();
+    };
+    try {
+      current.parked = current.context.suspend().catch(failed);
+    } catch {
+      failed();
+    }
+  }, IDLE_MS);
+}
+
+function queuePriority(cue: InterfaceCue, options: InterfaceCueOptions): number {
+  if (options.previewOnly) return 1;
+  if (cue === 'trash' || cue === 'failure') return 3;
+  if (options.outcome || cue === 'success') return 2;
+  return 0;
+}
+
+function startCue(
+  current: CueSession,
+  cue: InterfaceCue,
+  volume: number,
+  options: InterfaceCueOptions,
+): void {
+  if (current.playing) {
+    // Finish the short cue. Important outcomes outrank generic success and previews.
+    const priority = queuePriority(cue, options);
+    if (priority > 0 && priority >= (current.queued?.priority ?? 0)) {
+      current.queued = { priority, play: () => startCue(current, cue, volume, options) };
+    }
+    return;
+  }
   const { context, buffers } = current;
   let candidate: PlayingCue | null = null;
   try {
@@ -172,53 +226,134 @@ function startCue(current: CueSession, cue: InterfaceCue, volume: number): void 
     }
     const source = context.createBufferSource();
     const gain = context.createGain();
-    const playing: PlayingCue = { source, gain, outcome };
-    stopPlaying(current);
+    const playing: PlayingCue = { source, gain };
+    clearIdleTimer(current);
     candidate = playing;
     current.playing = playing;
     source.onended = () => {
       if (current.playing !== playing) return;
       current.playing = null;
       release(playing);
+      const queued = current.queued;
+      current.queued = null;
+      if (queued && !document.hidden && ready(current)) queued.play();
+      scheduleIdle(current);
     };
     source.buffer = buffer;
     gain.gain.value = Math.min(volume, 100) / 100;
     source.connect(gain);
     gain.connect(context.destination);
     source.start();
+    if (!options.previewOnly) current.retained = true;
   } catch {
     if (candidate) {
       current.playing = null;
       release(candidate);
     }
+    scheduleIdle(current);
     // Optional sound must never interrupt the action it accompanies.
   }
 }
 
-/** Volume is a percentage. Only a user gesture can create or resume the context. */
-export function playInterfaceCue(cue: InterfaceCue, volume: number, userGesture: boolean): void {
+function getSession(userGesture: boolean): CueSession | null {
+  if (document.hidden) return null;
+  if (session && session.context.state !== 'closed') return session;
+  if (!userGesture || typeof globalThis.AudioContext !== 'function') return null;
+  stopInterfaceCues();
+  session = {
+    context: new AudioContext(),
+    buffers: new Map(),
+    playing: null,
+    idleTimer: null,
+    parked: null,
+    waking: null,
+    pending: null,
+    queued: null,
+    retained: false,
+  };
+  return session;
+}
+
+function ready(current: CueSession): boolean {
+  return current.context.state === 'running' && !current.parked && !current.waking;
+}
+
+function canWake(current: CueSession, userGesture: boolean): boolean {
+  return userGesture || (current.parked !== null && current.context.state === 'suspended');
+}
+
+function discardPending(current: CueSession): void {
+  current.pending = null;
+  current.queued = null;
+  current.waking?.cancel();
+}
+
+function wake(current: CueSession): Promise<boolean> {
+  if (current.waking) return current.waking.settled;
+  clearIdleTimer(current);
+  const parked = current.parked;
+  current.parked = null;
+  let done: (ready: boolean) => void;
+  const settled = new Promise<boolean>((resolve) => {
+    done = resolve;
+  });
+  const settle = (resumed: boolean): void => {
+    if (current.waking?.settled !== settled) return;
+    clearTimeout(deadline);
+    current.waking = null;
+    const pending = current.pending;
+    current.pending = null;
+    const succeeded =
+      resumed && session === current && current.context.state === 'running' && !document.hidden;
+    done(succeeded);
+    if (!succeeded) {
+      if (session === current) stopInterfaceCues();
+      return;
+    }
+    pending?.();
+    scheduleIdle(current);
+  };
+  const deadline = setTimeout(() => settle(false), WAKE_DEADLINE_MS);
+  current.waking = { settled, cancel: () => settle(false) };
+  try {
+    const resume = () => (session === current ? current.context.resume() : undefined);
+    const running = parked ? parked.then(resume) : current.context.resume();
+    void running.then(() => settle(true)).catch(() => settle(false));
+  } catch {
+    settle(false);
+  }
+  return settled;
+}
+
+/** Call synchronously from a trusted gesture. Audio plays only on a separate cue request. */
+export async function prepareInterfaceCues(): Promise<boolean> {
+  try {
+    const current = getSession(true);
+    if (!current) return false;
+    if (!ready(current)) return await wake(current);
+    scheduleIdle(current);
+    return true;
+  } catch {
+    // Audio may be unavailable in a WebView or blocked by device policy.
+    return false;
+  }
+}
+
+/** Volume is a percentage. A preview while disabled only keeps audio for its short idle window. */
+export function playInterfaceCue(
+  cue: InterfaceCue,
+  volume: number,
+  userGesture: boolean,
+  options: InterfaceCueOptions = {},
+): void {
   if (!Number.isFinite(volume) || volume <= 0) return;
   try {
-    if (!session || session.context.state === 'closed') {
-      if (!userGesture || typeof globalThis.AudioContext !== 'function') return;
-      stopInterfaceCues();
-      session = { context: new AudioContext(), buffers: new Map(), playing: null, request: 0 };
-    }
-    const current = session;
-    const { context } = current;
-    if (context.state === 'running') {
-      current.request += 1;
-      startCue(current, cue, volume);
-    } else if (userGesture) {
-      const request = ++current.request;
-      void context
-        .resume()
-        .then(() => {
-          if (session === current && request === current.request && context.state === 'running') {
-            startCue(current, cue, volume);
-          }
-        })
-        .catch(() => undefined);
+    const current = getSession(userGesture);
+    if (!current) return;
+    if (ready(current)) startCue(current, cue, volume, options);
+    else if (canWake(current, userGesture)) {
+      current.pending = () => startCue(current, cue, volume, options);
+      void wake(current);
     }
   } catch {
     // Audio may be unavailable in a WebView or blocked by device policy.
@@ -230,6 +365,8 @@ export function stopInterfaceCues(): void {
   session = null;
   if (!current) return;
   try {
+    clearIdleTimer(current);
+    discardPending(current);
     stopPlaying(current);
     if (current.context.state !== 'closed') void current.context.close().catch(() => undefined);
   } catch {

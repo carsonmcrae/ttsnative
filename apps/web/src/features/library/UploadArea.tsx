@@ -20,7 +20,7 @@ import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
 import { Popover } from '@/components/ui/Menu';
 import { IndeterminateBar } from '@/components/ui/Spinner';
 import { cn } from '@/lib/cn';
-import { playInterfaceSound } from '@/lib/interfaceSounds';
+import { announceBatch, announceOperation, operationCallback } from '@/lib/operationSounds';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { SpeechMarksOption } from './SpeechMarksOption';
 
@@ -116,7 +116,7 @@ export function useDocumentIntake() {
         if (single && 'documentId' in outcome && active.current) {
           busy.current = false;
           setState(null);
-          playInterfaceSound('success');
+          announceOperation('completed');
           void navigate(`/read/${outcome.documentId}`);
           return;
         }
@@ -125,8 +125,10 @@ export function useDocumentIntake() {
       }
       busy.current = false;
       if (active.current) {
-        playInterfaceSound(
-          outcomes.some((outcome) => 'documentId' in outcome) ? 'success' : 'failure',
+        announceBatch(
+          outcomes.filter((outcome) => 'documentId' in outcome).length,
+          total,
+          'completed',
         );
         setState({ kind: 'finished', outcomes, total });
       }
@@ -156,12 +158,13 @@ export function PasteTextDialog({
       { text, speechMarks: marks, ...(title.trim() ? { title: title.trim() } : {}) },
       {
         onSuccess: (document) => {
-          playInterfaceSound('success');
+          announceOperation('completed');
           onOpenChange(false);
           setText('');
           setTitle('');
           void navigate(`/read/${document.id}`);
         },
+        onError: operationCallback('failed'),
       },
     );
   return (

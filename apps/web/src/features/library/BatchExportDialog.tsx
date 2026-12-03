@@ -20,6 +20,7 @@ import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Select } from '@/components/ui/Field';
 import { FORMATS } from '@/features/exports/exportText';
 import { reportError, type ErrorReport } from '@/lib/errorReports';
+import { announceBatch } from '@/lib/operationSounds';
 import { BATCH_FORMATS, BatchBookOptions } from './BatchBookOptions';
 import type { BatchFormat, BookOptions } from './BatchBookOptions';
 
@@ -73,6 +74,7 @@ export function BatchExportDialog({
     if (starting.current) return;
     starting.current = true;
     setBusy(true);
+    let accepted = 0;
     try {
       for (const { id, progress } of remaining) {
         const chosen = options.get(id);
@@ -91,11 +93,13 @@ export function BatchExportDialog({
             useCover: true,
           });
           result = { kind: 'added', message: 'Added to Exports' };
+          accepted += 1;
         } catch (error) {
           result = failedRequest(error);
         }
         setOutcomes((previous) => new Map(previous).set(id, result));
       }
+      announceBatch(accepted, remaining.length, 'started');
     } finally {
       starting.current = false;
       setBusy(false);

@@ -23,6 +23,7 @@ import { Section } from '@/components/ui/Layout';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { allBookDownloadsWarning } from '@/features/library/bookFiles';
 import { formatBytes, pluralize } from '@/lib/format';
+import { operationCallback } from '@/lib/operationSounds';
 
 function BookControls({ books }: Readonly<{ books: IncludedBooksStatus }>) {
   const update = useUpdateIncludedBooks();
@@ -107,7 +108,13 @@ function BookControls({ books }: Readonly<{ books: IncludedBooksStatus }>) {
         confirmLabel="Remove downloads"
         destructive={false}
         busy={remove.isPending}
-        onConfirm={() => remove.mutate(undefined, { onSettled: () => setConfirm(false) })}
+        onConfirm={() =>
+          remove.mutate(undefined, {
+            onSuccess: operationCallback('deleted'),
+            onError: operationCallback('failed'),
+            onSettled: () => setConfirm(false),
+          })
+        }
       />
     </div>
   );

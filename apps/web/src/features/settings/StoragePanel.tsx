@@ -15,6 +15,7 @@ import { api, describeError } from '@/api/client';
 import type { CleanupResult, StorageOverview } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Dialog';
+import { announceOperation, operationCallback } from '@/lib/operationSounds';
 import { Banner, ProgressBar, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Input, Select } from '@/components/ui/Field';
 import { usePlayer } from '@/features/player/PlayerProvider';
@@ -136,11 +137,17 @@ export function StoragePanel() {
   const [pending, setPending] = useState<StorageAction | null>(null);
   const change = useMutation({
     mutationFn: runStorageAction,
-    onSuccess: (_result, action) => {
+    onSuccess: (result, action) => {
+      if (typeof result === 'string') announceOperation('deleted');
+      else if (result.failedEntries)
+        announceOperation(result.removedEntries ? 'partial' : 'failed');
+      else if (action.kind === 'limit') announceOperation('completed');
+      else if (result.removedEntries) announceOperation('deleted');
       if (action.kind === 'document' && controller.getState().document?.id === action.item.id) {
         controller.unload();
       }
     },
+    onError: operationCallback('failed'),
     onSettled: async (_result, _error, action) => {
       setPending(null);
       const updated: Record<StorageAction['kind'], readonly string[]> = {

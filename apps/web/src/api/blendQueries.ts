@@ -9,6 +9,7 @@
  *   (features/studio/MatchedVoice) or other voices.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { announceOperation, operationCallback } from '@/lib/operationSounds';
 import { api } from './client';
 import { keys } from './queries';
 import type { components } from './schema.gen';
@@ -27,14 +28,16 @@ export function useBlends() {
   });
 }
 
-function useBlendMutation<Input, Result>(run: (input: Input) => Promise<Result>) {
+function useBlendMutation<Input, Result>(run: (input: Input) => Promise<Result>, deletion = false) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: run,
     onSuccess: () => {
+      if (deletion) announceOperation('deleted');
       void client.invalidateQueries({ queryKey: BLENDS });
       void client.invalidateQueries({ queryKey: keys.voices });
     },
+    ...(deletion && { onError: operationCallback('failed') }),
   });
 }
 
@@ -45,8 +48,9 @@ export function useCreateBlend() {
 }
 
 export function useDeleteBlend() {
-  return useBlendMutation((id: string) =>
-    api<null>(`/api/voice-profiles/blends/${id}`, { method: 'DELETE' }),
+  return useBlendMutation(
+    (id: string) => api<null>(`/api/voice-profiles/blends/${id}`, { method: 'DELETE' }),
+    true,
   );
 }
 

@@ -11,7 +11,12 @@ import {
   useAppearanceSetting,
 } from './appearanceSetting';
 import { clampVolume } from './deviceSettings';
-import { playInterfaceCue, stopInterfaceCues, type InterfaceCue } from './interfaceCueAudio';
+import {
+  playInterfaceCue,
+  stopInterfaceCues,
+  type InterfaceCue,
+  type InterfaceCueOptions,
+} from './interfaceCueAudio';
 
 export const INTERFACE_SOUNDS_KEY = 'ltts.interfaceSounds';
 
@@ -46,18 +51,16 @@ export function resetInterfaceSounds(): void {
   saveInterfaceSoundSettings(DEFAULTS);
 }
 
-export function playInterfaceSound(cue: InterfaceCue, userGesture = false): void {
+export function playInterfaceSound(
+  cue: InterfaceCue,
+  userGesture = false,
+  options?: Pick<InterfaceCueOptions, 'outcome'>,
+): void {
+  if (document.hidden) return;
   const { enabled, volume } = decode(readAppearanceSetting(INTERFACE_SOUNDS_KEY));
-  if (enabled) playInterfaceCue(cue, volume, userGesture);
-}
-
-export function afterInterfaceSound(cue: InterfaceCue, action: () => void): () => void {
-  return () => {
-    playInterfaceSound(cue);
-    action();
-  };
+  if (enabled) playInterfaceCue(cue, volume, userGesture, options);
 }
 
 export function previewInterfaceSound(cue: InterfaceCue, volume: number, event: MouseEvent): void {
-  if (event.isTrusted) playInterfaceCue(cue, volume, true);
+  if (event.isTrusted) playInterfaceCue(cue, volume, true, { previewOnly: true });
 }

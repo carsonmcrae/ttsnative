@@ -10,7 +10,6 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useState } from 'react';
-import { afterInterfaceSound } from '@/lib/interfaceSounds';
 import {
   useCreateCollection,
   useCreateFolder,
@@ -259,9 +258,7 @@ export function DeleteFolderDialog({
       }
       confirmLabel="Delete folder"
       busy={remove.isPending}
-      onConfirm={() =>
-        remove.mutate(folder.id, { onSuccess: afterInterfaceSound('trash', onClose) })
-      }
+      onConfirm={() => remove.mutate(folder.id, { onSuccess: onClose })}
     />
   );
 }
@@ -279,9 +276,7 @@ export function DeleteCollectionDialog({
       description={`Its ${pluralize(collection.documentCount, 'document')} stay in your library.`}
       confirmLabel="Delete collection"
       busy={remove.isPending}
-      onConfirm={() =>
-        remove.mutate(collection.id, { onSuccess: afterInterfaceSound('trash', onClose) })
-      }
+      onConfirm={() => remove.mutate(collection.id, { onSuccess: onClose })}
     />
   );
 }

@@ -14,3 +14,4 @@ docs: changed
 ## Improved
 
 - See more accurate descriptions of several built-in narration effects when choosing sounds for a book.
+- Preview all 12 interface sounds and hear distinct feedback for completed or failed actions without cutting off cues during rapid interactions.

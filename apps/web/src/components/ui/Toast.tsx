@@ -9,7 +9,7 @@
 import { CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
-import { playInterfaceSound } from '@/lib/interfaceSounds';
+import { announceOperation } from '@/lib/operationSounds';
 import { IconButton } from './Button';
 import { ErrorReference } from './ErrorReference';
 
@@ -72,7 +72,8 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
     (tone, title, description, cue) => {
       const id = nextId.current++;
       setItems((current) => [...current.slice(-3), { id, tone, title, description }]);
-      if (tone !== 'info') playInterfaceSound(tone === 'success' ? (cue ?? 'success') : 'failure');
+      if (tone !== 'info')
+        announceOperation(tone === 'error' ? 'failed' : cue === 'trash' ? 'deleted' : 'completed');
       if (tone !== 'error') globalThis.setTimeout(() => dismiss(id), AUTO_DISMISS_MS);
     },
     [dismiss],

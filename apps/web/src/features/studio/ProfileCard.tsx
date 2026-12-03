@@ -13,6 +13,7 @@
  */
 import { Check, Pencil, Play, Square, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { operationCallback } from '@/lib/operationSounds';
 import {
   useDeleteProfile,
   usePreferences,
@@ -153,6 +154,7 @@ export function ProfileCard({
           'trash',
         );
       },
+      onError: operationCallback('failed'),
     });
 
   return (

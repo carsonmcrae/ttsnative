@@ -9,6 +9,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api/client';
+import { announceOperation, operationCallback } from '@/lib/operationSounds';
 import type {
   SfxAnalysis,
   SfxAnalysisRequest,
@@ -46,17 +47,20 @@ function useArrangementMutation<Input, Output>(
   documentId: string,
   run: (input: Input) => Promise<Output>,
   replaces: boolean,
+  deletion = false,
 ) {
   const client = useQueryClient();
   const key = sfxKeys.effects(documentId);
   return useMutation({
     mutationFn: run,
     onSuccess: (data) => {
+      if (deletion) announceOperation('deleted');
       if (replaces) {
         const { effects, analyses } = data as unknown as SfxDocument;
         client.setQueryData<SfxDocument>(key, { effects, analyses });
       } else void client.invalidateQueries({ queryKey: key });
     },
+    ...(deletion && { onError: operationCallback('failed') }),
   });
 }
 
@@ -90,6 +94,7 @@ export function useRemoveSoundEffect(documentId: string) {
     (id: string) =>
       api<void>(`/api/documents/${documentId}/sound-effects/${id}`, { method: 'DELETE' }),
     false,
+    true,
   );
 }
 

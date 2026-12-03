@@ -6,6 +6,7 @@
  * Does NOT belong: Reader controls or remapping active playback.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { announceOperation } from '@/lib/operationSounds';
 import { ApiError, api } from './client';
 import { keys } from './queries';
 import type {
@@ -123,11 +124,15 @@ export function useDocumentCommentChange(id: string) {
       }
       return api<void>(path + '/' + change.id, { method: 'DELETE' });
     },
-    onSuccess: async () => {
+    onSuccess: async (_result, change) => {
+      if (change.mode === 'delete') announceOperation('deleted');
       await Promise.all([
         client.invalidateQueries({ queryKey: commentKey(id) }),
         client.invalidateQueries({ queryKey: globalSearch }),
       ]);
+    },
+    onError: (_error, change) => {
+      if (change.mode === 'delete') announceOperation('failed');
     },
   });
 }

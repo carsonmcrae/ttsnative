@@ -11,6 +11,7 @@
  * Does NOT belong: Presentation, or the generic job polling (`useJob` in queries.ts).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { operationCallback } from '@/lib/operationSounds';
 import { api } from './client';
 import { isJobActive, keys } from './queries';
 import type { components } from './schema.gen';
@@ -69,14 +70,20 @@ export function useExportDetail(id: string | null, enabled: boolean) {
 }
 
 /** Caches the job an export call answered with and refreshes the export list. */
-function useExportMutation<Input>(run: (input: Input) => Promise<JobOut>) {
+function useExportMutation<Input>(
+  run: (input: Input) => Promise<JobOut>,
+  onAccepted?: (job: JobOut) => void,
+  onError?: () => void,
+) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: run,
     onSuccess: (job) => {
+      onAccepted?.(job);
       client.setQueryData(keys.job(job.id), job);
       void client.invalidateQueries({ queryKey: exportKeys.all });
     },
+    ...(onError && { onError }),
   });
 }
 
@@ -87,9 +94,14 @@ export function useStartExport() {
 }
 
 /** Pause keeps the saved sentences, cancel discards them, resume carries on under the same job. */
-export function useExportAction(action: 'pause' | 'cancel' | 'resume') {
-  return useExportMutation((exportId: string) =>
-    api<JobOut>(`/api/exports/${exportId}/${action}`, { method: 'POST' }),
+export function useExportAction(
+  action: 'pause' | 'cancel' | 'resume',
+  onAccepted?: (job: JobOut) => void,
+) {
+  return useExportMutation(
+    (exportId: string) => api<JobOut>(`/api/exports/${exportId}/${action}`, { method: 'POST' }),
+    onAccepted,
+    operationCallback('failed'),
   );
 }
 
@@ -97,7 +109,10 @@ export function useDeleteExport() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (exportId: string) => api<void>(`/api/exports/${exportId}`, { method: 'DELETE' }),
-    onSuccess: () => client.invalidateQueries({ queryKey: exportKeys.all }),
+    onSuccess: operationCallback('deleted', () =>
+      client.invalidateQueries({ queryKey: exportKeys.all }),
+    ),
+    onError: operationCallback('failed'),
   });
 }
 
