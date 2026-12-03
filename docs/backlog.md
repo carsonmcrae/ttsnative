@@ -61,9 +61,9 @@ record. GitHub reported no open repository issues during the review.
   excluded from automatic suggestions, and review long-form voice quality and pronunciation.
   Consider vetted replacements for effects listeners judge unconvincing.
   [Music measurements](architecture/background-music.md) · [Sound effects review](research/sound-effects-report.md#remaining-blockers-and-readiness) · [Voice audition](readiness/2.4.0/voices-and-feature-review.md#private-voice-audition)
-- **External interoperability.** Verify playback and highlighting in an independent Media Overlay
-  reader, send and reopen an export on a real Audiobookshelf instance, and verify the agent helper
-  on physical FAT32/exFAT media. No self-contained Audiobookshelf runtime or running container
+- **External interoperability.** Send and reopen an export on a real Audiobookshelf instance and
+  verify file integrity, metadata, and failure handling. Verify the agent helper on physical
+  FAT32/exFAT media. No self-contained Audiobookshelf runtime or running container
   endpoint was available on 2026-12-03. The available volumes were fixed NTFS, so physical
   FAT32/exFAT verification remains open.
   [2.2.0 evidence gaps](readiness/2.2.0/feature-matrix.md#evidence-gaps) · [Output compatibility](readiness/2.3.0/acceptance.md#output-compatibility-follow-up)
@@ -190,6 +190,11 @@ record. GitHub reported no open repository issues during the review.
 - Two real Kokoro read-along exports passed W3C EPUBCheck 5.4.0. The synthetic fixtures covered
   a cover, Unicode text, multiple chapters and a minimal book. FFmpeg decoded all embedded MP3
   tracks. [Export workflow](wiki/Exporting-Audio.md)
+- Thorium Desktop 3.5.1 opened the covered, two-chapter Kokoro export in a disposable Windows
+  profile. Automated UI observations verified Media Overlay playback, the active sentence
+  highlight, automatic advance into Chapter 2, and a jump back to Chapter 1 from the table of
+  contents. Audio output was not assessed by listening.
+  [Thorium release](https://github.com/edrlab/thorium-reader/releases/tag/v3.5.1) · [Export workflow](wiki/Exporting-Audio.md)
 - Chromium completed a 29.1 MB synthetic `.ttsvoice` transfer through Voice Studio. Preview left
   the library unchanged, import required consent, and re-export preserved the conditioning and
   style bytes. Import re-normalized the reference WAV and preserved its sample rate and length.
