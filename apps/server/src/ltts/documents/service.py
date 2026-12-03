@@ -35,7 +35,7 @@ from ltts.documents.markdown_review import (
     reading_sample,
 )
 from ltts.documents.normalize import clean_inline, word_count
-from ltts.documents.originals import PreviewFile, Source
+from ltts.documents.originals import PreviewFile, Source, display_filename
 from ltts.documents.repository import DocumentRepository
 from ltts.documents.sandbox import extract_isolated
 from ltts.documents.schemas import (
@@ -101,13 +101,6 @@ def _checked(rows: list[Annotation]) -> list[Annotation]:
         if not KINDS[kind](value):
             raise ValueError(f"invalid {kind} annotation")
     return rows
-
-
-def display_filename(filename: str) -> str:
-    """A safe label for the UI: base name only, no control characters, bounded length."""
-    base = filename.replace("\\", "/").rsplit("/", 1)[-1]
-    cleaned = "".join(ch for ch in base if ch.isprintable()).strip()
-    return cleaned[:MAX_TITLE_CHARS] or "document"
 
 
 class DocumentService:
@@ -191,7 +184,7 @@ class DocumentService:
     ) -> DocumentDetail:
         try:
             self._check_capacity()
-            label = display_filename(filename)
+            label = display_filename(filename, MAX_TITLE_CHARS)
             doc_type = detect_type(path, label)
             extraction = self._run_extraction(path, doc_type, Path(label).stem)
             if title is not None:
@@ -218,7 +211,7 @@ class DocumentService:
     def preview_markdown(self, path: Path, filename: str, size: int, sha256: str) -> MarkdownPreview:
         """Preview an upload without adding it to the library or changing the original bytes."""
         try:
-            label = display_filename(filename)
+            label = display_filename(filename, MAX_TITLE_CHARS)
             if detect_type(path, label) is not DocumentType.MARKDOWN:
                 raise UnsupportedDocumentError("Choose a Markdown file to review.", code="markdown_required")
             limit = self._markdown_draft_limit()
@@ -293,7 +286,7 @@ class DocumentService:
             code="simple_tts_text_limit",
         )
         try:
-            label = display_filename(filename)
+            label = display_filename(filename, MAX_TITLE_CHARS)
             if Path(label).suffix.lower() not in _SIMPLE_TTS_EXTENSIONS:
                 raise UnsupportedDocumentError(
                     "Choose a TXT, Markdown, PDF, DOCX, or EPUB file. Open other supported formats in the Library.",
@@ -319,7 +312,7 @@ class DocumentService:
         self, path: Path, filename: str, size: int, sha256: str, first: int, last: int | None
     ) -> PdfPreview:
         try:
-            label = display_filename(filename)
+            label = display_filename(filename, MAX_TITLE_CHARS)
             doc_type = detect_type(path, label)
             if doc_type is not DocumentType.PDF:
                 raise DocumentExtractionError("Choose a PDF to review its pages.", code="pdf_required")

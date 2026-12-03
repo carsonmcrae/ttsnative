@@ -26,6 +26,13 @@ from ltts.errors import DocumentExtractionError, InsufficientStorageError, NotFo
 CHUNK = 256 * 1024
 
 
+def display_filename(filename: str, max_chars: int) -> str:
+    """Use a printable, bounded base name as the document's upload label."""
+    base = filename.replace("\\", "/").rsplit("/", 1)[-1]
+    cleaned = "".join(ch for ch in base if ch.isprintable()).strip()
+    return cleaned[:max_chars] or "document"
+
+
 def source_extension(file_type: str) -> str:
     return "txt" if file_type == "paste" else file_type
 

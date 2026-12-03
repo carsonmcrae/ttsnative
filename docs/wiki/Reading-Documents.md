@@ -14,11 +14,9 @@
 A file's contents must match its extension: a text file renamed to `.pdf`, for example, is refused.
 Password-protected PDFs are refused too; remove the password and upload the file again.
 
-TTSNative processes files on your computer and keeps the imported source with the library document so you can download it later.
-
-When you import FictionBook (`.fb2` or `.fb2.zip`) or an older unprotected Kindle book (`.mobi`),
-the Library shows the author and language from the book when available. You can edit the author in
-the document's details.
+TTSNative processes files on your computer and keeps the original so you can download it later.
+For FictionBook (`.fb2` or `.fb2.zip`) and older unprotected Kindle books (`.mobi`), the Library
+shows author and language when available. You can edit the author in the document's details.
 
 Markdown line breaks stay inside a paragraph. Blank lines start another paragraph. See [Writing desk and Markdown review](../guides/writing-desk.md) to create a new manuscript or review a file before adding it.
 
