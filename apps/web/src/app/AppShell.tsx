@@ -26,6 +26,7 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { useEngines } from '@/api/queries';
 import type { EngineInfo } from '@/api/types';
+import { BrandHomeLink } from '@/components/ui/BrandHomeLink';
 import { cn } from '@/lib/cn';
 import { readDeviceSetting, saveDeviceSetting } from '@/lib/deviceSettings';
 import { isDesktop } from '@/lib/desktop';
@@ -77,22 +78,6 @@ const NAV: readonly {
 ];
 const NAV_GROUPS = ['Documents', 'Voice tools', 'App'];
 const SIDEBAR = 'ttsnative.sidebar.collapsed';
-
-function Brand() {
-  return (
-    <Link
-      to="/library"
-      aria-label="TTSNative Home"
-      title="Library home"
-      className="flex min-w-0 items-center gap-2.5 rounded-md focus-visible:outline-2 focus-visible:outline-accent"
-    >
-      <img src="/favicon.svg" alt="" className="size-8 shrink-0" />
-      <span className="truncate text-[15px] font-bold tracking-tight group-data-[collapsed=true]:sr-only">
-        TTS<span className="text-accent-text">Native</span>
-      </span>
-    </Link>
-  );
-}
 
 /** Sidebar status for the default voice engine (and whether the local server answers at all). */
 function engineStatus(offline: boolean, engines: readonly EngineInfo[] | undefined) {
@@ -171,7 +156,7 @@ function Sidebar({ onSearch }: Readonly<{ onSearch: () => void }>) {
       className="group hidden w-(--app-sidebar-width) shrink-0 flex-col gap-4 border-r border-line bg-sidebar px-2.5 py-3 md:flex"
     >
       <div className="flex min-h-9 items-center justify-between px-1 group-data-[collapsed=true]:flex-col group-data-[collapsed=true]:gap-2 group-data-[collapsed=true]:px-0">
-        <Brand />
+        <BrandHomeLink />
         <button
           type="button"
           aria-label={label}

@@ -13,17 +13,21 @@ import {
   Ellipsis,
   ListTree,
   Maximize2,
+  Minus,
   PanelTop,
+  Plus,
   Type,
   Minimize2,
   Pause,
   Play,
   Search,
 } from 'lucide-react';
-import { useId, type RefObject } from 'react';
+import { useEffect, useId, useRef, type MouseEvent, type RefObject } from 'react';
+import { useNavigate } from 'react-router';
 import type { DocumentDetail, SectionOut } from '@/api/types';
 import { ErrorStrip } from '@/features/player/PlayerParts';
 import type { useReaderPosition } from './useReaderPosition';
+import { BrandHomeLink } from '@/components/ui/BrandHomeLink';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { FailureBanner } from '@/components/ui/RecoverableError';
@@ -183,6 +187,45 @@ function ReadingProgress({ progress }: Readonly<Pick<ReaderActions, 'progress'>>
   );
 }
 
+function ReadingZoom({ zoom }: Readonly<Pick<Mode, 'zoom'>>) {
+  const level = useId();
+  return (
+    <div
+      role="group"
+      aria-label="Reading zoom"
+      aria-describedby={level}
+      className="mb-1 flex items-center gap-px border-b border-line px-1 pb-1"
+    >
+      <span className="min-w-0 flex-1 text-sm font-medium">Reading zoom</span>
+      <IconButton
+        label="Zoom out"
+        icon={<Minus size={18} aria-hidden="true" />}
+        className="size-[44px]"
+        disabled={zoom.lower === undefined}
+        onClick={() => zoom.resizePage(zoom.lower)}
+      />
+      <Button
+        aria-label="Reset reading zoom"
+        title="Reset reading zoom"
+        variant="ghost"
+        className="min-h-[44px] min-w-[44px] px-2 tabular-nums"
+        onClick={zoom.reset}
+      >
+        <span id={level} aria-live="polite">
+          {zoom.level}%
+        </span>
+      </Button>
+      <IconButton
+        label="Zoom in"
+        icon={<Plus size={18} aria-hidden="true" />}
+        className="size-[44px]"
+        disabled={zoom.higher === undefined}
+        onClick={() => zoom.resizePage(zoom.higher)}
+      />
+    </div>
+  );
+}
+
 function ImmersiveControls({
   mode,
   trigger,
@@ -196,17 +239,56 @@ function ImmersiveControls({
   }
 >) {
   const id = useId();
-  const { fullscreen } = mode;
+  const actionsRoot = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  const { controlsOpen, fullscreen, setControlsOpen } = mode;
+
+  useEffect(() => {
+    if (!controlsOpen) return;
+    const dismissOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !actionsRoot.current?.contains(event.target))
+        setControlsOpen(false);
+    };
+    document.addEventListener('pointerdown', dismissOutside, true);
+    return () => document.removeEventListener('pointerdown', dismissOutside, true);
+  }, [controlsOpen, setControlsOpen]);
+
   const closeMode = async () => {
     if (await fullscreen.exit()) mode.switchMode(false);
+  };
+
+  const openHome = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (
+      !document.fullscreenElement ||
+      event.button !== 0 ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    )
+      return;
+    event.preventDefault();
+    void fullscreen.exit().then((exited) => {
+      if (exited) void navigate('/library');
+      else setControlsOpen(true);
+    });
   };
 
   return (
     <div className="pointer-events-none sticky top-0 z-20 mx-auto max-w-4xl pt-2 pb-2">
       <div className={mode.toolbarVisible ? 'immersive-toolbar' : 'flex justify-end'}>
-        <div className="flex items-center gap-px">
-          {mode.toolbarVisible ? <PrimaryControls {...actions} /> : null}
-          <div className="pointer-events-auto relative">
+        <div className="relative flex items-center gap-px">
+          {mode.toolbarVisible ? (
+            <>
+              <BrandHomeLink
+                iconOnly
+                className="min-[1120px]:absolute min-[1120px]:right-full min-[1120px]:mr-2"
+                onClick={openHome}
+              />
+              <PrimaryControls {...actions} />
+            </>
+          ) : null}
+          <div ref={actionsRoot} className="pointer-events-auto relative">
             <Button
               ref={trigger}
               aria-expanded={mode.controlsOpen}
@@ -239,10 +321,14 @@ function ImmersiveControls({
             >
               {!mode.toolbarVisible ? (
                 <div className="mb-1 border-b border-line pb-1">
-                  <PrimaryControls {...actions} />
+                  <div className="flex items-center gap-px">
+                    <BrandHomeLink iconOnly onClick={openHome} />
+                    <PrimaryControls {...actions} />
+                  </div>
                   <ReadingProgress progress={actions.progress} />
                 </div>
               ) : null}
+              <ReadingZoom zoom={mode.zoom} />
               <div className="grid gap-0.5">
                 <Button
                   variant="ghost"

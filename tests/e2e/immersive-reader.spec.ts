@@ -45,6 +45,7 @@ const exitButton = (page: Page) =>
   actions(page).getByRole('button', { name: 'Exit immersive reading mode', exact: true });
 const progress = (page: Page) => page.getByLabel('Listening progress');
 const reader = (page: Page) => page.locator('[data-immersive-reader]');
+const home = (page: Page) => reader(page).getByRole('link', { name: 'TTSNative Home' });
 const column = (page: Page) =>
   page.locator('.reader-text').filter({ has: page.locator('.reader-seg') });
 
@@ -76,22 +77,26 @@ async function openActions(page: Page) {
   return actions(page);
 }
 
+async function enterFullscreen(page: Page) {
+  await (await openActions(page)).getByRole('button', { name: 'Enter fullscreen' }).click();
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+}
+
 async function checkFullscreen(
   page: Page,
   testInfo: TestInfo,
-  checkPlayback?: () => Promise<void>,
+  checkPlayback?: (fullscreen: boolean) => Promise<void>,
 ) {
   if (!(await page.evaluate(() => document.fullscreenEnabled))) {
     testInfo.annotations.push({ type: 'fullscreen', description: 'Fullscreen API unavailable' });
     return;
   }
   const isFullscreen = () => page.evaluate(() => document.fullscreenElement !== null);
-  await (await openActions(page)).getByRole('button', { name: 'Enter fullscreen' }).click();
-  await expect.poll(isFullscreen).toBe(true);
-  await checkPlayback?.();
+  await enterFullscreen(page);
+  await checkPlayback?.(true);
   await (await openActions(page)).getByRole('button', { name: 'Exit fullscreen' }).click();
   await expect.poll(isFullscreen).toBe(false);
-  await checkPlayback?.();
+  await checkPlayback?.(false);
   await expect(reader(page)).toBeVisible();
   if ((await controlsButton(page).getAttribute('aria-expanded')) === 'true')
     await controlsButton(page).press('Escape');
@@ -136,6 +141,12 @@ test('supports a keyboard-accessible toolbar, Zen, fullscreen and device prefere
   await expect(page.getByRole('region', { name: 'Audio player' })).toBeHidden();
   await expect(progress(page)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await expect(home(page)).toHaveAttribute('href', '/library');
+
+  await openActions(page);
+  await reader(page).getByRole('heading', { level: 1, name: title, exact: true }).click();
+  await expect(actions(page)).toBeHidden();
+  await expect(controlsButton(page)).toHaveAttribute('aria-expanded', 'false');
 
   expect(
     Number.parseFloat(await indent.evaluate((paragraph) => getComputedStyle(paragraph).textIndent)),
@@ -157,6 +168,7 @@ test('supports a keyboard-accessible toolbar, Zen, fullscreen and device prefere
   await screenshot(page, testInfo, 'immersive-desktop-zen');
 
   await controlsButton(page).press('Enter');
+  await expect(actions(page).getByRole('link', { name: 'TTSNative Home' })).toBeVisible();
   await actions(page).getByRole('button', { name: 'Show reading toolbar' }).press('Enter');
   await expect(progress(page)).toBeVisible();
   await expect(actions(page)).toBeHidden();
@@ -204,9 +216,21 @@ test('supports a keyboard-accessible toolbar, Zen, fullscreen and device prefere
   await expect.poll(fontSize).toBeGreaterThan(previousSize);
 
   await enterButton(page).click();
+  const zoom = (await openActions(page)).getByRole('group', { name: 'Reading zoom' });
+  const resetZoom = zoom.getByRole('button', { name: 'Reset reading zoom' });
+  await expect(resetZoom).toHaveText('100%');
+  await zoom.getByRole('button', { name: 'Zoom out' }).click();
+  await expect(resetZoom).not.toHaveText('100%');
+  const savedZoom = await resetZoom.innerText();
+  expect(Number.parseInt(savedZoom, 10)).toBeLessThan(100);
   await page.reload();
   await expect(reader(page)).toBeVisible();
   await expect(controlsButton(page)).toHaveAttribute('aria-expanded', 'false');
+  await openActions(page);
+  await expect(resetZoom).toHaveText(savedZoom);
+  await resetZoom.click();
+  await expect(resetZoom).toHaveText('100%');
+  await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 768, height: 1024 });
   const saved = await openPreferences(page);
   await expect(
@@ -234,6 +258,15 @@ test('supports a keyboard-accessible toolbar, Zen, fullscreen and device prefere
   await expect(page.getByRole('group', { name: 'Text selection tools' })).toBeVisible();
   await enterButton(page).click();
   expect(await page.evaluate(() => document.getSelection()?.toString())).toBe(passage);
+  await page.evaluate(() => document.getSelection()?.removeAllRanges());
+
+  if (await page.evaluate(() => document.fullscreenEnabled)) await enterFullscreen(page);
+  await home(page).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(
+    page.getByRole('main').getByRole('heading', { name: 'Library', exact: true }),
+  ).toBeVisible();
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
 });
 
 async function selectPassage(sentence: Locator) {
@@ -257,6 +290,13 @@ test('fits a short phone and keeps touch controls, chapters and selection usable
   await expect(controlsButton(page)).toHaveAttribute('aria-expanded', 'false');
   const { width, height } = (await controlsButton(page).boundingBox())!;
   expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+  await expect(home(page)).toBeInViewport();
+  await controlsButton(page).tap();
+  await expect(actions(page)).toBeVisible();
+  // Tap the page gutter, where there is no sentence playback action.
+  await page.getByRole('main').tap({ position: { x: 4, y: 110 } });
+  await expect(actions(page)).toBeHidden();
+  await expect(controlsButton(page)).toHaveAttribute('aria-expanded', 'false');
   await expectNoHorizontalOverflow(page);
   await screenshot(page, testInfo, 'immersive-phone-light');
 
@@ -288,6 +328,38 @@ test('fits a short phone and keeps touch controls, chapters and selection usable
   await tools.getByRole('button', { name: 'Voice & effect', exact: true }).tap();
   await expect(page.getByRole('dialog', { name: 'Voice and effect' })).toBeVisible();
 });
+
+async function increaseFullscreenReadingZoom(page: Page) {
+  const measurements = () =>
+    reader(page).evaluate((book) => {
+      const glyphHeight = (element: Element) => {
+        const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode()!;
+        const range = document.createRange();
+        range.setStart(text, 0);
+        range.setEnd(text, 1);
+        return range.getBoundingClientRect().height;
+      };
+
+      return {
+        sentence: glyphHeight(book.querySelector('.reader-seg')!),
+        title: glyphHeight(book.querySelector('h1')!),
+        width: book.querySelector('.reader-text')!.getBoundingClientRect().width,
+      };
+    });
+  const zoom = (await openActions(page)).getByRole('group', { name: 'Reading zoom' });
+  const reset = zoom.getByRole('button', { name: 'Reset reading zoom' });
+  const before = await measurements();
+  const toolbarHeight = (await controlsButton(page).boundingBox())!.height;
+  await expect(reset).toHaveText('100%');
+  await zoom.getByRole('button', { name: 'Zoom in' }).click();
+  await expect.poll(async () => (await measurements()).sentence).toBeGreaterThan(before.sentence);
+  const after = await measurements();
+  const scale = Number.parseInt(await reset.innerText(), 10) / 100;
+  expect(scale).toBeGreaterThan(1);
+  expect(after.title).toBeGreaterThan(before.title);
+  expect(after.width / before.width).toBeCloseTo(scale, 1);
+  expect((await controlsButton(page).boundingBox())!.height).toBe(toolbarHeight);
+}
 
 type MediaProbe = { audio?: HTMLMediaElement; playCount: number; pauseCount: number };
 type MediaWindow = typeof globalThis & { narrationProbe: MediaProbe };
@@ -361,7 +433,8 @@ test.describe('narration demonstration', () => {
 
     const fullscreenPositions: number[] = [];
     let previousTime = during.time;
-    await checkFullscreen(page, testInfo, async () => {
+    await checkFullscreen(page, testInfo, async (fullscreen) => {
+      if (fullscreen) await increaseFullscreenReadingZoom(page);
       await expect.poll(async () => (await media()).time).toBeGreaterThan(previousTime);
       const current = await media();
       expect(current).toMatchObject(uninterrupted);

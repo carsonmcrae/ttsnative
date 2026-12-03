@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Device-local immersive layout and reversible Reader presentation changes.
- * Scope: Remember the mode and toolbar, preserve the visible passage through reflow,
+ * Scope: Remember the mode, toolbar and zoom, preserve the visible passage through reflow,
  *   and keep the escape and focus behavior local to the mounted Reader.
  * Does NOT belong: Narration state, the text renderer, or dialogs' own keyboard handling.
  */
@@ -19,6 +19,16 @@ import { readDeviceSetting, saveDeviceSetting } from '@/lib/deviceSettings';
 
 const MODE_KEY = 'ttsnative.reader.immersive';
 const TOOLBAR_KEY = 'ttsnative.reader.immersive.toolbar';
+const ZOOM_KEY = 'ttsnative.reader.immersive.zoom';
+const ZOOM_LEVELS = [80, 90, 100, 110, 125, 150, 175, 200] as const;
+const DEFAULT_ZOOM = 100;
+type ZoomLevel = (typeof ZOOM_LEVELS)[number];
+
+function readZoom(): ZoomLevel {
+  const saved = readDeviceSetting(ZOOM_KEY);
+  return ZOOM_LEVELS.find((level) => level === saved) ?? DEFAULT_ZOOM;
+}
+
 interface ReadingAnchor {
   scroller: HTMLElement;
   passage: Element;
@@ -51,30 +61,36 @@ export function useImmersiveMode(textRoot: RefObject<HTMLDivElement | null>) {
     () => readDeviceSetting(TOOLBAR_KEY) !== false,
   );
   const [playerOpen, setPlayerOpen] = useState(false);
+  const [zoom, setZoom] = useState(readZoom);
   const fullscreen = useReaderFullscreen();
   const entry = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const change = useRef<{ anchor?: ReadingAnchor | undefined; keepSelection: boolean } | null>(
-    null,
-  );
+  const change = useRef<{ anchor: ReadingAnchor | undefined; restoreFocus: boolean } | null>(null);
 
   const switchMode = (next: boolean) => {
     const selection = document.getSelection();
     const keepSelection = Boolean(
       selection?.isCollapsed === false && textRoot.current?.contains(selection.anchorNode),
     );
-    change.current = { anchor: visiblePassage(textRoot.current), keepSelection };
+    change.current = { anchor: visiblePassage(textRoot.current), restoreFocus: !keepSelection };
     setControlsOpen(false);
     setPlayerOpen(false);
     setActive(next);
     saveDeviceSetting(MODE_KEY, next);
   };
 
+  const resizePage = (next: ZoomLevel | undefined) => {
+    if (next === undefined || next === zoom) return;
+    change.current = { anchor: visiblePassage(textRoot.current), restoreFocus: false };
+    setZoom(next);
+    saveDeviceSetting(ZOOM_KEY, next);
+  };
+
   useLayoutEffect(() => {
     const pending = change.current;
     if (!pending) return;
     change.current = null;
-    if (!pending.keepSelection) (active ? trigger : entry).current?.focus({ preventScroll: true });
+    if (pending.restoreFocus) (active ? trigger : entry).current?.focus({ preventScroll: true });
     const anchor = pending.anchor;
     if (anchor?.passage.isConnected) {
       const moved =
@@ -83,7 +99,7 @@ export function useImmersiveMode(textRoot: RefObject<HTMLDivElement | null>) {
         anchor.offset;
       anchor.scroller.scrollTop += moved;
     }
-  }, [active]);
+  }, [active, zoom]);
 
   const closeControls = () => {
     setControlsOpen(false);
@@ -128,6 +144,7 @@ export function useImmersiveMode(textRoot: RefObject<HTMLDivElement | null>) {
     return () => window.removeEventListener('keydown', onKey);
   }, [active]);
 
+  const zoomIndex = ZOOM_LEVELS.indexOf(zoom);
   return {
     mode: {
       active,
@@ -139,6 +156,13 @@ export function useImmersiveMode(textRoot: RefObject<HTMLDivElement | null>) {
       toolbarVisible,
       toggleToolbar,
       fullscreen,
+      zoom: {
+        level: zoom,
+        lower: ZOOM_LEVELS[zoomIndex - 1],
+        higher: ZOOM_LEVELS[zoomIndex + 1],
+        resizePage,
+        reset: () => resizePage(DEFAULT_ZOOM),
+      },
     },
     entry,
     trigger,

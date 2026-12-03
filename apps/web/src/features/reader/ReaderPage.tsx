@@ -6,7 +6,7 @@
  * Does NOT belong: Playback internals or sentence rendering.
  */
 import { ListTree } from 'lucide-react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { ApiError, describeError } from '@/api/client';
 import { useDocument, usePreferences, useVoices } from '@/api/queries';
@@ -122,6 +122,9 @@ function Reader(props: Readonly<ReaderProps>) {
       className="mx-auto flex max-w-6xl gap-8 px-4 py-6 sm:px-8 sm:py-8"
       data-immersive-reader={mode.active ? '' : undefined}
       data-immersive-player={mode.playerOpen ? '' : undefined}
+      style={
+        mode.active ? ({ '--immersive-zoom': mode.zoom.level / 100 } as CSSProperties) : undefined
+      }
     >
       <aside
         hidden={mode.active}

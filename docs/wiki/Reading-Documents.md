@@ -74,21 +74,21 @@ uploading them again.
 
 ## Immersive Reading Mode
 
-From TTSNative 2.6.0, choose the **Immersive reading mode** icon in the Reader for a centered, scrolling
-column. Narration, highlighting, your place and selection actions carry through as you switch.
+From TTSNative 2.6.0, choose the **Immersive reading mode** icon for a centered, scrolling column.
+Narration, highlighting, your place and selection actions carry through as you switch views.
 
-The compact toolbar shows progress and offers playback, **Contents**, and **Reading preferences**.
-Use **Reading controls** to hide or show it. Choose **Show audio player** to seek, change voices or
-speed, add bookmarks, and adjust the mixer.
+The compact toolbar shows progress, playback, **Contents** and **Reading preferences**. Open the
+three-dot **Reading controls** to hide or show the toolbar or choose **Show audio player**. Click
+or tap outside to close the menu. Select the TTSNative logo or choose **Home** from the hidden
+toolbar’s menu to return to the Library and leave fullscreen.
 
-Use **Reading preferences** for text width, size, typeface, spacing, and highlighting.
-**App theme** changes the palette across TTSNative. Immersive mode uses the same appearance
-settings as the standard Reader, including your book’s [paragraph indentation](#paragraph-indentation).
+In **Reading controls**, **Reading zoom** scales text and page width from 80% to 200%, even in
+fullscreen. Reset to 100% at any time. The device remembers zoom. **App theme** applies across the
+app, and the book keeps its [paragraph indentation](#paragraph-indentation).
 
-In **Reading controls**, choose **Enter fullscreen** or **Exit fullscreen** where available.
-Choose **Exit immersive reading mode** to return to the full Reader. **Escape** dismisses open
-controls or leaves fullscreen first, then returns to the full Reader. See
-[Reading experiences](#reading-experiences) for the **Immersive** audio preset.
+Use **Reading controls** to enter or exit fullscreen where available. Choose **Exit immersive
+reading mode** to return to the full Reader. **Escape** closes open controls or leaves fullscreen
+first. See [Reading experiences](#reading-experiences) for the **Immersive** audio preset.
 
 ## Scanned PDFs
 
