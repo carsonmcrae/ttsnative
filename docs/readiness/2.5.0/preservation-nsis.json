@@ -1,0 +1,131 @@
+{
+  "method": "installed-upgrade",
+  "result": "passed",
+  "sourceVersion": "2.4.0",
+  "destinationVersion": "2.5.0",
+  "candidateCommit": "e7d32fb0831f1bdc56925cd2820a887c75e5a7e6",
+  "channel": "nsis",
+  "fixture": "published-2.4.0-synthetic-heron",
+  "sourcePackageSha256": "d44ce7d7628ec1783a4c411645bf4f702aa719cefcb894114bd9ba5b343300e4",
+  "candidatePackageSha256": "9445d4de542d9d2022ea99b1649604c5a71904d6e6c622bef16dc673c141461c",
+  "migrationPath": [20, 21, 22, 23, 24, 25],
+  "migrationObservation": "Production checkpoint and final schema observed. A single SQLite transaction applies all intermediate migration scripts.",
+  "comparisons": {
+    "annotations-casts": {
+      "before": "8ff74f5b231465abb29052cee847a0ca094f29acab663812cf50da39d0364edc",
+      "after": "8ff74f5b231465abb29052cee847a0ca094f29acab663812cf50da39d0364edc",
+      "restored": "8ff74f5b231465abb29052cee847a0ca094f29acab663812cf50da39d0364edc",
+      "usable": true
+    },
+    "bookmarks-progress": {
+      "before": "24fc78010b245a5c55a9c81790c050c2a1627ca7cee44ccd823a95e535ca7a7f",
+      "after": "24fc78010b245a5c55a9c81790c050c2a1627ca7cee44ccd823a95e535ca7a7f",
+      "restored": "24fc78010b245a5c55a9c81790c050c2a1627ca7cee44ccd823a95e535ca7a7f",
+      "usable": true
+    },
+    "document-text": {
+      "before": "2ae06eba4d3f913206b7a9675ca336df347dffdbd8ecf2a6731fde9c44c25e4e",
+      "after": "2ae06eba4d3f913206b7a9675ca336df347dffdbd8ecf2a6731fde9c44c25e4e",
+      "restored": "2ae06eba4d3f913206b7a9675ca336df347dffdbd8ecf2a6731fde9c44c25e4e",
+      "usable": true
+    },
+    "export-output": {
+      "before": "1c21b0a28bb1bc622c200d26248a9366d95422052e2085a53b7d1413eac1f9be",
+      "after": "1c21b0a28bb1bc622c200d26248a9366d95422052e2085a53b7d1413eac1f9be",
+      "restored": "1c21b0a28bb1bc622c200d26248a9366d95422052e2085a53b7d1413eac1f9be",
+      "usable": true
+    },
+    "export-workspace": {
+      "before": "b9089947561d3d3044a3453db6e33314d3689f46a48e8e062fd0aa7a3bb7da8b",
+      "after": "b9089947561d3d3044a3453db6e33314d3689f46a48e8e062fd0aa7a3bb7da8b",
+      "restored": "b9089947561d3d3044a3453db6e33314d3689f46a48e8e062fd0aa7a3bb7da8b",
+      "usable": true
+    },
+    "preferences-integrations": {
+      "before": "b350ea84eab40fde8d22bdf70c461d5912ab47d272cd704aa7b5f0fce799d83d",
+      "after": "b350ea84eab40fde8d22bdf70c461d5912ab47d272cd704aa7b5f0fce799d83d",
+      "restored": "b350ea84eab40fde8d22bdf70c461d5912ab47d272cd704aa7b5f0fce799d83d",
+      "usable": true
+    },
+    "pronunciations": {
+      "before": "c735e0c343f89a3400ce779e5bb7ec08fdb9f7968d68ad4feb8e596e9cbf46aa",
+      "after": "c735e0c343f89a3400ce779e5bb7ec08fdb9f7968d68ad4feb8e596e9cbf46aa",
+      "restored": "c735e0c343f89a3400ce779e5bb7ec08fdb9f7968d68ad4feb8e596e9cbf46aa",
+      "usable": true
+    },
+    "shelf": {
+      "before": "8b68be6b990cf4823fac4d22927ba6015a428ace34f273e0586335fcef89c9f5",
+      "after": "8b68be6b990cf4823fac4d22927ba6015a428ace34f273e0586335fcef89c9f5",
+      "restored": "8b68be6b990cf4823fac4d22927ba6015a428ace34f273e0586335fcef89c9f5",
+      "usable": true
+    },
+    "voice-profiles-recordings": {
+      "before": "698c2e11d4e7e7939316f2820fc5a2774d7bf1ce02d53cc761a8be02c5846028",
+      "after": "698c2e11d4e7e7939316f2820fc5a2774d7bf1ce02d53cc761a8be02c5846028",
+      "restored": "698c2e11d4e7e7939316f2820fc5a2774d7bf1ce02d53cc761a8be02c5846028",
+      "usable": true
+    }
+  },
+  "checks": {
+    "publishedPackageInstalled": true,
+    "candidateUpdateApplied": true,
+    "applicationRestarted": true,
+    "referencesResolved": true,
+    "sqliteIntegrity": true,
+    "backupRestored": true,
+    "restoredLibraryOpened": true,
+    "editHistoryAndCommentsRestored": true,
+    "importedMediaRestored": true,
+    "portableRestoreVerified": true,
+    "migrationInterruptionRecovered": true,
+    "failedLaunchRecovered": true,
+    "insufficientSpaceHandled": true,
+    "installerRollbackVerified": true
+  },
+  "evidence": {
+    "fixture": {
+      "path": "nsis-2.4.0-source/fixture.json",
+      "sha256": "1dbd6a74a91bdfda4360f50bf33bcf02e57bec282c341d304aa8f774c6677efd"
+    },
+    "upgrade": {
+      "path": "release-250-candidate2-direct-47035987919-attempt-1/media-head-e7d32fb0831f-artifact-15686871054/nsis-2.4.0/upgrade/receipt.json",
+      "sha256": "fd35d299a047bd88f94a904cc5b69bde7ab88dd97f804353c3ba3c483a91989b"
+    },
+    "reopen": {
+      "path": "release-250-candidate2-direct-47035987919-attempt-1/media-head-e7d32fb0831f-artifact-15686871054/nsis-2.4.0/reopen/receipt.json",
+      "sha256": "bdb141fed1baa1c008554f5fb4684eabc65c1572bd23c7991e6fa9d00f50a277"
+    },
+    "platform": {
+      "path": "release-250-candidate2-direct-47035987919-attempt-1/media-head-e7d32fb0831f-artifact-15686871054/nsis-2.4.0/upgrade/candidate-platform.json",
+      "sha256": "08081939067d06b2ca9595282c407ecd6d75de874543dfcbd3634d9b51554ef6"
+    },
+    "faults": {
+      "checkpoint": {
+        "path": "release-250-candidate2-direct-47035987919-attempt-1/fault-checkpoint/records/verified-receipt.json",
+        "sha256": "0b8c0a40e8813441b932a6a8ba722dfde520b92a0c617ea99ea6712d79f568aa"
+      },
+      "launch": {
+        "path": "release-250-candidate2-direct-47035987919-attempt-1/fault-launch/records/verified-receipt.json",
+        "sha256": "b42d6a028eec7499d7564bd57d1394fad8b1063f9fd3a78e53d244e5add4cfd7"
+      },
+      "lowspace": {
+        "path": "release-250-candidate2-direct-47035987919-attempt-1/fault-lowspace/records/verified-receipt.json",
+        "sha256": "1f2fbd95a6dceb6022d7c95a5100719d41d20c31b8e52ce6f3a2b84332ec50cd"
+      },
+      "rollback": {
+        "path": "release-250-candidate2-direct-47035987919-attempt-1/fault-rollback/records/verified-receipt.json",
+        "sha256": "528141ea4d52e24ced1ea4e60698180d859f5b63afe7bbccffbbd8e6e19043f1"
+      }
+    },
+    "nativeUI": []
+  },
+  "restoredAudiobook": {
+    "job": "e67c5920c1264ef396f1d6e018a2979e",
+    "savedAtResume": 1,
+    "frames": 13899561,
+    "rate": 24000,
+    "pcmSha256": "38dfa47b382fd40f4ff061aadd9b8e0d93ca095f47c6d64f796b0e8c794e5d6e",
+    "seconds": 151
+  },
+  "windows": "10.0.26300"
+}
