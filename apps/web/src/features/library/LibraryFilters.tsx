@@ -69,8 +69,8 @@ export function defaultFilters(): Filters {
   return { query: '', sort: readSort(), genre: '', type: '', status: 'any' };
 }
 
-const byTitle = (a: DocumentSummary, b: DocumentSummary) =>
-  a.title.localeCompare(b.title, undefined, { numeric: true });
+const titleCollator = new Intl.Collator(undefined, { numeric: true });
+const byTitle = (a: DocumentSummary, b: DocumentSummary) => titleCollator.compare(a.title, b.title);
 const authorKey = (doc: DocumentSummary) => doc.author ?? '';
 
 export function sortDocuments(list: readonly DocumentSummary[], sort: Sort): DocumentSummary[] {

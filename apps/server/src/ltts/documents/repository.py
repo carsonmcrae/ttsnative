@@ -247,8 +247,10 @@ class DocumentRepository:
             ).fetchall()
         # Matched in Python: SQLite only folds the case of ASCII letters.
         matches = [row for row in rows if wanted in " ".join(row["text"].split()).casefold()]
-        hits = [SearchHit(segment_index=r["idx"], section_index=r["section_idx"], text=r["text"]) for r in matches]
-        return SearchResults(query=query, total=len(hits), hits=hits[:limit])
+        hits = [
+            SearchHit(segment_index=r["idx"], section_index=r["section_idx"], text=r["text"]) for r in matches[:limit]
+        ]
+        return SearchResults(query=query, total=len(matches), hits=hits)
 
     def segment(self, document_id: str, index: int) -> tuple[str, str]:
         """Return ``(text, boundary)`` for one segment."""
