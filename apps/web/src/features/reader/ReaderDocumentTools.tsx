@@ -32,6 +32,7 @@ export type DocumentTool = { sectionIndex: number } & (
 
 interface ToolsProps {
   doc: DocumentDetail;
+  defaultIndent?: boolean;
   comments: ReturnType<typeof useDocumentComments>;
   tool: DocumentTool;
   showIndicators: boolean;
@@ -59,6 +60,7 @@ function useReaderRevision(doc: DocumentDetail, editor: EditorState | undefined)
 
 export function ReaderDocumentTools({
   doc,
+  defaultIndent,
   comments,
   tool,
   showIndicators,
@@ -123,6 +125,7 @@ export function ReaderDocumentTools({
   return (
     <DocumentEditDialog
       section={section}
+      defaultIndent={defaultIndent ?? false}
       passages={passages}
       selection={tool.selection}
       version={editor.data?.version}

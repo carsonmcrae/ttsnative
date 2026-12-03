@@ -29,6 +29,7 @@ class DocumentType(StrEnum):
 
 
 BlockKind = Literal["heading", "paragraph"]
+Indentation = Literal["indent", "no-indent"]
 # What follows a segment: the end of a sentence, of a line inside its paragraph (verse, an address),
 # of a paragraph, or of a section. Each gets its own pause when read.
 Boundary = Literal["sentence", "line", "paragraph", "section"]
@@ -47,6 +48,7 @@ class Block:
     # same paragraph, so verse keeps its lines without a paragraph's pause or gap between them.
     line_break: bool = False
     emphasis: list[EmphasisSpan] = field(default_factory=list)
+    indentation: Indentation | None = None
 
 
 @dataclass(slots=True)
@@ -63,6 +65,7 @@ class ParagraphFormat:
     listing: str = ""
     table: int | None = None
     cells: list[str] = field(default_factory=list)
+    indentation: Indentation | None = None
 
 
 @dataclass(slots=True)
@@ -100,6 +103,7 @@ class Segment:
     text: str
     furniture: Furniture | None = None
     emphasis: list[EmphasisSpan] = field(default_factory=list)
+    indentation: Indentation | None = None
 
 
 @dataclass(slots=True)

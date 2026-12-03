@@ -29,11 +29,11 @@ from ltts.documents.edit_blocks import (
     pieces,
     text_of,
 )
-from ltts.documents.edit_models import EditorState, EditOut, EditRequest, Indentation, RestoreRequest
+from ltts.documents.edit_models import EditorState, EditOut, EditRequest, RestoreRequest
 from ltts.documents.emphasis import restore_emphasis
 from ltts.documents.normalize import clean_text, word_count
 from ltts.documents.paragraph_indents import IndentPlan, Indents
-from ltts.documents.structures import BlockKind, ParagraphFormat
+from ltts.documents.structures import BlockKind, Indentation, ParagraphFormat
 from ltts.errors import ConflictError, NotFoundError
 
 
@@ -322,16 +322,23 @@ def restore(db: Database, document: str, body: RestoreRequest, limit: int) -> No
         targets: dict[tuple[int, int], str] = {}
         for row in rows:
             targets.setdefault((row["section_idx"], row["paragraph_idx"]), row["before_text"])
+        source = conn.execute("SELECT formatting FROM document_sources WHERE document_id=?", (document,)).fetchone()
+        formatting = json.loads(source["formatting"]) if source is not None else {}
         # Restoring a long paragraph before shortening another can temporarily exceed the book's
         # limit. Only the complete restored version becomes visible outside this transaction.
         for (section, root), original in targets.items():
+            indentation: Indentation | None = formatting.get(str(root), {}).get("indentation")
+
+            def restore_indentation(_prior: Indents, count: int, initial: Indentation | None = indentation) -> Indents:
+                return [initial] * count
+
             _apply(
                 conn,
                 Location(document, section, root),
                 original,
                 None,
                 action="restore",
-                indent_plan=lambda _prior, count: [None] * count,
+                indent_plan=restore_indentation,
             )
         if _document(conn, document)["char_count"] > limit:
             raise ConflictError("The restored version exceeds the document text limit.", code="text_limit")

@@ -12,7 +12,7 @@ import json
 import sqlite3
 from collections.abc import Callable, Sequence
 
-from ltts.documents.edit_models import Indentation
+from ltts.documents.structures import Indentation
 from ltts.errors import ConflictError
 
 Indents = list[Indentation | None]

@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog, Dialog } from '@/components/ui/Dialog';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import {
+  EMPHASIS_NAMES,
   NarrationRuleEditor,
   RulePreview,
   TRIGGERS,
@@ -45,6 +46,7 @@ function RuleRow({ rule, busy, onPreview, onEdit, onToggle, onDelete }: Readonly
         <p className="font-medium">{name}</p>
         <p className="text-muted">
           {usesPace(rule.trigger) ? `${rule.value}× pace` : `${rule.value / 1000} s extra pause`}
+          {rule.emphasis ? ` · ${EMPHASIS_NAMES[rule.emphasis]} emphasis` : null}
           {' · '}
           {enabled ? 'Active' : 'Disabled'}
         </p>
@@ -180,10 +182,11 @@ export function NarrationRules({
       <details className="text-muted">
         <summary className="w-fit cursor-pointer font-medium">How rules combine</summary>
         <p className="mt-2">
-          An explicit sentence delivery style takes priority over automatic pace. When bold and
-          italic both apply to a sentence, bold wins. Pace applies to the whole sentence on voices
-          that support it. An explicit sentence pause takes priority over an automatic pause.
-          Paragraph rules apply after paragraphs, and heading rules apply after headings.
+          An explicit sentence delivery style takes priority over automatic pace and emphasis. When
+          both pace rules apply to a sentence, bold wins. When both emphasis rules apply to the same
+          words, bold wins on those words. An explicit sentence pause takes priority over an
+          automatic pause. Paragraph rules apply after paragraphs, and heading rules apply after
+          headings.
         </p>
       </details>
       {query.isPending ? <StatusRegion>Loading narration rules…</StatusRegion> : null}

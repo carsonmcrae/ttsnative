@@ -9,6 +9,7 @@ Does NOT belong: Storing ranges or synthesizing audio.
 from __future__ import annotations
 
 import unicodedata
+from collections.abc import Iterator
 
 from ltts.documents.normalize import SENTENCE_ENDS
 
@@ -65,11 +66,8 @@ def _tidy_separators(before: str, after: str, *, initial: bool, final: bool) -> 
     return before, 0
 
 
-def exclude(text: str, ranges: Ranges) -> str:
-    """Omit sorted disjoint ranges and tidy only the joins their removal introduces."""
-    if not ranges:
-        return text
-    chunks: list[str] = []
+def retained(text: str, ranges: Ranges) -> Iterator[tuple[int, str]]:
+    """Yield each kept slice with its original offset and any needed separating space."""
     cursor = 0
     at_start = True
     for index, (start, stop) in enumerate(ranges):
@@ -95,7 +93,13 @@ def exclude(text: str, ranges: Ranges) -> str:
             and (removed or any(not _word_char(char) for char in text[start:stop]))
         ):
             before += " "
-        chunks.append(before)
+        yield cursor, before
         cursor = end
-    chunks.append(text[cursor:])
-    return " ".join("".join(chunks).split())
+    yield cursor, text[cursor:]
+
+
+def exclude(text: str, ranges: Ranges) -> str:
+    """Omit sorted disjoint ranges and tidy only the joins their removal introduces."""
+    if not ranges:
+        return text
+    return " ".join("".join(chunk for _, chunk in retained(text, ranges)).split())

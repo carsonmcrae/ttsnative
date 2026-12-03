@@ -4,6 +4,8 @@ Open **Writing desk** from the Library or the Documents sidebar. Give the manusc
 
 Use **Visual** for bold, italic, headings, lists, and other everyday formatting. Switch to **Markdown** to edit the source. If the visual editor cannot preserve the chapter's markup, TTSNative keeps it in Markdown and explains why. The chapter saves after a pause. Wait for the saved status before opening a reading copy or downloading the manuscript.
 
+In either editor, press **Tab** to indent and **Shift+Tab** to outdent. Select several lines to indent them together. In the Visual editor, these keys also nest or unnest list items. Press **Escape**, then **Tab** or **Shift+Tab**, to move keyboard focus out of the editor while keeping your changes.
+
 Open **Version history** to compare earlier saved text and restore it as a new revision. If the browser closes before a save completes, reopen that chapter on the same device to review the recovered draft. When a chapter was edited elsewhere, reload the saved revision or review the local draft before trying again.
 
 **Open reading copy** creates a Library document from the saved draft and labels it with the revision. It has chapter navigation and can be read aloud or given a cast. Editing the manuscript leaves any existing reading copy and its reading position, bookmarks, comments, and cast with that copy.
@@ -36,6 +38,8 @@ In offline host dictation, open **Microphone settings** beside **Dictate** to ch
 When you add one Markdown file on the computer running TTSNative, review its reading preview before saving it to the Library. You can edit the Markdown, refresh the preview, and then import it. In body text, an ordinary newline, two trailing spaces, or a trailing backslash starts a new line within the same paragraph. A blank line starts a new paragraph and gives playback a longer pause. A wrap inside a heading joins the title on one line unless you use two trailing spaces or a backslash to keep the break.
 
 To revise the Markdown after import, open the Library document’s menu and choose **Edit Markdown source**. Save the result as a revised copy. The original reading document keeps its notes, cast, and progress. For changes to the text in the current reading document, use the reader’s document editor. **Download original** keeps the exact file you provided.
+
+The Markdown review editor uses the same **Tab**, **Shift+Tab**, and **Escape** shortcuts as Writing Desk.
 
 Quick imports, including batches and uploads from a paired device, use the same line-break rules. For Markdown already imported by an older version, reimport the original file when you want to use the new layout.
 

@@ -22,7 +22,6 @@ from typing import cast
 from ltts.common import utc_now
 from ltts.db import Database
 from ltts.documents.edit_blocks import move_section_anchors
-from ltts.documents.edit_models import Indentation
 from ltts.documents.originals import Source, StoredMarkdown, markdown_source, save_source
 from ltts.documents.schemas import (
     CHARS_PER_SECOND,
@@ -37,7 +36,7 @@ from ltts.documents.schemas import (
 )
 from ltts.documents.shelf import ShelfFacets, facets
 from ltts.documents.spoken import UNREAD_SQL, Unread, unread
-from ltts.documents.structures import SectionInfo, Segment
+from ltts.documents.structures import Indentation, SectionInfo, Segment
 from ltts.errors import ConflictError, NotFoundError
 
 _SECTION_GONE = "That section does not exist."
@@ -155,6 +154,11 @@ class DocumentRepository:
             conn.executemany(
                 "INSERT INTO segment_annotations (document_id, segment_idx, kind, value) VALUES (?, ?, ?, ?)",
                 [(meta["id"], index, kind, value) for index, kind, value in annotations],
+            )
+            indents = {s.paragraph_index: s.indentation for s in segments if s.indentation is not None}
+            conn.executemany(
+                "INSERT INTO paragraph_indents (document_id, paragraph_idx, indentation) VALUES (?, ?, ?)",
+                ((meta["id"], index, indentation) for index, indentation in indents.items()),
             )
 
     def list_all(self) -> list[DocumentSummary]:

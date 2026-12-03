@@ -337,6 +337,36 @@ def test_downloaded_epub_is_readable_unicode_and_reimports_in_chapter_order(clie
     assert [section["title"] for section in uploaded.json()["sections"]][-2:] == ["Écoute", "Home"]
 
 
+def test_authored_indent_survives_reading_copy_and_download_round_trips(client: TestClient) -> None:
+    item = _started(client)
+    address = f"{PATH}/{item['id']}"
+    source = "\u2003A **quiet** beginning.\n\nThe end."
+    chapters = [{**item["chapters"][0], "text": source}]
+    assert client.put(address, json=_update(item, chapters=chapters)).status_code == 200
+    assert client.get(address).json()["chapters"][0]["text"] == source
+
+    def check_import(result: dict) -> None:
+        prose = {}
+        for section, _ in enumerate(result["sections"]):
+            response = client.get(f"/api/documents/{result['id']}/sections/{section}")
+            assert response.status_code == 200, response.text
+            prose.update({part["text"]: part for part in response.json()["segments"]})
+        assert prose["A quiet beginning."]["indentation"] == "indent"
+        assert prose["The end."]["indentation"] is None
+
+    reading = client.post(address + "/read")
+    assert reading.status_code == 201, reading.text
+    check_import(reading.json())
+    for extension in ("md", "txt", "html", "docx", "epub"):
+        exported = client.get(address + "/export", params={"format": extension})
+        assert exported.status_code == 200
+        uploaded = client.post(
+            "/api/documents/upload", params={"filename": f"edited.{extension}"}, content=exported.content
+        )
+        assert uploaded.status_code == 201, (extension, uploaded.text)
+        check_import(uploaded.json())
+
+
 def test_manuscript_creation_limit_is_checked_before_writing(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

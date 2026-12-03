@@ -77,6 +77,7 @@ def test_book_rules_are_independent_and_guard_concurrent_updates(client: TestCli
     saved = save(client, first, rule("italic", 0.75, enabled=False), rule("bold", 1.2))
     assert client.get(first).json() == saved and client.get(second).json() == empty
     assert [row["trigger"] for row in saved["rules"]] == ["bold", "italic"]
+    assert save(client, first, *saved["rules"]) == saved
     assert client.put(first, json={"expectedRevision": empty["revision"], "rules": []}).status_code == 409
     assert save(client, first) == empty
     assert client.get(f"/api/documents/{'0' * 32}/narration-rules").status_code == 404
@@ -100,6 +101,7 @@ def test_book_rules_are_independent_and_guard_concurrent_updates(client: TestCli
         [rule("italic", 3)],
         [rule("paragraph", 10001)],
         [rule("heading", 0.5)],
+        [{**rule("heading", 300), "emphasis": "subtle"}],
         [rule("bold", 1.2), rule("bold", 0.8)],
         [rule("unknown", 1)],
     ],
@@ -200,7 +202,7 @@ def test_manual_style_and_pause_win_without_touching_voices(
 ) -> None:
     doc = upload(client)
     url = f"/api/documents/{doc}/narration-rules"
-    save(client, url, rule("italic", 0.75), rule("paragraph", 800))
+    save(client, url, {**rule("italic", 0.75), "emphasis": "moderate"}, rule("paragraph", 800))
     manual = client.put(f"/api/documents/{doc}/styles", json={"indexes": [3], "style": "calm", "pauseMs": 0})
     assert manual.status_code == 200
     text, boundary = services.document_repo.segment(doc, 3)
@@ -248,6 +250,21 @@ def test_preview_compares_draft_rule_to_original_and_rejects_unsupported_pace(
     assert not refused_remotely("PUT", url.removesuffix("/preview"))
     assert not refused_remotely("POST", url)
     assert not open_to_unpaired("POST", url) and brief("POST", url)
+
+
+def test_preview_keeps_supported_pace_when_voice_has_no_word_emphasis(
+    client: TestClient, pace_voice: FakeEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    french = pace_voice.voices()[0].model_copy(update={"language_code": "fr-fr"})
+    monkeypatch.setattr(pace_voice, "voices", lambda: [french])
+    doc = upload(client)
+    preview = f"/api/documents/{doc}/narration-rules/preview"
+    body = {"rule": {**rule("italic", 1.25), "emphasis": "subtle"}, "voiceId": VOICE, "pace": 1}
+    emphasized = client.post(preview, json=body)
+    ordinary = client.post(preview, json={**body, "original": True})
+    assert emphasized.status_code == ordinary.status_code == 200
+    assert pace_voice.calls[0][0] == pace_voice.calls[1][0]
+    assert [call[2] for call in pace_voice.calls] == [1.25, 1.0]
 
 
 def test_preview_disconnect_releases_request(

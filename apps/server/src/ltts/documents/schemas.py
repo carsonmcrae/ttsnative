@@ -17,9 +17,9 @@ from typing import Literal
 from pydantic import Field
 
 from ltts.common import ApiModel
-from ltts.documents.edit_models import Indentation
 from ltts.documents.pdf_ocr import MAX_OCR_PAGES
 from ltts.documents.shelf import ShelfFacets
+from ltts.documents.structures import Indentation
 
 CHARS_PER_SECOND = 15.0
 MAX_TITLE_CHARS = 200

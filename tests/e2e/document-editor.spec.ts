@@ -8,6 +8,87 @@
 import { expect, test } from '@playwright/test';
 import { pasteText } from './helpers';
 
+test('keeps Tab in reading text until Escape and saves the paragraph override @cross-browser', async ({
+  page,
+}) => {
+  const text = 'Mara lit the lantern. Rain streaked the windows.';
+  await pasteText(
+    page,
+    text + '\n\nAnother paragraph stayed unindented.',
+    'Keyboard paragraph edit',
+  );
+  const dialog = page.getByRole('dialog', { name: 'Edit reading text' });
+  const reading = dialog.getByLabel('Reading text');
+  const indentation = dialog.getByRole('combobox', { name: 'Paragraph indentation' });
+  const open = () => page.getByRole('button', { name: 'Edit text' }).click();
+  await page.getByText('Reading settings', { exact: true }).click();
+  const bookDefault = page.getByRole('checkbox', { name: 'Indent paragraphs' });
+  await bookDefault.check();
+
+  await open();
+  await expect(indentation).toHaveValue('');
+  await expect(reading).not.toHaveCSS('text-indent', '0px');
+  await reading.focus();
+  await reading.evaluate((field: HTMLTextAreaElement) =>
+    field.setSelectionRange(12, 22, 'backward'),
+  );
+  await page.keyboard.press('Tab');
+  await expect(reading).toBeFocused();
+  await expect(indentation).toHaveValue('indent');
+  await expect(reading).not.toHaveCSS('text-indent', '0px');
+  await expect(reading).toHaveValue(text);
+  expect(
+    await reading.evaluate((field: HTMLTextAreaElement) => [
+      field.selectionStart,
+      field.selectionEnd,
+      field.selectionDirection,
+    ]),
+  ).toEqual([12, 22, 'backward']);
+
+  await page.keyboard.press('Shift+Tab');
+  await expect(indentation).toHaveValue('no-indent');
+  await expect(reading).toHaveCSS('text-indent', '0px');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(indentation).toHaveValue('indent');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(indentation).toHaveValue('no-indent');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Escape');
+  await expect(reading).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Save edit' })).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  await expect(dialog).toBeHidden();
+  await bookDefault.uncheck();
+  await page.reload();
+  const paragraphs = page.locator('.reader-text p');
+  await expect(paragraphs.first()).not.toHaveCSS('text-indent', '0px');
+  await expect(paragraphs.nth(1)).toHaveCSS('text-indent', '0px');
+  await open();
+  await expect(indentation).toHaveValue('indent');
+  await expect(reading).toHaveValue(text);
+
+  await reading.focus();
+  await reading.evaluate((field: HTMLTextAreaElement) =>
+    field.setSelectionRange(field.value.length, field.value.length),
+  );
+  await page.keyboard.insertText(' Rain fell.');
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.insertText(' The lamp flickered.');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(reading).toHaveValue(text + ' Rain fell.');
+  await expect(indentation).toHaveValue('no-indent');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(indentation).toHaveValue('indent');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(reading).toHaveValue(text);
+});
+
 test('manual indentation overrides the book default on a small screen @mobile', async ({
   page,
 }) => {

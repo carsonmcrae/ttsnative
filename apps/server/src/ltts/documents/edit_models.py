@@ -11,9 +11,9 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from ltts.common import ApiModel
+from ltts.documents.structures import Indentation
 
 Index = Annotated[int, Field(ge=0)]
-Indentation = Literal["indent", "no-indent"]
 
 
 class EditRequest(ApiModel):

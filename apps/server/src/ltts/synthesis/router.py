@@ -21,7 +21,7 @@ from pydantic import Field
 
 from ltts.common import VOICE_ID_PATTERN, ApiModel
 from ltts.container import ServicesDep
-from ltts.documents.narration_rules import PACE_TRIGGERS, NarrationRule, RuleEffects
+from ltts.documents.narration_rules import PACE_TRIGGERS, EmphasisSpans, NarrationRule, RuleEffects
 from ltts.documents.router import DocumentId
 from ltts.documents.styling import SegmentPlan
 from ltts.errors import ConflictError, NotFoundError
@@ -35,6 +35,8 @@ PREVIEW_TEXT = (
     "The lighthouse keeper climbed the spiral stairs, counting each step aloud. "
     "Somewhere below, the sea whispered against the rocks — patient, endless, and calm."
 )
+EMPHASIS_PREVIEW = "She never said she wanted to leave. I thought the other door was still open."
+_EMPHASIS_WORDS = {"bold": ("never", "still"), "italic": ("leave", "other")}
 _PREVIEW_BY_ENGINE = {
     "piper-ru": (
         "Смотритель маяка поднялся по винтовой лестнице, считая ступени вслух. Внизу море тихо шумело у скал."
@@ -149,8 +151,16 @@ async def preview_narration_rule(
             "This voice cannot change speaking pace. Choose a voice with pace control.", code="pace_unsupported"
         )
     boundary = "sentence" if body.rule.trigger in PACE_TRIGGERS else "paragraph"
-    plan = SegmentPlan(body.voice_id, rules=RuleEffects() if body.original else RuleEffects.preview(body.rule))
     text = _PREVIEW_BY_ENGINE.get(body.voice_id.partition(":")[0], PREVIEW_TEXT)
+    spans: EmphasisSpans = ()
+    if (strength := body.rule.emphasis) is not None and services.synthesis.supports_emphasis(body.voice_id):
+        text = EMPHASIS_PREVIEW
+        spans = tuple(
+            (start, start + len(word), strength)
+            for word in _EMPHASIS_WORDS[body.rule.trigger]
+            for start in (text.index(word),)
+        )
+    plan = SegmentPlan(body.voice_id, rules=RuleEffects() if body.original else RuleEffects.preview(body.rule, spans))
     try:
         audio = await services.synthesis.render(
             plan, text, boundary, body.pace, PRIORITY_PREVIEW, request.is_disconnected

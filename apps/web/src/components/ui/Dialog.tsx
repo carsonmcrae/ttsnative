@@ -25,6 +25,7 @@ interface DialogProps {
   fixedBody?: boolean;
   onOpenAutoFocus?: (event: Event) => void;
   onCloseAutoFocus?: ((event: Event) => void) | undefined;
+  onEscapeKeyDown?: ((event: KeyboardEvent) => void) | undefined;
 }
 
 const WIDTHS = {
@@ -55,6 +56,7 @@ export function Dialog({
   fixedBody = false,
   onOpenAutoFocus,
   onCloseAutoFocus,
+  onEscapeKeyDown,
 }: Readonly<DialogProps>) {
   const previousFocus = useRef<(Element & { focus?: HTMLElement['focus'] }) | null>(null);
 
@@ -63,6 +65,7 @@ export function Dialog({
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-50 bg-overlay backdrop-blur-[2px]" />
         <RadixDialog.Content
+          onEscapeKeyDown={onEscapeKeyDown}
           onOpenAutoFocus={(event) => {
             previousFocus.current = document.activeElement;
             onOpenAutoFocus?.(event);

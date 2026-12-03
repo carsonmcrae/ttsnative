@@ -18,6 +18,7 @@ from markdown_it.token import Token
 
 from ltts.documents.emphasis import InlineText
 from ltts.documents.extract_text import decode_bytes, read_structured_source
+from ltts.documents.markdown_indents import preserve_indents
 from ltts.documents.structures import Block, BlockKind, ExtractedSection, Extraction, ExtractionLimits
 
 
@@ -38,7 +39,14 @@ def _inline_blocks(token: Token, heading_level: int | None) -> list[Block]:
     readable = [result for result in (line.finish() for line in lines) if result[0]]
     kind: BlockKind = "heading" if heading_level else "paragraph"
     return [
-        Block(kind, text, line_break=i + 1 < len(readable), emphasis=spans) for i, (text, spans) in enumerate(readable)
+        Block(
+            kind,
+            text,
+            line_break=i + 1 < len(readable),
+            emphasis=spans,
+            indentation="indent" if i == 0 and kind == "paragraph" and lines[0].has_indent() else None,
+        )
+        for i, (text, spans) in enumerate(readable)
     ]
 
 
@@ -67,7 +75,7 @@ class SectionBuilder:
 
 
 def markdown_to_extraction(source: str, title: str | None) -> Extraction:
-    tokens = MarkdownIt("commonmark", {"html": False}).parse(source)
+    tokens = preserve_indents(MarkdownIt("commonmark", {"html": False})).parse(source)
     builder = SectionBuilder(title)
     pending_heading: int | None = None
     for token in tokens:

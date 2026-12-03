@@ -16,7 +16,7 @@ from collections import Counter
 from html.parser import HTMLParser
 
 from ltts.documents.emphasis import InlineText
-from ltts.documents.structures import Block
+from ltts.documents.structures import Block, Indentation
 
 _SKIP = {"script", "style", "head", "title", "nav", "svg", "math", "template", "noscript", "rt", "rp"}
 BLOCKS = {
@@ -25,6 +25,7 @@ BLOCKS = {
 }  # fmt: skip
 HEADINGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
 EMPHASIS_TAGS = {"b", "strong", "i", "em"}
+_INDENT_STYLES: dict[str, Indentation] = {"text-indent:1.5em": "indent", "text-indent:0": "no-indent"}
 
 
 def active_emphasis(tags: Counter[str]) -> tuple[bool, bool]:
@@ -40,15 +41,24 @@ class BlockBuilder:
         self.chars = 0
         self._buffer = InlineText()
         self._level = 0
+        self._indentation: Indentation | None = None
 
     def flush(self, *, line_break: bool = False) -> bool:
         """Close the text gathered so far as a block; ``line_break`` marks a ``<br>`` inside a paragraph."""
+        indentation = self._indentation or ("indent" if self._buffer.has_indent() else None)
         text, spans = self._buffer.finish()
         self._buffer = InlineText()
+        self._indentation = None
         if not text:
             return False
         self.blocks.append(
-            Block("heading" if self._level else "paragraph", text, line_break=line_break, emphasis=spans)
+            Block(
+                "heading" if self._level else "paragraph",
+                text,
+                line_break=line_break,
+                emphasis=spans,
+                indentation=None if self._level else indentation,
+            )
         )
         self.levels.append(self._level)
         self.chars += len(text)
@@ -69,6 +79,9 @@ class BlockBuilder:
             self.flush(line_break=True)
         elif tag in BLOCKS:
             self._end_paragraph()
+            if tag == "p":
+                style = (dict(attrs).get("style") or "").replace(" ", "").rstrip(";")
+                self._indentation = _INDENT_STYLES.get(style)
         elif tag == "img":
             alt = dict(attrs).get("alt")
             if alt and len(alt) > 3:

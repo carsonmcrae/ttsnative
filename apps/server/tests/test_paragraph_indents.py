@@ -9,6 +9,7 @@ Does NOT belong: Reader rendering or engine-specific timing.
 from pathlib import Path
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from conftest import FakeEngine, wait_job
@@ -169,3 +170,37 @@ def test_restore_copy_preserves_indentation_and_history(client: TestClient) -> N
     with db.connect() as conn:
         row = conn.execute("SELECT before_indents, after_indents FROM paragraph_edits WHERE document_id=?", (doc,))
         assert tuple(row.fetchone()) == ("[null]", '["no-indent"]')
+
+
+@pytest.mark.parametrize("extension", ["md", "txt", "html", "docx"])
+def test_indentation_survives_export_and_reimport(client: TestClient, extension: str) -> None:
+    book = _book(client, "The first paragraph.\n\nThe second paragraph.")
+    _save(client, book, 0, "The first paragraph.", indentation="indent")
+    _save(client, book, 1, "The second paragraph.", indentation="no-indent")
+    export = client.get(book + "/document-export", params={"format": extension})
+    assert export.status_code == 200
+    uploaded = client.post(
+        "/api/documents/upload", params={"filename": f"corrected.{extension}"}, content=export.content
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    copy = f"/api/documents/{uploaded.json()['id']}"
+    paragraphs = [part for part in _segments(client, copy) if part["text"].startswith("The ")]
+    no_indent = "no-indent" if extension in {"html", "docx"} else None
+    assert [(part["text"], part["indentation"]) for part in paragraphs] == [
+        ("The first paragraph.", "indent"),
+        ("The second paragraph.", no_indent),
+    ]
+
+
+def test_restoring_imported_markdown_preserves_its_original_indent(client: TestClient) -> None:
+    upload = client.post(
+        "/api/documents/upload", params={"filename": "prose.md"}, content="> \u2003A quoted paragraph.".encode()
+    )
+    assert upload.status_code == 201
+    book = f"/api/documents/{upload.json()['id']}"
+    assert _indentation(client, book) == ["indent"]
+    _save(client, book, 0, "A changed paragraph.", indentation="no-indent")
+    assert _indentation(client, book) == ["no-indent"]
+    _restore(client, book)
+    assert _indentation(client, book) == ["indent"]
+    assert _segments(client, book)[0]["text"] == "A quoted paragraph."

@@ -25,6 +25,91 @@ async function download(page: Page, format: string) {
   return file;
 }
 
+test('indents with Tab in both editors and keeps the prose after reopening @cross-browser', async ({
+  page,
+}) => {
+  const prose = 'Mara lit the lantern at dusk.';
+  const reply = '“Did you see the other light?”';
+  const original = `${prose}\n\n${reply}`;
+  const indented = `\u2003${prose}\n\n\u2003${reply}`;
+  await page.goto('/write');
+  await startManuscript(page, 'The Lantern Switch');
+  await page.getByRole('checkbox', { name: 'Autosave' }).uncheck();
+  const chapter = page.getByRole('textbox', { name: 'Chapter text' });
+  const source = page.getByRole('button', { name: 'Markdown source', exact: true });
+  const visual = page.getByRole('button', { name: 'Visual editor', exact: true });
+  await source.click();
+  await chapter.fill(original);
+  await chapter.press('ControlOrMeta+a');
+  await page.keyboard.press('Tab');
+  await expect(chapter).toBeFocused();
+  await expect(chapter).toHaveValue(indented);
+  expect(
+    await chapter.evaluate((field: HTMLTextAreaElement) => [
+      field.selectionStart,
+      field.selectionEnd,
+    ]),
+  ).toEqual([1, indented.length]);
+  await page.keyboard.press('Shift+Tab');
+  await expect(chapter).toHaveValue(original);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(chapter).toHaveValue(indented);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(chapter).toHaveValue(original);
+
+  await chapter.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(0, 0));
+  await page.keyboard.press('Tab');
+  await expect(chapter).toHaveValue(`\u2003${original}`);
+  await visual.click();
+  await expect(chapter).toHaveAttribute('contenteditable', 'true');
+  const paragraphs = chapter.locator('p');
+  expect(await paragraphs.first().textContent()).toBe(`\u2003${prose}`);
+
+  await chapter.focus();
+  await paragraphs.nth(1).evaluate((paragraph) => {
+    const text = paragraph.firstChild!;
+    document.getSelection()?.setBaseAndExtent(text, 9, text, 9);
+  });
+  await page.keyboard.press('Tab');
+  await expect(chapter).toBeFocused();
+  expect(await paragraphs.nth(1).textContent()).toBe(reply.slice(0, 9) + '\u2003' + reply.slice(9));
+  await page.keyboard.press('Shift+Tab');
+  expect(await paragraphs.nth(1).textContent()).toBe(reply);
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await paragraphs.nth(1).textContent()).toBe(reply.slice(0, 9) + '\u2003' + reply.slice(9));
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  expect(await paragraphs.nth(1).textContent()).toBe(reply);
+
+  await paragraphs.nth(1).evaluate((paragraph) => {
+    const text = paragraph.firstChild!;
+    document.getSelection()?.setBaseAndExtent(text, 0, text, 0);
+  });
+  await page.keyboard.press('Tab');
+  expect(await paragraphs.nth(1).textContent()).toBe(`\u2003${reply}`);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Tab');
+  await expect(chapter).not.toBeFocused();
+  await expect(page.getByText('Unsaved changes')).toBeVisible();
+  await source.click();
+  await expect(chapter).toHaveValue(indented);
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('Draft saved.')).toBeVisible();
+  await page.reload();
+  expect(await paragraphs.first().textContent()).toBe(`\u2003${prose}`);
+  expect(await paragraphs.nth(1).textContent()).toBe(`\u2003${reply}`);
+  await source.click();
+  await expect(chapter).toHaveValue(indented);
+  const markdown = await download(page, 'Markdown (.md)');
+  expect(await readFile(await markdown.path(), 'utf8')).toContain(indented);
+
+  await page.getByRole('button', { name: 'Open reading copy' }).click();
+  const rendered = page.locator('.reader-text p');
+  await expect(rendered.first()).not.toHaveCSS('text-indent', '0px');
+  await expect(rendered.nth(1)).not.toHaveCSS('text-indent', '0px');
+  await expect(rendered.first()).toHaveText(prose);
+  await expect(rendered.nth(1)).toHaveText(reply);
+});
+
 test('writes, reloads, exports and opens a manuscript reading copy', async ({ page }) => {
   const title = 'Notes on a Rainy Evening';
   await page.goto('/write');

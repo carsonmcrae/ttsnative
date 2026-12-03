@@ -88,6 +88,22 @@ function richDraft(initial: string) {
   return { field, editor: field.editor, click };
 }
 
+it('keeps a paragraph-leading indent outside its opening emphasis markup', async () => {
+  const { editor, field, click } = richDraft('**Mara** lit the lantern.');
+  editor.view.setProps({ handleScrollToSelection: () => true });
+  act(() => editor.commands.setTextSelection(1));
+  fireEvent.keyDown(field, { key: 'Tab' });
+  expect(field.querySelector('strong')?.textContent).toBe('Mara');
+  await click('Markdown source');
+  expect(screen.getByRole('textbox', { name: 'Chapter text' })).toHaveValue(
+    '\u2003**Mara** lit the lantern.',
+  );
+  await click('Visual editor');
+  expect(
+    screen.getByRole('textbox', { name: 'Chapter text' }).querySelector('strong')?.textContent,
+  ).toBe('Mara');
+});
+
 it('formats real content and supports undo and redo without exposing Markdown markers', async () => {
   const line = 'A quiet night';
   const { editor, field, click } = richDraft(line);

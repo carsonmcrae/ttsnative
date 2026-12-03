@@ -27,6 +27,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 from fastapi.testclient import TestClient
+from httpx import Response
 
 from builders import make_pdf
 from conftest import wait_job
@@ -65,6 +66,14 @@ def decode(response) -> tuple[np.ndarray, int]:  # type: ignore[no-untyped-def]
     assert response.status_code == 200, response.text
     data, rate = sf.read(io.BytesIO(response.content), dtype="float32")
     return data, rate
+
+
+def wav_export(real: TestClient, document: str, voice: str) -> Response:
+    started = real.post("/api/exports", json={"documentId": document, "voiceId": voice, "format": "wav"})
+    assert started.status_code == 202, started.text
+    job = wait_job(real, started.json()["id"], stall_s=60)
+    assert job["status"] == "succeeded", job
+    return real.get(f"/api/exports/{job['id']}/download")
 
 
 def assert_speech(samples: np.ndarray, rate: int, min_s: float = 0.5) -> None:
@@ -136,13 +145,7 @@ def test_kokoro_questions_keep_punctuation_in_playback_and_export(real: TestClie
         (piece,) = services.synthesis.job(plan, written, boundary, 1.0).pieces
         assert tokenizer.phonemize(piece.spoken, lang=language).endswith(ending)
 
-    request = {"documentId": doc["id"], "voiceId": voice, "format": "wav"}
-    started = real.post("/api/exports", json=request)
-    assert started.status_code == 202, started.text
-    job_id = started.json()["id"]
-    job = wait_job(real, job_id, stall_s=60)
-    assert job["status"] == "succeeded", job
-    exported, _ = decode(real.get(f"/api/exports/{job_id}/download"))
+    exported, _ = decode(wav_export(real, doc["id"], voice))
     clips = []
     for index in range(doc["segmentCount"]):
         clip, rate = decode(real.get(f"/api/documents/{doc['id']}/segments/{index}/audio", params={"voice": voice}))
@@ -199,12 +202,7 @@ def test_kokoro_ignored_text_matches_playback_and_export(real: TestClient, tmp_p
     assert "eɪdʒ" in before_phones and "eɪdʒ" not in after_phones
     assert after_phones.endswith('?"')
 
-    request = {"documentId": document, "voiceId": voice, "format": "wav"}
-    started = real.post("/api/exports", json=request)
-    assert started.status_code == 202, started.text
-    job = wait_job(real, started.json()["id"], stall_s=60)
-    assert job["status"] == "succeeded", job
-    exported = real.get(f"/api/exports/{job['id']}/download")
+    exported = wav_export(real, document, voice)
     np.testing.assert_array_equal(decode(exported)[0], after)
 
     (tmp_path / "before-george.wav").write_bytes(original.content)
@@ -231,6 +229,76 @@ def piper(real: TestClient) -> TestClient:
     if not (MODELS / "piper-librivox-en-us" / ".installed.json").is_file():
         pytest.skip("Optional Piper LibriVox voice pack not installed")
     return real
+
+
+def _measure_emphasis(before, after, words: tuple[tuple[int, int], ...]) -> list[float]:  # type: ignore[no-untyped-def]
+    ordinary, rate = decode(before)
+    emphasized, after_rate = decode(after)
+    assert rate == after_rate and len(ordinary) == len(emphasized)
+    timings = json.loads(before.headers["X-Word-Timings"])
+    assert before.headers["X-Word-Timings"] == after.headers["X-Word-Timings"]
+    outside = np.ones(len(ordinary), dtype=bool)
+    differences = []
+    for first, last in words:
+        start = round(timings[first][0] * rate / 1000)
+        end = round(timings[last][1] * rate / 1000)
+        outside[start:end] = False
+        normal_rms = np.sqrt(np.mean(ordinary[start:end] ** 2))
+        focus_rms = np.sqrt(np.mean(emphasized[start:end] ** 2))
+        differences.append(round(float(20 * np.log10(focus_rms / normal_rms)), 3))
+    np.testing.assert_array_equal(emphasized[outside], ordinary[outside])
+    assert min(differences) > 0.5 and max(differences) <= 3.01
+    return differences
+
+
+@pytest.mark.parametrize("voice", ["kokoro:bm_george", "kokoro:af_heart"])
+def test_kokoro_word_emphasis_is_local_in_playback_preview_and_export(
+    real: TestClient, tmp_path: Path, voice: str
+) -> None:
+    source = (
+        "She **never** said she wanted to leave.\n\n"
+        "Are you sure the *other* door was open?\n\n"
+        "Please **never shut** the *main entrance*!"
+    )
+    added = real.post("/api/documents/upload", params={"filename": "Emphasis.md"}, content=source.encode())
+    assert added.status_code == 201, added.text
+    document = added.json()["id"]
+    base = f"/api/documents/{document}"
+    rules = [
+        {"trigger": "bold", "enabled": True, "value": 1, "emphasis": "moderate"},
+        {"trigger": "italic", "enabled": True, "value": 1, "emphasis": "subtle"},
+    ]
+    responses = [real.get(base + f"/segments/{index}/audio", params={"voice": voice}) for index in range(3)]
+    rule_url = base + "/narration-rules"
+    revision = real.get(rule_url).json()["revision"]
+    saved = real.put(rule_url, json={"expectedRevision": revision, "rules": rules})
+    assert saved.status_code == 200, saved.text
+    rendered = [real.get(base + f"/segments/{index}/audio", params={"voice": voice}) for index in range(3)]
+    metrics = []
+    for index, (before, after, focus) in enumerate(
+        zip(responses, rendered, (((1, 1),), ((4, 4),), ((1, 2), (4, 5))), strict=True), 1
+    ):
+        assert before.headers["X-Audio-Url"] != after.headers["X-Audio-Url"]
+        metrics.append(_measure_emphasis(before, after, focus))
+        (tmp_path / f"ordinary-{index}.wav").write_bytes(before.content)
+        (tmp_path / f"emphasis-{index}.wav").write_bytes(after.content)
+    assert metrics[0][0] > metrics[1][0]
+
+    for rule in rules:
+        params = {"rule": rule, "voiceId": voice, "pace": 1}
+        before = real.post(rule_url + "/preview", json={**params, "original": True})
+        after = real.post(rule_url + "/preview", json={**params, "original": False})
+        plain, rate = decode(before)
+        adjusted, after_rate = decode(after)
+        assert rate == after_rate and len(plain) == len(adjusted) and not np.array_equal(plain, adjusted)
+        (tmp_path / f"preview-{rule['trigger']}-ordinary.wav").write_bytes(before.content)
+        (tmp_path / f"preview-{rule['trigger']}-emphasis.wav").write_bytes(after.content)
+
+    export, _ = decode(wav_export(real, document, voice))
+    np.testing.assert_array_equal(export, np.concatenate([decode(response)[0] for response in rendered]))
+    (tmp_path / "measurements.json").write_text(
+        json.dumps({"voice": voice, "source": source, "gainDb": metrics}, indent=2) + "\n", encoding="utf-8"
+    )
 
 
 def test_piper_voices_and_pace(piper: TestClient) -> None:

@@ -12,8 +12,10 @@ import { Bold, Heading2, Italic, List, ListOrdered, Redo2, Undo2 } from 'lucide-
 import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { appendDictation, DictationButton } from '@/components/ui/DictationButton';
+import { EDITOR_TAB_HINT, editorTabMode } from '@/lib/editorTab';
 import { chapterExtensions, visualMarkdown } from './chapterMarkdown';
 import { CHAPTER_TEXT_LIMIT } from './manuscriptData';
+import { indentVisualChapter } from './visualIndent';
 
 const formatActions = [
   {
@@ -89,6 +91,7 @@ export function VisualChapter({
   const lastChange = useRef(source);
   const [pressed, setPressed] = useState<string[]>([]);
   const [limited, setLimited] = useState(false);
+  const [tabMode] = useState(editorTabMode);
   const updateSource = useEffectEvent((editor: Editor) => {
     const value = visualMarkdown(editor.state.doc);
     lastChange.current = value;
@@ -124,9 +127,19 @@ export function VisualChapter({
           id: fieldId,
           role: 'textbox',
           'aria-label': 'Chapter text',
+          'aria-describedby': `${fieldId}-tab-hint`,
           'aria-multiline': 'true',
         },
         handleDOMEvents: {
+          keydown(_current, event) {
+            const direction = tabMode.handle(event);
+            if (direction) indentVisualChapter(editor, direction === 'outdent');
+            return event.defaultPrevented;
+          },
+          blur() {
+            tabMode.reset();
+            return false;
+          },
           paste(current, event) {
             event.preventDefault();
             const plain = event.clipboardData?.getData('text/plain');
@@ -151,7 +164,7 @@ export function VisualChapter({
       view.current = null;
       editor.destroy();
     };
-  }, [fieldId]);
+  }, [fieldId, tabMode]);
 
   useLayoutEffect(() => {
     view.current?.setEditable(!disabled, false);
@@ -192,6 +205,9 @@ export function VisualChapter({
           onText={(passage) => dictateIntoChapter(view.current, passage)}
         />
       )}
+      <p id={`${fieldId}-tab-hint`} className="text-xs text-muted">
+        {EDITOR_TAB_HINT}
+      </p>
       <div ref={mount} />
       {limited ? (
         <output aria-label="Chapter length status" className="text-sm text-muted">

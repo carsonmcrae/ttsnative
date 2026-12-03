@@ -21,6 +21,7 @@ from markdown_it.utils import EnvType, OptionsDict
 from pydantic import BaseModel, ConfigDict
 
 from ltts.documents.document_export import TYPES, Chapter, ExportBlock
+from ltts.documents.markdown_indents import preserve_indents
 from ltts.documents.structures import ParagraphFormat
 from ltts.documents.word_download import word_document
 from ltts.manuscript_epub import text_epub
@@ -46,9 +47,11 @@ class _OfflineMarkup(RendererHTML):
         return escape(self.renderInlineAsText(tokens[idx].children or [], options, env))
 
 
-_MARKDOWN = MarkdownIt(
-    "commonmark", {"html": False, "breaks": True, "xhtmlOut": True}, renderer_cls=_OfflineMarkup
-).enable("table")
+_MARKDOWN = preserve_indents(
+    MarkdownIt("commonmark", {"html": False, "breaks": True, "xhtmlOut": True}, renderer_cls=_OfflineMarkup).enable(
+        "table"
+    )
+)
 
 
 def _escape(value: str) -> str:

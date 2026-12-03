@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/Button';
 import { DictationButton, insertDictation } from '@/components/ui/DictationButton';
 import { Banner } from '@/components/ui/Feedback';
 import { Field, Textarea } from '@/components/ui/Field';
+import { EDITOR_TAB_HINT, editorTabMode } from '@/lib/editorTab';
+import { indentMarkdownTextarea } from '@/lib/markdownIndent';
 import { prepareVisualChapter } from './chapterMarkdown';
 import { CHAPTER_TEXT_LIMIT } from './manuscriptData';
 import { VisualChapter } from './VisualChapter';
@@ -134,6 +136,7 @@ function lineEdit(text: string, start: number, end: number, format: Format): Edi
 
 export function ChapterMarkdownField({ value, disabled, onChange }: ChapterTextProps) {
   const field = useRef<HTMLTextAreaElement>(null);
+  const [tabMode] = useState(editorTabMode);
   const pendingEdit = useRef<
     (Edit & { direction: HTMLTextAreaElement['selectionDirection'] }) | null
   >(null);
@@ -171,11 +174,14 @@ export function ChapterMarkdownField({ value, disabled, onChange }: ChapterTextP
     <Field
       label="Chapter text"
       hint={
-        <output aria-label="Chapter length status">
-          {limitedValue === value
-            ? 'Remove some text before adding formatting to this chapter.'
-            : 'Plain text and Markdown are supported.'}
-        </output>
+        <>
+          {EDITOR_TAB_HINT}
+          <output aria-label="Chapter length status">
+            {limitedValue === value
+              ? ' Remove some text before adding formatting to this chapter.'
+              : ' Plain text and Markdown are supported.'}
+          </output>
+        </>
       }
     >
       {({ id, describedBy }) => (
@@ -214,6 +220,17 @@ export function ChapterMarkdownField({ value, disabled, onChange }: ChapterTextP
             className="min-h-64 resize-y font-serif text-base"
             value={value}
             disabled={disabled}
+            onBlur={tabMode.reset}
+            onKeyDown={(event) => {
+              const direction = tabMode.handle(event.nativeEvent);
+              if (direction)
+                indentMarkdownTextarea(
+                  event.currentTarget,
+                  direction === 'outdent',
+                  onChange,
+                  CHAPTER_TEXT_LIMIT,
+                );
+            }}
             onChange={(event) => {
               setLimitedValue(null);
               onChange(event.currentTarget.value);

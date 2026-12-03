@@ -74,7 +74,12 @@ def _sections(
     for index, (raw_text, level) in enumerate(items):
         text = clean_inline(raw_text)
         fmt = formats.get(index)
-        block = Block("heading" if level else "paragraph", text, emphasis=fmt.spans if fmt and fmt.text == text else [])
+        block = Block(
+            "heading" if level else "paragraph",
+            text,
+            emphasis=fmt.spans if fmt and fmt.text == text else [],
+            indentation=fmt.indentation if fmt and not level else None,
+        )
         if _starts_section(level):
             if current.blocks:
                 sections.append(current)

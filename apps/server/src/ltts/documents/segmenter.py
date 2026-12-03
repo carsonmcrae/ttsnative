@@ -197,7 +197,10 @@ def segment_extraction(extraction: Extraction) -> tuple[list[Segment], list[Sect
         start = len(segments)
         for block_number, block in enumerate(section.blocks):
             last = _block_end(block, final=block_number == len(section.blocks) - 1)
-            segments += _block_segments(block, section_index, paragraph_index, len(segments), last)
+            new = _block_segments(block, section_index, paragraph_index, len(segments), last)
+            if new and (not segments or segments[-1].paragraph_index != paragraph_index):
+                new[0].indentation = block.indentation
+            segments += new
             if last != "line":  # after a line break the reader shows the next block in the same paragraph
                 paragraph_index += 1
         if len(segments) > start:

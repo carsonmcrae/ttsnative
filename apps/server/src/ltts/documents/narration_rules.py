@@ -23,7 +23,8 @@ from ltts.db import Database
 from ltts.errors import ConflictError, NotFoundError
 
 Trigger = Literal["bold", "italic", "paragraph", "heading"]
-ActiveRules = Mapping[str, float]
+Emphasis = Literal["subtle", "moderate"]
+EmphasisSpans = tuple[tuple[int, int, Emphasis], ...]
 TRIGGERS: tuple[Trigger, ...] = ("bold", "italic", "paragraph", "heading")
 PACE_TRIGGERS = frozenset(("bold", "italic"))
 MAX_PAUSE_MS = 10_000
@@ -33,6 +34,7 @@ class NarrationRule(ApiModel, extra="forbid"):
     trigger: Trigger
     enabled: bool
     value: float = Field(strict=True, allow_inf_nan=False)
+    emphasis: Emphasis | None = None
 
     @model_validator(mode="after")
     def validate_value(self) -> Self:
@@ -40,9 +42,15 @@ class NarrationRule(ApiModel, extra="forbid"):
             units = self.value * 20
             if not 0.5 <= self.value <= 2 or not math.isclose(units, round(units)):
                 raise ValueError("Speaking pace must be from 0.5 to 2 in steps of 0.05.")
-        elif not 0 <= self.value <= MAX_PAUSE_MS or not self.value.is_integer():
-            raise ValueError("An added pause must be a whole number of milliseconds from 0 to 10000.")
+        else:
+            if self.emphasis is not None:
+                raise ValueError("Choose bold or italic text for word emphasis.")
+            if not 0 <= self.value <= MAX_PAUSE_MS or not self.value.is_integer():
+                raise ValueError("An added pause must be a whole number of milliseconds from 0 to 10000.")
         return self
+
+
+ActiveRules = Mapping[str, NarrationRule]
 
 
 class NarrationRulesOut(ApiModel):
@@ -65,11 +73,12 @@ class NarrationRulesUpdate(ApiModel, extra="forbid"):
 class RuleEffects:
     pace_scale: float = 1.0
     extra_pause_ms: int = 0
+    emphasis: EmphasisSpans = ()
 
     @classmethod
-    def preview(cls, rule: NarrationRule) -> RuleEffects:
+    def preview(cls, rule: NarrationRule, spans: EmphasisSpans = ()) -> RuleEffects:
         if rule.trigger in PACE_TRIGGERS:
-            return cls(pace_scale=rule.value)
+            return cls(pace_scale=rule.value, emphasis=spans)
         return cls(extra_pause_ms=int(rule.value))
 
 
@@ -88,7 +97,22 @@ def _result(encoded: str) -> NarrationRulesOut:
 
 
 def _active_rules(encoded: str) -> ActiveRules:
-    return {rule["trigger"]: rule["value"] for rule in json.loads(encoded) if rule["enabled"]}
+    return {rule["trigger"]: NarrationRule.model_validate(rule) for rule in json.loads(encoded) if rule["enabled"]}
+
+
+def _format_effects(active: ActiveRules, spans: list[tuple[int, int, bool, bool]]) -> tuple[float, EmphasisSpans]:
+    bold, italic = active.get("bold"), active.get("italic")
+    scale = 1.0
+    if bold and any(span[2] for span in spans):
+        scale = bold.value
+    elif italic and any(span[3] for span in spans):
+        scale = italic.value
+    result: list[tuple[int, int, Emphasis]] = []
+    for start, end, is_bold, is_italic in spans:
+        strength = (bold.emphasis if bold and is_bold else None) or (italic.emphasis if italic and is_italic else None)
+        if strength:
+            result.append((start, end, strength))
+    return scale, tuple(result)
 
 
 def _stored_rules(conn: sqlite3.Connection, document_id: str) -> str:
@@ -112,7 +136,7 @@ class NarrationRulesStore:
 
     def update(self, document_id: str, body: NarrationRulesUpdate) -> NarrationRulesOut:
         rules = sorted(body.rules, key=lambda rule: TRIGGERS.index(rule.trigger))
-        encoded = json.dumps([rule.model_dump() for rule in rules], separators=(",", ":"))
+        encoded = json.dumps([rule.model_dump(exclude_none=True) for rule in rules], separators=(",", ":"))
         with self._db.connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             if body.expected_revision != _revision(_stored_rules(conn, document_id)):
@@ -152,13 +176,9 @@ class NarrationRulesStore:
             return RuleEffects()
         active = snapshot if snapshot is not None else _active_rules(row["rules_json"] or _EMPTY)
         scale = 1.0
+        emphasis: EmphasisSpans = ()
         if not explicit_style and PACE_TRIGGERS.intersection(active):
-            emphasis = json.loads(row["emphasis_json"])
-            if "bold" in active and any(span[2] for span in emphasis):
-                scale = active["bold"]
-            elif "italic" in active and any(span[3] for span in emphasis):
-                scale = active["italic"]
-        pause = 0
-        if not explicit_pause and row["boundary"] in ("paragraph", "section"):
-            pause = int(active.get(row["kind"], 0))
-        return RuleEffects(scale, pause)
+            scale, emphasis = _format_effects(active, json.loads(row["emphasis_json"]))
+        boundary_rule = active.get(row["kind"]) if row["boundary"] in ("paragraph", "section") else None
+        pause = int(boundary_rule.value) if boundary_rule is not None and not explicit_pause else 0
+        return RuleEffects(scale, pause, emphasis)

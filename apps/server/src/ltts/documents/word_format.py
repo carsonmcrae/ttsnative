@@ -15,7 +15,7 @@ from docx.text.paragraph import Paragraph
 from docx.text.run import Run as DocxRun
 
 from ltts.documents.emphasis import InlineText, rebase_spans
-from ltts.documents.structures import ParagraphFormat
+from ltts.documents.structures import Indentation, ParagraphFormat
 
 
 def _list_style(style: str) -> str:
@@ -34,8 +34,14 @@ def formatting(paragraph: Paragraph) -> ParagraphFormat | None:
         for run in (item,) if isinstance(item, DocxRun) else item.runs:
             line.add(run.text, (bool(run.bold), bool(run.italic)))
     text, spans = line.finish()
-    if spans or listing:
-        return ParagraphFormat(text=text, spans=spans, listing=listing)
+    first_line = paragraph.paragraph_format.first_line_indent
+    indentation: Indentation | None = (
+        ("indent" if first_line > 0 else "no-indent")
+        if first_line is not None and first_line >= 0
+        else ("indent" if line.has_indent() else None)
+    )
+    if spans or listing or indentation:
+        return ParagraphFormat(text=text, spans=spans, listing=listing, indentation=indentation)
     return None
 
 

@@ -15,7 +15,7 @@ from itertools import groupby
 from typing import cast
 
 from ltts.documents.segmenter import segment_extraction
-from ltts.documents.structures import Block, BlockKind, ExtractedSection, Extraction, Segment
+from ltts.documents.structures import Block, BlockKind, ExtractedSection, Extraction, Indentation, Segment
 from ltts.errors import ConflictError, NotFoundError
 
 ORIGINS = """ FROM segments s LEFT JOIN paragraph_origins p
@@ -53,14 +53,28 @@ def heading_title(text: str) -> str:
     return " ".join(text.partition("\n\n")[0].split())
 
 
-def paragraphs(conn: sqlite3.Connection, document: str) -> dict[tuple[int, int], tuple[str, str]]:
+@dataclass(frozen=True, slots=True)
+class ParagraphText:
+    kind: str
+    text: str
+    indents: tuple[Indentation | None, ...] = ()
+
+
+def paragraphs(conn: sqlite3.Connection, document: str) -> dict[tuple[int, int], ParagraphText]:
     rows = conn.execute(
-        "SELECT s.*, " + ROOT + " AS root" + ORIGINS + "WHERE s.document_id=? ORDER BY s.idx", (document,)
+        "SELECT s.*, i.indentation, "
+        + ROOT
+        + " AS root"
+        + ORIGINS
+        + "LEFT JOIN paragraph_indents i ON i.document_id=s.document_id AND i.paragraph_idx=s.paragraph_idx "
+        + "WHERE s.document_id=? ORDER BY s.idx",
+        (document,),
     )
     result = {}
     for key, group in groupby(rows, key=lambda row: (row["section_idx"], row["root"])):
         parts = list(group)
-        result[key] = (parts[0]["kind"], text_of(parts))
+        indents = tuple({row["paragraph_idx"]: row["indentation"] for row in parts}.values())
+        result[key] = ParagraphText(parts[0]["kind"], text_of(parts), indents)
     return result
 
 

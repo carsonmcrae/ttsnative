@@ -5727,6 +5727,8 @@ export type components = {
     Name: string;
     /** NarrationRule */
     NarrationRule: {
+      /** Emphasis */
+      emphasis?: ('subtle' | 'moderate') | null;
       /** Enabled */
       enabled: boolean;
       /**

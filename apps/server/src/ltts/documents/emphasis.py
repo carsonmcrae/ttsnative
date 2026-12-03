@@ -14,6 +14,7 @@ from dataclasses import replace
 from itertools import groupby
 from operator import itemgetter
 
+from ltts.documents.markdown_indents import INDENT_SPACE
 from ltts.documents.normalize import clean_inline
 from ltts.documents.structures import EmphasisSpan, ParagraphFormat, Segment
 
@@ -39,6 +40,12 @@ class InlineText:
 
     def add(self, text: str, emphasis: tuple[bool, bool] = (False, False)) -> None:
         self._parts.append((text, emphasis))
+
+    def has_indent(self) -> bool:
+        for part, _ in self._parts:
+            if part := part.lstrip(" \t\r\n"):
+                return part.startswith(INDENT_SPACE)
+        return False
 
     def finish(self) -> tuple[str, list[EmphasisSpan]]:
         raw = "".join(value for value, _ in self._parts)
@@ -105,9 +112,13 @@ def original_formats(segments: list[Segment], existing: dict[int, ParagraphForma
     """Preserve the canonical authored runs with the original source, including on paragraph removal."""
     formats = existing.copy()
     for index, group in groupby(segments, key=lambda segment: segment.paragraph_index):
-        text, spans = _logical_text(group)
-        if spans:
-            formats[index] = replace(formats.get(index, ParagraphFormat(text)), text=text, spans=spans)
+        parts = list(group)
+        first = parts[0]
+        text, spans = _logical_text(parts)
+        if spans or first.indentation is not None:
+            formats[index] = replace(
+                formats.get(index, ParagraphFormat(text)), text=text, spans=spans, indentation=first.indentation
+            )
     return formats
 
 

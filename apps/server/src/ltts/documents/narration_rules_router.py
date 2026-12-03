@@ -15,12 +15,12 @@ from ltts.documents.router import DocumentId
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
 
-@router.get("/{document_id}/narration-rules")
+@router.get("/{document_id}/narration-rules", response_model_exclude_none=True)
 def narration_rules(document_id: DocumentId, services: ServicesDep) -> NarrationRulesOut:
     return services.styling.narration_rules.get(document_id)
 
 
-@router.put("/{document_id}/narration-rules")
+@router.put("/{document_id}/narration-rules", response_model_exclude_none=True)
 def update_narration_rules(
     document_id: DocumentId, body: NarrationRulesUpdate, services: ServicesDep
 ) -> NarrationRulesOut:

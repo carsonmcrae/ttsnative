@@ -322,6 +322,7 @@ function Reader({
         <ReaderDocumentTools
           key={tool.mode === 'comments' ? 'comment:' + (tool.requested ?? '') : tool.mode}
           doc={doc}
+          defaultIndent={indentParagraphs}
           tool={tool}
           comments={tools.comments}
           showIndicators={tools.showIndicators}
