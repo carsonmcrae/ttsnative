@@ -108,7 +108,8 @@ describe('A page that fails', () => {
   it('explains a part of the app that could not be fetched, and retries with a full load', () => {
     failWith(new TypeError('Failed to fetch dynamically imported module: /assets/Voices-1.js'));
     expect(screen.getByRole('heading', { name: "This page couldn't load" })).toBeInTheDocument();
-    expect(screen.getByText(/TTSNative isn.t reachable — is the computer on and the app running\?/)).toBeInTheDocument(); // prettier-ignore
+    expect(screen.getByText(/Part of TTSNative could not be loaded/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Report on GitHub' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Retry' })).toHaveAttribute('href', '/voices?tab=mine');
   });
 

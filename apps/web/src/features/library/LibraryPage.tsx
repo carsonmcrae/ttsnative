@@ -141,50 +141,50 @@ function LibraryContent({
   return (
     <>
       {recent && !tag ? <ContinueCard doc={recent} percent={recent.progress.percent} /> : null}
-      <div className="grid gap-5 @min-[54rem]:grid-cols-[15.25rem_minmax(0,1fr)] @min-[54rem]:items-start">
-        <aside className="hidden @min-[54rem]:block">{rail}</aside>
-        <div className="min-w-0">
-          <div className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 @min-[54rem]:hidden">
-            <RailSelect view={view} folders={folderList} collections={collectionList} />
-            <Button
-              ref={organizeButton}
-              aria-label="Organize library"
-              icon={<Folders size={16} aria-hidden="true" />}
-              onClick={() => setOrganizing(true)}
-            >
-              Organize
-            </Button>
-          </div>
-          <Dialog
-            open={organizing}
-            onOpenChange={setOrganizing}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              organizeButton.current?.focus();
-            }}
-            title="Organize library"
-            size="sm"
+      <div className="min-w-0">
+        <div className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 @min-[54rem]:hidden">
+          <RailSelect view={view} folders={folderList} collections={collectionList} />
+          <Button
+            ref={organizeButton}
+            aria-label="Organize library"
+            icon={<Folders size={16} aria-hidden="true" />}
+            onClick={() => setOrganizing(true)}
           >
-            {rail}
-          </Dialog>
-          {tag ? (
-            <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-              <span className="min-w-0 wrap-anywhere">Tagged {tag}</span>
-              <Link to="/library" className={buttonClasses('secondary', 'sm')}>
-                Clear tag
-              </Link>
-            </div>
-          ) : null}
-          <LibraryList
-            documents={selectDocuments(list, view).filter(
-              (doc) => !tag || doc.shelf.tags.includes(tag),
-            )}
-            view={view}
-            folders={folderList}
-            collections={collectionList}
-            total={list.length}
-          />
+            Organize
+          </Button>
         </div>
+        <Dialog
+          open={organizing}
+          onOpenChange={setOrganizing}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            organizeButton.current?.focus();
+          }}
+          title="Organize library"
+          size="sm"
+        >
+          {rail}
+        </Dialog>
+        <LibraryList
+          documents={selectDocuments(list, view).filter(
+            (doc) => !tag || doc.shelf.tags.includes(tag),
+          )}
+          view={view}
+          folders={folderList}
+          collections={collectionList}
+          total={list.length}
+          rail={rail}
+          viewContext={
+            tag ? (
+              <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+                <span className="min-w-0 wrap-anywhere">Tagged {tag}</span>
+                <Link to="/library" className={buttonClasses('secondary', 'sm')}>
+                  Clear tag
+                </Link>
+              </div>
+            ) : null
+          }
+        />
       </div>
     </>
   );
