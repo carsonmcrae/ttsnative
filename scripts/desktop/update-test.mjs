@@ -282,6 +282,8 @@ async function verify(/** @type {string} */ older, /** @type {string} */ newer) 
     const { contents } = /** @type {{ contents: Record<string, number> }} */ (
       await verified.json()
     );
+    const databaseBytes = contents['ltts.sqlite3'];
+    if (databaseBytes === undefined) throw new Error('Verified Complete backup has no database');
     const backupDigest = await saveUpdateBackup(origin, recovery.id, backupPath);
     await dialog
       .getByRole('alert')
@@ -317,7 +319,7 @@ async function verify(/** @type {string} */ older, /** @type {string} */ newer) 
       'the saved backup is byte-identical after the update',
     );
     // Later attempts can rotate the original managed backup. Restore the external copy independently.
-    await restoreUpdateBackup(reopened, backupPath, contents['ltts.sqlite3']);
+    await restoreUpdateBackup(reopened, backupPath, databaseBytes);
     console.log(
       '✓ the externally saved pre-update ZIP restored a separate library after the update',
     );
