@@ -178,3 +178,8 @@ export function UpdatesProvider({ children }: Readonly<{ children: ReactNode }>)
 export function useUpdates(): Updates {
   return useContext(UpdatesContext);
 }
+
+export function useUpdateInProgress(): boolean {
+  const { phase } = useUpdates().install;
+  return phase !== 'idle' && phase !== 'failed';
+}

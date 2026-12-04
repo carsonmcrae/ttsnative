@@ -36,6 +36,12 @@ def test_shutdown_waits_for_in_flight_writes_before_refusing_both_surfaces() -> 
         host = ("127.0.0.1", 1234)
         lan = ("192.0.2.2", 1234)
         drain = DesktopWriteDrain(app)
+        release.set()
+        await drain({"type": "lifespan"}, receive, send)
+        assert writes == [None]
+        writes.clear()
+        entered.clear()
+        release.clear()
         request = asyncio.create_task(drain({"type": "http", "client": lan}, receive, send))
         await entered.wait()
         shutdown = asyncio.create_task(asyncio.to_thread(drain.stop_and_wait))

@@ -37,3 +37,32 @@ def test_final_backup_refuses_failed_verification(services: Services, monkeypatc
         native_update_backup.create_final_backup(root, "2.5.0", 0)
     (archive,) = (root / "recovery" / "portable").glob("*.zip")
     assert update_backup_record(archive, archive.stat()) is None
+
+
+def test_final_backup_refuses_noncomplete_scope(services: Services, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        native_update_backup, "verify_archive", lambda path: verify_archive(path).model_copy(update={"scope": "light"})
+    )
+    with pytest.raises(ConflictError, match="not Complete"):
+        native_update_backup.create_final_backup(services.db.path.parent, "2.5.0", 0)
+
+
+def test_native_helper_requires_desktop_and_returns_only_archive_id(
+    services: Services, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from ltts.config import Settings
+
+    settings = Settings(data_dir=services.db.path.parent, min_free_disk_mb=0)
+    monkeypatch.setattr(native_update_backup, "Settings", lambda: settings)
+    with pytest.raises(SystemExit, match="native desktop"):
+        native_update_backup.main()
+    settings.agent_kind = "desktop"
+    with pytest.raises(SystemExit, match="native desktop"):
+        native_update_backup.main()
+    settings.build_version = "2.5.0"
+    native_update_backup.main()
+    archive_id = capsys.readouterr().out
+    assert len(archive_id) == 32
+    assert (
+        verify_archive(settings.resolved_data_dir / "recovery" / "portable" / f"{archive_id}.zip").scope == "complete"
+    )
