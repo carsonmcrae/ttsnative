@@ -39,6 +39,19 @@ def _update(item: dict, **kwargs: object) -> dict:
     return {**{key: item[key] for key in ("title", "author", "chapters", "revision")}, **kwargs}
 
 
+def test_delete_requires_current_revision_and_keeps_independent_reading_copy(client: TestClient) -> None:
+    item = _started(client)
+    address = f"{PATH}/{item['id']}"
+    chapter = {**item["chapters"][0], "text": "The lantern flickered."}
+    revision = client.put(address, json=_update(item, chapters=[chapter])).json()["revision"]
+    copy = client.post(address + "/read").json()["id"]
+    assert client.delete(address, params={"expected_revision": item["revision"]}).status_code == 409
+    assert client.delete(address, params={"expected_revision": revision}).status_code == 204
+    assert client.get(address).status_code == 404
+    assert client.get(PATH).json() == []
+    assert client.get(f"/api/documents/{copy}").status_code == 200
+
+
 def test_manuscript_round_trips_chapters_and_creates_an_independent_reader_copy(client: TestClient) -> None:
     assert client.get(PATH).json() == []
     item = _started(client, " The   Lantern ")

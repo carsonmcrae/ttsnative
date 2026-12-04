@@ -87,6 +87,17 @@ EXCLUSIONS = (
     ),
     (
         "human_only",
+        "Permanently removing a working manuscript and its history requires confirmation in the Writing Desk.",
+        ("DELETE /api/manuscripts/{manuscript_id}",),
+    ),
+    (
+        "human_only",
+        "Simple TTS Save audio preserves a Library copy and queues an export. "
+        "Named document and export operations provide the separate steps.",
+        ("POST /api/simple-tts/export",),
+    ),
+    (
+        "human_only",
         "The owner controls the host backup folder and file explorer in the app.",
         (
             "PUT /api/recovery/manuscripts",

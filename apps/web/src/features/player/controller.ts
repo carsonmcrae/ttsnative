@@ -189,6 +189,14 @@ export class PlaybackController {
     return this.goTo(index, this.isActive());
   }
 
+  /** Seek within audio already loaded for the current sentence, without restarting it. */
+  seekTime(seconds: number): void {
+    if (this.loadedKey === null || !Number.isFinite(seconds) || this.state.duration <= 0) return;
+    const currentTime = Math.min(Math.max(seconds, 0), this.state.duration);
+    this.deps.media.currentTime = currentTime;
+    this.set({ currentTime });
+  }
+
   setRate(rate: number): void {
     this.deps.media.playbackRate = rate;
     this.set({ rate });

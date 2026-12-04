@@ -145,6 +145,32 @@ interface PositionProps {
   onCommit: (value: number) => void;
 }
 
+export function ClipPosition({
+  currentTime,
+  duration,
+  onSeek,
+}: Readonly<{
+  currentTime: number;
+  duration: number;
+  onSeek: (seconds: number) => void;
+}>) {
+  return (
+    <div className="flex min-w-0 grow basis-60 items-center gap-3 text-xs text-muted tabular-nums">
+      <span aria-hidden="true">{formatClock(currentTime)}</span>
+      <Slider
+        label="Position in audio"
+        min={0}
+        max={duration}
+        step={0.1}
+        value={Math.min(currentTime, duration)}
+        valueText={formatClock}
+        onChange={onSeek}
+      />
+      <span aria-hidden="true">{formatClock(duration)}</span>
+    </div>
+  );
+}
+
 export function PositionSlider({
   position,
   count,

@@ -10,16 +10,20 @@ import { AudioLines } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { api, describeError } from '@/api/client';
-import { keys } from '@/api/queries';
-import type { DocumentDetail } from '@/api/types';
+import { keys, useVoices } from '@/api/queries';
+import type { DocumentDetail, SectionContent } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { usePlayer } from '@/features/player/PlayerProvider';
+import { VoicePicker } from '@/features/player/VoicePicker';
+import { Field, Select } from '@/components/ui/Field';
 import type { Manuscript, ManuscriptChapter } from './manuscriptData';
 
 interface PreviewRequest {
   revision: number;
   chapterId: string | undefined;
+  position: string;
+  voice: string | undefined;
 }
 
 export function ComposerNarration({
@@ -33,26 +37,40 @@ export function ComposerNarration({
   dirty: boolean;
   busy: boolean;
 }>) {
-  const { controller, preferencesReady } = usePlayer();
+  const { controller, preferencesReady, state } = usePlayer();
   const client = useQueryClient();
+  const voices = useVoices();
+  const [voice, setVoice] = useState<string>();
+  const [position, setPosition] = useState('beginning');
   const [preview, setPreview] = useState<{ id: string; revision: number } | null>(null);
   const openCopy = useMutation({
-    mutationFn: ({ revision, chapterId }: PreviewRequest) =>
-      api<DocumentDetail>('/api/manuscripts/' + saved.id + '/read', {
+    mutationFn: async ({ revision, chapterId, position }: PreviewRequest) => {
+      const copy = await api<DocumentDetail>('/api/manuscripts/' + saved.id + '/read', {
         method: 'POST',
         query: { expected_revision: revision, chapter_id: chapterId, authoring_preview: true },
-      }),
+      });
+      if (position !== 'text' || !copy.sections[0]) return { copy, start: 0 };
+      const section = await api<SectionContent>(
+        `/api/documents/${copy.id}/sections/${copy.sections[0].index}`,
+      );
+      return { copy, start: section.segments.find(({ kind }) => kind !== 'heading')?.index ?? 0 };
+    },
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: keys.documents, exact: true });
     },
   });
   const play = (chapterId: string | undefined) => {
     openCopy.mutate(
-      { revision: saved.revision, chapterId },
+      { revision: saved.revision, chapterId, position, voice },
       {
-        onSuccess: (copy, { revision }) => {
+        onSuccess: ({ copy, start }, { revision, voice }) => {
           setPreview({ id: copy.id, revision });
-          void controller.load(copy, 0, true);
+          if (voice && voice !== controller.getState().voiceId) {
+            controller.pause();
+            void controller.setVoice(voice).then(() => controller.load(copy, start, true));
+            return;
+          }
+          void controller.load(copy, start, true);
         },
       },
     );
@@ -68,6 +86,30 @@ export function ComposerNarration({
         aria-label="Narration preview"
         role="group"
       >
+        {voices.data?.some(({ available }) => available) ? (
+          <Field label="Listening voice">
+            {({ id }) => (
+              <VoicePicker
+                triggerId={id}
+                voices={voices.data ?? []}
+                value={voice ?? state.voiceId}
+                onChange={setVoice}
+              />
+            )}
+          </Field>
+        ) : null}
+        <Field label="Start preview at">
+          {({ id }) => (
+            <Select
+              id={id}
+              value={position}
+              onChange={(event) => setPosition(event.currentTarget.value)}
+            >
+              <option value="beginning">Beginning</option>
+              <option value="text">First sentence after the heading</option>
+            </Select>
+          )}
+        </Field>
         <Button
           size="sm"
           icon={<AudioLines size={15} />}

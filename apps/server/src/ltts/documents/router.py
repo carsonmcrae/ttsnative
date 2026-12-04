@@ -38,7 +38,9 @@ from ltts.documents.schemas import (
     SimpleTtsText,
     WebPageRequest,
 )
-from ltts.errors import ForbiddenError
+from ltts.errors import AppError, ForbiddenError
+from ltts.exports.models import ExportRequest
+from ltts.jobs import JobOut
 from ltts.storage_router import require_host
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
@@ -75,6 +77,21 @@ async def open_simple_tts_file(
     async with _receive_upload(request, services) as (target, _, _):
         text = await run_in_threadpool(services.document_service.extract_simple_tts, target, filename)
     return SimpleTtsText(text=text)
+
+
+@simple_tts_router.post("/export", status_code=202)
+def export_simple_tts(
+    body: SimpleTtsText,
+    request: Request,
+    services: ServicesDep,
+    voice_id: Annotated[str, Query(alias="voiceId", min_length=1, max_length=160)],
+) -> JobOut:
+    require_local_client(request, "Save Simple TTS audio on the computer running TTSNative.")
+    if len(body.text.strip()) > 6000:
+        raise AppError("Use the Library to export passages longer than 6,000 characters.", code="text_limit")
+    services.engines.resolve(voice_id)
+    document = services.document_service.ingest_text(body.text, "Simple TTS clip")
+    return services.exports.start(ExportRequest(document_id=document.id, voice_id=voice_id, format="wav"))
 
 
 @asynccontextmanager

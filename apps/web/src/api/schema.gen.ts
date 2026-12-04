@@ -2396,7 +2396,11 @@ export type paths = {
     /** Save Manuscript */
     put: operations['save_manuscript_api_manuscripts__manuscript_id__put'];
     post?: never;
-    delete?: never;
+    /**
+     * Delete Manuscript
+     * @description Remove the working manuscript and its internal history, not independent copies.
+     */
+    delete: operations['delete_manuscript_api_manuscripts__manuscript_id__delete'];
     options?: never;
     head?: never;
     patch?: never;
@@ -3027,6 +3031,23 @@ export type paths = {
     post?: never;
     /** Acknowledge Setup */
     delete: operations['acknowledge_setup_api_setup_components_delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/simple-tts/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Export Simple Tts */
+    post: operations['export_simple_tts_api_simple_tts_export_post'];
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -12922,6 +12943,37 @@ export interface operations {
       };
     };
   };
+  delete_manuscript_api_manuscripts__manuscript_id__delete: {
+    parameters: {
+      query: {
+        expected_revision: number;
+      };
+      header?: never;
+      path: {
+        manuscript_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   export_manuscript_api_manuscripts__manuscript_id__export_get: {
     parameters: {
       query?: {
@@ -14253,6 +14305,41 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SetupComponents'];
+        };
+      };
+    };
+  };
+  export_simple_tts_api_simple_tts_export_post: {
+    parameters: {
+      query: {
+        voiceId: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SimpleTtsText'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };

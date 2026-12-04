@@ -6,11 +6,11 @@
  * Does NOT belong: Editing chapters, audio playback, or the server’s local access policy.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, FilePenLine, Plus } from 'lucide-react';
+import { BookOpen, FilePenLine, Plus, Trash2 } from 'lucide-react';
 import { lazy, type SubmitEvent, Suspense, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api, describeError } from '@/api/client';
-import { Button, buttonClasses } from '@/components/ui/Button';
+import { Button, buttonClasses, IconButton } from '@/components/ui/Button';
 import { closeOnly, Dialog } from '@/components/ui/Dialog';
 import { Banner, EmptyState, Skeleton } from '@/components/ui/Feedback';
 import { Field, Input } from '@/components/ui/Field';
@@ -18,6 +18,7 @@ import { usePageTitle } from '@/components/ui/Layout';
 import { FailureBanner } from '@/components/ui/RecoverableError';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { reportError } from '@/lib/errorReports';
+import { DeleteManuscript } from './DeleteManuscript';
 import {
   manuscriptKey,
   manuscriptKeys,
@@ -80,6 +81,7 @@ function NewManuscript({ onClose }: Readonly<{ onClose: () => void }>) {
 
 function ManuscriptShelf() {
   const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState<ManuscriptSummary | null>(null);
   const manuscripts = useQuery({
     queryKey: manuscriptKeys,
     queryFn: ({ signal }) => api<ManuscriptSummary[]>('/api/manuscripts', { signal }),
@@ -116,10 +118,10 @@ function ManuscriptShelf() {
       {manuscripts.data?.length ? (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {manuscripts.data.map((item) => (
-            <li key={item.id} className="min-w-0">
+            <li key={item.id} className="relative min-w-0">
               <Link
                 to={'/write/' + item.id}
-                className="flex min-h-24 items-start gap-3 rounded-[var(--radius-lg)] border border-line bg-surface p-4 hover:border-line-strong hover:bg-surface-2"
+                className="flex min-h-24 items-start gap-3 rounded-[var(--radius-lg)] border border-line bg-surface p-4 pr-14 hover:border-line-strong hover:bg-surface-2"
               >
                 <BookOpen size={18} className="mt-1 shrink-0 text-accent-text" />
                 <div className="min-w-0">
@@ -139,11 +141,18 @@ function ManuscriptShelf() {
                   </p>
                 </div>
               </Link>
+              <IconButton
+                label={`Delete ${item.title}`}
+                icon={<Trash2 size={16} />}
+                className="absolute top-3 right-3"
+                onClick={() => setDeleting(item)}
+              />
             </li>
           ))}
         </ul>
       ) : null}
       {creating ? <NewManuscript onClose={() => setCreating(false)} /> : null}
+      {deleting ? <DeleteManuscript item={deleting} onClose={() => setDeleting(null)} /> : null}
     </>
   );
 }

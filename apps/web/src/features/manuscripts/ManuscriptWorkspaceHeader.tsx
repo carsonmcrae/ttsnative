@@ -142,8 +142,8 @@ export function ManuscriptWorkspaceHeader({
             Focus mode
           </Button>
         </div>
-        <ComposerNarration saved={editor.saved} chapter={chapter} dirty={dirty} busy={busy} />
       </div>
+      <ComposerNarration saved={editor.saved} chapter={chapter} dirty={dirty} busy={busy} />
     </header>
   );
 }

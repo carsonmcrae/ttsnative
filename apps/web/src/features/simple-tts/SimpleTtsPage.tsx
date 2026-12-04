@@ -5,27 +5,29 @@
  * Scope: An editable page-local draft, ready voices, and basic playback controls.
  * Does NOT belong: The Library, saved reading sessions, or installing voices.
  */
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AudioLines, Pause, Play, Square } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router';
 import { api } from '@/api/client';
-import { useVoices } from '@/api/queries';
+import { keys, useVoices } from '@/api/queries';
 import type { components } from '@/api/schema.gen';
 import { Button } from '@/components/ui/Button';
-import { Field, Input, Textarea } from '@/components/ui/Field';
+import { Field, Input, Select, Textarea } from '@/components/ui/Field';
 import { DictationButton, insertDictation } from '@/components/ui/DictationButton';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { FilePicker } from '@/components/ui/FilePicker';
 import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
 import { usePageTitle } from '@/components/ui/Layout';
 import { FailureBanner, RecoverableError } from '@/components/ui/RecoverableError';
+import { onThisComputer } from '@/features/lan/LanIndicator';
 import type { PlaybackController, PlayerState } from '@/features/player/controller';
 import { usePlayer } from '@/features/player/PlayerProvider';
+import { ClipPosition } from '@/features/player/PlayerParts';
 import { VoicePicker } from '@/features/player/VoicePicker';
 import { useVoicePreview, type PreviewState } from '@/features/voices/useVoicePreview';
 import { reportError } from '@/lib/errorReports';
-import { createSimplePlayback, SIMPLE_TTS_CHAR_LIMIT } from './simplePlayback';
+import { createSimplePlayback, SIMPLE_TTS_CHAR_LIMIT, textFromPosition } from './simplePlayback';
 
 const ACCEPT = '.txt,.md,.markdown,.pdf,.docx,.epub';
 const CHAR_LIMIT = SIMPLE_TTS_CHAR_LIMIT.toLocaleString('en-US');
@@ -120,6 +122,30 @@ function PlaybackControls({
       <StatusRegion className="basis-full text-sm text-muted sm:basis-auto">
         {playbackStatus(state)}
       </StatusRegion>
+      {state.document && state.duration > 0 ? (
+        <div className="grid w-full gap-1">
+          <ClipPosition
+            currentTime={state.currentTime}
+            duration={state.duration}
+            onSeek={(seconds) => controller.seekTime(seconds)}
+          />
+          {state.document.segmentCount > 1 ? (
+            <label className="flex items-center gap-2 text-sm">
+              Passage
+              <Select
+                value={state.segmentIndex}
+                onChange={(event) => void controller.seek(Number(event.currentTarget.value))}
+              >
+                {Array.from({ length: state.document.segmentCount }, (_, index) => (
+                  <option key={index} value={index}>
+                    {index + 1} of {state.document?.segmentCount}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -130,12 +156,105 @@ const PREVIEW_LABEL: Record<PreviewState['status'], string> = {
   playing: 'Stop preview',
 };
 
+function SaveAudio({
+  ready,
+  voiceId,
+  passage,
+}: Readonly<{ ready: boolean; voiceId: string; passage: () => string }>) {
+  const cache = useQueryClient();
+  const save = useMutation({
+    mutationFn: (text: string) =>
+      api<components['schemas']['JobOut']>('/api/simple-tts/export', {
+        method: 'POST',
+        json: { text },
+        query: { voiceId },
+      }),
+    onSuccess: () => void cache.invalidateQueries({ queryKey: keys.documents }),
+  });
+  if (!onThisComputer()) return null;
+  return (
+    <div className="space-y-2">
+      <Button disabled={!ready} loading={save.isPending} onClick={() => save.mutate(passage())}>
+        Save as WAV
+      </Button>
+      <p className="text-xs text-muted">
+        Saves a text copy in your Library and queues the audio in Exports.
+      </p>
+      {save.isSuccess ? (
+        <StatusRegion>
+          Audio queued.{' '}
+          <Link to="/exports" className="underline">
+            Open Exports
+          </Link>
+        </StatusRegion>
+      ) : null}
+      {save.error ? <FailureBanner error={save.error} /> : null}
+    </div>
+  );
+}
+
+function OpenPassage({
+  name,
+  busy,
+  bytes,
+  error,
+  onOpen,
+}: Readonly<{
+  name: string;
+  busy: boolean;
+  bytes: number | undefined;
+  error: unknown;
+  onOpen: (file: File) => void;
+}>) {
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <FilePicker
+          label="Open file"
+          accept={ACCEPT}
+          disabled={busy}
+          onChange={(event) => {
+            const field = event.currentTarget;
+            const file = field.files?.[0];
+            field.value = '';
+            if (file) onOpen(file);
+          }}
+        />
+        <StatusRegion className="min-w-0 text-sm wrap-anywhere text-muted">
+          {busy ? 'Opening file…' : name}
+        </StatusRegion>
+        <p className="w-full text-[13px] text-muted">TXT, Markdown, text-based PDF, DOCX or EPUB</p>
+      </div>
+      <LargeFileWarning bytes={bytes} />
+      {error ? <FailureBanner error={error} title="Couldn’t open this file" /> : null}
+    </>
+  );
+}
+
+function StartPosition({
+  value,
+  onChange,
+}: Readonly<{ value: string; onChange: (value: string) => void }>) {
+  return (
+    <Field label="Start reading from">
+      {({ id }) => (
+        <Select id={id} value={value} onChange={(event) => onChange(event.currentTarget.value)}>
+          <option value="beginning">Beginning</option>
+          <option value="cursor">Cursor</option>
+          <option value="sentence">Current sentence</option>
+        </Select>
+      )}
+    </Field>
+  );
+}
+
 export default function SimpleTtsPage() {
   usePageTitle('Simple TTS');
   const [text, setText] = useState('');
   const field = useRef<HTMLTextAreaElement>(null);
   const [fileName, setFileName] = useState('');
   const [selected, setSelected] = useState('');
+  const [startAt, setStartAt] = useState('beginning');
   const { controller: reader, state: readerState } = usePlayer();
   const preview = useVoicePreview();
   const { controller, state, start } = useSimplePlayback(reader, preview.stop);
@@ -149,6 +268,10 @@ export default function SimpleTtsPage() {
   const length = useMemo(() => Array.from(text.trim()).length, [text]);
   const tooLong = length > SIMPLE_TTS_CHAR_LIMIT;
   const audioError = state.error ?? preview.state.error;
+  function selectedPassage() {
+    const cursor = field.current?.selectionStart ?? 0;
+    return startAt === 'beginning' ? text : textFromPosition(text, cursor, startAt === 'sentence');
+  }
   const openFile = useMutation({
     gcTime: 0,
     mutationFn: (file: File) =>
@@ -169,7 +292,7 @@ export default function SimpleTtsPage() {
     if (state.document) void controller.play();
     else {
       setSelected(voiceId);
-      void start(text, voiceId);
+      void start(selectedPassage(), voiceId);
     }
   }
 
@@ -190,31 +313,16 @@ export default function SimpleTtsPage() {
         <p className="mt-1.5 text-sm text-muted">Read aloud without adding to your Library.</p>
       </header>
       <div className="space-y-4 rounded-[var(--radius-xl)] border border-line bg-surface-2 p-4 sm:space-y-5 sm:p-6">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <FilePicker
-            label="Open file"
-            accept={ACCEPT}
-            disabled={openFile.isPending}
-            onChange={(event) => {
-              const field = event.currentTarget;
-              const file = field.files?.[0];
-              field.value = '';
-              if (!file) return;
-              controller.unload();
-              openFile.mutate(file);
-            }}
-          />
-          <StatusRegion className="min-w-0 text-sm wrap-anywhere text-muted">
-            {openFile.isPending ? 'Opening file…' : fileName}
-          </StatusRegion>
-          <p className="w-full text-[13px] text-muted">
-            TXT, Markdown, text-based PDF, DOCX or EPUB
-          </p>
-        </div>
-        <LargeFileWarning bytes={openFile.variables?.size} />
-        {openFile.error ? (
-          <FailureBanner error={openFile.error} title="Couldn’t open this file" />
-        ) : null}
+        <OpenPassage
+          name={fileName}
+          busy={openFile.isPending}
+          bytes={openFile.variables?.size}
+          error={openFile.error}
+          onOpen={(file) => {
+            controller.unload();
+            openFile.mutate(file);
+          }}
+        />
         <Field
           label="Text to read"
           hint={
@@ -264,6 +372,13 @@ export default function SimpleTtsPage() {
           )}
         </Field>
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+          <StartPosition
+            value={startAt}
+            onChange={(position) => {
+              controller.unload();
+              setStartAt(position);
+            }}
+          />
           <Field label="Voice" className="max-w-xs min-w-0 flex-[1_1_9rem]">
             {({ id }) =>
               voices.length > 0 ? (
@@ -327,6 +442,11 @@ export default function SimpleTtsPage() {
             {audioError.message}
           </RecoverableError>
         ) : null}
+        <SaveAudio
+          ready={Boolean(voice) && length > 0 && !tooLong && !openFile.isPending}
+          voiceId={voiceId}
+          passage={selectedPassage}
+        />
       </div>
     </div>
   );

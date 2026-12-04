@@ -73,7 +73,28 @@ it('fits long input into preview limits without dropping non-BMP characters or s
   expect(chunks.every((chunk) => Array.from(chunk).length <= 400)).toBe(true);
   expect(chunks.join('').replaceAll(/\s/g, '')).toBe(text.replaceAll(/\s/g, ''));
   expect(speechChunks('One' + ' '.repeat(840) + 'Two')).toEqual(['One', 'Two']);
-  expect(speechChunks('a'.repeat(240) + ' b')).toEqual(['a'.repeat(240), 'b']);
+  expect(speechChunks('a'.repeat(240) + ' b')).toEqual(['a'.repeat(240) + ' b']);
+});
+
+it('starts at the current sentence and makes a short clip seekable', async () => {
+  const path = '/api/voices/' + preferences.defaultVoiceId + '/preview';
+  const { calls } = mockApi({ ...base, ['POST ' + path]: fakeAudio });
+  const user = userEvent.setup();
+  renderWithApp(<SimpleTtsPage />);
+  const passage = 'Skip this sentence. Read this sentence.';
+  setText(passage);
+  const field = screen.getByLabelText<HTMLTextAreaElement>('Text to read');
+  field.setSelectionRange(passage.indexOf('this', 20), passage.indexOf('this', 20));
+  await user.selectOptions(screen.getByLabelText('Start reading from'), 'sentence');
+  await user.click(screen.getByRole('button', { name: 'Play' }));
+  expect(await screen.findByText('Reading aloud')).toBeVisible();
+  expect(calls.find((call) => call.path === path)?.body).toBe(
+    JSON.stringify({ text: 'Read this sentence.', pace: 1 }),
+  );
+  const slider = screen.getByRole('slider', { name: 'Position in audio' });
+  slider.focus();
+  await user.keyboard('{ArrowRight}');
+  expect(mediaElement().currentTime).toBeCloseTo(0.1);
 });
 
 it('previews the chosen voice without using or saving the draft and can cancel or stop it', async () => {
@@ -186,7 +207,7 @@ it('plays the selected voice, pauses, resumes, advances and finishes without tou
   const { calls } = mockApi({ ...base, ['POST ' + path]: fakeAudio });
   const user = userEvent.setup();
   renderWithApp(<SimpleTtsPage />);
-  const first = 'A'.repeat(240);
+  const first = 'A'.repeat(389) + '.';
   const next = 'The next clip.';
   setText(first + ' ' + next);
   await user.click(await screen.findByRole('button', { name: DEFAULT_PICKER }));

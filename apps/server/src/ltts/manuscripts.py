@@ -135,6 +135,21 @@ def save_manuscript(
     return item
 
 
+@router.delete("/{manuscript_id}", status_code=204)
+def delete_manuscript(
+    manuscript_id: ManuscriptId,
+    services: ServicesDep,
+    expected_revision: Annotated[int, Query(ge=1)],
+) -> Response:
+    """Remove the working manuscript and its internal history, not independent copies."""
+    with services.db.connect() as conn:
+        conn.execute(BEGIN_IMMEDIATE)
+        current, _ = current_manuscript(conn, manuscript_id)
+        _check_revision(current, expected_revision)
+        conn.execute("DELETE FROM manuscripts WHERE id=?", (manuscript_id,))
+    return Response(status_code=204)
+
+
 def _check_revision(current: Manuscript, expected: int) -> None:
     if current.revision != expected:
         raise ConflictError("This draft changed elsewhere. Reopen it before saving.", code="manuscript_changed")
