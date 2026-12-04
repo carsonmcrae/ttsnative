@@ -359,6 +359,8 @@ Also test **Clear saved key** and **Disconnect** on the disposable profile. Chec
 keeps the endpoint and model while clearing the key, the latter removes the connection, and neither
 sends a test request. A fresh profile restored from backup should require configuring the endpoint,
 entering the key if required, and verifying again before making a writing request.
+The [2.6.0 assistant and automation checklist](../readiness/2.6.0/assistant-automation.md) assigns
+the installed and integrated checks to Active Development.
 
 ## Historical releases
 

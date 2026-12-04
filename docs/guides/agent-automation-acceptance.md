@@ -102,9 +102,18 @@ separate review of every piece of data sent to the hosted client. Client startup
 calls through that process. A different native client with the host credential has its own direct
 access. TTSNative does not issue per-assistant native bearer tokens.
 
-For a future hosted integration, server-issued per-client credentials could enforce operation
-and resource limits at the native API. Request-bound, expiring approval for sensitive writes
-would let the host check the action and target even if a client ignored its approval prompt.
+### Deferred security and interoperability work
+
+- Issue individual client credentials and enforce operation and resource scopes on the server.
+- Support credential expiration and revocation without rotating access for other clients.
+- Bind approval for a sensitive or destructive action to the specific request and resource.
+- Design secure hosted MCP connectivity with a separate transport and authorization review.
+- Extend live interoperability testing to additional providers and clients using approved
+  accounts, runtimes, and synthetic test data.
+
+These are separate development workstreams. Current release stabilization uses the private
+loopback API and on-host client. Public listeners and externally accessible bridges are outside
+this release.
 
 ## Exercise CLI workflows with synthetic data
 

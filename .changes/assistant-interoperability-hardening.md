@@ -16,3 +16,4 @@ docs: changed
 
 - Verify and cancel custom provider requests against the exact connection revision.
 - Generate the CLI and MCP capability inventory, and require an explicit automation decision for new API routes.
+- Require an automation review for changed application capabilities and record the remaining Windows assistant acceptance checks.
