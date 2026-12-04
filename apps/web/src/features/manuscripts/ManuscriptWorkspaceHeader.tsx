@@ -143,7 +143,15 @@ export function ManuscriptWorkspaceHeader({
           </Button>
         </div>
       </div>
-      <ComposerNarration saved={editor.saved} chapter={chapter} dirty={dirty} busy={busy} />
+      <ComposerNarration
+        saved={editor.saved}
+        chapter={chapter}
+        dirty={dirty}
+        busy={busy}
+        saveForPreview={
+          editor.conflict || editor.editsPaused ? undefined : () => editor.save.mutateAsync(draft)
+        }
+      />
     </header>
   );
 }

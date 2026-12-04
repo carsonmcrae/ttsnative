@@ -76,7 +76,11 @@ it('fits long input into preview limits without dropping non-BMP characters or s
   expect(speechChunks('a'.repeat(240) + ' b')).toEqual(['a'.repeat(240) + ' b']);
 });
 
-it('starts at the current sentence and makes a short clip seekable', async () => {
+it.each([
+  ['beginning', 'Skip this sentence. Read this sentence.'],
+  ['cursor', 'this sentence.'],
+  ['sentence', 'Read this sentence.'],
+])('starts at the %s and makes a short clip seekable', async (mode, expected) => {
   const path = '/api/voices/' + preferences.defaultVoiceId + '/preview';
   const { calls } = mockApi({ ...base, ['POST ' + path]: fakeAudio });
   const user = userEvent.setup();
@@ -85,16 +89,20 @@ it('starts at the current sentence and makes a short clip seekable', async () =>
   setText(passage);
   const field = screen.getByLabelText<HTMLTextAreaElement>('Text to read');
   field.setSelectionRange(passage.indexOf('this', 20), passage.indexOf('this', 20));
-  await user.selectOptions(screen.getByLabelText('Start reading from'), 'sentence');
+  await user.selectOptions(screen.getByLabelText('Start reading from'), mode);
   await user.click(screen.getByRole('button', { name: 'Play' }));
   expect(await screen.findByText('Reading aloud')).toBeVisible();
   expect(calls.find((call) => call.path === path)?.body).toBe(
-    JSON.stringify({ text: 'Read this sentence.', pace: 1 }),
+    JSON.stringify({ text: expected, pace: 1 }),
   );
   const slider = screen.getByRole('slider', { name: 'Position in audio' });
   slider.focus();
   await user.keyboard('{ArrowRight}');
   expect(mediaElement().currentTime).toBeCloseTo(0.1);
+  await user.click(screen.getByRole('button', { name: 'Pause' }));
+  slider.focus();
+  await user.keyboard('{ArrowLeft}');
+  expect(mediaElement().currentTime).toBe(0);
 });
 
 it('previews the chosen voice without using or saving the draft and can cancel or stop it', async () => {

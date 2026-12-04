@@ -26,22 +26,82 @@ interface PreviewRequest {
   voice: string | undefined;
 }
 
+function ChapterChoice({
+  chapters,
+  value,
+  onChange,
+}: Readonly<{
+  chapters: ManuscriptChapter[];
+  value: string;
+  onChange: (value: string) => void;
+}>) {
+  if (chapters.length <= 1) return null;
+  return (
+    <Field label="Chapter to listen to">
+      {({ id }) => (
+        <Select id={id} value={value} onChange={(event) => onChange(event.currentTarget.value)}>
+          <option value="current">Current chapter</option>
+          {chapters.map(({ id, title }, index) => (
+            <option key={id} value={id}>
+              {index + 1}. {title}
+            </option>
+          ))}
+        </Select>
+      )}
+    </Field>
+  );
+}
+
+function SaveAndListen({
+  dirty,
+  save,
+  play,
+  disabled,
+}: Readonly<{
+  dirty: boolean;
+  save: (() => Promise<Manuscript>) | undefined;
+  play: (revision: number) => void;
+  disabled: boolean;
+}>) {
+  if (!dirty || !save) return null;
+  return (
+    <Button
+      size="sm"
+      disabled={disabled}
+      onClick={() =>
+        void save()
+          .then((item) => play(item.revision))
+          .catch(() => undefined)
+      }
+    >
+      Save and listen
+    </Button>
+  );
+}
+
+function canPreview(busy: boolean, ready: boolean, text: string) {
+  return !busy && ready && Boolean(text.trim());
+}
+
 export function ComposerNarration({
   saved,
   chapter,
   dirty,
   busy,
+  saveForPreview,
 }: Readonly<{
   saved: Manuscript;
   chapter: ManuscriptChapter;
   dirty: boolean;
   busy: boolean;
+  saveForPreview?: (() => Promise<Manuscript>) | undefined;
 }>) {
   const { controller, preferencesReady, state } = usePlayer();
   const client = useQueryClient();
   const voices = useVoices();
   const [voice, setVoice] = useState<string>();
   const [position, setPosition] = useState('beginning');
+  const [listenChapter, setListenChapter] = useState('current');
   const [preview, setPreview] = useState<{ id: string; revision: number } | null>(null);
   const openCopy = useMutation({
     mutationFn: async ({ revision, chapterId, position }: PreviewRequest) => {
@@ -59,16 +119,15 @@ export function ComposerNarration({
       void client.invalidateQueries({ queryKey: keys.documents, exact: true });
     },
   });
-  const play = (chapterId: string | undefined) => {
+  const play = (chapterId: string | undefined, revision = saved.revision) => {
     openCopy.mutate(
-      { revision: saved.revision, chapterId, position, voice },
+      { revision, chapterId, position, voice },
       {
         onSuccess: ({ copy, start }, { revision, voice }) => {
           setPreview({ id: copy.id, revision });
           if (voice && voice !== controller.getState().voiceId) {
-            controller.pause();
-            void controller.setVoice(voice).then(() => controller.load(copy, start, true));
-            return;
+            controller.unload();
+            void controller.setVoice(voice);
           }
           void controller.load(copy, start, true);
         },
@@ -77,6 +136,10 @@ export function ComposerNarration({
   };
   const disabled = dirty || busy || !preferencesReady || openCopy.isPending;
   const hasManuscriptText = saved.chapters.some(({ text }) => text.trim());
+  const target =
+    (listenChapter === 'current'
+      ? chapter
+      : saved.chapters.find(({ id }) => id === listenChapter)) ?? chapter;
   const stale = Boolean(preview && (dirty || preview.revision !== saved.revision));
 
   return (
@@ -110,15 +173,26 @@ export function ComposerNarration({
             </Select>
           )}
         </Field>
+        <ChapterChoice
+          chapters={saved.chapters}
+          value={listenChapter}
+          onChange={setListenChapter}
+        />
         <Button
           size="sm"
           icon={<AudioLines size={15} />}
-          disabled={disabled || !chapter.text.trim()}
+          disabled={disabled || !target.text.trim()}
           loading={openCopy.isPending && openCopy.variables.chapterId !== undefined}
-          onClick={() => play(chapter.id)}
+          onClick={() => play(target.id)}
         >
           Listen to saved chapter
         </Button>
+        <SaveAndListen
+          dirty={dirty}
+          save={saveForPreview}
+          play={(revision) => play(target.id, revision)}
+          disabled={!canPreview(busy, preferencesReady, target.text)}
+        />
         <Button
           size="sm"
           disabled={disabled || !hasManuscriptText}

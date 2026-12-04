@@ -27,7 +27,14 @@ function splitLongSentence(text: string): string[] {
     const next = characters[offset + window.length];
     const lastSpace =
       next && !/\s/u.test(next) ? window.findLastIndex((char) => /\s/u.test(char)) : -1;
-    const end = lastSpace > 0 ? lastSpace : window.length;
+    // Prefer a clause break sufficiently near the limit rather than cutting a phrase in two.
+    const clause = next
+      ? window.findLastIndex(
+          (char, i) =>
+            i >= window.length * 0.55 && /[,;:–—]/u.test(char) && /\s/u.test(window[i + 1] ?? next),
+        )
+      : -1;
+    const end = clause >= 0 ? clause + 1 : lastSpace > 0 ? lastSpace : window.length;
     const chunk = window.slice(0, end).join('').trim();
     if (chunk) chunks.push(chunk);
     offset += end;
@@ -88,5 +95,5 @@ export function createSimplePlayback(media: MediaLike) {
     );
   }
 
-  return { controller, start };
+  return { controller, start, passageAt: (index: number) => chunks[index] };
 }

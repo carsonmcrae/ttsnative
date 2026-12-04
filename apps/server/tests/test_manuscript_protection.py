@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from conftest import wait_job
 from ltts import manuscript_backup, manuscript_backup_archive, manuscript_backup_paths
 from ltts.app import create_app
 from ltts.container import Services, build_services
@@ -56,6 +57,31 @@ def backup_status(client: TestClient) -> dict[str, Any]:
 
 def archives(directory: Path) -> list[Path]:
     return list(directory.glob("Manuscript-*/*.ttsnative-manuscript.zip"))
+
+
+def test_deleting_draft_preserves_external_backup_and_finished_audio(client: TestClient, tmp_path: Path) -> None:
+    location = tmp_path / "preserved"
+    assert client.put(PROTECTION, json={"enabled": True, "directory": str(location)}).status_code == 200
+    initial = start(client, "Preserved draft")
+    current = save(client, initial, [{**initial["chapters"][0], "text": "The rain stopped."}])
+    assert client.post(f"{PROTECTION}/backup", json={"manuscriptId": current["id"]}).status_code == 200
+    protected = {path: path.read_bytes() for path in archives(location)}
+    assert protected
+    entry = f"{MANUSCRIPTS}/{current['id']}"
+    preview = client.post(entry + "/read", params={"authoring_preview": True}).json()["id"]
+    started = client.post("/api/exports", json={"documentId": preview, "voiceId": "kokoro:alpha", "format": "wav"})
+    assert started.status_code == 202
+    job = started.json()["id"]
+    assert wait_job(client, job)["status"] == "succeeded"
+    download = f"/api/exports/{job}/download"
+    wav = client.get(download).content
+    assert wav.startswith(b"RIFF")
+    assert client.delete(entry, params={"expected_revision": current["revision"]}).status_code == 204
+    draft = {key: current[key] for key in ("revision", "title", "author", "chapters")}
+    assert client.put(entry, json=draft).status_code == 404
+    assert client.get(f"/api/documents/{preview}").status_code == 200
+    assert client.get(download).content == wav
+    assert {path: path.read_bytes() for path in archives(location)} == protected
 
 
 def test_protection_roundtrip_and_history(client: TestClient, services: Services, tmp_path: Path) -> None:

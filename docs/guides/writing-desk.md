@@ -32,7 +32,7 @@ Use **Download** to choose Word, Markdown, EPUB, HTML, or plain text. Word inclu
 
 From an open manuscript, choose **Open writing workspace** to expand the same draft. You can return to Writing Desk with the current chapter and unsaved edits still in place. Use the chapter outline to navigate and reorder the manuscript. Use **Find and replace** to search or replace text in one chapter or across the manuscript. Replacements apply to the stored Markdown source, including any matching markup. Choose **Details** for manuscript metadata, chapter estimates and writing appearance, or **Focus mode** for more space to write.
 
-In either workspace, choose a **Listening voice** and a **Start preview at** option, then choose **Listen to saved chapter** or **Listen to saved manuscript**. Use the player to move through the preview without leaving the editor. It follows the saved revision and tells you when the draft is newer. For a cast, narration cues, or a full audiobook, use **Open reading copy** and work in the Library Reader. [Export an audiobook](../wiki/Exporting-Audio.md)
+In either workspace, choose a **Listening voice** and a **Start preview at** option, then choose **Listen to saved chapter** or **Listen to saved manuscript**. For a particular chapter, use **Chapter to listen to**. If you have edits, **Save and listen** saves them before starting that chapter. Use the player to move through the preview without leaving the editor. The preview follows the saved revision and tells you when the draft is newer. For a cast, narration cues, or a full audiobook, use **Open reading copy** and work in the Library Reader. [Export an audiobook](../wiki/Exporting-Audio.md)
 
 To remove a draft, use the trash button on its Writing Desk card and confirm. This removes the working manuscript and its internal version history. Existing Library reading copies, exports, and external manuscript backups stay available.
 
@@ -41,6 +41,8 @@ After you save, the external backup status shows whether the saved revision has 
 ## Listen with Simple TTS
 
 In **Simple TTS**, place the cursor where you want to listen, then choose **Cursor** or **Current sentence** under **Start reading from**. The progress bar seeks within the current audio, and longer text offers a passage picker. **Save as WAV** queues the selected passage in **Exports** and retains its source text as a Library copy; listening alone does not save a copy.
+
+Simple TTS keeps whole sentences together where possible. A sentence over the voice preview limit still needs to be split; Simple TTS prefers a nearby clause break, then a word boundary. Synthesized passages can still have a brief gap while the next audio is prepared.
 
 ## Dictate offline
 

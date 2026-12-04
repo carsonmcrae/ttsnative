@@ -85,6 +85,32 @@ def assert_speech(samples: np.ndarray, rate: int, min_s: float = 0.5) -> None:
     assert voiced > 0.2, voiced  # a good share of the clip carries signal
 
 
+def test_simple_tts_paragraph_and_saved_wav_have_real_kokoro_audio(real: TestClient) -> None:
+    text = (
+        "The volunteers came back to the community garden after lunch to water the seedlings "
+        "and check the new signs beside the paths. A few neighbors stopped by to ask what they "
+        "could plant in the shade, so we showed them the beds near the wall. By the end of the "
+        "afternoon, everyone had somewhere to sit and a list of jobs for next weekend."
+    )
+    voice = "kokoro:af_heart"
+    before = real.get("/api/documents").json()
+    audio, rate = decode(real.post(f"/api/voices/{voice}/preview", json={"text": text}))
+    assert_speech(audio, rate, min_s=8)
+    assert real.get("/api/documents").json() == before
+    with TestClient(real.app, client=("127.0.0.1", 50000), headers={"X-LTTS-Client": "web"}) as host:
+        selected = text[text.index("A few neighbors") :]
+        response = host.post("/api/simple-tts/export", params={"voiceId": voice}, json={"text": selected})
+        assert response.status_code == 202, response.text
+        job = wait_job(host, response.json()["id"], stall_s=60)
+        assert job["status"] == "succeeded", job
+        assert job["payload"]["voiceId"] == voice
+        doc = job["payload"]["documentId"]
+        section = host.get(f"/api/documents/{doc}/sections/0").json()
+        assert " ".join(seg["text"] for seg in section["segments"]) == selected
+        saved, sample_rate = decode(host.get(f"/api/exports/{job['id']}/download"))
+        assert_speech(saved, sample_rate, min_s=4)
+
+
 def test_pdf_to_real_kokoro_narration(real: TestClient) -> None:
     pdf = make_pdf([["The lighthouse keeper climbed the stairs.", "He counted every step on the way up."]])
     doc = real.post("/api/documents/upload", params={"filename": "keeper.pdf"}, content=pdf).json()

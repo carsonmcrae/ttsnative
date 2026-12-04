@@ -36,8 +36,13 @@ function isPlaying(status: PlayerState['status']): boolean {
   return status === 'playing' || status === 'loading';
 }
 
+function pauseReaders(reader: PlaybackController, simple: PlaybackController) {
+  if (isPlaying(reader.getState().status)) reader.pause();
+  simple.pause(false);
+}
+
 function useSimplePlayback(reader: PlaybackController, stopPreview: () => void) {
-  const [{ controller, start }] = useState(() => createSimplePlayback(new Audio()));
+  const [{ controller, start, passageAt }] = useState(() => createSimplePlayback(new Audio()));
   const state = useSyncExternalStore(
     (listener) => controller.subscribe(listener),
     () => controller.getState(),
@@ -54,7 +59,7 @@ function useSimplePlayback(reader: PlaybackController, stopPreview: () => void) 
       controller.unload();
     };
   }, [controller, reader, stopPreview]);
-  return { controller, state, start };
+  return { controller, state, start, passage: passageAt(state.segmentIndex) };
 }
 
 function playbackStatus(state: PlayerState): string {
@@ -91,11 +96,13 @@ function PlaybackControls({
   state,
   ready,
   onPlay,
+  passage,
 }: Readonly<{
   controller: PlaybackController;
   state: PlayerState;
   ready: boolean;
   onPlay: () => void;
+  passage: string | undefined;
 }>) {
   const playing = state.status === 'playing';
   return (
@@ -124,6 +131,12 @@ function PlaybackControls({
       </StatusRegion>
       {state.document && state.duration > 0 ? (
         <div className="grid w-full gap-1">
+          {passage ? (
+            <p className="line-clamp-2 text-sm text-muted">
+              {`Passage ${state.segmentIndex + 1} of ${state.document.segmentCount}: `}
+              {passage}
+            </p>
+          ) : null}
           <ClipPosition
             currentTime={state.currentTime}
             duration={state.duration}
@@ -257,7 +270,7 @@ export default function SimpleTtsPage() {
   const [startAt, setStartAt] = useState('beginning');
   const { controller: reader, state: readerState } = usePlayer();
   const preview = useVoicePreview();
-  const { controller, state, start } = useSimplePlayback(reader, preview.stop);
+  const { controller, state, start, passage } = useSimplePlayback(reader, preview.stop);
   const catalog = useVoices();
   const voices = catalog.data ?? [];
   const voice =
@@ -301,8 +314,7 @@ export default function SimpleTtsPage() {
       preview.stop();
       return;
     }
-    if (isPlaying(reader.getState().status)) reader.pause();
-    controller.pause(false);
+    pauseReaders(reader, controller);
     void preview.play(voiceId, '');
   }
 
@@ -415,6 +427,7 @@ export default function SimpleTtsPage() {
             state={state}
             ready={Boolean(voice) && length > 0 && !tooLong && !openFile.isPending}
             onPlay={play}
+            passage={passage}
           />
         </div>
         {catalog.isError ? (
