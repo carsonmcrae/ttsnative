@@ -5,7 +5,7 @@
  * Scope: Device settings, reading-passage anchoring, and immersive keyboard and focus behavior.
  * Does NOT belong: Synthesis, chapter navigation internals, or live browser rendering.
  */
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { saveDeviceSetting } from '@/lib/deviceSettings';
@@ -176,4 +176,32 @@ it('keeps the same passage at its viewport offset when the Reader reflows', asyn
     Reflect.deleteProperty(document, 'elementFromPoint');
     vi.restoreAllMocks();
   }
+});
+
+it('navigates sections, adjusts and resets zoom, and dismisses controls outside the panel', async () => {
+  const { user, sentence } = await openReader();
+  await user.click(screen.getByRole('button', { name: 'Immersive reading mode' }));
+  const previous = screen.getByRole('button', { name: 'Previous section' });
+  const next = screen.getByRole('button', { name: 'Next section' });
+  expect(previous).toBeDisabled();
+  await user.click(next);
+  await screen.findByText('Sentence 4.');
+  expect(next).toBeDisabled();
+  await user.click(previous);
+  await screen.findByText('Sentence 2.');
+
+  const controls = screen.getByRole('button', { name: 'Reading controls' });
+  await user.click(controls);
+  await user.click(screen.getByRole('button', { name: 'Zoom in' }));
+  expect(screen.getByRole('button', { name: 'Reset reading zoom' })).toHaveTextContent('110%');
+  await user.click(screen.getByRole('button', { name: 'Zoom out' }));
+  expect(screen.getByRole('button', { name: 'Reset reading zoom' })).toHaveTextContent('100%');
+  await user.click(screen.getByRole('button', { name: 'Show audio player' }));
+  await user.click(screen.getByRole('button', { name: 'Hide audio player' }));
+  fireEvent.pointerDown(screen.getByRole('heading', { name: 'The Lighthouse' }));
+  expect(controls).toHaveAttribute('aria-expanded', 'false');
+  await user.click(controls);
+  await user.click(screen.getByRole('button', { name: 'Exit immersive reading mode' }));
+  expect(screen.getByRole('button', { name: 'Immersive reading mode' })).toHaveFocus();
+  expect(screen.getByText('Sentence 2.').textContent).toBe(sentence.textContent);
 });
