@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
-/** Purpose: Name the EPUB files supplied or downloaded outside the library database. */
+/**
+ * Purpose: Name the EPUB files supplied or downloaded outside the library database.
+ * Scope: Book file-size labels and the warning shown before clearing cached downloads.
+ * Does NOT belong: Removing books or making download requests.
+ */
 import type { BundledWork } from '@/api/types';
 import { formatBytes } from '@/lib/format';
 

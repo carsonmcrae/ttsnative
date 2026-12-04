@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
 """Purpose: Check the real public download for every edition in the release catalog.
-
-Run during release acceptance and before publication. Ordinary tests use synthetic HTTP responses.
+Scope: Release acceptance and pre-publication checks against the public catalog.
+Does NOT belong: Unit tests with synthetic HTTP responses or downloading books in the app.
 """
 
 from __future__ import annotations

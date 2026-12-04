@@ -7,13 +7,11 @@
  *   for updates on a local server, installs A, and drives its window through WebView2's debugging
  *   port: the update notice appears with B's notes; an update whose signature doesn't match (A's own
  *   signature, then B signed with a second throwaway key) and one whose download breaks off are
- *   refused with an explanation and A keeps running. A failed backup also blocks the updater;
- *   then a good update
- *   downloads, verifies, installs B and reopens it, with the user's document still there. Finally B is
- *   uninstalled. CI only (it installs software for the current user); never uses the release key.
- *   Usage: no arguments does it all. CI builds A and B at the same time: `--make-key <dir>`, then
- *   `--build old|new --key <dir> --out <dir>` for each, then `--test <dir>` on what the builds left.
+ *   refused and A keeps running. A failed backup also blocks updating. A good update installs B,
+ *   reopens the original document, and then uninstalls B. CI only; never uses the release key.
  * Does NOT belong: The installer smoke test (smoke-test.mjs) or release builds (build.mjs).
+ * Usage: Run without arguments, or use `--make-key <dir>`, `--build old|new --key <dir> --out <dir>`
+ *   for each build, then `--test <dir>` on their outputs.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
