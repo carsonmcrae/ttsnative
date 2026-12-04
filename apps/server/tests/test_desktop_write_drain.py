@@ -9,9 +9,25 @@ Does NOT belong: Paired-device authorization rules or installing an update.
 import asyncio
 from typing import Any
 
+from fastapi.testclient import TestClient
 from starlette.types import Message, Receive, Scope, Send
 
+from ltts.app import create_app
+from ltts.config import Settings
+from ltts.container import Services
 from ltts.desktop_write_drain import DesktopWriteDrain
+from ltts.lifecycle import _notify_desktop_shutdown
+
+
+def test_desktop_lifespan_drains_the_gate_before_listeners_close(settings: Settings, services: Services) -> None:
+    desktop = settings.model_copy(update={"agent_kind": "desktop"})
+    app = create_app(desktop, services=services)
+    with TestClient(app, client=("127.0.0.1", 50000), headers={"X-LTTS-Client": "web"}) as client:
+        assert client.get("/api/health").status_code == 200
+        _notify_desktop_shutdown()
+        response = client.post("/api/documents/text", json={"text": "Must not be saved."})
+        assert response.status_code == 503
+        assert response.json()["error"]["code"] == "desktop_stopping"
 
 
 def test_shutdown_waits_for_in_flight_writes_before_refusing_both_surfaces() -> None:
