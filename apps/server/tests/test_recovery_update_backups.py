@@ -16,7 +16,7 @@ from zipfile import ZipFile
 import pytest
 from fastapi.testclient import TestClient
 
-from ltts import recovery_portable_router
+from ltts import recovery_portable_router, recovery_update_backups
 from ltts.container import Services
 from ltts.errors import ConflictError
 from ltts.recovery_portable import MANIFEST
@@ -141,3 +141,14 @@ def test_automatic_backup_ignores_unresolvable_tracking_metadata(
         assert created.json()["origin"] == "pre-update"
         assert previous.is_file()
         assert client.post(f"{ROUTE}/{archive_id}/verify").json()["origin"] is None
+
+
+def test_rotation_ignores_oversized_records_and_unrecognized_sidecars(tmp_path: Path) -> None:
+    archive = tmp_path / ("a" * 32 + ".zip")
+    archive.write_bytes(b"untracked backup")
+    oversized = tmp_path / f".pre-update-{archive.stem}.json"
+    oversized.write_bytes(b" " * (recovery_update_backups._RECORD_BYTES + 1))
+    (tmp_path / ".pre-update-unrecognized.json").write_text("{}", encoding="utf-8")
+    assert recovery_update_backups.update_backup_record(archive, archive.stat()) is None
+    assert list(recovery_update_backups.tracked_update_backups(tmp_path)) == []
+    assert archive.read_bytes() == b"untracked backup"
