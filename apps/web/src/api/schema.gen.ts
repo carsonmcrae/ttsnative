@@ -4054,12 +4054,16 @@ export type components = {
       createdAt: string | null;
       /** Id */
       id: string;
+      /** Origin */
+      origin?: 'pre-update' | null;
       /** Schemaversion */
       schemaVersion: number | null;
       /** Scope */
       scope: ('essential' | 'complete') | null;
       /** Size */
       size: number;
+      /** Sourceversion */
+      sourceVersion?: string | null;
     };
     /** AssignmentIn */
     AssignmentIn: {
@@ -6248,6 +6252,8 @@ export type components = {
     };
     /** PortableRequest */
     PortableRequest: {
+      /** Origin */
+      origin?: 'pre-update' | null;
       /**
        * Scope
        * @enum {string}

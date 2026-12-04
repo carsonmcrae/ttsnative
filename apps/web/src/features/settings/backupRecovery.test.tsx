@@ -37,6 +37,16 @@ const example = {
   compatible: true,
 };
 
+const portableArchive = {
+  id: 'a'.repeat(32),
+  compatible: true,
+  scope: 'complete',
+  schemaVersion: 22,
+  size: 912_000,
+  createdAt: '2026-12-01T10:00:00Z',
+  contents: { 'ltts.sqlite3': 512_000, exports: 400_000 },
+};
+
 it('opens the update backup path with Complete selected and sends that archive scope', async () => {
   const user = userEvent.setup();
   const { calls } = mockRecovery({
@@ -118,24 +128,16 @@ it('offers backup scopes, verification, download and a separate restore', async 
   const user = userEvent.setup();
   const archiveRoot = root + '/archives';
   let created = false;
-  const record = {
-    id: 'a'.repeat(32),
-    compatible: true,
-    scope: 'complete',
-    schemaVersion: 22,
-    size: 912_000,
-    createdAt: '2026-12-01T10:00:00Z',
-    contents: { 'ltts.sqlite3': 512_000, exports: 400_000 },
-  };
+  const archivePath = `${archiveRoot}/${portableArchive.id}`;
   const { calls } = mockRecovery({
     ['GET ' + root]: [],
-    ['GET ' + archiveRoot]: () => (created ? [record] : []),
+    ['GET ' + archiveRoot]: () => (created ? [portableArchive] : []),
     ['POST ' + archiveRoot]: () => {
       created = true;
-      return record;
+      return portableArchive;
     },
-    ['POST ' + archiveRoot + '/' + record.id + '/verify']: record,
-    ['POST ' + archiveRoot + '/' + record.id + '/restore-copy']: {
+    [`POST ${archivePath}/verify`]: portableArchive,
+    [`POST ${archivePath}/restore-copy`]: {
       directory: 'test/recovered-library',
     },
   });
@@ -149,12 +151,56 @@ it('offers backup scopes, verification, download and a separate restore', async 
   ).toBe(true);
   expect(await portable.findByRole('link', { name: 'Download' })).toHaveAttribute(
     'href',
-    archiveRoot + '/' + record.id + '/download',
+    `${archivePath}/download`,
   );
   await user.click(portable.getByRole('button', { name: 'Verify backup' }));
   await portable.findByText(/Backup verified/);
   await user.click(portable.getByRole('button', { name: 'Restore separate library' }));
   await portable.findByText(/Recovered library saved to test\/recovered-library/);
+});
+
+it('identifies automatic pre-update backups and uses the saved archive for recovery actions', async () => {
+  const user = userEvent.setup();
+  const archiveRoot = root + '/archives';
+  const automatic = {
+    ...portableArchive,
+    id: 'b'.repeat(32),
+    origin: 'pre-update',
+    sourceVersion: '2.5.0',
+  };
+  const automaticPath = `${archiveRoot}/${automatic.id}`;
+  const { calls } = mockRecovery({
+    [`GET ${root}`]: [],
+    [`GET ${archiveRoot}`]: [
+      automatic,
+      { ...automatic, id: 'c'.repeat(32), sourceVersion: null },
+      { ...portableArchive, id: 'd'.repeat(32), origin: null, sourceVersion: '2.5.0' },
+      portableArchive,
+    ],
+    [`POST ${automaticPath}/verify`]: automatic,
+    [`POST ${automaticPath}/restore-copy`]: { directory: 'test/recovered-library' },
+  });
+  renderWithApp(<BackupRecovery />);
+  const portable = within(screen.getByRole('region', { name: 'Portable backups' }));
+  await portable.findByText('Automatic pre-update backup · TTSNative 2.5.0');
+  const [versioned, unversioned, manual, legacy] = portable
+    .getAllByRole('listitem')
+    .map((row) => within(row));
+  expect(unversioned!.getByText('Automatic pre-update backup')).toBeVisible();
+  expect(manual!.queryByText(/automatic pre-update backup/i)).not.toBeInTheDocument();
+  expect(legacy!.queryByText(/automatic pre-update backup/i)).not.toBeInTheDocument();
+  expect(versioned!.getByRole('link', { name: 'Download' })).toHaveAttribute(
+    'href',
+    `${automaticPath}/download`,
+  );
+  await user.click(versioned!.getByRole('button', { name: 'Verify backup' }));
+  await portable.findByText(/Backup verified/);
+  await user.click(versioned!.getByRole('button', { name: 'Restore separate library' }));
+  await portable.findByText(/Recovered library saved to test\/recovered-library/);
+  expect(calls.filter(({ method }) => method === 'POST').map(({ path }) => path)).toEqual([
+    `${automaticPath}/verify`,
+    `${automaticPath}/restore-copy`,
+  ]);
 });
 
 it('reports an unavailable portable listing and keeps a damaged archive downloadable', async () => {

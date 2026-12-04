@@ -10,6 +10,7 @@
  * Does NOT belong: How updates are shown (UpdateNotice, UpdateDialog, AboutUpdates) or the commands
  *   themselves (lib/desktop.ts).
  */
+import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import {
   createContext,
@@ -77,6 +78,7 @@ function message(error: unknown): string {
 
 export function UpdatesProvider({ children }: Readonly<{ children: ReactNode }>) {
   const inDesktop = isDesktop();
+  const cache = useQueryClient();
   const [info, setInfo] = useState<DesktopInfo | null>(null);
   const [result, setResult] = useState<CheckResult | null>(null);
   const [checking, setChecking] = useState(false);
@@ -136,11 +138,13 @@ export function UpdatesProvider({ children }: Readonly<{ children: ReactNode }>)
           // every explicit in-app update.
           const backup = await api<components['schemas']['ArchiveInfo']>('/api/recovery/archives', {
             method: 'POST',
-            json: { scope: 'complete' },
+            json: { scope: 'complete', origin: 'pre-update' },
           });
           if (!(backup?.scope === 'complete' && backup.compatible)) {
             throw new Error('TTSNative could not confirm the Complete library backup.');
           }
+          void cache.invalidateQueries({ queryKey: ['portable-backups'] });
+          void cache.invalidateQueries({ queryKey: ['storage'] });
           step = 'installer';
           setInstall({ phase: 'downloading', percent: null });
           await desktop.install((event) => {
@@ -164,7 +168,7 @@ export function UpdatesProvider({ children }: Readonly<{ children: ReactNode }>)
         setInfo((current) => (current ? { ...current, autoCheck: enabled } : current));
       },
     }),
-    [inDesktop, info, result, available, checking, install, dismissed, check],
+    [inDesktop, info, result, available, checking, install, dismissed, check, cache],
   );
   return <UpdatesContext.Provider value={value}>{children}</UpdatesContext.Provider>;
 }

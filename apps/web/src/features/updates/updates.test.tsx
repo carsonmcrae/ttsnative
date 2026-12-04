@@ -9,6 +9,7 @@
  *   installed and latest marks, no notes) and What's new once after an update.
  * Does NOT belong: Release-note parsing helpers (releaseHistory.test.ts).
  */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -80,11 +81,13 @@ function renderDesktop(ui = <UpdateNotice />) {
   return {
     user: userEvent.setup(),
     ...render(
-      <UpdatesProvider>
-        {ui}
-        <AboutUpdates version="2.0.0" />
-        <CurrentLocation />
-      </UpdatesProvider>,
+      <QueryClientProvider client={new QueryClient()}>
+        <UpdatesProvider>
+          {ui}
+          <AboutUpdates version="2.0.0" />
+          <CurrentLocation />
+        </UpdatesProvider>
+      </QueryClientProvider>,
       { wrapper: MemoryRouter },
     ),
   };
@@ -274,9 +277,11 @@ describe('in a browser', () => {
   it('explains how updates arrive and offers the release history offline', async () => {
     const user = userEvent.setup();
     render(
-      <UpdatesProvider>
-        <AboutUpdates version="2.0.0" />
-      </UpdatesProvider>,
+      <QueryClientProvider client={new QueryClient()}>
+        <UpdatesProvider>
+          <AboutUpdates version="2.0.0" />
+        </UpdatesProvider>
+      </QueryClientProvider>,
     );
     expect(screen.getByText('Stable release')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'GitHub Releases' })).toHaveAttribute(

@@ -5,11 +5,13 @@
  * Scope: User consent, backup completion and failure, the updater bridge, and progress feedback.
  * Does NOT belong: Real Windows installer or library mutation trials.
  */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { PortableBackups } from '@/features/settings/PortableBackups';
 import { json, mockApi } from '@/test/render';
 import { UpdateDialog } from './UpdateDialog';
 import { UpdatesProvider, useUpdates } from './UpdatesProvider';
@@ -33,10 +35,12 @@ function InstallDialog() {
 
 function renderInstall(extra?: ReactNode) {
   render(
-    <UpdatesProvider>
-      {extra}
-      <InstallDialog />
-    </UpdatesProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <UpdatesProvider>
+        {extra}
+        <InstallDialog />
+      </UpdatesProvider>
+    </QueryClientProvider>,
     { wrapper: MemoryRouter },
   );
   return userEvent.setup();
@@ -100,7 +104,7 @@ it('installs only after confirmation, showing each step', async () => {
   ).toBeVisible();
   expect(install).toBeDisabled();
   repeat.click();
-  expect(calls.map(({ body }) => body)).toEqual(['{"scope":"complete"}']);
+  expect(calls.map(({ body }) => body)).toEqual(['{"scope":"complete","origin":"pre-update"}']);
   expect(tauri.invoke).not.toHaveBeenCalledWith('update_install', expect.anything());
   finishBackup(BACKUP);
   expect(await within(dialog).findByText('Downloading the update… 50%')).toBeInTheDocument();
@@ -142,6 +146,45 @@ it('shows verification and installation, and explains a failed update', async ()
   expect(within(dialog).getByRole('button', { name: 'Try again' })).toBeEnabled();
   await user.click(within(dialog).getByRole('button', { name: 'Not now' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+it('refreshes an already-open list after a backup survives a failed update', async () => {
+  const archive = {
+    ...BACKUP,
+    origin: 'pre-update',
+    sourceVersion: '2.0.0',
+    createdAt: '2026-11-01T10:00:00Z',
+    schemaVersion: 22,
+    size: 1024,
+    contents: {},
+  };
+  let created = false;
+  let finishListing: () => void = () => undefined;
+  mockApi({
+    'GET /api/recovery/archives': () =>
+      created
+        ? new Promise<(typeof archive)[]>((resolve) => {
+            finishListing = () => resolve([archive]);
+          })
+        : [],
+    [BACKUP_ROUTE]: () => {
+      created = true;
+      return archive;
+    },
+  });
+  mockInstaller(() => {
+    throw new Error('The update download stopped.');
+  });
+  const user = renderInstall(<PortableBackups beforeUpdate={false} />);
+  await screen.findByText('No portable backups yet.');
+  const dialog = await screen.findByRole('dialog');
+  await user.click(within(dialog).getByRole('button', { name: 'Install and restart' }));
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'The update download stopped.',
+  );
+  await user.click(within(dialog).getByRole('button', { name: 'Not now' }));
+  finishListing();
+  expect(await screen.findByText('Automatic pre-update backup · TTSNative 2.0.0')).toBeVisible();
 });
 
 it.each([

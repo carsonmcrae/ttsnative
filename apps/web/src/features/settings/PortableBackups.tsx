@@ -73,6 +73,12 @@ function SavedBackups({
     <ul className="divide-y divide-line rounded-[var(--radius-md)] border border-line">
       {backups.map((backup) => (
         <li key={backup.id} className="grid gap-2 p-3">
+          {backup.origin === 'pre-update' ? (
+            <p className="font-medium">
+              Automatic pre-update backup
+              {backup.sourceVersion ? ` · TTSNative ${backup.sourceVersion}` : ''}
+            </p>
+          ) : null}
           <div className="font-medium">
             {backup.createdAt && backup.compatible
               ? `${new Date(backup.createdAt).toLocaleString()} · ${formatBytes(backup.size)} · Schema ${backup.schemaVersion}`
