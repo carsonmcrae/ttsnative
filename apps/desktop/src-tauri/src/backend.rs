@@ -179,7 +179,7 @@ impl Backend {
             return self.finish_start(Status::Starting);
         }
         let error_id = startup_report::new_id();
-        let _ = startup_report::record(paths, &error_id, StartupCode::BackendStartFailed);
+        let _ = startup_report::record(paths, &error_id, StartupCode::StartFailed);
         note(paths, &format!("server did not start: {}", error.message));
         self.finish_start(Status::Failed {
             message: error.message,

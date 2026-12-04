@@ -12,23 +12,27 @@ use tauri::{AppHandle, Manager};
 use crate::{backend::append_note, paths::Paths, AppState};
 
 #[derive(Deserialize)]
-#[serde(rename_all = "snake_case")]
 pub(crate) enum StartupCode {
-    BackendStartFailed,
-    BackendRetryFailed,
-    BackendStatusUnavailable,
-    BackendStartTimeout,
-    BackendWindowUnavailable,
+    #[serde(rename = "backend_start_failed")]
+    StartFailed,
+    #[serde(rename = "backend_retry_failed")]
+    RetryFailed,
+    #[serde(rename = "backend_status_unavailable")]
+    StatusUnavailable,
+    #[serde(rename = "backend_start_timeout")]
+    StartTimeout,
+    #[serde(rename = "backend_window_unavailable")]
+    WindowUnavailable,
 }
 
 impl StartupCode {
     fn label(&self) -> &'static str {
         match self {
-            Self::BackendStartFailed => "backend_start_failed",
-            Self::BackendRetryFailed => "backend_retry_failed",
-            Self::BackendStatusUnavailable => "backend_status_unavailable",
-            Self::BackendStartTimeout => "backend_start_timeout",
-            Self::BackendWindowUnavailable => "backend_window_unavailable",
+            Self::StartFailed => "backend_start_failed",
+            Self::RetryFailed => "backend_retry_failed",
+            Self::StatusUnavailable => "backend_status_unavailable",
+            Self::StartTimeout => "backend_start_timeout",
+            Self::WindowUnavailable => "backend_window_unavailable",
         }
     }
 }

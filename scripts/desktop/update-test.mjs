@@ -222,7 +222,7 @@ async function saveUpdateBackup(origin, id, destination) {
   const bytes = Buffer.from(await archive.arrayBuffer());
   check(bytes.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])), 'download is a ZIP');
   writeFileSync(destination, bytes);
-  return { id, digest: createHash('sha256').update(bytes).digest('hex') };
+  return createHash('sha256').update(bytes).digest('hex');
 }
 
 /**
@@ -274,7 +274,15 @@ async function verify(/** @type {string} */ older, /** @type {string} */ newer) 
       recovery.scope === 'complete' && recovery.compatible,
       'the updater saves a verified Complete backup',
     );
-    const backup = await saveUpdateBackup(origin, recovery.id, backupPath);
+    const verified = await fetch(new URL(`/api/recovery/archives/${recovery.id}/verify`, origin), {
+      method: 'POST',
+      headers: { 'x-ltts-client': 'update-test' },
+    });
+    check(verified.ok, 'the saved archive passes independent verification before rotation');
+    const { contents } = /** @type {{ contents: Record<string, number> }} */ (
+      await verified.json()
+    );
+    const backupDigest = await saveUpdateBackup(origin, recovery.id, backupPath);
     await dialog
       .getByRole('alert')
       .getByText(/couldn.t be downloaded and verified/)
@@ -305,10 +313,11 @@ async function verify(/** @type {string} */ older, /** @type {string} */ newer) 
     await verifyUpdateLibrary(reopened, library);
     console.log('✓ the reader and Writing Desk data and preferences still match after the update');
     check(
-      createHash('sha256').update(readFileSync(backupPath)).digest('hex') === backup.digest,
+      createHash('sha256').update(readFileSync(backupPath)).digest('hex') === backupDigest,
       'the saved backup is byte-identical after the update',
     );
-    await restoreUpdateBackup(reopened, backup.id, backupPath);
+    // Later attempts can rotate the original managed backup. Restore the external copy independently.
+    await restoreUpdateBackup(reopened, backupPath, contents['ltts.sqlite3']);
     console.log(
       '✓ the externally saved pre-update ZIP restored a separate library after the update',
     );
