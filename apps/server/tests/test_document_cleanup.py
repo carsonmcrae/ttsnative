@@ -121,6 +121,11 @@ def test_short_local_runs_do_not_mix_page_edges_or_skip_repeated_sentences() -> 
     assert not any(find_furniture(pages))
 
 
+def test_short_chapter_labels_do_not_become_local_running_headers() -> None:
+    pages = pages_with(["Act"] * 4 + [None] * 12, [None] * 16)
+    assert all(not found for found in found_on_pages(pages))
+
+
 def test_measured_margins_can_correct_pdf_text_order() -> None:
     label = "A Light in the Harbour"
     pages = [[*STORY[:3], label, *STORY[3:]] for _ in range(20)]

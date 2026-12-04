@@ -164,10 +164,16 @@ pub async fn update_install(app: AppHandle, version: String, on_event: Channel<I
                 }
                 let _ = on_event.send(InstallEvent::Installing);
                 crate::backend::note(&server.paths, &format!("installing update {}", update.version));
-                update.install(bytes).map_err(|error| explain(&backup_app, NOT_STARTED, &error))
+                update
+                    .install(bytes)
+                    .map_err(|error| explain(&backup_app, NOT_STARTED, &error))
             },
-        ).and_then(|result| result)
-    }).await.map_err(|_| "The update backup worker stopped unexpectedly.".to_string()).and_then(|result| result);
+        )
+        .and_then(|result| result)
+    })
+    .await
+    .map_err(|_| "The update backup worker stopped unexpectedly.".to_string())
+    .and_then(|result| result);
     if let Err(error) = outcome {
         drop(attempt);
         crate::launch(app.clone());

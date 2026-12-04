@@ -27,7 +27,14 @@ pub fn explain_dirty_draft() {
     let title: Vec<u16> = "TTSNative".encode_utf16().chain([0]).collect();
     let message: Vec<u16> = SAVE_DRAFT.encode_utf16().chain([0]).collect();
     // Both strings remain valid and NUL-terminated for the native call.
-    unsafe { MessageBoxW(std::ptr::null_mut(), message.as_ptr(), title.as_ptr(), MB_OK | MB_ICONWARNING | MB_SETFOREGROUND); }
+    unsafe {
+        MessageBoxW(
+            std::ptr::null_mut(),
+            message.as_ptr(),
+            title.as_ptr(),
+            MB_OK | MB_ICONWARNING | MB_SETFOREGROUND,
+        );
+    }
 }
 
 #[cfg(not(windows))]
@@ -40,7 +47,8 @@ impl InstallAttempt {
         if DRAFT_DIRTY.load(Ordering::Acquire) {
             return Err(SAVE_DRAFT.into());
         }
-        INSTALL_ACTIVE.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        INSTALL_ACTIVE
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
             .map(|_| Self)
             .map_err(|_| "An update is already in progress.".into())
     }
@@ -52,12 +60,18 @@ impl Drop for InstallAttempt {
     }
 }
 
-pub fn admit<B, T>(drain: impl FnOnce() -> bool, backup: impl FnOnce() -> Option<B>, install: impl FnOnce(B) -> T) -> Result<T, String> {
+pub fn admit<B, T>(
+    drain: impl FnOnce() -> bool,
+    backup: impl FnOnce() -> Option<B>,
+    install: impl FnOnce(B) -> T,
+) -> Result<T, String> {
     if !drain() {
         return Err("TTSNative could not safely finish library writes. The update was not started.".into());
     }
     let Some(reservation) = backup() else {
-        return Err("TTSNative could not create and verify a fresh Complete backup. The update was not started.".into());
+        return Err(
+            "TTSNative could not create and verify a fresh Complete backup. The update was not started.".into(),
+        );
     };
     Ok(install(reservation))
 }
@@ -69,13 +83,16 @@ pub fn backup(paths: &Paths, version: &str) -> Option<File> {
             command.env_remove(key);
         }
     }
-    command.args(["-I", "-B", "-m", "ltts.native_update_backup"])
+    command
+        .args(["-I", "-B", "-m", "ltts.native_update_backup"])
         .env("LTTS_ENV", "production")
         .env("LTTS_AGENT_KIND", "desktop")
         .env("LTTS_BUILD_VERSION", version)
         .env("LTTS_DATA_DIR", paths.data())
         .current_dir(paths.data())
-        .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -112,7 +129,9 @@ fn reserve(paths: &Paths, id: &str) -> Option<File> {
         // Share reads only: do not allow writing, replacement or deletion during installer handoff.
         options.share_mode(1);
     }
-    options.open(paths.data().join("recovery").join("portable").join(format!("{id}.zip"))).ok()
+    options
+        .open(paths.data().join("recovery").join("portable").join(format!("{id}.zip")))
+        .ok()
 }
 
 #[cfg(test)]
@@ -122,18 +141,35 @@ mod tests {
 
     #[test]
     fn native_admission_never_invokes_installer_after_failed_drain_or_backup() {
-        assert!(admit::<(), ()>(|| false, || panic!("must not snapshot active writers"), |_| panic!("must not install")).is_err());
+        assert!(admit::<(), ()>(
+            || false,
+            || panic!("must not snapshot active writers"),
+            |_| panic!("must not install")
+        )
+        .is_err());
         assert!(admit::<(), ()>(|| true, || None, |_| panic!("must not install without verification")).is_err());
     }
 
     #[test]
     fn native_admission_consumes_backup_in_the_attempt_that_created_it() {
         let events = RefCell::new(Vec::new());
-        assert_eq!(admit(
-            || { events.borrow_mut().push("drained"); true },
-            || { events.borrow_mut().push("verified"); Some(()) },
-            |()| { events.borrow_mut().push("installed"); 7 },
-        ), Ok(7));
+        assert_eq!(
+            admit(
+                || {
+                    events.borrow_mut().push("drained");
+                    true
+                },
+                || {
+                    events.borrow_mut().push("verified");
+                    Some(())
+                },
+                |()| {
+                    events.borrow_mut().push("installed");
+                    7
+                },
+            ),
+            Ok(7)
+        );
         assert_eq!(events.into_inner(), ["drained", "verified", "installed"]);
     }
 }

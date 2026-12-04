@@ -50,19 +50,12 @@ pub(crate) fn record(paths: &Paths, id: &str, code: StartupCode) -> Result<(), &
     if !valid_id(id) {
         return Err("Invalid start-up error reference.");
     }
-    append_note(
-        paths,
-        &format!("startup failure error_id={id} code={}", code.label()),
-    )
-    .map_err(|_| "The start-up error could not be saved.")
+    append_note(paths, &format!("startup failure error_id={id} code={}", code.label()))
+        .map_err(|_| "The start-up error could not be saved.")
 }
 
 #[tauri::command]
-pub(crate) fn startup_error_report(
-    app: AppHandle,
-    error_id: String,
-    code: StartupCode,
-) -> Result<(), &'static str> {
+pub(crate) fn startup_error_report(app: AppHandle, error_id: String, code: StartupCode) -> Result<(), &'static str> {
     record(&app.state::<AppState>().paths, &error_id, code)
 }
 

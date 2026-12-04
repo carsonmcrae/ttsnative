@@ -337,7 +337,9 @@ impl Backend {
 
     fn stop_with_grace(&self, grace: Duration) -> bool {
         // A simultaneous shutdown must wait until a worker's earlier stop has reaped the child.
-        let Ok(mut slot) = self.running.lock() else { return false };
+        let Ok(mut slot) = self.running.lock() else {
+            return false;
+        };
         let Some(mut running) = slot.take() else { return false };
         drop(running.stdin.take());
         let deadline = Instant::now() + grace;

@@ -186,15 +186,17 @@ fn backend_status(app: AppHandle) -> StartupStatus {
 }
 
 #[tauri::command]
-fn backend_retry(
-    app: AppHandle,
-    window: WebviewWindow,
-    observed_attempt: Option<u32>,
-    replace_ready: bool,
-) {
+fn backend_retry(app: AppHandle, window: WebviewWindow, observed_attempt: Option<u32>, replace_ready: bool) {
     if !update_admission::INSTALL_ACTIVE.load(std::sync::atomic::Ordering::Acquire)
-        && window.url().is_ok_and(|url| is_start_screen(&url)) {
-        start_backend(app, Some(StartupRetry { observed_attempt, replace_ready }));
+        && window.url().is_ok_and(|url| is_start_screen(&url))
+    {
+        start_backend(
+            app,
+            Some(StartupRetry {
+                observed_attempt,
+                replace_ready,
+            }),
+        );
     }
 }
 
@@ -259,9 +261,7 @@ fn start_backend(app: AppHandle, retry: Option<StartupRetry>) {
                                 .or_else(|| url.parse::<Url>().ok())
                         }
                     };
-                    if let (Some(window), Some(target)) =
-                        (main_thread.get_webview_window("main"), target)
-                    {
+                    if let (Some(window), Some(target)) = (main_thread.get_webview_window("main"), target) {
                         if window.navigate(target).is_err() {
                             main_thread.state::<PendingDocument>().retry_route();
                         }
