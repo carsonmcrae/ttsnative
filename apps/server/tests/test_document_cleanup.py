@@ -194,6 +194,12 @@ def test_page_number_paragraphs_count_up_through_a_document(numbers: list[str], 
     assert findings(("Chapter", blocks), paged=True).skips == {}  # a PDF's are found on its pages
 
 
+def test_authored_page_details_keep_their_classification() -> None:
+    blocks = [Block("paragraph", f"Page {number}", furniture="header") for number in range(1, 4)]
+    segments, sections = segment_extraction(Extraction(title=None, sections=[ExtractedSection("Pages", blocks)]))
+    assert find(segments, sections, paged=False).skips == {0: "header", 1: "header", 2: "header"}
+
+
 # -- footnote markers ----------------------------------------------------------------------
 def test_superscript_footnote_markers_are_left_unread() -> None:
     found = findings(("One", [f"The war{ONE} ended in spring. Nobody expected it.{TWO} The treaty held."]))

@@ -13,10 +13,10 @@ Does NOT belong: EPUB packaging (``extract_epub.py``) or whole web pages (``extr
 from __future__ import annotations
 
 from collections import Counter
-from html.parser import HTMLParser
 
 from ltts.documents.emphasis import InlineText
-from ltts.documents.structures import Block, Indentation
+from ltts.documents.html_page_markers import PageMarkerParser
+from ltts.documents.structures import Block, Furniture, Indentation
 
 _SKIP = {"script", "style", "head", "title", "nav", "svg", "math", "template", "noscript", "rt", "rp"}
 BLOCKS = {
@@ -99,15 +99,26 @@ class BlockBuilder:
     def text(self, data: str, emphasis: tuple[bool, bool]) -> None:
         self._buffer.add(data, emphasis)
 
+    def page_text(self, kind: Furniture, text: str) -> None:
+        if kind != "page_number":
+            self._end_paragraph()
+        # A print-page marker can sit inside a sentence. Keep the surrounding prose together.
+        self.blocks.append(Block("paragraph", text, furniture=kind))
+        self.levels.append(0)
+        self.chars += len(text)
 
-class _BlockCollector(HTMLParser):
+
+class _BlockCollector(PageMarkerParser):
     def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
+        super().__init__(epub=True)
         self.builder = BlockBuilder()
         self._skip_depth = 0
         self._emphasis: Counter[str] = Counter()
 
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+    def can_mark_page_text(self) -> bool:
+        return not self._skip_depth
+
+    def start_element(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag in _SKIP:
             self._skip_depth += 1
         elif tag in EMPHASIS_TAGS:
@@ -116,7 +127,7 @@ class _BlockCollector(HTMLParser):
         elif tag != "img" or not self._skip_depth:
             self.builder.start(tag, attrs, active_emphasis(self._emphasis))
 
-    def handle_endtag(self, tag: str) -> None:
+    def end_element(self, tag: str) -> None:
         if tag in _SKIP:
             self._skip_depth = max(0, self._skip_depth - 1)
         elif tag in EMPHASIS_TAGS:
@@ -125,9 +136,12 @@ class _BlockCollector(HTMLParser):
         else:
             self.builder.end(tag)
 
-    def handle_data(self, data: str) -> None:
+    def read_text(self, data: str) -> None:
         if not self._skip_depth:
             self.builder.text(data, active_emphasis(self._emphasis))
+
+    def read_page_text(self, kind: Furniture, text: str) -> None:
+        self.builder.page_text(kind, text)
 
     def close(self) -> None:
         super().close()

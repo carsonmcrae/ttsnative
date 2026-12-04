@@ -254,6 +254,7 @@ def _page_number_paragraphs(segments: Sequence[Segment]) -> dict[int, Furniture]
         (segment.index, number.value)
         for segment in segments
         if segment.kind == "paragraph"
+        and segment.furniture is None
         and sizes[segment.paragraph_index] == 1
         and (number := page_number(segment.text)) is not None
         and number.explicit
@@ -359,8 +360,8 @@ def _fitting(found: dict[int, list[Pair]]) -> dict[int, list[Pair]]:
 def find(segments: Sequence[Segment], sections: Sequence[SectionInfo], *, paged: bool) -> Findings:
     """What to skip, and which footnote and citation markers to leave unread, in a segmented document.
 
-    Furniture comes from the extractor (``Segment.furniture``, paged documents); other documents are
-    searched for page-number paragraphs. Skipped sentences are never searched for markers; the numbers
+    Furniture comes from the extractor (``Segment.furniture``); imports without page layout are also
+    searched for standalone page numbers. Skipped sentences are never searched for markers; the numbers
     of a PDF's footnotes count as the document's notes for glued markers ("war.1").
     """
     skips: dict[int, Furniture] = {}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Exercise one PDF's narration preferences and exact selection fallback.
+ * Purpose: Exercise document page-cleanup preferences and exact selection fallback.
  * Scope: Reader settings, API changes and feedback, legacy files and displayed page text.
  * Does NOT belong: PDF layout detection or constructing spoken text.
  */
@@ -12,7 +12,7 @@ import type { PageCleanupSettings } from '@/api/pageCleanupQueries';
 import { stylesKey } from '@/api/stylingQueries';
 import type { IgnoredRange, IgnoredTextUpdate, SegmentOut } from '@/api/types';
 import { documentDetail, json, mockApi, mockReaderApi, renderWithApp } from '@/test/render';
-import { PdfPageCleanup } from './PdfPageCleanup';
+import { PageCleanup } from './PageCleanup';
 import ReaderPage from './ReaderPage';
 
 const book = documentDetail({ fileType: 'pdf', pageCount: 3 });
@@ -22,6 +22,7 @@ const checkbox = 'Skip running headers, footers, and page numbers';
 const lineInput = 'Additional header or footer text';
 const saveLabel = 'Save PDF cleanup settings';
 const defaults: PageCleanupSettings = {
+  available: true,
   enabled: true,
   phrases: [],
   canMatchPhrases: true,
@@ -116,7 +117,7 @@ it('lets an older PDF read already detected details and explains the exact-selec
       ++writes === 1 ? failure() : { ...defaults, enabled: false, canMatchPhrases: false },
   });
   const user = userEvent.setup();
-  renderWithApp(<PdfPageCleanup documentId={book.id} onChanged={onChanged} />);
+  renderWithApp(<PageCleanup documentId={book.id} pdf onChanged={onChanged} />);
   expect(screen.getByText('Loading PDF page cleanup…')).toBeVisible();
   await user.click(await screen.findByRole('button', { name: 'Retry' }));
   expect(await screen.findByText(/This PDF has no saved page-edge layout/)).toHaveTextContent(
@@ -139,7 +140,7 @@ it('lets an older PDF read already detected details and explains the exact-selec
 
 it('validates additional line count and length before changing narration', async () => {
   const { calls } = mockApi({ [`GET ${settingsPath}`]: defaults });
-  renderWithApp(<PdfPageCleanup documentId={book.id} onChanged={vi.fn()} />);
+  renderWithApp(<PageCleanup documentId={book.id} pdf onChanged={vi.fn()} />);
   const user = userEvent.setup();
   const input = await screen.findByRole('textbox', { name: lineInput });
   await user.click(input);
@@ -153,53 +154,102 @@ it('validates additional line count and length before changing narration', async
   expect(calls.some(({ method, path }) => path === settingsPath && method === 'PUT')).toBe(false);
 });
 
-it('lets you ignore exact PDF header and footer text without touching the same body words', async () => {
-  const texts = ['Chapter 1 — The Lightkeeper', 'The Lightkeeper waited.', 'Page 42 · proof'];
-  const segments: SegmentOut[] = texts.map((text, index) => ({
-    index,
-    sectionIndex: 0,
-    paragraphIndex: index,
-    boundary: 'paragraph',
-    kind: 'paragraph',
-    text,
-  }));
-  let ranges: IgnoredRange[] = [];
-  const updates: IgnoredTextUpdate[] = [];
-  mockReaderApi(book, {
-    [`GET ${readerPath}/sections/0`]: { sectionIndex: 0, segments },
+it('loads and saves the same per-book setting for marked Word headers and footers', async () => {
+  const word = documentDetail({ fileType: 'docx' });
+  const marked = { ...defaults, canMatchPhrases: false };
+  const { calls } = mockReaderApi(word, {
+    [`GET ${settingsPath}`]: marked,
+    [`PUT ${settingsPath}`]: { ...marked, enabled: false },
     [`GET ${readerPath}/styles`]: { segments: [] },
-    [`GET ${readerPath}/ignored-text`]: () => ({ ranges, revision: 'current' }),
-    [`PUT ${readerPath}/ignored-text`]: (_url: URL, request: RequestInit) => {
-      const next = JSON.parse(String(request.body)) as IgnoredTextUpdate;
-      updates.push(next);
-      ranges = [...ranges, ...next.ranges.map(({ index, start, end }) => ({ index, start, end }))];
-      return { ranges, revision: 'current' };
-    },
-  });
-  const view = renderWithApp(<ReaderPage />, {
-    path: '/read/:documentId',
-    route: `/read/${book.id}`,
   });
   const user = userEvent.setup();
-  for (const [index, part] of [
-    [0, 'The Lightkeeper'],
-    [2, '42'],
-  ] as const) {
-    const text = texts[index]!;
-    const element = await screen.findByRole('button', { name: text });
-    const range = document.createRange();
-    range.setStart(element.firstChild!, text.indexOf(part));
-    range.setEnd(element.firstChild!, text.indexOf(part) + part.length);
-    document.getSelection()!.removeAllRanges();
-    document.getSelection()!.addRange(range);
-    act(() => document.dispatchEvent(new Event('selectionchange')));
-    await user.click(await screen.findByRole('button', { name: 'Ignore in narration' }));
-    await waitFor(() =>
-      expect(view.container.querySelectorAll('[data-ignored-text]')).toHaveLength(updates.length),
-    );
-  }
-  expect(updates.map((update) => update.ranges[0]?.index)).toEqual([0, 2]);
-  expect(screen.getByRole('button', { name: texts[1]! })).not.toHaveAccessibleDescription(
-    /ignored in narration/i,
+  renderWithApp(<ReaderPage />, { path: '/read/:documentId', route: `/read/${word.id}` });
+  const settings = await screen.findByText('Reading settings', { exact: true });
+  expect(calls.some(({ path }) => path === settingsPath)).toBe(false);
+  await user.click(settings);
+  const region = within(await screen.findByRole('region', { name: 'Headers and footers' }));
+  const skip = region.getByRole('checkbox', { name: 'Skip headers, footers, and page numbers' });
+  expect(skip).toBeChecked();
+  expect(region.queryByRole('textbox', { name: lineInput })).toBeNull();
+  expect(region.getByRole('status', { name: 'Header and footer status' })).toHaveTextContent(
+    '3 automatically detected.',
   );
+  await user.click(skip);
+  await user.click(region.getByRole('button', { name: 'Save header and footer settings' }));
+  await waitFor(() =>
+    expect(region.getByRole('status', { name: 'Header and footer status' })).toHaveTextContent(
+      'Saved. Page cleanup is off.',
+    ),
+  );
+  const save = calls.find(({ method, path }) => method === 'PUT' && path === settingsPath);
+  expect(JSON.parse(String(save?.body))).toEqual({ enabled: false, phrases: [] });
 });
+
+it.each(['docx', 'md'])(
+  'hides the automatic control for an unmarked %s and keeps exact manual ignores',
+  async (fileType) => {
+    const unmarked = documentDetail({ fileType });
+    const texts = ['Chapter 1 — The Lightkeeper', 'The Lightkeeper waited.', 'Page 42 · proof'];
+    const segments: SegmentOut[] = texts.map((text, index) => ({
+      index,
+      sectionIndex: 0,
+      paragraphIndex: index,
+      boundary: 'paragraph',
+      kind: 'paragraph',
+      text,
+    }));
+    let ranges: IgnoredRange[] = [];
+    const updates: IgnoredTextUpdate[] = [];
+    const { calls } = mockReaderApi(unmarked, {
+      [`GET ${settingsPath}`]: {
+        ...defaults,
+        available: false,
+        enabled: false,
+        canMatchPhrases: false,
+        detectedCount: 0,
+      },
+      [`GET ${readerPath}/sections/0`]: { sectionIndex: 0, segments },
+      [`GET ${readerPath}/sections/0/characters`]: [],
+      [`GET ${readerPath}/styles`]: { segments: [] },
+      [`GET ${readerPath}/ignored-text`]: () => ({ ranges, revision: 'current' }),
+      [`PUT ${readerPath}/ignored-text`]: (_url: URL, request: RequestInit) => {
+        const next = JSON.parse(String(request.body)) as IgnoredTextUpdate;
+        updates.push(next);
+        ranges = [
+          ...ranges,
+          ...next.ranges.map(({ index, start, end }) => ({ index, start, end })),
+        ];
+        return { ranges, revision: 'current' };
+      },
+    });
+    const view = renderWithApp(<ReaderPage />, {
+      path: '/read/:documentId',
+      route: `/read/${unmarked.id}`,
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByText('Reading settings', { exact: true }));
+    await waitFor(() => expect(calls.some(({ path }) => path === settingsPath)).toBe(true));
+    expect(screen.queryByRole('region', { name: 'Headers and footers' })).toBeNull();
+    for (const [index, part] of [
+      [0, 'The Lightkeeper'],
+      [2, '42'],
+    ] as const) {
+      const text = texts[index]!;
+      const element = await screen.findByRole('button', { name: text });
+      const range = document.createRange();
+      range.setStart(element.firstChild!, text.indexOf(part));
+      range.setEnd(element.firstChild!, text.indexOf(part) + part.length);
+      document.getSelection()!.removeAllRanges();
+      document.getSelection()!.addRange(range);
+      act(() => document.dispatchEvent(new Event('selectionchange')));
+      await user.click(await screen.findByRole('button', { name: 'Ignore in narration' }));
+      await waitFor(() =>
+        expect(view.container.querySelectorAll('[data-ignored-text]')).toHaveLength(updates.length),
+      );
+    }
+    expect(updates.map((update) => update.ranges[0]?.index)).toEqual([0, 2]);
+    expect(screen.getByRole('button', { name: texts[1]! })).not.toHaveAccessibleDescription(
+      /ignored in narration/i,
+    );
+  },
+);

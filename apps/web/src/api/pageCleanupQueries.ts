@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Fetch and save one PDF's narration cleanup preferences.
+ * Purpose: Fetch and save a document's narration cleanup preferences.
  * Scope: Per-book page cleanup data and refreshing the reader after a save.
  * Does NOT belong: Detecting page edges or rendering reading settings.
  */

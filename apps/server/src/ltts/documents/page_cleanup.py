@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Purpose: Control what a PDF reads from its running page margins.
+"""Purpose: Control which running page details a document reads.
 
 Scope: Per-document settings and exact standalone page-edge matches mapped to existing speech skips.
 Does NOT belong: Detecting page decorations, rendering speech, or removing displayed source text.
@@ -65,6 +65,7 @@ class PageCleanupUpdate(ApiModel, extra="forbid"):
 
 
 class PageCleanupOut(PageCleanupUpdate):
+    available: bool
     can_match_phrases: bool
     detected_count: int
     matched_count: int
@@ -74,7 +75,7 @@ def _settings(conn: sqlite3.Connection, document: str, detected: dict[int, str])
     row = conn.execute("SELECT value_json FROM preferences WHERE key=?", (page_cleanup_key(document),)).fetchone()
     if row:
         return PageCleanupUpdate.model_validate_json(row[0])
-    # Existing PDFs already have active cleanup. Preserve any prior whole-document undo.
+    # Imports apply detected page cleanup. Preserve any prior whole-document undo.
     applied = conn.execute(
         """SELECT 1 FROM segment_annotations WHERE document_id=? AND kind='skip'
            AND value IN ('header','footer','page_number') LIMIT 1""",
@@ -90,12 +91,16 @@ def _save(conn: sqlite3.Connection, document: str, settings: PageCleanupUpdate) 
     )
 
 
-def _require_pdf(conn: sqlite3.Connection, document: str) -> None:
+def _source(conn: sqlite3.Connection, document: str) -> tuple[bool, dict[int, str]] | None:
     row = conn.execute("SELECT file_type FROM documents WHERE id=?", (document,)).fetchone()
-    if row is None:
+    return (row[0] == "pdf", dict(conn.execute(_FINDS, (document,)))) if row is not None else None
+
+
+def _require_source(conn: sqlite3.Connection, document: str) -> tuple[bool, dict[int, str]]:
+    source = _source(conn, document)
+    if source is None:
         raise NotFoundError("That document is no longer in the library.", code="document_not_found")
-    if row[0] != "pdf":
-        raise ConflictError("Page margin cleanup is available for PDF documents.", code="page_cleanup_pdf_only")
+    return source
 
 
 def _matches(conn: sqlite3.Connection, document: str, phrases: list[str]) -> tuple[bool, dict[int, str]]:
@@ -123,13 +128,17 @@ def _insert(conn: sqlite3.Connection, document: str, skips: dict[int, str]) -> N
 
 def sync_full_cleanup(conn: sqlite3.Connection, document: str, *, enabled: bool) -> None:
     """Keep the existing Apply/Undo controls consistent with per-book page preferences."""
-    pdf = conn.execute("SELECT 1 FROM documents WHERE id=? AND file_type='pdf'", (document,)).fetchone()
-    if pdf:
-        settings = _settings(conn, document, dict(conn.execute(_FINDS, (document,))))
-        _save(conn, document, settings.model_copy(update={"enabled": enabled}))
-        if enabled and settings.phrases:
-            _, matches = _matches(conn, document, settings.phrases)
-            _insert(conn, document, matches)
+    source = _source(conn, document)
+    if source is None:
+        return
+    pdf, detected = source
+    if not pdf and not detected:
+        return
+    settings = _settings(conn, document, detected)
+    _save(conn, document, settings.model_copy(update={"enabled": enabled}))
+    if pdf and enabled and settings.phrases:
+        _, matches = _matches(conn, document, settings.phrases)
+        _insert(conn, document, matches)
 
 
 class PageCleanupStore:
@@ -139,23 +148,35 @@ class PageCleanupStore:
     def get(self, document: str) -> PageCleanupOut:
         with self._db.connect() as conn:
             conn.execute("BEGIN")
-            _require_pdf(conn, document)
-            detected = dict(conn.execute(_FINDS, (document,)))
+            pdf, detected = _require_source(conn, document)
+            if not pdf and not detected:
+                return PageCleanupOut(
+                    available=False,
+                    enabled=False,
+                    phrases=[],
+                    can_match_phrases=False,
+                    detected_count=0,
+                    matched_count=0,
+                )
             settings = _settings(conn, document, detected)
-            available, matches = _matches(conn, document, settings.phrases)
-        return _result(settings, detected, available, matches)
+            can_match, matches = _matches(conn, document, settings.phrases) if pdf else (False, {})
+        return _result(settings, detected, can_match, matches)
 
     def update(self, document: str, settings: PageCleanupUpdate) -> PageCleanupOut:
         with self._db.connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
-            _require_pdf(conn, document)
-            require_idle_export(conn, document)
-            detected = dict(conn.execute(_FINDS, (document,)))
-            available, matches = _matches(conn, document, settings.phrases)
-            if not available and settings.phrases:
+            pdf, detected = _require_source(conn, document)
+            if not pdf and not detected:
                 raise ConflictError(
-                    "This PDF has no saved standalone page-edge lines to match. Select the text in the reader, "
-                    "or reimport a PDF with selectable text.",
+                    "This document has no identified page details. Select individual text to ignore in the reader.",
+                    code="page_cleanup_unavailable",
+                )
+            require_idle_export(conn, document)
+            can_match, matches = _matches(conn, document, settings.phrases) if pdf else (False, {})
+            if not can_match and settings.phrases:
+                raise ConflictError(
+                    "Extra phrases need standalone page-edge lines from a PDF with selectable text. "
+                    "You can also select individual text to ignore in the reader.",
                     code="page_cleanup_no_margins",
                 )
             _save(conn, document, settings)
@@ -166,16 +187,17 @@ class PageCleanupStore:
             )
             if settings.enabled:
                 _insert(conn, document, matches | detected)
-        return _result(settings, detected, available, matches)
+        return _result(settings, detected, can_match, matches)
 
 
 def _result(
-    settings: PageCleanupUpdate, detected: dict[int, str], available: bool, matches: dict[int, str]
+    settings: PageCleanupUpdate, detected: dict[int, str], can_match: bool, matches: dict[int, str]
 ) -> PageCleanupOut:
     return PageCleanupOut(
+        available=True,
         enabled=settings.enabled,
         phrases=settings.phrases,
-        can_match_phrases=available,
+        can_match_phrases=can_match,
         detected_count=len(detected),
         matched_count=len(matches),
     )

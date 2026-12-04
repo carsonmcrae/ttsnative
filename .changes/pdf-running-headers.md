@@ -9,7 +9,7 @@ docs: changed
 
 ## New
 
-- Choose whether a PDF reads its running headers, footers and page numbers, and add missed page-edge lines when the PDF provides their layout.
+- Choose per book whether to read running headers, footers and page numbers identified in PDFs, authored Word headers and footers, or explicitly marked page text in digital publications. Add missed PDF lines when page-edge layout is available.
 
 ## Fixed
 

@@ -6204,6 +6204,8 @@ export type components = {
     };
     /** PageCleanupOut */
     PageCleanupOut: {
+      /** Available */
+      available: boolean;
       /** Canmatchphrases */
       canMatchPhrases: boolean;
       /** Detectedcount */

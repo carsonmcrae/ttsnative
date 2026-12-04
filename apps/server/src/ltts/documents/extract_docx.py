@@ -3,13 +3,16 @@
 """Purpose: DOCX extraction with python-docx after container validation.
 
 Scope: Pre-validates the ZIP (limits, no XML entity declarations) before python-docx touches it;
-walks body paragraphs and tables in document order; Title/Heading 1–2 styles start sections and
-deeper headings become heading blocks. Macros and embedded objects are never executed or read.
+walks body paragraphs and tables in document order, retains authored running heads and footers,
+and preserves chapter and heading structure. Macros and embedded objects are never executed or read.
 Does NOT belong: Generic ZIP checks (``safezip.py``).
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
+from itertools import count
 from pathlib import Path
 
 import docx
@@ -21,6 +24,7 @@ from ltts.documents.normalize import clean_inline
 from ltts.documents.safezip import SafeZip
 from ltts.documents.structures import Block, ExtractedSection, Extraction, ExtractionLimits, ParagraphFormat
 from ltts.documents.word_format import formatting
+from ltts.documents.word_page_text import PageTextKind, WordPageText, page_paragraph_text, word_sections
 from ltts.errors import DocumentExtractionError
 
 
@@ -39,56 +43,87 @@ def _starts_section(level: int | None) -> bool:
     return level is not None and level <= 2
 
 
-def _table_rows(table: Table, table_id: int) -> list[ParagraphFormat]:
-    result = []
-    for row in table.rows:
-        cells = [clean_inline(cell.text) for cell in row.cells]
-        visible = list(dict.fromkeys(cell for cell in cells if cell))
-        if visible:
-            result.append(ParagraphFormat(text="; ".join(visible), table=table_id, cells=cells))
-    return result
+@dataclass(frozen=True)
+class _Item:
+    block: Block
+    starts_section: bool = False
+    formatting: ParagraphFormat | None = None
 
 
-def _iter_blocks(document: DocxDocument) -> tuple[list[tuple[str, int | None]], dict[int, ParagraphFormat]]:
-    items: list[tuple[str, int | None]] = []
-    formats: dict[int, ParagraphFormat] = {}
-    for table_id, element in enumerate(document.iter_inner_content()):
+def _items(
+    source: Iterable[Paragraph | Table], table_ids: Iterator[int], furniture: PageTextKind | None = None
+) -> Iterator[_Item]:
+    for element in source:
         if isinstance(element, Paragraph):
-            if not clean_inline(element.text):
-                continue
-            if fmt := formatting(element):
-                formats[len(items)] = fmt
-            items.append((element.text, _heading_level(element)))
+            text = clean_inline(page_paragraph_text(element) if furniture else element.text)
+            if text:
+                level = _heading_level(element) if furniture is None else None
+                fmt = formatting(element)
+                yield _Item(
+                    Block(
+                        "heading" if level else "paragraph",
+                        text,
+                        furniture,
+                        emphasis=fmt.spans if fmt and fmt.text == text else [],
+                        indentation=fmt.indentation if fmt and not level else None,
+                    ),
+                    _starts_section(level),
+                    fmt,
+                )
         else:
-            for fmt in _table_rows(element, table_id):
-                formats[len(items)] = fmt
-                items.append((fmt.text, None))
-    return items, formats
+            table_id = next(table_ids)
+            for row in element.rows:
+                cells = [
+                    clean_inline(
+                        "\n".join(page_paragraph_text(paragraph) for paragraph in cell.paragraphs)
+                        if furniture
+                        else cell.text
+                    )
+                    for cell in row.cells
+                ]
+                visible = list(dict.fromkeys(cell for cell in cells if cell))
+                if visible:
+                    text = "; ".join(visible)
+                    yield _Item(
+                        Block("paragraph", text, furniture),
+                        formatting=ParagraphFormat(text, table=table_id, cells=cells),
+                    )
 
 
-def _sections(
-    items: list[tuple[str, int | None]], formats: dict[int, ParagraphFormat], first_title: str
-) -> list[ExtractedSection]:
+def _reading_items(document: DocxDocument) -> Iterator[_Item]:
+    table_ids = count()
+    page_text = WordPageText(document)
+    for section, source in word_sections(document):
+        body = _items(source, table_ids)
+        first = next(body, None)
+        if first and first.starts_section:
+            yield first
+            first = None
+        if section is not None:
+            yield from _items(page_text.blocks(section, "header"), table_ids, "header")
+        if first:
+            yield first
+        yield from body
+        if section is not None:
+            yield from _items(page_text.blocks(section, "footer"), table_ids, "footer")
+
+
+def _sections(items: Iterable[_Item], first_title: str) -> tuple[list[ExtractedSection], dict[int, ParagraphFormat]]:
     sections: list[ExtractedSection] = []
+    formats: dict[int, ParagraphFormat] = {}
     current = ExtractedSection(title=first_title)
-    for index, (raw_text, level) in enumerate(items):
-        text = clean_inline(raw_text)
-        fmt = formats.get(index)
-        block = Block(
-            "heading" if level else "paragraph",
-            text,
-            emphasis=fmt.spans if fmt and fmt.text == text else [],
-            indentation=fmt.indentation if fmt and not level else None,
-        )
-        if _starts_section(level):
+    for index, item in enumerate(items):
+        if item.formatting:
+            formats[index] = item.formatting
+        if item.starts_section:
             if current.blocks:
                 sections.append(current)
-            current = ExtractedSection(title=text[:200], blocks=[block])
+            current = ExtractedSection(title=item.block.text[:200], blocks=[item.block])
         else:
-            current.blocks.append(block)
+            current.blocks.append(item.block)
     if current.blocks:
         sections.append(current)
-    return sections
+    return sections, formats
 
 
 def extract_docx_file(path: Path, title: str | None, limits: ExtractionLimits) -> Extraction:
@@ -100,6 +135,5 @@ def extract_docx_file(path: Path, title: str | None, limits: ExtractionLimits) -
         raise DocumentExtractionError("The DOCX file could not be read.", code="corrupt_document") from exc
 
     core_title = (document.core_properties.title or "").strip() or None
-    items, formats = _iter_blocks(document)
-    sections = _sections(items, formats, core_title or title or "Document")
+    sections, formats = _sections(_reading_items(document), core_title or title or "Document")
     return Extraction(title=core_title or title, sections=sections, formatting=formats)

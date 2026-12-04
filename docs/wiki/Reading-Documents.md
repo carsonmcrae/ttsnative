@@ -159,6 +159,12 @@ headers, footers and page numbers. If the PDF has saved page-edge layout, add a 
 footer as one complete line per entry. Matching text in the body stays in narration. For older or
 scanned PDFs without that layout, select a missed occurrence and choose **Ignore in narration**.
 
+For other books with recognized page text, use **Reading settings → Headers and footers**. This
+includes actual Word header and footer parts and page text explicitly marked in HTML, EPUB, or
+legacy MOBI. Word variants appear once per distinct part because the reading copy has no Word
+pagination. For books without reliable markers, select the text and choose **Ignore in narration**.
+Existing copies may need to be reimported to pick up the structure.
+
 To skip any sentence yourself, select it, choose **Voice & effect** and press **Skip when reading**.
 **Read this sentence** brings back a skipped one, including one the cleanup skipped. Sentences you
 skip yourself stay skipped when you undo the cleanup.

@@ -14,6 +14,7 @@ from builders import make_pdf
 from conftest import FakeEngine
 from ltts.container import Services
 from ltts.db import Database
+from ltts.documents.cleanup_store import CleanupStore
 from ltts.documents.page_cleanup import PageCleanupStore
 from ltts.recovery_portable import DATABASE
 from test_document_cleanup_api import FURNITURE, cleanup, exported, harbour, paste, skips
@@ -48,6 +49,7 @@ def test_exact_positioned_phrase_preserves_body_and_survives_portable_recovery(
     exact = [segment["index"] for segment in before if segment["text"] == PHRASE]
     assert len(exact) == 2, before
     assert client.get(path).json() == {
+        "available": True,
         "enabled": True,
         "phrases": [],
         "canMatchPhrases": True,
@@ -85,6 +87,7 @@ def test_legacy_settings_cannot_match_body_or_remove_manual_skips(client: TestCl
     doc = harbour(client)["id"]
     path = f"/api/documents/{doc}/page-cleanup"
     assert client.get(path).json() == {
+        "available": True,
         "enabled": True,
         "phrases": [],
         "canMatchPhrases": False,
@@ -100,9 +103,48 @@ def test_legacy_settings_cannot_match_body_or_remove_manual_skips(client: TestCl
     assert client.put(path, json={"enabled": True, "phrases": []}).json()["enabled"] is True
     assert skips(client, doc) == FURNITURE | {0: "manual"}
     assert client.put(path, json={"enabled": True, "phrases": ["multiple\nlines"]}).status_code == 422
-    text_doc = paste(client, "The Lightkeeper.")
-    assert client.get(f"/api/documents/{text_doc}/page-cleanup").status_code == 409
     assert client.delete(book).status_code == 204
+    # A concurrent deletion between route validation and undo cannot recreate the preference.
+    assert CleanupStore(services.db).undo(doc).items == []
     with services.db.connect() as conn:
         assert not conn.execute("SELECT key FROM preferences WHERE key LIKE 'pdf-page-cleanup/%'").fetchall()
     assert client.get(path).status_code == 404
+
+
+def test_phrase_matching_refuses_a_partly_marked_pdf_paragraph(client: TestClient, services: Services) -> None:
+    response = client.post(
+        "/api/documents/upload",
+        params={"filename": "lightkeeper.pdf"},
+        content=make_pdf([BODY], footers=[PHRASE]),
+    )
+    assert response.status_code == 201, response.text
+    doc = response.json()["id"]
+    with services.db.connect() as conn:
+        # Simulate a restored layout with one paragraph containing both body and measured footer text.
+        edge = conn.execute(
+            "SELECT segment_idx FROM segment_annotations WHERE document_id=? AND kind='pdf_page_edge' AND value='footer'",
+            (doc,),
+        ).fetchone()[0]
+        conn.execute("UPDATE segments SET paragraph_idx=0 WHERE document_id=? AND idx=?", (doc, edge))
+    path = f"/api/documents/{doc}/page-cleanup"
+    update = client.put(path, json={"enabled": True, "phrases": [PHRASE]})
+    assert update.status_code == 200 and update.json()["matchedCount"] == 0
+    assert skips(client, doc) == {}
+
+
+def test_documents_without_page_details_keep_manual_ignore(client: TestClient) -> None:
+    doc = paste(client, PHRASE)
+    book = f"/api/documents/{doc}"
+    path = book + "/page-cleanup"
+    assert client.get(path).json() == {
+        "available": False,
+        "enabled": False,
+        "phrases": [],
+        "canMatchPhrases": False,
+        "detectedCount": 0,
+        "matchedCount": 0,
+    }
+    update = client.put(path, json={"enabled": True, "phrases": []})
+    assert update.status_code == 409 and "no identified page details" in update.text
+    assert _put(client, book, _target(0, PHRASE, 0, len(PHRASE))).status_code == 200
+    assert skips(client, doc) == {0: "manual"}
