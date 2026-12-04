@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Identify locally created pre-update copies without changing the portable ZIP format."""
+"""Purpose: Identify locally created pre-update copies without changing the portable ZIP format.
+
+Scope: Write, read, and validate locally tracked archive metadata against file identity.
+Does NOT belong: Backup creation, restore, installer admission, or rotation policy enforcement.
+"""
 
 from __future__ import annotations
 
