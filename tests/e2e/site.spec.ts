@@ -412,14 +412,18 @@ test.describe('website @site @cross-browser', () => {
     );
     await expect(page.getByRole('heading', { name: 'Previous Windows installers' })).toBeVisible();
     expect(await seriousViolations(page)).toEqual([]);
-    await page.getByRole('link', { name: 'Installation steps' }).click();
+    await page.getByRole('link', { name: 'Windows installation steps', exact: true }).click();
+    await expect(page).toHaveURL(`${BASE}/install/#download`);
+    await expect(page.getByRole('link', { name: 'Microsoft Store', exact: true })).toHaveAttribute(
+      'href',
+      'https://apps.microsoft.com/detail/9PP3BKBDJP9R',
+    );
     await expect(
-      page.getByRole('link', { name: 'Get TTSNative from the Microsoft Store' }),
-    ).toHaveAttribute('href', 'https://apps.microsoft.com/detail/9PP3BKBDJP9R');
-    await expect(
-      page.getByRole('link', { name: 'Download the installer instead' }),
+      page.getByRole('link', { name: 'Download the Windows installer', exact: true }),
     ).toHaveAttribute('href', 'https://ttsnative.com/download/');
-    const source = page.getByRole('link', { name: 'Run from source', exact: true });
+    const source = page
+      .getByRole('navigation', { name: 'On this page' })
+      .getByRole('link', { name: 'Run from source', exact: true });
     await source.click();
     await expect(page).toHaveURL(`${BASE}/install/#install`);
     await expect(page.getByRole('region', { name: 'Install commands' })).toBeVisible();

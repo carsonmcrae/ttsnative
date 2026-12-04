@@ -66,6 +66,42 @@ function mediaElement() {
   return media as HTMLAudioElement;
 }
 
+it('moves between passages and queues only the selected start range for WAV export', async () => {
+  const preview = `/api/voices/${preferences.defaultVoiceId}/preview`;
+  const exportPath = '/api/simple-tts/export';
+  const { calls } = mockApi({
+    ...base,
+    [`POST ${preview}`]: fakeAudio,
+    [`POST ${exportPath}`]: { id: 'wav-job' },
+  });
+  const user = userEvent.setup();
+  renderWithApp(<SimpleTtsPage />);
+  const save = screen.getByRole('button', { name: 'Save as WAV' });
+  expect(save).toBeDisabled();
+  const sentence = 'The garden closes at dusk, and the caretaker checks that the gate is locked.';
+  const text = `${sentence} `.repeat(6).trim();
+  setText(text);
+  await user.click(screen.getByRole('button', { name: /^Play$/ }));
+  expect(await screen.findByText(/^Passage 1 of 2:/)).toBeVisible();
+  const passages = screen.getByRole('combobox', { name: 'Passage' });
+  await user.selectOptions(passages, '1');
+  expect(await screen.findByText(/^Passage 2 of 2:/)).toHaveTextContent(sentence);
+  await user.selectOptions(passages, '0');
+  expect(await screen.findByText(/^Passage 1 of 2:/)).toBeVisible();
+
+  const field = screen.getByLabelText<HTMLTextAreaElement>('Text to read');
+  field.setSelectionRange(text.lastIndexOf(sentence), text.lastIndexOf(sentence));
+  await user.selectOptions(screen.getByLabelText('Start reading from'), 'sentence');
+  await user.click(save);
+  expect(await screen.findByRole('link', { name: 'Open Exports' })).toHaveAttribute(
+    'href',
+    '/exports',
+  );
+  const queued = calls.find(({ path }) => path === exportPath);
+  expect(queued?.query.get('voiceId')).toBe(preferences.defaultVoiceId);
+  expect(queued?.body).toBe(JSON.stringify({ text: sentence }));
+});
+
 it('fits long input into preview limits without dropping non-BMP characters or spoken words', () => {
   expect(speechChunks(' \n\t ')).toEqual([]);
   const text = 'First\n\n' + 'hello world '.repeat(29) + '📘'.repeat(880) + ' end';

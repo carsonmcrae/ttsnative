@@ -92,6 +92,16 @@ def test_save_audio_creates_a_downloadable_export_with_a_library_source(loopback
     assert client.get("/api/documents").json()[0]["title"] == "Simple TTS clip"
 
 
+def test_save_audio_refuses_an_over_limit_passage_before_creating_anything(loopback_client: TestClient) -> None:
+    response = loopback_client.post(
+        "/api/simple-tts/export", params={"voiceId": "kokoro:alpha"}, json={"text": " " + "x" * 6001 + " "}
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["error"]["code"] == "invalid_request"
+    assert loopback_client.get("/api/documents").json() == []
+    assert loopback_client.get("/api/exports").json() == []
+
+
 def test_paired_extraction_uses_the_upload_budget(client: TestClient, services: Services) -> None:
     services.lan.listener = FakeListener()  # type: ignore[assignment]
     services.lan.budget = WorkBudget(1)

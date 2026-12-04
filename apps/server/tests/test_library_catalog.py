@@ -14,6 +14,7 @@ Does NOT belong: Organising the library (test_library_organization.py) or immers
 
 from __future__ import annotations
 
+import errno
 import io
 import json
 import re
@@ -43,6 +44,37 @@ BIBLE = "world-english-bible"
 POE_POEMS = "poe-selected-poems"
 WORKS = catalog_module.load_catalog()[1]
 PACKAGE = catalog_module._package()  # the tests read the shipped data directly
+
+
+def test_catalog_copy_tolerates_unshipped_asset_folders(tmp_path: Path) -> None:
+    source = tmp_path / "source"
+    destination = tmp_path / "destination"
+    source.mkdir()
+    destination.mkdir()
+    for name in ("catalog.json", "CREDITS.md"):
+        (source / name).write_bytes(name.encode())
+    works = source / "works"
+    works.mkdir()
+    book = works / "available.epub"
+    book.write_bytes(b"available book")
+
+    catalog_module.copy_to(destination, source)
+
+    assert list(shipped_files(source)) == [book]
+    assert list(shipped_files(destination)) == [destination / "works" / book.name]
+    assert (destination / "works" / book.name).read_bytes() == book.read_bytes()
+    assert (destination / "CREDITS.md").read_bytes() == b"CREDITS.md"
+
+
+def test_temporary_catalog_epub_cleans_up_after_permission_refusal(tmp_path: Path) -> None:
+    staged = tmp_path / "temporary.epub"
+    refusal = PermissionError(errno.EACCES, "Book reader could not open the file")
+    with pytest.raises(PermissionError) as caught, catalog_module._temporary_epub(staged, b"staged book"):
+        assert staged.read_bytes() == b"staged book"
+        raise refusal
+
+    assert caught.value is refusal
+    assert not staged.exists()
 
 
 def test_the_catalog_is_complete_and_every_file_matches() -> None:

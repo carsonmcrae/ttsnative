@@ -276,6 +276,8 @@ test('interface cues leave real Kokoro buffering and paused states untouched', a
     await play(page);
     await intercepted.promise;
     const buffering = await narration();
+    // The Play cue can coalesce an ordinary mixer click, even while the narration request is held.
+    await expect.poll(async () => (await playedCues(page)).every(({ ended }) => ended)).toBe(true);
     await soundDuringMixer();
     expect((await narration()).playCalls).toBe(buffering.playCalls);
     expect((await narration()).pauseCalls).toBe(buffering.pauseCalls);

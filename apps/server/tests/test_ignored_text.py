@@ -202,6 +202,20 @@ def test_two_corrections_around_an_unchanged_ignored_sentence(client: TestClient
     assert _get(client, book)["ranges"] == [{"index": 1, "start": 5, "end": 14}]
 
 
+def test_edit_after_ignored_text_does_not_move_the_selection(client: TestClient) -> None:
+    before = "Read [page 12] before dusk."
+    after = "Read [page 12] before dawn."
+    book = _book(client, before)
+    start, end = before.index("["), before.index("]") + 1
+    assert _put(client, book, _target(0, before, start, end)).status_code == 200
+    changed = client.post(
+        book + "/edits", json={"expectedVersion": 0, "sectionIndex": 0, "paragraphIndex": 0, "text": after}
+    )
+    assert changed.status_code == 200, changed.text
+    assert _shown(client, book) == after
+    assert _get(client, book)["ranges"] == [{"index": 0, "start": start, "end": end}]
+
+
 def test_repeated_annotated_sentences_survive_equivalent_paragraph_spacing(client: TestClient) -> None:
     sentence = "Keep [page 12] here."
     book = _book(client, f"Introduction. {sentence} {sentence}")

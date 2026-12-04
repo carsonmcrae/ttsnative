@@ -92,6 +92,12 @@ def test_overdeep_and_unclosed_marker_text_stays_available() -> None:
     assert [(block.text, block.furniture) for block in html_to_blocks(unclosed)] == [("Ordinary line of text.", None)]
 
 
+def test_skipped_markup_cannot_leak_emphasis_into_the_text_that_follows() -> None:
+    blocks = html_to_blocks("<p><strong>Visible</strong><svg><em>private</em></svg> plain</em> text.</p>")
+    assert [block.text for block in blocks] == ["Visible plain text."]
+    assert blocks == html_to_blocks("<p><strong>Visible</strong> plain text.</p>")
+
+
 @pytest.mark.parametrize("file_type", [DocumentType.HTML, DocumentType.EPUB, DocumentType.MOBI])
 def test_upload_and_toggle_real_page_markers(client: TestClient, file_type: DocumentType) -> None:
     upload = client.post("/api/documents/upload", params={"filename": f"book.{file_type}"}, content=_fixture(file_type))

@@ -38,7 +38,7 @@ from ltts.documents.schemas import (
     SimpleTtsText,
     WebPageRequest,
 )
-from ltts.errors import AppError, ForbiddenError
+from ltts.errors import ForbiddenError
 from ltts.exports.models import ExportRequest
 from ltts.jobs import JobOut
 from ltts.storage_router import require_host
@@ -87,8 +87,6 @@ def export_simple_tts(
     voice_id: Annotated[str, Query(alias="voiceId", min_length=1, max_length=160)],
 ) -> JobOut:
     require_local_client(request, "Save Simple TTS audio on the computer running TTSNative.")
-    if len(body.text.strip()) > 6000:
-        raise AppError("Use the Library to export passages longer than 6,000 characters.", code="text_limit")
     services.engines.resolve(voice_id)
     document = services.document_service.ingest_text(body.text, "Simple TTS clip")
     return services.exports.start(ExportRequest(document_id=document.id, voice_id=voice_id, format="wav"))

@@ -26,6 +26,15 @@ async function download(page: Page, format: string) {
   return file;
 }
 
+async function queueWavExport(page: Page) {
+  const player = page.getByRole('region', { name: 'Audio player' });
+  await player.getByRole('button', { name: 'Export audio' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Export audio' });
+  await dialog.getByLabel('Format').selectOption('wav');
+  await dialog.getByRole('button', { name: 'Start export' }).click();
+  return dialog.getByRole('link', { name: 'Download' });
+}
+
 test('indents with Tab in both editors and keeps the prose after reopening @cross-browser', async ({
   page,
 }) => {
@@ -250,13 +259,9 @@ test('Book Composer keeps one live draft across workspaces and separates its nar
 
   await page.getByRole('button', { name: 'Open reading copy' }).click();
   await expect(page).toHaveURL(/\/read\/[0-9a-f]{32}$/);
-  const player = page.getByRole('region', { name: 'Audio player' });
-  await player.getByRole('button', { name: 'Export audio' }).first().click();
-  const exportDialog = page.getByRole('dialog', { name: 'Export audio' });
-  await exportDialog.getByLabel('Format').selectOption('wav');
-  await exportDialog.getByRole('button', { name: 'Start export' }).click();
+  const downloadLink = await queueWavExport(page);
   const audioFile = page.waitForEvent('download', { timeout: 90_000 });
-  await exportDialog.getByRole('link', { name: 'Download' }).click({ timeout: 90_000 });
+  await downloadLink.click({ timeout: 90_000 });
   const wav = await readFile(await (await audioFile).path());
   expect(wav.subarray(0, 4).toString('ascii')).toBe('RIFF');
   expect(wav.subarray(8, 12).toString('ascii')).toBe('WAVE');
@@ -304,6 +309,72 @@ test('protects the winning revision and holds another tab’s bulk edit as an un
     await expect(original).toContainText('The lantern went out before dawn.');
   } finally {
     await second.close();
+  }
+});
+
+test('deletes a draft in another tab while its independent reading copy is playing', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.Audio = new Proxy(window.Audio, {
+      construct(target, args) {
+        const media = Reflect.construct(target, args) as HTMLAudioElement;
+        media.muted = true;
+        return media;
+      },
+    });
+  });
+  const title = 'The Harbour Draft';
+  const text =
+    'The harbour master walked along the far pier as the tide came in, stopping at each berth to check the mooring lines before the wind picked up and the boats began to pull against their ropes.';
+  await page.goto('/write');
+  await startManuscript(page, title);
+  const draft = new URL(page.url()).pathname;
+  await page.getByRole('textbox', { name: 'Chapter text' }).fill(text);
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('External backup current', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Open reading copy' }).click();
+  await expect(page).toHaveURL(/\/read\/[0-9a-f]{32}$/);
+  const reader = new URL(page.url()).pathname;
+  const player = page.getByRole('region', { name: 'Audio player' });
+  const downloadLink = await queueWavExport(page);
+  await expect(downloadLink).toBeVisible({ timeout: 90_000 });
+  const exportUrl = (await downloadLink.getAttribute('href'))!;
+  const wav = await (await page.request.get(exportUrl)).body();
+  expect(wav.subarray(0, 4).toString('ascii')).toBe('RIFF');
+  await page.keyboard.press('Escape');
+
+  const desk = await page.context().newPage();
+  try {
+    await desk.goto('/write');
+    await desk.getByRole('button', { name: `Delete ${title}` }).click();
+    const confirm = desk.getByRole('button', { name: 'Delete manuscript' });
+    const narration = page.waitForResponse((response) => isSegmentAudio(response, 0));
+    await player.getByRole('button', { name: 'Play', exact: true }).click();
+    expectNarrationAudio(await narration);
+    const pause = player.getByRole('button', { name: 'Pause', exact: true });
+    await expect(pause).toBeVisible();
+    await confirm.click();
+    await expect(desk.getByRole('button', { name: `Delete ${title}` })).toHaveCount(0);
+    expect((await page.request.get(`/api/manuscripts/${draft.split('/').at(-1)}`)).status()).toBe(
+      404,
+    );
+    await expect(page).toHaveURL(new RegExp(`${reader}$`));
+    await expect(pause).toBeVisible();
+    await pause.click();
+    await expect(player.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+    expect(await (await page.request.get(exportUrl)).body()).toEqual(wav);
+
+    await desk.goto('/settings#backup-recovery');
+    const protection = desk.getByRole('region', { name: 'Manuscript protection' });
+    await protection.getByRole('button', { name: 'Show folder backups' }).click();
+    const snapshot = protection.getByRole('listitem').filter({ hasText: title }).first();
+    await snapshot.getByRole('button', { name: 'Review recovery' }).click();
+    await desk.getByRole('button', { name: 'Recover manuscript' }).click();
+    await protection.getByRole('link', { name: `Open ${title}` }).click();
+    await expect(desk.getByRole('textbox', { name: 'Chapter text' })).toContainText(text);
+  } finally {
+    await desk.close();
   }
 });
 

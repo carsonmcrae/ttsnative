@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 from ltts import local_assistant as assistant
 from ltts import ollama_provider as ollama
 from ltts.container import Services
+from ltts.errors import BusyError
 
 
 @pytest.fixture(autouse=True)
@@ -55,6 +56,15 @@ def _chat(client: TestClient, **changes: object) -> httpx.Response:
         "/api/local-assistant/chat",
         json={"model": "writer:small", "messages": [{"role": "user", "content": "Expand this paragraph."}], **changes},
     )
+
+
+def test_rejected_generation_does_not_release_the_current_claim() -> None:
+    with assistant._claim_generation():
+        for _ in range(2):
+            with pytest.raises(BusyError), assistant._claim_generation():
+                pytest.fail("A concurrent request acquired the model")
+    with assistant._claim_generation():
+        assert assistant._GENERATING.locked()
 
 
 def test_settings_opt_in_and_block_remote(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
