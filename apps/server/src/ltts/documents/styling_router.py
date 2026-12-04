@@ -33,6 +33,7 @@ from ltts.documents.casting import (
     SectionCharacterOut,
 )
 from ltts.documents.cleanup_store import CleanupOut, CleanupStore
+from ltts.documents.page_cleanup import PageCleanupOut, PageCleanupStore, PageCleanupUpdate
 from ltts.documents.quote_overrides import CastLineUpdate
 from ltts.documents.styling import MAX_TAKE, CastUpdate, DocumentStylesOut, SegmentStyleUpdate
 from ltts.errors import BusyError, ConflictError
@@ -101,6 +102,16 @@ def apply_cleanup(document_id: DocumentId, services: ServicesDep) -> CleanupOut:
     """Skip everything the cleanup found again."""
     services.document_repo.get(document_id)
     return CleanupStore(services.db).apply(document_id)
+
+
+@router.get("/documents/{document_id}/page-cleanup")
+def get_page_cleanup(document_id: DocumentId, services: ServicesDep) -> PageCleanupOut:
+    return PageCleanupStore(services.db).get(document_id)
+
+
+@router.put("/documents/{document_id}/page-cleanup")
+def update_page_cleanup(document_id: DocumentId, body: PageCleanupUpdate, services: ServicesDep) -> PageCleanupOut:
+    return PageCleanupStore(services.db).update(document_id, body)
 
 
 @router.put("/documents/{document_id}/cast")

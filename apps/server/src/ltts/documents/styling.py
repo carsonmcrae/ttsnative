@@ -34,6 +34,7 @@ from ltts.documents.cleanup_store import MARKERS, Annotation, is_pairs, is_recor
 from ltts.documents.delivery import Line, Sentence, analyse
 from ltts.documents.ignored_text import IgnoredTextStore, restore_empty_sentence
 from ltts.documents.narration_rules import MAX_PAUSE_MS, ActiveRules, NarrationRulesStore, RuleEffects
+from ltts.documents.page_cleanup import PAGE_EDGE_KIND, PAGE_EDGE_VALUES
 from ltts.documents.quote_overrides import (
     QUOTE_SPEAKERS,
     CastLineUpdate,
@@ -76,6 +77,7 @@ KINDS: dict[str, Callable[[str], bool]] = {
     "footnotes": is_pairs,  # footnote markers left unread: (written, spoken) replacements
     "citations": is_pairs,  # citation markers left unread: (marker, "") replacements
     "cleanup": is_record,  # what the import's cleanup found, kept so it can be applied again
+    PAGE_EDGE_KIND: lambda value: value in PAGE_EDGE_VALUES,
 }
 _FIELDS = {"voice_id": "voice", "effect": "effect", "sound": "sound", "style": "style", "take": "take",
            "pause_ms": "pause"}  # fmt: skip

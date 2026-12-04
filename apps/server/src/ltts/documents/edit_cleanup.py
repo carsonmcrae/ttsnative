@@ -12,7 +12,7 @@ import sqlite3
 
 from ltts.documents.edit_blocks import Location
 
-_MANAGED = "(kind IN ('cleanup','footnotes','citations') OR (kind='skip' AND value!='manual'))"
+_MANAGED = "(kind IN ('cleanup','footnotes','citations','pdf_page_edge') OR (kind='skip' AND value!='manual'))"
 
 
 def capture(conn: sqlite3.Connection, loc: Location, start: int, end: int) -> str:

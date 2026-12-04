@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 from builders import make_pdf
-from ltts.documents.cleanup import SUPERSCRIPT_DIGITS, Findings, describe, find, find_furniture
+from ltts.documents.cleanup import SUPERSCRIPT_DIGITS, Findings, PageEdges, describe, find, find_furniture
 from ltts.documents.cleanup_store import is_record
 from ltts.documents.extract_pdf import extract_pdf_file
 from ltts.documents.segmenter import segment_extraction
@@ -93,6 +93,43 @@ def test_a_running_footer_repeated_on_most_pages_is_found() -> None:
     notice = "Copyright 2024 Harbour Press"
     pages = pages_with([None] * 5, [notice, None, notice, notice, notice])
     assert [list(found.values()) for found in found_on_pages(pages)] == [["footer"], [], *[["footer"]] * 3]
+
+
+def test_alternating_chapter_headers_are_found_within_their_own_run() -> None:
+    chapter = "Chapter 1 - The Lightkeeper"
+    chapter_pages = {0, 2, 4, 6}
+    pages = pages_with(
+        [chapter if page in chapter_pages | {15} else "The Spiral Staircase" for page in range(24)],
+        [str(page + 1) for page in range(24)],
+    )
+    # Matching text on an unrelated page edge or inside a page is not part of the run.
+    pages[9].insert(2, chapter)
+    furniture = find_furniture(pages, protected_positions={(0, 0)})
+    assert furniture[0] == {3: "page_number"}
+    for page in chapter_pages - {0}:
+        assert furniture[page] == {0: "header", 3: "page_number"}
+    assert furniture[9] == {0: "header", 4: "page_number"}
+    assert furniture[15] == {3: "page_number"}
+
+
+def test_short_local_runs_do_not_mix_page_edges_or_skip_repeated_sentences() -> None:
+    label = "The old bell tower"
+    pages = pages_with(
+        [label, label, "A full sentence.", "A full sentence.", "A full sentence.", "A full sentence.", *[None] * 10],
+        [None, None, label, label, *[None] * 12],
+    )
+    assert not any(find_furniture(pages))
+
+
+def test_measured_margins_can_correct_pdf_text_order() -> None:
+    label = "A Light in the Harbour"
+    pages = [[*STORY[:3], label, *STORY[3:]] for _ in range(20)]
+    margins: PageEdges = [{3: "header"} if page in {0, 2, 4, 6} else {} for page in range(20)]
+    assert all(3 not in found for found in find_furniture(pages))
+    detected = find_furniture(pages, page_edges=margins)
+    assert [detected[page].get(3) for page in range(20)] == [
+        "header" if page in {0, 2, 4, 6} else None for page in range(20)
+    ]
 
 
 def test_short_documents_are_left_alone() -> None:

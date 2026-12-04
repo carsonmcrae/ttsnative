@@ -22,6 +22,7 @@ from pydantic import Field
 from ltts.common import ApiModel
 from ltts.db import Database
 from ltts.documents.cleanup import AUTOMATIC, MAX_PAIRS_CHARS, Findings, describe
+from ltts.documents.page_cleanup import sync_full_cleanup
 
 CleanupReason = Literal["header", "footer", "page_number", "footnote_text", "footnote", "citation", "manual"]
 Annotation = tuple[int, str, str]  # (sentence, kind, value)
@@ -138,6 +139,7 @@ class CleanupStore:
                 "AND (kind IN ('footnotes', 'citations') OR (kind = 'skip' AND value != 'manual'))",
                 (document_id,),
             )
+            sync_full_cleanup(conn, document_id, enabled=False)
         return self.report(document_id)
 
     def apply(self, document_id: str) -> CleanupOut:
@@ -155,4 +157,5 @@ class CleanupStore:
             conn.executemany(
                 _INSERT + "ON CONFLICT(document_id, segment_idx, kind) DO UPDATE SET value = excluded.value", notes
             )
+            sync_full_cleanup(conn, document_id, enabled=True)
         return self.report(document_id)

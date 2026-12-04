@@ -37,6 +37,7 @@ from ltts.documents.markdown_review import (
 )
 from ltts.documents.normalize import clean_inline, word_count
 from ltts.documents.originals import PreviewFile, Source, display_filename
+from ltts.documents.page_cleanup import PAGE_EDGE_KIND
 from ltts.documents.repository import DocumentRepository
 from ltts.documents.sandbox import extract_isolated
 from ltts.documents.schemas import (
@@ -481,7 +482,9 @@ class DocumentService:
             },
             sections,
             segments,
-            checked_annotations(records(findings)),
+            checked_annotations(
+                records(findings) + [(s.index, PAGE_EDGE_KIND, s.page_edge) for s in segments if s.page_edge]
+            ),
             source=content,
             preview=preview,
         )

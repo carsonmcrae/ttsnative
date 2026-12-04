@@ -35,6 +35,7 @@ Indentation = Literal["indent", "no-indent"]
 Boundary = Literal["sentence", "line", "paragraph", "section"]
 # A PDF's running header or footer, page number, or footnote text at the foot of a page.
 Furniture = Literal["header", "footer", "page_number", "footnote_text"]
+PageEdge = Literal["header", "footer"]
 # Offsets in the underlying text, followed by bold and italic flags.
 EmphasisSpan = tuple[int, int, bool, bool]
 
@@ -49,6 +50,7 @@ class Block:
     line_break: bool = False
     emphasis: list[EmphasisSpan] = field(default_factory=list)
     indentation: Indentation | None = None
+    page_edge: PageEdge | None = None
 
 
 @dataclass(slots=True)
@@ -104,6 +106,7 @@ class Segment:
     furniture: Furniture | None = None
     emphasis: list[EmphasisSpan] = field(default_factory=list)
     indentation: Indentation | None = None
+    page_edge: PageEdge | None = None
 
 
 @dataclass(slots=True)

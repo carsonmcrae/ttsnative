@@ -24,6 +24,7 @@ from ltts.db import Database
 from ltts.documents.authoring_preview import AuthoringPreview
 from ltts.documents.edit_blocks import move_section_anchors
 from ltts.documents.originals import Source, StoredMarkdown, markdown_source, save_source
+from ltts.documents.page_cleanup import page_cleanup_key
 from ltts.documents.schemas import (
     CHARS_PER_SECOND,
     DocumentDetail,
@@ -298,6 +299,7 @@ class DocumentRepository:
         with self._db.connect() as conn:
             if conn.execute("DELETE FROM documents WHERE id = ?", (document_id,)).rowcount == 0:
                 raise NotFoundError(_DOCUMENT_GONE, code="document_not_found")
+            conn.execute("DELETE FROM preferences WHERE key = ?", (page_cleanup_key(document_id),))
 
     def save_progress(self, document_id: str, segment_index: int, voice_id: str | None) -> None:
         with self._db.connect() as conn:

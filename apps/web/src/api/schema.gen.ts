@@ -897,6 +897,24 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/documents/{document_id}/page-cleanup': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Page Cleanup */
+    get: operations['get_page_cleanup_api_documents__document_id__page_cleanup_get'];
+    /** Update Page Cleanup */
+    put: operations['update_page_cleanup_api_documents__document_id__page_cleanup_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/documents/{document_id}/preset': {
     parameters: {
       query?: never;
@@ -6184,6 +6202,26 @@ export type components = {
       /** Removetags */
       removeTags?: string[];
     };
+    /** PageCleanupOut */
+    PageCleanupOut: {
+      /** Canmatchphrases */
+      canMatchPhrases: boolean;
+      /** Detectedcount */
+      detectedCount: number;
+      /** Enabled */
+      enabled: boolean;
+      /** Matchedcount */
+      matchedCount: number;
+      /** Phrases */
+      phrases: string[];
+    };
+    /** PageCleanupUpdate */
+    PageCleanupUpdate: {
+      /** Enabled */
+      enabled: boolean;
+      /** Phrases */
+      phrases: string[];
+    };
     /** PairingOut */
     PairingOut: {
       /** Code */
@@ -9684,6 +9722,72 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_page_cleanup_api_documents__document_id__page_cleanup_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PageCleanupOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_page_cleanup_api_documents__document_id__page_cleanup_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PageCleanupUpdate'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PageCleanupOut'];
+        };
       };
       /** @description Validation Error */
       422: {

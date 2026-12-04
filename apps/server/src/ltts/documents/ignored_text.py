@@ -142,8 +142,12 @@ def _apply_sentence(
     current = decode_ranges(row["value"]) if row["value"] is not None else ()
     full = requested == ((0, len(text)),)
     if body.ignored and full:
-        # An existing cleanup skip keeps its reason. The existing sentence tools can undo a manual skip.
-        conn.execute("INSERT OR IGNORE INTO segment_annotations VALUES (?,?,'skip','manual')", (document, index))
+        # An explicit choice stays ignored when the book's automatic cleanup is turned off.
+        conn.execute(
+            """INSERT INTO segment_annotations VALUES (?,?,'skip','manual')
+               ON CONFLICT(document_id,segment_idx,kind) DO UPDATE SET value='manual'""",
+            (document, index),
+        )
         return
     if body.ignored:
         write_ranges(conn, document, index, union(current + requested))
@@ -158,20 +162,20 @@ def _apply_sentence(
     write_ranges(conn, document, index, current)
 
 
-def _require_idle_export(conn: sqlite3.Connection, document: str) -> None:
+def require_idle_export(conn: sqlite3.Connection, document: str) -> None:
     if conn.execute(
         """SELECT 1 FROM jobs WHERE kind='export' AND status IN ('queued','running')
            AND json_extract(payload_json,'$.documentId')=?""",
         (document,),
     ).fetchone():
-        raise ConflictError("Pause this book's active export before changing ignored text.", code="edit_during_export")
+        raise ConflictError("Pause this book's active export before changing what it reads.", code="edit_during_export")
 
 
 def restore_empty_sentence(conn: sqlite3.Connection, document: str, index: int) -> None:
     """Let the existing whole-sentence restore also restore an effectively empty sentence."""
     row = conn.execute(_SELECT + " AND a.segment_idx=? AND a.kind='ignore_ranges'", (document, index)).fetchone()
     if row is not None and ranges_cover_speech(row["text"], decode_ranges(row["value"])):
-        _require_idle_export(conn, document)
+        require_idle_export(conn, document)
         write_ranges(conn, document, index, ())
 
 
@@ -192,7 +196,7 @@ class IgnoredTextStore:
                 raise ConflictError(
                     "The narration selection changed. Review the section and try again.", code="stale_ignore_selection"
                 )
-            _require_idle_export(conn, document_id)
+            require_idle_export(conn, document_id)
             by_index = sorted(body.ranges, key=lambda selection: selection.index)
             for index, selections in groupby(by_index, key=lambda selection: selection.index):
                 _apply_sentence(conn, document_id, body, index, list(selections))

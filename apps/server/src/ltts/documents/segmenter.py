@@ -165,6 +165,7 @@ def _block_segments(
             last_boundary if i == len(parts) - 1 else "sentence",
             text,
             block.furniture,
+            page_edge=block.page_edge,
         )
         for i, text in enumerate(parts)
     ]

@@ -14,6 +14,7 @@ import { BookAppearanceSettings, ParagraphIndentation } from './BookAppearanceSe
 import { CastButton } from './CastDialog';
 import { DocumentNotices } from './CleanupNote';
 import { NarrationRules } from './NarrationRules';
+import { PdfPageCleanup } from './PdfPageCleanup';
 import { ReaderHeader } from './ReaderParts';
 import { ReadingExperience } from './ReadingExperience';
 import type { useReaderPosition } from './useReaderPosition';
@@ -59,6 +60,9 @@ function ReaderSettings({
                 indentation={appearance.indentation}
                 label="Indent paragraphs"
               />
+              {doc.fileType === 'pdf' ? (
+                <PdfPageCleanup documentId={doc.id} onChanged={playback.narrationChanged} />
+              ) : null}
               <NarrationRules
                 documentId={doc.id}
                 voiceId={playback.state.voiceId}

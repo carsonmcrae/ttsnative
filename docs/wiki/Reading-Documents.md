@@ -125,12 +125,10 @@ editing recognized text takes place on the computer.
 
 ## Headers, page numbers and footnote markers
 
-Printed pages repeat things that sound wrong read aloud. When a document is added, TTSNative looks
-for them and skips them when reading. Nothing is deleted, and you can undo it.
+TTSNative identifies repeated page details when you add a document. The original text stays visible.
 
-- **Running headers and footers** (PDFs): a line at the top or bottom of the page that repeats on at
-  least 40% of the pages, and on three pages or more, such as the book's title or
-  "The Silent Harbour 57". The numbers in it don't matter.
+- **Running headers and footers** (PDFs): repeated lines at page edges, including book-wide titles
+  and chapter-specific titles that alternate across a stretch of pages.
 - **Page numbers**: "12", "Page 12", "12 of 300", "- 12 -" or Roman numerals at the top or bottom of
   a PDF page, when they count along with the pages. In other formats, paragraphs that only say
   "Page 12", "12 of 300" or "- 12 -", when at least three of them count up through the document.
@@ -145,9 +143,7 @@ for them and skips them when reading. Nothing is deleted, and you can undo it.
   "[3, 4]", "[5–7]" or "[12, 15–17]", followed by a space, punctuation or the end of the sentence. The
   document must have a References or Bibliography section, or at least three of them.
 
-It errs on the side of reading: PDFs of fewer than three pages get no header or page-number finds,
-and years, measurements (20 m², 3.5 kg), decimals, list numbers, chapter numbers, chapter titles from
-the PDF's outline, verse numbers and a heading that appears on a couple of pages are kept. Brackets
+The automatic check errs on the side of reading. It keeps chapter headings and other uncertain text. Brackets
 in code and mathematics are always read: `array[3]`, `x[i+1]`, `matrix[2][3]`, `list[-1]`, an
 interval such as [0, 1], "returns [3]", a reference list's own "[1] Smith", and any sentence with
 operators such as `=` or `+` in it, where superscripts aren't footnote markers either (a² + b² = c²).
@@ -158,6 +154,11 @@ note at the top of the reader says what was skipped. Open it (**Review**) to see
 and choose any sentence to show it in the text, press **Read them all again** to undo the cleanup, or
 **Skip them again** to put it back.
 
+For a PDF, open **Reading settings → PDF page cleanup** to choose whether this book reads running
+headers, footers and page numbers. If the PDF has saved page-edge layout, add a missed header or
+footer as one complete line per entry. Matching text in the body stays in narration. For older or
+scanned PDFs without that layout, select a missed occurrence and choose **Ignore in narration**.
+
 To skip any sentence yourself, select it, choose **Voice & effect** and press **Skip when reading**.
 **Read this sentence** brings back a skipped one, including one the cleanup skipped. Sentences you
 skip yourself stay skipped when you undo the cleanup.
@@ -165,9 +166,8 @@ skip yourself stay skipped when you undo the cleanup.
 The listening time on library cards and in the reader counts only what is read aloud, and changes as
 soon as you skip a sentence, read one again or undo the cleanup.
 
-Documents added before this version aren't searched again. Numbers in brackets such as "[12]" are now
-read aloud in them (they used to be dropped, and array indexes with them); add a document again to
-have its citation markers and footnotes found.
+Existing PDFs keep their original detection results. Reimport a text PDF to run the newer detector
+and record its available page-edge layout in a new library copy.
 
 ## Pasting text
 

@@ -270,7 +270,8 @@
       "steps": [
         "Install Tesseract and the recognition language you need on the host computer, then restart TTSNative. PDFs with selectable text work without it.",
         "In Library, open More import options and choose Review a scanned PDF. Select the file and page range, preview the pages, and read any warnings.",
-        "Correct text before choosing Add to library. Shaded, multi-column or handwritten pages may need extra review. The original PDF remains unchanged."
+        "Correct text before choosing Add to library. Shaded, multi-column or handwritten pages may need extra review. The original PDF remains unchanged.",
+        "In a PDF's Reading settings, use PDF page cleanup to control whether detected headers, footers and page numbers are read. When page-edge layout is available, enter a missed line under Additional header or footer text. You can always select a missed occurrence and choose Ignore in narration."
       ],
       "related": ["importing-documents", "pronunciations"],
       "troubleshooting": [

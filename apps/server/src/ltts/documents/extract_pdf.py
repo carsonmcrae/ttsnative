@@ -25,9 +25,10 @@ import pypdfium2.raw as pdfium_c
 
 from ltts.documents.cleanup import find_furniture, is_top
 from ltts.documents.normalize import clean_inline
+from ltts.documents.page_edges import margin_lines, outlined_positions, stream_edges, without_titles
 from ltts.documents.page_notes import LineBox, find_notes, note_label
 from ltts.documents.pdf_ocr import MAX_OCR_PAGES, find_tesseract, read_scanned_pages
-from ltts.documents.structures import Block, ExtractedSection, Extraction, ExtractionLimits, Furniture
+from ltts.documents.structures import Block, ExtractedSection, Extraction, ExtractionLimits, Furniture, PageEdge
 from ltts.errors import DocumentExtractionError
 
 MIN_PAGE_CHARS = 20
@@ -45,6 +46,7 @@ class _Paragraph:
     text: str
     furniture: Furniture | None = None
     rank: int = _TEXT_RANK
+    page_edge: PageEdge | None = None
 
     def before(self, start: float) -> bool:
         """Whether it comes before a section that starts at line ``start`` of the stream."""
@@ -69,19 +71,23 @@ def _joined(text: str, line: str) -> str:
     return text[:-1] + line if text.endswith("-") and line[:1].islower() else f"{text} {line}"
 
 
-def _furniture(pages: list[list[str]], found: list[dict[int, Furniture]], kept: list[list[str]]) -> list[_Paragraph]:
+def _furniture(
+    pages: list[list[str]], found: list[dict[int, Furniture]], kept: list[list[str]], edges: list[dict[int, PageEdge]]
+) -> list[_Paragraph]:
     """Each furniture line as a paragraph of its own (a header where its page's text starts, a footer where
     it ends), and each footnote as one, its lines joined, where its page's text ends."""
     paragraphs: list[_Paragraph] = []
     start = 0
     for page, lines in enumerate(pages):
         end = start + len(kept[page])
-        paragraphs += _page_furniture(page, lines, found[page], start, end)
+        paragraphs += _page_furniture(page, lines, found[page], start, end, edges[page])
         start = end
     return paragraphs
 
 
-def _page_furniture(page: int, lines: list[str], found: dict[int, Furniture], start: int, end: int) -> list[_Paragraph]:
+def _page_furniture(
+    page: int, lines: list[str], found: dict[int, Furniture], start: int, end: int, edges: dict[int, PageEdge]
+) -> list[_Paragraph]:
     """One page's furniture as paragraphs; its text runs from ``start`` to ``end`` in the line stream."""
     paragraphs: list[_Paragraph] = []
     note: _Paragraph | None = None
@@ -89,9 +95,10 @@ def _page_furniture(page: int, lines: list[str], found: dict[int, Furniture], st
         if furniture == "footnote_text" and note is not None and note_label(lines[at]) is None:
             note.text = _joined(note.text, lines[at])
             continue
-        top = furniture != "footnote_text" and is_top(at, len(lines))
+        edge = edges.get(at)
+        top = furniture != "footnote_text" and (edge == "header" if edge else is_top(at, len(lines)))
         rank = _HEADER_RANK if top else _FOOTER_RANK
-        paragraphs.append(_Paragraph(page, start if top else end, lines[at], furniture, rank))
+        paragraphs.append(_Paragraph(page, start if top else end, lines[at], furniture, rank, edge))
         note = paragraphs[-1] if furniture == "footnote_text" else None
     return paragraphs
 
@@ -113,7 +120,9 @@ def _ends_paragraph(line: str, nxt: tuple[int, str] | None, page: int, width: in
     return len(line) < 0.75 * width and (ends or len(line) < 0.5 * width)
 
 
-def _paragraphs(pages: list[list[str]], starts: set[int], headings: dict[int, int]) -> list[_Paragraph]:
+def _paragraphs(
+    pages: list[list[str]], starts: set[int], headings: dict[int, int], edges: dict[int, PageEdge] | None = None
+) -> list[_Paragraph]:
     """Join lines into paragraphs; a short line before a new-block start, a chapter start or a heading ends one.
 
     headings maps a chapter heading's first line to its last: a wrapped heading stays one block.
@@ -121,6 +130,7 @@ def _paragraphs(pages: list[list[str]], starts: set[int], headings: dict[int, in
     heading_ends = set(headings.values())
     inside_heading = {line for first, last in headings.items() for line in range(first, last)}
     stream = [(page, line) for page, lines in enumerate(pages) for line in lines]
+    positions = edges or {}
     width = _typical_width(pages)
     paragraphs: list[_Paragraph] = []
     buffer, start_page, start_position = "", 0, 0
@@ -132,8 +142,11 @@ def _paragraphs(pages: list[list[str]], starts: set[int], headings: dict[int, in
         nxt = stream[i + 1] if i + 1 < len(stream) else None
         if i in inside_heading:
             continue
-        if i + 1 in starts or i in heading_ends or _ends_paragraph(line, nxt, page, width):
-            paragraphs.append(_Paragraph(start_page, start_position, clean_inline(buffer)))
+        isolated = i == start_position and i in positions and i not in headings
+        before_margin = i + 1 in positions and bool(_SENTENCE_END.search(line))
+        if isolated or before_margin or i + 1 in starts or i in heading_ends or _ends_paragraph(line, nxt, page, width):
+            edge = positions[i] if isolated else None
+            paragraphs.append(_Paragraph(start_page, start_position, clean_inline(buffer), page_edge=edge))
             buffer = ""
     return [p for p in paragraphs if p.text]
 
@@ -215,11 +228,13 @@ def _block(paragraph: _Paragraph, blocks: list[Block], title: str) -> Block:
     or is the outline's own title."""
     text = paragraph.text
     if paragraph.furniture is not None:
-        return Block("paragraph", text, paragraph.furniture)
+        return Block("paragraph", text, paragraph.furniture, page_edge=paragraph.page_edge)
     first = all(block.furniture is not None for block in blocks)
     looks_heading = len(text) < 80 and not _SENTENCE_END.search(text)
     is_title = bool(_tokens(title)) and _tokens(text) == _tokens(title)
-    return Block("heading" if first and (looks_heading or is_title) else "paragraph", text)
+    return Block(
+        "heading" if first and (looks_heading or is_title) else "paragraph", text, page_edge=paragraph.page_edge
+    )
 
 
 def _group(paragraphs: list[_Paragraph], starts: list[_Start]) -> list[ExtractedSection]:
@@ -302,14 +317,16 @@ def _line_boxes(textpage: pdfium.PdfTextPage, text: str) -> list[LineBox | None]
 
 def _read_pages(
     pdf: pdfium.PdfDocument, limits: ExtractionLimits, indices: range
-) -> tuple[list[list[str]], list[list[LineBox | None]]]:
+) -> tuple[list[list[str]], list[list[LineBox | None]], list[tuple[float, float] | None]]:
     """Each page's lines of text, and the box of each line."""
     pages: list[list[str]] = []
     boxes: list[list[LineBox | None]] = []
+    bounds: list[tuple[float, float] | None] = []
     total = 0
     for index in indices:
         page = pdf[index]
         try:
+            bounds.append(_bounds(page))
             textpage = page.get_textpage()
             try:
                 text = textpage.get_text_range()
@@ -324,7 +341,15 @@ def _read_pages(
         total += len(text)
         if total > limits.max_text_chars * 2:
             raise DocumentExtractionError("This PDF contains more text than the configured limit.", code="text_limit")
-    return pages, boxes
+    return pages, boxes, bounds
+
+
+def _bounds(page: pdfium.PdfPage) -> tuple[float, float] | None:
+    try:
+        _, bottom, _, top = page.get_bbox()
+        return bottom, top
+    except pdfium.PdfiumError:
+        return None
 
 
 def _replace_scanned_pages(
@@ -430,7 +455,7 @@ def extract_pdf_file(path: Path, title: str | None, limits: ExtractionLimits) ->
                 f"This PDF has {page_count} pages; the limit is {limits.max_pdf_pages}.", code="page_limit"
             )
         selected = _selected_pages(page_count, limits.pdf_preview)
-        pages, boxes = _read_pages(pdf, limits, selected)
+        pages, boxes, bounds = _read_pages(pdf, limits, selected)
         warnings = _recover_scans(pdf, pages, boxes, limits, selected)
         meta_title = (pdf.get_metadata_value("Title") or "").strip()
         usable_title = meta_title if meta_title and not meta_title.lower().startswith("microsoft") else None
@@ -448,11 +473,21 @@ def extract_pdf_file(path: Path, title: str | None, limits: ExtractionLimits) ->
     finally:
         pdf.close()
 
-    found = find_furniture(pages, [title for _, title in starts])
+    edges = [
+        margin_lines(lines, measured, bounds_at)
+        for lines, measured, bounds_at in zip(pages, boxes, bounds, strict=True)
+    ]
+    protected = outlined_positions(pages, edges, starts, _heading_span) if starts else set()
+    titles = [title for _, title in starts] if protected is None else []
+    if titles:
+        edges = without_titles(pages, edges, titles)
+    found = find_furniture(pages, titles, protected_positions=protected or set(), page_edges=edges)
     found = [{**page, **notes} for page, notes in zip(found, find_notes(pages, boxes, found), strict=True)]
     lines = _without_furniture(pages, found)
     chapters, headings = _chapter_starts(lines, starts) if len(starts) >= 2 else ([], {})
-    paragraphs = _paragraphs(lines, {chapter.position for chapter in chapters}, headings)
-    in_order = sorted([*paragraphs, *_furniture(pages, found, lines)], key=lambda p: (p.position, p.rank))
+    paragraphs = _paragraphs(
+        lines, {chapter.position for chapter in chapters}, headings, stream_edges(pages, found, edges)
+    )
+    in_order = sorted([*paragraphs, *_furniture(pages, found, lines, edges)], key=lambda p: (p.position, p.rank))
     sections = _group(in_order, chapters)
     return Extraction(title=usable_title or title, sections=sections, page_count=page_count, warnings=warnings)

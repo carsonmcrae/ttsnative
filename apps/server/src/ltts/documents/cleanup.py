@@ -28,6 +28,8 @@ from typing import Literal
 from ltts.documents import citations
 from ltts.documents.structures import Furniture, SectionInfo, Segment
 
+PageEdges = Sequence[Mapping[int, Literal["header", "footer"]]]
+EdgeLine = tuple[int, int, str, bool]  # page, position, text, top side
 SkipReason = Literal["header", "footer", "page_number", "footnote_text", "manual"]
 SKIP_REASONS: tuple[str, ...] = ("header", "footer", "page_number", "footnote_text", "manual")
 # The skips the cleanup makes (and undoes); "footnote_text" is a note's text at the foot of a PDF page.
@@ -37,6 +39,9 @@ MIN_PAGES = 3  # shorter documents get no header, footer or page-number finds
 MIN_RUN = 3  # page-number paragraphs or glued footnote markers needed before any of them is trusted
 RUNNING_LINE_SHARE = 0.4  # a running header or footer is on at least this share of the pages
 EDGE_LINES = 2  # lines at the top and at the bottom of a page that may be furniture
+LOCAL_RUNNING_PAGES = 4  # includes an alternating header on four spreads
+LOCAL_RUNNING_GAP = 2  # a one-page gap allows alternating left and right page labels
+LOCAL_RUNNING_MAX_CHARS = 120
 
 # Page numbers: "12", "Page 12", "12 of 300", "12/300", "- 12 -" (any dash) and Roman numerals ("xiv").
 _PLAIN_NUMBER = re.compile(r"^(?:(page)\s*)?(\d{1,4})(?:\s*(of|/)\s*\d{1,4})?$", re.IGNORECASE)
@@ -122,29 +127,61 @@ def _edges(count: int) -> tuple[range, range]:
     return range(depth), range(max(count - depth, depth), count)
 
 
-def _edge_lines(pages: Sequence[Sequence[str]]) -> Iterator[tuple[int, int, str]]:
-    """(page, position, line) for every line at the top or bottom edge of a page."""
+def _edge_lines(pages: Sequence[Sequence[str]], page_edges: PageEdges | None) -> Iterator[EdgeLine]:
+    """Textual edges and any independently measured margin lines."""
     for page, lines in enumerate(pages):
         top, bottom = _edges(len(lines))
-        for position in (*top, *bottom):
-            yield page, position, lines[position]
+        positions = dict.fromkeys(top, True) | dict.fromkeys(bottom, False)
+        if page_edges is not None:
+            positions.update((position, side == "header") for position, side in page_edges[page].items())
+        for position, at_top in positions.items():
+            yield page, position, lines[position], at_top
 
 
-def _repeated_lines(pages: Sequence[Sequence[str]]) -> set[str]:
+def _repeated_lines(edges: Sequence[EdgeLine], page_count: int) -> set[str]:
     """Running keys of edge lines (not page numbers) found on at least RUNNING_LINE_SHARE of the pages."""
-    seen = {(page, running_key(line)) for page, _, line in _edge_lines(pages) if not is_page_number(line)}
+    seen = {(page, running_key(line)) for page, _, line, _ in edges if not is_page_number(line)}
     pages_with = Counter(key for _, key in seen)
-    threshold = max(MIN_PAGES, math.ceil(len(pages) * RUNNING_LINE_SHARE))
+    threshold = max(MIN_PAGES, math.ceil(page_count * RUNNING_LINE_SHARE))
     return {key for key, count in pages_with.items() if key and count >= threshold}
 
 
-def _counting_numbers(pages: Sequence[Sequence[str]]) -> set[tuple[int, int]]:
+def _nearby_runs(positions: Iterable[int]) -> Iterator[list[int]]:
+    run: list[int] = []
+    for page in positions:
+        if run and page - run[-1] > LOCAL_RUNNING_GAP:
+            yield run
+            run = []
+        run.append(page)
+    if run:
+        yield run
+
+
+def _local_running_lines(edges: Sequence[EdgeLine]) -> set[tuple[int, int]]:
+    """Short labels repeated on the same edge within a chapter-sized stretch."""
+    occurrences: dict[tuple[bool, str], dict[int, list[int]]] = {}
+    for page, position, line, at_top in edges:
+        if len(line) > LOCAL_RUNNING_MAX_CHARS or line.endswith((".", "!", "?")) or is_page_number(line):
+            continue
+        key = running_key(line)
+        if len(key) < 4 or not any(char.isalpha() for char in key):
+            continue
+        occurrences.setdefault((at_top, key), {}).setdefault(page, []).append(position)
+    found: set[tuple[int, int]] = set()
+    for by_page in occurrences.values():
+        for run in _nearby_runs(by_page):
+            if len(run) >= LOCAL_RUNNING_PAGES:
+                found.update((page, position) for page in run for position in by_page[page])
+    return found
+
+
+def _counting_numbers(edges: Sequence[EdgeLine]) -> set[tuple[int, int]]:
     """Page-number lines whose number keeps the same distance from its page's position on MIN_PAGES pages.
 
     A chapter numbered "3" at the top of page 40 doesn't count along, so it is never taken for one.
     """
     candidates: list[tuple[int, int, tuple[bool, int]]] = []
-    for page, position, line in _edge_lines(pages):
+    for page, position, line, _ in edges:
         number = page_number(line)
         if number is not None:
             candidates.append((page, position, (number.roman, number.value - page)))
@@ -152,27 +189,34 @@ def _counting_numbers(pages: Sequence[Sequence[str]]) -> set[tuple[int, int]]:
     return {(page, position) for page, position, offset in candidates if pages_per_offset[offset] >= MIN_PAGES}
 
 
-def find_furniture(pages: Sequence[Sequence[str]], headings: Iterable[str] = ()) -> list[dict[int, Furniture]]:
+def find_furniture(
+    pages: Sequence[Sequence[str]],
+    headings: Iterable[str] = (),
+    *,
+    protected_positions: frozenset[tuple[int, int]] | set[tuple[int, int]] = frozenset(),
+    page_edges: PageEdges | None = None,
+) -> list[dict[int, Furniture]]:
     """Each page's furniture lines by their position on the page (none for fewer than MIN_PAGES pages).
 
-    A line repeated at the top or bottom of at least RUNNING_LINE_SHARE of the pages (and MIN_PAGES of
-    them) is a running header or footer; a page-number line is one only when it counts along with the
-    pages (``_counting_numbers``). ``headings``, the outline's chapter titles, are never furniture.
+    Find book-wide repeats and shorter runs on a consistent edge, including alternating pages. Page
+    numbers must count along with the pages. Known headings and protected line positions stay readable.
     """
     found: list[dict[int, Furniture]] = [{} for _ in pages]
     if len(pages) < MIN_PAGES:
         return found
     protected = {running_key(title) for title in headings if not is_page_number(title)}
-    numbers = _counting_numbers(pages)
-    repeated = _repeated_lines(pages) - protected
-    for page, position, line in _edge_lines(pages):
+    edges = list(_edge_lines(pages, page_edges))
+    numbers = _counting_numbers(edges)
+    repeated = _repeated_lines(edges, len(pages)) - protected
+    local = _local_running_lines(edges)
+    for page, position, line, at_top in edges:
         key = running_key(line)
-        if key in protected:
+        if key in protected or (page, position) in protected_positions:
             continue
         if (page, position) in numbers:
             found[page][position] = "page_number"
-        elif key in repeated:
-            found[page][position] = "header" if position in _edges(len(pages[page]))[0] else "footer"
+        elif key in repeated or (page, position) in local:
+            found[page][position] = "header" if at_top else "footer"
     return found
 
 

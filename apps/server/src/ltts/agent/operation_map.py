@@ -81,6 +81,8 @@ OPERATIONS = (
     Operation("documents_cleanup", "GET", "/api/documents/{document_id}/cleanup", "read"),
     Operation("documents_apply_cleanup", "POST", "/api/documents/{document_id}/cleanup/apply"),
     Operation("documents_undo_cleanup", "POST", "/api/documents/{document_id}/cleanup/undo"),
+    Operation("documents_page_cleanup", "GET", "/api/documents/{document_id}/page-cleanup", "read"),
+    Operation("documents_update_page_cleanup", "PUT", "/api/documents/{document_id}/page-cleanup"),
     Operation("bookmarks_list", "GET", "/api/documents/{document_id}/bookmarks", "read"),
     Operation("bookmarks_create", "POST", "/api/documents/{document_id}/bookmarks"),
     Operation("bookmarks_update", "PATCH", "/api/documents/{document_id}/bookmarks/{bookmark_id}"),
