@@ -5,47 +5,16 @@
  * Scope: Sentence playback, prefetch, skip handling, progress, voice and pace changes, and sleep.
  * Does NOT belong: React bindings or reader UI.
  */
-import type { WordTime } from '@/lib/wordTiming';
-import type { ControllerDeps, PlayerError, SegmentAudio } from './controllerDependencies';
+import type { ControllerDeps, SegmentAudio } from './controllerDependencies';
+import type { PlayerDocument, PlayerState, SentenceRepetitions } from './playerState';
 
 export type { ControllerDeps, MediaLike, PlayerError } from './controllerDependencies';
-
-type PlayerStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
-
-export interface PlayerDocument {
-  id: string;
-  title: string;
-  segmentCount: number;
-  estimatedSeconds: number;
-  sections: readonly { index: number; title: string; startSegment: number; segmentCount: number }[];
-  /** Sentences never read: page furniture the cleanup found, or skipped by hand (as exports do). */
-  skipped?: ReadonlySet<number>;
-}
-
-/** Stop playing after a time, or when the section being read ends. */
-export type SleepTimer = { kind: 'minutes'; endsAt: number } | { kind: 'section' };
-
-export const SENTENCE_REPETITIONS = [1, 2, 3, 5] as const;
-type SentenceRepetitions = (typeof SENTENCE_REPETITIONS)[number];
-
-export interface PlayerState {
-  document: PlayerDocument | null;
-  segmentIndex: number;
-  status: PlayerStatus;
-  error: PlayerError | null;
-  /** The media element refused automatic playback; an explicit Play action is needed. */
-  autoplayBlocked?: boolean;
-  voiceId: string;
-  rate: number;
-  pace: number;
-  currentTime: number;
-  duration: number;
-  wordTimes?: readonly WordTime[] | undefined;
-  sleep: SleepTimer | null;
-  sentenceRepetitions: SentenceRepetitions;
-  /** Narration loudness, 0–1 (the audio mixer's narration channel). */
-  volume: number;
-}
+export {
+  SENTENCE_REPETITIONS,
+  type PlayerDocument,
+  type PlayerState,
+  type SleepTimer,
+} from './playerState';
 
 const PREFETCH_AHEAD = 3;
 const KEEP_BEHIND = 1;
