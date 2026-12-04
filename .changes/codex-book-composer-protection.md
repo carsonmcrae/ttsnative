@@ -9,7 +9,7 @@ docs: changed
 
 ## New
 
-- Open Book Composer from Writing Desk to find and organize chapters, focus on your draft and listen as you edit.
+- Choose **Open writing workspace** in Writing Desk to find and organize chapters, focus on your draft, and listen as you edit.
 - Protect saved manuscripts in a folder outside TTSNative, with readable copies you can recover after a reinstall or unwanted edits.
 
 ## Technical
