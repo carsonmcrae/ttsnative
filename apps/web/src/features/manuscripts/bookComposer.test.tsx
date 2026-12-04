@@ -250,3 +250,29 @@ it('plays chapter and full-book previews through the app player and marks an old
   expect(screen.getByText(/Your latest changes are newer than this preview/)).toBeVisible();
   expect(button('Listen to saved chapter')).toBeDisabled();
 });
+
+it('listens in standard visual mode and saves before previewing a chosen chapter in source mode', async () => {
+  const copy = documentDetail({ id: 'e'.repeat(32) });
+  const { user, calls, media } = await open({
+    ...readerRoutes(copy),
+    ['POST ' + base + '/read']: copy,
+    ['PUT ' + base]: { ...manuscript, revision: 2 },
+  });
+  await user.click(button('Listen to saved chapter'));
+  await screen.findByText('Preview uses saved version 1.');
+  expect(media.play).toHaveBeenCalled();
+  await user.click(button('Open writing workspace'));
+  await user.click(button('Markdown source'));
+  fireEvent.change(text(), { target: { value: 'New text for the saved revision.' } });
+  await user.selectOptions(screen.getByLabelText('Chapter to listen to'), chapters[1]!.id);
+  await user.selectOptions(screen.getByLabelText('Start preview at'), 'text');
+  await user.click(button('Save and listen'));
+  expect(await screen.findByText('Preview uses saved version 2.')).toBeVisible();
+  const requests = calls.filter(({ path }) => path === base + '/read');
+  expect(
+    requests.map(({ query }) => [query.get('chapter_id'), query.get('expected_revision')]),
+  ).toEqual([
+    [chapters[0]!.id, '1'],
+    [chapters[1]!.id, '2'],
+  ]);
+});
