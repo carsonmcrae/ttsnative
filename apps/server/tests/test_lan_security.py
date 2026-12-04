@@ -77,6 +77,7 @@ REACHABLE = {
     "GET /api/documents/{document_id}/ignored-text", "PUT /api/documents/{document_id}/ignored-text",
     "GET /api/documents/{document_id}/narration-rules", "PUT /api/documents/{document_id}/narration-rules",
     "POST /api/documents/{document_id}/narration-rules/preview",
+    "GET /api/documents/{document_id}/page-cleanup", "PUT /api/documents/{document_id}/page-cleanup",
     "PUT /api/documents/{document_id}/shelf", "POST /api/library/organize", "GET /api/library/tags",
     "GET /api/library/folders", "POST /api/library/folders", "PATCH /api/library/folders/{folder_id}",
     "DELETE /api/library/folders/{folder_id}", "GET /api/library/collections", "POST /api/library/collections",

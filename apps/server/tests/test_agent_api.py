@@ -281,7 +281,9 @@ def test_operation_catalog_uses_existing_validation_and_requires_native_access(
     assert response.status_code == 200
     assert response.json()["catalogVersion"] == 1
     operations = {item["name"]: item for item in response.json()["operations"]}
-    assert len(operations) == 212
+    assert len(operations) == 214
+    assert operations["documents_page_cleanup"]["access"] == "read"
+    assert operations["documents_update_page_cleanup"]["access"] == "change"
     assert operations["manuscripts_restore"]["access"] == "confirm"
     assert operations["exports_document_history"]["access"] == "read"
     export_query = operations["documents_export_text"]["inputSchema"]["properties"]["query"]
