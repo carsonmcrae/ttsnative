@@ -57,6 +57,21 @@ def without_titles(
     ]
 
 
+def prose_margin_lines(
+    pages: Sequence[Sequence[str]],
+    boxes: Sequence[Sequence[LineBox | None]],
+    bounds: Sequence[tuple[float, float] | None],
+    furniture: Sequence[Mapping[int, Furniture]],
+    titles: Sequence[str],
+) -> list[dict[int, PageEdge]]:
+    """A sparse page's footnotes must not establish body bounds and turn its prose into margins."""
+    edges = [
+        margin_lines(lines, [None if index in known else box for index, box in enumerate(measured)], bounds_at)
+        for lines, measured, bounds_at, known in zip(pages, boxes, bounds, furniture, strict=True)
+    ]
+    return without_titles(pages, edges, titles)
+
+
 def stream_edges(
     pages: Sequence[Sequence[str]], finds: Sequence[Mapping[int, Furniture]], edges: Sequence[Mapping[int, PageEdge]]
 ) -> dict[int, PageEdge]:

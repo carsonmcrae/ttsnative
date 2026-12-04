@@ -25,7 +25,7 @@ import pypdfium2.raw as pdfium_c
 
 from ltts.documents.cleanup import find_furniture, is_top
 from ltts.documents.normalize import clean_inline
-from ltts.documents.page_edges import margin_lines, outlined_positions, stream_edges, without_titles
+from ltts.documents.page_edges import margin_lines, outlined_positions, prose_margin_lines, stream_edges, without_titles
 from ltts.documents.page_notes import LineBox, find_notes, note_label
 from ltts.documents.pdf_ocr import MAX_OCR_PAGES, find_tesseract, read_scanned_pages
 from ltts.documents.structures import Block, ExtractedSection, Extraction, ExtractionLimits, Furniture, PageEdge
@@ -483,14 +483,7 @@ def extract_pdf_file(path: Path, title: str | None, limits: ExtractionLimits) ->
         edges = without_titles(pages, edges, titles)
     found = find_furniture(pages, titles, protected_positions=protected or set(), page_edges=edges)
     found = [{**page, **notes} for page, notes in zip(found, find_notes(pages, boxes, found), strict=True)]
-    # On sparse pages, footnotes can be the only text outside the measured margins. Do not
-    # let them establish the body bounds and turn the actual prose into margin candidates.
-    edges = [
-        margin_lines(lines, [None if index in known else box for index, box in enumerate(measured)], bounds_at)
-        for lines, measured, bounds_at, known in zip(pages, boxes, bounds, found, strict=True)
-    ]
-    if titles:
-        edges = without_titles(pages, edges, titles)
+    edges = prose_margin_lines(pages, boxes, bounds, found, titles)
     lines = _without_furniture(pages, found)
     chapters, headings = _chapter_starts(lines, starts) if len(starts) >= 2 else ([], {})
     paragraphs = _paragraphs(
