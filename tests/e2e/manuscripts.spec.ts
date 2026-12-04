@@ -154,6 +154,32 @@ test('writes, reloads, exports and opens a manuscript reading copy', async ({ pa
   ).toBeVisible();
 });
 
+test('writing workspace aligns the default editor and chapter title with the divider', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1800, height: 1000 });
+  await page.goto('/write');
+  await startManuscript(page, 'Workspace layout');
+  await page.getByRole('button', { name: 'Open writing workspace' }).click();
+  const title = page.getByRole('textbox', { name: 'Chapter title' });
+  const divider = page.getByRole('group', { name: 'Chapter editor mode' });
+  const chapter = page.getByRole('textbox', { name: 'Chapter text' });
+
+  for (const width of [1800, 600]) {
+    await page.setViewportSize({ width, height: 1000 });
+    for (const mode of ['Visual editor', 'Markdown source']) {
+      await page.getByRole('button', { name: mode, exact: true }).click();
+      const [titleBox, dividerBox, editorBox] = await Promise.all(
+        [title, divider, chapter].map((element) => element.boundingBox()),
+      );
+      if (!titleBox || !dividerBox || !editorBox) throw new Error('Chapter layout is not visible');
+      expect(Math.abs(titleBox.x - dividerBox.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(editorBox.x - dividerBox.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(editorBox.width - dividerBox.width)).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
 test('Book Composer keeps one live draft across workspaces and separates its narration snapshot', async ({
   page,
 }, testInfo) => {

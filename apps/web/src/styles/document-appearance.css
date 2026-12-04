@@ -185,13 +185,12 @@
 }
 
 .composer-stage .chapter-title-field {
-  width: min(100%, 46rem);
-  margin-inline: auto;
+  min-width: 0;
 }
 
 .composer-stage .chapter-title-field input {
   height: auto;
-  padding: 0.45rem 0.125rem;
+  padding: 0.45rem 0;
   border: 1px solid transparent;
   background: transparent;
   box-shadow: none;
@@ -203,7 +202,6 @@
 }
 
 .composer-stage .writing-desk-text {
-  --writing-theme-width: 70ch;
   --writing-theme-padding: clamp(0.7rem, 2vw, 1.65rem);
 }
 
@@ -234,6 +232,7 @@
 }
 
 .composer-stage .writing-editor {
+  --writing-theme-width: 100%;
   min-height: max(24rem, 52dvh);
   border-color: transparent;
   font-size: calc(var(--writing-size, 1rem) * 1.125);
