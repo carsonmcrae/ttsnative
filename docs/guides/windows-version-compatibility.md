@@ -65,11 +65,26 @@ other side files can only be recovered if the backup includes them.
 
 ## Development and future releases
 
-The 2.6.0 development branch has migrations through schema 28 for narration rules and emphasis,
-paragraph indentation with edit history, and imported-book language metadata. Its direct in-app updater
-creates and verifies a Complete portable backup before starting a signed update. These are development
-observations. Record the exact schema, file formats and supported paths when the candidate is fixed.
-Until a candidate passes installed testing, its downgrade pairs remain **compatibility unknown**.
+2.6.0 starts the managed recovery compatibility baseline. Its current development schema has
+migrations through 28 for narration rules and emphasis, paragraph indentation with edit history,
+and imported-book language metadata. The development Direct update dialog creates and verifies a
+Complete portable backup before invoking the signed updater. Record the exact schema, file formats,
+backup protections and supported upgrade paths after installed candidate acceptance. The standalone
+coordinator has a separate development and acceptance track.
+
+Preserve installed forward upgrades from supported older releases. For managed recovery, qualify
+each source version, target version, installer channel and library path starting with 2.6.0. The
+baseline establishes a version to recover to in later releases. The next eligible release can add
+one predecessor and a subsequent release can add a second. Maintain the current release and the two
+newest eligible predecessors as that window becomes available. A known security issue, an unsupported
+installation channel or an inconclusive data result can leave a smaller supported window.
+
+Pre-2.6.0 recovery remains best effort. Keep the exact installed observations, supported forward
+upgrades, and documented isolated or offline recovery routes above. A historical lab result covers
+the tested Windows build, installer bytes and library scenario. Require production installed
+evidence before showing an exact pair as supported. Website and archive availability follow the
+[installer retention policy](release-process.md#windows-installer-retention).
+
 The [installed trial procedure](windows-preservation-trial.md#verify-earlier-version-recovery) lists
 the evidence to record. Follow the [release compatibility rules](release-process.md#persisted-data-and-recovery-compatibility)
 when updating this record.

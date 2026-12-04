@@ -35,25 +35,31 @@ the interface. Never weaken LAN authentication to make a phone behave like the c
   is closed, citing it.
 - Only the maintainer merges, tags, publishes releases, deploys the website or changes repository
   settings and credentials.
-- Keep at least three eligible Windows installers available from the website and keep their original
-  release assets. Follow the [Windows installer retention rules](docs/guides/release-process.md#windows-installer-retention)
+- Offer the newest eligible Windows installers on the website, with at least three when available.
+  Preserve the original release assets under the existing eligibility and security policies.
+  Follow the [Windows installer retention rules](docs/guides/release-process.md#windows-installer-retention)
   and document what an earlier version can reopen when library formats or features change.
 - Every pull request adds a change file (`npm run change -- <bump>`). Never edit version numbers or
   `CHANGELOG.md` by hand; `npm run release:prepare` and `npm run release:amend` write them.
 
 ## Persisted data and recovery
 
-Changes to database migrations, saved preferences, document or backup formats, voice configuration,
-or existing functionality must assess old saved data and forward migration from supported versions.
-Check how older apps read, ignore, and rewrite unfamiliar fields. Name any newer work an old app
-cannot display or preserve. Prefer additive changes. When a compatibility break is necessary,
-document recovery, user warnings, and whether a reverse migration is practical.
+2.6.0 is the persisted-data protection and managed recovery compatibility baseline. Preserve verified
+forward upgrades from supported versions, including supported legacy sources. Prefer additive schema
+and format changes that retain unfamiliar fields when older versions save. Name the newer data and
+features an older release cannot use or preserve. If safe backward compatibility is impractical,
+keep the newer library intact, warn the user before switching, and provide a verified recovery path.
+Never force a destructive reverse migration or silently discard newer data.
 
 Update the [Windows compatibility record](docs/guides/windows-version-compatibility.md) and the
 [release recovery requirements](docs/guides/release-process.md#persisted-data-and-recovery-compatibility).
-Protect a verified recovery path across the current release and at least two preceding eligible
-Windows releases. Add focused automated tests and record installed evidence for the paths you claim.
-Keep unknown version pairs out of managed rollback and preserve the current library throughout.
+Qualify managed recovery for eligible versions starting at 2.6.0. Grow the window to the current
+release and its two most recent eligible predecessors as those releases become available. Earlier
+versions receive best-effort recovery with documented limits and do not gate the coordinator.
+Add focused tests and record installed evidence for each claimed path. Verify security eligibility
+for the version and channel separately from authenticity and library compatibility. Preserve the
+newer library and external manuscript backups throughout any supported transition. Follow the
+[managed recovery roadmap](docs/architecture/desktop-and-releases.md#managed-recovery-roadmap).
 
 ## Gates
 

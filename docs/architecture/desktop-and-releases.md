@@ -122,29 +122,51 @@ newer installation and library usable on their own path.
 Before an incompatible update, stage and verify an earlier recoverable state with free-space checks.
 The schema checkpoint protects SQLite. Recordings, imported originals, export assets and preference
 files may require separate capture. Keep model/runtime references and reinstall reproducible
-artifacts as needed. Verify rollback and return across the current and at least two preceding
-eligible Windows releases using the [release recovery requirements](../guides/release-process.md#persisted-data-and-recovery-compatibility).
+artifacts as needed. Confirm supported forward upgrades and the exact installed recovery paths that
+each release offers. [Release recovery requirements](../guides/release-process.md#persisted-data-and-recovery-compatibility)
 
-### Proposed same-account recovery
+### Managed recovery roadmap
 
-A later phase can add an explicit older-version action to Settings and a small standalone recovery
-entry point for Windows when the current app cannot open. The existing installer replaces the
-runtime and the native shell chooses its per-user data folder. Allowing the existing installer to
-overwrite an installed version would still expose the newer library to old binaries. The 2.1.0
-silent overwrite observed in the [installed trial](../readiness/2.5.0/acceptance.md) is a concrete
-example of this risk. The offline recovery command can verify and restore data separately today.
+2.6.0 is the persisted-data protection and managed recovery compatibility baseline. The signed
+Direct updater and independent manuscript protection are part of 2.6.0 stabilization. A standalone
+version-switching coordinator belongs to a separate development phase. Release 2.6.0 proceeds on
+its own installed acceptance and existing forward-upgrade evidence.
 
-Prefer a small native coordinator using existing release verification, backup and archive APIs.
-Keep it outside the replaced runtime, bind each version to an explicit separate profile, and
-preserve a verified newer installation and library before activation. Check target eligibility,
-signature, checksum, free space, compatible backup and exclusive access. Stage and verify the
-target before activation. Use durable recovery metadata so an interruption can recover or retry
-without deleting either library. Retain an explicit return action and update hold. Older binaries
-with fixed library paths or updater behavior need a separately verified launch route. Installation
-channels that cannot provide that isolation should keep the documented separate account or VM route.
+The remaining 2.6.0 protection work is planned for the installed Direct and Store acceptance track:
 
-This work changes native installation and profile ownership. Get maintainer approval for the phase
-and run installed Windows acceptance before offering it. [Windows rollback trial scenarios](../guides/windows-preservation-trial.md#verify-earlier-version-recovery)
+1. Enforce verification of the required backup at the native install boundary. A failed or missing
+   backup blocks the managed Direct update.
+2. Protect edits committed after backup creation. Verify the final recoverable state before the
+   install can replace the app, including writes from another browser or paired device.
+3. Check Writing Desk readiness before an install or normal application exit. Give users a way to
+   save or account for pending drafts before continuing.
+4. Bound automatic pre-update backup retention. Preserve manually created backups and the last
+   known-good recovery copy.
+5. Identify automatically generated archives in the recovery interface and document where to find,
+   verify and restore them when the app cannot start.
+6. Coordinate with external manuscript protection. Preserve its independent folder and avoid
+   competing formats, retention rules or duplicate archival work.
+
+Active Development owns the native install boundary, committed-write and draft readiness, and
+integrated installed acceptance. The archive work covers identification, listing and retention.
+Both efforts follow the [external manuscript protection contract](../guides/data-safety.md#automatic-manuscript-protection).
+
+For the standalone phase, prefer a small native coordinator using the existing release verification
+and backup formats. Keep it outside the replaced runtime so it can start even if the primary app
+fails. Stage and verify both target and return installers. Check target security and channel
+eligibility, exact artifacts, available space and exclusive access. Retain the newer library and
+activate a compatible copy or an empty isolated profile for the earlier version. Keep a durable
+record for interruption and return. Preserve work from both profiles, offer an explicit update hold
+where supported, and require installed evidence before offering each path.
+
+Qualify eligible versions starting at 2.6.0. Once releases that pass their installed checks become
+available, grow the recovery window to the current release and the two newest eligible predecessors.
+Safety or compatibility restrictions can leave a window with fewer eligible targets. Releases before
+2.6.0 remain best effort with documented limits. For example, the [2.5.0 trial](../readiness/2.5.0/acceptance.md)
+recorded that the 2.1.0 silent installer could overwrite newer application files and verified an
+isolated library recovery. Those are observations about the tested historical path. Keep the
+[isolated recovery instructions](../guides/data-safety.md#return-to-an-earlier-version) for channels
+and releases outside installed managed support.
 
 ## 5. Updates
 

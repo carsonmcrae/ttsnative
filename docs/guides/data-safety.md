@@ -130,12 +130,25 @@ Open Settings → Storage to see the active data folder. For a normal Windows de
 
 ## Before an update or a move
 
-When an update starts from the **direct Windows app running 2.6.0 or newer**, TTSNative will first
-create a local **Complete with exports** ZIP and verify it. The app starts the existing signed
-updater after verification succeeds. If the backup is blocked or fails, resolve the reported issue
-before retrying. The ZIP can be found under **Settings → Backup & recovery**. Keep a separate-drive
-copy for recovery if the local drive fails. For Store updates, manually downloaded installers, and
-updates started from a direct app older than 2.6.0, take the backup yourself before updating.
+The 2.6.0 development **Direct** update flow creates and verifies a local **Complete with exports**
+ZIP before requesting the signed updater. The remaining [2.6.0 protection plan](../architecture/desktop-and-releases.md#managed-recovery-roadmap)
+covers native enforcement, writes after backup creation and unsaved Writing Desk drafts. Use the
+manual backup steps below for Store updates, downloaded installers and updates started from a Direct
+app older than 2.6.0. Keep a separate-drive copy for recovery if the data drive fails.
+
+The 2.6.0 recovery list should identify an **Automatic pre-update backup** by source app version
+and timestamp in **Settings → Backup & recovery**. Use **Verify** to check that archive,
+**Download** to keep a separate copy, and **Restore separate library** to stage a recovery. In a
+default Windows desktop installation, local portable archives are in
+`%LOCALAPPDATA%\com.ttsnative.desktop\data\recovery\portable`. If the app cannot open, use the
+[offline recovery steps](#recover-from-a-backup-when-the-windows-app-wont-open) with a compatible
+archive from there or another drive.
+
+The planned retention keeps the latest three verified automatic Direct pre-update copies per library
+when three exist. Rotation applies to known managed copies after another archive verifies. Busy
+archives or files that cannot be removed can be left for a later pass. Keep manually created or
+downloaded backups and the last known-good copy. External manuscript archives have their own
+[retention and recovery](#automatic-manuscript-protection).
 
 1. Save open drafts and pause active exports. In the direct installer’s update dialog, choose **Back up first**. Microsoft Store users can take a backup from **Settings → About** before the Store updates in the background. If your current version has no update reminder, open **Settings → Backup & recovery** before installing the new version.
 2. Use **Complete with exports**, select **Create portable backup**, then **Verify backup** and **Download**. Save or move this ZIP to a separate drive, preferably encrypted. The updater does not manage files on that drive.
@@ -181,8 +194,10 @@ files where the older version supports their format.
 
 The [2.5.0 Windows acceptance trials](../readiness/2.5.0/acceptance.md) tested upgrades from published
 2.1.0, 2.2.0 and 2.4.0, and separately opened a compatible schema-16 copy in 2.1.0 while retaining the
-schema-25 profile. Use that same separation for older releases. Installed forward-upgrade trials
-verify specific source and candidate pairs.
+schema-25 profile. Use that same separation for historical releases. Installed forward-upgrade
+trials verify specific source and candidate pairs. A standalone managed version switch requires
+separate installed qualification starting with the 2.6.0 baseline. See the
+[Windows version record](windows-version-compatibility.md) for the support boundaries.
 
 ## Migration and support map
 
@@ -206,7 +221,7 @@ compatibility status, see the [Windows version record](windows-version-compatibi
 Version 1.0.0 predates SQLite. Preserve its prompt files, `outputs` and other user-selected files in
 their legacy locations. Desktop installers start with 2.1.0, the first installed SQLite upgrade
 boundary. Deterministic tests pin each published 2.x SQL migration registry’s content to its tag.
-GitHub release certification requires installed direct-upgrade trials from the latest public
+The format-3 release gate for 2.6.0 requires installed Direct upgrades from the latest public
 GitHub installer, 2.1.0 and 2.2.0. Use a disposable profile and synthetic data for every installed
 trial. The predefined 2.2 and 2.3 schemas are identical.
 
@@ -258,5 +273,9 @@ Each installed evidence file must record all of the following:
   `candidatePackageSha256`, and the complete consecutive `migrationPath` from source to destination.
 - Under `comparisons`, a record for each of `document-text`, `bookmarks-progress`, `annotations-casts`, `pronunciations`, `shelf`, `voice-profiles-recordings`, `export-output`, `export-workspace` and `preferences-integrations`. Each needs `before`, `after` and `restored` SHA-256 strings and the boolean `usable`. Compare canonical content or fixture-owned bytes. Keep installation-specific timestamps out of the hash only when a documented normalization explains the difference.
 - Under `checks`, boolean outcomes for publishedPackageInstalled, candidateUpdateApplied, applicationRestarted, referencesResolved, sqliteIntegrity, backupRestored, restoredLibraryOpened, migrationInterruptionRecovered, failedLaunchRecovered, insufficientSpaceHandled, editHistoryAndCommentsRestored, importedMediaRestored, portableRestoreVerified and installerRollbackVerified. The release gate requires each to be true. Keep the actual tester, machine/build, timestamp, trial record, capture references and fixture-data inventories with the evidence. Never record false success for a feature the candidate lacks.
+
+The `installerRollbackVerified` evidence covers the isolated earlier-installer and library recovery
+trial in this report. Record later managed recovery qualification separately, for the exact
+supported version pairs and channel in the [compatibility baseline](windows-version-compatibility.md#development-and-future-releases).
 
 Unit tests deliberately use synthetic gate input to verify that missing, simulated, incomplete or changed evidence blocks publication. These generated acceptance objects must never become release evidence.

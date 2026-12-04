@@ -59,6 +59,8 @@ the [security policy](../../SECURITY.md) for reports that are still private.
    Keep any offline MSIX sideload results in the packaged-app test record. Merge the readiness
    evidence by itself, with every change after the candidate under `docs/readiness/X.Y.Z/`. A change
    to the code, release notes or build inputs requires a new candidate.
+   For 2.6.0, also check the [planned updater and backup protections](../architecture/desktop-and-releases.md#managed-recovery-roadmap)
+   in the integrated Direct and Store trials. Standalone version switching has its own later qualification.
 8. **Publishing** requires the maintainer's explicit approval. Tag the commit with the reviewed
    evidence, then push the tag.
 
@@ -266,6 +268,11 @@ gap. The page links to the complete [GitHub release archive](https://github.com/
 Keep earlier release assets on their own tags when they rotate off the page. GitHub Actions
 artifacts are temporary build records.
 
+The website's installer eligibility is based on publication and withdrawal. The
+[Windows compatibility record](windows-version-compatibility.md) tracks managed recovery eligibility
+separately for exact installed versions and channels. Verified historical installers can remain
+available through the website and archive even when managed recovery support is unknown.
+
 An eligible installer is a reachable official EXE with a GitHub SHA-256 digest on the matching
 stable tag. Website builds check release metadata and reachability without fetching the installer
 body. For release acceptance, compare the SHA-256 of the actual downloaded installer with both
@@ -297,24 +304,50 @@ features and associated files that an older app cannot read or would discard on 
 export or transfer options and whether a tested reverse migration can preserve all the affected
 data. Treat an unverified version pair as unknown.
 
-Keep a verified recovery path across the candidate and at least the two most recent eligible
-preceding Windows releases. This complements the fixed 2.1.0 and 2.2.0 forward-upgrade baselines.
+Use 2.6.0 as the baseline for persisted-data protection and future managed recovery compatibility.
+Preserve installed forward upgrades from supported source versions, including supported legacy
+upgrades. The 2.6.0 release retains the current format-3 installed trials from the latest published
+Direct package and 2.1.0 and 2.2.0. Those trials certify the current candidate's installed forward
+upgrades, isolated library recovery and failure handling. Qualify the standalone version-switching
+coordinator in a later release on its own installed evidence.
+
+Qualify managed recovery for exact supported version pairs and channels starting at 2.6.0. Add
+each eligible predecessor as supported releases become available until the window contains the
+candidate and its two newest eligible predecessors. Document any gaps for security withdrawal,
+unsupported channels or inconclusive compatibility. Treat recovery for versions before 2.6.0 as
+best effort. Preserve reports of what earlier versions do in the lab and keep their known safe
+isolation instructions. Historical managed recovery trials are optional for release readiness.
+
 Before an incompatible migration, verify a recoverable copy that includes the required originals,
 recordings, edits and export files. Document available-space needs, compatible restore formats,
 the recovery steps when the app cannot open and whether the user can retain an earlier version.
+The 2.6.0 [protection plan](../architecture/desktop-and-releases.md#managed-recovery-roadmap)
+requires the managed Direct update boundary to enforce verification and protect writes and unsaved
+drafts through installation. Verify that a missing, failed or superseded backup blocks the managed
+update and that an ordinary application exit accounts for unsaved Writing Desk work.
+
+For the planned automatic retention, keep the latest three verified pre-update **Complete** archives
+per library when three exist. Rotate only known managed Direct copies after another archive verifies.
+Defer removal when a managed archive is busy or removal fails. Preserve manual backups, archives of
+unknown origin, the last known-good copy and external manuscript protection. In the existing
+**Backup & recovery** list, identify automatic archives with their source app version and timestamp.
+Use the existing verification, download and staged restore actions. Verify selection and recovery
+on the installed candidate before describing this behavior as supported.
 
 Use automated migration, format, corruption and interruption tests for the changed boundaries.
-Run supported upgrade and recovery paths on the exact installed Windows candidate with disposable
-profiles and synthetic fixtures. Record the tested installer hashes, library and backup schema,
-observed results and any unavailable paths. Test returning to the newer library after recovery.
+Run each claimed forward upgrade and managed recovery path on the exact installed Windows candidate
+with disposable profiles and synthetic fixtures. Record the tested installer hashes, library and
+backup schema, observed results and any unavailable paths. For a supported earlier installation,
+verify return to the newer library and preservation of the work in both profiles.
 For an unsupported rollback, document the verified recovery alternative and leave unpublished or
 untested paths unavailable. [Windows trial procedure](windows-preservation-trial.md#verify-earlier-version-recovery)
 
 For the first release with automatic manuscript protection, verify first-launch creation of the
 external folder and protection of an existing draft on the current candidate. Include a synthetic
-archive and its SHA-256 in the Direct and Store upgrade, repair, uninstall, reinstall and rollback
-trials. Compare it after application data erasure as well. Restore it with a compatible new profile
-and compare the saved text, chapter order and metadata. [Manuscript protection contract](data-safety.md#automatic-manuscript-protection)
+archive and its SHA-256 in the Direct and Store upgrade, repair, uninstall and reinstall trials.
+Compare it after application data erasure and each supported version switch as well. Restore it
+with a compatible new profile and compare the saved text, chapter order and metadata.
+[Manuscript protection contract](data-safety.md#automatic-manuscript-protection)
 
 For the first release with custom writing models, include a disposable local endpoint and synthetic
 API key in the candidate recovery trials. Check that a forward upgrade keeps the previous native

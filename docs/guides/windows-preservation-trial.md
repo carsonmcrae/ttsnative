@@ -1,9 +1,10 @@
 # Installed Windows library-preservation trial
 
-Run three direct Windows trials using the exact prepared installer and its updater signature. Use the
-latest public GitHub installer, 2.1.0 and 2.2.0 as separate sources. Keep the package bytes, Windows
-build, account, candidate build provenance and raw results in a private evidence directory per
-trial. Use synthetic documents and recordings throughout. See the
+The format-3 forward upgrade gate for 2.6.0 requires three direct Windows trials using the exact
+prepared installer and its updater signature. Use the latest public GitHub installer, 2.1.0 and
+2.2.0 as separate upgrade sources. Keep the package bytes, Windows build, account, candidate build
+provenance and raw results in a private evidence directory per trial. Use synthetic documents and
+recordings throughout. See the
 [data safety guide](data-safety.md#recording-an-installed-upgrade-trial) for the evidence fields.
 
 ## Set up the published app
@@ -53,12 +54,36 @@ The legacy projection uses the source's columns. Later default columns are outsi
 
 Return to the first candidate guest. Run `extend --port $port --fixture fixture.json --output modern.json`. It imports an original text, edits it, anchors a private comment, uploads two different WAVs, assigns music and an effect, and selects CPU for Chatterbox where available. Run `exercise` with `--modern modern.json` to verify the modern fixture and prepare its original file for download. Capture the closed candidate as `modern-before.json` using `--modern`. Repeat the backup and restore with `--modern modern.json`, and compare the two candidate inventories with the restored one using `--modern --baseline modern-before.json` for the later captures. All source bytes, edit history, comment anchors, document download history, media metadata, assignments and audio bytes must agree. Run `exercise-restored` after the comparison. Its source download adds a new history entry to the restored library.
 
-Run the migration-interruption, failed-launch, insufficient-space and installer-rollback scenarios in separate disposable copies of the populated source. Keep the pre-failure snapshots and post-recovery inventory and actual installed-app observations for each. The fixture commands report data observations. Complete the release report only after the install, restart, restored activation, usability and fault-recovery checks have their own matching evidence.
+Run the migration-interruption, failed-launch, insufficient-space and installer-rollback scenarios in separate disposable copies of the populated source. Keep the pre-failure snapshots and post-recovery inventory and actual installed-app observations for each. The installer-rollback receipt covers an isolated library recovery through the earlier installer in this trial. Complete the release report only after the install, restart, restored activation, usability and fault-recovery checks have their own matching evidence.
+
+## Verify the 2.6.0 update protections
+
+The planned [2.6.0 protections](../architecture/desktop-and-releases.md#managed-recovery-roadmap)
+need installed acceptance. On the managed Direct route, invoke the native install command with a
+missing or invalid archive and confirm it stops. Commit changes after backup creation from the
+host, another browser tab and a paired device. Verify the final recovery copy includes the saved
+work or the update stops for a fresh backup. Check Writing Desk drafts before installing and before
+normal exit. Verify deliberate save and recovery behavior without silent data loss.
+
+Confirm the recovery list identifies the automatic Complete archives by source version and time.
+Verify and restore a listed archive separately with the app open, and locate it for offline
+recovery after a failed launch. Create enough successful backups to exercise retention of the
+latest three verified automatic archives. A failed backup or busy archive must leave a verified
+recovery path. Compare hashes of manual, unknown and external manuscript backups across the
+rotation. Check the corresponding [release requirements](release-process.md#persisted-data-and-recovery-compatibility).
+
+For Direct and Store upgrades, repairs, uninstalls and reinstalls, check that external manuscript
+protection stays in its own folder and still restores saved chapters and metadata in a compatible
+profile. Record the Store's backup and delivery behavior separately. Repeat the external archive
+check for supported version switches when those paths qualify.
 
 ## Verify earlier-version recovery
 
-Keep three independent inputs: the exact candidate installer and the two preceding eligible
-published direct installers. Use one disposable Windows account or VM snapshot per scenario.
+Use this matrix for exact Windows version pairs and channels when qualifying a managed recovery
+release. Start at the 2.6.0 baseline and add eligible predecessors as they become available, up to
+the two most recent eligible releases. Keep each installer and verification file in a separate
+staged input. Use one disposable Windows account or VM snapshot per scenario. Pre-2.6.0 trials
+are best effort and are recorded separately from qualification of the supported window.
 Retain a compatible pre-upgrade copy and a newer library fixture containing newer documents,
 edits, comments, voice recordings, imported originals and export files. Capture database schema,
 integrity and file inventories before changing the active app. Keep the verified original libraries
@@ -80,7 +105,9 @@ unavailable workflow as pending or unsupported.
 | Store and direct boundary                                    | Use the expected Store package identity and test the supported isolation route with copied synthetic data. Compare the Store library before and after from its original account.                      |
 
 Record when a compatible downgrade cannot be tested because the exact target or flow is unavailable.
-Source-only and simulated tests complement installed evidence. The
+Verify both historical and newer user work survive a supported interruption and return. Record
+the isolated fallback for channels with no qualified managed path. Source-only and simulated tests
+complement installed evidence. The
 [Windows version record](windows-version-compatibility.md) documents the supported combinations.
 
 ## Check the packaged app offline
