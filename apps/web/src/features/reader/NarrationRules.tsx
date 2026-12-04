@@ -11,7 +11,7 @@ import type { NarrationRule } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog, Dialog } from '@/components/ui/Dialog';
 import { StatusRegion } from '@/components/ui/Feedback';
-import { FailureBanner } from '@/components/ui/RecoverableError';
+import { FailureBanner, RetryFailure } from '@/components/ui/RecoverableError';
 import {
   NarrationRuleEditor,
   RulePreview,
@@ -188,14 +188,7 @@ export function NarrationRules({
       </details>
       {query.isPending ? <StatusRegion>Loading narration rules…</StatusRegion> : null}
       {query.isError ? (
-        <FailureBanner
-          error={query.error}
-          action={
-            <Button size="sm" onClick={() => void query.refetch()}>
-              Retry
-            </Button>
-          }
-        />
+        <RetryFailure error={query.error} retry={() => void query.refetch()} />
       ) : null}
       {save.error && !dialog ? <FailureBanner error={save.error} /> : null}
       {query.data && rules.length === 0 ? (

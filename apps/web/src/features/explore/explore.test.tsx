@@ -205,9 +205,11 @@ describe('Explore', () => {
         ?.query.get('workId'),
     ).toBe(poems.workId);
     await user.click(again);
-    expect(calls.find(({ method }) => method === 'POST')?.query.get('refreshDownload')).toBe(
-      'true',
-    );
+    expect(
+      calls
+        .find(({ method, path }) => method === 'POST' && path.includes('/works/'))
+        ?.query.get('refreshDownload'),
+    ).toBe('true');
     await waitFor(() => expect(router.state.location.pathname).toBe(`/read/${'d'.repeat(32)}`));
   });
 

@@ -80,10 +80,7 @@ it('ignores invalid stored IDs and sends only a bounded backlog', async () => {
     prefix + corruptClock.id,
     `{"report":${JSON.stringify(corruptClock)},"at":1e999}`,
   );
-  const fetcher = vi.fn().mockResolvedValue(new Response(null, { status: 503 }));
-  vi.stubGlobal('fetch', fetcher);
-  flushErrorReferences();
-  await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(16));
+  const fetcher = await flushUnavailableBacklog();
   expect(fetcher.mock.calls.at(-1)?.[1]?.body).toContain(missingClock.id);
   await Promise.resolve();
   expect(localStorage.getItem(legacyKey)).toContain(records.at(-1)!.id);
@@ -121,7 +118,7 @@ it('keeps an in-memory reference when browser storage is disabled', async () => 
   await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
 });
 
-it('leaves another tab’s unrelated write intact when acknowledging an older request', async () => {
+function holdDelivery() {
   let acknowledge: (value: Response) => void = () => undefined;
   const fetcher = vi.fn(
     () =>
@@ -130,6 +127,19 @@ it('leaves another tab’s unrelated write intact when acknowledging an older re
       }),
   );
   vi.stubGlobal('fetch', fetcher);
+  return { fetcher, acknowledge: (response: Response) => acknowledge(response) };
+}
+
+async function flushUnavailableBacklog() {
+  const fetcher = vi.fn().mockResolvedValue(new Response(null, { status: 503 }));
+  vi.stubGlobal('fetch', fetcher);
+  flushErrorReferences();
+  await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(16));
+  return fetcher;
+}
+
+it('leaves another tab’s unrelated write intact when acknowledging an older request', async () => {
+  const { fetcher, acknowledge } = holdDelivery();
   rememberErrorReference({ ...first });
 
   // A different tab stores another reference while the older request is awaiting its reply.
@@ -146,23 +156,13 @@ it('retains only the most recent entries across legacy and per-reference storage
     localStorage.setItem(prefix + id, JSON.stringify({ report: { ...first, id }, at }));
     return id;
   });
-  const fetcher = vi.fn().mockResolvedValue(new Response(null, { status: 503 }));
-  vi.stubGlobal('fetch', fetcher);
-  flushErrorReferences();
-  await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(16));
+  await flushUnavailableBacklog();
   for (const id of all.slice(0, 4)) expect(localStorage.getItem(prefix + id)).toBeNull();
   expect(localStorage.getItem(prefix + all.at(-1))).toContain(all.at(-1));
 });
 
 it('skips a scheduled entry another tab has already acknowledged', async () => {
-  let acknowledge: (value: Response) => void = () => undefined;
-  const fetcher = vi.fn(
-    () =>
-      new Promise<Response>((resolve) => {
-        acknowledge = resolve;
-      }),
-  );
-  vi.stubGlobal('fetch', fetcher);
+  const { fetcher, acknowledge } = holdDelivery();
   rememberErrorReference({ ...first });
   rememberErrorReference({ ...second });
   rememberErrorReference({ ...second });

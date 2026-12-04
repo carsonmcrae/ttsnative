@@ -8,6 +8,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { describeError } from '@/api/client';
 import { reportError, type ErrorReport } from '@/lib/errorReports';
+import { Button } from './Button';
 import { Banner } from './Feedback';
 
 export function RecoverableError({
@@ -36,5 +37,18 @@ export function FailureBanner({
     <RecoverableError report={reportError(failure, 'runtime')} title={title} action={action}>
       {describeError(failure)}
     </RecoverableError>
+  );
+}
+
+export function RetryFailure({ error, retry }: Readonly<{ error: unknown; retry: () => void }>) {
+  return (
+    <FailureBanner
+      error={error}
+      action={
+        <Button size="sm" onClick={retry}>
+          Retry
+        </Button>
+      }
+    />
   );
 }

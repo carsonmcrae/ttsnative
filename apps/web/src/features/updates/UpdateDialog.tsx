@@ -84,7 +84,7 @@ export function UpdateDialog({
             variant="primary"
             icon={<Download size={16} />}
             loading={busy}
-            onClick={() => void installNow()}
+            onClick={() => void installNow(update.version)}
           >
             {install.phase === 'failed' ? 'Try again' : 'Install and restart'}
           </Button>

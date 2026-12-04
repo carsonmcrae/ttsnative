@@ -15,6 +15,7 @@ fn main() {
             "desktop_info",
             "import_open_documents",
             "open_folder",
+            "set_draft_dirty",
             "startup_error_report",
             "update_check",
             "update_install",

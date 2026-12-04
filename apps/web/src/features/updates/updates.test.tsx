@@ -22,11 +22,9 @@ import { ReleaseHistoryDialog } from './ReleaseHistoryDialog';
 import { WhatsNew } from './WhatsNew';
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn() }));
-vi.mock('@tauri-apps/api/core', () => ({
+vi.mock('@tauri-apps/api/core', async () => ({
   invoke: tauri.invoke,
-  Channel: class {
-    onmessage: (message: unknown) => void = () => undefined;
-  },
+  Channel: (await import('@/test/tauriChannel')).TestTauriChannel,
 }));
 
 const NOTES =

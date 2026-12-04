@@ -11,6 +11,7 @@
     "allow-desktop-info",
     "allow-import-open-documents",
     "allow-open-folder",
+    "allow-set-draft-dirty",
     "allow-update-check",
     "allow-update-install",
     "allow-update-set-auto",

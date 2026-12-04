@@ -8,9 +8,9 @@
  * Does NOT belong: The blend dialog (features/voices/BlendVoices), the matched-voice panel
  *   (features/studio/MatchedVoice) or other voices.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { announceOperation, operationCallback } from '@/lib/operationSounds';
+import { useQuery } from '@tanstack/react-query';
 import { api } from './client';
+import { useCollectionMutation } from './collectionMutation';
 import { keys } from './queries';
 import type { components } from './schema.gen';
 
@@ -29,16 +29,7 @@ export function useBlends() {
 }
 
 function useBlendMutation<Input, Result>(run: (input: Input) => Promise<Result>, deletion = false) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: run,
-    onSuccess: () => {
-      if (deletion) announceOperation('deleted');
-      void client.invalidateQueries({ queryKey: BLENDS });
-      void client.invalidateQueries({ queryKey: keys.voices });
-    },
-    ...(deletion && { onError: operationCallback('failed') }),
-  });
+  return useCollectionMutation(run, [{ queryKey: BLENDS }, { queryKey: keys.voices }], deletion);
 }
 
 export function useCreateBlend() {

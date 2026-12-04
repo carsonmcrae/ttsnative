@@ -18,6 +18,7 @@ import { useNavigate } from 'react-router';
 import { api, apiBlob, ApiError } from '@/api/client';
 import { keys } from '@/api/queries';
 import type { DocumentDetail } from '@/api/types';
+import { useUpdates } from '@/features/updates/UpdatesProvider';
 import {
   clearRecovery,
   keepRecovery,
@@ -50,6 +51,8 @@ function saveDraft(path: string, version: ManuscriptWrite, protectPrevious: bool
 }
 
 export function useManuscriptDraft(initial: Manuscript) {
+  const { install } = useUpdates();
+  const updating = install.phase !== 'idle' && install.phase !== 'failed';
   const [saved, setSaved] = useState(initial);
   const [draft, setDraft] = useState(() => draftOf(initial));
   const latestDraft = useRef(draft);
@@ -84,11 +87,12 @@ export function useManuscriptDraft(initial: Manuscript) {
 
   const editDraft = useCallback(
     (change: SetStateAction<ManuscriptWrite>, protectPrevious = false) => {
+      if (updating) return;
       const updated = typeof change === 'function' ? change(latestDraft.current) : change;
       if (protectPrevious) protectRevision.current = updated.revision;
       applyDraft(updated, draftOf(saved));
     },
-    [applyDraft, saved],
+    [applyDraft, saved, updating],
   );
 
   const accept = (item: Manuscript, sent?: ManuscriptWrite) => {
@@ -152,7 +156,7 @@ export function useManuscriptDraft(initial: Manuscript) {
     (save.error instanceof ApiError && save.error.code === 'manuscript_changed') ||
     (restore.error instanceof ApiError && restore.error.code === 'manuscript_changed');
   const editsPaused =
-    restore.isPending || reload.isPending || exporting.isPending || read.isPending;
+    updating || restore.isPending || reload.isPending || exporting.isPending || read.isPending;
   const busy = save.isPending || editsPaused;
   const send = save.mutate;
   const saveError = save.error;

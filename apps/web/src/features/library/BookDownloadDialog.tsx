@@ -5,13 +5,12 @@
  * Scope: The files affected and the size of each operation, independent of library data.
  * Does NOT belong: Deleting library documents or hiding catalog titles.
  */
-import { useState } from 'react';
 import { useOpenWork, useRemoveBookDownloads } from '@/api/catalogQueries';
 import type { BundledWork } from '@/api/types';
 import { ConfirmDialog } from '@/components/ui/Dialog';
 import { FailureBanner } from '@/components/ui/RecoverableError';
 import { formatBytes, pluralize } from '@/lib/format';
-import { runOperationBatch } from '@/lib/operationSounds';
+import { useLibraryBatch } from './useLibraryBatch';
 
 export type BookDownloadAction = 'remove-download' | 'download-again';
 
@@ -26,8 +25,7 @@ export function BookDownloadDialog({
 }>) {
   const remove = useRemoveBookDownloads();
   const open = useOpenWork();
-  const [remaining, setRemaining] = useState(works);
-  const [busy, setBusy] = useState(false);
+  const { remaining, busy, run, close } = useLibraryBatch(works, onClose);
   const removing = action === 'remove-download';
   const count = remaining.length;
   const subject = count === 1 ? `“${remaining[0]?.title}”` : pluralize(count, 'included book');
@@ -37,28 +35,18 @@ export function BookDownloadDialog({
   );
   const label = removing ? `Remove ${count === 1 ? 'download' : 'downloads'}` : 'Download again';
   const failure = remove.error ?? open.error;
-  const confirm = async () => {
-    setBusy(true);
-    const unfinished = await runOperationBatch(
-      remaining,
+  const confirm = () =>
+    run(
       async (work) => {
         if (removing) await remove.mutateAsync(work.workId);
         else await open.mutateAsync({ workId: work.workId, refreshDownload: true });
       },
       removing ? 'deleted' : 'completed',
     );
-    if (unfinished.length === 0) onClose();
-    else {
-      setRemaining(unfinished);
-      setBusy(false);
-    }
-  };
   return (
     <ConfirmDialog
       open
-      onOpenChange={() => {
-        if (!busy) onClose();
-      }}
+      onOpenChange={close}
       title={`${label}?`}
       description={
         <>

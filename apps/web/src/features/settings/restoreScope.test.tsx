@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { readReadingText } from '@/lib/readingText';
 import { mockApi, preferences, renderWithApp } from '@/test/render';
+import { confirmRestoreDefaults } from '@/test/settings';
 import SettingsPage from './SettingsPage';
 
 afterEach(() => {
@@ -66,9 +67,7 @@ it('keeps pending error references when restoring all preferences', async () => 
   const pending = JSON.stringify({ report: { id, source: 'runtime', code: 'unexpected' }, at: 1 });
   localStorage.setItem(key, pending);
 
-  await user.click(screen.getByRole('button', { name: 'Restore defaults…' }));
-  const dialog = screen.getByRole('dialog', { name: 'Restore app and reading defaults?' });
-  await user.click(within(dialog).getByRole('button', { name: 'Restore defaults' }));
+  await confirmRestoreDefaults(user);
 
   expect(await screen.findByText('Appearance and playback defaults restored.')).toBeVisible();
   expect(localStorage.getItem(key)).toBe(pending);

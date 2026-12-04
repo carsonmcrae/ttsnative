@@ -17,12 +17,10 @@ import { UpdateDialog } from './UpdateDialog';
 import { UpdatesProvider, useUpdates } from './UpdatesProvider';
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn() }));
-vi.mock('@tauri-apps/api/core', () => ({
-  invoke: tauri.invoke,
-  Channel: class {
-    onmessage: (message: unknown) => void = () => undefined;
-  },
-}));
+vi.mock('@tauri-apps/api/core', async () => {
+  const { TestTauriChannel: Channel } = await import('@/test/tauriChannel');
+  return { invoke: tauri.invoke, Channel };
+});
 
 const UPDATE = { version: '2.1.0', date: '2026-11-02', notes: 'A faster reader.' };
 const BACKUP_ROUTE = 'POST /api/recovery/archives';
@@ -47,9 +45,11 @@ function renderInstall(extra?: ReactNode) {
 }
 
 function mockInstaller(install: (args: Record<string, unknown>) => unknown) {
-  tauri.invoke.mockImplementation(async (command: string, args: Record<string, unknown>) =>
-    command === 'update_install' ? install(args) : undefined,
-  );
+  tauri.invoke.mockImplementation(async (command: string, args: Record<string, unknown>) => {
+    if (command === 'update_check') return { status: 'available', update: UPDATE };
+    if (command === 'update_install') return install(args);
+    return undefined;
+  });
 }
 
 beforeEach(() => {

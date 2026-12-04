@@ -327,19 +327,29 @@ impl Backend {
 
     /// Asks the server to finish cleanly, then ends it if it hasn't within the grace period.
     pub fn stop(&self) {
+        self.stop_with_grace(STOP_GRACE);
+    }
+
+    /// Installer admission must not proceed if a writer had to be killed.
+    pub fn stop_for_update(&self) -> bool {
+        self.stop_with_grace(Duration::from_secs(30))
+    }
+
+    fn stop_with_grace(&self, grace: Duration) -> bool {
         // A simultaneous shutdown must wait until a worker's earlier stop has reaped the child.
-        let Ok(mut slot) = self.running.lock() else { return };
-        let Some(mut running) = slot.take() else { return };
+        let Ok(mut slot) = self.running.lock() else { return false };
+        let Some(mut running) = slot.take() else { return false };
         drop(running.stdin.take());
-        let deadline = Instant::now() + STOP_GRACE;
+        let deadline = Instant::now() + grace;
         while Instant::now() < deadline {
-            if matches!(running.child.try_wait(), Ok(Some(_))) {
-                return;
+            if let Ok(Some(status)) = running.child.try_wait() {
+                return status.success();
             }
             std::thread::sleep(Duration::from_millis(100));
         }
         let _ = running.child.kill();
         let _ = running.child.wait();
+        false
     }
 
     pub fn shutdown(&self) {

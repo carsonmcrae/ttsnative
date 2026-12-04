@@ -49,7 +49,7 @@ export interface Updates {
   checkNow: () => Promise<void>;
   /** Hide the notice and don't announce this version again for three days. */
   remindLater: (version: string) => Promise<void>;
-  installNow: () => Promise<void>;
+  installNow: (version?: string) => Promise<void>;
   setAutoCheck: (enabled: boolean) => Promise<void>;
 }
 
@@ -127,8 +127,8 @@ export function UpdatesProvider({ children }: Readonly<{ children: ReactNode }>)
         setDismissed(true);
         await desktop.snooze(version).catch(() => undefined);
       },
-      installNow: async () => {
-        if (installing.current) return;
+      installNow: async (version = available?.version) => {
+        if (installing.current || !version) return;
         installing.current = true;
         let step: 'backup' | 'installer' = 'backup';
         try {
@@ -147,13 +147,15 @@ export function UpdatesProvider({ children }: Readonly<{ children: ReactNode }>)
           void cache.invalidateQueries({ queryKey: ['storage'] });
           step = 'installer';
           setInstall({ phase: 'downloading', percent: null });
-          await desktop.install((event) => {
+          await desktop.install(version, (event) => {
             if (event.event === 'downloading') {
               const percent = event.total
                 ? Math.round((100 * event.downloaded) / event.total)
                 : null;
               setInstall({ phase: 'downloading', percent });
             } else {
+              if (event.event === 'backup') step = 'backup';
+              if (event.event === 'installing') step = 'installer';
               setInstall({ phase: event.event });
             }
           });

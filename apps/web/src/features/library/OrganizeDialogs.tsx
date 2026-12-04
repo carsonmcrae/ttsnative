@@ -13,7 +13,7 @@ import { FailureBanner } from '@/components/ui/RecoverableError';
 import { describeError } from '@/api/client';
 import { useCreateCollection, useOrganize, useTags, useUpdateShelf } from '@/api/libraryQueries';
 import { useDeleteDocument } from '@/api/queries';
-import { runOperationBatch } from '@/lib/operationSounds';
+import { useLibraryBatch } from './useLibraryBatch';
 import type { Collection, DocumentSummary, Folder, Genre, WorkType } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog, Dialog } from '@/components/ui/Dialog';
@@ -340,7 +340,7 @@ function EditDialog({ documents, onClose }: Readonly<DialogProps>) {
 function DeleteDialog({ documents, onClose }: Readonly<DialogProps>) {
   const remove = useDeleteDocument();
   const { controller } = usePlayer();
-  const [remaining, setRemaining] = useState(documents);
+  const { remaining, busy, run, close } = useLibraryBatch(documents, onClose);
   const books = remaining.filter((doc) => doc.bundledWorkId);
   const onlyBooks = books.length === remaining.length;
   const [first] = remaining;
@@ -350,29 +350,15 @@ function DeleteDialog({ documents, onClose }: Readonly<DialogProps>) {
     ? `“${first?.title}” and its reading progress will be permanently removed from your library.`
     : `${subject} and their reading progress will be permanently removed from your library.`;
   const retained = books.reduce((total, doc) => total + (doc.retainedSourceBytes ?? 0), 0);
-  const [busy, setBusy] = useState(false);
-  const confirm = async () => {
-    setBusy(true);
-    const unfinished = await runOperationBatch(
-      remaining,
-      async (doc) => {
-        await remove.mutateAsync({ id: doc.id, removeDownload: Boolean(doc.bundledWorkId) });
-        if (controller.getState().document?.id === doc.id) controller.unload();
-      },
-      'deleted',
-    );
-    if (unfinished.length === 0) onClose();
-    else {
-      setRemaining(unfinished);
-      setBusy(false);
-    }
-  };
+  const confirm = () =>
+    run(async (doc) => {
+      await remove.mutateAsync({ id: doc.id, removeDownload: Boolean(doc.bundledWorkId) });
+      if (controller.getState().document?.id === doc.id) controller.unload();
+    }, 'deleted');
   return (
     <ConfirmDialog
       open
-      onOpenChange={() => {
-        if (!busy) onClose();
-      }}
+      onOpenChange={close}
       title={
         onlyBooks
           ? `Remove ${single ? 'this book' : pluralize(books.length, 'book')} from your library?`

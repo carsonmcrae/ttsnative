@@ -33,16 +33,20 @@ BODY = [
 ]
 
 
-def test_exact_positioned_phrase_preserves_body_and_survives_portable_recovery(
-    client: TestClient, engines: dict[str, FakeEngine]
-) -> None:
+def _upload_lightkeeper(client: TestClient) -> str:
     response = client.post(
         "/api/documents/upload",
         params={"filename": "lightkeeper.pdf"},
         content=make_pdf([BODY], footers=[PHRASE]),
     )
     assert response.status_code == 201, response.text
-    doc = response.json()["id"]
+    return str(response.json()["id"])
+
+
+def test_exact_positioned_phrase_preserves_body_and_survives_portable_recovery(
+    client: TestClient, engines: dict[str, FakeEngine]
+) -> None:
+    doc = _upload_lightkeeper(client)
     book = f"/api/documents/{doc}"
     path = book + "/page-cleanup"
     before = client.get(book + "/sections/0").json()["segments"]
@@ -112,13 +116,7 @@ def test_legacy_settings_cannot_match_body_or_remove_manual_skips(client: TestCl
 
 
 def test_phrase_matching_refuses_a_partly_marked_pdf_paragraph(client: TestClient, services: Services) -> None:
-    response = client.post(
-        "/api/documents/upload",
-        params={"filename": "lightkeeper.pdf"},
-        content=make_pdf([BODY], footers=[PHRASE]),
-    )
-    assert response.status_code == 201, response.text
-    doc = response.json()["id"]
+    doc = _upload_lightkeeper(client)
     with services.db.connect() as conn:
         # Simulate a restored layout with one paragraph containing both body and measured footer text.
         edge = conn.execute(

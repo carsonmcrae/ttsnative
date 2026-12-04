@@ -33,6 +33,8 @@ use crate::backend::{Backend, StartupRetry, StartupStatus, Status};
 use crate::open_document::PendingDocument;
 use crate::paths::Paths;
 
+mod update_admission;
+
 /// A request received while the server starts waits for its first navigation. No ticket is logged.
 #[derive(Default)]
 struct AgentNavigation {
@@ -190,7 +192,8 @@ fn backend_retry(
     observed_attempt: Option<u32>,
     replace_ready: bool,
 ) {
-    if window.url().is_ok_and(|url| is_start_screen(&url)) {
+    if !update_admission::INSTALL_ACTIVE.load(std::sync::atomic::Ordering::Acquire)
+        && window.url().is_ok_and(|url| is_start_screen(&url)) {
         start_backend(app, Some(StartupRetry { observed_attempt, replace_ready }));
     }
 }
@@ -212,7 +215,11 @@ fn open_folder(app: AppHandle, which: String) -> Result<(), String> {
 
 #[tauri::command]
 fn app_quit(app: AppHandle) {
-    app.exit(0);
+    if update_admission::DRAFT_DIRTY.load(std::sync::atomic::Ordering::Acquire) {
+        update_admission::explain_dirty_draft();
+    } else if !update_admission::INSTALL_ACTIVE.load(std::sync::atomic::Ordering::Acquire) {
+        app.exit(0);
+    }
 }
 
 /// Starts the server in the background and shows the app once it answers.
@@ -221,6 +228,9 @@ pub fn launch(app: AppHandle) {
 }
 
 fn start_backend(app: AppHandle, retry: Option<StartupRetry>) {
+    if update_admission::INSTALL_ACTIVE.load(std::sync::atomic::Ordering::Acquire) {
+        return;
+    }
     let Some(attempt) = app.state::<AppState>().backend.begin_start(retry) else {
         return;
     };
@@ -366,6 +376,16 @@ fn main() {
     let builder = tauri::Builder::default()
         .manage(pending_document)
         .manage(erase::EraseOnExit::default())
+        .on_window_event(|_, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if update_admission::INSTALL_ACTIVE.load(std::sync::atomic::Ordering::Acquire) {
+                    api.prevent_close();
+                } else if update_admission::DRAFT_DIRTY.load(std::sync::atomic::Ordering::Acquire) {
+                    api.prevent_close();
+                    update_admission::explain_dirty_draft();
+                }
+            }
+        })
         .manage(Mutex::new(AgentNavigation {
             ready: false,
             pending: agent_ticket(std::env::args()),
@@ -408,6 +428,7 @@ fn main() {
             open_folder,
             open_document::import_open_documents,
             startup_report::startup_error_report,
+            update_admission::set_draft_dirty,
             updates::update_check,
             updates::update_install,
             updates::update_set_auto,

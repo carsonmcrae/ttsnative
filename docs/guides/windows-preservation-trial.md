@@ -65,6 +65,13 @@ host, another browser tab and a paired device. Verify the final recovery copy in
 work or the update stops for a fresh backup. Check Writing Desk drafts before installing and before
 normal exit. Verify deliberate save and recovery behavior without silent data loss.
 
+The Direct app downloads and checks the selected update before its final backup. The native shell
+requires the backend to exit successfully, then creates and verifies a new Complete archive with the
+bundled runtime while the library server is offline. Verify that the app refuses to start the
+installer if shutdown requires a force stop, the final archive cannot be verified, or the archive
+cannot be reserved. After a failed handoff, verify that editing is available again and that earlier
+usable backups remain available.
+
 Confirm the recovery list identifies the automatic Complete archives by source version and time.
 Verify and restore a listed archive separately with the app open, and locate it for offline
 recovery after a failed launch. Create enough successful backups to exercise retention of the

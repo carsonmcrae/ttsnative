@@ -21,12 +21,14 @@ from anyio import CapacityLimiter
 from fastapi import APIRouter, FastAPI
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.types import ASGIApp
 
 from ltts import __version__
 from ltts.agent.operations import add_operations
 from ltts.agent.state import AgentState
 from ltts.config import Settings
 from ltts.container import Services, build_services
+from ltts.desktop_write_drain import DesktopWriteDrain
 from ltts.discovery.router import router as discovery_router
 from ltts.errors import NotFoundError, install_error_handlers
 from ltts.lifecycle import on_desktop_shutdown
@@ -80,6 +82,12 @@ def create_app(
     settings = settings or Settings()
     services = services or build_services(settings)
     agent = AgentState(settings)
+    drain: DesktopWriteDrain | None = None
+
+    def finish_desktop_requests() -> None:
+        services.custom_assistant.close()
+        if drain is not None:
+            drain.stop_and_wait()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -91,7 +99,7 @@ def create_app(
         services.custom_assistant.start()
         services.manuscript_protection.start()
         try:
-            with on_desktop_shutdown(services.custom_assistant.close):
+            with on_desktop_shutdown(finish_desktop_requests):
                 yield
         finally:
             services.custom_assistant.close()
@@ -121,6 +129,14 @@ def create_app(
     if static_dir is not None:
         _mount_static(app, static_dir)
     app.add_middleware(SecurityMiddleware, settings=settings, lan=services.lan)
+    if settings.agent_kind == "desktop":
+
+        def with_drain(inner: ASGIApp) -> DesktopWriteDrain:
+            nonlocal drain
+            drain = DesktopWriteDrain(inner)
+            return drain
+
+        app.add_middleware(with_drain)
     services.lan.attach(app)  # LAN mode serves this same app, with the same checks
     return app
 

@@ -264,7 +264,9 @@ describe('Repairing damaged model files', () => {
     expect(
       await screen.findByRole('progressbar', { name: 'Repairing Kokoro' }),
     ).toBeInTheDocument();
-    expect(calls.find((call) => call.method === 'POST')?.path).toBe('/api/engines/kokoro/repair');
+    expect(
+      calls.filter(({ method, path }) => method === 'POST' && path.startsWith('/api/engines')),
+    ).toMatchObject([{ path: '/api/engines/kokoro/repair' }]);
     expect(
       await screen.findByText('Kokoro is repaired', {}, { timeout: 4000 }),
     ).toBeInTheDocument();

@@ -5,6 +5,7 @@
  * Scope: Mock engine, preference and system responses and render the page in a router.
  * Does NOT belong: Assertions or Settings runtime behavior.
  */
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { SystemInfo } from '@/api/types';
 import type { usePlayer } from '@/features/player/PlayerProvider';
@@ -21,6 +22,13 @@ export const system: SystemInfo = {
 
 export const failure = () =>
   json({ error: { code: 'down', message: 'The server is restarting.' } }, 503);
+
+export async function confirmRestoreDefaults(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Restore defaults…' }));
+  const dialog = screen.getByRole('dialog', { name: 'Restore app and reading defaults?' });
+  await user.click(within(dialog).getByRole('button', { name: 'Restore defaults' }));
+  return dialog;
+}
 
 export function api(overrides: Record<string, unknown> = {}) {
   return mockApi({

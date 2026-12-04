@@ -53,6 +53,7 @@ enum Fetched {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase", tag = "event")]
 pub enum InstallEvent {
+    Backup,
     Downloading { downloaded: u64, total: Option<u64> },
     Verifying,
     Installing,
@@ -115,16 +116,20 @@ pub fn update_set_auto(app: AppHandle, enabled: bool) {
 }
 
 #[tauri::command]
-pub async fn update_install(app: AppHandle, on_event: Channel<InstallEvent>) -> Result<(), String> {
+pub async fn update_install(app: AppHandle, version: String, on_event: Channel<InstallEvent>) -> Result<(), String> {
     if cfg!(feature = "store") {
         return Err(FROM_STORE.to_string());
     }
+    let attempt = crate::update_admission::InstallAttempt::begin()?;
     let updater = app.updater().map_err(|error| error.to_string())?;
     let update = updater
         .check()
         .await
         .map_err(|error| explain(&app, UNREACHABLE, &error))?
         .ok_or_else(|| "TTSNative is already up to date.".to_string())?;
+    if update.version != version {
+        return Err("The available version changed. Check for updates again before installing.".into());
+    }
     let progress = on_event.clone();
     let verifying = on_event.clone();
     let mut downloaded = 0_u64;
@@ -140,14 +145,33 @@ pub async fn update_install(app: AppHandle, on_event: Channel<InstallEvent>) -> 
         )
         .await
         .map_err(|error| explain(&app, NOT_VERIFIED, &error))?;
-    let _ = on_event.send(InstallEvent::Installing);
-    let state = app.state::<AppState>();
-    crate::backend::note(&state.paths, &format!("installing update {}", update.version));
-    state.backend.stop();
-    // On Windows this launches the verified installer and exits; the installer restarts TTSNative.
-    if let Err(error) = update.install(bytes) {
+    if crate::update_admission::DRAFT_DIRTY.load(std::sync::atomic::Ordering::Acquire) {
+        return Err(crate::update_admission::SAVE_DRAFT.into());
+    }
+    let backup_app = app.clone();
+    let backup_progress = on_event.clone();
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
+        let server = backup_app.state::<AppState>();
+        crate::update_admission::admit(
+            || server.backend.stop_for_update(),
+            || {
+                let _ = backup_progress.send(InstallEvent::Backup);
+                crate::update_admission::backup(&server.paths, &backup_app.package_info().version.to_string())
+            },
+            |_reservation| {
+                if crate::update_admission::DRAFT_DIRTY.load(std::sync::atomic::Ordering::Acquire) {
+                    return Err(crate::update_admission::SAVE_DRAFT.into());
+                }
+                let _ = on_event.send(InstallEvent::Installing);
+                crate::backend::note(&server.paths, &format!("installing update {}", update.version));
+                update.install(bytes).map_err(|error| explain(&backup_app, NOT_STARTED, &error))
+            },
+        ).and_then(|result| result)
+    }).await.map_err(|_| "The update backup worker stopped unexpectedly.".to_string()).and_then(|result| result);
+    if let Err(error) = outcome {
+        drop(attempt);
         crate::launch(app.clone());
-        return Err(explain(&app, NOT_STARTED, &error));
+        return Err(error);
     }
     Ok(())
 }

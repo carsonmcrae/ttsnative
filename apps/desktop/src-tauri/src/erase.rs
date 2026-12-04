@@ -24,6 +24,9 @@ pub struct EraseOnExit {
 #[tauri::command]
 #[cfg(windows)]
 pub fn delete_user_data(app: AppHandle) -> Result<(), String> {
+    if crate::update_admission::INSTALL_ACTIVE.load(std::sync::atomic::Ordering::Acquire) {
+        return Err("Wait for the update to finish before removing app data.".into());
+    }
     let pending = app.state::<EraseOnExit>();
     let mut planned = pending
         .plan

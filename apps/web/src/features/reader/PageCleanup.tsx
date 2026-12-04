@@ -15,7 +15,7 @@ import type { DocumentStyles } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Field, Textarea } from '@/components/ui/Field';
 import { StatusRegion } from '@/components/ui/Feedback';
-import { FailureBanner } from '@/components/ui/RecoverableError';
+import { FailureBanner, RetryFailure } from '@/components/ui/RecoverableError';
 
 interface Draft {
   enabled: boolean;
@@ -177,14 +177,7 @@ export function PageCleanup({
       </p>
       {query.isPending ? <StatusRegion>Loading PDF page cleanup…</StatusRegion> : null}
       {query.isError ? (
-        <FailureBanner
-          error={query.error}
-          action={
-            <Button size="sm" onClick={() => void query.refetch()}>
-              Retry
-            </Button>
-          }
-        />
+        <RetryFailure error={query.error} retry={() => void query.refetch()} />
       ) : null}
       {settings ? (
         <PageCleanupForm

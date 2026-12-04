@@ -12,8 +12,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as lan from '@/features/lan/LanIndicator';
 import { INTERFACE_SOUNDS_KEY } from '@/lib/interfaceSounds';
 import { DEFAULT_READING_TEXT, readReadingText } from '@/lib/readingText';
-import { preferences } from '@/test/render';
-import { api, failure, renderSettings, system } from '@/test/settings';
+import { json, preferences } from '@/test/render';
+import { api, confirmRestoreDefaults, failure, renderSettings, system } from '@/test/settings';
 import { diagnosticsReport } from './SystemSections';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -262,9 +262,7 @@ describe('Restore defaults', () => {
     api({ 'PUT /api/preferences': failure() });
     const { user } = renderSettings();
     await user.click(screen.getByRole('radio', { name: 'Neutral Dark' }));
-    await user.click(screen.getByRole('button', { name: 'Restore defaults…' }));
-    const dialog = screen.getByRole('dialog', { name: 'Restore app and reading defaults?' });
-    await user.click(within(dialog).getByRole('button', { name: 'Restore defaults' }));
+    const dialog = await confirmRestoreDefaults(user);
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('The server is restarting.');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(screen.getByRole('radio', { name: 'Neutral Dark' })).toBeChecked();
@@ -302,6 +300,10 @@ describe('System sections', () => {
     const { calls } = api({
       'GET /api/media': [],
       'GET /api/recovery': [],
+      'GET /api/recovery/manuscripts': json(
+        { error: { code: 'unavailable', message: 'Protection unavailable.' } },
+        503,
+      ),
     });
     const { user, router } = renderSettings('/settings#storage');
     const nav = within(screen.getByRole('navigation', { name: 'Settings sections' }));

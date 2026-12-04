@@ -113,7 +113,7 @@ describe('the desktop bridge', () => {
     const documentProgress = vi.fn();
     await desktop.importOpenDocuments(documentProgress);
     const events: unknown[] = [];
-    await desktop.install((event) => events.push(event));
+    await desktop.install('2.1.0', (event) => events.push(event));
     expect(tauri.invoke.mock.calls.map((call: unknown[]) => call[0])).toEqual([
       'desktop_info',
       'update_check',

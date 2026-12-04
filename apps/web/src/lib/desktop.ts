@@ -37,6 +37,7 @@ export type CheckResult =
   | { status: 'failed'; message: string };
 
 export type InstallEvent =
+  | { event: 'backup' }
   | { event: 'downloading'; downloaded: number; total: number | null }
   | { event: 'verifying' }
   | { event: 'installing' };
@@ -66,12 +67,13 @@ export const desktop = {
   },
   windowAction: (action: 'minimize' | 'toggleMaximize' | 'close') => getCurrentWindow()[action](),
   setZoom: (factor: number) => getCurrentWebview().setZoom(factor),
+  setDraftDirty: (dirty: boolean) => invoke<void>('set_draft_dirty', { dirty }),
   /** Stops the server and closes the app; the user's folders are deleted once it has closed. */
   deleteUserData: () => invoke<void>('delete_user_data'),
   /** Downloads, verifies and starts the installer; on success the app closes and reopens itself. */
-  install: (onEvent: (event: InstallEvent) => void) => {
+  install: (version: string, onEvent: (event: InstallEvent) => void) => {
     const channel = new Channel<InstallEvent>();
     channel.onmessage = onEvent;
-    return invoke<void>('update_install', { onEvent: channel });
+    return invoke<void>('update_install', { version, onEvent: channel });
   },
 };
