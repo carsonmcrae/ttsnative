@@ -322,6 +322,10 @@ model selection. On a compatible copied library, check that 2.5.0 can still open
 native selection with the new custom preference row present. Verify that restoring a checkpoint or
 portable backup to a fresh profile requires entering and testing the endpoint again and that the
 original profile retains its connection. Record these results with the exact installed versions.
+Also test **Clear saved key** and **Disconnect** on the disposable profile. Check that the former
+keeps the endpoint and model while clearing the key, the latter removes the connection, and neither
+sends a test request. A fresh profile restored from backup should require configuring the endpoint,
+entering the key if required, and verifying again before making a writing request.
 
 ## Historical releases
 

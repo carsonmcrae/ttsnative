@@ -5,7 +5,7 @@
  * Scope: Bounded chat, explicit context sharing, streaming, confirmations and action results.
  * Does NOT belong: Vendor runtime setup or authority to execute raw model output.
  */
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { describeError } from '@/api/client';
 import { usePasteText } from '@/api/queries';
@@ -22,12 +22,14 @@ import { AssistantChatComposer } from './AssistantChatComposer';
 import { AssistantChatMode, CommandWelcome, type WritingChatModel } from './AssistantChatMode';
 import { commandTextLimit } from './AssistantSlashCommands';
 import { AssistantToolResults } from './AssistantToolResults';
+import { ExternalWritingNotice, useExternalWriting } from './ExternalWriting';
 import {
   type AssistantConfig,
   type AssistantMessage,
   type AssistantMode,
   type AssistantReply,
   type AssistantSaved,
+  type AssistantTurn,
   MODEL_MESSAGE_LIMIT,
   sendAssistantCommand,
   streamAssistant,
@@ -124,6 +126,31 @@ function useChatHistory(visible: boolean, rememberChat: boolean) {
   };
 }
 
+function useScopedExcerpt(revision: string | null | undefined) {
+  const [entry, setEntry] = useState({ revision, text: '' });
+  const changed = entry.revision !== revision;
+  if (changed) setEntry({ revision, text: '' });
+  const excerpt = changed ? '' : entry.text;
+  return [excerpt, (text: string) => setEntry({ revision, text })] as const;
+}
+
+function useReplyController(
+  visible: boolean,
+  model: WritingChatModel | undefined,
+  revision: string | null | undefined,
+) {
+  const controllerRef = useRef<AbortController | null>(null);
+  const modelName = model?.name;
+  const provider = model?.setup.runtime.provider;
+  useEffect(
+    () => () => {
+      controllerRef.current?.abort();
+    },
+    [visible, modelName, provider, revision],
+  );
+  return controllerRef;
+}
+
 export function AssistantChatPanel({
   visible,
   config,
@@ -145,7 +172,8 @@ export function AssistantChatPanel({
   );
   const save = usePasteText();
   const [draft, setDraft] = useState('');
-  const [excerpt, setExcerpt] = useState('');
+  const external = useExternalWriting(model, visible);
+  const [excerpt, setExcerpt] = useScopedExcerpt(external?.revision);
   const [context, setContext] = useState(true);
   const [appTools, setAppTools] = useState(false);
   const [pendingMode, setPendingMode] = useState<AssistantMode | null>(null);
@@ -154,27 +182,26 @@ export function AssistantChatPanel({
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [reply, setReply] = useState<{ mode: AssistantMode; value: AssistantReply } | null>(null);
-  const controller = useRef<AbortController | null>(null);
+  const controllerRef = useReplyController(visible, model, external?.revision);
   const screen = useScreenContext();
   const mode = model ? 'model' : 'commands';
   const pending = pendingMode !== null;
+  const actionPending = deciding || settingsPending;
+  const needsConsent = external?.confirmed === false;
   const writingOnly = !appToolsAvailable(config, model);
-  const latest =
-    model && reply?.mode !== 'commands'
-      ? turns.findLast((turn) => turn.role === 'assistant')
-      : undefined;
+  const latest = latestWritingReply(turns, mode, reply);
   const chapter = useChapterInsertion();
-  const screenLabel = 'Current screen: ' + screen.screen + (chapter ? ' · ' + chapter.title : '');
+  const screenLabel = describeScreen(screen, chapter?.title, external);
 
   async function send() {
-    if (!draft.trim() || pending || deciding || settingsPending) return;
+    if (!draft.trim() || pending || actionPending || needsConsent) return;
     const limit = model ? MODEL_MESSAGE_LIMIT : commandTextLimit(draft);
     if (draft.length > limit) return;
     const question: AssistantMessage = { role: 'user', content: draft.trim() };
     const reference = excerpt.trim();
     const id = conversation ?? crypto.randomUUID().replaceAll('-', '');
     const request = new AbortController();
-    controller.current = request;
+    controllerRef.current = request;
     setPendingMode(mode);
     setError(null);
     setPartial('');
@@ -185,8 +212,8 @@ export function AssistantChatPanel({
         ? await streamAssistant(
             {
               ...coordinates,
-              ...modelCoordinates(model),
-              messages: historyFor(turns, question, reference),
+              ...writingCoordinates(model, external),
+              messages: historyFor(turnsForModel(turns, external), question, reference),
               selectedText: reference,
               useAppTools: !writingOnly && appTools,
             },
@@ -197,6 +224,7 @@ export function AssistantChatPanel({
             },
           )
         : await sendAssistantCommand({ ...coordinates, command: question.content }, request.signal);
+      request.signal.throwIfAborted();
       store([...turns, question, { role: 'assistant', content: result.content }], id);
       setReply({ mode, value: result });
       setDraft('');
@@ -206,7 +234,7 @@ export function AssistantChatPanel({
       setPendingMode(null);
       setPartial('');
       setWorking(false);
-      controller.current = null;
+      controllerRef.current = null;
     }
   }
 
@@ -216,6 +244,7 @@ export function AssistantChatPanel({
     setExcerpt('');
     setError(null);
     setReply(null);
+    external?.reset();
     save.reset();
   }
 
@@ -227,14 +256,14 @@ export function AssistantChatPanel({
         onChooseModel={onChooseModel}
         onCommands={onCommands}
       />
-      {model ? (
-        <ModelPermissions
-          model={model}
-          writingOnly={writingOnly}
-          enabled={appTools}
-          change={setAppTools}
-        />
-      ) : null}
+      <ModelPermissions
+        mode={mode}
+        external={external}
+        hasHistory={turns.length > 0}
+        writingOnly={writingOnly}
+        enabled={appTools}
+        change={setAppTools}
+      />
       {!model && !turns.length && !pending && !restoringChat ? (
         <CommandWelcome choose={setDraft} />
       ) : null}
@@ -284,11 +313,12 @@ export function AssistantChatPanel({
           shareContext={setContext}
           screenLabel={screenLabel}
           pending={pending}
-          actionPending={deciding || settingsPending}
+          actionPending={actionPending}
+          sendDisabled={needsConsent}
           retry={Boolean(error)}
           saving={save.isPending}
           send={() => void send()}
-          stop={() => controller.current?.abort()}
+          stop={() => controllerRef.current?.abort()}
           clear={clear}
         />
       )}
@@ -343,37 +373,61 @@ function appToolsAvailable(config: AssistantConfig, model: WritingChatModel | un
   );
 }
 
-function modelCoordinates(model: WritingChatModel) {
+type ExternalAccess = ReturnType<typeof useExternalWriting>;
+
+function describeScreen(
+  screen: components['schemas']['AssistantContext'],
+  chapter: string | undefined,
+  external: ExternalAccess,
+) {
+  return external ? null : 'Current screen: ' + screen.screen + (chapter ? ' · ' + chapter : '');
+}
+
+function latestWritingReply(
+  turns: AssistantMessage[],
+  mode: AssistantMode,
+  reply: { mode: AssistantMode } | null,
+) {
+  if (mode === 'model' && reply?.mode !== 'commands')
+    return turns.findLast((turn) => turn.role === 'assistant');
+}
+
+function turnsForModel(turns: AssistantMessage[], external: ExternalAccess) {
+  return external && !external.recentChat ? EMPTY : turns;
+}
+
+function writingCoordinates(
+  model: WritingChatModel,
+  external: ExternalAccess,
+): Pick<AssistantTurn, 'model' | 'provider' | 'context' | 'customRevision' | 'confirmCustomData'> {
   const provider = model.setup.runtime.provider;
-  const revision =
-    provider === 'custom'
-      ? model.setup.verified.find((item) => item.model === model.name)?.digest
-      : undefined;
-  return { model: model.name, provider, ...(revision ? { customRevision: revision } : {}) };
+  const coordinates = { model: model.name, provider };
+  return external
+    ? { ...coordinates, context: null, customRevision: external.revision, confirmCustomData: true }
+    : coordinates;
 }
 
 function ModelPermissions({
-  model,
+  mode,
+  external,
+  hasHistory,
   writingOnly,
   enabled,
   change,
 }: Readonly<{
-  model: WritingChatModel;
+  mode: AssistantMode;
+  external: ExternalAccess;
+  hasHistory: boolean;
   writingOnly: boolean;
   enabled: boolean;
   change: (value: boolean) => void;
 }>) {
-  if (model.setup.runtime.provider === 'custom')
-    return (
-      <p className="text-xs text-muted">
-        This connection sends your prompts, recent chat and any excerpt you add to the configured
-        model endpoint.
-      </p>
-    );
+  if (external) return <ExternalWritingNotice access={external} hasHistory={hasHistory} />;
+  if (mode === 'commands') return null;
   if (writingOnly)
     return (
       <p className="text-xs text-muted">
-        Writing-only mode. Manage models to enable verified app actions.
+        Local writing mode. Manage models to enable verified app actions.
       </p>
     );
   return (

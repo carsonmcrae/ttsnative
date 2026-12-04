@@ -24,6 +24,10 @@ export function AssistantProviderPicker({
   return (
     <fieldset className="grid gap-2 border-b border-line px-4 py-3">
       <legend className="pt-3 text-sm font-semibold">Writing model</legend>
+      <p className="text-xs text-muted">
+        Ollama and llama.cpp use local inference. A custom endpoint can run here or on another
+        computer.
+      </p>
       <div className="flex flex-wrap gap-2">
         {providers.map((choice) => (
           <Button

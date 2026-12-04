@@ -18,9 +18,32 @@ import signal
 import sys
 import threading
 import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import TextIO
 
 POLL_S = 0.5
+_STOP_CALLBACKS: set[Callable[[], None]] = set()
+_STOP_LOCK = threading.Lock()
+
+
+@contextmanager
+def on_desktop_shutdown(callback: Callable[[], None]) -> Iterator[None]:
+    """Allow a lifespan service to stop work before Uvicorn waits for its requests."""
+    with _STOP_LOCK:
+        _STOP_CALLBACKS.add(callback)
+    try:
+        yield
+    finally:
+        with _STOP_LOCK:
+            _STOP_CALLBACKS.discard(callback)
+
+
+def _notify_desktop_shutdown() -> None:
+    with _STOP_LOCK:
+        callbacks = tuple(_STOP_CALLBACKS)
+    for callback in callbacks:
+        callback()
 
 
 def stop_when_stdin_closes(
@@ -39,7 +62,10 @@ def stop_when_stdin_closes(
                     pass  # what arrives is discarded: only the pipe closing matters
         except (OSError, ValueError):
             pass  # a stdin that can't be read counts as closed
-        signal.raise_signal(signal.SIGINT)
+        try:
+            _notify_desktop_shutdown()
+        finally:
+            signal.raise_signal(signal.SIGINT)
 
     thread = threading.Thread(target=watch, name="stdin-watch", daemon=True)
     thread.start()

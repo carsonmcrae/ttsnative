@@ -14,22 +14,25 @@ import logging
 import queue
 import threading
 import time
-from collections.abc import AsyncIterator, Callable
-from contextlib import suppress
+from collections.abc import AsyncIterator, Callable, Iterator
+from contextlib import contextmanager, suppress
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
 
 from ltts.assistant_action_types import AssistantContext
 from ltts.assistant_builtin import AssistantBuiltinCommand, builtin_assistant_decision, builtin_assistant_turn
+from ltts.assistant_custom_turn import stream_custom_turn, verify_custom_model
 from ltts.assistant_setup import (
     AssistantSetupStatus,
     ChangeAssistantModel,
     ConfirmAssistantSetup,
     VerifyAssistantModel,
     configure_local_only,
+    require_verified_model,
     setup_status,
     start_download,
 )
@@ -49,7 +52,14 @@ from ltts.custom_assistant_provider import CustomAssistantProvider, CustomAssist
 from ltts.errors import AppError, BusyError, ForbiddenError
 from ltts.jobs import JobOut
 from ltts.llamacpp_provider import LlamaCppProvider
-from ltts.local_model import LocalModel, LocalModelProvider, LocalProviderName, ModelCanceledError, ModelRequest
+from ltts.local_model import (
+    LocalModel,
+    LocalModelProvider,
+    LocalProviderName,
+    ModelCanceledError,
+    ModelProviderCatalog,
+    ModelRequest,
+)
 from ltts.ollama_provider import OllamaProvider
 from ltts.ollama_provider import connect as _connect
 from ltts.preferences import AssistantVerification, LocalAssistantConfig, SavedAssistantChat
@@ -91,6 +101,7 @@ class LocalAssistantChat(ApiModel):
 class LocalAssistantTurn(LocalAssistantChat):
     provider: str = Field(default="ollama", max_length=32)
     custom_revision: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    confirm_custom_data: Literal[True] | None = None
     conversation_id: str = Field(pattern=r"^[0-9a-f]{32}$")
     context: AssistantContext | None = None
     use_app_tools: bool = False
@@ -119,8 +130,22 @@ def _provider(name: str) -> LocalModelProvider:
     raise AppError("This local model provider is unavailable.", code="assistant_provider_unavailable")
 
 
-def _configured_provider(services: Services, name: str) -> LocalModelProvider:
-    return CustomAssistantProvider(services.custom_assistant.connection()) if name == "custom" else _provider(name)
+def _custom_provider(services: Services) -> CustomAssistantProvider:
+    return CustomAssistantProvider(services.custom_assistant.connection())
+
+
+def _configured_provider(services: Services, name: str) -> ModelProviderCatalog:
+    return _custom_provider(services) if name == "custom" else _provider(name)
+
+
+@contextmanager
+def _claim_generation() -> Iterator[None]:
+    if not _GENERATING.acquire(blocking=False):
+        raise BusyError(_ASSISTANT_BUSY)
+    try:
+        yield
+    finally:
+        _GENERATING.release()
 
 
 def _require_enabled(services: Services) -> None:
@@ -147,9 +172,11 @@ def save_assistant_settings(body: SaveLocalAssistantConfig, services: ServicesDe
         info = provider.inspect(body.selected_model)
         if body.custom_revision != info.digest:
             raise ForbiddenError("Verify the current writing connection.", code="assistant_verify_model")
-        _verified_model(services, provider, info)
+        require_verified_model(services, provider, info)
     saved = LocalAssistantConfig.model_validate(body.model_dump(exclude={"custom_revision"}))
     services.preferences.set_local_assistant(saved, custom_revision=body.custom_revision)
+    if not saved.enabled or saved.selected_provider != "custom":
+        services.custom_assistant.cancel_requests()
     return assistant_settings(services)
 
 
@@ -213,12 +240,28 @@ def remove_model(body: ChangeAssistantModel, services: ServicesDep) -> Response:
 
 
 @router.post("/setup/verify")
-def verify_model(body: VerifyAssistantModel, services: ServicesDep) -> LocalAssistantCheck:
+async def verify_model(body: VerifyAssistantModel, services: ServicesDep, request: Request) -> LocalAssistantCheck:
+    if body.provider != "custom":
+        return await run_in_threadpool(_verify_native_model, body, services)
+    start = time.perf_counter()
+    with _claim_generation():
+        info = await verify_custom_model(
+            _custom_provider(services), body.model, body.custom_revision, services, request
+        )
+    return LocalAssistantCheck(
+        model=info,
+        tools_verified=False,
+        response_ms=int((time.perf_counter() - start) * 1000),
+        message="Writing connection verified.",
+    )
+
+
+def _verify_native_model(body: VerifyAssistantModel, services: Services) -> LocalAssistantCheck:
     if not _GENERATING.acquire(blocking=False):
         raise BusyError(_ASSISTANT_BUSY)
     start = time.perf_counter()
     try:
-        provider = _configured_provider(services, body.provider)
+        provider = _provider(body.provider)
         info = provider.inspect(body.model)
         writing = [{"role": "user", "content": "Write one short sentence about a lighthouse."}]
         if not provider.reply(ModelRequest(body.model, writing, expected_digest=info.digest)).content.strip():
@@ -241,9 +284,7 @@ def verify_model(body: VerifyAssistantModel, services: ServicesDep) -> LocalAssi
     finally:
         _GENERATING.release()
     message = (
-        "Writing connection verified."
-        if provider.id == "custom"
-        else "Local response and app tool verified."
+        "Local response and app tool verified."
         if tools_verified
         else "Local writing verified. App actions are unavailable."
     )
@@ -287,13 +328,6 @@ def assistant_chat(body: LocalAssistantChat, services: ServicesDep) -> LocalAssi
         _GENERATING.release()
 
 
-def _verified_model(services: Services, provider: LocalModelProvider, info: LocalModel) -> AssistantVerification:
-    for entry in services.preferences.assistant_verifications().entries:
-        if (entry.provider, entry.model, entry.digest) == (provider.id, info.name, info.digest):
-            return entry
-    raise ForbiddenError("Verify this model in assistant setup before using it.", code="assistant_verify_model")
-
-
 def _generate_turn(
     body: LocalAssistantTurn,
     services: Services,
@@ -301,15 +335,9 @@ def _generate_turn(
     stopped: threading.Event,
     emit: Callable[[dict[str, Any]], None],
 ) -> AssistantToolReply:
-    provider = _configured_provider(services, body.provider)
+    provider = _provider(body.provider)
     info = provider.inspect(body.model)
-    verified = _verified_model(services, provider, info)
-    if provider.id == "custom":
-        _, selection = services.preferences.local_assistant_snapshot()
-        if selection is None or selection.revision != info.digest:
-            raise ForbiddenError("Choose the verified model to activate it.", code="assistant_custom_activate")
-        if body.custom_revision != info.digest:
-            raise ForbiddenError("Reload the current writing connection.", code="assistant_verify_model")
+    verified = require_verified_model(services, provider, info)
     if info.context_tokens and sum(len(str(item["content"])) for item in messages) > max(
         512, (info.context_tokens - 1_300) * 3
     ):
@@ -405,9 +433,12 @@ async def _stream_turn(
 def stream_chat(body: LocalAssistantTurn, services: ServicesDep) -> StreamingResponse:
     _require_enabled(services)
     messages = _conversation(body)
-    return StreamingResponse(
-        _stream_turn(body, services, messages), media_type="application/x-ndjson", headers={"Cache-Control": "no-store"}
+    events = (
+        stream_custom_turn(body, services, messages, _custom_provider, _claim_generation)
+        if body.provider == "custom"
+        else _stream_turn(body, services, messages)
     )
+    return StreamingResponse(events, media_type="application/x-ndjson", headers={"Cache-Control": "no-store"})
 
 
 @router.post("/tools/decision")

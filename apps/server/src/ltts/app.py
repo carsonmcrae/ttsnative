@@ -18,7 +18,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from anyio import CapacityLimiter
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
@@ -29,6 +29,7 @@ from ltts.config import Settings
 from ltts.container import Services, build_services
 from ltts.discovery.router import router as discovery_router
 from ltts.errors import NotFoundError, install_error_handlers
+from ltts.lifecycle import on_desktop_shutdown
 from ltts.security import SecurityMiddleware
 
 log = logging.getLogger("ltts.app")
@@ -87,10 +88,13 @@ def create_app(
         if settings.warm_up_engines:
             threading.Thread(target=_warm_up, args=(services,), name="warm-up", daemon=True).start()
         agent.start()
+        services.custom_assistant.start()
         services.manuscript_protection.start()
         try:
-            yield
+            with on_desktop_shutdown(services.custom_assistant.close):
+                yield
         finally:
+            services.custom_assistant.close()
             services.manuscript_protection.close()
             agent.close()
         await services.lan.disable()  # stop listening on the network before anything else goes
@@ -121,7 +125,7 @@ def create_app(
     return app
 
 
-def _register_routes(app: FastAPI) -> None:
+def _register_routes(app: FastAPI) -> tuple[APIRouter, ...]:
     """Mount the application routes and register explicitly supported agent operations."""
     from ltts.agent.router import _native
     from ltts.agent.router import reader_router as agent_reader_router
@@ -196,10 +200,11 @@ def _register_routes(app: FastAPI) -> None:
         manuscript_backup_router,
         portable_router,
         recovery_router,
+        assistant_router,
+        setup_router,
+        dictation_router,
     )
     for router in routers:
         app.include_router(router)
-    app.include_router(assistant_router)
-    app.include_router(setup_router)
-    app.include_router(dictation_router)
     add_operations(app, _native, routers)
+    return routers

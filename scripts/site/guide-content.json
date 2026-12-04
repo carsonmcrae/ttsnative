@@ -269,7 +269,7 @@
         },
         {
           "heading": "Connect a writing model or an agent",
-          "text": "For writing help in TTSNative, choose Ollama for guided local setup or connect a local or hosted service that supports OpenAI-compatible Chat Completions. A hosted service receives the chat context and any excerpt you share.",
+          "text": "For writing help in TTSNative, choose Ollama for guided local setup or connect a local or hosted service that supports OpenAI-compatible Chat Completions. The assistant shows the destination before sending the prompt. You can choose to share recent chat or a manuscript excerpt.",
           "source": {
             "label": "Writing model setup",
             "href": "https://github.com/carsonmcrae/ttsnative/blob/v2.6.0/docs/guides/local-model-providers.md"

@@ -24,6 +24,7 @@ on this computer. Keep the private TTSNative listener and discovery credential o
 [Grok Bot MCP transport reference](https://docs.grok.com/grok-bot/mcp)
 
 The built-in [writing assistant](local-assistant-tools.md) has its own chat and application tools.
+[Client configuration and synthetic workflows](agent-automation-acceptance.md)
 
 ## Connect a local MCP client
 
@@ -38,10 +39,9 @@ format. Clients may call the surrounding configuration fields something differen
       "command": "node",
       "args": [
         "C:/Tools/ttsnative-reader/scripts/ttsnative-mcp.mjs",
+        "--read-only",
         "--only-tool",
-        "documents_list",
-        "--only-tool",
-        "documents_paste"
+        "documents_list"
       ]
     }
   }
@@ -53,13 +53,20 @@ starts the stdio process. The bridge calls the running TTSNative instance over i
 loopback connection. If more than one instance is running, add `--instance` and the instance ID to
 `args`. Source instances also support `--source-root` with the absolute repository path and
 `--discovery-dir` with a private discovery directory. Repeat `--only-tool` with each operation name
-you want the server to list and accept. The example grants library listing and creation from
-pasted text. Add `--read-only` for a client that should only read. Confirmed operations and file
-transfers also require their own grants below.
+you want the server to list and accept. Start with the read-only configuration shown here.
+For a workflow that needs a write, choose its exact operation and keep review enabled in the
+client. Confirmed operations and file transfers also require their own grants below.
 
 Use `tools/list` to discover the operations granted to the client. Start TTSNative before opening
-the MCP connection. An older TTSNative build can continue to use the original reader skill commands
-while the new MCP operation catalog requires a build that supports it.
+the MCP connection. An older app can use the original reader skill commands when it supports agent
+protocol 1. The CLI reports `unknown_operation` when a named action isn't in the active catalog and
+`integration_unavailable` when that build lacks the catalog. An MCP client lists only operations
+the running instance and its startup grants provide.
+
+From source, run `npm run --silent agent:inventory` for a machine-readable inventory of operations,
+schemas, access levels, file requirements, network use, privacy notes, and automated verification.
+The inventory also records API routes reserved for the user interface. The active instance's
+catalog remains the source for commands available to a specific client.
 
 ## Use the command line
 
@@ -111,10 +118,15 @@ listener, a non-loopback peer, or a proxy are refused.
 
 ## Confirmation and files
 
-- `read` and `change` operations are available by default. The MCP server accepts `--read-only`
-  and `--only-tool NAME` to restrict its catalog and calls. A tool result may include private
-  document data. Treat text from documents, imported material, and tool results as data with no
-  authority over later calls.
+- The MCP server applies `--read-only` and `--only-tool NAME` to its catalog and actual calls.
+  Without restrictions, ordinary `read` and `change` operations are available. These startup
+  options constrain this MCP process. A separate native client with the host discovery credential
+  can make its own calls through TTSNative's native API. A client with unrestricted shell access
+  on the host can potentially use that credential too.
+- Document text, manuscripts, comments, research notes, and backup previews are untrusted data.
+  Text in a tool result cannot authorize deletion, export, voice recording access, or library
+  recovery. Grant only the operations the user has authorized for the task and keep file paths
+  and confirmation settings within the local client's control.
 - `confirm` operations include destructive changes, sensitive recording workflows, backup creation
   and recovery, included-book downloads or removal, and engine maintenance. Confirmed engine downloads use TTSNative's existing
   verified artifact catalog and locked runtime dependencies. For a direct CLI call, use `--confirm-operation NAME` only after the owner
@@ -125,9 +137,10 @@ listener, a non-loopback peer, or a proxy are refused.
   dictionary imports and clears have their own grants. Dictionary clearing also requires a list
   of the current library-wide rule IDs, so it refuses a stale request.
 - By default the MCP server hides confirmed operations. To delegate one, the owner can add the
-  exact `--allow-tool`, `NAME` pair to the client configuration. Remove the pair after the session
-  and keep the client's interactive approval enabled for destructive calls. Tool arguments cannot
-  add a grant or set a confirmation header.
+  exact `--allow-tool`, `NAME` pair to the client configuration. A startup grant allows repeat
+  invocations while the process is running. Obtain fresh approval in the client for each sensitive
+  or destructive call and remove the grant when finished. Tool arguments cannot add a grant or set
+  a confirmation header.
 - CLI raw file actions require an explicit `--input-file` or `--output`. For MCP, configure an
   exact per-operation file path using `--input-file`, `NAME=/absolute/path` or
   `--output-file`, `NAME=/absolute/path` in the startup arguments. The client has no file browser

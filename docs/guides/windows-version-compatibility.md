@@ -98,3 +98,9 @@ include the selected model ID and verification record. They exclude the connecti
 the model in a library restored to a separate folder or another computer, enter the endpoint and
 key again and test the connection. Keep the original library and its supported app available.
 The installed 2.6.0 recovery paths for this feature remain unverified.
+
+**Clear saved key** keeps the endpoint and model on this host, removes the credential, and requires
+new verification. **Disconnect** removes the connection. Reopening a checkpoint or portable
+backup in a fresh profile cannot recover the key. Returning to the original profile uses whatever
+connection that profile still has. **Delete my data** removes the profile's credential store.
+Installed acceptance should check that a subsequent clean launch asks for the connection again.

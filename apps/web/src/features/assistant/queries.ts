@@ -125,29 +125,51 @@ export function useModelSetup(provider: AssistantProviderName = 'ollama') {
   };
 }
 
-function verifyAssistantModel(model: string, provider: AssistantProviderName) {
+function verifyAssistantModel(
+  model: string,
+  provider: AssistantProviderName,
+  customRevision?: string | null,
+) {
   return api<AssistantModelCheck>(BASE + '/setup/verify', {
     method: 'POST',
-    json: { model, confirm: true, ...(provider === 'ollama' ? {} : { provider }) },
+    json: {
+      model,
+      confirm: true,
+      ...(provider === 'ollama' ? {} : { provider }),
+      ...(customRevision ? { customRevision } : {}),
+    },
+  });
+}
+
+export function useCustomConnection(active: boolean) {
+  return useQuery({
+    queryKey: customKey,
+    queryFn: ({ signal }) => api<CustomAssistantSettings>(CUSTOM, { signal }),
+    enabled: active && onThisComputer(),
+    retry: false,
   });
 }
 
 export function useCustomModelConnection() {
   const query = useQueryClient();
-  const connection = useQuery({
-    queryKey: customKey,
-    queryFn: ({ signal }) => api<CustomAssistantSettings>(CUSTOM, { signal }),
-    enabled: onThisComputer(),
-    retry: false,
-  });
+  const connection = useCustomConnection(true);
+  const refresh = () => {
+    void query.invalidateQueries({ queryKey: settingsKey });
+    void query.invalidateQueries({ queryKey: setupKey });
+  };
 
-  async function test(input: CustomAssistantUpdate) {
+  async function save(input: CustomAssistantUpdate) {
     // Keep the optional API key out of the React Query mutation cache.
     const saved = await api<CustomAssistantSettings>(CUSTOM, { method: 'PUT', json: input });
     query.setQueryData(customKey, saved);
-    void query.invalidateQueries({ queryKey: settingsKey });
+    refresh();
+    return saved;
+  }
+
+  async function test(input: CustomAssistantUpdate) {
+    const saved = await save(input);
     try {
-      return await verifyAssistantModel(saved.model ?? input.model, 'custom');
+      return await verifyAssistantModel(saved.model ?? input.model, 'custom', saved.revision);
     } finally {
       void query.invalidateQueries({ queryKey: setupKey });
     }
@@ -155,12 +177,11 @@ export function useCustomModelConnection() {
 
   async function disconnect() {
     await api<void>(CUSTOM, { method: 'DELETE' });
-    query.setQueryData(customKey, { baseUrl: null, model: null, hasKey: false });
-    void query.invalidateQueries({ queryKey: settingsKey });
-    void query.invalidateQueries({ queryKey: setupKey });
+    query.setQueryData(customKey, { baseUrl: null, model: null, hasKey: false, revision: null });
+    refresh();
   }
 
-  return { connection, test, disconnect };
+  return { connection, save, test, disconnect };
 }
 
 export function useAssistantConversation(active: boolean) {
@@ -204,6 +225,7 @@ export async function decideAssistantTool(
 type ChatEvent =
   | { type: 'token'; text: string }
   | { type: 'working' }
+  | { type: 'heartbeat' }
   | { type: 'result'; reply: ReplySchema }
   | { type: 'error'; code: string; message: string };
 
@@ -235,6 +257,7 @@ export async function streamAssistant(
         const event = JSON.parse(line) as ChatEvent;
         if (event.type === 'result') return normalizeReply(event.reply);
         if (event.type === 'error') throw new ApiError(400, event);
+        if (event.type === 'heartbeat') continue;
         update(event);
       }
     }

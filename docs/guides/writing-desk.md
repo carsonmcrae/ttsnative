@@ -66,7 +66,7 @@ To add brainstorming, drafting, and revision help, choose **Use a writing model*
 - **llama.cpp** connects to an offline `llama-server` that you run with a local GGUF model. The runtime guide explains how to prepare it. You manage its model files through the runtime.
 - **Custom endpoint** connects to a local server or a hosted service that supports OpenAI-compatible Chat Completions. Enter its **API base URL**, **Model ID**, and an **API key** if required. Choose **Test connection**, then **Use model**. [Runtime setup and endpoint examples](local-model-providers.md#connect-a-custom-endpoint)
 
-The custom connection test sends a sample writing prompt. When you use a hosted model, the provider receives chat context and any manuscript excerpt you share. Ollama models with verified app-tool support can also propose actions. App commands work without a model. To let an external assistant read and change library data, connect its client through the [MCP server or CLI](agent-automation.md).
+The custom connection test sends a sample writing prompt. Review the endpoint before you send your own writing. The service receives the current prompt and the manuscript excerpt you share. To send earlier conversation turns as well, choose **Include recent chat, including earlier local turns**. Ollama models with verified app-tool support can also propose actions. App commands work without a model. To let an external assistant read and change library data, connect its client through the [MCP server or CLI](agent-automation.md).
 
 In **Settings → Writing assistant**, switch models, manage downloads, save or clear chat history on this computer, or hide the launcher.
 

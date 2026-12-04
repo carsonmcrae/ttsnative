@@ -134,6 +134,13 @@ def _too_large(cut_at: int) -> JSONResponse:
     )
 
 
+def safe_traceback(exc: BaseException) -> str:
+    """Record frame locations without exception values, source lines or local variables."""
+    return "\n".join(
+        f"{frame.filename}:{frame.lineno} in {frame.name}" for frame in traceback.extract_tb(exc.__traceback__)
+    )
+
+
 def install_error_handlers(app: FastAPI) -> None:
     """Register handlers so every error response has the same safe shape."""
 
@@ -176,7 +183,7 @@ def install_error_handlers(app: FastAPI) -> None:
         reference = f"TTS-{uuid4().hex[:16]}"
         await _record_server_failure(request, reference, "internal_error")
         # Where it failed, without the exception's message, which can quote document text.
-        where = "".join(traceback.format_tb(exc.__traceback__)).rstrip()
+        where = safe_traceback(exc)
         log.error(
             "unhandled error %s id=%s\n%s",
             type(exc).__name__,

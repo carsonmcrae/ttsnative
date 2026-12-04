@@ -202,6 +202,7 @@ it('streams progress, stops on request, and retries the same draft after a serve
   await user.click(assistant.getByRole('button', { name: 'Send' }));
   expect(await assistant.findByText('Preparing a reply…')).toBeVisible();
   await act(() => {
+    partial.chunk('{"type":"heartbeat"}\n');
     partial.chunk('{"type":"tok');
     partial.chunk('en","text":"The pa"}\n{"type":"working"}\n');
   });

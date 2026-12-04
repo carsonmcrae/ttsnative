@@ -22,10 +22,10 @@ from pydantic import ConfigDict, Field
 
 from ltts.common import ApiModel
 from ltts.container import Services
-from ltts.errors import AppError, EngineUnavailableError, InsufficientStorageError
+from ltts.errors import AppError, EngineUnavailableError, ForbiddenError, InsufficientStorageError
 from ltts.hardware import detect_gpus
 from ltts.jobs import JobContext, JobOut
-from ltts.local_model import LocalModelProvider, LocalProviderName, LocalRuntime
+from ltts.local_model import LocalModel, LocalProviderName, LocalRuntime, ModelProviderCatalog
 from ltts.ollama_provider import OllamaProvider
 from ltts.preferences import AssistantVerification
 
@@ -68,6 +68,16 @@ class ChangeAssistantModel(ConfirmAssistantSetup):
 
 class VerifyAssistantModel(ChangeAssistantModel):
     provider: LocalProviderName = "ollama"
+    custom_revision: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+
+
+def require_verified_model(
+    services: Services, provider: ModelProviderCatalog, info: LocalModel
+) -> AssistantVerification:
+    for entry in services.preferences.assistant_verifications().entries:
+        if (entry.provider, entry.model, entry.digest) == (provider.id, info.name, info.digest):
+            return entry
+    raise ForbiddenError("Verify this model in assistant setup before using it.", code="assistant_verify_model")
 
 
 # Digests are the SHA-256 of the exact official registry manifests. Ollama validates the layers.
@@ -108,7 +118,7 @@ def recommendations() -> list[AssistantModelOffer]:
     return [item.model_copy(update={"recommended": item.name == recommended.name}) for item in _OFFERS]
 
 
-def setup_status(services: Services, provider: LocalModelProvider) -> AssistantSetupStatus:
+def setup_status(services: Services, provider: ModelProviderCatalog) -> AssistantSetupStatus:
     runtime = provider.status()
     pairs = {(model.name, model.digest) for model in runtime.models}
     managed = provider.id == "ollama"

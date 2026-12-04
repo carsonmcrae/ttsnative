@@ -8,8 +8,9 @@ Does NOT belong: Live inference or provider credentials.
 
 from __future__ import annotations
 
+import asyncio
 import json
-from collections.abc import Iterator
+from collections.abc import AsyncIterator
 from pathlib import Path
 from threading import Event
 from typing import Literal
@@ -36,16 +37,22 @@ _VERIFY = {"provider": "custom", "model": _MODEL, "confirm": True}
 _BODY = {"baseUrl": _URL, "model": _MODEL, "apiKey": _KEY}
 
 
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
 def _text(content: str) -> httpx.Response:
     return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
 
 
-class _Fragments(httpx.SyncByteStream):
+class _Fragments(httpx.AsyncByteStream):
     def __init__(self, *chunks: bytes):
         self.chunks = chunks
 
-    def __iter__(self) -> Iterator[bytes]:
-        yield from self.chunks
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        for chunk in self.chunks:
+            yield chunk
 
 
 def test_custom_connection_verifies_and_writes_with_the_configured_credentials(
@@ -78,11 +85,12 @@ def test_custom_connection_verifies_and_writes_with_the_configured_credentials(
     monkeypatch.setattr(
         assistant, "CustomAssistantProvider", lambda connection: provider_factory(connection, transport)
     )
-    assert client.get(_CUSTOM).json() == {"baseUrl": None, "model": None, "hasKey": False}
+    assert client.get(_CUSTOM).json() == {"baseUrl": None, "model": None, "hasKey": False, "revision": None}
     assert client.get(_SETUP, params={"provider": "custom"}).json()["runtime"]["state"] == "missing"
     assert client.post(_SETUP + "/verify", json=_VERIFY).json()["error"]["code"] == "assistant_custom_not_configured"
-    assert client.put(_CUSTOM, json=_BODY).json() == {"baseUrl": _URL, "model": _MODEL, "hasKey": True}
-    assert client.get(_CUSTOM).json() == {"baseUrl": _URL, "model": _MODEL, "hasKey": True}
+    saved = client.put(_CUSTOM, json=_BODY).json()
+    assert saved == {"baseUrl": _URL, "model": _MODEL, "hasKey": True, "revision": saved["revision"]}
+    assert client.get(_CUSTOM).json() == saved
     status = client.get(_SETUP, params={"provider": "custom"}).json()
     assert status["runtime"]["models"][0]["name"] == _MODEL
     assert not status["verified"] and not status["recommendations"] and status["installerUrl"] == ""
@@ -93,7 +101,7 @@ def test_custom_connection_verifies_and_writes_with_the_configured_credentials(
     config = {"enabled": True, "selectedProvider": "custom", "selectedModel": _MODEL, "allowAppActions": True}
     assert client.put(PATH + "/settings", json=config).status_code == 403
     assert client.put(PATH + "/settings", json={**config, "customRevision": info["digest"]}).status_code == 403
-    checked = client.post(_SETUP + "/verify", json=_VERIFY).json()
+    checked = client.post(_SETUP + "/verify", json={**_VERIFY, "customRevision": saved["revision"]}).json()
     assert checked["message"] == "Writing connection verified." and not checked["toolsVerified"]
     assert requests == [
         {
@@ -115,9 +123,9 @@ def test_custom_connection_verifies_and_writes_with_the_configured_credentials(
     active = client.put(PATH + "/settings", json={**config, "customRevision": info["digest"]}).json()
     assert active["selectedProvider"] == "custom" and "customRevision" not in active
     _verify_older_version_preferences(client, services)
-    turn = {"provider": "custom", "model": _MODEL, "customRevision": info["digest"]}
+    turn = {"provider": "custom", "model": _MODEL, "customRevision": info["digest"], "confirmCustomData": True}
     reply = _stream(client, **turn, selectedText="A quiet village")
-    assert reply[0] == {"type": "token", "text": "The moon rose."}
+    assert "".join(event["text"] for event in reply if event["type"] == "token") == "The moon rose."
     assert reply[-1]["reply"]["content"] == "The moon rose."
     turns = requests[-1]["messages"]
     assert isinstance(turns, list)
@@ -185,10 +193,10 @@ def test_replacement_requires_reactivation_even_for_the_same_model(
     assert (
         client.put(settings, json={"customRevision": "1" * 32}).json()["error"]["code"] == "assistant_custom_activate"
     )
-    assert client.put(_CUSTOM, json=_BODY).status_code == 200
-    old = client.post(_SETUP + "/verify", json=_VERIFY).json()["model"]["digest"]
+    old = client.put(_CUSTOM, json=_BODY).json()["revision"]
+    assert client.post(_SETUP + "/verify", json={**_VERIFY, "customRevision": old}).status_code == 200
     assert client.put(settings, json={**config, "customRevision": old}).json()["enabled"] is True
-    assert client.put(_CUSTOM, json={**_BODY, "baseUrl": "https://new-writer.example/v1"}).status_code == 200
+    new = client.put(_CUSTOM, json={**_BODY, "baseUrl": "https://new-writer.example/v1"}).json()["revision"]
     assert client.get(settings).json()["selectedProvider"] == "custom"
     assert client.get(settings).json()["enabled"] is False
     assert not client.get(_SETUP, params={"provider": "custom"}).json()["verified"]
@@ -196,14 +204,16 @@ def test_replacement_requires_reactivation_even_for_the_same_model(
     assert (
         client.put(settings, json={**config, "customRevision": old}).json()["error"]["code"] == "assistant_verify_model"
     )
-    new = client.post(_SETUP + "/verify", json=_VERIFY).json()["model"]["digest"]
+    assert client.post(_SETUP + "/verify", json={**_VERIFY, "customRevision": new}).status_code == 200
     assert client.put(settings, json=config).json()["enabled"] is False
     assert _stream(client, model=_MODEL, provider="custom")[-1]["code"] == "assistant_custom_activate"
     assert calls == ["writer.example", "new-writer.example"]
     assert client.put(settings, json={**config, "customRevision": new}).json()["enabled"] is True
     assert _stream(client, model=_MODEL, provider="custom", customRevision=old)[-1]["code"] == "assistant_verify_model"
     assert (
-        _stream(client, model=_MODEL, provider="custom", customRevision=new)[-1]["reply"]["content"]
+        _stream(client, model=_MODEL, provider="custom", customRevision=new, confirmCustomData=True)[-1]["reply"][
+            "content"
+        ]
         == "A light shines in the fog."
     )
     assert client.delete(_CUSTOM).status_code == 204
@@ -266,7 +276,8 @@ def _request(**changes: object) -> ModelRequest:
     return ModelRequest(_MODEL, [], expected_digest="verified", **changes)
 
 
-def test_plain_json_fallback_and_token_field_compatibility() -> None:
+@pytest.mark.anyio
+async def test_plain_json_fallback_and_token_field_compatibility() -> None:
     calls: list[dict[str, object]] = []
 
     def endpoint(request: httpx.Request) -> httpx.Response:
@@ -277,7 +288,7 @@ def test_plain_json_fallback_and_token_field_compatibility() -> None:
         return _text("A cloudless night.")
 
     tokens: list[str] = []
-    result = _provider(httpx.MockTransport(endpoint)).reply(_request(on_token=tokens.append))
+    result = await _provider(httpx.MockTransport(endpoint)).reply(_request(on_token=tokens.append))
     assert result.content == "A cloudless night." and not tokens
     assert calls == [
         {"model": _MODEL, "messages": [], "stream": True, "max_tokens": 2048},
@@ -290,6 +301,7 @@ def test_plain_json_fallback_and_token_field_compatibility() -> None:
     [
         (httpx.Response(302, headers={"Location": "https://different.example/v1"}), "redirected"),
         (httpx.Response(401, content=_KEY), "denied access"),
+        (httpx.Response(402, content=_KEY), "billing or credit limit"),
         (httpx.Response(404), "could not find"),
         (httpx.Response(429), "rate or usage limit"),
         (httpx.Response(500), "HTTP 500"),
@@ -308,7 +320,10 @@ def test_plain_json_fallback_and_token_field_compatibility() -> None:
         ),
     ],
 )
-def test_provider_rejects_errors_without_disclosing_upstream_payload(response: httpx.Response, message: str) -> None:
+@pytest.mark.anyio
+async def test_provider_rejects_errors_without_disclosing_upstream_payload(
+    response: httpx.Response, message: str
+) -> None:
     calls: list[str] = []
 
     def endpoint(request: httpx.Request) -> httpx.Response:
@@ -317,7 +332,7 @@ def test_provider_rejects_errors_without_disclosing_upstream_payload(response: h
 
     provider = _provider(httpx.MockTransport(endpoint), key=_KEY)
     with pytest.raises(AppError, match=message) as caught:
-        provider.reply(_request())
+        await provider.reply(_request())
     assert _KEY not in caught.value.message
     assert calls == [_URL + "/chat/completions"]
 
@@ -326,39 +341,45 @@ def test_provider_rejects_errors_without_disclosing_upstream_payload(response: h
     ("error", "code"),
     [(httpx.ConnectError(_KEY), "assistant_custom_unreachable"), (httpx.ReadTimeout(_KEY), "assistant_custom_timeout")],
 )
-def test_provider_handles_transport_errors(error: httpx.RequestError, code: str) -> None:
+@pytest.mark.anyio
+async def test_provider_handles_transport_errors(error: httpx.RequestError, code: str) -> None:
     def endpoint(_: httpx.Request) -> httpx.Response:
         raise error
 
     with pytest.raises(AppError) as caught:
-        _provider(httpx.MockTransport(endpoint)).reply(_request())
+        await _provider(httpx.MockTransport(endpoint)).reply(_request())
     assert caught.value.code == code and _KEY not in str(caught.value)
 
 
-def test_provider_rejects_unverified_requests_and_tool_use() -> None:
+@pytest.mark.anyio
+async def test_provider_rejects_unverified_requests_and_tool_use() -> None:
     provider = _provider(httpx.MockTransport(lambda _: pytest.fail("Unexpected network request")))
     with pytest.raises(AppError, match="Verify this writing connection"):
-        provider.reply(ModelRequest(_MODEL, [], expected_digest="previous"))
+        await provider.reply(ModelRequest(_MODEL, [], expected_digest="previous"))
     with pytest.raises(AppError, match="configured for this writing endpoint"):
         provider.inspect("previous")
     with pytest.raises(AppError, match="support writing only"):
-        provider.reply(_request(tools=[{"name": "read"}]))
+        await provider.reply(_request(tools=[{"name": "read"}]))
     cancel = Event()
     cancel.set()
     with pytest.raises(ModelCanceledError):
-        provider.reply(_request(cancel=cancel))
+        await provider.reply(_request(cancel=cancel))
 
 
-def test_provider_caps_wire_bytes_and_reply_length(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.anyio
+async def test_provider_caps_wire_bytes_and_reply_length(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(custom, "_MAX_REPLY", 5)
     provider = _provider(httpx.MockTransport(lambda _: _text("0123456789")))
-    assert provider.reply(_request()).content == "01234"
+    assert (await provider.reply(_request())).content == "01234"
     monkeypatch.setattr(custom, "_MAX_RESPONSE_BYTES", 9)
     with pytest.raises(AppError, match="too much response data"):
-        provider.reply(_request())
+        await provider.reply(_request())
 
 
-def test_provider_enforces_total_deadline_and_checks_cancellation_during_reads(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.anyio
+async def test_provider_enforces_total_deadline_and_checks_cancellation_during_reads(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     cancel = Event()
 
     def endpoint(_: httpx.Request) -> httpx.Response:
@@ -367,14 +388,21 @@ def test_provider_enforces_total_deadline_and_checks_cancellation_during_reads(m
 
     provider = _provider(httpx.MockTransport(endpoint))
     with pytest.raises(ModelCanceledError):
-        provider.reply(_request(cancel=cancel))
-    times = iter((0.0, 121.0))
-    monkeypatch.setattr(custom, "monotonic", lambda: next(times))
+        await provider.reply(_request(cancel=cancel))
+
+    async def stalled(_: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(1)
+        return _text("Too late.")
+
+    monkeypatch.setattr(custom, "_REQUEST_SECONDS", 0.02)
     with pytest.raises(AppError, match="took too long"):
-        provider.reply(_request())
+        await _provider(httpx.MockTransport(stalled)).reply(_request())
 
 
-def test_provider_accepts_stream_with_finish_reason_and_stops_at_the_reply_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.anyio
+async def test_provider_accepts_stream_with_finish_reason_and_stops_at_the_reply_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     def endpoint(_: httpx.Request) -> httpx.Response:
         return httpx.Response(
             200,
@@ -386,6 +414,6 @@ def test_provider_accepts_stream_with_finish_reason_and_stops_at_the_reply_cap(m
         )
 
     provider = _provider(httpx.MockTransport(endpoint))
-    assert provider.reply(_request()).content == "012345"
+    assert (await provider.reply(_request())).content == "012345"
     monkeypatch.setattr(custom, "_MAX_REPLY", 2)
-    assert provider.reply(_request()).content == "01"
+    assert (await provider.reply(_request())).content == "01"

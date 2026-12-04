@@ -49,9 +49,11 @@ These optional features can reach beyond your computer.
 - **Audiobookshelf**: **Test connection** and **Send to Audiobookshelf** contact only the server
   address you entered in **Settings → Audiobookshelf**, with your API key, and upload only the export
   you send (with its title, author and cover).
-- **Writing assistant**. When you use a hosted Custom endpoint, the service receives the chat
-  context and the manuscript excerpt you share. **Test connection** sends a sample prompt. Your
-  provider’s data and billing policies apply. [Writing model setup](../guides/local-model-providers.md#connect-a-custom-endpoint)
+- **Writing assistant**. When you use a Custom endpoint, the service receives the prompt and the
+  excerpt you share. You can opt to include recent chat, including earlier local turns, after you
+  review the endpoint. **Test connection** sends a sample prompt. A local service can forward
+  requests, and your provider’s data and billing policies apply.
+  [Writing model setup](../guides/local-model-providers.md#connect-a-custom-endpoint)
 
 Model files are only fetched over HTTPS from approved hosts (GitHub and Hugging Face), checked again on
 every redirect, and installed only after their size and SHA-256 match. If a host isn't approved or a

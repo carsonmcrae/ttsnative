@@ -4742,6 +4742,8 @@ export type components = {
       hasKey: boolean;
       /** Model */
       model?: string | null;
+      /** Revision */
+      revision?: string | null;
     };
     /** CustomAssistantUpdate */
     CustomAssistantUpdate: {
@@ -4749,6 +4751,8 @@ export type components = {
       apiKey?: string | null;
       /** Baseurl */
       baseUrl: string;
+      /** Customrevision */
+      customRevision?: string | null;
       /** Model */
       model: string;
     };
@@ -5691,6 +5695,8 @@ export type components = {
     };
     /** LocalAssistantTurn */
     LocalAssistantTurn: {
+      /** Confirmcustomdata */
+      confirmCustomData?: true | null;
       context?: components['schemas']['AssistantContext'] | null;
       /** Conversationid */
       conversationId: string;
@@ -7448,6 +7454,8 @@ export type components = {
        * @constant
        */
       confirm: true;
+      /** Customrevision */
+      customRevision?: string | null;
       /** Model */
       model: string;
       /**

@@ -16,27 +16,35 @@ export function AssistantCustomModelSetup({
   busy,
   onReady,
 }: Readonly<{ busy: boolean; onReady: (model: string, revision: string) => void }>) {
-  const { connection, test, disconnect } = useCustomModelConnection();
+  const { connection, save, test, disconnect } = useCustomModelConnection();
   const secret = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState(false);
   const [check, setCheck] = useState<AssistantModelCheck | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [keyCleared, setKeyCleared] = useState(false);
   const [formVersion, setFormVersion] = useState(0);
   const saved = connection.data;
   const revision = check?.model.digest;
+  const customRevision = saved?.revision ?? null;
+  const keyConnection =
+    saved?.hasKey && saved.baseUrl && saved.model
+      ? { baseUrl: saved.baseUrl, model: saved.model }
+      : null;
 
   async function checkConnection(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const baseUrl = String(data.get('baseUrl')).trim();
     const model = String(data.get('model')).trim();
-    const apiKey = secret.current?.value.trim();
-    if (secret.current) secret.current.value = '';
+    const keyInput = secret.current!;
+    const apiKey = keyInput.value.trim();
+    keyInput.value = '';
     setCheck(null);
+    setKeyCleared(false);
     setError(null);
     setPending(true);
     try {
-      setCheck(await test({ baseUrl, model, ...(apiKey ? { apiKey } : {}) }));
+      setCheck(await test({ baseUrl, model, customRevision, ...(apiKey ? { apiKey } : {}) }));
     } catch (failure) {
       setError(failure);
     } finally {
@@ -50,7 +58,23 @@ export function AssistantCustomModelSetup({
     try {
       await disconnect();
       setCheck(null);
+      setKeyCleared(false);
       setFormVersion((version) => version + 1);
+    } catch (failure) {
+      setError(failure);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function clearKey(target: { baseUrl: string; model: string }) {
+    secret.current!.value = '';
+    setError(null);
+    setPending(true);
+    try {
+      await save({ ...target, apiKey: '', customRevision });
+      setCheck(null);
+      setKeyCleared(true);
     } catch (failure) {
       setError(failure);
     } finally {
@@ -106,7 +130,7 @@ export function AssistantCustomModelSetup({
           label="API key"
           hint={
             saved.hasKey
-              ? 'Leave blank to keep the key for this URL. Disconnect to remove it.'
+              ? 'Leave blank to keep the saved key for this URL.'
               : 'Optional. The key is stored on this computer.'
           }
         >
@@ -122,8 +146,8 @@ export function AssistantCustomModelSetup({
           )}
         </Field>
         <p className="text-xs text-muted">
-          Testing saves the connection and sends a sample prompt. When you use the model, this
-          endpoint receives your prompts, recent chat and any excerpt you add.
+          Testing saves the connection and sends a sample writing prompt to the API base URL above.
+          The endpoint receives the API key if one is set.
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -144,8 +168,16 @@ export function AssistantCustomModelSetup({
               Disconnect
             </Button>
           ) : null}
+          {keyConnection ? (
+            <Button size="sm" variant="ghost" onClick={() => void clearKey(keyConnection)}>
+              Clear saved key
+            </Button>
+          ) : null}
         </div>
         {check ? <StatusRegion>{check.message}</StatusRegion> : null}
+        {keyCleared ? (
+          <StatusRegion>API key cleared. Test the connection again.</StatusRegion>
+        ) : null}
         {error ? <Banner tone="error" title={describeError(error)} /> : null}
       </fieldset>
     </form>

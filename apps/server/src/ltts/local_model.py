@@ -62,13 +62,15 @@ class ModelRequest:
     expected_digest: str | None = None
 
 
-class LocalModelProvider(Protocol):
+class ModelProviderCatalog(Protocol):
     id: str
 
     def status(self) -> LocalRuntime: ...
 
     def inspect(self, model: str) -> LocalModel: ...
 
+
+class LocalModelProvider(ModelProviderCatalog, Protocol):
     def reply(self, request: ModelRequest) -> ModelReply: ...
 
 
