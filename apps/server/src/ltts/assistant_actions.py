@@ -176,9 +176,10 @@ def _included(ctx: ActionContext, args: OpenIncluded) -> ActionPlan:
         current = next((entry for entry in ctx.services.catalog.list_all() if entry.work_id == args.work_id), None)
         if current is None or current.hidden or current.download_required:
             raise ConflictError("That book’s availability changed. Review it in Explore.")
-        from ltts.library.router import open_work
-
-        document = open_work(args.work_id, ctx.services)
+        try:
+            document = ctx.services.catalog.open(args.work_id, allow_download=False)
+        finally:
+            ctx.services.storage.invalidate()
         return _route(f"/read/{document.id}", f"Opened {document.title} in the library.")
 
     return ActionPlan(f"Open {work.title}", "Add the locally available book to your Library and open it.", apply)

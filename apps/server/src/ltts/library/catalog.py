@@ -368,12 +368,12 @@ class Catalog:
             row = conn.execute("SELECT document_id FROM bundled_documents WHERE work_id = ?", (work_id,)).fetchone()
         return row["document_id"] if row else None
 
-    def open(self, work_id: str, *, refresh_download: bool = False) -> DocumentDetail:
+    def open(self, work_id: str, *, refresh_download: bool = False, allow_download: bool = True) -> DocumentDetail:
         """The work as a document in the library: the one that exists, or a new one read from the shipped file."""
         with self._lock:
-            return self._open(work_id, refresh_download=refresh_download)
+            return self._open(work_id, refresh_download=refresh_download, allow_download=allow_download)
 
-    def _book_text(self, work: CatalogWork) -> bytes:
+    def _book_text(self, work: CatalogWork, *, allow_download: bool) -> bytes:
         if self._settings.bundled_books:
             source = self._root.joinpath(*work.file.split("/"))
             data = source.read_bytes() if source.is_file() else b""
@@ -387,6 +387,8 @@ class Catalog:
                 return data
             self._remove_download(work)
             raise ConflictError("The saved copy doesn't match the catalog. Download it again.", code="book_checksum")
+        if not allow_download:
+            raise ConflictError("Open this book in Explore to review and approve its download.", code="book_not_local")
         self._download_dir.mkdir(parents=True, exist_ok=True)
         ensure_free_space(self._download_dir, work.bytes, self._settings.min_free_disk_mb)
         data = download_book(work.work_id, work.bytes, work.sha256, url=work.download_url)
@@ -395,14 +397,14 @@ class Catalog:
             temporary.replace(target)
         return data
 
-    def _open(self, work_id: str, *, refresh_download: bool) -> DocumentDetail:
+    def _open(self, work_id: str, *, refresh_download: bool, allow_download: bool) -> DocumentDetail:
         work = self.work(work_id)
         existing = self.document_for(work_id)
         if existing is not None and not refresh_download:
             return self._stores.repository.get(existing)
         if not self.enabled():
             raise ConflictError("Turn on Included books in Settings to add this book.", code="books_disabled")
-        data = self._book_text(work)
+        data = self._book_text(work, allow_download=allow_download)
         if existing is not None:
             return self._stores.repository.get(existing)
         target = self._settings.path("tmp") / f"{new_id()}.upload"

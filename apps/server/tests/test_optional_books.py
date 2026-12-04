@@ -133,6 +133,14 @@ def test_windows_opts_in_and_can_remove_or_get_epubs_again(packaged: TestClient,
     assert packaged.post(open_book).status_code == 201 and len(downloads) == 2
 
 
+def test_local_only_open_cannot_start_a_download(packaged: TestClient, downloads: list[httpx.URL]) -> None:
+    assert packaged.put(f"{BASE}/settings", json={"enabled": True}).status_code == 200
+    books = packaged.app.state.services.catalog  # type: ignore[attr-defined]
+    with pytest.raises(ConflictError, match="review and approve its download"):
+        books.open(BOOK, allow_download=False)
+    assert not downloads
+
+
 def test_tampered_local_book_can_be_downloaded_again(
     packaged: TestClient, downloads: list[httpx.URL], settings: Settings
 ) -> None:
