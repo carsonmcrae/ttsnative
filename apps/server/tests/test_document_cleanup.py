@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 from builders import make_pdf
-from ltts.documents.cleanup import SUPERSCRIPT_DIGITS, Findings, PageEdges, describe, find, find_furniture
+from ltts.documents.cleanup import SUPERSCRIPT_DIGITS, Findings, PageEdges, _nearby_runs, describe, find, find_furniture
 from ltts.documents.cleanup_store import is_record
 from ltts.documents.extract_pdf import extract_pdf_file
 from ltts.documents.segmenter import segment_extraction
@@ -119,6 +119,10 @@ def test_short_local_runs_do_not_mix_page_edges_or_skip_repeated_sentences() -> 
         [None, None, label, label, *[None] * 12],
     )
     assert not any(find_furniture(pages))
+
+
+def test_nearby_runs_does_not_invent_pages_when_no_edge_matches() -> None:
+    assert list(_nearby_runs(iter(()))) == []
 
 
 def test_short_chapter_labels_do_not_become_local_running_headers() -> None:

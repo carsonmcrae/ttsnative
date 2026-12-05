@@ -22,6 +22,9 @@ from ltts.config import Settings
 from ltts.container import Services, build_services
 from ltts.db import Database
 from ltts.documents.ignored_text import IgnoredTextStore
+from ltts.documents.ignored_text_edits import _translate, move_ignored_ranges
+from ltts.documents.structures import Segment
+from ltts.errors import ConflictError
 from ltts.lan.policy import open_to_unpaired, refused_remotely
 from ltts.recovery_portable import DATABASE
 from test_document_edits import _book
@@ -214,6 +217,32 @@ def test_edit_after_ignored_text_does_not_move_the_selection(client: TestClient)
     assert changed.status_code == 200, changed.text
     assert _shown(client, book) == after
     assert _get(client, book)["ranges"] == [{"index": 0, "start": start, "end": end}]
+
+
+def test_rebased_omissions_cannot_converge_on_the_same_text() -> None:
+    with pytest.raises(ConflictError, match="ambiguous"):
+        _translate("old left and right end", "new left and right out", [(4, 8, 0), (13, 18, 1)], {0: 9, 1: 0})
+
+
+@pytest.mark.parametrize(
+    ("end", "expected"),
+    [(11, {0: ((5, 10),)}), (22, {0: ((5, 10),), 1: ((0, 11),)})],
+)
+def test_omission_crossing_a_new_sentence_boundary_is_split(
+    client: TestClient, services: Services, end: int, expected: dict[int, tuple[tuple[int, int], ...]]
+) -> None:
+    text = "Read these quiet words before dawn."
+    book = _book(client, text)
+    assert _put(client, book, _target(0, text, 5, end)).status_code == 200
+    document = book.rsplit("/", 1)[1]
+    # Equivalent text can have a new segmentation when a wrapping boundary is recalculated.
+    new = [
+        Segment(0, 0, 0, "paragraph", "sentence", "Read these"),
+        Segment(1, 0, 0, "paragraph", "section", "quiet words before dawn."),
+    ]
+    with services.db.connect() as conn:
+        old = conn.execute("SELECT * FROM segments WHERE document_id=?", (document,)).fetchall()
+        assert move_ignored_ranges(conn, document, 0, old, new, {}) == expected
 
 
 def test_repeated_annotated_sentences_survive_equivalent_paragraph_spacing(client: TestClient) -> None:

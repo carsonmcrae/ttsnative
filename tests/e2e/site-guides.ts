@@ -58,6 +58,16 @@ export function guideTests(siteUrl: () => string) {
     }
   });
 
+  test('the public Features page passes the full narrow-screen accessibility scan', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 780 });
+    await page.goto(siteUrl() + '/features/#choose');
+    expect(await seriousViolations(page)).toEqual([]);
+  });
+
+  // Keep the navigation assertions in a separate page from the axe scan. Firefox 159 can
+  // crash when Playwright role queries and axe access the same document in separate worlds.
   test('the comparison explains the three ways to use TTSNative and routes readers', async ({
     page,
   }) => {
@@ -83,7 +93,6 @@ export function guideTests(siteUrl: () => string) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       390,
     );
-    expect(await seriousViolations(page)).toEqual([]);
     await comparison.getByRole('link', { name: 'Windows app', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Install TTSNative' })).toBeVisible();
   });

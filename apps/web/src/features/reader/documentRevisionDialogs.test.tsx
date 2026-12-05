@@ -53,6 +53,52 @@ function editDialogProps() {
 }
 
 describe('editing while the reader changes', () => {
+  it('can undo and redo first-line indentation without changing the reading text', async () => {
+    const user = userEvent.setup();
+    const paragraphs = readerPassages([
+      { ...segments[0]!, paragraphIndex: 0, kind: 'paragraph', text: long },
+    ]);
+    const props = {
+      ...editDialogProps(),
+      passages: paragraphs,
+      selection: { passage: paragraphs[0]!, start: 0, end: 0 },
+      version: 0,
+    };
+    render(<DocumentEditDialog {...props} />);
+    const field = screen.getByLabelText<HTMLTextAreaElement>('Reading text');
+    const save = screen.getByRole('button', { name: 'Save edit' });
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(save).toBeDisabled();
+    await user.tab();
+    expect(field).toHaveFocus();
+    expect(field).toHaveClass('indent-[1.5em]');
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 0]);
+    await user.tab();
+    expect(field).toHaveValue(long);
+    await user.keyboard('{Control>}z{/Control}');
+    expect(field).not.toHaveClass('indent-[1.5em]');
+    expect(save).toBeDisabled();
+    await user.keyboard('{Control>}y{/Control}');
+    expect(field).toHaveClass('indent-[1.5em]');
+    await user.click(save);
+    expect(props.onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ text: long, indentation: 'indent' }),
+    );
+  });
+
+  it('leaves Tab available for navigation when editing a heading', async () => {
+    const user = userEvent.setup();
+    const heading = readerPassages([
+      { ...segments[0]!, paragraphIndex: 0, kind: 'heading', text: 'A heading' },
+    ]);
+    render(<DocumentEditDialog {...editDialogProps()} passages={heading} version={0} />);
+    const field = screen.getByLabelText<HTMLTextAreaElement>('Reading text');
+    await user.click(field);
+    await user.tab();
+    expect(field).not.toHaveFocus();
+    expect(field).toHaveValue('A heading');
+  });
+
   it('focuses the selected range and retains a stale draft for copying', async () => {
     const user = userEvent.setup();
     const props = {
