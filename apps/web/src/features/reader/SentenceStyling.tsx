@@ -12,48 +12,34 @@
  *   FixPronunciationDialog), the Sounds panel's own placement, or the cast dialog.
  */
 import { AudioLines, Drama, Sparkles, Volume2 } from 'lucide-react';
-import { type ReactNode, type RefObject, useEffect, useState } from 'react';
-import type { SentenceStyle, SfxSound } from '@/api/types';
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import type { IgnoreSelection, SentenceStyle, SfxSound } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { FixPronunciationDialog } from '@/features/pronunciation/FixPronunciationDialog';
 import { selectedWord } from '@/features/pronunciation/pronunciationRules';
 import { useAddSoundEffect } from '@/features/sfx/queries';
 import { SoundLibraryDialog } from '@/features/sfx/SoundLibraryDialog';
+import { selectedSentenceRanges } from './readerSelection';
 import { StyleSentencesDialog } from './StyleSentencesDialog';
 
 /** The sentences a selection inside ``root`` touches, in reading order. */
 export function selectedSentences(root: HTMLElement): number[] {
-  const selection = document.getSelection();
-  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return [];
-  const range = selection.getRangeAt(0);
-  if (!root.contains(range.commonAncestorContainer)) return [];
-  const sentence = document.createRange();
-  return [...root.querySelectorAll<HTMLElement>('.reader-seg')]
-    .filter((element) => {
-      // Use the text node boundaries, including highlighted words but excluding the skipped label.
-      const skipped = element.querySelector('[data-skipped-label]');
-      const first = element.firstChild?.firstChild ?? element.firstChild;
-      const last = skipped?.previousSibling?.previousSibling ?? element.lastChild;
-      if (!first || !last) return false;
-      const end = last.lastChild ?? last;
-      sentence.selectNodeContents(end);
-      sentence.setStart(first, 0);
-      // The selection ends after the sentence starts, and starts before it ends.
-      return (
-        range.compareBoundaryPoints(Range.START_TO_END, sentence) > 0 &&
-        range.compareBoundaryPoints(Range.END_TO_START, sentence) < 0
-      );
-    })
-    .map((element) => Number(element.dataset.index));
+  return selectedSentenceRanges(root).map(({ index }) => index);
 }
 
 interface Selected {
+  ranges: IgnoreSelection[];
   indexes: number[];
   first: number;
   last: number;
   text: string;
-  top: number;
-  left: number;
 }
 
 function useSelectedSentences(root: RefObject<HTMLElement | null>): Selected | null {
@@ -61,29 +47,117 @@ function useSelectedSentences(root: RefObject<HTMLElement | null>): Selected | n
   useEffect(() => {
     const update = () => {
       const container = root.current;
-      const indexes = container ? selectedSentences(container) : [];
+      const ranges = container ? selectedSentenceRanges(container) : [];
+      const indexes = ranges.map(({ index }) => index);
       const [first, ...more] = indexes;
       if (first === undefined) {
         setSelected(null);
         return;
       }
-      const range = document.getSelection()?.getRangeAt(0);
-      const rect =
-        typeof range?.getBoundingClientRect === 'function' ? range.getBoundingClientRect() : null;
-      const left = rect ? rect.left + rect.width / 2 : 0;
       setSelected({
+        ranges,
         indexes,
         first,
         last: more.at(-1) ?? first,
         text: document.getSelection()?.toString() ?? '',
-        top: Math.max((rect?.top ?? 0) - 48, 8),
-        left: Math.min(Math.max(left, 160), window.innerWidth - 160),
       });
     };
     document.addEventListener('selectionchange', update);
     return () => document.removeEventListener('selectionchange', update);
   }, [root]);
   return selected;
+}
+
+const TOOL_GAP = 8;
+
+function positionTools(toolbar: HTMLDivElement, reader: HTMLElement, text: HTMLElement) {
+  const selection = document.getSelection();
+  const range = selection?.rangeCount ? selection.getRangeAt(0) : undefined;
+  if (!range || typeof range.getBoundingClientRect !== 'function') return;
+
+  const viewport = window.visualViewport ?? {
+    offsetTop: 0,
+    offsetLeft: 0,
+    width: window.innerWidth,
+    height: window.innerHeight,
+  };
+  const scrollport = reader.getBoundingClientRect();
+  const column = text.getBoundingClientRect();
+  const selected = range.getBoundingClientRect();
+  // The main scrollport excludes app navigation and the player. The text column excludes Contents.
+  const top = Math.max(scrollport.top, viewport.offsetTop) + TOOL_GAP;
+  const bottom = Math.min(scrollport.bottom, viewport.offsetTop + viewport.height) - TOOL_GAP;
+  const left = Math.max(scrollport.left, column.left, viewport.offsetLeft) + TOOL_GAP;
+  const right =
+    Math.min(scrollport.right, column.right, viewport.offsetLeft + viewport.width) - TOOL_GAP;
+
+  // Apply the bounds before measuring so wrapped rows and the scrollable fallback fit the Reader.
+  toolbar.style.maxWidth = `${Math.max(0, right - left)}px`;
+  toolbar.style.maxHeight = `${Math.max(0, bottom - top)}px`;
+  const { width, height } = toolbar.getBoundingClientRect();
+  const spaceAbove = selected.top - TOOL_GAP - top;
+  const spaceBelow = bottom - selected.bottom - TOOL_GAP;
+  const above = spaceAbove >= height || (spaceBelow < height && spaceAbove >= spaceBelow);
+  const preferredTop = above ? selected.top - height - TOOL_GAP : selected.bottom + TOOL_GAP;
+  toolbar.style.top = `${Math.max(top, Math.min(bottom - height, preferredTop))}px`;
+  const center = selected.left + selected.width / 2;
+  toolbar.style.left = `${Math.max(left + width / 2, Math.min(right - width / 2, center))}px`;
+}
+
+/** Keep the controls beside the selection inside the visible Reader column. */
+function SelectionTools({
+  selection,
+  root,
+  children,
+}: Readonly<{
+  selection: Selected;
+  root: RefObject<HTMLElement | null>;
+  children: ReactNode;
+}>) {
+  const tools = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const toolbar = tools.current;
+    const reader = toolbar?.closest('main');
+    const text = root.current;
+    if (!toolbar || !reader || !text) return undefined;
+    const position = () => positionTools(toolbar, reader, text);
+    let frame: number | undefined;
+    const schedule = () => {
+      if (frame !== undefined) return;
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        position();
+      });
+    };
+    position();
+    const resize = new ResizeObserver(schedule);
+    for (const element of [reader, toolbar.parentElement!, text, toolbar]) {
+      resize.observe(element);
+    }
+    const viewport = window.visualViewport;
+    reader.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    viewport?.addEventListener('resize', schedule);
+    viewport?.addEventListener('scroll', schedule);
+    return () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      resize.disconnect();
+      reader.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      viewport?.removeEventListener('resize', schedule);
+      viewport?.removeEventListener('scroll', schedule);
+    };
+  }, [root, selection]);
+  return (
+    <div
+      ref={tools}
+      role="group"
+      aria-label="Text selection tools"
+      className="fixed z-40 flex w-max -translate-x-1/2 flex-wrap content-start justify-center gap-2 overflow-y-auto overscroll-contain"
+    >
+      {children}
+    </div>
+  );
 }
 
 /** How many sentences after its own an effect may last (the server's `sfx.store.MAX_SPAN`). */
@@ -133,6 +207,7 @@ export function SelectionStyler({
   onChanged,
   onCorrectSpeaker,
   renderSelectionActions,
+  renderNarrationActions,
 }: Readonly<{
   documentId: string;
   root: RefObject<HTMLElement | null>;
@@ -141,6 +216,7 @@ export function SelectionStyler({
   onChanged: () => void;
   onCorrectSpeaker: (index: number) => void;
   renderSelectionActions?: (indexes: readonly number[]) => ReactNode;
+  renderNarrationActions?: ((ranges: readonly IgnoreSelection[]) => ReactNode) | undefined;
 }>) {
   const selected = useSelectedSentences(root);
   const [editing, setEditing] = useState<number[] | null>(null);
@@ -148,6 +224,7 @@ export function SelectionStyler({
   const [fixing, setFixing] = useState<string | null>(null);
   const word = selected ? selectedWord(selected.text) : null;
   const extra = selected ? renderSelectionActions?.(selected.indexes) : null;
+  const narration = selected ? renderNarrationActions?.(selected.ranges) : null;
   const fix = (picked: string, index: number | undefined) => {
     // The dialog hands focus back to what had it: the sentence the word is in.
     const sentence = root.current?.querySelector<HTMLElement>(`.reader-seg[data-index="${index}"]`);
@@ -157,18 +234,8 @@ export function SelectionStyler({
   return (
     <>
       {selected && !editing && !sounding && fixing === null ? (
-        <div
-          className="fixed z-40 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap justify-center gap-2"
-          style={{
-            top: selected.top,
-            left: extra
-              ? Math.min(
-                  Math.max(selected.left, 280),
-                  Math.max(window.innerWidth - 280, window.innerWidth / 2),
-                )
-              : selected.left,
-          }}
-        >
+        <SelectionTools selection={selected} root={root}>
+          {narration}
           <Button
             size="sm"
             variant="primary"
@@ -209,7 +276,7 @@ export function SelectionStyler({
             </Button>
           ) : null}
           {extra}
-        </div>
+        </SelectionTools>
       ) : null}
       {fixing === null ? null : (
         <FixPronunciationDialog

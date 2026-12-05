@@ -6,7 +6,7 @@
  * Does NOT belong: Sending manuscript text or managing a vendor runtime.
  */
 import { BotMessageSquare } from 'lucide-react';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { describeError } from '@/api/client';
 import { Button, IconButton } from '@/components/ui/Button';
@@ -14,6 +14,7 @@ import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { cn } from '@/lib/cn';
 import { AssistantChatPanel } from './AssistantChatPanel';
+import { AssistantCustomModelSetup } from './AssistantCustomModelSetup';
 import { AssistantPanelFrame } from './AssistantPanelFrame';
 import { AssistantProviderPicker } from './AssistantProviderPicker';
 import { AssistantSetup } from './AssistantSetup';
@@ -39,8 +40,7 @@ function AssistantStatus({
   saveError: Error | null;
   refresh: () => void;
 }>) {
-  if (checking)
-    return <StatusRegion className="p-4">Checking for a local model runtime…</StatusRegion>;
+  if (checking) return <StatusRegion className="p-4">Checking the model connection…</StatusRegion>;
   return (
     <>
       {setupError ? (
@@ -90,6 +90,19 @@ function useLauncherHere(showing: boolean, showLauncher: boolean) {
   return onThisComputer() && (showing || showLauncher);
 }
 
+function useLauncherFocus(showing: boolean) {
+  const launcher = useRef<HTMLButtonElement>(null);
+  const restoreRef = useRef(false);
+
+  useLayoutEffect(() => {
+    if (showing || !restoreRef.current) return;
+    restoreRef.current = false;
+    launcher.current?.focus({ preventScroll: true });
+  }, [showing]);
+
+  return { launcher, restoreRef };
+}
+
 function useModelSurface(
   showing: boolean,
   setupOpen: boolean,
@@ -128,8 +141,8 @@ export function AssistantLauncher() {
   const [mode, setMode] = useState<AssistantMode>('commands');
   const [manage, setManage] = useState(false);
   const [providerChoice, setProviderChoice] = useState<AssistantProviderName | null>(null);
-  const launcher = useRef<HTMLButtonElement>(null);
   const showing = open || requested;
+  const { launcher, restoreRef } = useLauncherFocus(showing);
   const {
     active: modelSurface,
     provider,
@@ -144,12 +157,12 @@ export function AssistantLauncher() {
   if (!useLauncherHere(showing, Boolean(configured.showLauncher))) return null;
 
   function close() {
+    restoreRef.current = true;
     setOpen(false);
     setManage(false);
     setMode('commands');
     setProviderChoice(null);
     dismiss();
-    launcher.current?.focus();
   }
 
   function showCommands() {
@@ -158,6 +171,27 @@ export function AssistantLauncher() {
     setManage(false);
     setProviderChoice(null);
     dismiss();
+  }
+
+  function startWriting(selectedModel: string, allowAppActions: boolean, customRevision?: string) {
+    save.mutate(
+      {
+        enabled: true,
+        selectedModel,
+        selectedProvider: provider,
+        allowAppActions,
+        ...(customRevision ? { customRevision } : {}),
+      },
+      {
+        onSuccess: () => {
+          setOpen(true);
+          setMode('model');
+          setManage(false);
+          setProviderChoice(null);
+          dismiss();
+        },
+      },
+    );
   }
 
   return (
@@ -186,31 +220,23 @@ export function AssistantLauncher() {
         ) : null}
         {modelSurface ? (
           <AssistantStatus
-            checking={runtime.isPending && showing}
+            checking={runtime.isPending && showing && provider !== 'custom'}
             setupError={runtime.error}
             saveError={save.error}
             refresh={refresh}
           />
         ) : null}
-        {runtime.data && optionalSetup ? (
+        {optionalSetup && provider === 'custom' ? (
+          <AssistantCustomModelSetup
+            busy={save.isPending}
+            onReady={(selectedModel, revision) => startWriting(selectedModel, false, revision)}
+          />
+        ) : runtime.data && optionalSetup ? (
           <AssistantSetup
             setup={runtime.data}
             refresh={refresh}
             busy={save.isPending}
-            onReady={(selectedModel, allowAppActions) =>
-              save.mutate(
-                { enabled: true, selectedModel, selectedProvider: provider, allowAppActions },
-                {
-                  onSuccess: () => {
-                    setOpen(true);
-                    setMode('model');
-                    setManage(false);
-                    setProviderChoice(null);
-                    dismiss();
-                  },
-                },
-              )
-            }
+            onReady={startWriting}
           />
         ) : null}
         <AssistantChatPanel

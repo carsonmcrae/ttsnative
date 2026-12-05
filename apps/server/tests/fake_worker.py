@@ -92,6 +92,7 @@ def tune(op: str, request: dict) -> dict:
     return {}
 
 
+sys.stdout.reconfigure(encoding="utf-8")
 history = []
 for line in sys.stdin:
     request = json.loads(line)
@@ -107,10 +108,15 @@ for line in sys.stdin:
         print(json.dumps({"id": request["id"], "ok": False, "error": "Boom"}), flush=True)
         continue
     if op == "noisy":
-        print("not json from a chatty library", flush=True)
+        for noise in ("not json from a chatty library", "null", "true", "[]", '"not a reply"', "42"):
+            print(noise, flush=True)
+        malformed = json.dumps({"id": request["id"], "ok": True, "op": "bad byte"}).encode("utf-8")
+        sys.stdout.buffer.write(malformed.replace(b"bad byte", b"\xff") + b"\n")
     if op == "private-stderr":
         print("private passage from a recording\n" * 10_000, file=sys.stderr, flush=True)
     reply = {"id": request["id"], "ok": True, "op": op}
+    if op == "noisy":
+        reply["detail"] = "Café"
     if op == "load":
         reply["device"] = request.get("device")
     if op == "synthesize" and request.get("output"):
@@ -121,4 +127,4 @@ for line in sys.stdin:
         reply.update(tune(op, request))
     if op == "history":
         reply["requests"] = history[:-1]
-    print(json.dumps(reply), flush=True)
+    print(json.dumps(reply, ensure_ascii=False), flush=True)

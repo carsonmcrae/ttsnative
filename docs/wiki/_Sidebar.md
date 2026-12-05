@@ -6,6 +6,7 @@
 - [Windows App](Windows-App)
 - [Getting Started](Getting-Started)
 - [Reading Documents](Reading-Documents)
+- [Narration Rules](Narration-Rules)
 - [Background Music and the Audio Mixer](Background-Music)
 - [Sound Effects](Sound-Effects)
 - [Exporting Audio](Exporting-Audio)

@@ -53,18 +53,22 @@ def remove_book_downloads(
     work_id: Annotated[str | None, Query(alias="workId", pattern=WORK_ID_PATTERN)] = None,
 ) -> IncludedBooksStatus:
     require_local_client(request, _BOOKS_LOCAL_ONLY)
-    status = services.catalog.remove_downloads(work_id)
-    services.storage.invalidate()
-    return status
+    try:
+        return services.catalog.remove_downloads(work_id)
+    finally:
+        services.storage.invalidate()
 
 
 @router.post("/{work_id}/open", status_code=201)
 def open_work(
     work_id: WorkId,
+    request: Request,
     services: ServicesDep,
     refresh_download: Annotated[bool, Query(alias="refreshDownload")] = False,
 ) -> DocumentDetail:
     """Add the book to the library (read through the ordinary document pipeline), or return it if it is there."""
+    if refresh_download:
+        require_local_client(request, _BOOKS_LOCAL_ONLY)
     try:
         return services.catalog.open(work_id, refresh_download=refresh_download)
     finally:

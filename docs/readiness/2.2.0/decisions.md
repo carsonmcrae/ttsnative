@@ -39,17 +39,8 @@ justify it.
 
 ## Future work, kept
 
-| #   | Opportunity                                            | Resolution | Prerequisites, and where the research is                                                                                                                 |
-| --- | ------------------------------------------------------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 22  | Whisper completeness check for recordings              | Defer      | Its own ADR; validate on other voices and microphones; an optional Settings download, advisory, run in the background. `docs/research/voice-quality.md`. |
-| 23  | Benchmark whisper-base.en                              | Defer      | Only if 22 goes ahead; a new model download needs approval.                                                                                              |
-| 24  | misaki pronunciation                                   | Defer      | Score the listening pack against the pre-registered rule, with a second listener. `docs/research/voice-library.md`.                                      |
-| 25  | Narrator programme                                     | Defer      | Counsel's licence template and written consent first (Owner, legal). `docs/legal/narrator-programme.md`.                                                 |
-| 26  | Another fine-tuning round                              | Defer      | A listening protocol with more than one listener; the last blind A/B tied. ADR-16.                                                                       |
-| 27  | The app's untraced memory growth (about 15 MB an hour) | Defer      | Accepted as documented in `docs/guides/performance.md`; trace with Chromium's memory-infra only if long sessions cause trouble.                          |
-| 28  | Music in exported audio                                | Defer      | Designed in `docs/architecture/background-music.md`, not built; wait until someone asks.                                                                 |
-| 29  | HTTPS for phones on the home network                   | Defer      | Needs a local certificate design that doesn't weaken pairing; LAN traffic stays plain HTTP and the LAN guide says so.                                    |
-| 30  | One shared audio context for music and effects         | Defer      | A refactor with no user benefit today.                                                                                                                   |
+The retained follow-ups are tracked in the [TTSNative backlog](../../backlog.md). The decisions above
+record what the 2.2.0 consolidation accepted or deferred at the time.
 
 ## Personal data and local cleanup
 

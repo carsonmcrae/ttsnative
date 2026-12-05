@@ -29,7 +29,7 @@ it('finds the newest valid copy for a manuscript without touching other entries'
   expect(first).not.toBe(second);
   expect(keepRecovery(first, DRAFT)).toBe(true);
   clock.mockReturnValue(20);
-  expect(keepRecovery(second, { ...DRAFT, title: 'At Flood Stage' })).toBe(true);
+  expect(keepRecovery(second, { ...DRAFT, title: 'At Flood Stage' }, true)).toBe(true);
   clock.mockReturnValue(30);
   expect(keepRecovery(recoveryKey('c'.repeat(32)), DRAFT)).toBe(true);
   const damaged = recoveryKey(ID);
@@ -40,6 +40,7 @@ it('finds the newest valid copy for a manuscript without touching other entries'
     key: second,
     updated: 20,
     draft: { title: 'At Flood Stage' },
+    protectPrevious: true,
   });
   clearRecovery(second);
   expect(newestRecovery(ID)).toEqual({ key: first, updated: 10, draft: DRAFT });

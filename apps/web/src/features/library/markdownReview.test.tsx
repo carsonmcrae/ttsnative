@@ -51,9 +51,26 @@ async function openReview(user = userEvent.setup()) {
 
 async function openEditor() {
   const review = await openReview();
-  const source = await review.panel.findByRole('textbox', { name: 'Markdown source' });
+  const source = await review.panel.findByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Markdown source',
+  });
   return { ...review, source };
 }
+
+it('indents a Markdown review draft and uses Escape to leave the editor without losing it', async () => {
+  mockApi({ ...BASE, [`POST ${REVIEW}`]: DRAFT });
+  const { user, panel, source } = await openEditor();
+  const start = SOURCE.indexOf('First line');
+  source.focus();
+  source.setSelectionRange(start, start);
+  await user.tab();
+  expect(source).toHaveFocus();
+  expect(source).toHaveValue(SOURCE.slice(0, start) + '\u2003' + SOURCE.slice(start));
+  await user.keyboard('{Escape}');
+  await user.tab();
+  expect(panel.getByRole('button', { name: 'Preview changes' })).toHaveFocus();
+  expect(source).not.toHaveValue(SOURCE);
+});
 
 it('shows actual line breaks, edits and previews, then opens the saved document', async () => {
   const edited = 'First line\nNew second line.\n\nA new paragraph.';

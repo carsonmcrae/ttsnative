@@ -2,19 +2,11 @@
 # Copyright (c) 2026 Carson McRae
 """Purpose: Optional Chatterbox Turbo engine (MIT) for zero-shot voice cloning, run out-of-process.
 
-Scope: Installs an isolated, locked environment (CPU or CUDA PyTorch) with uv plus checksum-pinned
-weights (verified before every worker load, re-downloaded by a repair), offers an in-place update when
-the worker lock has changed since the install, reports hardware-aware install options, and synthesises
-through ``WorkerClient`` using a custom profile's built studio voice or reference recording (or the
-model's built-in voice), with a delivery preset. A studio voice reads each sentence with the style
-prompt that fits it (questions, lively lines, dialogue, narration). Every sentence is seeded from its
-text (the same sentence always sounds the same), generated again with another seed when the clip is
-implausibly short or long for its text, then polished (edges, long pauses, loudness).
-Builds studio voices (``VoiceBuilder``) and fine-tunes them on an NVIDIA GPU (``VoiceTuner``, an epoch per call).
-Output is 24 kHz and carries Resemble's imperceptible Perth watermark.
-Does NOT belong: Profile storage/consent (``voices``), running uv and the install marker
-(``chatterbox_env.py``), how the worker is started (``worker_launch.py``), whether this PC can install it
-at all (``device_policy.py``) or the worker implementation (``apps/chatterbox-worker``).
+Scope: Installs, verifies and updates a locked CPU or CUDA runtime with checksum-pinned weights.
+Synthesizes custom or built-in voices with seeded retries and delivery presets, builds studio voices,
+and fine-tunes on NVIDIA GPUs. Output is 24 kHz with Resemble's Perth watermark.
+Does NOT belong: Profiles (``voices``), uv and install markers (``chatterbox_env.py``), worker launch
+(``worker_launch.py``), install prerequisites (``device_policy.py``), or the worker implementation.
 """
 
 from __future__ import annotations
@@ -65,7 +57,7 @@ from ltts.engines.worker_launch import prepare_vc_runtime, worker_argv, worker_e
 from ltts.errors import ConflictError, EngineUnavailableError
 from ltts.hardware import detect_gpus
 from ltts.jobs import JobContext
-from ltts.modelstore.store import Damage, ModelStore, describe_damage
+from ltts.modelstore.store import ModelStore, describe_damage
 
 log = logging.getLogger("ltts.engines.chatterbox")
 ARTIFACT = "chatterbox-turbo"
@@ -75,6 +67,8 @@ LOAD_TIMEOUT_S = 600.0
 ATTEMPTS = 3  # a clip that is implausibly short or long for its text is generated again, with another seed
 TAKE_STEP = 7_919  # seeds of successive takes are far apart, so retries of one take never repeat another
 NOT_INSTALLED = "Chatterbox isn't installed. Install it from Settings → Engines & models."
+UPDATE_REQUIRED = "Update the Chatterbox runtime in Settings → Engines & models before using it."
+LOCK_MISSING = "The Chatterbox dependency lock is unavailable. Repair or reinstall TTSNative."
 
 
 class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
@@ -91,7 +85,6 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
         self._training = False
         self._device = ChatterboxDevice(settings.path() / "chatterbox-device")
 
-    # -- paths & state ----------------------------------------------------
     @property
     def _venv(self) -> Path:
         return self._root / "venv"
@@ -110,12 +103,24 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
     def _installed_option(self) -> str | None:
         data = self._marker_data()
         option = data.get("extra") or data.get("option")
-        return str(option) if option else None
+        return str(option) if option in ("cpu", "cuda") else None
+
+    def _runtime_present(self) -> bool:
+        return self._installed_option() is not None and self._python.is_file()
+
+    def _require_lock(self) -> str:
+        digest = lock_digest(self._project)
+        if digest is None:
+            raise EngineUnavailableError(LOCK_MISSING, code="engine_runtime_damaged")
+        return digest
 
     def is_ready(self) -> bool:
+        current = lock_digest(self._project)
         return (
-            self._installed_option() is not None
-            and self._python.is_file()
+            not self._updating
+            and self._runtime_present()
+            and current is not None
+            and self._marker_data().get("lockSha256") == current
             and self._store.is_installed(ARTIFACT)
             and not self._store.damage(ARTIFACT)
         )
@@ -123,12 +128,11 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
     def update_available(self) -> bool:
         """The environment was built from another worker lock, or before locks were recorded (legacy marker)."""
         current = lock_digest(self._project)
-        return current is not None and self.is_ready() and self._marker_data().get("lockSha256") != current
+        return current is not None and self._runtime_present() and self._marker_data().get("lockSha256") != current
 
     def revision(self) -> str:
         return f"{ARTIFACT}/worker-5"  # 2: seeds, retries, polish, styles; 3-5: room tone (steady, capped)
 
-    # -- description ------------------------------------------------------
     def _options(self) -> list[InstallOption]:
         weights = self._store.artifact(ARTIFACT).total_bytes
         has_nvidia = any(gpu.vendor == "NVIDIA" for gpu in detect_gpus()) and sys.platform != "darwin"
@@ -147,11 +151,21 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
 
     def info(self) -> EngineInfo:
         ready = self.is_ready()
-        update = ready and self.update_available()
+        update = self.update_available()
         option = self._installed_option()
         device = self._initialized_device()
         damage = self._store.damage(ARTIFACT)
-        status, message = _status(damage, ready=ready, update=update)
+        status: EngineStatus = "needs_repair"
+        if damage:
+            message = describe_damage("The Chatterbox model", damage)
+        elif update:
+            message = UPDATE_REQUIRED
+        elif ready:
+            status, message = "ready", "Ready"
+        elif self._runtime_present():
+            message = LOCK_MISSING if lock_digest(self._project) is None else "The Chatterbox model needs repair."
+        else:
+            status, message = "not_installed", "Not installed"
         return EngineInfo(
             id=self.id,
             name="Chatterbox Turbo",
@@ -203,20 +217,20 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
             )
         ]
 
-    # -- install & update -------------------------------------------------
     def install(self, context: JobContext, option: str | None) -> dict[str, Any]:
         choice = option or next(o.id for o in self._options() if o.recommended)
         if choice not in {o.id for o in self._options()}:
             raise EngineUnavailableError("That install option isn't available on this computer.", code="invalid_option")
         if (blocked := install_blocker()) is not None:
             raise EngineUnavailableError(blocked, code="install_blocked")
+        digest = self._require_lock()
         uv = _require_uv()
         self._root.mkdir(parents=True, exist_ok=True)
         ensure_free_space(self._root, ENV_BYTES[choice], self._settings.min_free_disk_mb)
-        self.close()
-        self._marker.unlink(missing_ok=True)
+        with self._lock:
+            self.close()
+            self._marker.unlink(missing_ok=True)
         context.update(0.02, "Installing the Chatterbox runtime (PyTorch). This can take several minutes…", force=True)
-        digest = lock_digest(self._project)
         sync_environment(uv, self._project, self._venv, choice, context, update=False)
         context.update(0.4, "Downloading Chatterbox model files…", force=True)
         self._store.install(
@@ -227,42 +241,41 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
             lambda: context.canceled,
         )
         context.update(0.92, "Loading the model to verify the installation…", force=True)
-        loaded = self._verified_load(choice)
-        # Only a verified load marks the engine as installed.
+        loaded = self._verified_load(choice, digest, context)
         write_marker(self._marker, choice, digest, self._venv)
         return {"option": choice, "device": loaded.get("device")}
 
     def update(self, context: JobContext) -> dict[str, Any]:
-        """Re-sync the installed environment to the current worker lock, in place.
-
-        The previous marker (and with it the ready state) stays until the updated environment has loaded
-        the model, so a failed or canceled update keeps the old record and the update stays on offer.
-        """
+        """Re-sync in place and retain the inactive previous marker until the updated runtime loads."""
         choice = self._installed_option()
-        if choice is None or not self.is_ready():
+        if choice is None or not self._python.is_file():
             raise EngineUnavailableError("Install Chatterbox before updating it.", code="engine_not_installed")
+        digest = self._require_lock()
+        if not self.update_available():
+            raise ConflictError("The Chatterbox runtime is already up to date.", code="no_update")
         uv = _require_uv()
         ensure_free_space(self._root, UPDATE_FREE_BYTES, self._settings.min_free_disk_mb)
         previous = self._marker_data()
-        digest = lock_digest(self._project)
         with self._lock:
             self._updating = True  # synthesis must not start the worker while uv rewrites its packages
         try:
             self.close()
             context.update(0.02, "Updating the Chatterbox runtime to the latest locked packages…", force=True)
             sync_environment(uv, self._project, self._venv, choice, context, update=True)
+            context.update(0.9, "Loading the model to verify the update…", force=True)
+            loaded = self._verified_load(choice, digest, context)
+            write_marker(self._marker, choice, digest, self._venv, installed_at=previous.get("installedAt"))
         finally:
             with self._lock:
                 self._updating = False
-        context.update(0.9, "Loading the model to verify the update…", force=True)
-        loaded = self._verified_load(choice)
-        write_marker(self._marker, choice, digest, self._venv, installed_at=previous.get("installedAt"))
         log.info("chatterbox environment updated", extra={"lock_sha256": digest})
         return {"option": choice, "device": loaded.get("device"), "updated": True}
 
     @override
     def repair(self, context: JobContext) -> dict[str, Any]:
-        """Download again only the damaged weight files; the Python environment is left as it is."""
+        """Repair the weights and update an outdated runtime before it can be used."""
+        if self._runtime_present():
+            self._require_lock()
         self.close()
         self._store.install(
             ARTIFACT,
@@ -271,12 +284,21 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
             ),
             lambda: context.canceled,
         )
+        if self.update_available():
+            self.update(context)
         return {"artifact": ARTIFACT, "repaired": True}
 
-    def _verified_load(self, option: str) -> dict[str, Any]:
+    def _verified_load(self, option: str, digest: str, context: JobContext) -> dict[str, Any]:
         try:
             with self._lock:
-                loaded = self._ensure_worker(option)
+                context.check()
+                if self._require_lock() != digest:
+                    raise EngineUnavailableError(
+                        "The Chatterbox dependency lock changed during installation. Retry the installation.",
+                        code="engine_runtime_damaged",
+                    )
+                loaded = self._load(option)
+                context.check()
                 self._device.failure = None
                 return loaded
         except Exception:
@@ -291,7 +313,6 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
             shutil.rmtree(self._root, ignore_errors=True)
             self._store.remove(ARTIFACT)
 
-    # -- runtime ----------------------------------------------------------
     def _worker_argv(self) -> list[str]:
         return worker_argv(self._python, self._project)
 
@@ -301,6 +322,11 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
                 raise EngineUnavailableError(
                     "Chatterbox is being updated. Try again when the update finishes.", code="engine_updating"
                 )
+            if not self.is_ready():
+                self.close()
+                if self.update_available():
+                    raise EngineUnavailableError(UPDATE_REQUIRED, code="engine_runtime_damaged")
+                raise EngineUnavailableError(NOT_INSTALLED, code="engine_not_installed")
             device = option or self._device.target(self._installed_option())
             try:
                 return self._load(device)
@@ -321,10 +347,6 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
         if initialized is not None and initialized != device:
             self.close()
         if self._worker is None:
-            if self.update_available():
-                log.warning(
-                    "chatterbox runtime is older than the worker lock; update it in Settings → Engines & models"
-                )
             runtime_dir = prepare_vc_runtime(Path(sys.executable).parent, self._root)
             env = worker_environment(os.environ, runtime_dir)
             self._worker = WorkerClient(self._worker_argv(), env, self._root, self._settings.clone_worker_idle_unload_s)
@@ -358,8 +380,6 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
     def _call(self, op: str, timeout_s: float, **fields: Any) -> dict[str, Any]:
         """Run one worker op, starting the worker (and loading the model) first if needed."""
         with self._lock:
-            if not self.is_ready():
-                raise EngineUnavailableError(NOT_INSTALLED, code="engine_not_installed")
             loaded = self._ensure_worker()
             if self._worker is None:
                 raise EngineUnavailableError("Chatterbox could not start.", code="engine_load_failed")
@@ -417,12 +437,9 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
             output.unlink(missing_ok=True)
         return AudioClip(samples, rate)
 
-    # -- fine-tuning --------------------------------------------------------
     @override
     def start_tuning(self, takes: Sequence[TuningTake], conditioning: Path, epochs: int, seed: int) -> TuningProgress:
         with self._lock:
-            if not self.is_ready():
-                raise EngineUnavailableError(NOT_INSTALLED, code="engine_not_installed")
             if self._ensure_worker().get("device") != "cuda":
                 raise ConflictError(
                     "Fine-tuning needs an NVIDIA graphics card, and voice cloning installed for it.", code="needs_gpu"
@@ -460,7 +477,10 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
         with self._lock:
             try:
                 if self._worker is not None and self._worker.loaded:
-                    self._worker.call("tune_stop", STUDIO_TIMEOUT_S)
+                    if self.is_ready():
+                        self._worker.call("tune_stop", STUDIO_TIMEOUT_S)
+                    else:
+                        self.close()
             finally:
                 self._training = False
 
@@ -468,17 +488,6 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
 def _distance(ratio: float) -> float:
     """How far a clip's length is from typical for its text, either way (0 is typical)."""
     return abs(math.log(max(ratio, 1e-3)))
-
-
-def _status(damage: list[Damage], *, ready: bool, update: bool) -> tuple[EngineStatus, str]:
-    """The engine's status and the message shown with it: damaged files come first."""
-    if damage:
-        return "needs_repair", describe_damage("The Chatterbox model", damage)
-    if update:
-        return "ready", "Update available"
-    if ready:
-        return "ready", "Ready"
-    return "not_installed", "Not installed"
 
 
 def _require_uv() -> str:

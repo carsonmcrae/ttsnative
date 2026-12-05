@@ -28,7 +28,29 @@ The website's installation steps describe both screens.
 
 Both packages hold the same program and runtime from the same build. Both keep the user's files in
 `%LOCALAPPDATA%\com.ttsnative.desktop`, so someone can switch from one to the other without losing
-their library.
+their library. Switch channels with a version that supports the library's schema.
+
+## Earlier Windows versions
+
+The [Windows download page](https://ttsnative.com/download/#previous-versions) lists earlier
+eligible direct installers with release notes, checksums and detached updater signatures when
+available. The complete [GitHub release archive](https://github.com/carsonmcrae/ttsnative/releases)
+keeps each published version's own assets. The Microsoft Store
+delivers its current version. Use a separate Windows account or virtual machine for an earlier direct
+installer because both channels share the library within the same Windows account.
+
+The direct updater selects a newer official release. To use an older release, follow the
+[Windows app guide](https://github.com/carsonmcrae/ttsnative/wiki/Windows-App#return-to-an-earlier-version)
+and use a fresh library or an isolated copy from a compatible backup. Keep the Store copy and its
+library in their original Windows account. Direct setup in that same account would start against the
+shared library, even with the app installed in a different program folder. The documented isolated
+account/VM is the route for a historical direct version. Installed Store-to-direct compatibility is
+recorded only for the exact pairs tried. Offline test-signed MSIX results do not establish Store
+delivery or cross-channel rollback. [Installed Windows trials](windows-preservation-trial.md)
+
+See the [release retention policy](release-process.md#windows-installer-retention) for the published
+assets and [source instructions](../wiki/Installation.md#run-an-earlier-release-from-source) for
+using a separate source checkout.
 
 ## Signing the direct download
 
@@ -242,8 +264,9 @@ first. Neither failed submission below would have reached Microsoft with these c
   install failed. From the next version the message names the cause.
 - **Windows in S mode.** Microsoft's packaging guidance asks Store apps to run there. TTSNative's
   reader does; the voice-cloning engine can't (S mode runs nothing downloaded after install) and says
-  so. **Delete my data…** starts `cmd.exe`, which S mode also refuses; it needs another way to remove
-  the folders after the app has closed.
+  so. **Delete my data…** uses the main packaged executable to remove the two app folders after the
+  window and server close. Acceptance of the Store-signed package on S mode remains open.
+  [Microsoft's S mode test procedure](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-test-windows-s)
 - **LAN access in the Store build.** A full-trust package can listen on the network; check whether
   Windows' firewall prompt appears as it does for the direct install.
 

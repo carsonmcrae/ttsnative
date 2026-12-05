@@ -91,6 +91,7 @@ export function AdjustSectionDialog({
       open
       onOpenChange={() => onClose()}
       title="Adjust this section"
+      size="lg"
       description="Fix a title or a chapter that starts in the wrong place."
       footer={
         <>

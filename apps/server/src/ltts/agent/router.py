@@ -106,6 +106,12 @@ async def upload(
     return await upload_document(request, services, filename)
 
 
+@router.get("/document-details/{document_id}")
+def inspect_document(document_id: DocumentId, services: ServicesDep) -> DocumentDetail:
+    """Read a document's details and sections without changing its last opened time."""
+    return services.document_repo.get(document_id, opened=False)
+
+
 @router.post("/read-requests", status_code=201)
 def read_request(body: ReadRequest, agent: Native, services: ServicesDep) -> ReadCreated:
     services.document_repo.get(body.document_id)

@@ -12,12 +12,12 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -40,7 +40,15 @@ from ltts.recovery_portable import (
     verify_archive,
 )
 from ltts.recovery_router import RecoveredCopy, _inside, _local
+from ltts.recovery_update_backups import (
+    AUTOMATIC_BACKUPS_TO_KEEP,
+    forget_update_backup,
+    record_update_backup,
+    tracked_update_backups,
+    update_backup_record,
+)
 from ltts.storage_router import require_host
+from ltts.system import app_version
 
 _ID = r"^[0-9a-f]{32}$"
 ArchiveId = Annotated[str, RoutePath(pattern=_ID)]
@@ -54,6 +62,7 @@ router = APIRouter(prefix="/api/recovery/archives", tags=["portable backup"], de
 class PortableRequest(ApiModel):
     model_config = ConfigDict(extra="forbid")
     scope: Scope
+    origin: Literal["pre-update"] | None = None
 
 
 class ArchiveInfo(ApiModel):
@@ -64,6 +73,8 @@ class ArchiveInfo(ApiModel):
     created_at: datetime | None
     contents: dict[str, int]
     compatible: bool
+    origin: Literal["pre-update"] | None = None
+    source_version: str | None = None
 
 
 def _root(services: ServicesDep) -> Path:
@@ -127,20 +138,23 @@ class ArchiveResponse(FileResponse):
             await super().__call__({**scope, "extensions": {}}, receive, send)
 
 
-def _info(path: Path, manifest: PortableManifest | None, size: int) -> ArchiveInfo:
+def _info(path: Path, manifest: PortableManifest | None, entry: os.stat_result) -> ArchiveInfo:
     contents: dict[str, int] = {}
     if manifest:
         for member in manifest.files:
             category = member.path.split("/", 1)[0]
             contents[category] = contents.get(category, 0) + member.bytes
+    update = update_backup_record(path, entry) if manifest else None
     return ArchiveInfo(
         id=path.stem,
-        size=size,
+        size=entry.st_size,
         scope=manifest.scope if manifest else None,
         schema_version=manifest.schema_version if manifest else None,
         created_at=manifest.created_at if manifest else None,
         contents=contents,
         compatible=manifest is not None,
+        origin="pre-update" if update else None,
+        source_version=update.source_version if update else None,
     )
 
 
@@ -157,14 +171,34 @@ def list_archives(services: ServicesDep) -> list[ArchiveInfo]:
         except ConflictError:
             manifest = None
         try:
-            records.append(_info(path, manifest, _archive_stat(path).st_size))
+            records.append(_info(path, manifest, _archive_stat(path)))
         except NotFoundError:
             continue
     return sorted(records, key=lambda item: item.created_at.isoformat() if item.created_at else "", reverse=True)
 
 
+def _rotate_update_backups(newest: Path) -> None:
+    older = sorted(
+        ((path, record) for path, record in tracked_update_backups(newest.parent) if path != newest),
+        key=lambda backup: (backup[1].created_at, backup[0].stem),
+        reverse=True,
+    )
+    # The verified replacement is reserved by the creator. Try locked copies again next time.
+    for path, record in older[AUTOMATIC_BACKUPS_TO_KEEP - 1 :]:
+        with suppress(ConflictError, NotFoundError, OSError), _archive_use(path, remove=True):
+            if record == update_backup_record(path, _archive_stat(path)):
+                path.unlink()
+                forget_update_backup(path)
+
+
 @router.post("", status_code=201)
-def make_archive(body: PortableRequest, services: ServicesDep) -> ArchiveInfo:
+def make_archive(body: PortableRequest, request: Request, services: ServicesDep) -> ArchiveInfo:
+    if body.origin == "pre-update":
+        require_host(request, services)
+        if body.scope != "complete":
+            raise ConflictError(
+                "An automatic update backup must include the complete library.", code="backup_incomplete"
+            )
     if not _ARCHIVING.acquire(blocking=False):
         raise ConflictError("A library backup is already being created.", code="backup_busy")
     try:
@@ -173,7 +207,18 @@ def make_archive(body: PortableRequest, services: ServicesDep) -> ArchiveInfo:
         path = _inside(root, f"{uuid4().hex}.zip")
         with _archive_use(path):
             manifest = create_archive(services.db.path.parent, path, body.scope, services.settings.min_free_disk_mb)
-            info = _info(path, manifest, _archive_stat(path).st_size)
+            entry = _archive_stat(path)
+            if body.origin == "pre-update":
+                try:
+                    record_update_backup(path, entry, app_version(services), manifest.created_at)
+                except (ConflictError, OSError) as exc:
+                    services.storage.invalidate()
+                    raise ConflictError(
+                        "The backup was saved, but could not be marked as an update backup. Try again.",
+                        code="backup_tracking_failed",
+                    ) from exc
+                _rotate_update_backups(path)
+            info = _info(path, manifest, entry)
         services.storage.invalidate()
         return info
     finally:
@@ -195,7 +240,10 @@ def remove_archive(archive_id: ArchiveId, services: ServicesDep) -> Response:
     path = _item(services, archive_id)
     with _archive_use(path, remove=True):
         try:
+            update = update_backup_record(path, _archive_stat(path))
             path.unlink(missing_ok=True)
+            if update:
+                forget_update_backup(path)
         except OSError as exc:
             raise ConflictError("Close any open backup files and try again.", code="backup_remove_failed") from exc
     services.storage.invalidate()
@@ -206,8 +254,8 @@ def remove_archive(archive_id: ArchiveId, services: ServicesDep) -> Response:
 def verify_portable(archive_id: ArchiveId, services: ServicesDep) -> ArchiveInfo:
     path = _item(services, archive_id)
     with _archive_use(path):
-        size = _archive_stat(path).st_size
-        return _info(path, verify_archive(path), size)
+        entry = _archive_stat(path)
+        return _info(path, verify_archive(path), entry)
 
 
 @router.post("/{archive_id}/restore-copy", status_code=201)

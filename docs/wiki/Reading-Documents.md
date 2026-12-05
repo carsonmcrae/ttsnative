@@ -14,7 +14,9 @@
 A file's contents must match its extension: a text file renamed to `.pdf`, for example, is refused.
 Password-protected PDFs are refused too; remove the password and upload the file again.
 
-TTSNative processes files on your computer and keeps the imported source with the library document so you can download it later.
+TTSNative processes files on your computer and keeps the original so you can download it later.
+For FictionBook (`.fb2` or `.fb2.zip`) and older unprotected Kindle books (`.mobi`), the Library
+shows author and language when available. You can edit the author in the document's details.
 
 Markdown line breaks stay inside a paragraph. Blank lines start another paragraph. See [Writing desk and Markdown review](../guides/writing-desk.md) to create a new manuscript or review a file before adding it.
 
@@ -70,6 +72,22 @@ The change is saved with the document, and the player and the longer pause betwe
 it at once. Documents added before chapter detection improved can be fixed this way without
 uploading them again.
 
+## Immersive Reading Mode
+
+From TTSNative 2.6.0, the **Immersive reading mode** icon opens a centered, scrolling column.
+Switching views keeps narration, highlighting, your place and selection actions.
+
+The compact toolbar shows progress, playback, **Contents** and **Reading preferences**. In the
+three-dot **Reading controls** menu, toggle the toolbar, choose **Show audio player**, or toggle
+fullscreen where available. Click or tap outside to close the menu. The TTSNative logo or **Home**
+in the hidden toolbar’s menu opens the Library and leaves fullscreen. **Exit immersive reading
+mode** returns to the full Reader. **Escape** closes open controls or leaves fullscreen first.
+
+**Reading zoom** in **Reading controls** scales text and page width from 80% to 200%, even in
+fullscreen. The device remembers zoom, which you can reset to 100%. **App theme** applies across
+the app, and the book keeps its [paragraph indentation](#paragraph-indentation). See
+[Reading experiences](#reading-experiences) for the **Immersive** audio preset.
+
 ## Scanned PDFs
 
 TTSNative reads a PDF's text layer first. For pages with little or no text, it can use optional
@@ -107,12 +125,10 @@ editing recognized text takes place on the computer.
 
 ## Headers, page numbers and footnote markers
 
-Printed pages repeat things that sound wrong read aloud. When a document is added, TTSNative looks
-for them and skips them when reading. Nothing is deleted, and you can undo it.
+TTSNative identifies repeated page details when you add a document. The original text stays visible.
 
-- **Running headers and footers** (PDFs): a line at the top or bottom of the page that repeats on at
-  least 40% of the pages, and on three pages or more, such as the book's title or
-  "The Silent Harbour 57". The numbers in it don't matter.
+- **Running headers and footers** (PDFs): repeated lines at page edges, including book-wide titles
+  and chapter-specific titles that alternate across a stretch of pages.
 - **Page numbers**: "12", "Page 12", "12 of 300", "- 12 -" or Roman numerals at the top or bottom of
   a PDF page, when they count along with the pages. In other formats, paragraphs that only say
   "Page 12", "12 of 300" or "- 12 -", when at least three of them count up through the document.
@@ -127,9 +143,7 @@ for them and skips them when reading. Nothing is deleted, and you can undo it.
   "[3, 4]", "[5–7]" or "[12, 15–17]", followed by a space, punctuation or the end of the sentence. The
   document must have a References or Bibliography section, or at least three of them.
 
-It errs on the side of reading: PDFs of fewer than three pages get no header or page-number finds,
-and years, measurements (20 m², 3.5 kg), decimals, list numbers, chapter numbers, chapter titles from
-the PDF's outline, verse numbers and a heading that appears on a couple of pages are kept. Brackets
+The automatic check errs on the side of reading. It keeps chapter headings and other uncertain text. Brackets
 in code and mathematics are always read: `array[3]`, `x[i+1]`, `matrix[2][3]`, `list[-1]`, an
 interval such as [0, 1], "returns [3]", a reference list's own "[1] Smith", and any sentence with
 operators such as `=` or `+` in it, where superscripts aren't footnote markers either (a² + b² = c²).
@@ -140,6 +154,17 @@ note at the top of the reader says what was skipped. Open it (**Review**) to see
 and choose any sentence to show it in the text, press **Read them all again** to undo the cleanup, or
 **Skip them again** to put it back.
 
+For a PDF, open **Reading settings → PDF page cleanup** to choose whether this book reads running
+headers, footers and page numbers. If the PDF has saved page-edge layout, add a missed header or
+footer as one complete line per entry. Matching text in the body stays in narration. For older or
+scanned PDFs without that layout, select a missed occurrence and choose **Ignore in narration**.
+
+For other books with recognized page text, use **Reading settings → Headers and footers**. This
+includes actual Word header and footer parts and page text explicitly marked in HTML, EPUB, or
+legacy MOBI. Word variants appear once per distinct part because the reading copy has no Word
+pagination. For books without reliable markers, select the text and choose **Ignore in narration**.
+Existing copies may need to be reimported to pick up the structure.
+
 To skip any sentence yourself, select it, choose **Voice & effect** and press **Skip when reading**.
 **Read this sentence** brings back a skipped one, including one the cleanup skipped. Sentences you
 skip yourself stay skipped when you undo the cleanup.
@@ -147,9 +172,8 @@ skip yourself stay skipped when you undo the cleanup.
 The listening time on library cards and in the reader counts only what is read aloud, and changes as
 soon as you skip a sentence, read one again or undo the cleanup.
 
-Documents added before this version aren't searched again. Numbers in brackets such as "[12]" are now
-read aloud in them (they used to be dropped, and array indexes with them); add a document again to
-have its citation markers and footnotes found.
+Existing PDFs keep their original detection results. Reimport a text PDF to run the newer detector
+and record its available page-edge layout in a new library copy.
 
 ## Pasting text
 
@@ -222,6 +246,27 @@ Styled sentences are underlined with a soft tint; hover over one, or use a scree
 how it's styled. A sentence's own voice comes first, then the character's voice, the dialogue voice
 for quoted speech, and your reading voice. Exports use the same voices as playback. Deleting a
 custom voice hands its sentences back to the reading voice.
+
+## Narration rules
+
+Open **Reading settings → Narration rules → Add rule** to adjust the pace of sentences containing
+bold or italic text, or add pauses after paragraphs and headings. See [Narration rules](Narration-Rules)
+for previews, supported voices and formats, and how rules apply to exports and backups.
+
+## Ignore part of a sentence in narration
+
+Select a word, phrase, or symbol and choose **Ignore in narration**. In “She found [page 12] the
+missing letter,” select “[page 12]” to hear “She found the missing letter.” Omitted text stays
+visible, searchable, and available to copy and download. Playback and new audio exports omit it
+from speech. For a whole sentence, use **Skip** in **Voice & effect**.
+
+From a focused sentence, use **Shift + Right Arrow** to select from the beginning or
+**Shift + Left Arrow** to select from the end. Press **Tab** to reach the selection tools.
+
+Choose **Read aloud again** on marked text, or use the keyboard in the section's **Ignored text** list.
+Omissions stay with the book in backups and on paired phones. Reimport starts a fresh copy. Pause an
+active export before changing omissions. Edits around an unchanged sentence keep its omissions.
+If an edit overlaps or makes an omission ambiguous, restore narration, edit, and select the new text.
 
 ## Fixing a word's pronunciation
 
@@ -315,14 +360,31 @@ background music that plays quietly under the narration once you turn it on. See
 
 ## Reading text
 
-Settings → Appearance changes how the text looks on this device: **Text size** (Small to Extra
-large), **Line spacing** (Compact, Normal, Relaxed), **Typeface** (Serif or Sans serif) and **Letter
-and word spacing** (Normal or Wider, which many readers with dyslexia find easier), with a preview.
-**Contrast → High** darkens text and lines and outlines the sentence being read; it also turns on by
-itself when your system asks for more contrast. In Windows high-contrast themes the app uses your
-theme's colours. **Playback highlighting** lets you choose sentence and individual-word tracking,
-sentence highlighting alone, or turn visual highlighting off. Word tracking uses measured timings
-where the voice provides them.
+Preview device font, size and spacing in **Settings → Appearance → Reading appearance**. Set width,
+margins, alignment, headings and first-line indent under **Page and chapter layout**. App-wide
+**Paper** gives warm pages and classic headings. [Appearance settings](Settings-and-Models#appearance)
+
+In **Reading settings**, turn **Customize appearance for this book** on for a layout on this device
+or off for device defaults. Authored formatting and saved paragraph overrides stay. **Playback
+highlighting** offers sentence and word tracking, sentences only, or off. Word tracking uses
+measured timings when the voice provides them.
+
+### Paragraph indentation
+
+**Reading settings → Indent paragraphs** sets the book’s first-line default on this device. On the
+computer running TTSNative, choose **Edit text**, select a paragraph, set **Paragraph indentation**
+and select **Save edit**. Use **Tab** to indent and **Shift+Tab** to remove the indent. Press
+**Escape**, then **Tab** or **Shift+Tab**, to move to other controls and keep the edit.
+
+- **Use book default** follows **Indent paragraphs** on the device where you read.
+- **Indent** indents the first line even with the book default off.
+- **No indent** keeps the first line flush even with the book default on.
+
+Individual choices stay with the book, including on paired phones and in backups. Splitting a
+paragraph passes its choice to the new paragraphs. Removing a paragraph removes its choice.
+Undoing a split in **Edit history** restores the previous paragraph and indentation. Restoring the
+original text returns restored paragraphs to **Use book default**. For automatic pauses after
+paragraphs, use [narration rules](#narration-rules).
 
 ## Resume
 
@@ -378,24 +440,20 @@ several documents at once.
 
 ## Included books
 
-Turn on **Included books** in Settings on the computer to show **Explore** in the Library. Source
-installations already have the books for offline use. On the packaged Windows app, choose **Download
-and read** on any book to download that individual EPUB from the published catalog on GitHub and
-verify it against the catalog's checksum. The app keeps the downloaded book in your data folder.
+Turn on **Included books** in Settings to see 26 public-domain titles in **Explore**. In the
+Windows app, choose **Download and read** for offline access. Source installations already have
+these EPUBs. **Where these books come from** lists each edition's rights and source.
 
-Explore offers 25 public-domain works grouped by kind, each with its cover, description, content notes and where its
-rights stand: every book is public domain in the United States, and each card says where else it is
-known to be free from the author's death year, naming the countries where a longer term still runs. **Read**
-adds a book to your library, where it behaves like any other document (progress, bookmarks, voices,
-export); **Continue** opens it again. **Hide** removes a book from Explore without touching your
-library, and **Show hidden books** brings it back. **Where these books come from** names each edition
-and source.
+The World English Bible Updated includes both testaments and the Deuterocanon/Apocrypha. Filter
+**Contents** by a chapter name like `John 3`, or search for words from a passage in this read-aloud edition.
 
-Choose **Remove download** on a book's card on the computer, or remove all downloaded book files in
-Settings to free the EPUB cache. Books already added to your library keep their text, progress,
-bookmarks and voice settings. **Continue** opens that library copy. **Download and open** restores
-the EPUB and opens the same book. Turning Included books off hides Explore and leaves your library
-and downloaded files available for later.
+On the computer, use **Remove download** in **Explore** or **My library**, or choose **Remove book
+downloads** in Settings. Your saved originals and personal data stay in your library. **Continue**
+opens the same book and you can restore its download. Narration uses a separate audio cache.
+
+**Remove from library…** permanently deletes the book's library copy and its personal data. The
+database can reuse space without shrinking. You can download a fresh copy from Explore. **Hide**,
+**Show hidden books**, and the **Included books** switch change visibility and keep your files.
 
 ## Reading experiences
 
@@ -434,4 +492,5 @@ print**, then **Save as PDF** in the system print dialog. The system dialog cont
 Open the document's menu on its card in the Library, choose **Delete…** and confirm; with several
 documents selected, **Delete** in the selection bar removes them together. The document, its reading
 progress, bookmarks and every choice made for it (voices, sentence styling, sound effects) are
-permanently removed from your computer. An included book can be opened again from Explore.
+permanently removed from your computer. For an individual included book, use **Remove from
+library…** and return to Explore to open it again.

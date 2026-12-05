@@ -40,7 +40,7 @@ export function PageHeader({ title, description, actions, eyebrow }: Readonly<Pa
   );
 }
 
-function Panel({
+export function Panel({
   children,
   className,
   as: Tag = 'div',

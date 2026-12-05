@@ -14,14 +14,14 @@ from __future__ import annotations
 import codecs
 import re
 from collections import Counter
-from html.parser import HTMLParser
 from pathlib import Path
 
 from ltts.documents.extract_markdown import SectionBuilder
 from ltts.documents.extract_text import decode_bytes, read_structured_source
-from ltts.documents.html_text import BLOCKS, HEADINGS, BlockBuilder
+from ltts.documents.html_page_markers import PageMarkerParser, is_hidden
+from ltts.documents.html_text import BLOCKS, HEADINGS, BlockBuilder, active_emphasis
 from ltts.documents.normalize import clean_inline
-from ltts.documents.structures import ExtractedSection, Extraction, ExtractionLimits
+from ltts.documents.structures import ExtractedSection, Extraction, ExtractionLimits, Furniture
 from ltts.errors import DocumentExtractionError
 
 _DROP = {
@@ -80,22 +80,11 @@ def _closed_by(open_tag: str, tag: str) -> bool:
     return (open_tag == "p" and tag in _CLOSES_P) or (open_tag == tag and tag in _NO_SELF_NESTING)
 
 
-def _hidden(tag: str, values: dict[str, str | None]) -> bool:
-    style = (values.get("style") or "").lower().replace(" ", "")
-    return (
-        "hidden" in values
-        or (values.get("aria-hidden") or "").strip().lower() == "true"
-        or "display:none" in style
-        or "visibility:hidden" in style
-        or (tag == "dialog" and "open" not in values)
-    )
-
-
-class _PageReader(HTMLParser):
+class _PageReader(PageMarkerParser):
     """Feeds visible text to three builders: the whole page, ``<main>`` and ``<article>`` content."""
 
     def __init__(self, max_chars: int) -> None:
-        super().__init__(convert_charrefs=True)
+        super().__init__()
         self.title_parts: list[str] | None = None
         self.page, self.main, self.article = BlockBuilder(), BlockBuilder(), BlockBuilder()
         self._max_chars = max_chars
@@ -118,7 +107,7 @@ class _PageReader(HTMLParser):
         values = dict(attrs)
         role = (values.get("role") or "").strip().lower()
         landmark_header = tag == "header" and not (self._flags[_MAIN] or self._flags[_ARTICLE])
-        if tag in _DROP or role in _DROP_ROLES or landmark_header or _hidden(tag, values):
+        if tag in _DROP or role in _DROP_ROLES or landmark_header or is_hidden(tag, values):
             return _DROPPED
         if tag == "main" or role == "main":
             return _MAIN
@@ -145,7 +134,10 @@ class _PageReader(HTMLParser):
                 code="text_limit",
             )
 
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+    def can_mark_page_text(self) -> bool:
+        return not self._flags[_DROPPED]
+
+    def start_element(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag == "title" and self.title_parts is None and not self._open["svg"]:
             self.title_parts, self._in_title = [], True
         while self._stack and _closed_by(self._stack[-1][0], tag):
@@ -153,14 +145,14 @@ class _PageReader(HTMLParser):
         flags = self._classify(tag, attrs)
         for builder in self._targets():
             if not flags & _DROPPED:
-                builder.start(tag, attrs)
+                builder.start(tag, attrs, active_emphasis(self._open))
             elif tag in BLOCKS or tag in _CLOSES_P:
                 builder.flush()  # a dropped block still separates the paragraphs around it
         if tag not in _VOID:
             self._push(tag, flags)
         self._check_size()
 
-    def handle_endtag(self, tag: str) -> None:
+    def end_element(self, tag: str) -> None:
         self._in_title = self._in_title and tag != "title"
         if tag not in _VOID and not self._open[tag]:
             return  # a stray end tag
@@ -173,11 +165,17 @@ class _PageReader(HTMLParser):
             builder.end(tag)
         self._check_size()
 
-    def handle_data(self, data: str) -> None:
+    def read_text(self, data: str) -> None:
         if self._in_title and self.title_parts is not None:
             self.title_parts.append(data)
         for builder in self._targets():
-            builder.text(data)
+            builder.text(data, active_emphasis(self._open))
+
+    def read_page_text(self, kind: Furniture, text: str) -> None:
+        # Explicit print text belongs with the book even when it surrounds its main or article.
+        for builder in (self.page, self.main, self.article):
+            builder.page_text(kind, text)
+        self._check_size()
 
     def close(self) -> None:
         super().close()
@@ -187,9 +185,9 @@ class _PageReader(HTMLParser):
 
     def content(self) -> BlockBuilder:
         """``<main>`` when it has text, then the page's articles, then everything visible."""
-        if self.main.blocks:
+        if any(block.furniture is None for block in self.main.blocks):
             return self.main
-        return self.article if self.article.blocks else self.page
+        return self.article if any(block.furniture is None for block in self.article.blocks) else self.page
 
 
 def _sections(content: BlockBuilder, first_title: str) -> list[ExtractedSection]:

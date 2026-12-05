@@ -9,6 +9,7 @@ import { Play, Square } from 'lucide-react';
 import { useEffect, useId, useRef } from 'react';
 import type { DesignCandidate } from '@/api/voiceDesignerQueries';
 import { Button } from '@/components/ui/Button';
+import { ErrorReference } from '@/components/ui/ErrorReference';
 import { Badge } from '@/components/ui/Feedback';
 import { cn } from '@/lib/cn';
 import { useClipPlayer } from './useClipPlayer';
@@ -85,9 +86,10 @@ export function VoiceDesignResults({
               </Button>
             </div>
             {player.failed === candidate.previewUrl ? (
-              <p role="alert" className="mt-1 text-sm text-danger">
-                Couldn’t play this sample. Try playing it again.
-              </p>
+              <div role="alert" className="mt-1 text-sm text-danger">
+                <p>Couldn’t play this sample. Try playing it again.</p>
+                <ErrorReference />
+              </div>
             ) : null}
           </div>
         );

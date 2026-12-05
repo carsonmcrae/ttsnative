@@ -26,6 +26,7 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { useEngines } from '@/api/queries';
 import type { EngineInfo } from '@/api/types';
+import { BrandHomeLink } from '@/components/ui/BrandHomeLink';
 import { cn } from '@/lib/cn';
 import { readDeviceSetting, saveDeviceSetting } from '@/lib/deviceSettings';
 import { isDesktop } from '@/lib/desktop';
@@ -77,22 +78,6 @@ const NAV: readonly {
 ];
 const NAV_GROUPS = ['Documents', 'Voice tools', 'App'];
 const SIDEBAR = 'ttsnative.sidebar.collapsed';
-
-function Brand() {
-  return (
-    <Link
-      to="/library"
-      aria-label="TTSNative Home"
-      title="Library home"
-      className="flex min-w-0 items-center gap-2.5 rounded-md focus-visible:outline-2 focus-visible:outline-accent"
-    >
-      <img src="/favicon.svg" alt="" className="size-8 shrink-0" />
-      <span className="truncate text-[15px] font-bold tracking-tight group-data-[collapsed=true]:sr-only">
-        TTS<span className="text-accent-text">Native</span>
-      </span>
-    </Link>
-  );
-}
 
 /** Sidebar status for the default voice engine (and whether the local server answers at all). */
 function engineStatus(offline: boolean, engines: readonly EngineInfo[] | undefined) {
@@ -166,11 +151,12 @@ function Sidebar({ onSearch }: Readonly<{ onSearch: () => void }>) {
   }
   return (
     <aside
+      data-immersive-shell-chrome
       data-collapsed={collapsed}
-      className="group hidden w-(--app-sidebar-width) shrink-0 flex-col gap-4 border-r border-line bg-surface px-2.5 py-3 md:flex"
+      className="group hidden w-(--app-sidebar-width) shrink-0 flex-col gap-4 border-r border-line bg-sidebar px-2.5 py-3 md:flex"
     >
       <div className="flex min-h-9 items-center justify-between px-1 group-data-[collapsed=true]:flex-col group-data-[collapsed=true]:gap-2 group-data-[collapsed=true]:px-0">
-        <Brand />
+        <BrandHomeLink />
         <button
           type="button"
           aria-label={label}
@@ -229,7 +215,10 @@ function Shell() {
       <UpdatesProvider>
         {/* overflow-clip, not hidden: a hidden box can still be scrolled by scrollIntoView or focus,
           which slid the whole shell up and left the sidebar ending mid-screen. */}
-        <div className="flex h-dvh flex-col overflow-clip [--app-sidebar-width:0px] md:[--app-sidebar-width:15rem] md:has-[aside[data-collapsed=true]]:[--app-sidebar-width:3.75rem]">
+        <div
+          data-app-shell
+          className="flex h-dvh flex-col overflow-clip [--app-sidebar-width:0px] md:[--app-sidebar-width:15rem] md:has-[aside[data-collapsed=true]]:[--app-sidebar-width:3.75rem]"
+        >
           <a
             href="#main"
             className="sr-only z-50 rounded-md bg-accent px-3 py-2 text-accent-fg focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
@@ -240,16 +229,21 @@ function Shell() {
           <div className="flex min-h-0 flex-1">
             <Sidebar onSearch={openSearch} />
             <div className="flex min-w-0 flex-1 flex-col">
-              <div className="flex items-center gap-2 border-b border-line bg-surface px-3 py-1 md:hidden">
+              <div
+                data-immersive-shell-chrome
+                className="flex items-center gap-2 border-b border-line bg-sidebar px-3 py-1 md:hidden"
+              >
                 <div className="min-w-0 flex-1">
                   <SearchTrigger onOpen={openSearch} />
                 </div>
                 <WebsiteLink />
               </div>
               <ConnectionBanner />
-              <UpdateNotice />
-              <OptionalSetupNotice />
-              <WhatsNew version={appVersion()} />
+              <div data-immersive-shell-chrome>
+                <UpdateNotice />
+                <OptionalSetupNotice />
+                <WhatsNew version={appVersion()} />
+              </div>
               <div className="relative flex min-h-0 flex-1 flex-col">
                 <ChapterInsertionProvider>
                   <main
@@ -257,17 +251,24 @@ function Shell() {
                     tabIndex={-1}
                     className="relative min-h-0 flex-1 scrollbar-thin overflow-y-auto focus:outline-none"
                   >
-                    <WalkthroughCard />
-                    <GuideSpotlight />
+                    <div data-immersive-shell-chrome>
+                      <WalkthroughCard />
+                      <GuideSpotlight />
+                    </div>
                     <Outlet />
                   </main>
-                  <AssistantLauncher />
+                  <div data-immersive-shell-chrome>
+                    <AssistantLauncher />
+                  </div>
                 </ChapterInsertionProvider>
               </div>
-              <PlayerBar />
+              <div data-app-player className="shrink-0">
+                <PlayerBar />
+              </div>
               <nav
+                data-immersive-shell-chrome
                 aria-label="Main"
-                className="grid grid-cols-7 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+                className="grid grid-cols-7 border-t border-line bg-sidebar pb-[env(safe-area-inset-bottom)] md:hidden"
               >
                 {NAV.filter((item) => !item.hostOnly).map((item) => (
                   <NavLink
@@ -277,7 +278,7 @@ function Shell() {
                     className={({ isActive }) =>
                       cn(
                         'relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium',
-                        isActive ? 'text-accent-text' : 'text-muted',
+                        isActive ? 'bg-accent-soft text-accent-text' : 'text-muted',
                       )
                     }
                   >

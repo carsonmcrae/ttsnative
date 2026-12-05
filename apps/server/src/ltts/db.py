@@ -376,6 +376,27 @@ MIGRATIONS: tuple[str, ...] = (
     "ALTER TABLE document_sources ADD COLUMN edited_markdown TEXT;",
     # 25: private Writing Desk revision metadata and deduplicated chapter history.
     MANUSCRIPT_HISTORY_SCHEMA,
+    # 26: optional book narration rules and the authored emphasis spans they match.
+    """
+    ALTER TABLE segments ADD COLUMN emphasis_json TEXT NOT NULL DEFAULT '[]';
+    CREATE TABLE IF NOT EXISTS document_narration_rules (
+        document_id TEXT PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,
+        rules_json TEXT NOT NULL
+    );
+    """,
+    # 27: display-only paragraph indentation and its reversible edit history.
+    """
+    CREATE TABLE IF NOT EXISTS paragraph_indents (
+        document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+        paragraph_idx INTEGER NOT NULL,
+        indentation TEXT NOT NULL CHECK (indentation IN ('indent', 'no-indent')),
+        PRIMARY KEY (document_id, paragraph_idx)
+    );
+    ALTER TABLE paragraph_edits ADD COLUMN before_indents TEXT;
+    ALTER TABLE paragraph_edits ADD COLUMN after_indents TEXT;
+    """,
+    # 28: preserve the language declared in imported book metadata.
+    "ALTER TABLE document_details ADD COLUMN language TEXT;",
 )
 
 

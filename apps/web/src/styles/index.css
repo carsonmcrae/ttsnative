@@ -1,100 +1,73 @@
 /* SPDX-License-Identifier: MIT */
 /* Copyright (c) 2026 Carson McRae */
 /*
- * Purpose: Design-system foundation: semantic colour tokens (light + dark), typography, radii,
+ * Purpose: Design-system foundation: semantic colour utilities, typography, radii,
  *   shadows, focus rings, motion preferences, high contrast and forced colours, and the reader's
  *   text styles.
  * Scope: Tailwind v4 entry point. Components use semantic utilities (bg-surface, text-muted,
  *   border-line, bg-accent…) rather than raw palette colours, so themes stay consistent.
- * Does NOT belong: Component-specific styling (kept in components via utilities).
+ * Does NOT belong: Palette values (theme.css) and component-specific styling.
  */
 @import 'tailwindcss';
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/literata';
+@import './theme.css';
+@import './document-appearance.css';
+@import './background-design.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-:root {
-  /* Contrast targets: text ≥ 7:1, muted ≥ 4.5:1, subtle ≥ 4.5:1 against --bg and --surface. */
-  --bg: #f7f6f3;
-  --surface: #ffffff;
-  --surface-2: #f1efeb;
-  --surface-3: #e8e5df;
-  --line: #e2dfd8;
-  --line-strong: #cbc7be;
-  --text: #1c1b19;
-  --muted: #57534c;
-  --subtle: #6b665e;
-  --accent: #4f46e5;
-  --accent-hover: #4338ca;
-  --accent-fg: #ffffff;
-  --accent-soft: #eef0ff;
-  --accent-text: #4338ca;
-  --highlight: rgb(79 70 229 / 0.13);
-  --highlight-line: rgb(79 70 229 / 0.55);
-  --success: #15803d;
-  --success-soft: #e9f7ee;
-  --warning: #a14a07;
-  --warning-soft: #fdf3e5;
-  --danger: #b91c1c;
-  --danger-soft: #fdecec;
-  --overlay: rgb(20 18 15 / 0.45);
-  --shadow-color: 30 25 15;
+[data-app-shell]:has(:is([data-immersive-reader], [data-composer-focus])) {
+  --app-sidebar-width: 0px;
+  background: var(--bg);
 }
 
-/* High contrast (Settings → Appearance, or the OS asking for more contrast): text and lines darker,
-   highlights outlined, so nothing depends on a faint tint. */
-.contrast-more {
-  --muted: #2f2c27;
-  --subtle: #3b3833;
-  --line: #8c877d;
-  --line-strong: #4f4b44;
-  --accent: #3730a3;
-  --accent-hover: #312e81;
-  --accent-text: #312e81;
-  --highlight: rgb(55 48 163 / 0.22);
-  --highlight-line: #312e81;
+[data-app-shell]:has(:is([data-immersive-reader], [data-composer-focus]))
+  :is([data-immersive-shell-chrome], [data-desktop-title-bar='browser']),
+[data-app-shell]:has([data-book-composer]) [data-immersive-shell-chrome],
+:fullscreen [data-app-shell]:has([data-immersive-reader]) [data-desktop-title-bar='native'],
+[data-app-shell]:has([data-immersive-reader]:not([data-immersive-player])) [data-app-player] {
+  display: none;
 }
 
-.dark {
-  --bg: #121316;
-  --surface: #1a1b1f;
-  --surface-2: #222328;
-  --surface-3: #2c2d33;
-  --line: #2e2f35;
-  --line-strong: #43444c;
-  --text: #ecebe8;
-  --muted: #b3b1ab;
-  --subtle: #9a9892;
-  --accent: #5b54e8;
-  --accent-hover: #6d67f0;
-  --accent-fg: #ffffff;
-  --accent-soft: #24233d;
-  --accent-text: #aaa6ff;
-  --highlight: rgb(139 133 255 / 0.18);
-  --highlight-line: rgb(170 166 255 / 0.7);
-  --success: #4ade80;
-  --success-soft: #16261c;
-  --warning: #fbbf24;
-  --warning-soft: #2a2213;
-  --danger: #f87171;
-  --danger-soft: #2c1717;
-  --overlay: rgb(0 0 0 / 0.6);
-  --shadow-color: 0 0 0;
+[data-app-shell]:has([data-book-composer]) {
+  --app-sidebar-width: 0px;
 }
 
-.dark.contrast-more {
-  --text: #ffffff;
-  --muted: #dad8d3;
-  --subtle: #c9c7c1;
-  --line: #6f6e75;
-  --line-strong: #a3a2a8;
-  --accent: #8f89ff;
-  --accent-hover: #a6a1ff;
-  --accent-fg: #0b0b0d;
-  --accent-text: #c9c6ff;
-  --highlight: rgb(170 166 255 / 0.3);
-  --highlight-line: #c9c6ff;
+[data-immersive-reader] {
+  max-width: none;
+  padding: 0 clamp(1rem, 5vw, 4rem) max(3.5rem, env(safe-area-inset-bottom));
+}
+
+.immersive-toolbar {
+  pointer-events: auto;
+  padding: 0.125rem 0 0.25rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+
+@media (max-width: 360px) {
+  .immersive-toolbar {
+    margin-inline: calc(2px - clamp(1rem, 5vw, 4rem));
+  }
+}
+
+.immersive-progress {
+  height: 0.2rem;
+  border: 0;
+  border-radius: 999px;
+  accent-color: var(--accent);
+}
+
+.immersive-book-title {
+  max-width: min(32ch, 100%);
+  margin: clamp(0.5rem, 2vh, 1.5rem) auto clamp(1.75rem, 5vh, 3.5rem);
+  color: var(--text);
+  font: 650 calc(clamp(1.7rem, 1.35rem + 1.5vw, 2.65rem) * var(--immersive-zoom, 1)) / 1.16
+    var(--font-serif);
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 @theme inline {
@@ -102,6 +75,10 @@
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
+  --color-sidebar: var(--sidebar);
+  --color-player: var(--player);
+  --color-panel: var(--panel);
+  --color-document: var(--document);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-text: var(--text);
@@ -118,6 +95,8 @@
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
   --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-fg: var(--danger-fg);
   --color-danger-soft: var(--danger-soft);
   --color-overlay: var(--overlay);
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -134,35 +113,6 @@
     0 24px 60px -12px rgb(var(--shadow-color) / 0.3), 0 4px 16px rgb(var(--shadow-color) / 0.1);
 }
 
-/* Keep the platform picker and keyboard behavior. Style only the closed select's arrow. */
-@utility select-chevron {
-  color-scheme: light;
-
-  &:not([multiple], [size]:not([size='1'])) {
-    appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%236b665e' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5'/%3E%3C/svg%3E");
-    background-position: right 0.625rem center;
-    background-repeat: no-repeat;
-    background-size: 1rem;
-  }
-
-  .dark & {
-    color-scheme: dark;
-
-    &:not([multiple], [size]:not([size='1'])) {
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23b3b1ab' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5'/%3E%3C/svg%3E");
-    }
-  }
-
-  @media (forced-colors: active) {
-    &:not([multiple], [size]:not([size='1'])),
-    .dark &:not([multiple], [size]:not([size='1'])) {
-      appearance: auto;
-      background-image: none;
-    }
-  }
-}
-
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -175,12 +125,12 @@
   }
 
   ::selection {
-    background: var(--highlight-line);
-    color: var(--accent-fg);
+    background: var(--selection-bg);
+    color: var(--selection-fg);
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
     border-radius: 4px;
   }
@@ -189,19 +139,6 @@
   @media (forced-colors: active) {
     :focus-visible {
       outline: 3px solid Highlight;
-    }
-
-    .reader-seg:is([data-active='true'], [data-destination='true']) {
-      forced-color-adjust: none;
-      background: Highlight;
-      color: HighlightText;
-      box-shadow: none;
-      outline: 2px solid HighlightText;
-    }
-
-    .reader-seg[data-styled='true'] {
-      background-image: none;
-      text-decoration: underline;
     }
   }
 
@@ -220,7 +157,10 @@
   /* Size and line spacing follow the reader's text settings (lib/readingText.ts). */
   .reader-text {
     @apply font-serif text-text;
-    font-size: calc(clamp(1.0625rem, 0.98rem + 0.35vw, 1.25rem) * var(--reader-scale, 1));
+    font-size: calc(
+      clamp(1.0625rem, 0.98rem + 0.35vw, 1.25rem) * var(--reader-scale, 1) *
+        var(--immersive-zoom, 1)
+    );
     line-height: var(--reader-leading, 1.8);
     letter-spacing: var(--reader-tracking, 0);
     word-spacing: var(--reader-word-spacing, 0);
@@ -277,6 +217,21 @@
   .reader-seg[data-destination='true'] {
     background: var(--highlight);
     outline: 2px solid var(--highlight-line);
+  }
+
+  @media (forced-colors: active) {
+    .reader-seg:is([data-active='true'], [data-destination='true']) {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+      box-shadow: none;
+      outline: 2px solid HighlightText;
+    }
+
+    .reader-seg[data-styled='true'] {
+      background-image: none;
+      text-decoration: underline;
+    }
   }
 
   .scrollbar-thin {

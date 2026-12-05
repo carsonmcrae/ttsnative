@@ -15,7 +15,16 @@ import { IncludedBooksSection } from './IncludedBooksSection';
 
 const route = '/api/library/works/settings';
 const downloads = '/api/library/works/downloads';
-const installed = { enabled: true, bundled: false, downloadedCount: 2, downloadedBytes: 1024 };
+const installed = {
+  enabled: true,
+  bundled: false,
+  bundledCount: 1,
+  bundledBytes: 8192,
+  downloadedCount: 2,
+  downloadedBytes: 1024,
+  libraryCount: 3,
+  libraryBytes: 2048,
+};
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -45,7 +54,12 @@ it('hides the collection and only removes its downloaded originals after confirm
   const { user, calls } = setup(installed);
   const control = await screen.findByRole('switch', { name: 'Show included books' });
   expect(control).toBeChecked();
-  expect(screen.getByText(/2 downloads/)).toHaveTextContent('1.0 KB');
+  expect(screen.getByText('2 cached downloads · 1.0 KB in removable EPUB files')).toBeVisible();
+  expect(
+    screen.getByText('3 books in your library · 2.0 KB in retained EPUB originals'),
+  ).toBeVisible();
+  expect(screen.getByText('1 EPUB included with this installation · 8.0 KB')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'My library' })).toHaveAttribute('href', '/library');
   await user.click(control);
   expect(await screen.findByText(/Books you opened are still in your library/)).toBeInTheDocument();
   const remove = screen.getByRole('button', { name: 'Remove book downloads' });
@@ -57,7 +71,12 @@ it('hides the collection and only removes its downloaded originals after confirm
   await user.click(
     within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove downloads' }),
   );
-  expect(await screen.findByText(/0 downloads/)).toBeInTheDocument();
+  expect(
+    await screen.findByText('0 cached downloads · 0 B in removable EPUB files'),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText('3 books in your library · 2.0 KB in retained EPUB originals'),
+  ).toBeVisible();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(
     calls.filter(({ method }) => method !== 'GET').map(({ method, path }) => [method, path]),
@@ -72,16 +91,29 @@ it('shows the bundled availability and leaves changes to the host when paired', 
   setup({ ...installed, bundled: true });
   expect(await screen.findByText(/They are available offline/)).toBeInTheDocument();
   expect(screen.getByText(/Manage included books on the computer/)).toBeInTheDocument();
+  expect(
+    screen.getByText('3 books in your library · 2.0 KB in retained EPUB originals'),
+  ).toBeVisible();
   expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Remove book downloads' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'My library' })).not.toBeInTheDocument();
 });
 
 it('allows a retry after loading fails and reports a refused setting change', async () => {
   let reads = 0;
+  const empty = {
+    ...installed,
+    bundledCount: 0,
+    bundledBytes: 0,
+    downloadedCount: 0,
+    downloadedBytes: 0,
+    libraryCount: 0,
+    libraryBytes: 0,
+  };
   const refused = () =>
     json({ error: { code: 'refused', message: 'Unable to save included books.' } }, 409);
-  const { user } = setup(installed, {
-    [`GET ${route}`]: () => (++reads === 1 ? refused() : installed),
+  const { user } = setup(empty, {
+    [`GET ${route}`]: () => (++reads === 1 ? refused() : empty),
     [`PUT ${route}`]: refused,
   });
   expect(await screen.findByRole('alert')).toHaveTextContent('Unable to save included books.');

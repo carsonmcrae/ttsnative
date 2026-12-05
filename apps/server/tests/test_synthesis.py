@@ -17,9 +17,25 @@ from pathlib import Path
 import numpy as np
 
 from ltts.audio import PAUSE_SECONDS, encode_wav, finalize_segment, normalize_peak, trim_silence
+from ltts.container import Services
 from ltts.db import Database
 from ltts.synthesis.cache import AudioCache, cache_key
 from ltts.synthesis.scheduler import EngineScheduler
+from ltts.synthesis.service import SpokenPlan, SynthesisService
+
+
+def test_unstyled_synthesis_can_snapshot_an_unannotated_document(services: Services) -> None:
+    speech = SynthesisService(services.engines, services.audio_cache, services.document_repo)
+    assert speech.export_speech_snapshot("unannotated-document") == ({}, set())
+
+
+def test_ignored_text_does_not_turn_a_punctuation_pronunciation_into_speech(services: Services) -> None:
+    voice = "kokoro:alpha"
+    plan = SpokenPlan(voice, replacements=(("read", "!"),), ignored=((0, 5),))
+    job = services.synthesis.job(plan, "Skip read", "sentence", 1.0)
+    assert job.silent
+    assert job.pause_ms == 0
+    assert [piece.spoken for piece in job.pieces] == [""]
 
 
 def make_cache(tmp_path: Path, limit: int) -> AudioCache:

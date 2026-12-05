@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import { fillHomeDiscovery } from './discovery.mjs';
 
 const HOME = 'https://example.invalid';
-const TEMPLATE = '<meta name="description" content="%APP_SUMMARY%" /><!-- discovery:home -->';
+const TEMPLATE = '<meta name="description" content="%HOME_SUMMARY%" /><!-- discovery:home -->';
 const LISTING = { url: 'https://apps.microsoft.com/detail/9PP3BKBDJP9R' };
 
 /** @param {string} html */
@@ -36,7 +36,9 @@ test('the app metadata describes the published installer and Store listing', () 
   assert.equal(website.url, HOME + '/');
   assert.equal(website.about['@id'], app['@id']);
   assert.equal(app['@type'], 'SoftwareApplication');
-  assert.ok(html.includes(`content="${app.description}"`));
+  assert.match(html, /content="Read pasted text aloud.*browser voices.*Windows 11 app for offline/);
+  assert.match(app.description, /Windows 11 text-to-speech.*offline with installed voices/);
+  assert.doesNotMatch(app.description, /browser voices/);
   assert.equal(app.softwareVersion, installer.version);
   assert.equal(app.downloadUrl, installer.url);
   assert.ok(app.sameAs.includes(LISTING.url));
@@ -45,11 +47,13 @@ test('the app metadata describes the published installer and Store listing', () 
   assert.equal(app.aggregateRating, undefined);
 });
 
-test('source-only builds omit the installer and the hidden Store link', () => {
+test('the Store listing is published independently of direct installer metadata', () => {
   const [website, app] = graph(fillHomeDiscovery(TEMPLATE, HOME, null, LISTING));
   assert.equal(website.url, HOME + '/');
   assert.equal(app.offers.url, HOME + '/install/');
-  assert.deepEqual(app.sameAs, ['https://github.com/carsonmcrae/ttsnative']);
+  assert.deepEqual(app.sameAs, ['https://github.com/carsonmcrae/ttsnative', LISTING.url]);
   assert.equal(app.softwareVersion, undefined);
   assert.equal(app.downloadUrl, undefined);
+  const [, unlisted] = graph(fillHomeDiscovery(TEMPLATE, HOME, null, null));
+  assert.deepEqual(unlisted.sameAs, ['https://github.com/carsonmcrae/ttsnative']);
 });

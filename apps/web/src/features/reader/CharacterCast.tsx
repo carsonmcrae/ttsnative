@@ -10,7 +10,6 @@
  */
 import { Plus, Save, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { describeError } from '@/api/client';
 import { useVoices } from '@/api/queries';
 import {
   useApplyPreset,
@@ -21,7 +20,7 @@ import {
   useSavePreset,
 } from '@/api/stylingQueries';
 import { Button, IconButton } from '@/components/ui/Button';
-import { Banner } from '@/components/ui/Feedback';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { Field, Input, Select } from '@/components/ui/Field';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { CharacterAliasEditor } from './CharacterAliasEditor';
@@ -183,11 +182,7 @@ export function CharacterCast({
       </details>
       {Object.entries({ assign, savePreset, applyPreset, deletePreset }).map(
         ([action, mutation]) =>
-          mutation.isError ? (
-            <Banner key={action} tone="error">
-              {describeError(mutation.error)}
-            </Banner>
-          ) : null,
+          mutation.isError ? <FailureBanner key={action} error={mutation.error} /> : null,
       )}
     </section>
   );

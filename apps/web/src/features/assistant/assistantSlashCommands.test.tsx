@@ -156,6 +156,8 @@ it('recovers from catalog failure and keeps long slash arguments outside the opt
     complete(json({ error: { code: 'offline', message: 'Temporary failure' } }, 503)),
   );
   expect(await panel.findByText('Couldn’t load commands.')).toBeVisible();
+  const report = panel.getByRole<HTMLAnchorElement>('link', { name: 'Report on GitHub' });
+  expect(new URL(report.href).searchParams.get('diagnostics')).toContain('http_503');
   panel.getByRole('button', { name: 'Retry commands' }).focus();
   await user.keyboard('{Enter}');
   await list();
@@ -163,7 +165,9 @@ it('recovers from catalog failure and keeps long slash arguments outside the opt
   expect(panel.getByText('No matching commands.')).toBeVisible();
   await user.keyboard('{Enter}');
   expect(input).toHaveValue('/none match');
-  expect(calls.some(({ method }) => method === 'POST')).toBe(false);
+  expect(calls.some(({ method, path }) => method === 'POST' && path === BASE + '/commands')).toBe(
+    false,
+  );
   fireEvent.change(input, { target: { value: '/replace' } });
   await user.keyboard('{Enter}');
   const command = '/patch-chapter ' + JSON.stringify({ text: '\\'.repeat(4000) });
@@ -187,8 +191,8 @@ it('recovers from catalog failure and keeps long slash arguments outside the opt
       ],
     });
   });
-  await user.click(panel.getByRole('button', { name: 'Use a local AI model' }));
-  await panel.findByRole('combobox', { name: 'Local model' });
+  await user.click(panel.getByRole('button', { name: 'Use a writing model' }));
+  await panel.findByRole('combobox', { name: 'Writing model' });
   fireEvent.change(panel.getByRole('textbox', { name: 'Ask the assistant' }), {
     target: { value: 'Revise my previous line.' },
   });
@@ -208,8 +212,8 @@ it('keeps slash typing as plain text when using a local writing model', async ()
     ['GET ' + BASE + '/settings']: { enabled: true },
     ['GET ' + BASE + '/setup']: runtimeSetup(),
   });
-  await user.click(panel.getByRole('button', { name: 'Use a local AI model' }));
-  expect(await panel.findByRole('combobox', { name: 'Local model' })).toHaveValue(model);
+  await user.click(panel.getByRole('button', { name: 'Use a writing model' }));
+  expect(await panel.findByRole('combobox', { name: 'Writing model' })).toHaveValue(model);
   const input = panel.getByRole('textbox', { name: 'Ask the assistant' });
   await user.type(input, '/books');
   expect(input).toHaveValue('/books');

@@ -43,6 +43,7 @@ export function useCleanupAction(documentId: string) {
       client.setQueryData(cleanupKey(documentId), report);
       // The styling marks which sentences are skipped (stylingQueries' key).
       void client.invalidateQueries({ queryKey: ['documents', documentId, 'styles'] });
+      void client.invalidateQueries({ queryKey: keys.ignoredText(documentId) });
       refreshSpokenCounts(client, documentId);
     },
   });

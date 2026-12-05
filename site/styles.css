@@ -8,10 +8,11 @@
   font-family: Inter;
   src: url('fonts/inter-latin-wght-normal.woff2') format('woff2');
   font-weight: 100 900;
-  font-display: swap;
+  font-display: optional;
 }
 
 :root {
+  scroll-padding-block-start: 6rem;
   color-scheme: light dark;
   --bg: light-dark(#f7f6f3, #0e0f14);
   --surface: light-dark(#ffffff, #17181e);
@@ -87,7 +88,10 @@ a:hover {
 }
 
 .skip:focus {
-  top: 12px;
+  position: relative;
+  top: auto;
+  display: inline-flex;
+  margin-block: 0.5rem;
 }
 
 h1,
@@ -351,7 +355,8 @@ section {
 }
 
 .reader-panel textarea {
-  resize: vertical;
+  overflow-y: auto;
+  resize: none;
 }
 
 .home-resources {
@@ -384,10 +389,19 @@ section {
 }
 
 .theme-toggle[hidden] {
-  display: none;
+  display: inline-flex;
+  visibility: hidden;
 }
 
 @media (max-width: 760px) {
+  :root {
+    scroll-padding-block-start: 0;
+  }
+
+  .top {
+    position: static;
+  }
+
   .top-row {
     grid-template-columns: 1fr auto;
     gap: 0.25rem;

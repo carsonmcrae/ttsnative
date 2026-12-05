@@ -6,7 +6,7 @@
  * Does NOT belong: Revision forms or persistence.
  */
 import { FileDown, History, MessageSquare, PenLine } from 'lucide-react';
-import { useMemo, useState, type RefObject } from 'react';
+import { useCallback, useMemo, useState, type RefObject } from 'react';
 import { useDocumentComments } from '@/api/documentEditorQueries';
 import { useSection } from '@/api/queries';
 import { Button } from '@/components/ui/Button';
@@ -94,13 +94,19 @@ export function useDocumentTools({
     return byIndex;
   }, [comments.data, local, showIndicators]);
 
-  const open = (target: DocumentTool) => {
-    onBeforeOpen();
-    setTool(target);
-  };
-  const openComments = (id: string | null = null) => {
-    open({ mode: 'comments', sectionIndex: viewed, selection: null, requested: id });
-  };
+  const open = useCallback(
+    (target: DocumentTool) => {
+      onBeforeOpen();
+      setTool(target);
+    },
+    [onBeforeOpen],
+  );
+  const openComments = useCallback(
+    (id: string | null = null) => {
+      open({ mode: 'comments', sectionIndex: viewed, selection: null, requested: id });
+    },
+    [open, viewed],
+  );
   const close = () => {
     onClearRequest();
     setTool(null);

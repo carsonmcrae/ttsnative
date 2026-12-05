@@ -7,9 +7,7 @@
  *   read-along auto-scroll — saved to the server so every browser shares them.
  * Does NOT belong: Engines, storage or diagnostics (SystemSections).
  */
-import { Monitor, Moon, Sun } from 'lucide-react';
 import { FailureBanner } from '@/components/ui/RecoverableError';
-import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { describeError } from '@/api/client';
 import { DESKTOP_ZOOM_LEVELS, useDesktopZoom } from '@/app/DesktopZoom';
@@ -17,123 +15,56 @@ import { usePreferences, useSavePreferences, useVoices } from '@/api/queries';
 import type { Preferences } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Dialog';
+import { ErrorReference } from '@/components/ui/ErrorReference';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Select, Switch } from '@/components/ui/Field';
 import { Section } from '@/components/ui/Layout';
 import { Slider } from '@/components/ui/Slider';
-import { cn } from '@/lib/cn';
 import { SENTENCE_REPETITIONS } from '@/features/player/controller';
 import { usePlayer } from '@/features/player/PlayerProvider';
 import { SPEEDS } from '@/features/player/useShortcuts';
-import { type ContrastChoice, DEFAULT_CONTRAST, useContrast } from '@/lib/contrast';
-import type {
-  HighlightMode,
-  LetterSpacing,
-  LineSpacing,
-  TextSize,
-  Typeface,
-} from '@/lib/readingText';
-import { readingTextStyle, useReadingText } from '@/lib/readingText';
-import type { ThemeChoice } from '@/lib/theme';
-import { DEFAULT_THEME, useTheme } from '@/lib/theme';
-
-const THEMES: readonly { value: ThemeChoice; label: string; icon: ReactNode }[] = [
-  { value: 'system', label: 'System', icon: <Monitor size={16} /> },
-  { value: 'light', label: 'Light', icon: <Sun size={16} /> },
-  { value: 'dark', label: 'Dark', icon: <Moon size={16} /> },
-];
-
-const SIZES: readonly { value: TextSize; label: string }[] = [
-  { value: 'small', label: 'Small' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'large', label: 'Large' },
-  { value: 'xlarge', label: 'Extra large' },
-];
-const SPACINGS: readonly { value: LineSpacing; label: string }[] = [
-  { value: 'compact', label: 'Compact' },
-  { value: 'normal', label: 'Normal' },
-  { value: 'relaxed', label: 'Relaxed' },
-];
-const TYPEFACES: readonly { value: Typeface; label: string }[] = [
-  { value: 'serif', label: 'Serif' },
-  { value: 'sans', label: 'Sans serif' },
-];
-const LETTERS: readonly { value: LetterSpacing; label: string }[] = [
-  { value: 'normal', label: 'Normal' },
-  { value: 'wide', label: 'Wider' },
-];
-const HIGHLIGHTS: readonly { value: HighlightMode; label: string }[] = [
-  { value: 'words', label: 'Sentence and words' },
-  { value: 'sentence', label: 'Sentence' },
-  { value: 'off', label: 'Off' },
-];
-const CONTRASTS: readonly { value: ContrastChoice; label: string }[] = [
-  { value: 'system', label: 'Standard' },
-  { value: 'more', label: 'High' },
-];
-
-/** A row of mutually exclusive choices drawn as buttons (a radio group). */
-function ChoiceGroup<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: Readonly<{
-  label: string;
-  options: readonly { value: T; label: string; icon?: ReactNode }[];
-  value: T;
-  onChange: (value: T) => void;
-}>) {
-  return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      className="grid gap-2 sm:max-w-md"
-      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
-    >
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="radio"
-          aria-checked={value === option.value}
-          onClick={() => onChange(option.value)}
-          className={cn(
-            'flex h-11 items-center justify-center gap-2 rounded-[var(--radius-md)] border px-2 text-sm font-medium transition-colors',
-            value === option.value
-              ? 'border-accent bg-accent-soft text-accent-text'
-              : 'border-line hover:bg-surface-2',
-          )}
-        >
-          {option.icon}
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
-}
+import { DEFAULT_BACKGROUND_DESIGN, useBackgroundDesign } from '@/lib/backgroundDesign';
+import { DEFAULT_CONTRAST, useContrast } from '@/lib/contrast';
+import { useReadingText } from '@/lib/readingText';
+import { DEFAULT_CUSTOM_THEME, DEFAULT_THEME, useCustomTheme, useTheme } from '@/lib/theme';
+import { useWritingAppearance } from '@/lib/writingAppearance';
+import { BackgroundDesignControls } from './BackgroundDesignControls';
+import { DocumentAppearanceControls } from './DocumentAppearanceControls';
+import { InterfaceSoundSettings } from './InterfaceSoundSettings';
+import { ContrastControls, ThemeControls } from './ThemeControls';
 
 export function useAppearancePreferences() {
   const [theme, setTheme] = useTheme();
+  const [custom, setCustom] = useCustomTheme();
   const [contrast, setContrast] = useContrast();
+  const [background, setBackground] = useBackgroundDesign();
   const [text, setText, restoreText] = useReadingText();
+  const writing = useWritingAppearance();
   const zoom = useDesktopZoom();
   const restoreChrome = () => {
     setTheme(DEFAULT_THEME);
+    setCustom(DEFAULT_CUSTOM_THEME);
     setContrast(DEFAULT_CONTRAST);
+    setBackground(DEFAULT_BACKGROUND_DESIGN);
     zoom?.reset();
   };
   const restore = () => {
     restoreChrome();
     restoreText();
+    writing[2]();
   };
   return {
     theme,
     setTheme,
+    custom,
+    setCustom,
     contrast,
     setContrast,
+    background,
+    setBackground,
     text,
     setText,
+    writing,
     zoom,
     restore,
     restoreChrome,
@@ -144,24 +75,19 @@ export function useAppearancePreferences() {
 export function AppearanceSection({
   appearance,
 }: Readonly<{ appearance: ReturnType<typeof useAppearancePreferences> }>) {
-  const { theme, setTheme, contrast, setContrast, text, setText, zoom, restore } = appearance;
+  const { background, setBackground, text, setText, restoreText, writing, zoom, restore } =
+    appearance;
   const [confirming, setConfirming] = useState(false);
   return (
-    <Section id="appearance" title="Appearance" description="Saved on this device only.">
+    <Section
+      id="appearance"
+      title="Appearance"
+      description="Changes apply immediately on this device."
+    >
       <div className="flex flex-col gap-5">
-        <ChoiceGroup label="Theme" options={THEMES} value={theme} onChange={setTheme} />
-        <div className="flex flex-col gap-1.5">
-          <ChoiceGroup
-            label="Contrast"
-            options={CONTRASTS}
-            value={contrast}
-            onChange={setContrast}
-          />
-          <p className="text-[13px] text-muted">
-            High contrast darkens text and lines and outlines the highlighted sentence. Standard
-            follows your system’s contrast setting.
-          </p>
-        </div>
+        <ThemeControls {...appearance} />
+        <BackgroundDesignControls background={background} onChange={setBackground} />
+        <ContrastControls {...appearance} />
         {zoom ? (
           <Field
             className="max-w-md"
@@ -190,74 +116,20 @@ export function AppearanceSection({
             )}
           </Field>
         ) : null}
-        <div className="flex max-w-md flex-col gap-1.5">
-          <Field
-            label="Playback highlighting"
-            hint="Individual words are highlighted when timing is available."
-          >
-            {({ id, describedBy }) => (
-              <Select
-                id={id}
-                aria-describedby={describedBy}
-                value={text.highlight}
-                onChange={(event) => {
-                  const highlight = HIGHLIGHTS.find(
-                    (option) => option.value === event.target.value,
-                  );
-                  if (highlight) setText({ highlight: highlight.value });
-                }}
-              >
-                {HIGHLIGHTS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-        </div>
-        <div className="flex flex-col gap-3">
-          <p className="text-sm font-medium">Reading text</p>
-          <ChoiceGroup
-            label="Text size"
-            options={SIZES}
-            value={text.size}
-            onChange={(size) => setText({ size })}
-          />
-          <ChoiceGroup
-            label="Line spacing"
-            options={SPACINGS}
-            value={text.spacing}
-            onChange={(spacing) => setText({ spacing })}
-          />
-          <ChoiceGroup
-            label="Typeface"
-            options={TYPEFACES}
-            value={text.typeface}
-            onChange={(typeface) => setText({ typeface })}
-          />
-          <ChoiceGroup
-            label="Letter and word spacing"
-            options={LETTERS}
-            value={text.letters}
-            onChange={(letters) => setText({ letters })}
-          />
-          <p
-            aria-label="Reading text preview"
-            className="reader-text m-0 rounded-[var(--radius-md)] border border-line bg-surface-2 px-4 py-3"
-            style={readingTextStyle(text)}
-            data-typeface={text.typeface}
-          >
-            The keeper climbed the old lighthouse every evening, and the lamp burned until dawn.
-          </p>
-        </div>
+        {zoom?.failed ? <ErrorReference /> : null}
+        <DocumentAppearanceControls
+          text={text}
+          setText={setText}
+          restoreText={restoreText}
+          writing={writing}
+        />
         <div className="border-t border-line pt-4">
           <Button onClick={() => setConfirming(true)}>Restore appearance defaults</Button>
           <ConfirmDialog
             open={confirming}
             onOpenChange={setConfirming}
             title="Restore device appearance?"
-            description="Restore theme, contrast, zoom and reading text on this device."
+            description="Restore the theme, background design, contrast, app zoom, reading appearance and Writing Desk appearance on this device."
             confirmLabel="Restore appearance"
             destructive={false}
             onConfirm={() => {
@@ -294,6 +166,7 @@ export function PlaybackSection() {
       ) : null}
       {preferences.isPending ? <StatusRegion>Loading playback preferences…</StatusRegion> : null}
       {preferences.data ? <PlaybackOptions prefs={preferences.data} /> : null}
+      <InterfaceSoundSettings />
     </Section>
   );
 }

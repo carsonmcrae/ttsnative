@@ -21,6 +21,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, ClassVar
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -31,9 +32,11 @@ from ltts.engines import chatterbox_env
 from ltts.engines.base import VoiceSpec
 from ltts.engines.chatterbox import ChatterboxEngine
 from ltts.engines.kokoro import ARTIFACT, KokoroEngine
+from ltts.engines.registry import EngineRegistry
 from ltts.engines.worker_launch import VC_RUNTIME_DIR_ENV, worker_argv, worker_environment
 from ltts.errors import EngineUnavailableError, SynthesisError
 from ltts.hardware import GpuInfo, detect_gpus
+from ltts.jobs import JobManager
 from ltts.modelstore.store import Damage, ModelDamagedError, ModelStore
 
 
@@ -132,6 +135,26 @@ def test_kokoro_loads_once_on_the_cpu_and_speaks(kokoro: KokoroEngine) -> None:
     assert kokoro.revision() == f"{ARTIFACT}/kokoro-onnx-0.6-timed"
     # ONNX Runtime's usage telemetry is switched off before the model loads.
     assert sys.modules["onnxruntime"].telemetry_off == [True] and os.environ["ORT_DISABLE_TELEMETRY"] == "1"
+
+
+def test_kokoro_voice_resolution_uses_one_catalog_and_current_readiness(
+    kokoro: KokoroEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    voices = Mock(wraps=kokoro.voices)
+    ready = Mock(return_value=True)
+    monkeypatch.setattr(kokoro, "voices", voices)
+    monkeypatch.setattr(kokoro, "is_ready", ready)
+    registry = EngineRegistry([kokoro], Mock(spec=JobManager))
+
+    voice = registry.resolve("kokoro:bf_emma")
+    assert voice.spec == VoiceSpec("bf_emma", language_code="en-gb")
+    voices.assert_called_once_with()
+    assert ready.call_count == 2  # the catalog snapshot and the independent resolution check
+
+    ready.return_value = False
+    unavailable = kokoro.voices()
+    assert unavailable and not any(voice.available for voice in unavailable)
+    assert ready.call_count == 3
 
 
 def test_kokoro_speaks_a_blend_as_the_weighted_mix_of_its_voices(kokoro: KokoroEngine) -> None:

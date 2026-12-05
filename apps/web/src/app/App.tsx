@@ -23,7 +23,10 @@ import { ToastProvider } from '@/components/ui/Toast';
 import { PlayerProvider } from '@/features/player/PlayerProvider';
 import { SfxProvider } from '@/features/sfx/SfxProvider';
 import { useTheme } from '@/lib/theme';
+import { useContrast } from '@/lib/contrast';
+import { useBackgroundDesign } from '@/lib/backgroundDesign';
 import { AppShell } from './AppShell';
+import { InterfaceSoundEvents } from './InterfaceSoundEvents';
 import { PageError } from './PageError';
 
 const LibraryPage = lazy(() => import('@/features/library/LibraryPage'));
@@ -246,8 +249,11 @@ export function createQueryClient(): QueryClient {
 
 function Providers({ client, children }: Readonly<{ client: QueryClient; children: ReactNode }>) {
   useTheme();
+  useContrast();
+  useBackgroundDesign();
   return (
     <QueryClientProvider client={client}>
+      <InterfaceSoundEvents />
       <ToastProvider>
         <PlayerProvider>
           <SfxProvider>{children}</SfxProvider>

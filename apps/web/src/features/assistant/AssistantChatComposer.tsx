@@ -76,6 +76,7 @@ export function AssistantChatComposer({
   screenLabel,
   pending,
   actionPending,
+  sendDisabled,
   retry,
   saving,
   send,
@@ -90,9 +91,10 @@ export function AssistantChatComposer({
   setExcerpt: (value: string) => void;
   context: boolean;
   shareContext: (value: boolean) => void;
-  screenLabel: string;
+  screenLabel: string | null;
   pending: boolean;
   actionPending: boolean;
+  sendDisabled: boolean;
   retry: boolean;
   saving: boolean;
   send: () => void;
@@ -132,30 +134,14 @@ export function AssistantChatComposer({
           browse commands
         </Button>
       ) : null}
-      <details>
-        <summary className="cursor-pointer text-sm text-accent-text">Share context</summary>
-        <div className="grid gap-2 py-2">
-          <Switch label="Include current screen" checked={context} onCheckedChange={shareContext} />
-          <p className="text-xs text-muted">
-            {context ? screenLabel : 'Screen context is off.'}
-            {commands ? null : ' Add only the text you want to share.'}
-          </p>
-          {commands ? null : (
-            <Field label="Manuscript excerpt">
-              {({ id }) => (
-                <Textarea
-                  id={id}
-                  rows={2}
-                  maxLength={MODEL_MESSAGE_LIMIT}
-                  value={excerpt}
-                  onChange={(event) => setExcerpt(event.target.value)}
-                  className="min-h-16"
-                />
-              )}
-            </Field>
-          )}
-        </div>
-      </details>
+      <SharedContext
+        commands={commands}
+        context={context}
+        shareContext={shareContext}
+        screenLabel={screenLabel}
+        excerpt={excerpt}
+        setExcerpt={setExcerpt}
+      />
       <div className="flex flex-wrap gap-2">
         {pending ? (
           <Button size="sm" onClick={stop}>
@@ -166,7 +152,7 @@ export function AssistantChatComposer({
             size="sm"
             type="submit"
             variant="primary"
-            disabled={!draft.trim() || actionPending || invalid || selecting}
+            disabled={!draft.trim() || actionPending || sendDisabled || invalid || selecting}
           >
             {retry ? 'Retry' : 'Send'}
           </Button>
@@ -182,4 +168,61 @@ export function AssistantChatComposer({
       </div>
     </form>
   );
+}
+
+function SharedContext({
+  commands,
+  context,
+  shareContext,
+  screenLabel,
+  excerpt,
+  setExcerpt,
+}: Readonly<{
+  commands: boolean;
+  context: boolean;
+  shareContext: (value: boolean) => void;
+  screenLabel: string | null;
+  excerpt: string;
+  setExcerpt: (value: string) => void;
+}>) {
+  return (
+    <details>
+      <summary className="cursor-pointer text-sm text-accent-text">
+        {screenLabel ? 'Share context' : externalExcerptLabel(excerpt)}
+      </summary>
+      <div className="grid gap-2 py-2">
+        {screenLabel ? (
+          <>
+            <Switch
+              label="Include current screen"
+              checked={context}
+              onCheckedChange={shareContext}
+            />
+            <p className="text-xs text-muted">
+              {context ? screenLabel : 'Screen context is off.'}
+              {commands ? null : ' Add only the text you want to share.'}
+            </p>
+          </>
+        ) : null}
+        {commands ? null : (
+          <Field label="Manuscript excerpt">
+            {({ id }) => (
+              <Textarea
+                id={id}
+                rows={2}
+                maxLength={MODEL_MESSAGE_LIMIT}
+                value={excerpt}
+                onChange={(event) => setExcerpt(event.target.value)}
+                className="min-h-16"
+              />
+            )}
+          </Field>
+        )}
+      </div>
+    </details>
+  );
+}
+
+function externalExcerptLabel(excerpt: string) {
+  return excerpt.trim() ? 'Manuscript excerpt included' : 'Add manuscript excerpt';
 }

@@ -28,13 +28,29 @@
           Get the Windows app or run TTSNative from source on Windows, macOS, or Linux.
         </p>
         <nav aria-label="On this page" class="actions">
+          <a class="btn primary" href="#download">Get the Windows app</a>
           <a class="btn" href="#install">Run from source</a>
           <a class="btn" href="#requirements">System requirements</a>
         </nav>
       </header>
-      <!-- if:download -->
       <section id="download" class="wrap" aria-labelledby="download-title">
         <h2 id="download-title">Download TTSNative for Windows</h2>
+        <p class="actions">
+          <!-- if:windows-options -->
+          <a class="btn primary" href="%WIN_URL%">Download the Windows installer</a>
+          <!-- /if:windows-options -->
+          <!-- if:store -->
+          <a class="btn" href="%STORE_URL%">Microsoft Store</a>
+          <!-- /if:store -->
+        </p>
+        <!-- if:no-preview-download -->
+        <!-- if:no-download -->
+        <p class="fine">The latest direct installer is currently unavailable.</p>
+        <!-- /if:no-download -->
+        <!-- /if:no-preview-download -->
+        <p class="fine">
+          <a href="%BASE_URL%/download/#previous-versions">Previous installers and rollback</a>
+        </p>
         <ul class="checks">
           <li><strong>Free</strong> and open source under the MIT licence.</li>
           <li>
@@ -51,26 +67,13 @@
           </li>
         </ul>
         <!-- if:store -->
-        <p class="actions">
-          <a class="btn primary" href="%STORE_URL%">Get TTSNative from the Microsoft Store</a>
-          <a class="btn" href="%WIN_URL%">Download the installer instead</a>
-        </p>
         <p class="fine">Microsoft Store manages updates for its copy of TTSNative.</p>
         <!-- /if:store -->
-        <!-- if:no-store -->
-        <p class="actions">
-          <a class="btn primary" href="%WIN_URL%">Download TTSNative %WIN_VERSION%</a>
-          <a class="btn" href="%BASE_URL%/releases.html">Release history</a>
-        </p>
-        <!-- /if:no-store -->
-        <p class="fine">On macOS or Linux, <a href="#install">run TTSNative from source</a>.</p>
-        <!-- if:store -->
+        <!-- if:download -->
         <h3>Direct installer instructions</h3>
-        <!-- /if:store -->
         <p class="fine">
           TTSNative-Setup-%WIN_VERSION%.exe · %WIN_SIZE% · released %WIN_DATE% ·
-          <a href="%WIN_SUMS%">SHA-256 checksums</a> · built and attested by this project's public
-          release workflow
+          <a href="%BASE_URL%/download/#verify">Verify the download</a>
         </p>
         <ol class="steps">
           <li>
@@ -109,29 +112,20 @@
           <!-- /if:store -->
           <a class="btn ghost" href="https://github.com/carsonmcrae/ttsnative">View source code</a>
         </p>
+        <!-- /if:download -->
+        <!-- if:preview-download -->
+        <p class="fine">The direct installer link opens the public download page.</p>
+        <!-- /if:preview-download -->
       </section>
-      <!-- /if:download -->
 
       <section id="install" class="wrap" aria-labelledby="install-title">
-        <h2 id="install-title">
-          <!-- if:download -->Run from the source code<!-- /if:download -->
-          <!-- if:no-download -->Install TTSNative<!-- /if:no-download -->
-        </h2>
-        <!-- if:download -->
+        <h2 id="install-title">Run from the source code</h2>
         <p>
-          On <strong>macOS or Linux</strong>, run TTSNative from source with
+          On <strong>Windows, macOS, or Linux</strong>, run TTSNative from source with
           <strong>Node.js 22.22 or newer</strong> and <strong>Git</strong>. The first run installs
-          the remaining dependencies inside the project folder.
+          the remaining dependencies inside the project folder. This gives you the development
+          version, which can be ahead of the newest release.
         </p>
-        <!-- /if:download -->
-        <!-- if:no-download -->
-        <p>
-          TTSNative runs from its source code; there's no installer yet. You need
-          <strong>Node.js 22.22 or newer</strong> and <strong>Git</strong>. The first run installs
-          everything else inside the project folder. This gives you the current development version,
-          which can be ahead of the newest release.
-        </p>
-        <!-- /if:no-download -->
         <section class="code" aria-label="Install commands">
           <pre
             class="install-commands"

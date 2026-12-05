@@ -52,21 +52,28 @@ A motion graphic built from the app's own screenshots ([`docs/images`](../images
 
 | File                       | Format                                                                                          |
 | -------------------------- | ----------------------------------------------------------------------------------------------- |
-| `ttsnative-demo.mp4`       | 1920×1080, 30 fps, H.264 High; AAC-LC 48 kHz stereo; 2:23 (143.16 s); −16 LUFS; 9,172,598 bytes |
-| `ttsnative-promo.mp4`      | 1920×1080, 30 fps, H.264 High; AAC-LC 48 kHz stereo; 0:45 (45.00 s); −16 LUFS; 7,610,443 bytes  |
+| `ttsnative-demo.mp4`       | 1920×1080, 30 fps, H.264 High; AAC-LC 48 kHz stereo; 2:23 (143.16 s); −16 LUFS; 6,833,036 bytes |
+| `ttsnative-promo.mp4`      | 1920×1080, 30 fps, H.264 High; AAC-LC 48 kHz stereo; 0:45 (45.00 s); −16 LUFS; 6,440,462 bytes  |
 | `ttsnative-*-poster.webp`  | 1920×1080 WebP stills (demo: during read-along; overview: the opening title)                    |
 | `ttsnative-*-captions.vtt` | WebVTT captions                                                                                 |
 | `social-preview.png`       | 1280×640 repository social preview (the overview's opening title)                               |
 
 SHA-256:
 
-- `ttsnative-demo.mp4`: d47899a5e6c6243e2b0c5dd759864e3a494c90bb81cd1ce4b3d415a8dffecc9b
-- `ttsnative-promo.mp4`: 0aaa020b6f76a4c0484eda5bc788cc9bce08821a156ae64f17de00e964afe2d2
+- `ttsnative-demo.mp4`: c493cf12493f24473417b29e8941f3b5cff3a8023f40fbe86f5b403823e35f7b
+- `ttsnative-promo.mp4`: 3f5810a2b3526a44f4e157dc2729e4f9066f1a488ffe8c9067f13ba4c5eb626
 - `ttsnative-demo-poster.webp`: ceb796d797cb6643f506b03bf069c0b664fae5d6437eb53aaf816de246de5be1
 - `ttsnative-promo-poster.webp`: 6305951a10a4469ebeb01455e40dbae066a353ae7c875df1be007ddf44999eab
-- `ttsnative-demo-captions.vtt`: 61e88d35e05056869abc02bc60c1021a4227c55acf158c27b3bbb151817e476e
+- `ttsnative-demo-captions.vtt`: 3c6789b57b798d0d4a03efa9d5d35997181134e48a627fbf024850be204b4989
 - `ttsnative-promo-captions.vtt`: 5e4922f1e74a34e80b52067dfeb51c3a3141dba9432e1877587b6144191360b9
 - `social-preview.png`: 2194b3110a35eea23534eeb9a3e2ed8704670773db36ce52f40343c8dc175220
+
+The December 2026 web optimization preserved both recordings at 1080p and 30 fps and copied their
+AAC packets unchanged. FFmpeg used x264 High with the original levels (4.1 for the walkthrough,
+4.0 for the overview), preset slow, four reference frames, and fast-start MP4. CRF 24 and a
+120-frame keyframe interval were selected for the walkthrough, and CRF 25 with a 60-frame
+interval for the overview. The revised walkthrough captions include the spoken voice comparisons
+and the end card.
 
 ## Licences
 

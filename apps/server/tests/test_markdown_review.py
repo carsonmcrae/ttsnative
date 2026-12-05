@@ -118,6 +118,17 @@ def test_line_and_paragraph_pauses_are_present_in_the_audio(client: TestClient) 
         assert silence_duration == pytest.approx(period, abs=0.002)
 
 
+def test_preview_shows_only_the_leading_indent_of_an_authored_paragraph(loopback_client: TestClient) -> None:
+    draft = _preview(loopback_client, b"First line.\nSame paragraph.\n\nA new paragraph.").json()
+    revision = "\u2003First line.\nSame paragraph.\n\nA new paragraph."
+    updated = loopback_client.post(f"{REVIEW}/refresh", json={"previewId": draft["id"], "text": revision})
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["blocks"] == [
+        {"kind": "paragraph", "text": "\u2003First line.\nSame paragraph."},
+        {"kind": "paragraph", "text": "A new paragraph."},
+    ]
+
+
 def test_preview_refresh_and_save_edits_keep_original_bytes(loopback_client: TestClient) -> None:
     original = SOURCE.encode("utf-8-sig")
     response = _preview(loopback_client, original)

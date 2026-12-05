@@ -18,6 +18,7 @@ import { useState } from 'react';
 import { FailureBanner } from '@/components/ui/RecoverableError';
 import { describeError } from '@/api/client';
 import { useBookmarks, useDeleteBookmark, useUpdateBookmark } from '@/api/readingQueries';
+import { operationCallback } from '@/lib/operationSounds';
 import type { Bookmark, SectionOut } from '@/api/types';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -45,6 +46,7 @@ function NoteDialog({
       open
       onOpenChange={() => onClose()}
       title="Note"
+      size="lg"
       description={bookmark.text}
       footer={
         <>
@@ -167,7 +169,13 @@ export function BookmarkList({ documentId, title, sections, onJump }: Readonly<B
                 label="Remove bookmark"
                 icon={<BookmarkX size={15} />}
                 disabled={remove.isPending}
-                onClick={() => remove.mutate(bookmark.id)}
+                data-interface-outcome=""
+                onClick={() =>
+                  remove.mutate(bookmark.id, {
+                    onSuccess: operationCallback('deleted'),
+                    onError: operationCallback('failed'),
+                  })
+                }
               />
             </div>
           </li>

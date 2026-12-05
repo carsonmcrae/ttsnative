@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Verify the default assistant can operate TTSNative without any inference runtime.
- * Scope: Chat entry, a real no-model API action, authorization and the resulting Writing Desk route.
- * Does NOT belong: Mocking local model calls or installing a runtime.
+ * Purpose: Verify app commands and optional writing model setup through the browser.
+ * Scope: Approved app actions, runtime choice, and a synthetic local Chat Completions endpoint.
+ * Does NOT belong: Installing a runtime or testing the quality of a model's output.
  */
+import { once } from 'node:events';
+import { createServer } from 'node:http';
 import { expect, type Page, test } from '@playwright/test';
 
 async function openChat(page: Page) {
@@ -55,7 +57,7 @@ test('creates and opens a manuscript through ordinary chat with inference disabl
   await page.screenshot({ path: testInfo.outputPath('command-created-manuscript.png') });
 });
 
-test('offers two separate optional writing runtimes and returns to app commands', async ({
+test('offers local runtimes and a custom writing endpoint, then returns to app commands', async ({
   page,
 }, testInfo) => {
   const chosen: string[] = [];
@@ -69,15 +71,96 @@ test('offers two separate optional writing runtimes and returns to app commands'
   });
   const chat = await openChat(page);
   expect(chosen).toEqual([]);
-  await chat.getByRole('button', { name: 'Use a local AI model' }).click();
-  await expect(chat.getByRole('button', { name: 'Ollama', exact: true })).toBeVisible();
+  await chat.getByRole('button', { name: 'Use a writing model' }).click();
+  await expect(chat.getByRole('button', { name: 'Ollama (recommended)' })).toBeVisible();
   await chat.getByRole('button', { name: 'llama.cpp', exact: true }).click();
   await expect.poll(() => chosen).toContain('llama-cpp');
   await expect(chat.getByText(/llama\.cpp (runtime|is running in local-only mode)/i)).toBeVisible();
+  await chat.getByRole('button', { name: 'Custom endpoint' }).click();
+  await expect(chat.getByLabel('API base URL')).toBeVisible();
+  await expect(chat.getByLabel('Model ID')).toBeVisible();
+  await expect(chat.getByRole('button', { name: 'Use model' })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('optional-runtime-picker.png') });
   await chat.getByRole('button', { name: 'Back to app commands' }).click();
   await expect(chat.getByLabel('Ask the assistant')).toBeVisible();
   expect(downloads).toEqual([]);
+});
+
+test('verifies a custom writing connection and streams its reply', async ({ page }) => {
+  const key = 'E2E-KEY-SENTINEL';
+  const localHistory = 'LOCAL-HISTORY-SENTINEL';
+  const excerpt = 'EXCERPT-SENTINEL';
+  const received: string[] = [];
+  const modelServer = createServer((request, response) => {
+    if (
+      request.url !== '/v1/chat/completions' ||
+      request.headers.authorization !== 'Bearer ' + key
+    ) {
+      response.writeHead(401).end();
+      return;
+    }
+    request.setEncoding('utf8');
+    let body = '';
+    request.on('data', (chunk: string) => {
+      body += chunk;
+    });
+    request.on('end', () => {
+      received.push(body);
+      if (received.length === 1) {
+        response
+          .writeHead(200, { 'Content-Type': 'application/json' })
+          .end(JSON.stringify({ choices: [{ message: { content: 'The lighthouse shines.' } }] }));
+      } else {
+        const event = { choices: [{ delta: { content: 'A line from the chosen endpoint.' } }] };
+        response
+          .writeHead(200, { 'Content-Type': 'text/event-stream' })
+          .end(`data: ${JSON.stringify(event)}\n\ndata: [DONE]\n\n`);
+      }
+    });
+  });
+  modelServer.listen(0, '127.0.0.1');
+  await once(modelServer, 'listening');
+  try {
+    const address = modelServer.address();
+    if (!address || typeof address === 'string') throw new Error('Missing local test model port.');
+    const chat = await openChat(page);
+    await chat.getByLabel('Ask the assistant').fill('Find books about ' + localHistory);
+    await chat.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(chat.getByText('Find books about ' + localHistory)).toBeVisible();
+    await chat.getByRole('button', { name: 'Use a writing model' }).click();
+    await chat.getByRole('button', { name: 'Custom endpoint' }).click();
+    const baseUrl = `http://127.0.0.1:${address.port}/v1`;
+    await chat.getByLabel('API base URL').fill(baseUrl);
+    await chat.getByLabel('Model ID').fill('test-writer');
+    await chat.getByLabel('API key').fill(key);
+    await chat.getByRole('button', { name: 'Test connection' }).click();
+    await chat.getByRole('button', { name: 'Use model' }).click();
+    await expect(chat.getByRole('combobox', { name: 'Writing model' })).toHaveValue('test-writer');
+    await chat.getByLabel('Ask the assistant').fill('Write a line about autumn.');
+    await expect(chat.getByText(baseUrl)).toBeVisible();
+    await expect(chat.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+    await chat.getByRole('checkbox', { name: 'Send writing prompts to this endpoint' }).check();
+    await chat.getByText('Add manuscript excerpt').click();
+    await chat.getByLabel('Manuscript excerpt').fill(excerpt);
+    await chat.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(chat.getByText('A line from the chosen endpoint.')).toBeVisible();
+    expect(received).toHaveLength(2);
+    expect(JSON.parse(received[0]!)).toMatchObject({ model: 'test-writer', stream: false });
+    expect(JSON.parse(received[1]!)).toMatchObject({ model: 'test-writer', stream: true });
+    expect(received[1]).toContain('Write a line about autumn.');
+    expect(received[1]).toContain(excerpt);
+    expect(received.join('')).not.toContain(localHistory);
+    expect(received.join('')).not.toContain(key);
+    expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain(
+      key,
+    );
+    await chat.getByRole('button', { name: 'Manage models' }).click();
+    await chat.getByRole('button', { name: 'Disconnect' }).click();
+    await expect(chat.getByLabel('API base URL')).toHaveValue('');
+  } finally {
+    modelServer.close();
+    modelServer.closeAllConnections();
+  }
 });
 
 test('understands everyday writing, navigation, and partial book titles', async ({

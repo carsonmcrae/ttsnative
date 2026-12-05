@@ -110,7 +110,11 @@ it('adds section and paragraph notes explicitly and retains a failed draft for r
   await user.selectOptions(screen.getByLabelText('Comment location'), '0');
   await user.click(screen.getByRole('button', { name: 'Save comment' }));
   await screen.findByRole('dialog', { name: 'Document comments' });
-  expect(calls.map((c) => JSON.parse(String(c.body)).paragraphIndex)).toEqual([null, 0]);
+  expect(
+    calls
+      .filter((c) => c.path === `${path}/comments`)
+      .map((c) => JSON.parse(String(c.body)).paragraphIndex),
+  ).toEqual([null, 0]);
   await user.click(screen.getByRole('button', { name: 'Add comment' }));
   await user.click(screen.getByRole('button', { name: 'Cancel' }));
   await user.keyboard('{Escape}');

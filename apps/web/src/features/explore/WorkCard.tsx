@@ -11,21 +11,21 @@
  * Does NOT belong: Fetching (api/catalogQueries.ts) or the page's grouping (ExplorePage.tsx).
  */
 import { BookOpen, Download, EyeOff, Sparkles, Trash2, Undo2 } from 'lucide-react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { describeError } from '@/api/client';
-import {
-  useHideWork,
-  useOpenWork,
-  useRemoveBookDownloads,
-  workCoverUrl,
-} from '@/api/catalogQueries';
+import { useHideWork, useOpenWork, workCoverUrl } from '@/api/catalogQueries';
 import type { BundledWork } from '@/api/types';
 import { Button } from '@/components/ui/Button';
+import { ErrorReference } from '@/components/ui/ErrorReference';
 import { Badge } from '@/components/ui/Feedback';
 import { onThisComputer } from '@/features/lan/LanIndicator';
+import { BookDownloadDialog } from '@/features/library/BookDownloadDialog';
+import { bookFileFacts } from '@/features/library/bookFiles';
 import { genreLabel, typeLabel } from '@/features/library/vocabulary';
 import { cn } from '@/lib/cn';
-import { formatDuration, pluralize } from '@/lib/format';
+import { reportError } from '@/lib/errorReports';
+import { formatBytes, formatDuration, pluralize } from '@/lib/format';
 
 function genreNames(work: BundledWork): string {
   return work.genres.map(genreLabel).join(', ');
@@ -60,12 +60,12 @@ function WorkCover({ work, className }: Readonly<{ work: BundledWork; className?
 function WorkActions({ work }: Readonly<{ work: BundledWork }>) {
   const open = useOpenWork();
   const hide = useHideWork();
-  const remove = useRemoveBookDownloads(work.workId);
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const failure = open.error ?? hide.error;
   const navigate = useNavigate();
   const inLibrary = Boolean(work.documentId);
   const readLabel = work.downloadRequired ? 'Download and read' : 'Read';
   const read = (refreshDownload = false) => {
-    remove.reset();
     if (work.documentId && !refreshDownload) {
       void navigate(`/read/${work.documentId}`);
       return;
@@ -77,10 +77,11 @@ function WorkActions({ work }: Readonly<{ work: BundledWork }>) {
   };
   return (
     <>
-      {open.isError || remove.isError ? (
-        <p role="alert" className="mt-2 text-[13px] font-medium text-danger">
-          {describeError(open.error ?? remove.error)}
-        </p>
+      {failure ? (
+        <div role="alert" className="mt-2 text-[13px] font-medium text-danger">
+          <p>{describeError(failure)}</p>
+          <ErrorReference report={reportError(failure, 'mutation')} />
+        </div>
       ) : null}
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
         {work.hidden ? (
@@ -104,7 +105,7 @@ function WorkActions({ work }: Readonly<{ work: BundledWork }>) {
               {inLibrary ? 'Continue' : readLabel}
             </Button>
             {inLibrary ? <Badge tone="success">In your library</Badge> : null}
-            {inLibrary && work.downloadRequired ? (
+            {inLibrary && work.downloadRequired && onThisComputer() ? (
               <Button
                 size="sm"
                 icon={<Download size={14} />}
@@ -121,7 +122,7 @@ function WorkActions({ work }: Readonly<{ work: BundledWork }>) {
               loading={hide.isPending}
               onClick={() => hide.mutate({ workId: work.workId, hidden: true })}
             >
-              Hide
+              Hide from Explore
             </Button>
           </>
         )}
@@ -130,21 +131,28 @@ function WorkActions({ work }: Readonly<{ work: BundledWork }>) {
             size="sm"
             variant="ghost"
             icon={<Trash2 size={14} />}
-            loading={remove.isPending}
-            onClick={() => {
-              open.reset();
-              remove.mutate();
-            }}
+            onClick={() => setRemoveOpen(true)}
           >
             Remove download
           </Button>
         ) : null}
       </div>
+      {removeOpen ? (
+        <BookDownloadDialog
+          action="remove-download"
+          works={[work]}
+          onClose={() => setRemoveOpen(false)}
+        />
+      ) : null}
     </>
   );
 }
 
 export function WorkCard({ work }: Readonly<{ work: BundledWork }>) {
+  const storage = [
+    ...bookFileFacts(work),
+    ...(work.documentId ? [`${formatBytes(work.libraryBytes)} retained original`] : []),
+  ];
   return (
     <li
       className={cn(
@@ -165,6 +173,7 @@ export function WorkCard({ work }: Readonly<{ work: BundledWork }>) {
           {pluralize(work.chapterCount, 'chapter')} · ~{formatDuration(work.estimatedSeconds)}{' '}
           listen
         </p>
+        <p className="mt-1 text-[13px] text-muted">{storage.join(' · ')}</p>
         {work.description ? (
           <p className="mt-2 line-clamp-3 text-sm leading-relaxed">{work.description}</p>
         ) : null}

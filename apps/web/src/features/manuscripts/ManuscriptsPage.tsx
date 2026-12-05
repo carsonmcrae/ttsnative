@@ -6,16 +6,19 @@
  * Does NOT belong: Editing chapters, audio playback, or the server’s local access policy.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, FilePenLine, Plus } from 'lucide-react';
+import { BookOpen, FilePenLine, Plus, Trash2 } from 'lucide-react';
 import { lazy, type SubmitEvent, Suspense, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api, describeError } from '@/api/client';
-import { Button, buttonClasses } from '@/components/ui/Button';
+import { Button, buttonClasses, IconButton } from '@/components/ui/Button';
 import { closeOnly, Dialog } from '@/components/ui/Dialog';
 import { Banner, EmptyState, Skeleton } from '@/components/ui/Feedback';
 import { Field, Input } from '@/components/ui/Field';
 import { usePageTitle } from '@/components/ui/Layout';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { onThisComputer } from '@/features/lan/LanIndicator';
+import { reportError } from '@/lib/errorReports';
+import { DeleteManuscript } from './DeleteManuscript';
 import {
   manuscriptKey,
   manuscriptKeys,
@@ -62,7 +65,7 @@ function NewManuscript({ onClose }: Readonly<{ onClose: () => void }>) {
             />
           )}
         </Field>
-        {create.isError ? <Banner tone="error">{describeError(create.error)}</Banner> : null}
+        {create.isError ? <FailureBanner error={create.error} /> : null}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={close} disabled={create.isPending}>
             Cancel
@@ -78,6 +81,7 @@ function NewManuscript({ onClose }: Readonly<{ onClose: () => void }>) {
 
 function ManuscriptShelf() {
   const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState<ManuscriptSummary | null>(null);
   const manuscripts = useQuery({
     queryKey: manuscriptKeys,
     queryFn: ({ signal }) => api<ManuscriptSummary[]>('/api/manuscripts', { signal }),
@@ -97,12 +101,10 @@ function ManuscriptShelf() {
       </header>
       {manuscripts.isPending ? <Skeleton className="h-32" /> : null}
       {manuscripts.isError ? (
-        <Banner
-          tone="error"
+        <FailureBanner
+          error={manuscripts.error}
           action={<Button onClick={() => void manuscripts.refetch()}>Retry</Button>}
-        >
-          {describeError(manuscripts.error)}
-        </Banner>
+        />
       ) : null}
       {manuscripts.data?.length === 0 ? (
         <EmptyState
@@ -116,10 +118,10 @@ function ManuscriptShelf() {
       {manuscripts.data?.length ? (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {manuscripts.data.map((item) => (
-            <li key={item.id} className="min-w-0">
+            <li key={item.id} className="relative min-w-0">
               <Link
                 to={'/write/' + item.id}
-                className="flex min-h-24 items-start gap-3 rounded-[var(--radius-lg)] border border-line bg-surface p-4 hover:border-line-strong hover:bg-surface-2"
+                className="flex min-h-24 items-start gap-3 rounded-[var(--radius-lg)] border border-line bg-surface p-4 pr-14 hover:border-line-strong hover:bg-surface-2"
               >
                 <BookOpen size={18} className="mt-1 shrink-0 text-accent-text" />
                 <div className="min-w-0">
@@ -139,11 +141,18 @@ function ManuscriptShelf() {
                   </p>
                 </div>
               </Link>
+              <IconButton
+                label={`Delete ${item.title}`}
+                icon={<Trash2 size={16} />}
+                className="absolute top-3 right-3"
+                onClick={() => setDeleting(item)}
+              />
             </li>
           ))}
         </ul>
       ) : null}
       {creating ? <NewManuscript onClose={() => setCreating(false)} /> : null}
+      {deleting ? <DeleteManuscript item={deleting} onClose={() => setDeleting(null)} /> : null}
     </>
   );
 }
@@ -155,33 +164,40 @@ function ManuscriptRoute({ id }: Readonly<{ id: string }>) {
   });
   if (item.data) {
     return (
-      <Suspense fallback={<Skeleton className="h-72" />}>
+      <Suspense fallback={<Skeleton className="mx-auto my-8 h-72 w-full max-w-5xl" />}>
         <ManuscriptEditor key={id} initial={item.data} />
       </Suspense>
     );
   }
-  if (item.isPending) return <Skeleton className="h-72" />;
+  if (item.isPending) return <Skeleton className="mx-auto my-8 h-72 w-full max-w-5xl" />;
   return (
-    <Banner tone="error" title="Couldn’t open the manuscript">
-      <p>{describeError(item.error)}</p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button onClick={() => void item.refetch()}>Retry</Button>
-        <Link to="/write" className={buttonClasses('ghost')}>
-          All manuscripts
-        </Link>
-      </div>
-    </Banner>
+    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8">
+      <Banner
+        tone="error"
+        title="Couldn’t open the manuscript"
+        report={reportError(item.error, 'query')}
+      >
+        <p>{describeError(item.error)}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button onClick={() => void item.refetch()}>Retry</Button>
+          <Link to="/write" className={buttonClasses('ghost')}>
+            All manuscripts
+          </Link>
+        </div>
+      </Banner>
+    </div>
   );
 }
 
 export default function ManuscriptsPage() {
   usePageTitle('Writing desk');
   const { manuscriptId } = useParams();
-  const writingDesk = manuscriptId ? <ManuscriptRoute id={manuscriptId} /> : <ManuscriptShelf />;
+  const local = onThisComputer();
+  if (local && manuscriptId) return <ManuscriptRoute id={manuscriptId} />;
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-8">
-      {onThisComputer() ? (
-        writingDesk
+      {local ? (
+        <ManuscriptShelf />
       ) : (
         <EmptyState icon={<FilePenLine size={25} />} title="Open the writing desk on your computer">
           Drafts are available on the computer running TTSNative.

@@ -4310,6 +4310,7 @@ name = "ttsnative-desktop"
 version = "2.5.0"
 dependencies = [
  "reqwest",
+ "rustls",
  "semver",
  "serde",
  "serde_json",
@@ -4321,6 +4322,7 @@ dependencies = [
  "tauri-plugin-window-state",
  "tokio",
  "win32job",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

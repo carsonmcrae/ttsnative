@@ -7,7 +7,7 @@
  */
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import * as lan from '@/features/lan/LanIndicator';
 import { documentDetail, json, mockApi, renderWithApp } from '@/test/render';
 import ManuscriptsPage from './ManuscriptsPage';
@@ -33,6 +33,10 @@ const INITIAL: Manuscript = {
 };
 const PATH = BASE + '/' + INITIAL.id;
 const ROUTE = '/write/' + INITIAL.id;
+
+beforeAll(async () => {
+  await import('./ManuscriptEditor');
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -115,7 +119,9 @@ it('creates a manuscript from the empty shelf and validates its title', async ()
   await waitFor(() => expect(router.state.location.pathname).toBe(ROUTE));
   expect(await screen.findByRole('heading', { name: INITIAL.title })).toBeInTheDocument();
   expect(
-    calls.filter(({ method }) => method === 'POST').map(({ body }) => JSON.parse(String(body))),
+    calls
+      .filter(({ method, path }) => method === 'POST' && path === '/api/manuscripts')
+      .map(({ body }) => JSON.parse(String(body))),
   ).toEqual([{ title: INITIAL.title }, { title: INITIAL.title }]);
 });
 
@@ -151,6 +157,8 @@ it('retries a failed shelf and draft load, then opens the chosen draft', async (
   );
   await user.click(await screen.findByRole('link', { name: /The Tin Roof.*Mina West.*1 chapter/ }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Draft temporarily unavailable.');
+  const report = screen.getByRole<HTMLAnchorElement>('link', { name: 'Report on GitHub' });
+  expect(new URL(report.href).searchParams.get('diagnostics')).toContain('http_503');
   draftAvailable = true;
   await user.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByLabelText('Chapter text')).toHaveTextContent(INITIAL.chapters[0]!.text);
@@ -408,14 +416,17 @@ it('restores an explicitly chosen historical version while retaining saved metad
   expect(calls.find(({ method }) => method === 'POST')?.body).toBe('{"expectedRevision":2}');
 });
 
-it('recovers an unsaved browser draft and makes it durable through autosave', async () => {
+it('recovers a browser draft after reload interrupts a save and commits it through autosave', async () => {
   const { state, routes } = savedDraft();
-  const previous = open(routes);
+  const interrupted = holdResponse();
+  const previous = open({ ...routes, [`PUT ${PATH}`]: () => interrupted.pending });
   await screen.findByLabelText('Chapter text');
   await previous.user.click(screen.getByRole('checkbox', { name: 'Autosave' }));
   fireEvent.change(await editSource(previous.user), { target: { value: 'The window rattled.' } });
-  expect(previous.calls.some(({ method }) => method === 'PUT')).toBe(false);
+  await previous.user.click(save());
+  expect(await screen.findByText('Saving draft…')).toBeVisible();
   previous.unmount();
+  interrupted.send(json({ error: { code: 'offline', message: 'Connection closed.' } }, 503));
 
   const restarted = open(routes);
   expect(await screen.findByText('Unsaved draft available')).toBeVisible();

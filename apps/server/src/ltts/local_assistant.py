@@ -14,22 +14,25 @@ import logging
 import queue
 import threading
 import time
-from collections.abc import AsyncIterator, Callable
-from contextlib import suppress
+from collections.abc import AsyncIterator, Callable, Iterator
+from contextlib import contextmanager, suppress
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
 
 from ltts.assistant_action_types import AssistantContext
 from ltts.assistant_builtin import AssistantBuiltinCommand, builtin_assistant_decision, builtin_assistant_turn
+from ltts.assistant_custom_turn import stream_custom_turn, verify_custom_model
 from ltts.assistant_setup import (
     AssistantSetupStatus,
     ChangeAssistantModel,
     ConfirmAssistantSetup,
     VerifyAssistantModel,
     configure_local_only,
+    require_verified_model,
     setup_status,
     start_download,
 )
@@ -45,10 +48,18 @@ from ltts.assistant_tools import (
 )
 from ltts.common import ApiModel
 from ltts.container import Services, ServicesDep
+from ltts.custom_assistant_provider import CustomAssistantProvider, CustomAssistantSettings, CustomAssistantUpdate
 from ltts.errors import AppError, BusyError, ForbiddenError
 from ltts.jobs import JobOut
 from ltts.llamacpp_provider import LlamaCppProvider
-from ltts.local_model import LocalModel, LocalModelProvider, LocalProviderName, ModelCanceledError, ModelRequest
+from ltts.local_model import (
+    LocalModel,
+    LocalModelProvider,
+    LocalProviderName,
+    ModelCanceledError,
+    ModelProviderCatalog,
+    ModelRequest,
+)
 from ltts.ollama_provider import OllamaProvider
 from ltts.ollama_provider import connect as _connect
 from ltts.preferences import AssistantVerification, LocalAssistantConfig, SavedAssistantChat
@@ -89,6 +100,8 @@ class LocalAssistantChat(ApiModel):
 
 class LocalAssistantTurn(LocalAssistantChat):
     provider: str = Field(default="ollama", max_length=32)
+    custom_revision: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    confirm_custom_data: Literal[True] | None = None
     conversation_id: str = Field(pattern=r"^[0-9a-f]{32}$")
     context: AssistantContext | None = None
     use_app_tools: bool = False
@@ -105,12 +118,34 @@ class LocalAssistantCheck(ApiModel):
     message: str
 
 
+class SaveLocalAssistantConfig(LocalAssistantConfig):
+    custom_revision: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+
+
 def _provider(name: str) -> LocalModelProvider:
     if name == "ollama":
         return OllamaProvider(_connect)
     if name == "llama-cpp":
         return LlamaCppProvider()
     raise AppError("This local model provider is unavailable.", code="assistant_provider_unavailable")
+
+
+def _custom_provider(services: Services) -> CustomAssistantProvider:
+    return CustomAssistantProvider(services.custom_assistant.connection())
+
+
+def _configured_provider(services: Services, name: str) -> ModelProviderCatalog:
+    return _custom_provider(services) if name == "custom" else _provider(name)
+
+
+@contextmanager
+def _claim_generation() -> Iterator[None]:
+    if not _GENERATING.acquire(blocking=False):
+        raise BusyError(_ASSISTANT_BUSY)
+    try:
+        yield
+    finally:
+        _GENERATING.release()
 
 
 def _require_enabled(services: Services) -> None:
@@ -120,12 +155,29 @@ def _require_enabled(services: Services) -> None:
 
 @router.get("/settings")
 def assistant_settings(services: ServicesDep) -> LocalAssistantConfig:
-    return services.preferences.local_assistant()
+    config, selection = services.preferences.local_assistant_snapshot()
+    if selection is not None:
+        connection = services.custom_assistant.connection()
+        if connection is None or selection.revision != connection.revision:
+            return config.model_copy(update={"enabled": False})
+    return config
 
 
 @router.put("/settings")
-def save_assistant_settings(body: LocalAssistantConfig, services: ServicesDep) -> LocalAssistantConfig:
-    return services.preferences.set_local_assistant(body)
+def save_assistant_settings(body: SaveLocalAssistantConfig, services: ServicesDep) -> LocalAssistantConfig:
+    if body.custom_revision is not None:
+        if body.selected_provider != "custom" or body.selected_model is None:
+            raise AppError("Choose a custom writing model to activate.", code="assistant_custom_activate")
+        provider = _configured_provider(services, "custom")
+        info = provider.inspect(body.selected_model)
+        if body.custom_revision != info.digest:
+            raise ForbiddenError("Verify the current writing connection.", code="assistant_verify_model")
+        require_verified_model(services, provider, info)
+    saved = LocalAssistantConfig.model_validate(body.model_dump(exclude={"custom_revision"}))
+    services.preferences.set_local_assistant(saved, custom_revision=body.custom_revision)
+    if not saved.enabled or saved.selected_provider != "custom":
+        services.custom_assistant.cancel_requests()
+    return assistant_settings(services)
 
 
 @router.get("/models")
@@ -136,14 +188,32 @@ def list_assistant_models(services: ServicesDep) -> LocalAssistantModels:
 
 @router.get("/setup")
 def check_setup(services: ServicesDep, provider: LocalProviderName = "ollama") -> AssistantSetupStatus:
-    return setup_status(services, _provider(provider))
+    return setup_status(services, _configured_provider(services, provider))
+
+
+@router.get("/setup/custom")
+def get_custom_assistant_settings(services: ServicesDep) -> CustomAssistantSettings:
+    return services.custom_assistant.settings()
+
+
+@router.put("/setup/custom")
+def save_custom_assistant_settings(body: CustomAssistantUpdate, services: ServicesDep) -> CustomAssistantSettings:
+    return services.custom_assistant.save(body)
+
+
+@router.delete("/setup/custom", status_code=204)
+def forget_custom_assistant_settings(services: ServicesDep) -> Response:
+    services.custom_assistant.forget()
+    return Response(status_code=204)
 
 
 @router.get("/setup/model")
 def model_details(
-    model: Annotated[str, Query(min_length=1, max_length=160)], provider: LocalProviderName = "ollama"
+    model: Annotated[str, Query(min_length=1, max_length=160)],
+    services: ServicesDep,
+    provider: LocalProviderName = "ollama",
 ) -> LocalModel:
-    return _provider(provider).inspect(model)
+    return _configured_provider(services, provider).inspect(model)
 
 
 @router.post("/setup/privacy", status_code=204)
@@ -170,16 +240,32 @@ def remove_model(body: ChangeAssistantModel, services: ServicesDep) -> Response:
 
 
 @router.post("/setup/verify")
-def verify_model(body: VerifyAssistantModel, services: ServicesDep) -> LocalAssistantCheck:
-    provider = _provider(body.provider)
+async def verify_model(body: VerifyAssistantModel, services: ServicesDep, request: Request) -> LocalAssistantCheck:
+    if body.provider != "custom":
+        return await run_in_threadpool(_verify_native_model, body, services)
+    start = time.perf_counter()
+    with _claim_generation():
+        info = await verify_custom_model(
+            _custom_provider(services), body.model, body.custom_revision, services, request
+        )
+    return LocalAssistantCheck(
+        model=info,
+        tools_verified=False,
+        response_ms=int((time.perf_counter() - start) * 1000),
+        message="Writing connection verified.",
+    )
+
+
+def _verify_native_model(body: VerifyAssistantModel, services: Services) -> LocalAssistantCheck:
     if not _GENERATING.acquire(blocking=False):
         raise BusyError(_ASSISTANT_BUSY)
     start = time.perf_counter()
     try:
+        provider = _provider(body.provider)
         info = provider.inspect(body.model)
         writing = [{"role": "user", "content": "Write one short sentence about a lighthouse."}]
         if not provider.reply(ModelRequest(body.model, writing, expected_digest=info.digest)).content.strip():
-            raise AppError("This model did not return a local writing sample.", code="assistant_empty_sample")
+            raise AppError("This model did not return a writing sample.", code="assistant_empty_sample")
         tools_verified = False
         if info.tool_calling and info.digest is not None:
             prompt = "Call app_capabilities with an empty argument object. Use the tool to check available app actions."
@@ -197,13 +283,16 @@ def verify_model(body: VerifyAssistantModel, services: ServicesDep) -> LocalAssi
         )
     finally:
         _GENERATING.release()
+    message = (
+        "Local response and app tool verified."
+        if tools_verified
+        else "Local writing verified. App actions are unavailable."
+    )
     return LocalAssistantCheck(
         model=info,
         tools_verified=tools_verified,
         response_ms=int((time.perf_counter() - start) * 1000),
-        message="Local response and app tool verified."
-        if tools_verified
-        else "Local writing verified. App actions are unavailable.",
+        message=message,
     )
 
 
@@ -239,13 +328,6 @@ def assistant_chat(body: LocalAssistantChat, services: ServicesDep) -> LocalAssi
         _GENERATING.release()
 
 
-def _verified_model(services: Services, provider: LocalModelProvider, info: LocalModel) -> AssistantVerification:
-    for entry in services.preferences.assistant_verifications().entries:
-        if (entry.provider, entry.model, entry.digest) == (provider.id, info.name, info.digest):
-            return entry
-    raise ForbiddenError("Verify this local model in assistant setup before using it.", code="assistant_verify_model")
-
-
 def _generate_turn(
     body: LocalAssistantTurn,
     services: Services,
@@ -255,7 +337,7 @@ def _generate_turn(
 ) -> AssistantToolReply:
     provider = _provider(body.provider)
     info = provider.inspect(body.model)
-    verified = _verified_model(services, provider, info)
+    verified = require_verified_model(services, provider, info)
     if info.context_tokens and sum(len(str(item["content"])) for item in messages) > max(
         512, (info.context_tokens - 1_300) * 3
     ):
@@ -351,9 +433,12 @@ async def _stream_turn(
 def stream_chat(body: LocalAssistantTurn, services: ServicesDep) -> StreamingResponse:
     _require_enabled(services)
     messages = _conversation(body)
-    return StreamingResponse(
-        _stream_turn(body, services, messages), media_type="application/x-ndjson", headers={"Cache-Control": "no-store"}
+    events = (
+        stream_custom_turn(body, services, messages, _custom_provider, _claim_generation)
+        if body.provider == "custom"
+        else _stream_turn(body, services, messages)
     )
+    return StreamingResponse(events, media_type="application/x-ndjson", headers={"Cache-Control": "no-store"})
 
 
 @router.post("/tools/decision")

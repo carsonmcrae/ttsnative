@@ -11,9 +11,11 @@ import { describeError } from '@/api/client';
 import { useEngineDevice, useSystem } from '@/api/queries';
 import type { DevicePreference, EngineInfo, EnginePerformance, SystemInfo } from '@/api/types';
 import { Button } from '@/components/ui/Button';
+import { ErrorReference } from '@/components/ui/ErrorReference';
 import { Banner, Skeleton, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Select } from '@/components/ui/Field';
 import { onThisComputer } from '@/features/lan/LanIndicator';
+import { reportError } from '@/lib/errorReports';
 import { formatBytes } from '@/lib/format';
 import { AcceleratorPanel } from './AcceleratorPanel';
 
@@ -104,6 +106,11 @@ function DeviceChoice({
           </Select>
         )}
       </Field>
+      {save.isError ? (
+        <div className="w-full">
+          <ErrorReference report={reportError(save.error, 'mutation')} />
+        </div>
+      ) : null}
       {retry ? (
         <Button
           className="sm:mt-6"

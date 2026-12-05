@@ -6,6 +6,7 @@
  * Does NOT belong: Reader controls or remapping active playback.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { announceOperation } from '@/lib/operationSounds';
 import { ApiError, api } from './client';
 import { keys } from './queries';
 import type {
@@ -32,6 +33,14 @@ export function isRevisionConflict(error: unknown) {
   return error instanceof ApiError && ['stale_revision', 'stale_paragraph'].includes(error.code);
 }
 
+export function isIndentationOnly(action: EditAction, editor?: EditorState) {
+  if (action.mode === 'edit') {
+    return action.body.indentation !== undefined && action.body.text === action.body.expectedText;
+  }
+  const entry = editor?.history.find((edit) => edit.version === action.body.editId);
+  return Boolean(entry?.indentationChanged && entry.before === entry.after);
+}
+
 export function useDocumentEditor(id: string, enabled: boolean) {
   return useQuery({
     queryKey: editorKey(id),
@@ -48,7 +57,8 @@ export function useDocumentEdit(id: string) {
         method: 'POST',
         json: body,
       }),
-    onSuccess: async (state, { body, mode }) => {
+    onSuccess: async (state, action) => {
+      const { body, mode } = action;
       client.setQueryData(editorKey(id), state);
       const firstAffected =
         mode === 'edit'
@@ -56,9 +66,18 @@ export function useDocumentEdit(id: string) {
           : (body.sectionIndex ??
             state.history.find((edit) => edit.version === body.editId)?.sectionIndex ??
             0);
+      if (isIndentationOnly(action, state)) {
+        // A section boundary can fall inside one paragraph, whose two fragments share a setting.
+        await Promise.all([
+          client.invalidateQueries({ queryKey: [...keys.document(id), 'sections'] }),
+          client.invalidateQueries({ queryKey: keys.ignoredText(id) }),
+        ]);
+        return;
+      }
       await Promise.all([
         client.invalidateQueries({ queryKey: keys.documents, exact: true }),
         client.invalidateQueries({ queryKey: keys.document(id), exact: true }),
+        client.invalidateQueries({ queryKey: keys.ignoredText(id) }),
         client.invalidateQueries({ queryKey: globalSearch }),
         client.invalidateQueries({
           queryKey: [...keys.document(id), 'sections'],
@@ -105,11 +124,15 @@ export function useDocumentCommentChange(id: string) {
       }
       return api<void>(path + '/' + change.id, { method: 'DELETE' });
     },
-    onSuccess: async () => {
+    onSuccess: async (_result, change) => {
+      if (change.mode === 'delete') announceOperation('deleted');
       await Promise.all([
         client.invalidateQueries({ queryKey: commentKey(id) }),
         client.invalidateQueries({ queryKey: globalSearch }),
       ]);
+    },
+    onError: (_error, change) => {
+      if (change.mode === 'delete') announceOperation('failed');
     },
   });
 }

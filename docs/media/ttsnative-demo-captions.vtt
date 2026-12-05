@@ -55,10 +55,10 @@ By sunrise the storm had moved on, leaving the harbour bright and still.
 [On screen: Compare voices on the same passage]
 
 00:01:09.662 --> 00:01:12.909
-[A voice reads the sample passage]
+[Alloy] The lighthouse keeper climbed the spiral stairs, counting each step…
 
 00:01:15.620 --> 00:01:18.781
-[A voice reads the sample passage]
+[Kore] The lighthouse keeper climbed the spiral stairs, counting…
 
 00:01:18.767 --> 00:01:27.722
 [On screen: Optional: clone a voice in Voice Studio, with consent and quality checks]
@@ -67,10 +67,14 @@ By sunrise the storm had moved on, leaving the harbour bright and still.
 [On screen: This reference is a built-in synthetic voice, not a real person]
 
 00:01:46.308 --> 00:01:53.004
-[A voice reads the sample passage]
+[Synthetic voice] Hello! This is my new reading voice.
+It was created on this computer from my own recordings.
 
 00:01:55.464 --> 00:02:10.846
 [On screen: Export narration as MP3 or WAV, one file or one per chapter]
 
 00:02:10.846 --> 00:02:18.649
 [On screen: Light or dark theme. Models are checksum-verified, and nothing leaves your computer]
+
+00:02:18.700 --> 00:02:23.000
+[On screen: TTSNative is free and open source. Start from source with npm install && npm run dev.]

@@ -89,7 +89,11 @@ const routes = [
   ['Voice Studio', '/studio', 'voice cloning record custom clone'],
   ['Exports', '/exports', 'export audiobook mp3 m4b queue download jobs'],
   ['Appearance', '/settings#appearance', 'settings theme dark light zoom typeface contrast'],
-  ['Playback', '/settings#playback', 'settings narration speed pace repeat highlight timing pause'],
+  [
+    'Playback',
+    '/settings#playback',
+    'settings narration speed pace repeat highlight timing pause interface sounds button clicks cues',
+  ],
   [
     'Dialogue recognition',
     '/settings#dialogue',

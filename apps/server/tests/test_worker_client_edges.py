@@ -4,7 +4,8 @@
 
 Scope: Discarding private worker stderr, a process that could not be started, a pipe that
 breaks while a request is written, stale replies from an abandoned request, and stopping workers
-that have no stdin, ignore the shutdown request or have already exited.
+that have no stdin, ignore the shutdown request or have already exited. A forced shutdown waits for
+process exit so the worker's open files can be removed.
 Does NOT belong: Normal round trips, crashes, timeouts and idle unloading (test_engines_cli.py).
 """
 
@@ -48,7 +49,7 @@ class FakeProcess:
         return None if self._running else 0
 
     def wait(self, timeout: float) -> int:
-        if self._ignores_shutdown:
+        if self._running and self._ignores_shutdown:
             raise subprocess.TimeoutExpired("worker", timeout)
         self._running = False
         return 0
@@ -174,3 +175,60 @@ def test_stop_asks_politely_then_kills(
     client.stop()
     assert process.killed is killed and client.loaded is None and client._proc is None
     assert bool(process.stdin and process.stdin.written) is shutdown_sent
+
+
+def test_forced_stop_waits_for_the_worker_to_exit_before_returning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    output = tmp_path / "unfinished.wav"
+    script = """
+import json, sys, time
+with open(sys.argv[1], 'wb') as audio:
+    audio.write(b'synthetic output')
+    audio.flush()
+    for line in sys.stdin:
+        request = json.loads(line)
+        if request['op'] == 'shutdown':
+            time.sleep(30)
+        else:
+            print(json.dumps({'id': request['id'], 'ok': True}), flush=True)
+"""
+    worker = WorkerClient([sys.executable, "-I", "-c", script, str(output)], {}, tmp_path, idle_unload_s=60)
+    try:
+        assert worker.call("ping", 5)["ok"]
+        proc = worker._proc
+        assert proc is not None
+        wait_for_exit = proc.wait
+
+        def expire_grace_period(timeout: float | None = None) -> int:
+            # Skip the graceful wait without replacing process termination or the final wait.
+            monkeypatch.setattr(proc, "wait", wait_for_exit)
+            raise subprocess.TimeoutExpired("worker", timeout)
+
+        if sys.platform == "win32":
+            with pytest.raises(PermissionError):
+                output.unlink()
+        monkeypatch.setattr(proc, "wait", expire_grace_period)
+        try:
+            worker.stop()
+            assert proc.returncode is not None
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+            wait_for_exit(timeout=5)
+    finally:
+        worker.close()
+
+
+def test_stop_warns_if_the_killed_worker_does_not_exit_promptly(
+    client: WorkerClient, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    process = FakeProcess(Pipe(), ignores_shutdown=True)
+
+    def delayed_kill() -> None:
+        process.killed = True
+
+    monkeypatch.setattr(process, "kill", delayed_kill)
+    client._proc = process  # type: ignore[assignment]
+    client.stop()
+    assert process.killed and caplog.messages == ["voice engine worker did not exit after termination"]

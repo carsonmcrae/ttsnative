@@ -5,13 +5,24 @@
  * Scope: In the desktop app: its version and settings, an automatic check when the UI opens and every
  *   six hours (the app itself limits real checks to one per 12 hours and remembers what it found),
  *   checking on request, remind me later, turning automatic checks on or off, and installing with
- *   download / verify / install progress and plain failure messages. In a browser it reports that
+ *   a verified library backup, installer progress, and failure messages. In a browser it reports that
  *   updates come from the source code instead.
  * Does NOT belong: How updates are shown (UpdateNotice, UpdateDialog, AboutUpdates) or the commands
  *   themselves (lib/desktop.ts).
  */
+import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { api } from '@/api/client';
+import type { components } from '@/api/schema.gen';
 import type { CheckResult, DesktopInfo, FoundUpdate } from '@/lib/desktop';
 import { desktop, isDesktop } from '@/lib/desktop';
 
@@ -19,10 +30,11 @@ const RECHECK_MS = 6 * 60 * 60 * 1000;
 
 export type InstallState =
   | { phase: 'idle' }
+  | { phase: 'backup' }
   | { phase: 'downloading'; percent: number | null }
   | { phase: 'verifying' }
   | { phase: 'installing' }
-  | { phase: 'failed'; message: string };
+  | { phase: 'failed'; step: 'backup' | 'installer'; message: string };
 
 export interface Updates {
   desktop: boolean;
@@ -37,7 +49,7 @@ export interface Updates {
   checkNow: () => Promise<void>;
   /** Hide the notice and don't announce this version again for three days. */
   remindLater: (version: string) => Promise<void>;
-  installNow: () => Promise<void>;
+  installNow: (version?: string) => Promise<void>;
   setAutoCheck: (enabled: boolean) => Promise<void>;
 }
 
@@ -66,11 +78,13 @@ function message(error: unknown): string {
 
 export function UpdatesProvider({ children }: Readonly<{ children: ReactNode }>) {
   const inDesktop = isDesktop();
+  const cache = useQueryClient();
   const [info, setInfo] = useState<DesktopInfo | null>(null);
   const [result, setResult] = useState<CheckResult | null>(null);
   const [checking, setChecking] = useState(false);
   const [install, setInstall] = useState<InstallState>({ phase: 'idle' });
   const [dismissed, setDismissed] = useState(false);
+  const installing = useRef(false);
 
   const check = useCallback(async (manual: boolean) => {
     setChecking(true);
@@ -113,21 +127,42 @@ export function UpdatesProvider({ children }: Readonly<{ children: ReactNode }>)
         setDismissed(true);
         await desktop.snooze(version).catch(() => undefined);
       },
-      installNow: async () => {
-        setInstall({ phase: 'downloading', percent: null });
+      installNow: async (version = available?.version) => {
+        if (installing.current || !version) return;
+        installing.current = true;
+        let step: 'backup' | 'installer' = 'backup';
         try {
-          await desktop.install((event) => {
+          setInstall({ phase: 'backup' });
+          // The server checks available space, snapshots the library and verifies the finished ZIP
+          // before returning it. The release feed has no data compatibility field, so back up for
+          // every explicit in-app update.
+          const backup = await api<components['schemas']['ArchiveInfo']>('/api/recovery/archives', {
+            method: 'POST',
+            json: { scope: 'complete', origin: 'pre-update' },
+          });
+          if (!(backup?.scope === 'complete' && backup.compatible)) {
+            throw new Error('TTSNative could not confirm the Complete library backup.');
+          }
+          void cache.invalidateQueries({ queryKey: ['portable-backups'] });
+          void cache.invalidateQueries({ queryKey: ['storage'] });
+          step = 'installer';
+          setInstall({ phase: 'downloading', percent: null });
+          await desktop.install(version, (event) => {
             if (event.event === 'downloading') {
               const percent = event.total
                 ? Math.round((100 * event.downloaded) / event.total)
                 : null;
               setInstall({ phase: 'downloading', percent });
             } else {
+              if (event.event === 'backup') step = 'backup';
+              if (event.event === 'installing') step = 'installer';
               setInstall({ phase: event.event });
             }
           });
         } catch (error) {
-          setInstall({ phase: 'failed', message: message(error) });
+          setInstall({ phase: 'failed', step, message: message(error) });
+        } finally {
+          installing.current = false;
         }
       },
       setAutoCheck: async (enabled: boolean) => {
@@ -135,11 +170,16 @@ export function UpdatesProvider({ children }: Readonly<{ children: ReactNode }>)
         setInfo((current) => (current ? { ...current, autoCheck: enabled } : current));
       },
     }),
-    [inDesktop, info, result, available, checking, install, dismissed, check],
+    [inDesktop, info, result, available, checking, install, dismissed, check, cache],
   );
   return <UpdatesContext.Provider value={value}>{children}</UpdatesContext.Provider>;
 }
 
 export function useUpdates(): Updates {
   return useContext(UpdatesContext);
+}
+
+export function useUpdateInProgress(): boolean {
+  const { phase } = useUpdates().install;
+  return phase !== 'idle' && phase !== 'failed';
 }

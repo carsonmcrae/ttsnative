@@ -18,6 +18,7 @@ import { useNavigate } from 'react-router';
 import { api, apiBlob, ApiError } from '@/api/client';
 import { keys } from '@/api/queries';
 import type { DocumentDetail } from '@/api/types';
+import { useUpdateInProgress } from '@/features/updates/UpdatesProvider';
 import {
   clearRecovery,
   keepRecovery,
@@ -41,10 +42,28 @@ import {
 
 const AUTOSAVE_DELAY_MS = 3000;
 
+function saveDraft(path: string, version: ManuscriptWrite, protectPrevious: boolean) {
+  return api<Manuscript>(path, {
+    method: 'PUT',
+    json: version,
+    query: { protect_previous: protectPrevious || undefined },
+  });
+}
+
+function resolveDraft(
+  change: SetStateAction<ManuscriptWrite>,
+  current: ManuscriptWrite,
+  paused: boolean,
+) {
+  if (paused) return undefined;
+  return typeof change === 'function' ? change(current) : change;
+}
+
 export function useManuscriptDraft(initial: Manuscript) {
   const [saved, setSaved] = useState(initial);
   const [draft, setDraft] = useState(() => draftOf(initial));
   const latestDraft = useRef(draft);
+  const protectRevision = useRef<number | null>(null);
   const [buffer] = useState(() => recoveryKey(initial.id));
   const [recovery, setRecovery] = useState(() => newestRecovery(initial.id));
   const [recoveryActive, setRecoveryActive] = useState(false);
@@ -55,14 +74,18 @@ export function useManuscriptDraft(initial: Manuscript) {
   const navigate = useNavigate();
   const path = '/api/manuscripts/' + initial.id;
   const dirty = hasChanges(draftOf(saved), draft);
+  const updating = useUpdateInProgress();
 
   const applyDraft = useCallback(
     (updated: ManuscriptWrite, baseline: ManuscriptWrite) => {
       latestDraft.current = updated;
       setDraft(updated);
       if (hasChanges(baseline, updated)) {
-        setBufferFailed(!keepRecovery(buffer, updated));
+        setBufferFailed(
+          !keepRecovery(buffer, updated, protectRevision.current === updated.revision),
+        );
       } else {
+        protectRevision.current = null;
         clearRecovery(buffer);
         setBufferFailed(false);
       }
@@ -71,11 +94,12 @@ export function useManuscriptDraft(initial: Manuscript) {
   );
 
   const editDraft = useCallback(
-    (change: SetStateAction<ManuscriptWrite>) => {
-      const updated = typeof change === 'function' ? change(latestDraft.current) : change;
-      applyDraft(updated, draftOf(saved));
+    (change: SetStateAction<ManuscriptWrite>, protectPrevious = false) => {
+      const updated = resolveDraft(change, latestDraft.current, updating);
+      if (updated && protectPrevious) protectRevision.current = updated.revision;
+      if (updated) applyDraft(updated, draftOf(saved));
     },
-    [applyDraft, saved],
+    [applyDraft, saved, updating],
   );
 
   const accept = (item: Manuscript, sent?: ManuscriptWrite) => {
@@ -96,7 +120,7 @@ export function useManuscriptDraft(initial: Manuscript) {
   };
   const save = useMutation({
     mutationFn: (version: ManuscriptWrite) =>
-      api<Manuscript>(path, { method: 'PUT', json: version }),
+      saveDraft(path, version, protectRevision.current === version.revision),
     onSuccess: accept,
   });
   const reload = useMutation({
@@ -122,7 +146,7 @@ export function useManuscriptDraft(initial: Manuscript) {
     mutationFn: (version: ManuscriptWrite) => navigator.clipboard.writeText(draftAsText(version)),
   });
   const exporting = useMutation({
-    mutationFn: (options: ManuscriptExport) => apiBlob(path + '/export', { query: options }),
+    mutationFn: (options: ManuscriptExport) => apiBlob(`${path}/export`, { query: options }),
     onSuccess: (blob, { format }) => downloadManuscript(blob, saved.title, format),
   });
   const read = useMutation({
@@ -139,10 +163,9 @@ export function useManuscriptDraft(initial: Manuscript) {
     (save.error instanceof ApiError && save.error.code === 'manuscript_changed') ||
     (restore.error instanceof ApiError && restore.error.code === 'manuscript_changed');
   const editsPaused =
-    restore.isPending || reload.isPending || exporting.isPending || read.isPending;
+    updating || restore.isPending || reload.isPending || exporting.isPending || read.isPending;
   const busy = save.isPending || editsPaused;
-  const send = save.mutate;
-  const saveError = save.error;
+  const { mutate: send, error: saveError } = save;
   const adoptFresh = useEffectEvent(() => {
     accept(initial);
     save.reset();
@@ -162,7 +185,7 @@ export function useManuscriptDraft(initial: Manuscript) {
   function recover(copy: RecoveredDraft) {
     consumedBuffer.current = copy.key;
     setRecoveryActive(true);
-    editDraft(copy.draft);
+    editDraft(copy.draft, copy.protectPrevious);
     setRecovery(null);
   }
 

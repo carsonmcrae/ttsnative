@@ -10,9 +10,10 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as lan from '@/features/lan/LanIndicator';
+import { INTERFACE_SOUNDS_KEY } from '@/lib/interfaceSounds';
 import { DEFAULT_READING_TEXT, readReadingText } from '@/lib/readingText';
-import { preferences } from '@/test/render';
-import { api, failure, renderSettings, system } from '@/test/settings';
+import { json, preferences } from '@/test/render';
+import { api, confirmRestoreDefaults, failure, renderSettings, system } from '@/test/settings';
 import { diagnosticsReport } from './SystemSections';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -22,6 +23,7 @@ describe('Reading text', () => {
     api();
     const { user } = renderSettings();
     const appearance = await screen.findByRole('region', { name: 'Appearance' });
+    await user.click(within(appearance).getByText('Reading appearance'));
     await user.click(within(appearance).getByRole('radio', { name: 'Large' }));
     await user.click(within(appearance).getByRole('radio', { name: 'Relaxed' }));
     await user.click(within(appearance).getByRole('radio', { name: 'Sans serif' }));
@@ -36,6 +38,7 @@ describe('Reading text', () => {
     await user.selectOptions(highlighting, 'off');
     fireEvent.change(highlighting, { target: { value: 'invalid' } });
     expect(JSON.parse(localStorage.getItem('ltts.readingText') ?? '{}')).toEqual({
+      ...DEFAULT_READING_TEXT,
       size: 'large',
       spacing: 'relaxed',
       typeface: 'sans',
@@ -47,8 +50,9 @@ describe('Reading text', () => {
   it('restores only the device appearance defaults', async () => {
     const { calls } = api();
     const { user } = renderSettings();
-    await user.click(screen.getByRole('radio', { name: 'Dark' }));
+    await user.click(screen.getByRole('radio', { name: 'Neutral Dark' }));
     await user.click(screen.getByRole('radio', { name: 'High' }));
+    await user.click(screen.getByText('Reading appearance'));
     await user.click(screen.getByRole('radio', { name: 'Large' }));
     localStorage.setItem('another-setting', 'preserved');
     await user.click(screen.getByRole('button', { name: 'Restore appearance defaults' }));
@@ -65,11 +69,17 @@ describe('Reading text', () => {
     const { user } = renderSettings();
     const appearance = await screen.findByRole('region', { name: 'Appearance' });
     const html = document.documentElement;
+    const high = within(appearance).getByRole('radio', { name: 'High' });
+    const standard = within(appearance).getByRole('radio', { name: 'Standard' });
     expect(html).not.toHaveClass('contrast-more');
-    await user.click(within(appearance).getByRole('radio', { name: 'High' }));
+    expect(standard.querySelector('svg')).toBeInTheDocument();
+    await user.click(high);
     expect(html).toHaveClass('contrast-more');
     expect(localStorage.getItem('ltts.contrast')).toBe('more');
-    await user.click(within(appearance).getByRole('radio', { name: 'Standard' }));
+    expect(high).toBeChecked();
+    expect(high.querySelector('svg')).toBeInTheDocument();
+    expect(standard.querySelector('svg')).not.toBeInTheDocument();
+    await user.click(standard);
     expect(html).not.toHaveClass('contrast-more');
   });
 
@@ -79,11 +89,8 @@ describe('Reading text', () => {
       JSON.stringify({ size: 'huge', spacing: 'compact', typeface: 7 }),
     );
     expect(readReadingText()).toEqual({
-      size: 'medium',
+      ...DEFAULT_READING_TEXT,
       spacing: 'compact',
-      typeface: 'serif',
-      letters: 'normal',
-      highlight: 'words',
     });
     localStorage.setItem('ltts.readingText', '{not json');
     expect(readReadingText()).toEqual(DEFAULT_READING_TEXT);
@@ -93,11 +100,9 @@ describe('Reading text', () => {
     api();
     const { user } = renderSettings();
     const appearance = await screen.findByRole('region', { name: 'Appearance' });
+    await user.click(within(appearance).getByText('Reading appearance'));
     await user.click(within(appearance).getByRole('radio', { name: 'Extra large' }));
-    expect(within(appearance).getByRole('radio', { name: 'Extra large' })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
+    expect(within(appearance).getByRole('radio', { name: 'Extra large' })).toBeChecked();
   });
 });
 
@@ -201,6 +206,7 @@ describe('Playback preferences', () => {
 
 describe('Restore defaults', () => {
   it('requires confirmation and restores device appearance after the shared server save', async () => {
+    localStorage.setItem(INTERFACE_SOUNDS_KEY, JSON.stringify({ mode: 'minimal', volume: 25 }));
     let respond!: (value: typeof preferences) => void;
     const deferred = new Promise<typeof preferences>((resolve) => {
       respond = resolve;
@@ -215,7 +221,8 @@ describe('Restore defaults', () => {
     });
     const { user } = renderSettings();
     const settings = screen.getByRole('region', { name: 'Appearance' });
-    await user.click(within(settings).getByRole('radio', { name: 'Dark' }));
+    await user.click(within(settings).getByRole('radio', { name: 'Neutral Dark' }));
+    await user.click(within(settings).getByText('Reading appearance'));
     await user.click(within(settings).getByRole('radio', { name: 'Large' }));
     const restore = screen.getByRole('button', { name: 'Restore defaults…' });
     await user.click(restore);
@@ -231,6 +238,7 @@ describe('Restore defaults', () => {
     expect(dialog).toBeVisible();
     expect(document.documentElement).toHaveClass('dark');
     expect(readReadingText().size).toBe('large');
+    expect(localStorage.getItem(INTERFACE_SOUNDS_KEY)).toContain('minimal');
     respond(preferences);
     expect(
       await screen.findByText('Appearance and playback defaults restored.'),
@@ -240,6 +248,11 @@ describe('Restore defaults', () => {
     expect(readReadingText()).toEqual(DEFAULT_READING_TEXT);
     await user.click(screen.getByRole('link', { name: 'Playback' }));
     expect(await screen.findByLabelText('Playback speed')).toHaveValue('1');
+    expect(screen.getByLabelText('Interface sounds')).toHaveValue('off');
+    expect(screen.getByRole('slider', { name: 'Interface sound volume' })).toHaveAttribute(
+      'aria-valuenow',
+      '40',
+    );
     expect(
       calls.filter(({ method }) => method !== 'GET').map(({ path, body }) => [path, body]),
     ).toEqual([['/api/preferences', '{}']]);
@@ -248,14 +261,38 @@ describe('Restore defaults', () => {
   it('keeps appearance in place when the shared restore fails', async () => {
     api({ 'PUT /api/preferences': failure() });
     const { user } = renderSettings();
-    await user.click(screen.getByRole('radio', { name: 'Dark' }));
-    await user.click(screen.getByRole('button', { name: 'Restore defaults…' }));
-    const dialog = screen.getByRole('dialog', { name: 'Restore app and reading defaults?' });
-    await user.click(within(dialog).getByRole('button', { name: 'Restore defaults' }));
+    await user.click(screen.getByRole('radio', { name: 'Neutral Dark' }));
+    const dialog = await confirmRestoreDefaults(user);
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('The server is restarting.');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Neutral Dark' })).toBeChecked();
   });
+});
+
+it('previews and resets the Writing Desk independently of the reading layout and theme', async () => {
+  api();
+  const { user } = renderSettings();
+  await user.click(screen.getByRole('radio', { name: 'Paper' }));
+  await user.click(screen.getByText('Reading appearance'));
+  await user.click(screen.getByText('Page and chapter layout'));
+  await user.selectOptions(screen.getByLabelText('First-line indentation'), 'first-line');
+  const reading = screen.getByLabelText('Reading text preview');
+  expect(within(reading).getByText(/The keeper climbed/)).toHaveClass('indent-[1.5em]');
+
+  await user.click(screen.getByText('Writing Desk appearance'));
+  await user.selectOptions(screen.getByLabelText('Writing canvas'), 'plain');
+  await user.selectOptions(screen.getByLabelText('Editor text size'), 'large');
+  const writing = screen.getByLabelText('Writing canvas preview').parentElement;
+  expect(writing).toHaveAttribute('data-writing-canvas', 'plain');
+  expect(writing?.style.getPropertyValue('--writing-size')).toBe('1.2rem');
+  await user.click(screen.getByRole('button', { name: 'Reset Writing Desk appearance' }));
+  expect(writing).toHaveAttribute('data-writing-canvas', 'theme');
+  expect(writing?.style.getPropertyValue('--writing-size')).toBe('1rem');
+  expect(readReadingText().indent).toBe('first-line');
+  expect(document.documentElement).toHaveAttribute('data-theme', 'paper');
+
+  await user.click(screen.getByRole('button', { name: 'Reset reading appearance' }));
+  expect(readReadingText()).toEqual(DEFAULT_READING_TEXT);
 });
 
 describe('System sections', () => {
@@ -263,6 +300,10 @@ describe('System sections', () => {
     const { calls } = api({
       'GET /api/media': [],
       'GET /api/recovery': [],
+      'GET /api/recovery/manuscripts': json(
+        { error: { code: 'unavailable', message: 'Protection unavailable.' } },
+        503,
+      ),
     });
     const { user, router } = renderSettings('/settings#storage');
     const nav = within(screen.getByRole('navigation', { name: 'Settings sections' }));
@@ -373,6 +414,7 @@ describe('System sections', () => {
     await user.click(copy);
     expect(await screen.findByText('Diagnostics copied')).toBeInTheDocument();
     expect(await navigator.clipboard.readText()).toContain('GPUs: NVIDIA RTX 4070');
+    expect(await navigator.clipboard.readText()).not.toContain('writing-desk.abc123');
     expect(screen.queryByRole('textbox', { name: 'Diagnostics' })).not.toBeInTheDocument();
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error('denied'));
     await user.click(copy);
@@ -398,6 +440,7 @@ describe('System sections', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('Copy failed');
       const shown = await screen.findByRole('textbox', { name: 'Diagnostics' });
       expect((shown as HTMLTextAreaElement).value).toContain('GPUs:');
+      expect(screen.queryByRole('link', { name: 'Report on GitHub' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'View activity log' })).not.toBeInTheDocument();
       expect(calls.some((call) => call.path === '/api/jobs')).toBe(false);
       shown.focus();

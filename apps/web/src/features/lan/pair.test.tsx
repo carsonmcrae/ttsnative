@@ -84,6 +84,7 @@ describe('Pairing page', () => {
     await user.clear(screen.getByLabelText('Name for this device'));
     await user.click(screen.getByRole('button', { name: 'Pair this device' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Enter the 8-character code shown on the computer.'); // prettier-ignore
+    expect(screen.queryByRole('link', { name: 'Report on GitHub' })).not.toBeInTheDocument();
     expect(pairings()).toEqual([]);
     await user.type(screen.getByLabelText('Pairing code'), 'efgh');
     await user.click(screen.getByRole('button', { name: 'Pair this device' }));
@@ -99,8 +100,21 @@ describe('Pairing page', () => {
     const { router, user } = openPairPage('/pair#ABCD-EFGH', { 'POST /api/lan/pair': refused });
     await user.click(await screen.findByRole('button', { name: 'Pair this device' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.queryByRole('link', { name: 'Report on GitHub' })).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/pair');
     expect(screen.getByLabelText('Pairing code')).toHaveValue('ABCD-EFGH');
+  });
+
+  it('offers a redacted report for an unexpected failure while pairing', async () => {
+    const { user } = openPairPage('/pair#ABCD-EFGH', {
+      'POST /api/lan/pair': () =>
+        json({ error: { code: 'internal_error', message: 'Pairing could not finish.' } }, 503),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Pair this device' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pairing could not finish.');
+    const report = screen.getByRole<HTMLAnchorElement>('link', { name: 'Report on GitHub' });
+    expect(new URL(report.href).searchParams.get('diagnostics')).toContain('http_503');
+    expect(decodeURIComponent(report.href)).not.toContain('ABCD-EFGH');
   });
 
   it('says when this device is paired already', async () => {

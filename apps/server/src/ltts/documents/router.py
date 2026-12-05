@@ -39,6 +39,9 @@ from ltts.documents.schemas import (
     WebPageRequest,
 )
 from ltts.errors import ForbiddenError
+from ltts.exports.models import ExportRequest
+from ltts.jobs import JobOut
+from ltts.storage_router import require_host
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 simple_tts_router = APIRouter(prefix="/api/simple-tts", tags=["simple-tts"])
@@ -74,6 +77,19 @@ async def open_simple_tts_file(
     async with _receive_upload(request, services) as (target, _, _):
         text = await run_in_threadpool(services.document_service.extract_simple_tts, target, filename)
     return SimpleTtsText(text=text)
+
+
+@simple_tts_router.post("/export", status_code=202)
+def export_simple_tts(
+    body: SimpleTtsText,
+    request: Request,
+    services: ServicesDep,
+    voice_id: Annotated[str, Query(alias="voiceId", min_length=1, max_length=160)],
+) -> JobOut:
+    require_local_client(request, "Save Simple TTS audio on the computer running TTSNative.")
+    services.engines.resolve(voice_id)
+    document = services.document_service.ingest_text(body.text, "Simple TTS clip")
+    return services.exports.start(ExportRequest(document_id=document.id, voice_id=voice_id, format="wav"))
 
 
 @asynccontextmanager
@@ -227,8 +243,20 @@ def save_progress(document_id: DocumentId, body: ProgressUpdate, services: Servi
 
 
 @router.delete("/{document_id}", status_code=204)
-def delete_document(document_id: DocumentId, services: ServicesDep) -> Response:
-    services.document_repo.delete(document_id)
-    services.details.remove_cover(document_id)
-    services.storage.invalidate()
+def delete_document(
+    document_id: DocumentId,
+    request: Request,
+    services: ServicesDep,
+    remove_download: Annotated[bool, Query(alias="removeDownload")] = False,
+) -> Response:
+    if remove_download:
+        require_host(request, services)
+    try:
+        if remove_download:
+            services.catalog.delete_library_copy(document_id)
+        else:
+            services.document_repo.delete(document_id)
+        services.details.remove_cover(document_id)
+    finally:
+        services.storage.invalidate()
     return Response(status_code=204)

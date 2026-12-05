@@ -170,11 +170,16 @@ it.each(['text', 'cast'])(
       [sectionKey + '/characters']: failed === 'cast' ? error : [],
       [root + '/media']: error,
     });
-    expect(
-      await screen.findByText("Couldn't load section dialogue. Offline section."),
-    ).toBeVisible();
-    expect(await screen.findByText("Couldn't load section music.")).toBeVisible();
-    expect(await screen.findByText("Couldn't load all section effects.")).toBeVisible();
+    for (const title of [
+      "Couldn't load section dialogue.",
+      "Couldn't load section music.",
+      "Couldn't load all section effects.",
+    ]) {
+      const message = await screen.findByText(title);
+      const alert = message.closest<HTMLElement>('[role="alert"]')!;
+      expect(alert).toHaveTextContent('Offline section.');
+      expect(within(alert).getByRole('link', { name: 'Report on GitHub' })).toBeVisible();
+    }
   },
 );
 

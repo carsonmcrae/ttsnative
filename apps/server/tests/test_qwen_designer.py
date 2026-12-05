@@ -130,9 +130,13 @@ def test_qwen_reports_available_install_size_repair_and_matching_bundled_assets(
 
 
 def test_candidate_reuses_loaded_model_and_worker_reloads_after_idling(
-    engine: tuple[qwen.QwenDesignerEngine, SimpleNamespace], tmp_path: Path
+    engine: tuple[qwen.QwenDesignerEngine, SimpleNamespace], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     instance, pack = engine
+    for setting in ("HF_HOME", "HF_HUB_CACHE", "TRANSFORMERS_CACHE", "HUGGINGFACE_HUB_CACHE"):
+        monkeypatch.setenv(setting, str(tmp_path / "untrusted-cache"))
+    monkeypatch.setenv("HF_HUB_OFFLINE", "0")
+    monkeypatch.setenv("TRANSFORMERS_OFFLINE", "0")
     dest = tmp_path / "candidate.wav"
     instance.generate_candidate("Mature narrator", TEXT, dest)
     assert sf.info(dest).samplerate == qwen.SAMPLE_RATE
@@ -147,6 +151,9 @@ def test_candidate_reuses_loaded_model_and_worker_reloads_after_idling(
         str(runtime / "models"),
     ]
     assert worker.cwd == runtime and worker.env["HF_HUB_OFFLINE"] == "1" and worker.idle_s <= 60
+    assert worker.env["TRANSFORMERS_OFFLINE"] == "1"
+    assert worker.env["HF_HOME"] == str(runtime / "hf-cache")
+    assert not {"HF_HUB_CACHE", "TRANSFORMERS_CACHE", "HUGGINGFACE_HUB_CACHE"} & worker.env.keys()
     for _ in range(2):
         instance.generate_candidate("Mature narrator", TEXT, dest)
     assert [op for op, _ in worker.requests] == ["load", "synthesize", "synthesize", "synthesize"]
@@ -193,6 +200,7 @@ def test_qwen_uses_supplied_narrator_pair_and_refuses_incomplete_references(
     instance, _ = engine
     reference, transcript = narrator_files()
     instance.synthesize(TEXT, VoiceSpec(qwen.NARRATOR), 1.0)
+    assert live_worker(instance).requests[0] == ("load", {"model": qwen.BASE})
     assert live_worker(instance).requests[-1][1]["reference"] == str(reference)
     for voice in (
         VoiceSpec("unknown"),
@@ -225,6 +233,23 @@ def test_missing_runtime_and_damaged_visual_cpp_fail_before_starting_process(
     assert problem.value.code == "engine_runtime_damaged"
     assert not output.exists() and instance._worker is None
     assert not list(tmp_path.glob("voice-design-*"))
+
+
+def test_outdated_runtime_is_repairable_but_existing_worker_cannot_narrate(
+    engine: tuple[qwen.QwenDesignerEngine, SimpleNamespace], tmp_path: Path
+) -> None:
+    instance, pack = engine
+    narrator_files()
+    instance.synthesize(TEXT, VoiceSpec(qwen.NARRATOR), 1.0)
+    previous = live_worker(instance)
+    previous_requests = list(previous.requests)
+    pack.runtime.return_value = None
+    pack.update_available.return_value = True
+    info = instance.info()
+    assert info.status == "needs_repair" and info.update_available and not instance.is_ready()
+    with pytest.raises(EngineUnavailableError, match="repair it"):
+        instance.synthesize(TEXT, VoiceSpec(qwen.NARRATOR), 1.0)
+    assert previous.closed and previous.requests == previous_requests
 
 
 @pytest.mark.parametrize("failure", ["verify-failure", "wrong-device", "gpu-memory"])

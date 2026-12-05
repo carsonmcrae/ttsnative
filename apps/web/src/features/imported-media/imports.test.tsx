@@ -57,10 +57,12 @@ it('reports storage query and assignment errors, preserves file picker cancellat
   await screen.findByText('Library is busy.');
   const picker = screen.getByLabelText('Import WAV file');
   fireEvent.change(picker, { target: { files: [] } });
-  expect(calls.some((c) => c.method === 'POST')).toBe(false);
+  const imports = () =>
+    calls.filter(({ method, path }) => method === 'POST' && path === '/api/media');
+  expect(imports()).toHaveLength(0);
   await user.upload(picker, new File(['pcm'], '.wav', { type: 'audio/wav' }));
   expect(await screen.findByRole('status')).toHaveTextContent('Importing audio');
-  expect(calls.find((c) => c.method === 'POST')?.query.get('name')).toBe('Imported audio');
+  expect(imports()[0]?.query.get('name')).toBe('Imported audio');
   await act(async () => complete(json(melody)));
   await screen.findByLabelText('Preview Imported audio');
   fireEvent.change(screen.getByLabelText('Replace audio file'), { target: { files: [] } });

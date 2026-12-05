@@ -29,9 +29,7 @@ const published = {
 };
 const candidatePackages = { nsis: 'c'.repeat(64) };
 const submission = 'e'.repeat(64);
-const channelBaselines = {
-  nsis: { sourceVersion: previous, sha256: hex },
-};
+const publishedUpgrade = { from: previous, to: version, sourceSchema: 20, targetSchema: 25 };
 
 /** @param {Record<string,unknown>} [overrides] */
 function evidence(overrides = {}) {
@@ -80,22 +78,28 @@ function evidence(overrides = {}) {
   };
 }
 
-/** @param {Record<string,unknown>} [changes] @param {string} [changedRun] */
-function input(changes = {}, changedRun = 'nsis') {
+/**
+ * @param {Record<string,unknown>} [changes]
+ * @param {string} [changedRun]
+ * @param {typeof publishedUpgrade} [upgrade]
+ */
+function input(changes = {}, changedRun = 'nsis', upgrade = publishedUpgrade) {
+  const { from, to, sourceSchema, targetSchema } = upgrade;
   /** @type {Map<string, Buffer>} */
   const files = new Map();
   /** @type {Record<string,{file:string,sha256:string}>} */
   const runs = {};
   for (const [key, origin, first] of /** @type {const} */ ([
-    ['nsis', previous, 20],
+    ['nsis', from, sourceSchema],
     ['nsis-2.1.0', '2.1.0', 16],
     ['nsis-2.2.0', '2.2.0', 17],
   ])) {
     const file = `preservation-${key?.replaceAll('.', '-')}.json`;
     const result = evidence({
       sourceVersion: origin,
+      destinationVersion: to,
       candidatePackageSha256: candidatePackages.nsis,
-      migrationPath: Array.from({ length: 22 - first }, (_, i) => first + i),
+      migrationPath: Array.from({ length: targetSchema - first + 1 }, (_, i) => first + i),
       ...(key === changedRun ? changes : {}),
     });
     const bytes = Buffer.from(JSON.stringify(result));
@@ -103,21 +107,21 @@ function input(changes = {}, changedRun = 'nsis') {
     runs[String(key)] = { file, sha256: createHash('sha256').update(bytes).digest('hex') };
   }
   return {
-    version,
-    previous,
+    version: to,
+    previous: from,
     candidateMatches: (/** @type {string} */ id) => id === commit,
-    published,
+    published: { latestDirect: from, installers: { ...published.installers, [from]: hex } },
     reportText: JSON.stringify({
       format: 3,
-      channelBaselines,
+      channelBaselines: { nsis: { sourceVersion: from, sha256: hex } },
       candidatePackages,
       candidateCommit: commit,
-      targetSchema: 21,
+      targetSchema,
       runs,
       artifactCertification: {
         runId: 1200,
         runAttempt: 1,
-        tag: 'v2.5.0-candidate.1',
+        tag: `v${to}-candidate.1`,
         files: {
           nsis: candidatePackages.nsis,
           updaterSignature: hex,
@@ -134,6 +138,15 @@ function input(changes = {}, changedRun = 'nsis') {
 
 test('validates the direct upgrade boundaries before the Store accepts the upload', () => {
   assert.equal(dataPreservationVerdict(input()).ok, true);
+});
+
+test('requires the published 2.5.0 library to start at schema 25 in a 2.6.0 trial', () => {
+  const upgrade = { from: '2.5.0', to: '2.6.0', sourceSchema: 25, targetSchema: 28 };
+  assert.equal(dataPreservationVerdict(input({}, 'nsis', upgrade)).ok, true);
+
+  const verdict = dataPreservationVerdict(input({}, 'nsis', { ...upgrade, sourceSchema: 22 }));
+  assert.equal(verdict.ok, false);
+  assert.match(verdict.detail, /nsis\.$/);
 });
 
 test('requires the published EXE as the source for a direct preservation trial', () => {

@@ -52,6 +52,9 @@ function renderLibrary() {
 const pdf = (name = 'notes.pdf', content = '%PDF-1.4') =>
   new File([content], name, { type: 'application/pdf' });
 
+const uploadRequest = ({ method, path }: { method: string; path: string }) =>
+  method === 'POST' && path === '/api/documents/upload';
+
 /** An empty library with pasting mocked; returns the toolbar's Paste text button. */
 async function openEmptyLibraryPaste() {
   const { calls } = mockApi({
@@ -73,8 +76,12 @@ describe('Adding documents', () => {
       'GET /api/library/works/settings': {
         enabled: true,
         bundled: true,
+        bundledCount: 1,
+        bundledBytes: 1024,
         downloadedCount: 0,
         downloadedBytes: 0,
+        libraryCount: 0,
+        libraryBytes: 0,
       },
     });
     renderLibrary();
@@ -91,7 +98,7 @@ describe('Adding documents', () => {
     expect(alert).toHaveTextContent("“tool.exe” isn't a supported format.");
     await user.click(within(alert).getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+    expect(calls.some(uploadRequest)).toBe(false);
   });
 
   it('warns while importing a large document, then opens it', async () => {
@@ -145,9 +152,7 @@ describe('Adding documents', () => {
     fireEvent.dragEnter(page, files([]));
     fireEvent.drop(page, files([pdf('dropped.pdf')]));
     expect(screen.queryByText('Drop to add to your library')).not.toBeInTheDocument();
-    await waitFor(() =>
-      expect(calls.find((call) => call.method === 'POST')?.path).toBe('/api/documents/upload'),
-    );
+    await waitFor(() => expect(calls.some(uploadRequest)).toBe(true));
   });
 
   it('imports a picker selection in order, continues past bad files, and links to the documents', async () => {
@@ -177,9 +182,11 @@ describe('Adding documents', () => {
       'scan.pdf: This PDF has no text layer.',
       'last.pdf',
     ]);
-    expect(
-      calls.filter((call) => call.method === 'POST').map((call) => call.query.get('filename')),
-    ).toEqual(['first.pdf', 'scan.pdf', 'last.pdf']);
+    expect(calls.filter(uploadRequest).map((call) => call.query.get('filename'))).toEqual([
+      'first.pdf',
+      'scan.pdf',
+      'last.pdf',
+    ]);
     expect(router.state.location.pathname).toBe('/');
     await user.click(screen.getByRole('link', { name: 'last.pdf' }));
     expect(router.state.location.pathname).toMatch(/^\/read\//);
@@ -209,11 +216,11 @@ describe('Adding documents', () => {
     fireEvent.dragEnter(page, { dataTransfer: { types: ['Files'] } });
     expect(screen.getByText('Wait for the current upload to finish')).toBeVisible();
     drop([pdf('while-busy.pdf')]);
-    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+    expect(calls.filter(uploadRequest)).toHaveLength(1);
     act(() => finish?.());
     expect(await screen.findByText('Added 2 of 2 documents')).toBeVisible();
     expect(screen.getAllByRole('link', { name: 'same-name.pdf' })).toHaveLength(2);
-    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(2);
+    expect(calls.filter(uploadRequest)).toHaveLength(2);
   });
 
   it('stops the queue when the paired device budget is reached', async () => {
@@ -232,7 +239,7 @@ describe('Adding documents', () => {
     expect(alert).toHaveTextContent('Added 0 of 2 documents');
     expect(alert).toHaveTextContent('one.pdf: Wait before adding more files.');
     expect(alert).toHaveTextContent('Skipped 1 from this selection.');
-    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+    expect(calls.filter(uploadRequest)).toHaveLength(1);
   });
 
   it.each([1, 2])(
@@ -257,7 +264,7 @@ describe('Adding documents', () => {
       await act(() => router.navigate('/elsewhere'));
       await act(async () => finish?.());
       expect(router.state.location.pathname).toBe('/elsewhere');
-      expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+      expect(calls.filter(uploadRequest)).toHaveLength(1);
     },
   );
 

@@ -56,9 +56,19 @@ def _models(contents: bytes) -> dict[str, Artifact]:
     }
 
 
-_MODEL_PINS = (ASSETS / "models.json").read_bytes()
-_RUNTIME_PINS = (ASSETS / "windows-runtime.json").read_bytes()
-PACK_REVISION = hashlib.sha256(PYTHON_VERSION.encode() + _MODEL_PINS + _RUNTIME_PINS).hexdigest()
+def _revision(model_pins: bytes, runtime_pins: bytes) -> str:
+    return hashlib.sha256(PYTHON_VERSION.encode() + model_pins + runtime_pins).hexdigest()
+
+
+_MODEL_PINS = (ASSETS / "models.json").read_bytes().replace(b"\r\n", b"\n")
+_RUNTIME_PINS = (ASSETS / "windows-runtime.json").read_bytes().replace(b"\r\n", b"\n")
+PACK_REVISION = _revision(_MODEL_PINS, _RUNTIME_PINS)
+# Earlier installs hashed checkout bytes. Accept CRLF renderings of these exact pins.
+PACK_REVISION_ALIASES = frozenset(
+    _revision(models, runtime)
+    for models in (_MODEL_PINS, _MODEL_PINS.replace(b"\n", b"\r\n"))
+    for runtime in (_RUNTIME_PINS, _RUNTIME_PINS.replace(b"\n", b"\r\n"))
+) - {PACK_REVISION}
 MODELS = _models(_MODEL_PINS)
 REQUIREMENTS = tuple(
     Requirement(name, version, ArtifactFile(*file)) for name, version, *file in json.loads(_RUNTIME_PINS)
@@ -71,7 +81,8 @@ WHEELS = Artifact(
     "See the optional runtime dependency credits.",
     tuple(requirement.file for requirement in REQUIREMENTS),
 )
-BUILD_REQUIREMENTS = frozenset({"setuptools", "wheel"})
+# Wheel imports packaging while building the pinned source distributions offline.
+BUILD_REQUIREMENTS = frozenset({"packaging", "setuptools", "wheel"})
 # A managed Python interpreter is also fetched if this app has not already installed it.
 PYTHON_DOWNLOAD_ALLOWANCE = 45_000_000
 MODEL_DOWNLOAD_BYTES = MODELS["VoiceDesign"].total_bytes + sum(

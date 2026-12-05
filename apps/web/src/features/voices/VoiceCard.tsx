@@ -12,6 +12,7 @@ import { ArrowRight, Check, Loader2, Play, Square, Star } from 'lucide-react';
 import { Link } from 'react-router';
 import type { VoiceInfo } from '@/api/types';
 import { Button, IconButton } from '@/components/ui/Button';
+import { ErrorReference } from '@/components/ui/ErrorReference';
 import { Badge } from '@/components/ui/Feedback';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { cn } from '@/lib/cn';
@@ -183,9 +184,10 @@ export function VoiceCard({
       ) : null}
       <VoiceCredit voice={voice} />
       {previewError ? (
-        <p className="text-[13px] text-danger" role="alert">
-          {previewError}
-        </p>
+        <div className="text-[13px] text-danger" role="alert">
+          <p>{previewError}</p>
+          <ErrorReference />
+        </div>
       ) : null}
       <div className="mt-auto flex flex-wrap gap-2">
         <PreviewButton voice={voice} status={previewStatus} onPreview={onPreview} onStop={onStop} />

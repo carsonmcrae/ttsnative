@@ -31,13 +31,14 @@ from ltts.documents.dialogue_grammar import (
     lexicon,
     speech_tag,
 )
+from ltts.documents.normalize import QUESTION_MARKS, SENTENCE_CLOSERS, SENTENCE_ENDS
 from ltts.documents.quotation_spans import Quotations, Span, append_span
 
 Evidence = Literal[
     "speech_tag", "quote_continuation", "nearby_action", "adjacent_dialogue", "pronoun", "conflicting_tags"
 ]
-_CLOSERS = "\"')] ”’»"
-_QUOTE_END = frozenset(".!?…")
+_CLOSERS = SENTENCE_CLOSERS + " "
+_QUOTE_END = frozenset(SENTENCE_ENDS)
 _TAG_END = (",", ":", ";", "—", "–")
 _INTERJECTION = re.compile(r"^(oh|ah|wow|hey|no|yes|ouch|oops|ha|whoa|hooray|alas|what|ugh)\b[\s,!.?]*", re.I)
 _LIST_ITEM = re.compile(r"^\s*(?:[-*•–]|(?:\d{1,3}|[a-z])[.)]|\((?:\d{1,3}|[a-z])\))\s+")
@@ -192,7 +193,7 @@ def _style(text: str, spans: list[Span], tag: SpeechTag | None) -> str:
     tag_tone = tag.style if tag is not None else DIALOGUE
     if tag_tone == CALM:
         return CALM
-    if tag_tone == QUESTION or last == "?":
+    if tag_tone == QUESTION or last in QUESTION_MARKS:
         return QUESTION
     if tag_tone == LIVELY or last == "!":
         return LIVELY

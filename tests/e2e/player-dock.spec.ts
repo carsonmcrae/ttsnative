@@ -87,6 +87,62 @@ test('closing the dock on another page keeps that page open', async ({ page }) =
   await expect(page).toHaveURL(/\/settings$/);
 });
 
+test('seeks within a single short Library sentence while playing and paused', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'The output-isolation probe is verified with Chromium.');
+  await page.addInitScript(() => {
+    const OriginalAudio = window.Audio;
+    window.Audio = new Proxy(OriginalAudio, {
+      construct(target, args) {
+        const audio = Reflect.construct(target, args) as HTMLAudioElement;
+        audio.muted = true;
+        audio.addEventListener('playing', () => Reflect.set(window, 'shortClipProbe', audio));
+        audio.addEventListener('seeking', () =>
+          Reflect.set(window, 'shortClipSeekTarget', audio.currentTime),
+        );
+        return audio;
+      },
+    });
+  });
+  await pasteText(page, 'The small garden was quiet in the morning.', 'Short clip seeking');
+  const player = page.getByRole('region', { name: 'Audio player' });
+  const read = () =>
+    page.evaluate(() => {
+      const audio = Reflect.get(window, 'shortClipProbe') as HTMLAudioElement | undefined;
+      if (!audio) return { duration: 0, time: 0, paused: true, muted: false };
+      return {
+        duration: audio.duration,
+        time: audio.currentTime,
+        paused: audio.paused,
+        muted: audio.muted,
+      };
+    });
+  await player.getByRole('button', { name: 'Play', exact: true }).click();
+  const slider = player.getByRole('slider', { name: 'Position in audio' });
+  await expect(slider).toBeVisible();
+  await expect.poll(async () => (await read()).time).toBeGreaterThan(0.1);
+  const started = await read();
+  expect(started.muted).toBe(true);
+  expect(started.duration).toBeLessThan(10);
+  const seekTarget = () =>
+    page.evaluate(() => Reflect.get(window, 'shortClipSeekTarget') as number);
+  await slider.press('Home');
+  await expect.poll(seekTarget).toBe(0);
+  await slider.press('ArrowRight');
+  await expect.poll(seekTarget).toBeGreaterThanOrEqual(0.1);
+  await slider.press('Home');
+  await expect.poll(seekTarget).toBe(0);
+  expect((await read()).paused).toBe(false);
+  await player.getByRole('button', { name: 'Pause', exact: true }).click();
+  const paused = await read();
+  await slider.press('ArrowRight');
+  expect((await read()).time).toBeGreaterThan(paused.time);
+  await slider.press('Home');
+  expect(await read()).toMatchObject({ time: 0, paused: true, muted: true });
+});
+
 async function centerOf(control: Locator): Promise<number> {
   const bounds = await control.boundingBox();
   if (!bounds) throw new Error('Cannot measure a missing control');

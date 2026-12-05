@@ -15,8 +15,9 @@ const docs = repo + '/blob/v2.3.0/';
 /** @typedef {import("./guide-content.mjs").PublicGuide} PublicGuide */
 
 const guideBase = '%BASE_URL%/guides/';
-const releaseNote = (/** @type {string} */ body) =>
-  '<!-- if:released-2.4.0 -->' + body + '<!-- /if:released-2.4.0 -->';
+/** @param {string} version @param {string} body */
+const releaseNote = (version, body) =>
+  '<!-- if:released-' + version + ' -->' + body + '<!-- /if:released-' + version + ' -->';
 
 /** @param {string} slug */
 function article(slug) {
@@ -87,8 +88,8 @@ function figure(image) {
 /** @param {PublicGuide} guide */
 function guideBody(guide) {
   const notes = guide.detail
-    .map(
-      ({ heading, text, source }) =>
+    .map(({ heading, text, source, since }) => {
+      const note =
         '<h2>' +
         escapeHtml(heading) +
         '</h2><p>' +
@@ -96,8 +97,9 @@ function guideBody(guide) {
         (source
           ? ' <a href="' + escapeHtml(source.href) + '">' + escapeHtml(source.label) + '</a>'
           : '') +
-        '</p>',
-    )
+        '</p>';
+      return since ? releaseNote(since, note) : note;
+    })
     .join('');
   const future =
     (guide.later ? '<p>' + escapeHtml(guide.later) + '</p>' : '') +
@@ -118,7 +120,9 @@ function guideBody(guide) {
     steps(guide.steps) +
     picture +
     notes +
-    (future ? releaseNote('<h2>Available in TTSNative 2.4.0 and later</h2>' + future) : '') +
+    (future
+      ? releaseNote('2.4.0', '<h2>Available in TTSNative 2.4.0 and later</h2>' + future)
+      : '') +
     '<h2>Documentation</h2>' +
     linkList(references) +
     '<h2>Related guides</h2>' +

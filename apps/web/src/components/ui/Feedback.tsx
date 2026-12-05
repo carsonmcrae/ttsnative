@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Consistent status messaging: banners, empty states, badges and progress bars.
- * Scope: `Banner` (info/success/warning/error with optional action), `StatusRegion` (a polite live
+ * Scope: `Banner` (status, optional action and error reporting), `StatusRegion` (a polite live
  *   region on the native <output> element), `EmptyState` (icon, title, explanation, actions),
  *   `Badge`, `ProgressBar` (labelled, determinate, native <progress>) and `Skeleton`.
  * Does NOT belong: Toast notifications (Toast.tsx).
@@ -10,6 +10,8 @@
 import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import type { ErrorReport } from '@/lib/errorReports';
+import { ErrorReference } from './ErrorReference';
 
 type Tone = 'info' | 'success' | 'warning' | 'error';
 
@@ -53,6 +55,8 @@ interface BannerProps {
   title?: string;
   children?: ReactNode;
   action?: ReactNode;
+  /** False for ordinary validation that uses the error style. */
+  report?: ErrorReport | false | undefined;
   className?: string;
 }
 
@@ -61,23 +65,25 @@ export function Banner({
   title,
   children,
   action,
+  report,
   className,
 }: Readonly<BannerProps>) {
   const classes = cn(
-    'flex gap-3 rounded-[var(--radius-lg)] border p-4 text-sm',
+    'flex flex-wrap gap-3 rounded-[var(--radius-lg)] border p-4 text-sm',
     TONES[tone].box,
     className,
   );
   const content = (
     <>
       <span className="mt-0.5 shrink-0">{TONES[tone].icon}</span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-[1_1_10rem] wrap-anywhere">
         {title ? <p className="font-medium">{title}</p> : null}
         {children ? (
           <div className={cn('leading-relaxed text-muted', title && 'mt-1')}>{children}</div>
         ) : null}
+        {tone === 'error' && report !== false ? <ErrorReference report={report} /> : null}
       </div>
-      {action ? <div className="shrink-0 self-center">{action}</div> : null}
+      {action ? <div className="ml-auto self-center">{action}</div> : null}
     </>
   );
   // Errors interrupt (role="alert"); everything else is announced politely.
@@ -86,7 +92,9 @@ export function Banner({
       {content}
     </div>
   ) : (
-    <StatusRegion className={classes}>{content}</StatusRegion>
+    <div role="status" aria-live="polite" className={classes}>
+      {content}
+    </div>
   );
 }
 

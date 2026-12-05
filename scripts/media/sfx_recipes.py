@@ -408,10 +408,10 @@ SOUNDS: list[tuple[str, Callable[[], Signal], str, str, str, list[str], list[str
     ("waves", waves, "Waves on the shore", "nature", "Slow waves breaking and washing back.", ["sea", "waves", "ocean", "shore", "beach", "surf"], ["waves"], True, 0.4),
     ("fire-crackle", fire_crackle, "A crackling fire", "nature", "A fire with a low glow, crackles and pops.", ["fire", "hearth", "campfire", "crackle", "flames"], ["fire-crackle"], True, 0.4),
     ("crickets", crickets, "Crickets at night", "nature", "A few crickets chirping.", ["crickets", "night", "insects", "summer"], ["crickets"], True, 0.3),
-    ("birdsong", birdsong, "Birdsong", "nature", "Two birds trading short phrases.", ["birds", "song", "morning", "garden", "dawn"], ["birdsong"], False, 0.45),
-    ("owl", owl, "An owl's hoot", "animals", "Two soft hoots.", ["owl", "night", "hoot", "forest"], ["owl"], False, 0.6),
+    ("birdsong", birdsong, "Birdsong", "nature", "Fourteen short synthetic chirps.", ["birds", "song", "morning", "garden", "dawn"], ["birdsong"], False, 0.45),
+    ("owl", owl, "An owl's hoot", "animals", "Two soft, descending hoot-like tones.", ["owl", "night", "hoot", "forest"], ["owl"], False, 0.6),
     ("wolf-howl", wolf_howl, "A wolf's howl", "animals", "A single long howl.", ["wolf", "howl", "night", "wild"], ["wolf-howl"], False, 0.55),
-    ("dog-bark", dog_bark, "A dog barking", "animals", "Three barks.", ["dog", "bark", "hound"], ["dog-bark"], False, 0.6),
+    ("dog-bark", dog_bark, "A dog barking", "animals", "Three synthetic bark-like bursts.", ["dog", "bark", "hound"], ["dog-bark"], False, 0.6),
     ("horse-hooves", horse_hooves, "Horse's hooves", "animals", "A horse galloping past.", ["horse", "hooves", "gallop", "rider", "carriage"], ["horse-hooves"], False, 0.6),
     ("door-creak", door_creak, "A creaking door", "doors", "An old door opening slowly on dry hinges.", ["door", "creak", "hinge", "gate", "open"], ["door-creak"], False, 0.65),
     ("door-close", door_close, "A door closing", "doors", "A door closed with a soft thump and a latch.", ["door", "close", "shut", "latch"], ["door-close"], False, 0.6),
@@ -421,7 +421,7 @@ SOUNDS: list[tuple[str, Callable[[], Signal], str, str, str, list[str], list[str
     ("footsteps-stone", footsteps_stone, "Footsteps on stone", "footsteps", "Six steps on stone with a little echo.", ["footsteps", "walking", "street", "stone", "echo"], ["footsteps-stone"], False, 0.6),
     ("footsteps-gravel", footsteps_gravel, "Footsteps on gravel", "footsteps", "Six crunching steps on gravel.", ["footsteps", "walking", "gravel", "path", "snow"], ["footsteps-gravel"], False, 0.6),
     ("footsteps-run", footsteps_run, "Running footsteps", "footsteps", "Ten quick, light steps.", ["footsteps", "running", "chase", "hurry"], ["footsteps-run"], False, 0.6),
-    ("clock-tick", clock_tick, "A ticking clock", "household", "A clock ticking once a second.", ["clock", "tick", "time", "watch", "waiting"], ["clock-tick"], True, 0.35),
+    ("clock-tick", clock_tick, "A ticking clock", "household", "Alternating tick and tock, 0.5 seconds apart.", ["clock", "tick", "time", "watch", "waiting"], ["clock-tick"], True, 0.35),
     ("clock-chime", clock_chime, "A clock chiming", "household", "A clock striking three.", ["clock", "chime", "strike", "hour"], ["clock-chime"], False, 0.55),
     ("bell-toll", bell_toll, "A tolling bell", "fantasy", "A large bell tolling twice.", ["bell", "toll", "church", "tower"], ["bell-toll"], False, 0.6),
     ("sword-clash", sword_clash, "Clashing swords", "fantasy", "Two strikes of steel on steel.", ["sword", "steel", "battle", "duel", "clash"], ["sword-clash"], False, 0.65),
@@ -431,7 +431,7 @@ SOUNDS: list[tuple[str, Callable[[], Signal], str, str, str, list[str], list[str
     ("explosion", explosion, "An explosion", "impacts", "A blast with a long rumble and debris.", ["explosion", "blast", "bomb", "boom"], ["explosion"], False, 0.6),
     ("car-pass", car_pass, "A passing car", "vehicles", "A car approaching and driving past.", ["car", "engine", "traffic", "road", "vehicle"], ["car-pass"], False, 0.55),
     ("train-pass", train_pass, "A passing train", "vehicles", "A train clattering past with a whistle.", ["train", "railway", "station", "locomotive"], ["train-pass"], False, 0.5),
-    ("crowd-murmur", crowd_murmur, "A murmuring crowd", "ambience", "Many voices talking, none of them clear.", ["crowd", "voices", "tavern", "market", "room", "people"], ["crowd-murmur"], True, 0.35),
+    ("crowd-murmur", crowd_murmur, "A murmuring crowd", "ambience", "Layered noise in a crowd-like loop.", ["crowd", "voices", "tavern", "market", "room", "people"], ["crowd-murmur"], True, 0.35),
     ("city-distant", city_distant, "A city in the distance", "ambience", "Far-off traffic and a horn.", ["city", "traffic", "street", "town", "night"], ["city-distant"], True, 0.35),
     ("machine-hum", machine_hum, "Humming machinery", "mechanical", "A steady electrical hum with a faint tick.", ["machine", "engine", "hum", "generator", "factory"], ["machine-hum"], True, 0.35),
 ]  # fmt: skip
@@ -440,8 +440,8 @@ SOUNDS: list[tuple[str, Callable[[], Signal], str, str, str, list[str], list[str
 # in the library for a reader to add by hand, marked experimental, and are never suggested. To promote one
 # after listening (docs/research/sound-effects-listening.html), delete its line here and rebuild.
 EXPERIMENTAL: dict[str, str] = {
-    "dog-bark": "A filtered burst stands in for a bark; a real dog's formants and texture are not synthesised.",
-    "owl": "Two tones with vibrato; a real hoot has breath and resonance this lacks.",
+    "dog-bark": "Quick pitch sweeps and filtered noise imitate a bark. The timbre can sound electronic.",
+    "owl": "Descending tones and a breath-like noise imitate a hoot. The resonance is approximate.",
     "wolf-howl": "A sliding tone over noise; a real howl's timbre is not synthesised.",
     "horse-hooves": "Clicks on a rhythm; real hooves on ground have a body this lacks.",
     "birdsong": "Chirped sine phrases; real birdsong is richer and less regular.",

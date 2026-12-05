@@ -7,8 +7,10 @@
  */
 import { type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { ErrorReference } from '@/components/ui/ErrorReference';
 import { StatusRegion } from '@/components/ui/Feedback';
 import { cn } from '@/lib/cn';
+import { reportError } from '@/lib/errorReports';
 import { type AssistantSlashCommand, useAssistantCommandCatalog } from './queries';
 
 export const SLASH_TEXT_LIMIT = 8128;
@@ -183,6 +185,7 @@ function SlashMenuContent({ menu }: MenuProps) {
         >
           Retry commands
         </Button>
+        <ErrorReference report={reportError(menu.catalog.error, 'query')} />
       </div>
     );
   }

@@ -29,11 +29,15 @@ class DocumentType(StrEnum):
 
 
 BlockKind = Literal["heading", "paragraph"]
+Indentation = Literal["indent", "no-indent"]
 # What follows a segment: the end of a sentence, of a line inside its paragraph (verse, an address),
 # of a paragraph, or of a section. Each gets its own pause when read.
 Boundary = Literal["sentence", "line", "paragraph", "section"]
 # A PDF's running header or footer, page number, or footnote text at the foot of a page.
 Furniture = Literal["header", "footer", "page_number", "footnote_text"]
+PageEdge = Literal["header", "footer"]
+# Offsets in the underlying text, followed by bold and italic flags.
+EmphasisSpan = tuple[int, int, bool, bool]
 
 
 @dataclass(slots=True)
@@ -44,6 +48,9 @@ class Block:
     # The block ends with a line break inside its paragraph (``<br>``): the next block continues the
     # same paragraph, so verse keeps its lines without a paragraph's pause or gap between them.
     line_break: bool = False
+    emphasis: list[EmphasisSpan] = field(default_factory=list)
+    indentation: Indentation | None = None
+    page_edge: PageEdge | None = None
 
 
 @dataclass(slots=True)
@@ -56,10 +63,11 @@ class ExtractedSection:
 @dataclass(slots=True)
 class ParagraphFormat:
     text: str
-    spans: list[tuple[int, int, bool, bool]] = field(default_factory=list)
+    spans: list[EmphasisSpan] = field(default_factory=list)
     listing: str = ""
     table: int | None = None
     cells: list[str] = field(default_factory=list)
+    indentation: Indentation | None = None
 
 
 @dataclass(slots=True)
@@ -68,7 +76,7 @@ class Extraction:
     sections: list[ExtractedSection]
     page_count: int | None = None
     warnings: list[str] = field(default_factory=list)
-    # Book metadata some formats carry (FB2 title-info, MOBI EXTH). Not stored yet.
+    # Book metadata some formats carry (FB2 title-info, MOBI EXTH).
     author: str | None = None
     language: str | None = None
     formatting: dict[int, ParagraphFormat] = field(default_factory=dict)
@@ -96,6 +104,9 @@ class Segment:
     boundary: Boundary
     text: str
     furniture: Furniture | None = None
+    emphasis: list[EmphasisSpan] = field(default_factory=list)
+    indentation: Indentation | None = None
+    page_edge: PageEdge | None = None
 
 
 @dataclass(slots=True)

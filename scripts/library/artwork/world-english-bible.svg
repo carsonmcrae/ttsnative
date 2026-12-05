@@ -1,0 +1,34 @@
+<!-- Original TTSNative artwork dedicated to the public domain under CC0 1.0. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="720" viewBox="0 0 480 720">
+  <title>The Bible cover</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#192e3a" />
+      <stop offset=".52" stop-color="#41585a" />
+      <stop offset="1" stop-color="#c79563" />
+    </linearGradient>
+    <radialGradient id="dawn">
+      <stop stop-color="#edc183" stop-opacity=".6" />
+      <stop offset="1" stop-color="#edc183" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="valley" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#364945" />
+      <stop offset="1" stop-color="#121c21" />
+    </linearGradient>
+  </defs>
+  <path fill="#122127" d="M0 0h480v720H0z" />
+  <path fill="url(#sky)" d="M0 0h480v502H0z" />
+  <ellipse cx="267" cy="288" rx="208" ry="190" fill="url(#dawn)" />
+  <circle cx="267" cy="287" r="40" fill="#efc991" />
+  <path fill="#9f896f" d="M0 362l47-32 42-11 40-44 65 57 47 17 55-45 46 26 58-46 80 35v142H0z" />
+  <path fill="#728173" d="M0 367l61-46 53 26 48-2 67 29 68-31 45 8 65-32 73 11v161H0z" />
+  <path fill="#566a62" d="M0 390l38-30 62-7 73 29 50 3 64-23 69-42 75-17 49-25v223H0z" />
+  <path fill="url(#valley)" d="M0 338l64 23 56 36 62 14 48-10 52 2 45 15 80-58 73-26v169H0z" />
+  <path fill="#c3a17a" opacity=".7" d="M260 391c-11 8-19 12-16 22 3 9 38 14 29 24-8 10-57 24-57 53h94c-8-15 6-28 9-47 4-22-48-25-62-33-5-3-4-8 3-19z" />
+  <path fill="#182627" d="M0 426l68-12 76 31 62 13 22 44H0zm480-12-79 31-51 2-47 55h177z" />
+  <path d="M0 502h480M32 522h416M32 683h416" fill="none" stroke="#a18761" />
+  <g fill="#f9edda" text-anchor="middle" font-family="Georgia, serif">
+    <text x="240" y="598" font-size="68" font-weight="bold" letter-spacing="1">THE BIBLE</text>
+    <text x="240" y="645" font-size="17" letter-spacing="2.5">WORLD ENGLISH BIBLE UPDATED</text>
+  </g>
+</svg>

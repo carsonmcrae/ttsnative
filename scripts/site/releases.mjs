@@ -4,25 +4,29 @@
 /**
  * Purpose: The website's Windows download, latest-version link and release history, from published
  *   releases only.
- * Scope: Asks GitHub which releases are published and whether the latest one has a Windows installer
- *   (and that its download link really answers); fills the download section with that version, size
- *   and date and the footer with the latest release, keeping or dropping `<!-- if:… -->` blocks
- *   accordingly; and renders the release history from docs/releases/ as one page per version
- *   (releases/<version>/) plus the index (releases.html): the list of versions, the selected version's
- *   notes with its date, and Older / Newer links, all escaped HTML. Without network access (local
- *   builds) no installer is advertised.
+ * Scope: Finds verified Windows installers on GitHub for the latest release and earlier versions;
+ *   fills the download sections with their versions, sizes and dates and the footer with the latest
+ *   release, keeping or dropping `<!-- if:… -->` blocks; and renders the release history from
+ *   docs/releases/ as one page per version (releases/<version>/) plus the index (releases.html).
+ *   Local previews link to the live download page.
  * Does NOT belong: The rest of the site build (build-site.mjs) or the notes' format (lib/releases.mjs).
  */
 import { formatDate } from '../lib/releases.mjs';
+import { compareVersions, isStable } from '../lib/semver.mjs';
+import { directSourceDigest } from '../release/published-windows.mjs';
 import { renderConditions } from './conditions.mjs';
 
 const REPO = 'carsonmcrae/ttsnative';
-const INSTALLER = /^TTSNative-Setup-(\d+\.\d+\.\d+)\.exe$/;
+const RELEASE_API = `https://api.github.com/repos/${REPO}/releases`;
+const RECENT_INSTALLERS = 3;
+const LIVE_DOWNLOAD = 'https://ttsnative.com/download/';
 /** The marker in site/releases.html, with the indentation before it. */
 const HISTORY_MARKER = / *<!-- release-history -->/;
 
 /**
- * @typedef {{ version: string, url: string, size: number, date: string, checksums: string | null }} Installer
+ * @typedef {{ version: string, url: string, size: number, date: string, checksums: string | null, signature?: string | null }} Installer
+ * @typedef {{ name: string, size: number, browser_download_url: string, digest?: string }} GitHubAsset
+ * @typedef {{ tag_name: string, draft: boolean, prerelease: boolean, published_at: string, assets: GitHubAsset[] }} GitHubRelease
  * @typedef {import('../lib/releases.mjs').Release} Release
  * @typedef {{ file: string, selected: number, title: string, description: string, canonical: string }} ReleasePage
  */
@@ -115,22 +119,72 @@ export function fillHead(html, shared, page) {
   return html.replace(HEAD_MARK, lines.join(`\n${indent}`));
 }
 
+/** @param {number} bytes */
+function formatSize(bytes) {
+  return `${Math.round(bytes / 1_048_576)} MB`;
+}
+
+/** @param {string} version */
+function installerName(version) {
+  return `TTSNative-Setup-${version}.exe`;
+}
+
+/** @param {string} version */
+function releaseUrl(version) {
+  return `https://github.com/${REPO}/releases/tag/v${version}`;
+}
+
 /**
+ * A local preview links to the public download page without filling in installer metadata.
  * @param {string} html
  * @param {Installer | null} installer
+ * @param {boolean} preview
  */
-export function fillDownload(html, installer) {
-  const kept = applyConditions(html, { download: Boolean(installer), 'no-download': !installer });
+export function fillDownload(html, installer, preview = false) {
+  const kept = applyConditions(html, {
+    download: Boolean(installer),
+    'no-download': !installer,
+    'windows-options': preview || Boolean(installer),
+    'preview-download': preview,
+    'no-preview-download': !preview,
+    'installer-checksums': Boolean(installer?.checksums),
+    'installer-signature': Boolean(installer?.signature),
+  });
+  if (preview) return kept.replaceAll('%WIN_URL%', LIVE_DOWNLOAD);
   if (!installer) return kept;
   return kept
     .replaceAll('%WIN_VERSION%', escapeHtml(installer.version))
     .replaceAll('%WIN_URL%', escapeHtml(installer.url))
-    .replaceAll('%WIN_SIZE%', `${Math.round(installer.size / 1_048_576)} MB`)
+    .replaceAll('%WIN_SIZE%', formatSize(installer.size))
     .replaceAll('%WIN_DATE%', escapeHtml(formatDate(installer.date)))
-    .replaceAll(
-      '%WIN_SUMS%',
-      escapeHtml(installer.checksums ?? `https://github.com/${REPO}/releases/latest`),
-    );
+    .replaceAll('%WIN_RELEASE%', releaseUrl(escapeHtml(installer.version)))
+    .replaceAll('%WIN_SUMS%', escapeHtml(installer.checksums ?? releaseUrl(installer.version)))
+    .replaceAll('%WIN_SIG%', escapeHtml(installer.signature ?? ''));
+}
+
+/** @param {Installer} installer */
+function renderInstaller(installer) {
+  const version = escapeHtml(installer.version);
+  const release = releaseUrl(version);
+  const checksums = installer.checksums
+    ? ` · <a href="${escapeHtml(installer.checksums)}">${version} SHA-256 checksums</a>`
+    : '';
+  const signature = installer.signature
+    ? ` · <a href="${escapeHtml(installer.signature)}">${version} updater signature</a>`
+    : '';
+  return `<li><a href="${escapeHtml(installer.url)}">${installerName(version)}</a> · ${formatSize(installer.size)} · ${escapeHtml(formatDate(installer.date))} · <a href="${release}">${version} release notes</a>${checksums}${signature}</li>`;
+}
+
+/**
+ * Renders earlier installers with their own release notes and checksum links.
+ * @param {string} html
+ * @param {Installer[]} installers
+ */
+export function fillOlderInstallers(html, installers) {
+  return applyConditions(html, { 'older-installers': installers.length > 0 }).replaceAll(
+    '%OLDER_INSTALLERS%',
+    () => installers.map(renderInstaller).join('\n'),
+  );
 }
 
 /**
@@ -287,42 +341,111 @@ export function fillReleasePage(template, releases, page) {
 }
 
 /**
- * Published releases and the latest Windows installer, from the GitHub API.
- * @param {typeof fetch} [request]
- * @returns {Promise<{ published: Set<string>, installer: Installer | null }>}
+ * @param {GitHubRelease} release
+ * @returns {Installer | null}
  */
-export async function githubReleases(request = fetch) {
+function publishedInstaller(release) {
+  const version = release.tag_name.slice(1);
+  const name = installerName(version);
+  const download = `https://github.com/${REPO}/releases/download/${release.tag_name}/`;
+  /** @param {string} file */
+  const asset = (file) =>
+    release.assets.find(
+      (item) => item.name === file && item.browser_download_url === download + file,
+    );
+  const exe = asset(name);
+  if (!exe || !directSourceDigest(release, version)) return null;
+  return {
+    version,
+    url: exe.browser_download_url,
+    size: exe.size,
+    date: release.published_at.slice(0, 10),
+    checksums: asset('SHA256SUMS.txt')?.browser_download_url ?? null,
+    signature: asset(`${name}.sig`)?.browser_download_url ?? null,
+  };
+}
+
+/**
+ * Follow GitHub's pagination without sending credentials to a URL from the Link header.
+ * @param {Response} response
+ * @param {number} page
+ */
+function nextReleasePage(response, page) {
+  const link = /<([^>]+)>\s*;\s*rel="next"/.exec(response.headers.get('link') ?? '')?.[1];
+  if (!link) return null;
+  const url = new URL(link);
+  const value = url.searchParams.get('page') ?? '';
+  const next = Number(value);
+  if (
+    url.origin !== new URL(RELEASE_API).origin ||
+    !/^\d+$/.test(value) ||
+    !Number.isSafeInteger(next) ||
+    next <= page
+  )
+    throw new Error('GitHub releases: invalid next page');
+  return next;
+}
+
+/** @param {typeof fetch} request */
+async function publishedReleases(request) {
   const headers = {
     accept: 'application/vnd.github+json',
     ...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}),
   };
-  const response = await request(`https://api.github.com/repos/${REPO}/releases?per_page=100`, {
-    headers,
-  });
-  if (!response.ok) throw new Error(`GitHub releases: HTTP ${response.status}`);
-  const releases =
-    /** @type {{ tag_name: string, draft: boolean, prerelease: boolean, published_at: string, assets: { name: string, size: number, browser_download_url: string }[] }[]} */ (
-      await response.json()
-    );
-  const published = releases.filter((release) => !release.draft && !release.prerelease);
-  const latest = [...published].sort((a, b) => b.published_at.localeCompare(a.published_at))[0];
-  const asset = latest?.assets.find((item) => INSTALLER.test(item.name));
+  /** @type {Map<string, GitHubRelease>} */
+  const releases = new Map();
+  for (let page = /** @type {number | null} */ (1); page !== null;) {
+    const response = await request(`${RELEASE_API}?per_page=100&page=${page}`, { headers });
+    if (!response.ok) throw new Error(`GitHub releases: HTTP ${response.status}`);
+    for (const release of /** @type {GitHubRelease[]} */ (await response.json())) {
+      const version = release.tag_name.slice(1);
+      if (
+        !release.draft &&
+        !release.prerelease &&
+        release.tag_name === `v${version.trim()}` &&
+        isStable(version) &&
+        !releases.has(version)
+      ) {
+        releases.set(version, release);
+      }
+    }
+    page = nextReleasePage(response, page);
+  }
+  return releases;
+}
+
+/**
+ * Published versions and the recent stable Windows installers with GitHub SHA-256 digests and
+ * reachable links. Builds read metadata and send HEAD requests. Release certification independently
+ * verifies the actual installer checksum and updater signature.
+ * @param {typeof fetch} [request]
+ * @returns {Promise<{ published: Set<string>, installer: Installer | null, installers: Installer[] }>}
+ */
+export async function githubReleases(request = fetch) {
+  const published = [...(await publishedReleases(request))].sort(([a], [b]) =>
+    compareVersions(b, a),
+  );
+  /** @type {Installer[]} */
+  const installers = [];
   let installer = null;
-  if (latest && asset) {
-    const check = await request(asset.browser_download_url, { method: 'HEAD', redirect: 'follow' });
-    if (!check.ok)
-      throw new Error(`${asset.name} is listed but its download answers HTTP ${check.status}`);
-    installer = {
-      version: INSTALLER.exec(asset.name)?.[1] ?? '',
-      url: asset.browser_download_url,
-      size: asset.size,
-      date: latest.published_at.slice(0, 10),
-      checksums:
-        latest.assets.find((item) => item.name === 'SHA256SUMS.txt')?.browser_download_url ?? null,
-    };
+  const latest = published[0]?.[0];
+  for (const [version, release] of published) {
+    const candidate = publishedInstaller(release);
+    if (!candidate) continue;
+    const check = await request(candidate.url, { method: 'HEAD', redirect: 'follow' });
+    if (!check.ok) {
+      if (check.status === 404 || check.status === 410) continue;
+      throw new Error(
+        `${installerName(candidate.version)} is listed but its download answers HTTP ${check.status}`,
+      );
+    }
+    if (version === latest) installer = candidate;
+    installers.push(candidate);
+    if (installers.length === RECENT_INSTALLERS) break;
   }
   return {
-    published: new Set(published.map((release) => release.tag_name.replace(/^v/, ''))),
+    published: new Set(published.map(([version]) => version)),
     installer,
+    installers,
   };
 }

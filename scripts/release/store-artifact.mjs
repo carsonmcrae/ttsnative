@@ -171,7 +171,16 @@ try {
       signatureFootprintSha256 = (InventoryHash $installedSignature)
     }
   }
-  [pscustomobject]@{
+  $runtime = $null
+  if ($env:TTSNATIVE_INSPECT_RUNTIME_FILES -eq '1') {
+    $runtime = [ordered]@{}
+    foreach ($entry in $payload.GetEnumerator()) {
+      if ($entry.Key.StartsWith('runtime/', [StringComparison]::Ordinal)) {
+        $runtime.Add($entry.Key.Substring(8), $entry.Value)
+      }
+    }
+  }
+  $receipt = [ordered]@{
     sha256 = (DigestFile $package)
     blockMapSha256 = $blockMapHash
     blockCoverageSha256 = (InventoryHash $coverage)
@@ -184,12 +193,14 @@ try {
     installedFullName = $installed.PackageFullName
     signatureKind = if ($installed) { $installed.SignatureKind.ToString() } else { $null }
     installedContents = $installedContents
-  } | ConvertTo-Json -Compress
+  }
+  if ($null -ne $runtime) { $receipt.Add('runtimeFiles', $runtime) }
+  [pscustomobject]$receipt | ConvertTo-Json -Compress
 } finally { $archive.Dispose(); if ($blockHasher) { $blockHasher.Dispose() } }
 `;
 
-/** @param {string} file @param {boolean} installed @param {string} [directory] */
-function inspectPackageFile(file, installed, directory = '') {
+/** @param {string} file @param {boolean} installed @param {string} [directory] @param {boolean} [runtimeFiles] */
+function inspectPackageFile(file, installed, directory = '', runtimeFiles = false) {
   const identity = JSON.parse(
     readFileSync(path.join(repoRoot, 'apps/desktop/store/identity.json'), 'utf8'),
   );
@@ -201,6 +212,7 @@ function inspectPackageFile(file, installed, directory = '') {
       {
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
+        ...(runtimeFiles ? { maxBuffer: 16_777_216 } : {}),
         env: {
           ...process.env,
           TTSNATIVE_INSPECT_MSIX: path.resolve(file),
@@ -208,6 +220,7 @@ function inspectPackageFile(file, installed, directory = '') {
           TTSNATIVE_INSPECT_STORE_PUBLISHER: identity.publisher,
           TTSNATIVE_INSPECT_STORE_INSTALLED: installed ? '1' : '0',
           TTSNATIVE_INSPECT_MSIX_DIRECTORY: directory,
+          TTSNATIVE_INSPECT_RUNTIME_FILES: runtimeFiles ? '1' : '0',
         },
         windowsHide: true,
       },
@@ -220,9 +233,9 @@ export function inspectMsix(file, installed = false) {
   return inspectPackageFile(file, installed);
 }
 
-/** @param {string} file @param {string} version */
-export function inspectStoreSubmission(file, version) {
-  const submission = inspectMsix(file);
+/** @param {string} file @param {string} version @param {{runtimeFiles?:boolean}} [options] */
+export function inspectStoreSubmission(file, version, options = {}) {
+  const submission = inspectPackageFile(file, false, '', options.runtimeFiles);
   if (submission.version !== `${version}.0` || submission.signatureFootprintSha256 !== null)
     throw new Error('Expected the original unsigned MSIX for this version.');
   return submission;

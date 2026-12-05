@@ -300,7 +300,7 @@
       "id": "birdsong",
       "name": "Birdsong",
       "category": "nature",
-      "description": "Two birds trading short phrases.",
+      "description": "Fourteen short synthetic chirps.",
       "keywords": [
         "birds",
         "song",
@@ -330,7 +330,7 @@
       "id": "owl",
       "name": "An owl's hoot",
       "category": "animals",
-      "description": "Two soft hoots.",
+      "description": "Two soft, descending hoot-like tones.",
       "keywords": [
         "owl",
         "night",
@@ -344,7 +344,7 @@
       "gain": 0.6,
       "loop": false,
       "experimental": true,
-      "qualityNote": "Two tones with vibrato; a real hoot has breath and resonance this lacks.",
+      "qualityNote": "Descending tones and a breath-like noise imitate a hoot. The resonance is approximate.",
       "events": [
         "owl"
       ],
@@ -388,7 +388,7 @@
       "id": "dog-bark",
       "name": "A dog barking",
       "category": "animals",
-      "description": "Three barks.",
+      "description": "Three synthetic bark-like bursts.",
       "keywords": [
         "dog",
         "bark",
@@ -401,7 +401,7 @@
       "gain": 0.6,
       "loop": false,
       "experimental": true,
-      "qualityNote": "A filtered burst stands in for a bark; a real dog's formants and texture are not synthesised.",
+      "qualityNote": "Quick pitch sweeps and filtered noise imitate a bark. The timbre can sound electronic.",
       "events": [
         "dog-bark"
       ],
@@ -680,7 +680,7 @@
       "id": "clock-tick",
       "name": "A ticking clock",
       "category": "household",
-      "description": "A clock ticking once a second.",
+      "description": "Alternating tick and tock, 0.5 seconds apart.",
       "keywords": [
         "clock",
         "tick",
@@ -976,7 +976,7 @@
       "id": "crowd-murmur",
       "name": "A murmuring crowd",
       "category": "ambience",
-      "description": "Many voices talking, none of them clear.",
+      "description": "Layered noise in a crowd-like loop.",
       "keywords": [
         "crowd",
         "voices",

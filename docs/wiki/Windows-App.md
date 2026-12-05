@@ -28,7 +28,7 @@ differences.
 | The app window, the local server, its own Python, the web interface | In the installer                                                                                                                                                                                                           |
 | The Kokoro voice model (the 54 built-in voices)                     | In the installer, checked against its published SHA-256 when the installer is built and again before the app first loads it. You can read offline straight away.                                                           |
 | Background music and sound effects                                  | In the installer                                                                                                                                                                                                           |
-| The 25 included books                                               | Turn on **Included books** in Settings, then download individual books from Explore.                                                                                                                                       |
+| The 26 included books                                               | Turn on **Included books** in Settings, then download a title, including the World English Bible, from Explore for offline use.                                                                                            |
 | Voice cloning (Chatterbox Turbo), for [Voice Studio](Voice-Studio)  | Optional, from **Settings → Engines & models**. About 4.5 GB on disk for **CPU only**, or about 8 GB for **NVIDIA GPU (CUDA)**, offered when an NVIDIA card is found; Settings shows each option's download and disk size. |
 | ffmpeg, for M4B audiobooks                                          | Optional; you install it yourself (see [Exporting Audio](Exporting-Audio#m4b-and-ffmpeg)). TTSNative never downloads it.                                                                                                   |
 
@@ -56,7 +56,9 @@ Voice cloning is optional and installed from **Settings → Engines & models**, 
 ### Open documents from File Explorer
 
 Right-click a PDF, Word, EPUB, text, Markdown, MOBI or FB2 file and choose **Open with → TTSNative**.
-The app adds the selected file to your library and opens it in the reader. Press Play to listen.
+If you open several files in quick succession, the app adds them to your library in the order it
+receives them and opens the last one in the reader. Press Play to listen. If a file can't be read or
+the queue fills up, the app finishes the other accepted files and tells you when to try again.
 
 ## Updates
 
@@ -77,9 +79,46 @@ If an update can't be downloaded or its signature doesn't match, nothing changes
 or download the installer from the website. If the drive is too full for the new version, the
 installer says so before it changes anything, and an update started from the app reopens the version
 you have. You can
-check now, or turn automatic checks off, in **Settings → About**; it says **No update is available
-right now** when GitHub has no update to offer. Installing an older version over a newer one isn't
-allowed.
+check now, or turn automatic checks off, in **Settings → About**. It says **No update is available
+right now** when GitHub has no update to offer.
+
+Starting with direct installations running 2.6.0, the update dialog creates and verifies a local
+Complete backup before the signed update starts. For an update from an earlier installation, a
+manual installer or the Microsoft Store, back up first.
+[Backup and offline recovery instructions](https://github.com/carsonmcrae/ttsnative/blob/main/docs/guides/data-safety.md)
+
+## Return to an earlier version
+
+Use an earlier direct installer in a **separate Windows account or Windows 11 virtual machine**.
+Keep the app and library you use now in their original account. The direct and Microsoft Store
+editions use the same library folder within a Windows account, and the Store offers its current
+version.
+
+1. Back up your current library first. In **Settings → Backup & recovery**, create and verify a
+   **Complete with exports** backup, then save the ZIP to another drive. If the app won't open or your
+   version lacks portable backups, close TTSNative and follow the [data folder backup steps](#backing-up-or-moving-your-data).
+2. Choose a version from the [Windows download page](https://ttsnative.com/download/#previous-versions).
+   In direct installations that show **Previous versions and rollback** under **Settings → About**,
+   that link opens the same list. Read the release notes for your chosen version and compare the EXE
+   with `SHA256SUMS.txt` from the same tagged GitHub release.
+   Run that installer from inside the separate account or virtual machine.
+3. Start with an empty library, or use a copy of a full library backup made before upgrading from the
+   version you chose. In the separate account or virtual machine, open the earlier app once to create
+   its folders, then close it. Move its new `data` folder aside and copy the compatible backup into the
+   same location, leaving out `engines`. Keep the original backup. See
+   [backup compatibility and recovery](https://github.com/carsonmcrae/ttsnative/blob/main/docs/guides/data-safety.md#return-to-an-earlier-version).
+4. Reopen the earlier app to check the copy. Work saved after the backup stays with your newer
+   library. To stay on the earlier version, turn off automatic update checks in **Settings → About**.
+   To return to your newer library, open the current app in your original account.
+
+If the current app doesn't open, its 2.5.0 or newer direct runtime can verify and restore a portable
+backup into a fresh folder without starting the app window. A failed runtime can be replaced by a
+compatible source checkout for recovery. [Offline recovery commands](https://github.com/carsonmcrae/ttsnative/blob/main/docs/guides/data-safety.md#recover-from-a-backup-when-the-windows-app-wont-open)
+
+An older app can run with an empty library even if you have only a newer backup. In that case, import
+the original documents you need into the older app and open newer work in your current installation.
+Check the specific changes to backup support, documents and voices before choosing a target.
+[Windows version compatibility](https://github.com/carsonmcrae/ttsnative/blob/main/docs/guides/windows-version-compatibility.md)
 
 ## What's new and release history
 
@@ -154,13 +193,14 @@ Choose **No** to uninstall the app and keep all of it for a later reinstall. Upd
 
 You can also delete your data from inside the app: **Settings → About → Delete my data…** names the
 same two folders' contents, needs a tick before its button works, then closes TTSNative and deletes
-them. Files you saved elsewhere, such as downloaded MP3s, stay where they are.
+them. If Windows shows a message that some files remain, close any apps using those files, reopen
+TTSNative, and try again. Files you saved elsewhere, such as downloaded MP3s, stay where they are.
 
 ## Troubleshooting
 
-- **"TTSNative couldn't start"**: choose **Try again**. If it keeps happening, **Open log folder** and
-  attach `server.log` and `desktop.log` to a [GitHub issue](https://github.com/carsonmcrae/ttsnative/issues);
-  they contain no document text. Reinstalling from the website keeps your data.
+- **"TTSNative couldn't start"**. Choose **Try again**. If it keeps happening, use **Open log folder**
+  to look up the error ID. Review and redact any log excerpts before adding them to a public issue.
+  Reinstalling from the website keeps your data.
 - **Another program uses port 8770**: TTSNative picks the next free port (up to 8789); your reading
   settings then start from their defaults for that session.
 - **SmartScreen or Smart App Control blocks the direct installer**: install from the Microsoft Store

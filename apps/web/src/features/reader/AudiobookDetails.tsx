@@ -11,7 +11,6 @@
 import { ChevronDown } from 'lucide-react';
 import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useId, useRef, useState } from 'react';
-import { describeError } from '@/api/client';
 import { useAudiobookDetails, useSaveDetails } from '@/api/exportQueries';
 import type { AudiobookDetails as Details } from '@/api/types';
 import { Skeleton } from '@/components/ui/Feedback';
@@ -105,11 +104,7 @@ function DetailFields({ state }: Readonly<{ state: DetailsDraftState }>) {
           />
         )}
       </Field>
-      {saveError ? (
-        <p role="alert" className="text-[13px] font-medium text-danger">
-          Couldn&apos;t save the details. {describeError(saveError)}
-        </p>
-      ) : null}
+      {saveError ? <FailureBanner error={saveError} title="Couldn't save the details." /> : null}
     </>
   );
 }

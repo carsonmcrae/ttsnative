@@ -84,6 +84,7 @@ describe('Reader navigation', () => {
   it('jumps through the contents dialog, the sidebar and the section pager', async () => {
     mockReaderApi(book);
     const { user, state } = await openReader();
+    expect(screen.queryByRole('searchbox', { name: 'Filter sections' })).toBeNull();
     expect(screen.getByText('Section 1 of 2 · Chapter One')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Contents' }));
     const dialog = await screen.findByRole('dialog', { name: 'Contents' });
@@ -98,6 +99,30 @@ describe('Reader navigation', () => {
     const sidebar = screen.getByRole('complementary', { name: 'Document contents' });
     await user.click(within(sidebar).getByRole('button', { name: /Chapter One/ }));
     await waitFor(() => expect(state().segmentIndex).toBe(0));
+  });
+
+  it('finds a section by title in long contents lists and jumps there', async () => {
+    const sections = Array.from({ length: 20 }, (_, index) => ({
+      index,
+      title: index === 19 ? 'John 3' : `Genesis ${index + 1}`,
+      startSegment: index * 3,
+      segmentCount: 3,
+    }));
+    const longBook = documentDetail({ ...book, sections, segmentCount: 60 });
+    mockReaderApi(longBook);
+    const { user, state } = await openReader(longBook);
+    const contents = within(screen.getByRole('complementary', { name: 'Document contents' }));
+    const filter = contents.getByRole('searchbox', { name: 'Filter sections' });
+    await user.type(filter, 'No such section');
+    expect(contents.getByText('0 matching sections')).toBeVisible();
+    await user.clear(filter);
+    expect(contents.getByText('Genesis 1', { exact: true })).toBeVisible();
+    await user.type(filter, '  JOHN   3');
+    expect(contents.getByText('1 matching section')).toBeVisible();
+    expect(contents.queryByText('Genesis 1', { exact: true })).toBeNull();
+    await user.click(contents.getByRole('button', { name: /John 3$/ }));
+    expect(await screen.findByText('Section 20 of 20 · John 3')).toBeVisible();
+    await waitFor(() => expect(state().segmentIndex).toBe(57));
   });
 
   it('keeps the playback position when the reader is opened again', async () => {
@@ -380,6 +405,7 @@ describe('Reader states', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("This section couldn't be loaded");
     expect(alert).toHaveTextContent('That section is missing.');
+    expect(within(alert).getByRole('link', { name: 'Report on GitHub' })).toBeInTheDocument();
   });
 
   it('explains a document that cannot be opened', async () => {
@@ -393,6 +419,7 @@ describe('Reader states', () => {
     renderWithApp(<ReaderPage />, { path: '/read/:documentId', route: `/read/${book.id}` });
     expect(await screen.findByText("This document couldn't be opened")).toBeInTheDocument();
     expect(screen.getByText('The file is damaged.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Report on GitHub' })).toBeInTheDocument();
   });
 
   it('renders the text plainly when nothing is styled or skipped', () => {
@@ -409,6 +436,21 @@ describe('Reader states', () => {
     );
     expect(sentence('Plain.')).toHaveAttribute('data-skipped', 'false');
     expect(sentence('Plain.')).toHaveAttribute('data-styled', 'false');
+  });
+
+  it('remembers paragraph indentation for the current book', async () => {
+    mockReaderApi(book);
+    const { user } = await openReader(book);
+    const experience = await screen.findByRole('region', { name: 'Reading experience' });
+    await user.click(within(experience).getByText('Reading settings', { exact: true }));
+    const indent = within(experience).getByRole('checkbox', { name: 'Indent paragraphs' });
+    const paragraph = document.querySelector('.reader-text p');
+    expect(paragraph).not.toHaveClass('indent-[1.5em]');
+    await user.click(indent);
+    expect(paragraph).toHaveClass('indent-[1.5em]');
+    expect(localStorage.getItem(`ttsnative.reader.indent-paragraphs.${book.id}`)).toBe('true');
+    await user.click(indent);
+    expect(paragraph).not.toHaveClass('indent-[1.5em]');
   });
 
   it('hands an included book’s suggested voice to the player', async () => {

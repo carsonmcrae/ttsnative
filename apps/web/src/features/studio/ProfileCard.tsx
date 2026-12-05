@@ -13,6 +13,7 @@
  */
 import { Check, Pencil, Play, Square, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { operationCallback } from '@/lib/operationSounds';
 import {
   useDeleteProfile,
   usePreferences,
@@ -150,8 +151,10 @@ export function ProfileCard({
           designed
             ? 'The saved voice and its cached audio were removed.'
             : 'The recording and its generated audio were removed.',
+          'trash',
         );
       },
+      onError: operationCallback('failed'),
     });
 
   return (

@@ -23,6 +23,7 @@ import time
 from collections.abc import Callable
 
 from ltts.common import VOICE_ID_SEGMENT
+from ltts.error_log import CLIENT_REFERENCE_ROUTE
 
 PAIR_PATH = "/api/lan/pair"
 PAIRING = {("POST", PAIR_PATH), ("GET", "/api/lan/device")}
@@ -49,7 +50,7 @@ _ROUTES: dict[str, dict[str, tuple[str, ...]]] = {
             "/voice-profiles", "/voice-profiles/blends", "/voice-profiles/consent", "/cast-presets",
             "/sound-effects/library", "/discovery/search",
         ),
-        "POST": ("/voices/{voice}/preview",),
+        "POST": ("/voices/{voice}/preview", CLIENT_REFERENCE_ROUTE),
     },
     "/api/preferences": {
         "GET": ("", _DIALOGUE_TAGS),
@@ -75,17 +76,19 @@ _ROUTES: dict[str, dict[str, tuple[str, ...]]] = {
             "", _ITEM_PATH, "/{id}/bookmarks", "/{id}/characters", "/{id}/cast/review", "/{id}/cleanup",
             _DOCUMENT_COVER, "/{id}/details", "/{id}/search", "/{id}/sections/{index}",
             "/{id}/segments/{index}/audio", "/{id}/styles", "/{id}/preset", "/{id}/sound-effects",
-            "/{id}/sections/{index}/characters",
-            "/{id}/media", "/{id}/media/{id}/audio",
+            "/{id}/sections/{index}/characters", "/{id}/ignored-text",
+            "/{id}/media", "/{id}/media/{id}/audio", "/{id}/narration-rules", "/{id}/page-cleanup",
         ),
         "POST": (
             "/text", "/upload", "/{id}/bookmarks", "/{id}/cast-presets", "/{id}/cast-presets/{id}/apply",
             "/{id}/cleanup/apply", "/{id}/cleanup/undo", "/{id}/segments/{index}/takes", "/{id}/preset/apply",
             "/{id}/sound-effects", "/{id}/sound-effects/analyse", "/{id}/sound-effects/review",
+            "/{id}/narration-rules/preview",
         ),
         "PUT": (
             "/{id}/cast", "/{id}/cast/review/{index}", "/{id}/characters", "/{id}/characters/aliases", _DOCUMENT_COVER,
-            "/{id}/details", "/{id}/progress", "/{id}/styles", "/{id}/shelf",
+            "/{id}/details", "/{id}/progress", "/{id}/styles", "/{id}/shelf", "/{id}/narration-rules",
+            "/{id}/ignored-text", "/{id}/page-cleanup",
         ),
         "PATCH": ("/{id}/bookmarks/{id}", "/{id}/sections/{index}", "/{id}/sound-effects/{id}"),
         "DELETE": ("/{id}/bookmarks/{id}", _DOCUMENT_COVER, "/{id}/preset", "/{id}/sound-effects/{id}"),
@@ -122,7 +125,7 @@ _COSTLY = re.compile(
 COSTLY_PER_WINDOW = 20
 COSTLY_WINDOW_S = 600.0
 # Seconds of synthesis each, asked for freely in moderation: a voice's preview, or another take of one sentence.
-_BRIEF = re.compile(rf"^/api/(voices/[^/]+/preview|documents/{_ID}/segments/[0-9]+/takes)/?$")
+_BRIEF = re.compile(rf"^/api/(voices/[^/]+/preview|documents/{_ID}/(segments/[0-9]+/takes|narration-rules/preview))/?$")
 BRIEF_PER_WINDOW = 60
 
 
@@ -167,10 +170,17 @@ def brief(method: str, path: str) -> bool:
 
 
 class WorkBudget:
-    """At most ``limit`` requests per device in any ``COSTLY_WINDOW_S`` seconds (``COSTLY_PER_WINDOW`` by default)."""
+    """Limit requests per device, and optionally across devices, over a sliding window."""
 
-    def __init__(self, limit: int = COSTLY_PER_WINDOW, clock: Callable[[], float] = time.monotonic):
+    def __init__(
+        self,
+        limit: int = COSTLY_PER_WINDOW,
+        clock: Callable[[], float] = time.monotonic,
+        *,
+        total_limit: int | None = None,
+    ):
         self._limit = limit
+        self._total_limit = total_limit
         self._clock = clock
         self._used: dict[str, list[float]] = {}
         self._lock = threading.Lock()
@@ -181,6 +191,8 @@ class WorkBudget:
             self._used = {key: kept for key, used in self._used.items() if (kept := self._recent(used, now))}
             recent = self._used.get(device_id, [])
             if len(recent) >= self._limit:
+                return False
+            if self._total_limit is not None and sum(map(len, self._used.values())) >= self._total_limit:
                 return False
             self._used[device_id] = [*recent, now]
             return True

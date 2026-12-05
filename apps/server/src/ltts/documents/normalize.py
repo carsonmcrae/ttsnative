@@ -23,6 +23,22 @@ _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
 _SPACE_CHARS = " \t" + "".join(map(chr, [0x00A0, *range(0x2000, 0x200B), 0x202F, 0x205F, 0x3000]))
 _SPACES = re.compile(f"[{re.escape(_SPACE_CHARS)}]+")
 _URL = re.compile(r"\b(?:https?://|www\.)\S+", re.IGNORECASE)
+# eSpeak can read combined marks as their Unicode name, and Kokoro drops marks outside its vocabulary.
+# Translate their punctuation meaning for speech only. Segmentation recognizes the original characters.
+_QUESTION_EQUIVALENTS = {
+    "\N{ARABIC QUESTION MARK}": "?",
+    "\N{FULLWIDTH QUESTION MARK}": "?",
+    "\N{SMALL QUESTION MARK}": "?",
+    "\N{DOUBLE QUESTION MARK}": "?",
+    "\N{INTERROBANG}": "?!",
+    "\N{QUESTION EXCLAMATION MARK}": "?!",
+    "\N{EXCLAMATION QUESTION MARK}": "!?",
+}
+QUESTION_MARKS = frozenset("?" + "".join(_QUESTION_EQUIVALENTS))
+SENTENCE_ENDS = ".!?…" + "".join(_QUESTION_EQUIVALENTS)
+DIRECTIONAL_CLOSERS = "”’»›)]}」』）】"
+SENTENCE_CLOSERS = "\"'" + DIRECTIONAL_CLOSERS
+_QUESTION_TRANSLATE = str.maketrans(_QUESTION_EQUIVALENTS)
 _REPEAT_PUNCT = re.compile(r"([!?])\1+")
 # The leading digit is consumed (and written back) rather than looked behind, so a match can only start at
 # a digit and a long run of whitespace is scanned once instead of once per starting position.
@@ -104,9 +120,15 @@ def _attach_punctuation(text: str) -> str:
     )
 
 
+def _speak_link(match: re.Match[str]) -> str:
+    link = match[0]
+    suffix = link[len(link.rstrip(SENTENCE_CLOSERS).rstrip("!?")) :]
+    return f" link{suffix} " if "?" in suffix else " link "
+
+
 def speech_text(text: str) -> str:
     """Rewrite display text into the string sent to the TTS engine."""
-    spoken = _URL.sub(" link ", text)
+    spoken = _URL.sub(_speak_link, text.translate(_QUESTION_TRANSLATE))
     spoken = _DASH_BETWEEN_NUMBERS.sub(r"\1 to ", spoken)
     spoken = spoken.translate(_TRANSLATE)
     spoken = _dash_pauses(spoken)

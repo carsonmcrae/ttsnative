@@ -106,10 +106,11 @@ export async function verifyUpdateLibrary(origin, library) {
   }
 }
 
-/** @param {string} origin @param {string} archive @param {string} savedCopy */
-export async function restoreUpdateBackup(origin, archive, savedCopy) {
-  const verified = /** @type {{ contents: Record<string, number> }} */ (
-    await json(origin, `/api/recovery/archives/${archive}/verify`, 'POST')
+/** @param {string} origin @param {string} savedCopy @param {number} databaseBytes */
+export async function restoreUpdateBackup(origin, savedCopy, databaseBytes) {
+  assert.ok(
+    Number.isSafeInteger(databaseBytes) && databaseBytes > 0,
+    'verified archive database size',
   );
   const response = await fetch(new URL('/api/recovery/archives/restore-upload', origin), {
     method: 'POST',
@@ -121,7 +122,7 @@ export async function restoreUpdateBackup(origin, archive, savedCopy) {
   const restored = statSync(path.join(recovered.directory, 'ltts.sqlite3'));
   assert.equal(
     restored.size,
-    verified.contents['ltts.sqlite3'],
+    databaseBytes,
     'the separate library contains the verified database from the saved archive',
   );
   return recovered.directory;

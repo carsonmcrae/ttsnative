@@ -3,12 +3,13 @@
 /**
  * Purpose: Tests for updates, What's new and release history in the UI.
  * Scope: The desktop bridge (mocked Tauri invoke and channel): the launch notice, remind me later,
- *   installing with progress and failure, checking on request, automatic checks on or off, the update
+ *   checking on request, automatic checks on or off, the update
  *   status in About, and the data and log folders; in a browser, how updates arrive; release history
  *   (offline notes, an available update first, one version at a time with Older and Newer, the
  *   installed and latest marks, no notes) and What's new once after an update.
  * Does NOT belong: Release-note parsing helpers (releaseHistory.test.ts).
  */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -21,11 +22,9 @@ import { ReleaseHistoryDialog } from './ReleaseHistoryDialog';
 import { WhatsNew } from './WhatsNew';
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn() }));
-vi.mock('@tauri-apps/api/core', () => ({
+vi.mock('@tauri-apps/api/core', async () => ({
   invoke: tauri.invoke,
-  Channel: class {
-    onmessage: (message: unknown) => void = () => undefined;
-  },
+  Channel: (await import('@/test/tauriChannel')).TestTauriChannel,
 }));
 
 const NOTES =
@@ -80,11 +79,13 @@ function renderDesktop(ui = <UpdateNotice />) {
   return {
     user: userEvent.setup(),
     ...render(
-      <UpdatesProvider>
-        {ui}
-        <AboutUpdates version="2.0.0" />
-        <CurrentLocation />
-      </UpdatesProvider>,
+      <QueryClientProvider client={new QueryClient()}>
+        <UpdatesProvider>
+          {ui}
+          <AboutUpdates version="2.0.0" />
+          <CurrentLocation />
+        </UpdatesProvider>
+      </QueryClientProvider>,
       { wrapper: MemoryRouter },
     ),
   };
@@ -118,68 +119,6 @@ describe('in the desktop app', () => {
     expect(screen.getByText('TTSNative 2.1.0 is available.')).toBeInTheDocument();
   });
 
-  it('installs only after confirmation, showing each step', async () => {
-    let finish: () => void = () => undefined;
-    desktopCommands({
-      update_install: ({ onEvent }: Record<string, unknown>) => {
-        const channel = onEvent as { onmessage: (event: unknown) => void };
-        channel.onmessage({ event: 'downloading', downloaded: 50, total: 100 });
-        return new Promise<void>((resolve) => {
-          finish = () => {
-            channel.onmessage({ event: 'downloading', downloaded: 60, total: null });
-            resolve();
-          };
-        });
-      },
-    });
-    const { user } = renderDesktop();
-    await user.click(await screen.findByRole('button', { name: 'Update now' }));
-    const dialog = await screen.findByRole('dialog', { name: 'TTSNative 2.1.0 is available' });
-    expect(within(dialog).getByText('A faster reader.')).toBeInTheDocument();
-    const install = within(dialog).getByRole('button', { name: 'Install and restart' });
-    expect(install).toBeDisabled();
-    expect(tauri.invoke).not.toHaveBeenCalledWith('update_install', expect.anything());
-    await user.click(within(dialog).getByRole('button', { name: 'I saved a backup' }));
-    expect(within(dialog).getByText('Backup confirmed. You can install the update.')).toBeVisible();
-    expect(tauri.invoke).not.toHaveBeenCalledWith('update_install', expect.anything());
-    await user.click(install);
-    expect(await within(dialog).findByText('Downloading the update… 50%')).toBeInTheDocument();
-    await user.keyboard('{Escape}');
-    expect(dialog).toBeInTheDocument();
-    finish();
-    expect(await within(dialog).findByText('Downloading the update…')).toBeInTheDocument();
-  });
-
-  it('shows verification and installation, and explains a failed update', async () => {
-    desktopCommands({
-      update_install: ({ onEvent }: Record<string, unknown>) => {
-        const channel = onEvent as { onmessage: (event: unknown) => void };
-        channel.onmessage({ event: 'verifying' });
-        channel.onmessage({ event: 'installing' });
-        return Promise.reject(new Error('The signature did not match.'));
-      },
-    });
-    const { user } = renderDesktop();
-    await user.click(await screen.findByRole('button', { name: 'View release notes' }));
-    const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Skip backup' }));
-    expect(
-      within(dialog).getByText('You chose to install without creating a backup.'),
-    ).toBeVisible();
-    expect(tauri.invoke).not.toHaveBeenCalledWith('update_install', expect.anything());
-    await user.click(within(dialog).getByRole('button', { name: 'Install and restart' }));
-    const alert = await within(dialog).findByRole('alert');
-    expect(alert).toHaveTextContent('The update wasn’t installed');
-    expect(alert).toHaveTextContent('The signature did not match.');
-    expect(within(alert).getByRole('link', { name: /ttsnative\.com/ })).toHaveAttribute(
-      'href',
-      'https://ttsnative.com/#download',
-    );
-    expect(within(dialog).getByRole('button', { name: 'Try again' })).toBeEnabled();
-    await user.click(within(dialog).getByRole('button', { name: 'Not now' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
   it.each(['Update now', 'Update to 2.1.0'])(
     'opens the backup route from %s without starting an update',
     async (entry) => {
@@ -187,9 +126,7 @@ describe('in the desktop app', () => {
       const { user } = renderDesktop();
       await user.click(await screen.findByRole('button', { name: entry }));
       const dialog = await screen.findByRole('dialog');
-      expect(
-        within(dialog).getByText(/verify it, and download the ZIP to a separate drive/),
-      ).toBeVisible();
+      expect(within(dialog).getByText(/download the ZIP to another drive/)).toBeVisible();
       await user.click(within(dialog).getByRole('link', { name: 'Back up first' }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(screen.getByLabelText('Current location')).toHaveTextContent(
@@ -208,6 +145,9 @@ describe('in the desktop app', () => {
     ).toBeVisible();
     expect(screen.queryByRole('region', { name: 'Update available' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Update to 2.1.0' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Previous versions and rollback' }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back up first' })).toBeVisible();
   });
 
@@ -219,6 +159,10 @@ describe('in the desktop app', () => {
     });
     const { user } = renderDesktop(<span />);
     expect(await screen.findByText('TTSNative is up to date.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Previous versions and rollback' })).toHaveAttribute(
+      'href',
+      'https://ttsnative.com/download/#previous-versions',
+    );
     tauri.invoke.mockImplementation(async (command: string) =>
       command === 'update_check'
         ? { status: 'available', update: { ...UPDATE, notes: null } }
@@ -265,6 +209,8 @@ describe('in the desktop app', () => {
     });
     const { user } = renderDesktop();
     expect(await screen.findByText('offline')).toBeInTheDocument();
+    const report = screen.getByRole<HTMLAnchorElement>('link', { name: 'Report on GitHub' });
+    expect(new URL(report.href).searchParams.get('diagnostics')).toContain('update_check_failed');
     expect(screen.getByRole('checkbox', { name: /automatically/ })).toBeChecked();
     tauri.invoke.mockResolvedValue(undefined);
     await user.click(screen.getByRole('checkbox', { name: /automatically/ }));
@@ -329,9 +275,11 @@ describe('in a browser', () => {
   it('explains how updates arrive and offers the release history offline', async () => {
     const user = userEvent.setup();
     render(
-      <UpdatesProvider>
-        <AboutUpdates version="2.0.0" />
-      </UpdatesProvider>,
+      <QueryClientProvider client={new QueryClient()}>
+        <UpdatesProvider>
+          <AboutUpdates version="2.0.0" />
+        </UpdatesProvider>
+      </QueryClientProvider>,
     );
     expect(screen.getByText('Stable release')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'GitHub Releases' })).toHaveAttribute(

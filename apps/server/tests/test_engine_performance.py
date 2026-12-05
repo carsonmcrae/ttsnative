@@ -20,7 +20,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from chatterbox_harness import fake_chatterbox
+from chatterbox_harness import fake_chatterbox, mark_fake_runtime
 from ltts import hardware
 from ltts.app import create_app
 from ltts.config import Settings
@@ -28,7 +28,6 @@ from ltts.container import build_services
 from ltts.engines.base import VoiceSpec
 from ltts.engines.chatterbox import ChatterboxEngine
 from ltts.engines.chatterbox_device import ChatterboxDevice
-from ltts.engines.chatterbox_env import write_marker
 from ltts.engines.kokoro import KokoroEngine
 from ltts.engines.worker_client import WorkerAcceleratorError, WorkerClient, WorkerError, WorkerProcessError
 from ltts.errors import ConflictError, EngineUnavailableError
@@ -40,7 +39,7 @@ PREFERENCE_ROUTE = "/api/engines/chatterbox/performance"
 @pytest.fixture
 def engine(settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[ChatterboxEngine]:
     instance = fake_chatterbox(settings, tmp_path / "worker", monkeypatch)
-    write_marker(instance._marker, "cuda", None, instance._venv)
+    mark_fake_runtime(instance, "cuda")
     yield instance
     instance.close()
 
@@ -59,7 +58,7 @@ def test_runtime_initialization_and_inference_are_separate(engine: ChatterboxEng
     engine.synthesize("Another sentence.", VoiceSpec("default"), 1.0)
     status = engine.info().performance
     assert status and status.last_inference_device == "cpu" and status.initialized_device == "cpu"
-    replacement = ChatterboxEngine(engine._settings, engine._store)
+    replacement = ChatterboxEngine(engine._settings, engine._store, engine._project)
     assert replacement.info().performance == status.model_copy(
         update={"initialized_device": None, "last_inference_device": None}
     )
@@ -93,10 +92,10 @@ def test_force_cuda_reports_unavailable_without_cpu_fallback(
     engine: ChatterboxEngine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     engine.set_preference("cuda")
-    write_marker(engine._marker, "cpu", None, engine._venv)
+    mark_fake_runtime(engine, "cpu")
     with pytest.raises(EngineUnavailableError, match="Install Chatterbox for NVIDIA"):
         engine.synthesize("Hello.", VoiceSpec("default"), 1.0)
-    write_marker(engine._marker, "cuda", None, engine._venv)
+    mark_fake_runtime(engine, "cuda")
     calls: list[str] = []
 
     def load(device: str) -> dict[str, Any]:
@@ -143,7 +142,7 @@ def test_cpu_inference_failure_propagates_without_retry(
 
 def test_prefer_gpu_with_cpu_runtime_reports_missing_dependency(engine: ChatterboxEngine) -> None:
     engine.set_preference("gpu")
-    write_marker(engine._marker, "cpu", None, engine._venv)
+    mark_fake_runtime(engine, "cpu")
     engine.synthesize("Hello.", VoiceSpec("default"), 1.0)
     status = engine.info().performance
     assert status and status.last_inference_device == "cpu" and status.notice

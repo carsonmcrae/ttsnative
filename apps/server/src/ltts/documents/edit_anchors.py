@@ -13,6 +13,8 @@ from collections import Counter
 
 from ltts.documents.comments import changes
 from ltts.documents.edit_cleanup import discard_stale
+from ltts.documents.ignored_text import write_ranges
+from ltts.documents.ignored_text_edits import move_ignored_ranges
 from ltts.documents.structures import Segment
 from ltts.errors import ConflictError
 
@@ -52,6 +54,7 @@ def remap(conn: sqlite3.Connection, document: str, start: int, old: list[sqlite3
                 and left + right >= max(5, 0.75 * max(len(row["text"]), len(seg.text)))
             ):
                 mapping[row["idx"]] = (start + seg.index, False)
+    ignored = move_ignored_ranges(conn, document, start, old, new, mapping)
     # Temporary indexes below the largest possible negative index used by _shift; all existing
     # indexes are nonnegative when a transaction begins. Restore held anchors only after shifting.
     conn.execute("CREATE TEMP TABLE IF NOT EXISTS moved_anchor (old INTEGER PRIMARY KEY, new INTEGER, exact INTEGER)")
@@ -63,6 +66,8 @@ def remap(conn: sqlite3.Connection, document: str, start: int, old: list[sqlite3
         _references(conn, document, table, column, (start, end, delta))
     conn.execute("DELETE FROM segments WHERE document_id=? AND idx>=? AND idx<?", (document, start, end))
     _shift(conn, document, "segments", "idx", end, delta)
+    for index, ranges in ignored.items():
+        write_ranges(conn, document, index, ranges)
 
 
 def _move_preset_locators(

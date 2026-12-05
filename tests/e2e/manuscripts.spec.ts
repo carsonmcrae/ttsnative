@@ -8,6 +8,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
+import { expectNarrationAudio, isSegmentAudio } from './helpers';
 
 async function startManuscript(page: Page, title: string) {
   await page.getByRole('button', { name: 'New manuscript' }).click();
@@ -24,6 +25,109 @@ async function download(page: Page, format: string) {
   await page.getByRole('button', { name: 'Download file' }).click();
   return file;
 }
+
+async function queueWavExport(page: Page) {
+  const player = page.getByRole('region', { name: 'Audio player' });
+  await player.getByRole('button', { name: 'Export audio' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Export audio' });
+  await dialog.getByLabel('Format').selectOption('wav');
+  await dialog.getByRole('button', { name: 'Start export' }).click();
+  return dialog.getByRole('link', { name: 'Download' });
+}
+
+test('indents with Tab in both editors and keeps the prose after reopening @cross-browser', async ({
+  page,
+}) => {
+  const prose = 'Mara lit the lantern at dusk.';
+  const reply = '“Did you see the other light?”';
+  const original = `${prose}\n\n${reply}`;
+  const indented = `\u2003${prose}\n\n\u2003${reply}`;
+  await page.goto('/write');
+  await startManuscript(page, 'The Lantern Switch');
+  await page.getByRole('checkbox', { name: 'Autosave' }).uncheck();
+  const chapter = page.getByRole('textbox', { name: 'Chapter text' });
+  const source = page.getByRole('button', { name: 'Markdown source', exact: true });
+  const visual = page.getByRole('button', { name: 'Visual editor', exact: true });
+  await source.click();
+  await expect(chapter).toHaveAccessibleDescription(/Escape, then Tab/);
+  await chapter.fill(original);
+  await chapter.press('ControlOrMeta+a');
+  await page.keyboard.press('Tab');
+  await expect(chapter).toBeFocused();
+  await expect(chapter).toHaveValue(indented);
+  expect(
+    await chapter.evaluate((field: HTMLTextAreaElement) => [
+      field.selectionStart,
+      field.selectionEnd,
+    ]),
+  ).toEqual([1, indented.length]);
+  await page.keyboard.press('Shift+Tab');
+  await expect(chapter).toHaveValue(original);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(chapter).toHaveValue(indented);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(chapter).toHaveValue(original);
+
+  await chapter.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(0, 0));
+  await page.keyboard.press('Tab');
+  await expect(chapter).toHaveValue(`\u2003${original}`);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Shift+Tab');
+  await expect(chapter).not.toBeFocused();
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('Draft saved.')).toBeVisible();
+  await page.reload();
+  await source.click();
+  await expect(chapter).toHaveValue(`\u2003${original}`);
+  await visual.click();
+  await expect(chapter).toHaveAttribute('contenteditable', 'true');
+  await expect(chapter).toHaveAccessibleDescription(/Escape, then Tab/);
+  const paragraphs = chapter.locator('p');
+  expect(await paragraphs.first().textContent()).toBe(`\u2003${prose}`);
+
+  await chapter.focus();
+  await paragraphs.nth(1).evaluate((paragraph) => {
+    const text = paragraph.firstChild!;
+    document.getSelection()?.setBaseAndExtent(text, 9, text, 9);
+  });
+  await page.keyboard.press('Tab');
+  await expect(chapter).toBeFocused();
+  expect(await paragraphs.nth(1).textContent()).toBe(reply.slice(0, 9) + '\u2003' + reply.slice(9));
+  await page.keyboard.press('Shift+Tab');
+  expect(await paragraphs.nth(1).textContent()).toBe(reply);
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await paragraphs.nth(1).textContent()).toBe(reply.slice(0, 9) + '\u2003' + reply.slice(9));
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  expect(await paragraphs.nth(1).textContent()).toBe(reply);
+
+  // Home is a platform-dependent visual movement command. Set the intended paragraph boundary.
+  await paragraphs.nth(1).evaluate((paragraph) => {
+    document.getSelection()?.collapse(paragraph.firstChild!, 0);
+  });
+  await expect.poll(() => chapter.evaluate(() => window.getSelection()?.anchorOffset)).toBe(0);
+  await page.keyboard.press('Tab');
+  expect(await paragraphs.nth(1).textContent()).toBe(`\u2003${reply}`);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Tab');
+  await expect(chapter).not.toBeFocused();
+  await expect(page.getByText('Unsaved changes')).toBeVisible();
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('Draft saved.')).toBeVisible();
+  await page.reload();
+  expect(await paragraphs.first().textContent()).toBe(`\u2003${prose}`);
+  expect(await paragraphs.nth(1).textContent()).toBe(`\u2003${reply}`);
+  await source.click();
+  await expect(chapter).toHaveValue(indented);
+  const markdown = await download(page, 'Markdown (.md)');
+  expect(await readFile(await markdown.path(), 'utf8')).toContain(indented);
+
+  await page.getByRole('button', { name: 'Open reading copy' }).click();
+  const rendered = page.locator('.reader-text p');
+  await expect(rendered.first()).not.toHaveCSS('text-indent', '0px');
+  await expect(rendered.nth(1)).not.toHaveCSS('text-indent', '0px');
+  await expect(rendered.first()).toHaveText(prose);
+  await expect(rendered.nth(1)).toHaveText(reply);
+});
 
 test('writes, reloads, exports and opens a manuscript reading copy', async ({ page }) => {
   const title = 'Notes on a Rainy Evening';
@@ -60,6 +164,221 @@ test('writes, reloads, exports and opens a manuscript reading copy', async ({ pa
   await expect(
     page.locator('.reader-seg').filter({ hasText: 'Evening rain settles over the harbour.' }),
   ).toBeVisible();
+});
+
+test('writing workspace aligns the default editor and chapter title with the divider', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1800, height: 1000 });
+  await page.goto('/write');
+  await startManuscript(page, 'Workspace layout');
+  await page.getByRole('button', { name: 'Open writing workspace' }).click();
+  const title = page.getByRole('textbox', { name: 'Chapter title' });
+  const divider = page.getByRole('group', { name: 'Chapter editor mode' });
+  const chapter = page.getByRole('textbox', { name: 'Chapter text' });
+
+  for (const width of [1800, 600]) {
+    await page.setViewportSize({ width, height: 1000 });
+    for (const mode of ['Visual editor', 'Markdown source']) {
+      await page.getByRole('button', { name: mode, exact: true }).click();
+      const [titleBox, dividerBox, editorBox] = await Promise.all(
+        [title, divider, chapter].map((element) => element.boundingBox()),
+      );
+      if (!titleBox || !dividerBox || !editorBox) throw new Error('Chapter layout is not visible');
+      expect(Math.abs(titleBox.x - dividerBox.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(editorBox.x - dividerBox.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(editorBox.width - dividerBox.width)).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
+test('Book Composer keeps one live draft across workspaces and separates its narration snapshot', async ({
+  page,
+}, testInfo) => {
+  await page.goto('/write');
+  await startManuscript(page, 'Field Notes at Low Tide');
+  await page.getByRole('checkbox', { name: 'Autosave' }).uncheck();
+  const chapter = page.getByRole('textbox', { name: 'Chapter text' });
+  await page.getByRole('button', { name: 'Markdown source' }).click();
+  await page.getByLabel('Chapter title').fill('Morning survey');
+  await chapter.fill('A **lantern** marked the path. A heron circled the inlet.');
+  await chapter.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(4, 11));
+  await page.getByRole('button', { name: 'Open writing workspace' }).click();
+  await expect(chapter).toHaveValue(/\*\*lantern\*\*/);
+  expect(
+    await chapter.evaluate((field: HTMLTextAreaElement) => [
+      field.selectionStart,
+      field.selectionEnd,
+    ]),
+  ).toEqual([4, 11]);
+  await expect(page.getByText('Unsaved changes', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Add chapter' }).click();
+  await page.getByLabel('Chapter title').fill('Evening survey');
+  await chapter.fill('We carried a lantern back to camp.');
+  await page.getByRole('button', { name: 'Move chapter up' }).click();
+  const outline = page.getByRole('navigation', { name: 'Manuscript outline' });
+  await expect(outline.getByRole('listitem').first()).toContainText('Evening survey');
+  await page.getByRole('button', { name: 'Focus mode' }).click();
+  await expect(outline).toHaveCount(0);
+  await expect(chapter).toHaveText('We carried a lantern back to camp.');
+  await page.getByRole('button', { name: 'Focus mode' }).click();
+
+  await page.getByRole('button', { name: 'Find and replace' }).click();
+  const find = page.getByRole('dialog', { name: 'Find and replace' });
+  await find.getByLabel('Text to find').fill('lantern');
+  await find.getByRole('button', { name: 'Find matches' }).click();
+  await expect(find.getByRole('status')).toHaveText('2 matches');
+  await page.screenshot({ path: testInfo.outputPath('composer-find.png') });
+  await find.getByLabel('Replace with').fill('lamp');
+  await find.getByRole('button', { name: 'Replace all matches' }).click();
+  await page.getByRole('button', { name: 'Replace matches', exact: true }).click();
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('Draft saved.')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('book-composer.png') });
+
+  const preview = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      /\/api\/manuscripts\/[^/]+\/read\?/.test(response.url()),
+  );
+  const narration = page.waitForResponse((response) => isSegmentAudio(response, 0));
+  await page.getByRole('button', { name: 'Listen to saved chapter' }).click();
+  expect((await preview).status()).toBe(201);
+  expectNarrationAudio(await narration);
+  await expect(page.getByRole('region', { name: 'Audio player' })).toBeVisible();
+  await chapter.fill('We carried a lamp and a notebook back to camp.');
+  await expect(page.getByText(/Your latest changes are newer than this preview/)).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('composer-stale-preview.png') });
+  await page.getByRole('button', { name: 'Return to Writing Desk' }).click();
+  await expect(chapter).toContainText('lamp and a notebook');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('Draft saved.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Chapter title')).toHaveValue('Evening survey');
+  await expect(chapter).toContainText('lamp and a notebook');
+  const markdown = await download(page, 'Markdown (.md)');
+  expect(await readFile(await markdown.path(), 'utf8')).toContain('A **lamp** marked the path.');
+
+  await page.getByRole('button', { name: 'Open reading copy' }).click();
+  await expect(page).toHaveURL(/\/read\/[0-9a-f]{32}$/);
+  const downloadLink = await queueWavExport(page);
+  const audioFile = page.waitForEvent('download', { timeout: 90_000 });
+  await downloadLink.click({ timeout: 90_000 });
+  const wav = await readFile(await (await audioFile).path());
+  expect(wav.subarray(0, 4).toString('ascii')).toBe('RIFF');
+  expect(wav.subarray(8, 12).toString('ascii')).toBe('WAVE');
+});
+
+test('protects the winning revision and holds another tab’s bulk edit as an unsaved draft', async ({
+  page,
+}) => {
+  await page.goto('/write');
+  await startManuscript(page, 'Notes from the West Pier');
+  const original = page.getByRole('textbox', { name: 'Chapter text' });
+  await original.fill('A lantern burned in the west window.');
+  await expect(page.getByText('Unsaved changes', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Open writing workspace' }).click();
+  await expect(original).toContainText('A lantern burned in the west window.');
+  await expect(page.getByText('Draft saved.')).toBeVisible();
+
+  const second = await page.context().newPage();
+  try {
+    await second.goto(page.url());
+    const stale = second.getByRole('textbox', { name: 'Chapter text' });
+    await expect(stale).toContainText('lantern');
+    await second.getByRole('checkbox', { name: 'Autosave' }).uncheck();
+    await second.getByRole('button', { name: 'Open writing workspace' }).click();
+    await second.getByRole('button', { name: 'Find and replace' }).click();
+    const find = second.getByRole('dialog', { name: 'Find and replace' });
+    await find.getByLabel('Text to find').fill('lantern');
+    await find.getByRole('button', { name: 'Find matches' }).click();
+    await find.getByLabel('Replace with').fill('candle');
+    await find.getByRole('button', { name: 'Replace all matches' }).click();
+    await second.getByRole('button', { name: 'Replace matches', exact: true }).click();
+    await expect(stale).toContainText('candle');
+
+    await original.fill('The lantern went out before dawn.');
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.getByText('Draft saved.')).toBeVisible();
+    const staleSave = second.getByRole('button', { name: 'Save draft' });
+    if (await staleSave.isEnabled()) await staleSave.click();
+    await expect(second.getByText('This manuscript changed in another window')).toBeVisible();
+    await expect(stale).toContainText('A candle burned in the west window.');
+    await expect(staleSave).toBeDisabled();
+
+    await expect(page.getByText('External backup current', { exact: false })).toBeVisible();
+    await page.reload();
+    await expect(original).toContainText('The lantern went out before dawn.');
+  } finally {
+    await second.close();
+  }
+});
+
+test('deletes a draft in another tab while its independent reading copy is playing', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.Audio = new Proxy(window.Audio, {
+      construct(target, args) {
+        const media = Reflect.construct(target, args) as HTMLAudioElement;
+        media.muted = true;
+        return media;
+      },
+    });
+  });
+  const title = 'The Harbour Draft';
+  const text =
+    'The harbour master walked along the far pier as the tide came in, stopping at each berth to check the mooring lines before the wind picked up and the boats began to pull against their ropes.';
+  await page.goto('/write');
+  await startManuscript(page, title);
+  const draft = new URL(page.url()).pathname;
+  await page.getByRole('textbox', { name: 'Chapter text' }).fill(text);
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('External backup current', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Open reading copy' }).click();
+  await expect(page).toHaveURL(/\/read\/[0-9a-f]{32}$/);
+  const reader = new URL(page.url()).pathname;
+  const player = page.getByRole('region', { name: 'Audio player' });
+  const downloadLink = await queueWavExport(page);
+  await expect(downloadLink).toBeVisible({ timeout: 90_000 });
+  const exportUrl = (await downloadLink.getAttribute('href'))!;
+  const wav = await (await page.request.get(exportUrl)).body();
+  expect(wav.subarray(0, 4).toString('ascii')).toBe('RIFF');
+  await page.keyboard.press('Escape');
+
+  const desk = await page.context().newPage();
+  try {
+    await desk.goto('/write');
+    await desk.getByRole('button', { name: `Delete ${title}` }).click();
+    const confirm = desk.getByRole('button', { name: 'Delete manuscript' });
+    const narration = page.waitForResponse((response) => isSegmentAudio(response, 0));
+    await player.getByRole('button', { name: 'Play', exact: true }).click();
+    expectNarrationAudio(await narration);
+    const pause = player.getByRole('button', { name: 'Pause', exact: true });
+    await expect(pause).toBeVisible();
+    await confirm.click();
+    await expect(desk.getByRole('button', { name: `Delete ${title}` })).toHaveCount(0);
+    expect((await page.request.get(`/api/manuscripts/${draft.split('/').at(-1)}`)).status()).toBe(
+      404,
+    );
+    await expect(page).toHaveURL(new RegExp(`${reader}$`));
+    await expect(pause).toBeVisible();
+    await pause.click();
+    await expect(player.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+    expect(await (await page.request.get(exportUrl)).body()).toEqual(wav);
+
+    await desk.goto('/settings#backup-recovery');
+    const protection = desk.getByRole('region', { name: 'Manuscript protection' });
+    await protection.getByRole('button', { name: 'Show folder backups' }).click();
+    const snapshot = protection.getByRole('listitem').filter({ hasText: title }).first();
+    await snapshot.getByRole('button', { name: 'Review recovery' }).click();
+    await desk.getByRole('button', { name: 'Recover manuscript' }).click();
+    await protection.getByRole('link', { name: `Open ${title}` }).click();
+    await expect(desk.getByRole('textbox', { name: 'Chapter text' })).toContainText(text);
+  } finally {
+    await desk.close();
+  }
 });
 
 test('edits visually, keeps source during mode switches, and restores earlier prose', async ({
@@ -145,8 +464,8 @@ test('inserts the assistant reply only into an editable chapter and waits for Sa
   );
   await page.goto('/write');
   await page.getByRole('button', { name: 'TTSNative Assistant', exact: true }).click();
-  await page.getByRole('button', { name: 'Use a local AI model' }).click();
-  await expect(page.getByRole('combobox', { name: 'Local model' })).toBeVisible();
+  await page.getByRole('button', { name: 'Use a writing model' }).click();
+  await expect(page.getByRole('combobox', { name: 'Writing model' })).toBeVisible();
   await page.getByLabel('Ask the assistant').fill('Suggest another line.');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.getByText(reply)).toBeVisible();

@@ -66,10 +66,6 @@ packages = ["src/ltts"]
 [tool.uv]
 # Supply-chain cool-down: only resolve releases that have been public for at least two weeks.
 exclude-newer = "14 days"
-# Security exceptions, newer than the window: certifi 2026.10.19 fixes GHSA-6q48-6c7w-9gw2 (drop after
-# 2026-11-03); filelock 4.2.1 (2026-10-17) fixes thirteen advisories, only in pip-audit's cache here (drop
-# after 2026-10-31). Each date is when the 14-day window covers the release.
-exclude-newer-package = { certifi = "2026-10-21T00:00:00Z", filelock = "2026-10-18T00:00:00Z" }
 
 [tool.ruff]
 line-length = 120

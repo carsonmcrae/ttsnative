@@ -7,13 +7,20 @@
  */
 import { DESKTOP_ZOOM_LEVELS } from '@/app/DesktopZoom';
 import { isIntensity } from '@/features/sfx/preferences';
+import { BACKGROUND_DESIGN_KEY, BACKGROUND_DESIGN_OPTIONS } from '@/lib/backgroundDesign';
 import { DICTATION_INPUT_KEY } from '@/lib/deviceSettings';
+import { INTERFACE_SOUND_MODES, INTERFACE_SOUNDS_KEY } from '@/lib/interfaceSounds';
 import { readImportJson } from '@/lib/readImportJson';
+import { READING_TEXT_KEY, READING_TEXT_OPTIONS } from '@/lib/readingText';
+import { CUSTOM_THEME_ACCENTS, CUSTOM_THEME_BASES, THEME_CHOICES } from '@/lib/theme';
+import { WRITING_APPEARANCE_KEY, WRITING_APPEARANCE_OPTIONS } from '@/lib/writingAppearance';
 
 const FORMAT = 'ttsnative-device-preferences';
 const VERSION = 1;
 const MAX_STORED_VALUE_CHARS = 256 * 1024;
 type Check = (value: unknown) => boolean;
+
+export class PreferenceBackupValidationError extends Error {}
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -39,14 +46,24 @@ function fields(shape: Readonly<Record<string, Check>>): Check {
   };
 }
 
+function optionFields(options: Readonly<Record<string, Readonly<Record<string, string>>>>): Check {
+  return fields(
+    Object.fromEntries(
+      Object.entries(options).map(([name, labels]) => [name, choices(...Object.keys(labels))]),
+    ),
+  );
+}
+
 function identifier(value: unknown): value is string {
   return typeof value === 'string' && /^[a-z0-9_.:-]{1,160}$/iu.test(value);
 }
 
 const boolean: Check = (value) => typeof value === 'boolean';
 const volume = range(0, 100);
-const theme = choices('system', 'light', 'dark');
+const theme = choices(...THEME_CHOICES);
 const contrast = choices('system', 'more');
+const interfaceSoundModes = fields({ mode: choices(...INTERFACE_SOUND_MODES), volume });
+const legacyInterfaceSounds = fields({ enabled: boolean, volume });
 
 interface Rule {
   key: string;
@@ -58,17 +75,29 @@ interface Rule {
 const rules = new Map<string, Rule>(
   Object.entries({
     theme: { key: 'ltts.theme', label: 'Theme', check: theme, plain: true },
+    customTheme: {
+      key: 'ltts.theme.custom',
+      label: 'Custom theme',
+      check: fields({
+        base: choices(...CUSTOM_THEME_BASES),
+        accent: choices(...CUSTOM_THEME_ACCENTS),
+      }),
+    },
+    backgroundDesign: {
+      key: BACKGROUND_DESIGN_KEY,
+      label: 'Background design',
+      check: optionFields(BACKGROUND_DESIGN_OPTIONS),
+    },
     contrast: { key: 'ltts.contrast', label: 'Contrast', check: contrast, plain: true },
     readingText: {
-      key: 'ltts.readingText',
+      key: READING_TEXT_KEY,
       label: 'Reading text',
-      check: fields({
-        size: choices('small', 'medium', 'large', 'xlarge'),
-        spacing: choices('compact', 'normal', 'relaxed'),
-        typeface: choices('serif', 'sans'),
-        highlight: choices('words', 'sentence', 'off'),
-        letters: choices('normal', 'wide'),
-      }),
+      check: optionFields(READING_TEXT_OPTIONS),
+    },
+    writingAppearance: {
+      key: WRITING_APPEARANCE_KEY,
+      label: 'Writing Desk appearance',
+      check: optionFields(WRITING_APPEARANCE_OPTIONS),
     },
     readingControls: {
       key: 'ttsnative.reader.reading-settings-open',
@@ -76,6 +105,11 @@ const rules = new Map<string, Rule>(
       check: boolean,
     },
     narrationVolume: { key: 'ltts.narrationVolume', label: 'Narration volume', check: volume },
+    interfaceSounds: {
+      key: INTERFACE_SOUNDS_KEY,
+      label: 'Interface sounds',
+      check: (value) => interfaceSoundModes(value) || legacyInterfaceSounds(value),
+    },
     music: {
       key: 'ltts.music',
       label: 'Background music',
@@ -185,6 +219,9 @@ async function readBackup(file: Blob): Promise<Record<string, unknown>> {
     unreadable: 'This device preferences file could not be read.',
     tooComplex:
       'This file contains more settings data than TTSNative supports. Choose a device preferences backup exported from Settings.',
+  }).catch((error: unknown) => {
+    if (!(error instanceof Error)) throw error;
+    throw new PreferenceBackupValidationError(error.message);
   });
   if (
     !record(value) ||
@@ -193,7 +230,9 @@ async function readBackup(file: Blob): Promise<Record<string, unknown>> {
     !record(value.preferences) ||
     Object.keys(value).length !== 3
   )
-    throw new Error('Choose a version 1 TTSNative device preferences backup.');
+    throw new PreferenceBackupValidationError(
+      'Choose a version 1 TTSNative device preferences backup.',
+    );
   return value.preferences;
 }
 
@@ -203,7 +242,9 @@ export async function previewDevicePreferences(file: Blob, storage: DeviceStorag
   for (const [name, value] of Object.entries(values)) {
     const rule = rules.get(name);
     if (!rule?.check(value))
-      throw new Error('This file contains an unsupported device preference or value.');
+      throw new PreferenceBackupValidationError(
+        'This file contains an unsupported device preference or value.',
+      );
     const before = storage.getItem(rule.key);
     const after = rule.plain ? String(value) : JSON.stringify(value);
     if (before !== after) changes.push({ key: rule.key, label: rule.label, before, after });
@@ -228,10 +269,14 @@ export function restoreDevicePreferences(
   for (const { key, after } of changes) {
     const rule = rulesByKey.get(key);
     if (!rule || after.length > MAX_STORED_VALUE_CHARS || !rule.check(decode(after, rule)))
-      throw new Error('The device preferences preview is invalid. Choose the backup again.');
+      throw new PreferenceBackupValidationError(
+        'The device preferences preview is invalid. Choose the backup again.',
+      );
   }
   if (changes.some(({ key, before }) => storage.getItem(key) !== before))
-    throw new Error('Device preferences changed after the preview. Choose the backup again.');
+    throw new PreferenceBackupValidationError(
+      'Device preferences changed after the preview. Choose the backup again.',
+    );
   const applied: PreferenceChange[] = [];
   try {
     for (const change of changes) {

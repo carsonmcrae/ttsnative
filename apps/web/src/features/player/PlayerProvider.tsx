@@ -25,6 +25,7 @@ import { ApiError, api, describeError, prepareAudio } from '@/api/client';
 import { keys, usePreferences } from '@/api/queries';
 import { readNarrationVolume } from '@/features/mixer/narration';
 import { MusicProvider } from '@/features/music/MusicProvider';
+import { reportError } from '@/lib/errorReports';
 import type { MediaLike, PlayerState } from './controller';
 import { PlaybackController } from './controller';
 
@@ -82,10 +83,11 @@ function createController(
           }, SAVE_DEBOUNCE_MS),
         );
       },
-      toError: (error) =>
-        error instanceof ApiError
-          ? { code: error.code, message: error.message }
-          : { code: 'playback_error', message: describeError(error) },
+      toError: (error) => {
+        const code = error instanceof ApiError ? error.code : 'playback_error';
+        const report = reportError(error, 'runtime', code);
+        return { code, message: describeError(error), report };
+      },
     },
     { voiceId: 'kokoro:af_heart', rate: 1, pace: 1 },
   );
@@ -93,21 +95,29 @@ function createController(
 }
 
 function useMediaSession(controller: PlaybackController, state: PlayerState): void {
+  const { document, segmentIndex, status } = state;
+  const title = document?.title;
+  const artist = useMemo(
+    () => (document ? controller.sectionAt(segmentIndex)?.title : undefined) ?? 'TTSNative',
+    [controller, document, segmentIndex],
+  );
+  const hasDocument = document !== null;
+  const playing = status === 'playing';
+
   useEffect(() => {
     if (!('mediaSession' in navigator)) return;
-    if (!state.document) {
-      navigator.mediaSession.metadata = null;
+    navigator.mediaSession.metadata =
+      title === undefined ? null : new MediaMetadata({ title, artist, album: 'TTSNative' });
+  }, [title, artist]);
+
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return;
+    if (!hasDocument) {
       navigator.mediaSession.playbackState = 'none';
       return;
     }
-    const section = controller.sectionAt(state.segmentIndex);
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: state.document.title,
-      artist: section?.title ?? 'TTSNative',
-      album: 'TTSNative',
-    });
-    navigator.mediaSession.playbackState = state.status === 'playing' ? 'playing' : 'paused';
-  }, [controller, state.document, state.segmentIndex, state.status]);
+    navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
+  }, [hasDocument, playing]);
 
   useEffect(() => {
     if (!('mediaSession' in navigator)) return undefined;

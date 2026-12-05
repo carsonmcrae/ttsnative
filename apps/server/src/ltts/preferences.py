@@ -22,12 +22,13 @@ from pydantic import AfterValidator, ConfigDict, Field, field_validator
 from ltts.common import ApiModel
 from ltts.container import ServicesDep
 from ltts.db import BEGIN_IMMEDIATE, Database
-from ltts.errors import ConflictError
+from ltts.errors import ConflictError, ForbiddenError
 from ltts.local_model import LocalProviderName
 
 _KEY = "user"
 _DIALOGUE = "dialogue"
 _LOCAL_ASSISTANT = "local-assistant"
+_CUSTOM_ASSISTANT_SELECTION = "local-assistant-custom-selection"
 _LOCAL_ASSISTANT_VERIFICATION = "local-assistant-verification"
 _LOCAL_ASSISTANT_CHAT = "local-assistant-chat"
 _WORD = r"[a-z]+(?:[-'][a-z]+)*"
@@ -65,6 +66,11 @@ class LocalAssistantConfig(ApiModel):
     allow_app_actions: bool = False
     selected_model: str | None = Field(default=None, max_length=160)
     selected_provider: LocalProviderName = "ollama"
+
+
+class AssistantCustomSelection(ApiModel):
+    model: str
+    revision: str
 
 
 class AssistantVerification(ApiModel):
@@ -184,15 +190,49 @@ class PreferenceStore:
         return prefs
 
     def local_assistant(self) -> LocalAssistantConfig:
-        return LocalAssistantConfig.model_validate(self._read(_LOCAL_ASSISTANT))
+        return self.local_assistant_snapshot()[0]
 
-    def set_local_assistant(self, config: LocalAssistantConfig) -> LocalAssistantConfig:
+    @classmethod
+    def _custom_selection(cls, conn: sqlite3.Connection) -> AssistantCustomSelection | None:
+        stored = cls._read_value(conn, _CUSTOM_ASSISTANT_SELECTION)
+        return AssistantCustomSelection.model_validate(stored) if stored else None
+
+    def local_assistant_snapshot(self) -> tuple[LocalAssistantConfig, AssistantCustomSelection | None]:
+        with self._db.connect() as conn:
+            conn.execute("BEGIN")
+            config = LocalAssistantConfig.model_validate(self._read_value(conn, _LOCAL_ASSISTANT))
+            custom = self._custom_selection(conn)
+        if custom is not None:
+            config = config.model_copy(update={"selected_provider": "custom", "selected_model": custom.model})
+        return config, custom
+
+    def _store_assistant_config(
+        self, conn: sqlite3.Connection, config: LocalAssistantConfig, custom_revision: str | None
+    ) -> None:
+        if config.selected_provider != "custom":
+            conn.execute("DELETE FROM preferences WHERE key=?", (_CUSTOM_ASSISTANT_SELECTION,))
+            self._save_value(conn, _LOCAL_ASSISTANT, config)
+            return
+        if custom_revision is not None and config.selected_model is not None:
+            custom = AssistantCustomSelection(model=config.selected_model, revision=custom_revision)
+            self._save_value(conn, _CUSTOM_ASSISTANT_SELECTION, custom)
+        else:
+            active = self._custom_selection(conn)
+            if active is None or active.model != config.selected_model:
+                raise ForbiddenError("Choose the verified model to activate it.", code="assistant_custom_activate")
+        # Older installations still read the same preference and keep their last native selection.
+        native = LocalAssistantConfig.model_validate(self._read_value(conn, _LOCAL_ASSISTANT))
+        fallback = config.model_copy(
+            update={"selected_provider": native.selected_provider, "selected_model": native.selected_model}
+        )
+        self._save_value(conn, _LOCAL_ASSISTANT, fallback)
+
+    def set_local_assistant(self, config: LocalAssistantConfig, *, custom_revision: str | None = None) -> None:
         with self._db.connect() as conn:
             conn.execute(BEGIN_IMMEDIATE)
-            self._save_value(conn, _LOCAL_ASSISTANT, config)
+            self._store_assistant_config(conn, config, custom_revision)
             if not config.remember_chat:
                 conn.execute("DELETE FROM preferences WHERE key=?", (_LOCAL_ASSISTANT_CHAT,))
-        return config
 
     def assistant_verifications(self) -> AssistantVerifications:
         return AssistantVerifications.model_validate(self._read(_LOCAL_ASSISTANT_VERIFICATION))

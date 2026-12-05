@@ -55,7 +55,6 @@ function setup(overrides: Partial<ControllerDeps> = {}) {
     prefetch: boolean;
     signal: AbortSignal;
   }[] = [];
-  const pending = new Map<number, { resolve: () => void; reject: (error: unknown) => void }>();
   const deps: ControllerDeps = {
     media,
     fetchSegment: (_doc, index, voice, pace, prefetch, signal) => {
@@ -67,7 +66,7 @@ function setup(overrides: Partial<ControllerDeps> = {}) {
     ...overrides,
   };
   const controller = new PlaybackController(deps, { voiceId: 'kokoro:a', rate: 1, pace: 1 });
-  return { controller, media, requests, deps, pending };
+  return { controller, media, requests, deps };
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -94,15 +93,34 @@ describe('PlaybackController', () => {
     ]);
   });
 
-  it('advances automatically and ends after the last segment', async () => {
-    const { controller, media } = setup();
+  it('releases the final clip, preserves the end position, and can play again', async () => {
+    const { controller, media, requests, deps } = setup();
     await controller.load(DOC, 4, true);
     media.emit('ended');
     await flush();
     expect(controller.getState().segmentIndex).toBe(5);
     expect(media.src).toBe('blob:kokoro:a:5');
+    media.currentTime = 2;
     media.emit('ended');
-    expect(controller.getState().status).toBe('ended');
+    expect(media.src).toBe('');
+    expect(media.load).toHaveBeenCalledOnce();
+    expect(requests.every(({ signal }) => signal.aborted)).toBe(true);
+    expect(deps.saveProgress).toHaveBeenLastCalledWith('doc', 5, 'kokoro:a');
+    // Resetting a real media element can emit a timeupdate at zero.
+    media.currentTime = 0;
+    media.emit('timeupdate');
+    expect(controller.getState()).toMatchObject({
+      status: 'ended',
+      segmentIndex: 5,
+      currentTime: 2,
+    });
+    await controller.play();
+    expect(media.src).toBe('blob:kokoro:a:0');
+    expect(controller.getState()).toMatchObject({
+      status: 'playing',
+      segmentIndex: 0,
+      currentTime: 0,
+    });
   });
 
   it('never plays or prefetches skipped sentences, in either direction', async () => {
@@ -121,6 +139,8 @@ describe('PlaybackController', () => {
     controller.pause();
     await controller.seek(2); // shown while paused (to review it), but never played
     expect(controller.getState().segmentIndex).toBe(2);
+    expect(media.src).toBe('');
+    expect(requests.every(({ signal }) => signal.aborted)).toBe(true);
     await controller.play();
     expect(controller.getState()).toMatchObject({ segmentIndex: 4, status: 'playing' });
     controller.refresh({ ...DOC, skipped: new Set([0, 2, 3, 5]) }); // read by hand no more
@@ -140,23 +160,30 @@ describe('PlaybackController', () => {
     expect(requests.at(-1)?.index).toBe(2);
   });
 
-  it('never plays stale audio when the listener skips quickly', async () => {
-    const { controller, media, requests } = setup();
+  it('drops the old clip on a slow seek and ignores its replacement after another seek', async () => {
+    const { controller, media, deps } = setup();
+    await controller.load(DOC, 0, true);
+    let signal: AbortSignal | undefined;
     let release: () => void = () => undefined;
     const slow = new Promise<{ url: string; duration: number }>((resolve) => {
       release = () => resolve({ url: 'blob:stale', duration: 1 });
     });
-    const deps = (controller as unknown as { deps: ControllerDeps }).deps;
     const original = deps.fetchSegment;
-    deps.fetchSegment = (doc, index, ...rest) =>
-      index === 0 ? slow : original(doc, index, ...rest);
-    const first = controller.load(DOC, 0, true);
-    await controller.next();
+    deps.fetchSegment = (doc, index, voice, pace, prefetch, abortSignal) => {
+      if (index !== 4) return original(doc, index, voice, pace, prefetch, abortSignal);
+      signal = abortSignal;
+      return slow;
+    };
+    const first = controller.seek(4);
+    expect(media.src).toBe('');
+    expect(controller.getState().status).toBe('loading');
+    await controller.seek(5);
+    expect(signal?.aborted).toBe(true);
     release();
     await first;
-    expect(media.src).toBe('blob:kokoro:a:1');
-    expect(controller.getState().segmentIndex).toBe(1);
-    expect(requests.some((r) => r.index === 0)).toBe(false);
+    expect(media.src).toBe('blob:kokoro:a:5');
+    expect(media.load).toHaveBeenCalledOnce();
+    expect(deps.saveProgress).toHaveBeenLastCalledWith('doc', 5, 'kokoro:a');
   });
 
   it('navigates sections and restarts the sentence when "previous" is pressed mid-sentence', async () => {
@@ -179,20 +206,29 @@ describe('PlaybackController', () => {
   it('re-fetches with a new voice or pace', async () => {
     const { controller, media, requests } = setup();
     await controller.load(DOC, 0, true);
-    await controller.setVoice('kokoro:b');
+    const voice = controller.setVoice('kokoro:b');
+    expect(media.src).toBe('');
+    await voice;
     expect(media.src).toBe('blob:kokoro:b:0');
-    await controller.setPace(1.2);
+    const pace = controller.setPace(1.2);
+    expect(media.src).toBe('');
+    await pace;
     expect(requests.at(-4)).toMatchObject({ index: 0, voice: 'kokoro:b', pace: 1.2 });
     controller.setRate(1.5);
     expect(media.playbackRate).toBe(1.5);
   });
 
-  it('surfaces fetch errors and recovers on retry', async () => {
-    const { controller, media } = setup();
-    const deps = (controller as unknown as { deps: ControllerDeps }).deps;
-    const original = deps.fetchSegment;
-    deps.fetchSegment = () => Promise.reject(new Error('engine missing'));
+  it('releases failed audio and reuses prepared prefetch when retried', async () => {
+    const { controller, media, deps, requests } = setup();
     await controller.load(DOC, 0, true);
+    const original = deps.fetchSegment;
+    deps.fetchSegment = (...args) =>
+      args[1] === 4 ? Promise.reject(new Error('engine missing')) : original(...args);
+    await controller.seek(4);
+    expect(media.src).toBe('');
+    expect(requests.filter(({ signal }) => signal.aborted).map(({ index }) => index)).toEqual([
+      0, 1, 2,
+    ]);
     expect(controller.getState()).toMatchObject({
       status: 'error',
       error: { message: 'Error: engine missing' },
@@ -200,7 +236,8 @@ describe('PlaybackController', () => {
     deps.fetchSegment = original;
     await controller.play();
     expect(controller.getState().status).toBe('playing');
-    expect(media.src).toBe('blob:kokoro:a:0');
+    expect(media.src).toBe('blob:kokoro:a:4');
+    expect(requests.filter(({ index }) => index === 5)).toHaveLength(1);
   });
 
   it('stays paused (not errored) when the browser blocks autoplay', async () => {
@@ -215,7 +252,7 @@ describe('PlaybackController', () => {
   });
 
   it('toggles, pauses and persists progress', async () => {
-    const { controller, media, deps } = setup();
+    const { controller, media, deps, requests } = setup();
     await controller.load(DOC, 0, true);
     await controller.toggle();
     expect(controller.getState().status).toBe('paused');
@@ -224,6 +261,7 @@ describe('PlaybackController', () => {
     expect(media.load).not.toHaveBeenCalled();
     await controller.toggle();
     expect(controller.getState().status).toBe('playing');
+    expect(requests).toHaveLength(4);
     controller.unload();
     expect(controller.getState()).toMatchObject({ document: null, status: 'idle' });
     expect(media.removeAttribute).toHaveBeenCalledWith('src');
@@ -261,7 +299,7 @@ describe('PlaybackController edge cases', () => {
 
   it('stops between sentences when the sleep timer runs out', async () => {
     const clock = { now: 0 };
-    const { controller, media } = setup({ now: () => clock.now });
+    const { controller, media, requests } = setup({ now: () => clock.now });
     controller.setSleepTimer(1);
     expect(controller.getState().sleep).toEqual({ kind: 'minutes', endsAt: 60_000 });
     await controller.load(DOC, 0, true);
@@ -273,6 +311,13 @@ describe('PlaybackController edge cases', () => {
     media.emit('ended');
     await flush();
     expect(controller.getState()).toMatchObject({ segmentIndex: 2, status: 'paused', sleep: null });
+    expect(media.src).toBe('');
+    expect(requests.every(({ signal }) => signal.aborted)).toBe(true);
+    media.emit('ended');
+    expect(controller.getState()).toMatchObject({ segmentIndex: 2, status: 'paused' });
+    await controller.play();
+    expect(media.src).toBe('blob:kokoro:a:2');
+    expect(requests.filter(({ index }) => index === 2)).toHaveLength(2);
   });
 
   it('stops at the end of the section, and the timer can be turned off', async () => {
@@ -325,15 +370,6 @@ describe('PlaybackController edge cases', () => {
     media.currentTime = 1.5;
     media.emit('timeupdate');
     expect(controller.getState().currentTime).toBe(1.5);
-  });
-
-  it('starts again from the beginning after the end', async () => {
-    const { controller, media } = setup();
-    await controller.load(DOC, 5, true);
-    media.emit('ended');
-    expect(controller.getState().status).toBe('ended');
-    await controller.play();
-    expect(controller.getState()).toMatchObject({ segmentIndex: 0, status: 'playing' });
   });
 
   it('pauses while the next sentence is still being generated', async () => {

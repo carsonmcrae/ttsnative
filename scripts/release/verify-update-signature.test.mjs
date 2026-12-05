@@ -11,7 +11,11 @@
 import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import { test } from 'node:test';
-import { appPublicKey, checkSignature } from './verify-update-signature.mjs';
+import {
+  appPublicKey,
+  checkPublishedChecksum,
+  checkSignature,
+} from './verify-update-signature.mjs';
 
 /** A key pair and signer in the format Tauri's updater uses. */
 function keys() {
@@ -68,4 +72,20 @@ test("the app's public key is a minisign Ed25519 key", () => {
   const lines = Buffer.from(appPublicKey(), 'base64').toString('utf8').split('\n');
   assert.match(lines[0] ?? '', /minisign public key/);
   assert.equal(Buffer.from(lines[1] ?? '', 'base64').length, 42);
+});
+
+test('a checked download must match its exact, unambiguous release checksum', () => {
+  const bytes = Buffer.from('a published installer fixture');
+  const hash = createHash('sha256').update(bytes).digest('hex');
+  const name = 'TTSNative-Setup-2.5.0.exe';
+  const manifest = `${hash}  TTSNative-Setup-2.4.0.exe\r\n${hash} *${name}\r\n`;
+  assert.deepEqual(checkPublishedChecksum(bytes, name, manifest), []);
+  assert.deepEqual(checkPublishedChecksum(Buffer.from('altered'), name, manifest), [
+    'the file does not match its published SHA-256',
+  ]);
+  for (const list of [`${hash}  ${name}.sig`, `${manifest}${hash}  ${name}`]) {
+    assert.deepEqual(checkPublishedChecksum(bytes, name, list), [
+      'the checksum manifest must list this file exactly once',
+    ]);
+  }
 });

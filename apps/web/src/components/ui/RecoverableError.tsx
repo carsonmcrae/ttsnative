@@ -5,41 +5,50 @@
  * Scope: Visible reference and opt-in GitHub issue draft.
  * Does NOT belong: Capturing request inputs or posting an issue automatically.
  */
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { describeError } from '@/api/client';
-import { issueDraft, reportError, type ErrorReport } from '@/lib/errorReports';
+import { reportError, type ErrorReport } from '@/lib/errorReports';
+import { Button } from './Button';
 import { Banner } from './Feedback';
-
-export function ErrorReference({ report }: Readonly<{ report: ErrorReport }>) {
-  return (
-    <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
-      <span>
-        Error ID <code>{report.id}</code>
-      </span>
-      <a className="underline" href={issueDraft(report)} target="_blank" rel="noopener noreferrer">
-        Report on GitHub
-      </a>
-    </div>
-  );
-}
 
 export function RecoverableError({
   report,
   children,
   title = '',
-}: Readonly<{ report: ErrorReport; children: ReactNode; title?: string }>) {
+  action,
+}: Readonly<{ report: ErrorReport; children: ReactNode; title?: string; action?: ReactNode }>) {
   return (
-    <Banner tone="error" title={title}>
+    <Banner tone="error" title={title} action={action} report={report}>
       {children}
-      <ErrorReference report={report} />
     </Banner>
   );
 }
 
-export function FailureBanner({ error, title = '' }: Readonly<{ error: unknown; title?: string }>) {
+export function FailureBanner({
+  error,
+  title = '',
+  action,
+}: Readonly<{ error: unknown; title?: string; action?: ReactNode }>) {
+  const failure = useMemo(
+    () => (typeof error === 'object' && error !== null ? error : {}),
+    [error],
+  );
   return (
-    <RecoverableError report={reportError(error, 'runtime')} title={title}>
-      {describeError(error)}
+    <RecoverableError report={reportError(failure, 'runtime')} title={title} action={action}>
+      {describeError(failure)}
     </RecoverableError>
+  );
+}
+
+export function RetryFailure({ error, retry }: Readonly<{ error: unknown; retry: () => void }>) {
+  return (
+    <FailureBanner
+      error={error}
+      action={
+        <Button size="sm" onClick={retry}>
+          Retry
+        </Button>
+      }
+    />
   );
 }

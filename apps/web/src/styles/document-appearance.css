@@ -1,0 +1,275 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 Carson McRae */
+/*
+ * Purpose: Typesetting for the Reader and Writing Desk.
+ * Scope: Prose layout and optional paper surfaces using the application palette.
+ * Does NOT belong: Global theme colors or authored document styles.
+ */
+
+:root:is([data-theme='paper'], [data-theme-base='paper']) {
+  --reader-theme-padding: min(2.8rem, 4.5vw);
+  --reader-theme-page-background: var(--document);
+  --reader-theme-page-border: var(--line);
+  --reader-theme-page-shadow: var(--shadow-raised);
+  --reader-theme-paragraph-space: 0.75em;
+  --reader-theme-heading-font: var(--font-serif);
+  --reader-theme-heading-align: center;
+  --reader-theme-heading-size: 1.55em;
+}
+
+.reader-text[data-typeface='system'] {
+  font-family: system-ui, sans-serif;
+}
+
+.document-prose {
+  box-sizing: content-box;
+  max-width: var(--reader-column, 68ch);
+  padding: var(--reader-padding, var(--reader-theme-padding, 0));
+  border: 1px solid var(--reader-theme-page-border, transparent);
+  border-radius: var(--radius-md);
+  background: var(--reader-theme-page-background, transparent);
+  box-shadow: var(--reader-theme-page-shadow, none);
+  font-weight: var(--reader-weight, 400);
+  text-align: var(--reader-align, start);
+  overflow-wrap: anywhere;
+}
+
+.document-prose > p {
+  margin-block-end: var(--reader-paragraph-space, 1.1em);
+}
+
+.document-prose > .reader-heading:not(:is(h2, h3, p) ~ *) {
+  margin-block-start: 0;
+}
+
+.document-prose > :last-child {
+  margin-block-end: 0;
+}
+
+.document-prose[data-heading-style='modern'] {
+  --reader-theme-heading-font: var(--font-sans);
+  --reader-theme-heading-align: start;
+  --reader-theme-heading-size: 1.35em;
+}
+
+.document-prose[data-heading-style='classic'] {
+  --reader-theme-heading-font: var(--font-serif);
+  --reader-theme-heading-align: center;
+  --reader-theme-heading-size: 1.55em;
+}
+
+.reader-heading {
+  margin-block: 1.85em 0.75em;
+  font-family: var(--reader-theme-heading-font, var(--font-sans));
+  font-size: var(--reader-theme-heading-size, 1.35em);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  text-align: var(--reader-theme-heading-align, start);
+}
+
+:root:is([data-theme='paper'], [data-theme-base='paper'])
+  .writing-desk-text[data-writing-canvas='theme'],
+.writing-desk-text[data-writing-canvas='paper'] {
+  --writing-theme-width: 73ch;
+  --writing-theme-background: var(--document);
+  --writing-theme-padding: min(2.4rem, 4vw);
+  --writing-theme-shadow: var(--shadow-raised);
+}
+
+.writing-desk-text[data-writing-canvas='plain'] {
+  --writing-theme-width: 100%;
+  --writing-theme-background: var(--surface);
+  --writing-theme-padding: 1rem;
+  --writing-theme-shadow: none;
+}
+
+.writing-desk-text .writing-editor {
+  display: block;
+  width: 100%;
+  max-width: var(--writing-width, 100%);
+  margin-inline: auto;
+  padding: var(--writing-theme-padding, 1rem);
+  background: var(--writing-theme-background, var(--surface));
+  box-shadow: var(--writing-theme-shadow, none);
+  color: var(--text);
+  caret-color: var(--text);
+  font-family: var(--writing-font, var(--font-serif));
+  font-size: var(--writing-size, 1rem);
+  line-height: var(--writing-leading, 1.65);
+  overflow-wrap: anywhere;
+}
+
+.writing-desk-text .writing-editor:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .writing-desk-text .writing-editor:focus-visible {
+    outline: 3px solid Highlight;
+  }
+}
+
+.composer-header {
+  container-type: inline-size;
+}
+
+.composer-masthead {
+  padding-block-end: 0.55rem;
+  border-block-end: 1px solid var(--line);
+}
+
+.composer-header [data-draft-actions] {
+  gap: 0.375rem;
+}
+
+.composer-header [data-draft-actions] > button {
+  min-height: 2.125rem;
+  height: auto;
+  padding-block: 0.25rem;
+  font-size: 0.8125rem;
+}
+
+@container (min-width: 71rem) {
+  .composer-header [data-draft-commands] {
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.composer-tools {
+  border-block-start: 1px solid var(--line);
+  padding-block-start: 0.4rem;
+}
+
+.composer-stage {
+  align-items: start;
+}
+
+[data-composer-focus] .composer-stage {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+}
+
+[data-composer-outline] {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.5rem 0;
+}
+
+.composer-stage [data-chapter-fields] {
+  gap: 0.55rem;
+  padding: clamp(0.9rem, 2vw, 2rem);
+  background: var(--document);
+  box-shadow: var(--shadow-soft);
+}
+
+.composer-stage [data-chapter-heading] {
+  justify-content: flex-end;
+}
+
+.composer-stage [data-chapter-heading] h2,
+.composer-stage .chapter-title-field label,
+.composer-stage .writing-desk-text label:has(+ .writing-chapter-tools) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.composer-stage .chapter-title-field {
+  min-width: 0;
+}
+
+.composer-stage .chapter-title-field input {
+  height: auto;
+  padding: 0.45rem 0;
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  font: 620 clamp(1.65rem, 2.6vw, 2.35rem) / 1.25 var(--font-serif);
+}
+
+.composer-stage .chapter-title-field input:is(:hover, :focus-visible) {
+  border-color: var(--line-strong);
+}
+
+.composer-stage .writing-desk-text {
+  --writing-theme-padding: clamp(0.7rem, 2vw, 1.65rem);
+}
+
+.composer-stage .writing-desk-text fieldset {
+  max-width: 100%;
+}
+
+.composer-stage .writing-desk-text fieldset[aria-label='Chapter editor mode'] {
+  border-block-start: 1px solid var(--line);
+  padding-block-start: 0.5rem;
+}
+
+.composer-stage .writing-chapter-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.625rem;
+  row-gap: 0.25rem;
+}
+
+.composer-stage .writing-desk-text :is(fieldset, .writing-chapter-tools) button {
+  padding-inline: 0.5rem;
+}
+
+.composer-stage .writing-desk-text[data-writing-canvas='theme'] .writing-editor {
+  background: transparent;
+  box-shadow: none;
+}
+
+.composer-stage .writing-editor {
+  --writing-theme-width: 100%;
+  min-height: max(24rem, 52dvh);
+  border-color: transparent;
+  font-size: calc(var(--writing-size, 1rem) * 1.125);
+}
+
+@media (min-width: 64rem) {
+  .manuscript-with-outline {
+    grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr);
+  }
+
+  .composer-stage.manuscript-with-outline {
+    grid-template-columns: minmax(10rem, 13rem) minmax(0, 1fr);
+  }
+
+  .composer-stage [data-chapter-fields] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .composer-stage [data-chapter-heading] {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .composer-stage .chapter-title-field {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .composer-stage .writing-desk-text {
+    grid-column: 1 / -1;
+  }
+
+  .composer-stage .composer-rail {
+    position: sticky;
+    top: 0.5rem;
+    max-height: calc(100dvh - 4rem);
+    overflow: auto;
+  }
+}

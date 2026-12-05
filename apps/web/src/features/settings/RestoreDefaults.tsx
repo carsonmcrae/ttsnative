@@ -12,18 +12,21 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Dialog';
 import { StatusRegion } from '@/components/ui/Feedback';
 import { Field, Select } from '@/components/ui/Field';
+import { resetInterfaceSounds } from '@/lib/interfaceSounds';
 import { usePlaybackPreferences } from './PreferenceSections';
 
 const scopes = {
   all: {
     label: 'All app and reading preferences',
     completion: 'Appearance and playback defaults restored.',
-    preview: 'Restore device appearance and reading text, playback and the default voice.',
+    preview:
+      'Restore device appearance, reading and writing appearance, playback, interface sounds and the default voice.',
   },
   appearance: {
     label: 'Appearance',
     completion: 'Appearance defaults restored.',
-    preview: 'Restore system theme, standard contrast and 100% app zoom on this device.',
+    preview:
+      'Restore the system theme, custom colors, solid background, standard contrast and 100% app zoom on this device.',
   },
   reading: {
     label: 'Reading preferences',
@@ -69,7 +72,10 @@ export function RestoreDefaults({
     } else {
       void restore(
         () => {
-          if (scope === 'all') restoreAppearance();
+          if (scope === 'all') {
+            restoreAppearance();
+            resetInterfaceSounds();
+          }
           if (scope === 'reading') restoreReading();
           complete();
         },
@@ -97,6 +103,7 @@ export function RestoreDefaults({
           if (!save.isPending) setOpen(next);
         }}
         title="Restore app and reading defaults?"
+        size="lg"
         description={
           <div className="flex flex-col gap-3">
             <Field label="Preferences to restore">

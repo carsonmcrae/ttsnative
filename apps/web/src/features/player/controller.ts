@@ -2,99 +2,19 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Framework-free playback engine for continuous, progressive document narration.
- * Scope: Plays one segment (sentence) at a time through a single audio element, prefetches the next
- *   few segments at lower server priority, aborts work that's no longer needed, advances
- *   automatically, never plays (or prefetches) the document's skipped sentences, applies
- *   voice/pace/rate changes, stops for a sleep timer (after some minutes or at the end of the
- *   section, always between sentences), and persists reading progress. Every async step is guarded
- *   by a generation counter so rapid skipping can never play stale audio.
- * Does NOT belong: React bindings (PlayerProvider) or UI.
+ * Scope: Sentence playback, prefetch, skip handling, progress, voice and pace changes, and sleep.
+ * Does NOT belong: React bindings or reader UI.
  */
+import type { ControllerDeps, SegmentAudio } from './controllerDependencies';
+import type { PlayerDocument, PlayerState, SentenceRepetitions } from './playerState';
 
-import type { WordTime } from '@/lib/wordTiming';
-
-type PlayerStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
-
-export interface PlayerDocument {
-  id: string;
-  title: string;
-  segmentCount: number;
-  estimatedSeconds: number;
-  sections: readonly { index: number; title: string; startSegment: number; segmentCount: number }[];
-  /** Sentences never read: page furniture the cleanup found, or skipped by hand (as exports do). */
-  skipped?: ReadonlySet<number>;
-}
-
-export interface PlayerError {
-  code: string;
-  message: string;
-}
-
-/** Stop playing after a time, or when the section being read ends. */
-export type SleepTimer = { kind: 'minutes'; endsAt: number } | { kind: 'section' };
-
-export const SENTENCE_REPETITIONS = [1, 2, 3, 5] as const;
-type SentenceRepetitions = (typeof SENTENCE_REPETITIONS)[number];
-
-export interface PlayerState {
-  document: PlayerDocument | null;
-  segmentIndex: number;
-  status: PlayerStatus;
-  error: PlayerError | null;
-  /** The media element refused automatic playback; an explicit Play action is needed. */
-  autoplayBlocked?: boolean;
-  voiceId: string;
-  rate: number;
-  pace: number;
-  currentTime: number;
-  duration: number;
-  wordTimes?: readonly WordTime[] | undefined;
-  sleep: SleepTimer | null;
-  sentenceRepetitions: SentenceRepetitions;
-  /** Narration loudness, 0–1 (the audio mixer's narration channel). */
-  volume: number;
-}
-
-interface SegmentAudio {
-  url: string;
-  duration: number;
-  wordTimes?: readonly WordTime[];
-}
-
-export interface MediaLike {
-  src: string;
-  currentTime: number;
-  playbackRate: number;
-  preservesPitch?: boolean;
-  /** True once a sentence has played to its end. */
-  readonly ended?: boolean;
-  /** Narration loudness, 0–1 (some phones keep it at 1 and use the device volume). */
-  volume?: number;
-  play(): Promise<void>;
-  pause(): void;
-  removeAttribute(name: string): void;
-  load(): void;
-  addEventListener(
-    type: 'ended' | 'timeupdate' | 'error' | 'pause' | 'play',
-    listener: () => void,
-  ): void;
-}
-
-export interface ControllerDeps {
-  media: MediaLike;
-  fetchSegment: (
-    documentId: string,
-    index: number,
-    voiceId: string,
-    pace: number,
-    prefetch: boolean,
-    signal: AbortSignal,
-  ) => Promise<SegmentAudio>;
-  saveProgress: (documentId: string, index: number, voiceId: string) => void;
-  toError: (error: unknown) => PlayerError;
-  /** The clock for sleep timers (milliseconds); defaults to Date.now. */
-  now?: () => number;
-}
+export type { ControllerDeps, MediaLike, PlayerError } from './controllerDependencies';
+export {
+  SENTENCE_REPETITIONS,
+  type PlayerDocument,
+  type PlayerState,
+  type SleepTimer,
+} from './playerState';
 
 const PREFETCH_AHEAD = 3;
 const KEEP_BEHIND = 1;
@@ -103,9 +23,7 @@ interface CacheEntry {
   key: string;
   controller: AbortController;
   promise: Promise<SegmentAudio>;
-  audio?: SegmentAudio;
-  /** Set when the fetch failed, so a retry requests the audio again instead of reusing the error. */
-  failed?: boolean;
+  status: 'pending' | 'ready' | 'failed';
 }
 
 type Listener = (state: PlayerState) => void;
@@ -115,6 +33,8 @@ export class PlaybackController {
   private readonly listeners = new Set<Listener>();
   private readonly cache = new Map<number, CacheEntry>();
   private generation = 0;
+  // Pause cancels a play attempt while allowing any pending sentence to finish preparing.
+  private pauseVersion = 0;
   private completedPlays = 0;
   /** Cache key of the audio currently loaded into the media element. */
   private loadedKey: string | null = null;
@@ -136,17 +56,19 @@ export class PlaybackController {
       volume: 1,
       ...initial,
     };
-    deps.media.addEventListener('ended', () => this.onEnded());
-    deps.media.addEventListener('timeupdate', () =>
-      this.set({ currentTime: deps.media.currentTime }),
-    );
-    deps.media.addEventListener('pause', () => {
-      // A sentence that plays to its end fires 'pause' just before 'ended': that is the narration
-      // moving on to the next sentence, not the listener pausing.
-      if (this.state.status === 'playing' && !deps.media.ended) this.set({ status: 'paused' });
+    const { media } = deps;
+    media.addEventListener('ended', () => this.onEnded());
+    media.addEventListener('timeupdate', () => {
+      if (this.loadedKey !== null) this.set({ currentTime: media.currentTime });
     });
-    deps.media.addEventListener('play', () => {
-      if (this.state.status === 'paused') this.set({ status: 'playing', autoplayBlocked: false });
+    media.addEventListener('pause', () => {
+      // Natural completion sends pause before ended. Stale events can outlive a source change.
+      if (this.state.status === 'playing' && media.paused !== false && !media.ended)
+        this.set({ status: 'paused' });
+    });
+    media.addEventListener('play', () => {
+      if (this.loadedKey !== null && this.state.status === 'paused' && !media.paused)
+        this.set({ status: 'playing', autoplayBlocked: false });
     });
   }
 
@@ -164,7 +86,6 @@ export class PlaybackController {
     for (const listener of this.listeners) listener(this.state);
   }
 
-  // -- public commands -------------------------------------------------------
   load(
     document: PlayerDocument,
     startIndex: number,
@@ -191,6 +112,7 @@ export class PlaybackController {
   }
 
   pause(savePosition = true): void {
+    this.pauseVersion += 1;
     this.deps.media.pause();
     if (this.state.status === 'playing' || this.state.status === 'loading')
       this.set({ status: 'paused' });
@@ -236,6 +158,14 @@ export class PlaybackController {
     return this.goTo(index, this.isActive());
   }
 
+  /** Seek within audio already loaded for the current sentence, without restarting it. */
+  seekTime(seconds: number): void {
+    if (this.loadedKey === null || !Number.isFinite(seconds) || this.state.duration <= 0) return;
+    const currentTime = Math.min(Math.max(seconds, 0), this.state.duration);
+    this.deps.media.currentTime = currentTime;
+    this.set({ currentTime });
+  }
+
   setRate(rate: number): void {
     this.deps.media.playbackRate = rate;
     this.set({ rate });
@@ -251,13 +181,13 @@ export class PlaybackController {
   setVoice(voiceId: string): Promise<void> {
     if (voiceId === this.state.voiceId) return Promise.resolve();
     this.set({ voiceId });
-    return this.restartWithNewAudio();
+    return this.refreshAudio();
   }
 
   setPace(pace: number): Promise<void> {
     if (pace === this.state.pace) return Promise.resolve();
     this.set({ pace });
-    return this.restartWithNewAudio();
+    return this.refreshAudio();
   }
 
   /** Stop after `minutes`, at the end of the section being read, or (null) not at all. */
@@ -272,9 +202,24 @@ export class PlaybackController {
     this.set({ sentenceRepetitions });
   }
 
-  /** How sentences are read changed (their voice or effect): fetch the audio again from here. */
-  refreshAudio(): Promise<void> {
-    return this.restartWithNewAudio();
+  /** Replace edited clips, keeping an unaffected current sentence and prepared audio intact. */
+  refreshAudio(indexes?: readonly number[]): Promise<void> {
+    const { document, segmentIndex } = this.state;
+    if (!indexes) {
+      this.clearCache();
+      return this.goTo(segmentIndex, this.isActive());
+    }
+    if (!document) return Promise.resolve();
+    for (const index of indexes) {
+      const entry = this.cache.get(index);
+      if (entry) this.drop(index, entry);
+    }
+    if (indexes.includes(segmentIndex)) {
+      const playable = this.spoken(segmentIndex) ?? this.spoken(segmentIndex, -1);
+      return this.goTo(segmentIndex, playable !== null && this.isActive(), undefined, true);
+    }
+    if (this.isActive()) this.prefetchAround(document, segmentIndex);
+    return Promise.resolve();
   }
 
   /** Take corrected sections for the loaded document (a chapter was renamed or moved). */
@@ -284,14 +229,8 @@ export class PlaybackController {
 
   unload(): void {
     this.generation += 1;
-    const { media } = this.deps;
-    media.pause();
-    if (media.src) {
-      media.removeAttribute('src');
-      media.load();
-    }
-    this.loadedKey = null;
-    this.clearCache();
+    this.deps.media.pause();
+    this.releaseAudio();
     this.set({
       document: null,
       status: 'idle',
@@ -311,7 +250,6 @@ export class PlaybackController {
     );
   }
 
-  // -- internals ---------------------------------------------------------------
   private isActive(): boolean {
     return this.state.status === 'playing' || this.state.status === 'loading';
   }
@@ -320,22 +258,16 @@ export class PlaybackController {
     return `${index}|${this.state.voiceId}|${this.state.pace}`;
   }
 
-  private restartWithNewAudio(): Promise<void> {
-    this.loadedKey = null;
-    this.clearCache();
-    if (!this.state.document) return Promise.resolve();
-    return this.goTo(this.state.segmentIndex, this.isActive());
-  }
-
   private request(documentId: string, index: number, prefetch: boolean): CacheEntry {
     const key = this.key(index);
     const existing = this.cache.get(index);
-    if (existing?.key === key && !existing.failed) return existing;
+    if (existing?.key === key && existing.status !== 'failed') return existing;
     if (existing) this.drop(index, existing);
     const controller = new AbortController();
     const entry: CacheEntry = {
       key,
       controller,
+      status: 'pending',
       promise: this.deps.fetchSegment(
         documentId,
         index,
@@ -345,12 +277,12 @@ export class PlaybackController {
         controller.signal,
       ),
     };
-    entry.promise.then(
-      (audio) => {
-        entry.audio = audio;
+    void entry.promise.then(
+      () => {
+        entry.status = 'ready';
       },
       () => {
-        entry.failed = true;
+        entry.status = 'failed';
       },
     );
     this.cache.set(index, entry);
@@ -365,6 +297,19 @@ export class PlaybackController {
   private clearCache(): void {
     // Deleting the current entry while iterating a Map is safe: later entries are still visited.
     for (const [index, entry] of this.cache) this.drop(index, entry);
+  }
+
+  private releaseAudio(): void {
+    this.clearCache();
+    this.releaseSource();
+  }
+
+  private releaseSource(): void {
+    this.loadedKey = null;
+    const { media } = this.deps;
+    if (!media.src) return;
+    media.removeAttribute('src');
+    media.load();
   }
 
   /** The nearest sentence from `index` on (back from it, for a `step` of -1) that is read, if any. */
@@ -384,16 +329,26 @@ export class PlaybackController {
     }
     const last = ahead.at(-1) ?? index;
     for (const [cached, entry] of this.cache) {
-      if (cached < index - KEEP_BEHIND || cached > last) this.drop(cached, entry);
+      if (
+        cached < index - KEEP_BEHIND ||
+        cached > last ||
+        (cached < index && entry.status === 'pending')
+      )
+        this.drop(cached, entry);
     }
-    for (const next of ahead) this.request(document.id, next, true).promise.catch(() => undefined);
+    for (const next of ahead) this.request(document.id, next, true);
   }
 
   /**
    * Move to a sentence. Playing from a skipped one, or stepping (`step` 1 or -1) onto one, moves on
    * to the nearest sentence that is read; while paused, a skipped sentence can still be shown.
    */
-  private async goTo(rawIndex: number, autoplay: boolean, step?: number): Promise<void> {
+  private async goTo(
+    rawIndex: number,
+    autoplay: boolean,
+    step?: number,
+    keepPrefetch = false,
+  ): Promise<void> {
     const document = this.state.document;
     if (!document) return;
     const clamped = Math.min(Math.max(rawIndex, 0), Math.max(document.segmentCount - 1, 0));
@@ -404,6 +359,7 @@ export class PlaybackController {
         : clamped;
     const generation = ++this.generation;
     this.completedPlays = 0;
+    this.loadedKey = null;
     this.deps.media.pause();
     this.set({
       segmentIndex: index,
@@ -414,10 +370,18 @@ export class PlaybackController {
       wordTimes: undefined,
     });
     this.persist();
-    this.loadedKey = null;
-    if (!autoplay) return;
+    if (!autoplay) {
+      if (keepPrefetch) this.releaseSource();
+      else this.releaseAudio();
+      return;
+    }
     const entry = this.request(document.id, index, false);
+    if (entry.status !== 'ready') this.releaseSource();
     this.prefetchAround(document, index);
+    await this.playPrepared(index, generation, entry);
+  }
+
+  private async playPrepared(index: number, generation: number, entry: CacheEntry): Promise<void> {
     try {
       const audio = await entry.promise;
       if (generation !== this.generation) return;
@@ -435,18 +399,23 @@ export class PlaybackController {
         (error instanceof DOMException && error.name === 'AbortError')
       )
         return;
+      for (const [cached, request] of this.cache) {
+        if (request.status !== 'ready') this.drop(cached, request);
+      }
       this.set({ status: 'error', error: this.deps.toError(error) });
     }
   }
 
   private async startMedia(generation: number): Promise<void> {
+    const pauseVersion = this.pauseVersion;
     try {
       this.set({ autoplayBlocked: false });
       this.deps.media.playbackRate = this.state.rate;
       await this.deps.media.play();
-      if (generation === this.generation) this.set({ status: 'playing', autoplayBlocked: false });
+      if (generation !== this.generation || pauseVersion !== this.pauseVersion) return;
+      this.set({ status: 'playing', autoplayBlocked: false });
     } catch (error) {
-      if (generation !== this.generation) return;
+      if (generation !== this.generation || pauseVersion !== this.pauseVersion) return;
       // Browsers reject play() without a user gesture; stay ready instead of erroring.
       if (error instanceof DOMException && error.name === 'NotAllowedError')
         this.set({ status: 'paused', autoplayBlocked: true });
@@ -457,7 +426,12 @@ export class PlaybackController {
   }
 
   private onEnded(): void {
-    if (!this.state.document) return;
+    if (
+      this.loadedKey === null ||
+      this.state.status === 'paused' ||
+      this.deps.media.ended === false
+    )
+      return;
     const { segmentIndex, sentenceRepetitions } = this.state;
     this.completedPlays += 1;
     if (this.completedPlays < sentenceRepetitions && !this.sleepsBefore(segmentIndex)) {
@@ -468,7 +442,10 @@ export class PlaybackController {
     }
     const next = this.spoken(segmentIndex + 1);
     if (next === null) {
-      this.set({ status: 'ended' });
+      const currentTime = this.deps.media.currentTime;
+      this.generation += 1;
+      this.releaseAudio();
+      this.set({ status: 'ended', currentTime });
       this.persist();
       return;
     }

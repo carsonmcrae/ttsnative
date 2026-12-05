@@ -7,13 +7,14 @@
  */
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  isIndentationOnly,
   useDocumentEdit,
   useDocumentEditor,
   type EditAction,
   type useDocumentComments,
 } from '@/api/documentEditorQueries';
 import { useSection } from '@/api/queries';
-import type { DocumentDetail } from '@/api/types';
+import type { DocumentDetail, EditorState } from '@/api/types';
 import { usePlayer } from '@/features/player/PlayerProvider';
 import { DocumentCommentsDialog } from './DocumentCommentsDialog';
 import { DocumentEditDialog } from './DocumentEditDialog';
@@ -31,6 +32,7 @@ export type DocumentTool = { sectionIndex: number } & (
 
 interface ToolsProps {
   doc: DocumentDetail;
+  defaultIndent?: boolean;
   comments: ReturnType<typeof useDocumentComments>;
   tool: DocumentTool;
   showIndicators: boolean;
@@ -39,19 +41,26 @@ interface ToolsProps {
   onClose: () => void;
 }
 
-function useReaderRevision(doc: DocumentDetail) {
+function useReaderRevision(doc: DocumentDetail, editor: EditorState | undefined) {
   const client = useQueryClient();
   const { controller } = usePlayer();
   const edit = useDocumentEdit(doc.id);
   return {
     ...edit,
-    save: (action: EditAction, done?: () => void) =>
-      saveReaderRevision(doc, controller, client, () => edit.mutateAsync(action), done),
+    save: async (action: EditAction, done?: () => void) => {
+      const write = () => edit.mutateAsync(action);
+      if (isIndentationOnly(action, editor)) {
+        await write().then(done, () => undefined); // The mutation reports save errors in the dialog.
+      } else {
+        await saveReaderRevision(doc, controller, client, write, done);
+      }
+    },
   };
 }
 
 export function ReaderDocumentTools({
   doc,
+  defaultIndent,
   comments,
   tool,
   showIndicators,
@@ -60,7 +69,7 @@ export function ReaderDocumentTools({
   onClose,
 }: Readonly<ToolsProps>) {
   const editor = useDocumentEditor(doc.id, tool.mode !== 'comments');
-  const edit = useReaderRevision(doc);
+  const edit = useReaderRevision(doc, editor.data);
   const retry = () => void editor.refetch();
   const section = doc.sections[tool.sectionIndex];
   const needsText = tool.mode === 'edit' || tool.mode === 'comments';
@@ -116,6 +125,7 @@ export function ReaderDocumentTools({
   return (
     <DocumentEditDialog
       section={section}
+      defaultIndent={defaultIndent ?? false}
       passages={passages}
       selection={tool.selection}
       version={editor.data?.version}

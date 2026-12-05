@@ -43,8 +43,8 @@ function mount(
     await user.click(await screen.findByRole('button', { name: 'TTSNative Assistant' }));
     const panel = within(await screen.findByRole('dialog', { name: 'TTSNative Assistant' }));
     if (mode === 'model') {
-      await user.click(panel.getByRole('button', { name: 'Use a local AI model' }));
-      await panel.findByRole('combobox', { name: 'Local model' });
+      await user.click(panel.getByRole('button', { name: 'Use a writing model' }));
+      await panel.findByRole('combobox', { name: 'Writing model' });
     }
     return panel;
   };
@@ -121,6 +121,7 @@ it('focuses the assistant and supports bounded resizing from keyboard and pointe
   expect(dialog).toBeVisible();
   fireEvent.keyDown(input, { key: 'Escape' });
   expect(dialog).not.toBeVisible();
+  expect(screen.getByRole('button', { name: 'TTSNative Assistant' })).toHaveFocus();
 });
 
 it('starts setup from Settings with the launcher hidden, and preserves other URL state on dismissal', async () => {
@@ -199,14 +200,15 @@ it('streams progress, stops on request, and retries the same draft after a serve
   const input = await assistant.findByLabelText('Ask the assistant');
   await user.type(input, 'Write a sentence.');
   await user.click(assistant.getByRole('button', { name: 'Send' }));
-  expect(await assistant.findByText('Preparing a local reply…')).toBeVisible();
+  expect(await assistant.findByText('Preparing a reply…')).toBeVisible();
   await act(() => {
+    partial.chunk('{"type":"heartbeat"}\n');
     partial.chunk('{"type":"tok');
     partial.chunk('en","text":"The pa"}\n{"type":"working"}\n');
   });
   expect(await assistant.findByText('The pa')).toBeVisible();
   expect(assistant.getByText('Checking app actions…')).toBeVisible();
-  expect(assistant.getByRole('combobox', { name: 'Local model' })).toBeDisabled();
+  expect(assistant.getByRole('combobox', { name: 'Writing model' })).toBeDisabled();
   expect(assistant.getByRole('button', { name: 'Clear chat' })).toBeDisabled();
   await user.click(assistant.getByRole('button', { name: 'Stop reply' }));
   await waitFor(() => expect(aborted).toBe(true));
@@ -270,7 +272,7 @@ it('retains remembered history across model switches and clears the saved copy o
   );
   const assistant = await open();
   expect(await assistant.findByText('An earlier idea.')).toBeVisible();
-  const selector = assistant.getByRole('combobox', { name: 'Local model' });
+  const selector = assistant.getByRole('combobox', { name: 'Writing model' });
   expect(selector).toHaveValue(anotherModel);
   await user.selectOptions(selector, model);
   await user.type(assistant.getByLabelText('Ask the assistant'), 'Another question.');
@@ -322,7 +324,7 @@ it('preserves stored chat when the first read fails and restores it on retry', a
   );
   expect(await assistant.findByRole('alert')).toHaveTextContent('Saved chat is unavailable.');
   expect(assistant.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument();
-  expect(calls.filter(({ method }) => method !== 'GET')).toHaveLength(0);
+  expect(calls.filter(({ method, path }) => method !== 'GET' && path.startsWith(BASE))).toEqual([]);
   await user.click(assistant.getByRole('button', { name: 'Retry saved chat' }));
   expect(await assistant.findByText('Your saved writing notes.')).toBeVisible();
   expect(assistant.getByRole('textbox', { name: 'Ask the assistant' })).toBeVisible();

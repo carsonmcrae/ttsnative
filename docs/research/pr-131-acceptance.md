@@ -1,5 +1,10 @@
 # PR #131 integration and acceptance
 
+The [TTSNative backlog](../backlog.md#verification-still-needed) and
+[performance guide](../guides/performance.md#memory-in-long-listening-sessions) track current
+verification gaps and criteria for revisiting renderer memory. This report records the evidence
+available during integration.
+
 [PR #131](https://github.com/carsonmcrae/ttsnative/pull/131) uses `feat/writing-and-local-ai` as its canonical branch. Active Development owns integration, validation, and the development push. Quality Audit owns independent acceptance and records the device evidence. The draft stays open for acceptance. [PR #130](https://github.com/carsonmcrae/ttsnative/pull/130) precedes #131 in merge order.
 
 ## Integration ledger

@@ -11,8 +11,8 @@ import { onThisComputer } from '@/features/lan/LanIndicator';
 import { reportError, type ErrorReport } from '@/lib/errorReports';
 import { isDesktop } from '@/lib/desktop';
 import { Button } from './Button';
+import { Banner } from './Feedback';
 import { NativeDictation, type DictationProps } from './NativeDictation';
-import { RecoverableError } from './RecoverableError';
 
 interface LocalRecognition extends EventTarget {
   processLocally: boolean;
@@ -81,10 +81,18 @@ function BrowserDictation({
   const receive = useRef(onText);
   const [phase, setPhase] = useState<Phase>('idle');
   const [message, setMessage] = useState('');
-  const [failure, setFailure] = useState<{ report: ErrorReport; message: string }>();
+  const [failure, setFailure] = useState<{
+    code: string;
+    report: ErrorReport | false;
+    message: string;
+  }>();
   const [language, setLanguage] = useState(() => navigator.language);
-  function fail(code: string, message: string) {
-    setFailure({ report: reportError(new Error(message), 'dictation', code), message });
+  function fail(code: string, message: string, reportable = true) {
+    setFailure({
+      code,
+      report: reportable && reportError(new Error(message), 'dictation', code),
+      message,
+    });
   }
   useEffect(() => {
     receive.current = onText;
@@ -106,7 +114,11 @@ function BrowserDictation({
       setMessage('Dictation needs a browser language pack.');
     } else {
       setPhase('idle');
-      fail('local_language_unavailable', 'On-device dictation is unavailable for this language.');
+      fail(
+        'local_language_unavailable',
+        'On-device dictation is unavailable for this language.',
+        false,
+      );
     }
   }
 
@@ -120,7 +132,7 @@ function BrowserDictation({
       return;
     }
     if (!('processLocally' in recognition)) {
-      fail('local_unsupported', 'On-device dictation is unavailable in this browser.');
+      fail('local_unsupported', 'On-device dictation is unavailable in this browser.', false);
       return;
     }
     const options: Options = { langs: [language], processLocally: true };
@@ -151,11 +163,21 @@ function BrowserDictation({
           .join(' ');
         if (passage) receive.current(passage);
       });
-      recognition.addEventListener('error', () => {
+      recognition.addEventListener('error', (event) => {
         if (session.current !== recognition) return;
+        const reason = (event as Event & { error?: string }).error;
+        const guidance = [
+          'aborted',
+          'audio-capture',
+          'language-not-supported',
+          'no-speech',
+          'not-allowed',
+          'service-not-allowed',
+        ].some((code) => code === reason);
         fail(
           'recognition_failed',
           'Dictation stopped. Check microphone permissions and your language pack.',
+          !guidance,
         );
       });
       recognition.addEventListener('end', () => {
@@ -165,13 +187,17 @@ function BrowserDictation({
       });
       recognition.start();
       setPhase('listening');
-    } catch {
+    } catch (error) {
       if (session.current !== recognition) return;
       session.current = null;
       setPhase('idle');
+      const denied =
+        error instanceof DOMException &&
+        ['NotAllowedError', 'SecurityError', 'NotSupportedError'].includes(error.name);
       fail(
         'recognizer_start',
         'Couldn’t start local dictation. Check browser support and microphone permissions.',
+        !denied,
       );
     }
   }
@@ -187,7 +213,7 @@ function BrowserDictation({
         onClick={() => {
           if (phase === 'listening') session.current?.stop();
           else if (Recognition) void dictate(Recognition);
-          else fail('local_unsupported', 'On-device dictation is unavailable here.');
+          else fail('local_unsupported', 'On-device dictation is unavailable here.', false);
         }}
       >
         {dictationLabels[phase]}
@@ -197,7 +223,7 @@ function BrowserDictation({
       </output>
       {failure ? (
         <div className="w-full">
-          <RecoverableError report={failure.report}>
+          <Banner tone="error" report={failure.report}>
             <p>{failure.message}</p>
             <p>
               Allow microphone access in your browser and system privacy settings, then click
@@ -208,7 +234,7 @@ function BrowserDictation({
                 Use offline host dictation
               </Button>
             ) : null}
-            {failure.report.code === 'local_language_unavailable' && language !== 'en-US' ? (
+            {failure.code === 'local_language_unavailable' && language !== 'en-US' ? (
               <Button
                 size="sm"
                 onClick={() => {
@@ -219,7 +245,7 @@ function BrowserDictation({
                 Use English (US)
               </Button>
             ) : null}
-          </RecoverableError>
+          </Banner>
         </div>
       ) : null}
     </div>

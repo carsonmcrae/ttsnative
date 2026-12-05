@@ -10,18 +10,18 @@ from __future__ import annotations
 
 import codecs
 import hashlib
-import json
 import sqlite3
-from typing import Annotated, cast
+from typing import Annotated
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import TypeAdapter
 
-from ltts.common import ensure_free_space, new_id, utc_now
-from ltts.container import ServicesDep
+from ltts.common import ensure_free_space, new_id
+from ltts.container import Services, ServicesDep
 from ltts.db import BEGIN_IMMEDIATE
-from ltts.documents.schemas import DocumentDetail
+from ltts.documents.authoring_preview import AuthoringPreview
+from ltts.documents.schemas import MAX_TITLE_CHARS, DocumentDetail
 from ltts.errors import AppError, ConflictError, ForbiddenError, NotFoundError
 from ltts.manuscript_export import DOWNLOAD_TYPES, ManuscriptDownload, markdown_manuscript, render_manuscript
 from ltts.manuscript_history import archive, archived_revision, revision_metadata, revisions
@@ -38,9 +38,10 @@ from ltts.manuscript_models import (
     RevisionReason,
     count_manuscript_words,
 )
+from ltts.manuscript_recovery_queue import destructive_edit, queue_recovery
+from ltts.manuscript_store import chapter_data, current_manuscript, insert_manuscript, manuscript_saved_at
 from ltts.storage_router import local_peer
 
-_TABLE_LIMIT = 100
 _CHAPTERS = TypeAdapter(list[ManuscriptChapter])
 
 
@@ -73,7 +74,7 @@ def list_manuscripts(services: ServicesDep) -> list[ManuscriptSummary]:
 
 @router.post("", status_code=201)
 def start_manuscript(body: ManuscriptStart, services: ServicesDep) -> Manuscript:
-    now = utc_now()
+    now = manuscript_saved_at()
     item = Manuscript(
         id=new_id(),
         title=body.title,
@@ -88,41 +89,24 @@ def start_manuscript(body: ManuscriptStart, services: ServicesDep) -> Manuscript
     )
     with services.db.connect() as conn:
         conn.execute(BEGIN_IMMEDIATE)
-        if conn.execute("SELECT COUNT(*) FROM manuscripts").fetchone()[0] >= _TABLE_LIMIT:
-            raise ConflictError("Your writing desk already has 100 manuscripts.", code="manuscript_limit")
-        conn.execute(
-            "INSERT INTO manuscripts "
-            "(id,title,author,revision,updated_at,chapters,created_at,word_count,revision_reason) "
-            "VALUES (?, ?, '', 1, ?, ?, ?, 0, 'created')",
-            (item.id, item.title, now, _chapter_data(item.chapters), now),
-        )
+        insert_manuscript(conn, item, "created")
+    services.manuscript_protection.saved()
     return item
 
 
 @router.get("/{manuscript_id}")
 def get_manuscript(manuscript_id: ManuscriptId, services: ServicesDep) -> Manuscript:
     with services.db.connect() as conn:
-        return _current(conn, manuscript_id)[0]
-
-
-def _current(conn: sqlite3.Connection, manuscript_id: str) -> tuple[Manuscript, RevisionReason]:
-    row = conn.execute("SELECT * FROM manuscripts WHERE id=?", (manuscript_id,)).fetchone()
-    if row is None:
-        raise NotFoundError("That manuscript no longer exists.", code="manuscript_missing")
-    chapters = _CHAPTERS.validate_json(row["chapters"])
-    data = dict(row)
-    reason = cast(RevisionReason, data.pop("revision_reason"))
-    if data["word_count"] is None:
-        data["word_count"] = count_manuscript_words(chapters)
-    return Manuscript.model_validate({**data, "chapters": chapters, "chapter_count": len(chapters)}), reason
-
-
-def _chapter_data(chapters: list[ManuscriptChapter]) -> str:
-    return json.dumps([chapter.model_dump() for chapter in chapters], ensure_ascii=False)
+        return current_manuscript(conn, manuscript_id)[0]
 
 
 @router.put("/{manuscript_id}")
-def save_manuscript(manuscript_id: ManuscriptId, body: ManuscriptWrite, services: ServicesDep) -> Manuscript:
+def save_manuscript(
+    manuscript_id: ManuscriptId,
+    body: ManuscriptWrite,
+    services: ServicesDep,
+    protect_previous: Annotated[bool, Query(description="Preserve a recovery point before a bulk edit.")] = False,
+) -> Manuscript:
     if len({chapter.id for chapter in body.chapters}) != len(body.chapters):
         raise AppError("Each chapter needs its own identifier.", code="duplicate_chapter")
     if sum(len(chapter.text) for chapter in body.chapters) > services.settings.max_text_chars:
@@ -130,7 +114,7 @@ def save_manuscript(manuscript_id: ManuscriptId, body: ManuscriptWrite, services
     words = count_manuscript_words(body.chapters)
     with services.db.connect() as conn:
         conn.execute(BEGIN_IMMEDIATE)
-        current, reason = _current(conn, manuscript_id)
+        current, reason = current_manuscript(conn, manuscript_id)
         _check_revision(current, body.revision)
         author = " ".join(body.author.split())
         if (body.title, author, body.chapters) == (current.title, current.author, current.chapters):
@@ -144,7 +128,26 @@ def save_manuscript(manuscript_id: ManuscriptId, body: ManuscriptWrite, services
                 "word_count": words,
             }
         )
-        return _replace(conn, current, reason, item, "saved")
+        if protect_previous or destructive_edit(current, item):
+            queue_recovery(conn, current)
+        item = _replace(conn, current, reason, item, "saved")
+    services.manuscript_protection.saved()
+    return item
+
+
+@router.delete("/{manuscript_id}", status_code=204)
+def delete_manuscript(
+    manuscript_id: ManuscriptId,
+    services: ServicesDep,
+    expected_revision: Annotated[int, Query(ge=1)],
+) -> Response:
+    """Remove the working manuscript and its internal history, not independent copies."""
+    with services.db.connect() as conn:
+        conn.execute(BEGIN_IMMEDIATE)
+        current, _ = current_manuscript(conn, manuscript_id)
+        _check_revision(current, expected_revision)
+        conn.execute("DELETE FROM manuscripts WHERE id=?", (manuscript_id,))
+    return Response(status_code=204)
 
 
 def _check_revision(current: Manuscript, expected: int) -> None:
@@ -160,14 +163,14 @@ def _replace(
     reason: RevisionReason,
 ) -> Manuscript:
     archive(conn, current, before)
-    item = replacement.model_copy(update={"updated_at": utc_now(), "revision": current.revision + 1})
+    item = replacement.model_copy(update={"updated_at": manuscript_saved_at(), "revision": current.revision + 1})
     conn.execute(
         "UPDATE manuscripts SET title=?,author=?,chapters=?,updated_at=?,revision=?,word_count=?,revision_reason=? "
         "WHERE id=?",
         (
             item.title,
             item.author,
-            _chapter_data(item.chapters),
+            chapter_data(item.chapters),
             item.updated_at,
             item.revision,
             item.word_count,
@@ -182,7 +185,7 @@ def _replace(
 def list_manuscript_revisions(manuscript_id: ManuscriptId, services: ServicesDep) -> list[ManuscriptRevision]:
     with services.db.connect() as conn:
         conn.execute("BEGIN")
-        current, reason = _current(conn, manuscript_id)
+        current, reason = current_manuscript(conn, manuscript_id)
         return [revision_metadata(current, reason), *revisions(conn, manuscript_id)]
 
 
@@ -190,7 +193,7 @@ def list_manuscript_revisions(manuscript_id: ManuscriptId, services: ServicesDep
 def get_manuscript_revision(manuscript_id: ManuscriptId, revision: RevisionNumber, services: ServicesDep) -> Manuscript:
     with services.db.connect() as conn:
         conn.execute("BEGIN")
-        current, _ = _current(conn, manuscript_id)
+        current, _ = current_manuscript(conn, manuscript_id)
         return current if revision == current.revision else archived_revision(conn, current, revision)
 
 
@@ -200,12 +203,15 @@ def restore_manuscript_revision(
 ) -> Manuscript:
     with services.db.connect() as conn:
         conn.execute(BEGIN_IMMEDIATE)
-        current, reason = _current(conn, manuscript_id)
+        current, reason = current_manuscript(conn, manuscript_id)
         _check_revision(current, body.expected_revision)
         if revision == current.revision:
             return current
         replacement = archived_revision(conn, current, revision)
-        return _replace(conn, current, reason, replacement, "restored")
+        queue_recovery(conn, current)
+        item = _replace(conn, current, reason, replacement, "restored")
+    services.manuscript_protection.saved()
+    return item
 
 
 @router.get("/{manuscript_id}/export", response_class=Response)
@@ -223,11 +229,53 @@ def export_manuscript(
 
 
 @router.post("/{manuscript_id}/read", status_code=201)
-def read_manuscript(manuscript_id: ManuscriptId, services: ServicesDep) -> DocumentDetail:
+def read_manuscript(
+    manuscript_id: ManuscriptId,
+    services: ServicesDep,
+    chapter_id: Annotated[str | None, Query(pattern=r"^[0-9a-f]{32}$")] = None,
+    expected_revision: Annotated[int | None, Query(ge=1)] = None,
+    authoring_preview: Annotated[bool, Query()] = False,
+) -> DocumentDetail:
     item = get_manuscript(manuscript_id, services)
+    if expected_revision is not None:
+        _check_revision(item, expected_revision)
+    label = item.title
+    if chapter_id is not None:
+        chapter = next((chapter for chapter in item.chapters if chapter.id == chapter_id), None)
+        if chapter is None:
+            raise NotFoundError("That chapter is no longer in the manuscript.", code="chapter_missing")
+        item = item.model_copy(update={"chapters": [chapter]})
+        label += " — " + chapter.title
     if not any(chapter.text.strip() for chapter in item.chapters):
         raise AppError("Write some text before opening a reading copy.", code="empty_manuscript")
     source = codecs.BOM_UTF8 + markdown_manuscript(item, cover=False).encode()
+    digest = hashlib.sha256(source).hexdigest()
+    if not authoring_preview:
+        return _ingest_reading_copy(services, item, source, digest, f"{label} — reading copy (rev. {item.revision})")
+    identity = f"{item.revision}/{item.updated_at}/{digest}"
+    preview = AuthoringPreview(f"{item.id}/{chapter_id or 'whole'}", identity)
+    suffix = f" — narration preview (rev. {item.revision})"
+    title = label[: MAX_TITLE_CHARS - len(suffix)].rstrip() + suffix
+    with preview.lock():
+        if document_id := preview.reusable_document(services.db):
+            try:
+                existing = services.document_repo.get(document_id, opened=False)
+            except NotFoundError:
+                pass  # The owner removed the preview after the lookup.
+            else:
+                if not existing.has_cover:
+                    return existing
+        return _ingest_reading_copy(services, item, source, digest, title, preview)
+
+
+def _ingest_reading_copy(
+    services: Services,
+    item: Manuscript,
+    source: bytes,
+    digest: str,
+    title: str,
+    preview: AuthoringPreview | None = None,
+) -> DocumentDetail:
     folder = services.settings.path("tmp")
     ensure_free_space(folder, len(source), services.settings.min_free_disk_mb)
     path = folder / f"{new_id()}.md"
@@ -237,9 +285,10 @@ def read_manuscript(manuscript_id: ManuscriptId, services: ServicesDep) -> Docum
             path,
             item.title.replace("/", "–").replace("\\", "–") + ".md",
             len(source),
-            hashlib.sha256(source).hexdigest(),
-            title=f"{item.title} — reading copy (rev. {item.revision})",
+            digest,
+            title=title,
             author=item.author,
+            preview=preview,
         )
     finally:
         path.unlink(missing_ok=True)

@@ -22,6 +22,8 @@ to the previous sentence and `→` to the next).
   while a button, link, slider or other control has focus, so `Space` still presses the focused
   button. They're also ignored while `Ctrl`, `Alt` or `Cmd` is held.
 - **The shortcut list.** Press `?` or, on wide screens, the keyboard button in the player bar.
+- **Immersive reading.** Press `Escape` to close open reading controls or leave fullscreen. When
+  both are closed, it returns to the full Reader. See [Immersive Reading Mode](Reading-Documents#immersive-reading-mode).
 - **Media controls.** Where your browser supports it, the lock screen and other system media controls
   can play and pause, and their previous and next track buttons move one sentence back or forward.
 

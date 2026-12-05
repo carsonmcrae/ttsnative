@@ -6,13 +6,27 @@
 </p>
 
 <p align="center">
-  <a href="https://ttsnative.com/"><strong>Website</strong></a> ·
-  <a href="https://ttsnative.com/#download"><strong>Get TTSNative for Windows</strong></a> ·
+  <a href="https://ttsnative.com/install/"><strong>Get TTSNative for Windows</strong></a> ·
+  <a href="https://ttsnative.com/#try"><strong>Try the browser reader</strong></a> ·
+  <a href="https://ttsnative.com/features/#demo"><strong>Watch the app demo</strong></a> ·
   <a href="#quick-start"><strong>Install from source</strong></a> ·
   <a href="https://github.com/carsonmcrae/ttsnative/wiki"><strong>User guide</strong></a> ·
-  <a href="https://github.com/carsonmcrae/ttsnative/releases/latest"><strong>Latest release</strong></a> ·
-  <a href="https://ttsnative.com/releases.html"><strong>Release history</strong></a>
+  <a href="https://github.com/carsonmcrae/ttsnative/releases/latest"><strong>Latest release</strong></a>
 </p>
+
+# TTSNative
+
+TTSNative is a free, MIT-licensed document reader for Windows 11. It reads PDFs, EPUBs, Word documents,
+Markdown and plain text aloud on your own computer. Follow the highlighted sentence, pick up where
+you stopped, or export an audiobook. The app generates speech with installed voices and requires no
+TTSNative account or subscription. The website also has a quick reader for pasted text.
+[Compare the browser reader, Windows app, and source setup](https://ttsnative.com/features/#choose).
+
+**Which version has what.** The badge above names the newest published release, which you can
+[download for Windows 11](https://ttsnative.com/install/). The Windows installer first came with
+[2.1.0](docs/releases/2.1.0.md) and sound effects with [2.2.0](docs/releases/2.2.0.md). This page
+describes the code on `main`, which a source install runs, so it can be ahead of the newest release.
+Each version's [release notes](docs/releases/) say exactly what it has.
 
 <p align="center">
   <a href="https://github.com/carsonmcrae/ttsnative/actions/workflows/ci.yml"><img src="https://github.com/carsonmcrae/ttsnative/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
@@ -22,28 +36,11 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
 </p>
 
-# TTSNative
-
-**Natural text-to-speech. Private, powerful, and local.**
-
-TTSNative reads your documents aloud with natural voices, on your own computer. Open a PDF, Word document,
-EPUB, Markdown or text file, press Play, and follow along as each sentence is highlighted. Speech is
-generated locally: no accounts, no subscriptions, no telemetry and no cloud inference. Optionally, create
-a narration voice from a recording of yourself, with your consent built in.
-
-TTSNative is free and open source (MIT). It was called **Local TTS** until version 2.0.
-
-**Which version has what.** The badge above names the newest published release, which you can
-[download for Windows 11](https://ttsnative.com/#download). The Windows installer first came with
-[2.1.0](docs/releases/2.1.0.md) and sound effects with [2.2.0](docs/releases/2.2.0.md). This page
-describes the code on `main`, which a source install runs, so it can be ahead of the newest release.
-Each version's [release notes](docs/releases/) say exactly what it has.
-
 <p align="center">
-  <a href="https://ttsnative.com/#overview"><img src="docs/media/ttsnative-promo-poster.webp" alt="TTSNative showcase video: any document, read aloud" width="860" /></a>
+  <a href="https://ttsnative.com/features/#overview"><img src="docs/media/ttsnative-promo-poster.webp" alt="TTSNative showcase video: any document, read aloud" width="860" /></a>
   <br />
-  <a href="https://ttsnative.com/#overview"><strong>▶ Watch the overview (0:45)</strong></a> (the voice-over is spoken by TTSNative)
-  · <a href="https://ttsnative.com/#demo"><strong>▶ Watch the demo (2:23)</strong></a> (recorded from the running app, with its real narration)
+  <a href="https://ttsnative.com/features/#overview"><strong>▶ Watch the overview (0:45)</strong></a> (the voice-over is spoken by TTSNative)
+  · <a href="https://ttsnative.com/features/#demo"><strong>▶ Watch the demo (2:23)</strong></a> (recorded from the running app, with its real narration)
 </p>
 
 ![The reader narrating a document with the current sentence highlighted](docs/images/reader-light.png)
@@ -53,13 +50,15 @@ Each version's [release notes](docs/releases/) say exactly what it has.
 - **Reader** — PDF, DOCX, EPUB, MOBI, FB2, HTML, Markdown, TXT, a web page by its address or pasted text
   (with optional speech marks such as `{pause 2s}`). Sentence-by-sentence read-along, chapter and page
   navigation, resume where you left off, keyboard shortcuts and lock-screen media controls.
+  Starting in 2.6.0, [Immersive Reading Mode](docs/wiki/Reading-Documents.md#immersive-reading-mode)
+  gives the book a centered reading column and keeps narration running as you switch views.
 - **Study and listening aids** — search inside a document, bookmarks with notes (exported as Markdown), a
   sleep timer, adjustable text size, spacing and typeface, a searchable and sortable library, and a fix for
   chapters that start in the wrong place.
 - **A library you can organise** — folders, collections, favorites, genres, types and tags, filters and
-  bulk actions. Explore offers 25 public-domain books with their rights recorded, six with a curated
-  multi-voice cast. Source installations include the books. In the Windows app, enable Included books
-  in Settings and download the titles you want to read.
+  bulk actions. Explore offers 26 public-domain books, including the World English Bible and six
+  titles with a curated multi-voice cast. In the Windows app, enable Included books in Settings
+  and download a title to read or listen offline.
 - **Characters and effects** — select text to read it in another voice or accent, as a loudspeaker
   announcement, a phone call or a radio broadcast, give each character a voice (reusable cast presets), or
   choose one voice for all dialogue while the narration keeps yours; exports sound the same. Blend built-in
@@ -73,8 +72,9 @@ Each version's [release notes](docs/releases/) say exactly what it has.
   language model.
 - **Pronunciation dictionary** — teach every voice how to say character names and unusual words; only the
   sentences that contain a changed word are regenerated.
-- **Starts instantly, even for whole books** — sentences are generated just ahead of you and cached, so
-  playback begins in about a second and long documents never need to be rendered up front.
+- **Reads while it generates audio** — TTSNative generates and caches the next few sentences as you
+  listen, so you can start a long book without rendering the whole file first.
+  See the [measured timings and test hardware](docs/guides/performance.md).
 - **54 natural voices** (Kokoro-82M) across English (US/UK), Spanish, French, Hindi, Italian, Portuguese,
   Japanese and Mandarin, with quality grades and side-by-side comparison on your own passage.
   Star favorites on this device. The optional Piper pack adds Kristin and Norman for US English.
@@ -90,8 +90,11 @@ Each version's [release notes](docs/releases/) say exactly what it has.
 - **Search and help** — use the first-run walkthrough or open Help & Tutorials for local guides.
   Press **Ctrl+K** (**Cmd+K** on Mac) to search installed voices, document text, bookmarks, settings, and help.
   The [public guides](https://ttsnative.com/guides/) cover released workflows.
-- **Private by design** — binds to `127.0.0.1`, works offline after setup, and never sends documents or
-  recordings anywhere.
+- **Private by design** — reading and narration run on your computer. TTSNative listens on `127.0.0.1`
+  by default and reads aloud offline after setup. The optional
+  [writing assistant](docs/guides/writing-desk.md#use-ttsnative-assistant) can use Ollama or a
+  compatible model endpoint you choose. A hosted model receives the chat context and excerpts you
+  share with it.
 - **Local agent skill** — let an assistant on this computer open a document, request narration with
   sentence highlighting, or export an audiobook through the existing app. The free, portable
   [TTSNative reader skill](integrations/agent-skills/ttsnative-reader/) needs a local execution
@@ -106,10 +109,13 @@ Each version's [release notes](docs/releases/) say exactly what it has.
 
 ## Quick start
 
-**Windows 11 (x64):** [get the app from the Microsoft Store or download the direct installer](https://ttsnative.com/#download).
+**Windows 11 (x64):** [get the app from the Microsoft Store or download the direct installer](https://ttsnative.com/install/).
 Both include the default voices for offline reading and your data stays in your user folder. The Store
 updates its copy. The direct installer can trigger a Windows SmartScreen warning, and updates are
-verified by the app. See the [Windows app guide](docs/wiki/Windows-App.md).
+verified by the app. See the [Windows app guide](docs/wiki/Windows-App.md) or find an
+[earlier installer and recovery steps](docs/wiki/Windows-App.md#return-to-an-earlier-version).
+Check [version-specific compatibility](docs/guides/windows-version-compatibility.md) before opening
+a library with an earlier app.
 
 **From source** (Windows, Apple Silicon with macOS 14 or later, and Linux): you need **Node.js 22.22 or newer** and Git. The first run installs the rest inside this folder.
 
@@ -125,7 +131,8 @@ otherwise downloads a checksum-verified copy. uv installs Python 3.12 and the lo
 Kokoro voice model (~340 MB, SHA-256 verified). Later starts take a few seconds. Your browser opens at
 `http://127.0.0.1:5173`. Press **Ctrl+C** to stop.
 
-Nothing is installed system-wide. To remove everything, delete the folder.
+Nothing is installed system-wide. To remove everything, delete the folder. To use an earlier
+official tag, follow the [separate source checkout steps](docs/wiki/Installation.md#run-an-earlier-release-from-source).
 
 ## Requirements
 
@@ -150,17 +157,19 @@ See the [engine performance guide](docs/guides/engine-performance.md) for driver
 | FB2           | FictionBook, also zipped (`.fb2.zip`); sections, authors and footnotes.                                                                                                                         |
 | HTML, web     | Saved pages, or a public page by its address: the main text only, without menus, scripts or hidden parts.                                                                                       |
 
-Limits (configurable): 25 MB per file, 2 million characters, 2,000 PDF pages.
+The app warns when a file exceeds 25 MB and lets you continue. See the
+[processing limits and settings](docs/wiki/Reading-Documents.md#limits) for extracted text, PDF pages,
+and other restrictions.
 
 ## Platforms
 
-| Platform                | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows 11, Windows app | [Published](https://ttsnative.com/#download) since 2.1.0. Every change to it is built and tested by CI on GitHub's Windows Server 2025 runners: an installer smoke test (silent install, real speech, an MP3 export, every page), data kept across a close and a crash, and the update path (a bad signature or broken download refused, a verified update installed). The interactive installer and SmartScreen prompt are checked by hand before each major or minor release ([details](docs/guides/windows-app-testing.md)). |
-| Windows, macOS, Linux   | From source. Server unit and API tests run in CI on Ubuntu 24.04, Windows Server 2025 and macOS 15; web tests and the Playwright journeys on Ubuntu. The full app was not manually tested on macOS or Linux.                                                                                                                                                                                                                                                                                                                    |
-| Chrome / Edge, Firefox  | ✅ End-to-end tested                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Safari                  | Tested with Playwright's WebKit build; not verified on real Apple hardware                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Phones                  | Layout and playback tested with Pixel 7 and iPhone 13 emulation; see [LAN access](docs/guides/lan-access.md) to try it on a real phone and [what works where](docs/wiki/What-Works-Where.md)                                                                                                                                                                                                                                                                                                                                    |
+| Platform                | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Windows 11, Windows app | [Published](https://ttsnative.com/install/) since 2.1.0. Every change to it is built and tested by CI on GitHub's Windows Server 2025 runners: an installer smoke test (silent install, real speech, an MP3 export, every page), data kept across a close and a crash, and the update path (a bad signature or broken download refused, a verified update installed). The interactive installer and SmartScreen prompt are checked by hand before each major or minor release ([details](docs/guides/windows-app-testing.md)). |
+| Windows, macOS, Linux   | From source. Server unit and API tests run in CI on Ubuntu 24.04, Windows Server 2025 and macOS 15; web tests and the Playwright journeys on Ubuntu. The full app was not manually tested on macOS or Linux.                                                                                                                                                                                                                                                                                                                   |
+| Chrome / Edge, Firefox  | ✅ End-to-end tested                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Safari                  | Tested with Playwright's WebKit build; not verified on real Apple hardware                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Phones                  | Layout and playback tested with Pixel 7 and iPhone 13 emulation; see [LAN access](docs/guides/lan-access.md) to try it on a real phone and [what works where](docs/wiki/What-Works-Where.md)                                                                                                                                                                                                                                                                                                                                   |
 
 ## Voices and models
 
@@ -260,13 +269,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md), [testing](docs/g
 
 ## Roadmap
 
-- Multilingual voice cloning (Chatterbox Multilingual) and a lighter CPU cloning option
-- Better English pronunciation with the misaki G2P used to train Kokoro
-- Improve a saved studio voice later with new takes, comparing before replacing it
-- Voices and effects for part of a sentence ([ADR-17](docs/architecture/decisions.md))
-- Easier HTTPS setup for phones and tablets ([current setup](docs/wiki/Other-Devices.md#share-a-document-from-android))
-- More expressive questions and exclamations for studio voices, if an engine shows it in a blind test
-  (Chatterbox Turbo has no expression control; see the [studio voice audit](docs/research/studio-voice-audit.md))
+See the [TTSNative backlog](docs/backlog.md) for deferred features, known gaps, and verification
+still needed.
 
 ## Responsible use
 

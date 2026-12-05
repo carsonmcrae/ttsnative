@@ -45,6 +45,7 @@ from ltts.engines.base import (
 from ltts.jobs import ACTIVE, JobContext
 
 SAMPLE_RATE = 24_000
+AGENT_UI = "http://127.0.0.1:5173"
 
 
 class FakeEngine:
@@ -213,6 +214,19 @@ def loopback_client(settings: Settings, services: Services) -> Iterator[TestClie
     app = create_app(settings, services=services)
     with TestClient(app, client=("127.0.0.1", 50000), headers={"X-LTTS-Client": "web"}) as local:
         yield local
+
+
+@pytest.fixture
+def agent_client(settings: Settings, services: Services, tmp_path: Path) -> Iterator[TestClient]:
+    settings.agent_port = 8765
+    settings.agent_ui_url = AGENT_UI
+    settings.agent_discovery_dir = tmp_path / "private-discovery"
+    app = create_app(settings, services=services)
+    with TestClient(
+        app, base_url="http://127.0.0.1:8765", client=("127.0.0.1", 45000), headers={"X-LTTS-Client": "agent"}
+    ) as caller:
+        caller.headers["Authorization"] = f"Bearer {app.state.agent.token}"
+        yield caller
 
 
 @pytest.fixture

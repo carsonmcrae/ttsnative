@@ -98,9 +98,12 @@ export function TakePicker({
           </Button>
         </div>
       ) : null}
-      {make.isError ? (
-        <Banner tone={notSupported ? 'info' : 'error'}>{describeError(make.error)}</Banner>
-      ) : null}
+      {make.isError &&
+        (notSupported ? (
+          <Banner tone="info">{describeError(make.error)}</Banner>
+        ) : (
+          <FailureBanner error={make.error} />
+        ))}
       {save.isError ? <FailureBanner error={save.error} /> : null}
     </section>
   );

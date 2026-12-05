@@ -108,6 +108,31 @@ The [changelog](https://github.com/carsonmcrae/ttsnative/blob/main/CHANGELOG.md)
 [releases page](https://github.com/carsonmcrae/ttsnative/releases) list what changed in each
 version, and **Settings → About** shows the version you're running.
 
+## Run an earlier release from source
+
+Choose an official stable version on [GitHub Releases](https://github.com/carsonmcrae/ttsnative/releases)
+and follow the requirements in that version's README. Clone the exact tag into a new folder. This
+example uses 2.4.0.
+
+```bash
+git clone --branch v2.4.0 --single-branch https://github.com/carsonmcrae/ttsnative.git ttsnative-v2.4.0
+cd ttsnative-v2.4.0
+npm ci
+npm run dev
+```
+
+For a clean library, leave `LTTS_DATA_DIR`, `LTTS_MODELS_DIR` and `LTTS_ENGINES_DIR` unset in the
+new terminal and use the new folder's defaults. If you want to use a saved library, close the app
+that owns it and place a **copy of a compatible pre-upgrade backup** in the new checkout's `data`
+folder. Keep your newer library and original backup in place. If you only have a newer-format
+backup, start the older source version with an empty library and import the original supported files.
+Install optional runtimes using the older version's setup.
+
+Use different `LTTS_API_PORT` and `LTTS_WEB_PORT` values if you want both source apps open at once.
+Use the URL printed in the new terminal to distinguish the earlier version and keep its browser
+preferences separate. Return to the newer version from its existing installation or checkout.
+[Version and backup compatibility](https://github.com/carsonmcrae/ttsnative/blob/main/docs/guides/windows-version-compatibility.md)
+
 ## Uninstalling
 
 Nothing is installed system-wide. To remove TTSNative, stop the app (**Ctrl+C**) and delete the

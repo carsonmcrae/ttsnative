@@ -10,6 +10,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { color, printFailure } from './lib/log.mjs';
 import { repoRoot, serverDir, webDir } from './lib/paths.mjs';
@@ -36,6 +37,7 @@ async function main() {
     ...uvEnv(),
     LTTS_ENV: 'production',
     LTTS_DATA_DIR: dataDir,
+    LTTS_MANUSCRIPT_BACKUP_DIR: path.join(os.tmpdir(), `ltts-${port}-${runId}-manuscript-backups`),
     LTTS_MODELS_DIR: withoutModels
       ? path.join(dataDir, 'no-models')
       : path.join(repoRoot, 'data', 'models'),

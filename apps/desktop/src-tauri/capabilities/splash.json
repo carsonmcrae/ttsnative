@@ -8,6 +8,8 @@
     "allow-backend-retry",
     "allow-open-folder",
     "allow-app-quit",
+    "allow-startup-error-report",
+    "core:app:allow-version",
     "core:window:allow-close",
     "core:window:allow-internal-toggle-maximize",
     "core:window:allow-minimize",

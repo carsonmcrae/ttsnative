@@ -294,6 +294,7 @@ describe('Voice Designer', () => {
     expect(await dialog.findByText('The model is busy.')).toBeVisible();
     await user.click(dialog.getByRole('button', { name: 'Generate voices' }));
     expect(await dialog.findByText('Progress is unavailable.')).toBeVisible();
+    expect(dialog.getByRole('link', { name: 'Report on GitHub' })).toBeVisible();
     await user.click(dialog.getByRole('button', { name: 'Retry progress check' }));
     expect(await dialog.findByText('Model ran out of memory.')).toBeVisible();
     expect(dialog.getByRole('button', { name: 'Generate voices' })).toBeEnabled();

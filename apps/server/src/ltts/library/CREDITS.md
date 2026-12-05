@@ -1,9 +1,8 @@
 # Credits for the bundled books
 
-Every work here is in the public domain in the United States (first published before 1930). Where
-else it is free depends on when its author and contributors died; each entry says so, with the
-countries where the term is longer. Each entry also says where its text came
-from, what changed, and whose painting is on the cover. Standard Ebooks and Project Gutenberg are
+Every work here is in the public domain in the United States through copyright expiration or
+the rights holder's dedication. Each entry records its rights, text source, and cover artwork.
+Standard Ebooks and Project Gutenberg are
 credited as sources out of courtesy; neither name is used as a publisher of these files, and their
 own pages, logos and licences were removed from what ships. The changes and this file are
 dedicated to the public domain (CC0 1.0).
@@ -24,6 +23,14 @@ dedicated to the public domain (CC0 1.0).
 - Illustrator: John Tenniel (The 42 illustrations of the source edition are omitted.)
 - Cover: Amanita (1879), Ivan Shishkin. The painter died 1898: public domain everywhere (terms run up to 100 years after death). Standard Ebooks cover composition (CC0), scaled for the library.
 - Rights: First published 1865. Lewis Carroll died 1898; John Tenniel died 1914. Public domain in the United States, and everywhere copyright ends up to 100 years after death, the longest term in force: the last contributor died 1914.
+
+## The Bible (World English Bible Updated) — World English Bible translation team (2020)
+
+- Source: eBible.org, https://ebible.org/find/show.php?id=engwebu (revision 4ff9cfc75039).
+- Transcription: https://ebible.org/Scriptures/engwebu_readaloud.zip
+- Cover: An original sunrise landscape by TTSNative. Dedicated to the public domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). Original TTSNative illustration (scripts/library/artwork/world-english-bible.svg).
+- Edition: The publisher’s read-aloud text is packaged as EPUB with chapter navigation. The Scripture wording and punctuation are unchanged. The source omits verse numbers, introductions, and footnotes. World English Bible is eBible.org’s trademark and identifies the faithful Scripture text.
+- Rights: eBible.org publishes the World English Bible Updated as a public-domain translation. Public domain by dedication. The publisher explicitly permits redistribution and public reading.
 
 ## A Christmas Carol — Charles Dickens (1843)
 

@@ -74,3 +74,80 @@ test('fits the phone and plays a short passage @mobile', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeInViewport();
   await listen(page, 'kokoro:af_heart');
 });
+
+test('plays a long paragraph through real chunk transitions without saving it', async ({
+  page,
+  request,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'The output-isolation probe is verified with Chromium.');
+  await page.addInitScript(() => {
+    const events: { kind: string; at: number; muted: boolean; time: number; src: string }[] = [];
+    Reflect.set(window, 'simplePlaybackProbe', events);
+    const OriginalAudio = window.Audio;
+    window.Audio = new Proxy(OriginalAudio, {
+      construct(target, args) {
+        const media = Reflect.construct(target, args) as HTMLAudioElement;
+        media.muted = true;
+        for (const kind of ['playing', 'ended']) {
+          media.addEventListener(kind, () =>
+            events.push({
+              kind,
+              at: performance.now(),
+              muted: media.muted,
+              time: media.currentTime,
+              src: media.currentSrc,
+            }),
+          );
+        }
+        return media;
+      },
+    });
+  });
+  const before = await (await request.get('/api/documents')).text();
+  const sentences = [
+    'The volunteers came back to the community garden after lunch to water the seedlings and check the new signs beside the paths.',
+    'A few neighbors stopped by to ask what they could plant in the shade, so we showed them the beds near the wall and offered them some seeds.',
+    'By the end of the afternoon, everyone had somewhere to sit and a list of jobs for next weekend.',
+    'The caretaker put the tools away and took one last walk around the beds before she shut the gate for the night.',
+  ];
+  const prepared = new Map<string, string>();
+  page.on('response', (response) => {
+    if (response.url().endsWith('/api/voices/kokoro:af_heart/preview') && response.ok()) {
+      const audioUrl = response.headers()['x-audio-url'];
+      if (audioUrl) {
+        prepared.set(
+          new URL(audioUrl, response.url()).href,
+          (response.request().postDataJSON() as { text: string }).text,
+        );
+      }
+    }
+  });
+  await page.goto('/simple-tts');
+  await page.getByLabel('Text to read').fill(sentences.join(' '));
+  await chooseVoice(page, 'Heart');
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(page.getByText('Finished reading')).toBeVisible({ timeout: 120_000 });
+  const events = await page.evaluate(
+    () =>
+      Reflect.get(window, 'simplePlaybackProbe') as {
+        kind: string;
+        at: number;
+        muted: boolean;
+        time: number;
+        src: string;
+      }[],
+  );
+  expect(prepared.size).toBe(2);
+  expect(events.map(({ kind }) => kind)).toEqual(['playing', 'ended', 'playing', 'ended']);
+  expect(
+    events.filter(({ kind }) => kind === 'playing').map(({ src }) => prepared.get(src)),
+  ).toEqual([sentences.slice(0, 3).join(' '), sentences[3]]);
+  expect(events.every(({ muted }) => muted)).toBe(true);
+  expect(events[1]!.time).toBeGreaterThan(5);
+  expect(events[3]!.time).toBeGreaterThan(2);
+  const gap = events[2]!.at - events[1]!.at;
+  console.log(`Muted Simple TTS chunk transition: ${Math.round(gap)} ms`);
+  expect(gap).toBeLessThan(2_000);
+  expect(await (await request.get('/api/documents')).text()).toBe(before);
+});

@@ -200,3 +200,96 @@ dismissed suggestions never return.
   and the music and effects tests open the mixer through one helper.
 - **Ready for a pull request?** Yes, as an opt-in feature that is off by default and plays nothing
   until a reader accepts a suggestion; the branch is local until the owner authorises a push.
+
+## December 3 catalog audit
+
+All 36 shipped MP3s decoded as 48 kHz mono, with distinct SHA-256 hashes and sizes and durations
+matching their manifest. Eleven are loops. The mix checks cover peak and loudness bounds.
+These checks establish which audio plays and at what level. Recognizing the intended event still
+requires listening, especially beneath narration.
+
+The five corrected library descriptions now match the recipes. Clock Tick alternates a tick and a
+tock at half-second intervals, with eight transients in the four-second loop. The dog clip has
+three short bursts at roughly 0.20, 0.62 and 1.45 seconds, combining pitch sweeps and filtered noise.
+The owl has two descending tones with added noise, and Birdsong produces 14 short glides. Crowd
+Murmur layers 40 filtered noise signals. For rain, water and some household effects the recipes
+describe simpler sound textures, but the audit does not establish how believable those cues are.
+Each file, event mapping and automatic-suggestion setting is unchanged. The existing eight
+experimental effects remain available for manual placement.
+
+The creator pages below list Creative Commons 0 and describe the original audio. The later
+listening comparison used official previews. The listed originals require sign-in and still need
+qualification.
+
+| Effect   | Candidate                                                                                            | Detail to check when listening                                                                |
+| -------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Dog      | [Two field-recorded barks by ivolipa](https://freesound.org/people/ivolipa/sounds/328729/)           | Keep the bark recognizable at the default mix level.                                          |
+| Owl      | [Edited outdoor hoots by DreamSavvyr](https://freesound.org/people/DreamSavvyr/sounds/787733/)       | Choose two clearly audible hoots.                                                             |
+| Wolf     | [Sanctuary recording by Paresh](https://freesound.org/people/Paresh/sounds/158780/)                  | This is a group. Look for an isolated howl before retaining the singular label.               |
+| Horse    | [Recorded gallop by Max_Headroom](https://freesound.org/people/Max_Headroom/sounds/175356/)          | The horse circles the microphone. Check the gallop and snort before choosing the description. |
+| Birdsong | [Garden recording by WhisperingEarth](https://freesound.org/people/WhisperingEarth/sounds/798842/)   | Trim a passage dominated by birds.                                                            |
+| Crowd    | [Theatre foyer recording by trezz77](https://freesound.org/people/trezz77/sounds/546676/)            | Check for intelligible conversation and audible loop boundaries.                              |
+| Glass    | [Recorded windowpane break by hifijohn](https://freesound.org/people/hifijohn/sounds/341070/)        | Keep the initial break and the settling shards.                                               |
+| Swords   | [Recorded composite clash by loudernoises](https://freesound.org/people/loudernoises/sounds/334169/) | Check that the strike reads distinctly as steel.                                              |
+
+The local [listening panel](sound-effects-listening.html) can play the shipped clips alone or against
+a narration file chosen on the device. A replacement needs a matched-level comparison, a record of
+its per-file source and licence, and checks for the file, mix and loop where applicable. Existing
+documents refer to stable sound IDs, so a replacement under an existing ID must serve the same event.
+
+## Interface feedback references
+
+macOS has a separate switch for interface sounds, including moving items to the Trash, and lets
+people audition and adjust alerts. Discord lets users control audible notifications independently
+of visual feedback. TTSNative uses that separation for its optional controls, with a short cue for
+confirmed deletion and distinct success and error sounds alongside the existing visible feedback.
+[macOS Sound settings](https://support.apple.com/en-euro/guide/mac-help/mchl9777ee30/27/mac/27) ·
+[Discord Notifications settings](https://support.discord.com/hc/en-us/articles/218892547--Mobile-Notifications-Settings-101)
+
+## Listening acceptance
+
+Compare the 12 controls on speakers and headphones at the same system volume. Start with the
+anonymous clips, then compare the short workflow at 20%, 40%, and 65% and listen to the rapid
+interaction sequence. Be specific about cues that sound alike, interrupt speech, or become tiring.
+The interface slider controls a separate local channel. Playback's narration slider affects the
+voice, and the system output volume and mute affect both.
+
+In paired native Chrome runs of 400 cue requests, median source allocations fell from 170.5 to 53.
+Both versions retained 12 buffers (260,932 sample bytes), peaked at one connected source, and had
+zero connected nodes after playback. Idle audio-service CPU fell from 94 ms to 20 ms over roughly
+nine and a half seconds. Renderer private memory and post-GC JavaScript heap were similar. The
+revised context suspends after idle, and a preview-only context closes. In a separate matched rapid
+fixture, the change reduced abrupt cutoffs from eight to zero with the same −22.4 dBFS output peak.
+
+The matched narration pack covers eight source previews and all 36 current effects, with four real
+Kokoro WAV stems. The isolated A/B pairs are within 0.05 LUFS, and their highest peak is −6.20 dBTP.
+Dog, owl, and glass are the first replacement candidates to audition. A pack of wolves and a circling
+horse suggest different cues from the current single howl and pass-by. Keep those separate if they
+are later approved. The downloaded files are the exact-source CC0 previews. Original masters still
+need qualification before production use.
+
+Off is the default. Minimal plays terminal success, failure and confirmed deletion, and Full also
+plays supported interaction and intermediate operation cues. In Minimal a trusted action that can
+produce an outcome arms audio silently. The idle context parks without producing a cue and can
+wake for a result. One cue plays at a time, with one waiting slot. Failure and deletion share
+priority and a later success cannot displace either from the waiting slot. Equal-priority results
+coalesce to the latest. Switching to Off, setting the level to zero, or hiding the app drops pending
+feedback. An external audio interruption also discards stale feedback until a fresh interaction.
+
+Start owner review with the short matched workflow for the three presets, then audition the dog,
+owl and glass pairs, isolated and with the same Kokoro narration. The short review and full
+panels are available together in the shared listening package. Each of the three replacement
+candidates is provisional. The source pages list CC0 1.0, and sign-in is required for the original
+WAVs. Dog offers two recorded barks in place of three synthesized bursts. The owl recording has
+natural calls and quiet gaps where the bundled clip uses descending tones with added noise. The
+glass recording includes a window break and settling shards. Its peak is 10.9 dB higher than the
+bundled clip at matched integrated loudness, so listen for a distracting transient under narration.
+All three are one-shots. Check the original waveforms and matched mixes before deciding whether to
+substitute any clip under its existing sound ID.
+
+For physical acceptance, use the same test passage on Windows, a paired iPhone in Safari, and a
+paired Android phone in Chrome. Record the browser or WebView version and audio output. Exercise
+speaker and Bluetooth transitions, device mute and mobile silent mode, backgrounding and return,
+and a paused and an active narration. On Windows, also check a screen reader speaking longer
+labels during navigation and outcomes. Document any platform differences. Browser emulation and
+waveform checks cannot establish audibility or subjective comfort on those devices.

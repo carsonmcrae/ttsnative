@@ -8,8 +8,9 @@
  * Does NOT belong: The blend dialog (features/voices/BlendVoices), the matched-voice panel
  *   (features/studio/MatchedVoice) or other voices.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { api } from './client';
+import { useCollectionMutation } from './collectionMutation';
 import { keys } from './queries';
 import type { components } from './schema.gen';
 
@@ -27,15 +28,8 @@ export function useBlends() {
   });
 }
 
-function useBlendMutation<Input, Result>(run: (input: Input) => Promise<Result>) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: run,
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: BLENDS });
-      void client.invalidateQueries({ queryKey: keys.voices });
-    },
-  });
+function useBlendMutation<Input, Result>(run: (input: Input) => Promise<Result>, deletion = false) {
+  return useCollectionMutation(run, [{ queryKey: BLENDS }, { queryKey: keys.voices }], deletion);
 }
 
 export function useCreateBlend() {
@@ -45,8 +39,9 @@ export function useCreateBlend() {
 }
 
 export function useDeleteBlend() {
-  return useBlendMutation((id: string) =>
-    api<null>(`/api/voice-profiles/blends/${id}`, { method: 'DELETE' }),
+  return useBlendMutation(
+    (id: string) => api<null>(`/api/voice-profiles/blends/${id}`, { method: 'DELETE' }),
+    true,
   );
 }
 

@@ -8,13 +8,27 @@ integrations, and networking settings stay in place.
 
 ## Appearance
 
-Choose the **System**, **Light** or **Dark** theme, **Standard** or **High** contrast, and the
-reading text's **Text size**, **Line spacing**, **Typeface** and **Letter and word spacing** (with a
-preview). **Playback highlighting** tracks the sentence and timed words, the sentence alone, or
-turns off visual highlighting. Each browser saves its own settings. **Restore appearance defaults**
-returns them to their standard values. In the Windows app, **App zoom** changes the interface
-size and reflows the layout. Use **Ctrl+plus** or **Ctrl+minus** to change it and **Ctrl+0** to
-return to 100%. Browsers have their own zoom controls.
+Choose **System** to follow your device’s light or dark setting. Pick a neutral, Paper, Sepia,
+Night, or high-contrast theme, or try **Blush Pink**, **Sage Green**, **Sky Blue**, **Lavender**,
+**Forest Green**, **Ocean Blue**, or **Peach Sunset**. Each theme applies to the Library, player,
+Reader, Writing Desk, and Voice Studio. **Custom** combines a base palette with an accent color.
+Use **Contrast → High** to strengthen outlines and highlights in any palette. **Standard** follows
+your system’s contrast setting.
+
+Open **Background design** to preview a grid, dots, graph paper, notebook ruling, linen, or a
+geometric pattern. Choose **Pattern intensity** and **Pattern spacing** to adjust the effect.
+The design stays selected when you change themes. Reading and writing use solid document surfaces.
+Choose **Solid** to return to a plain canvas.
+
+Expand **Reading appearance** to preview changes to typography, spacing, and [page layout](Reading-Documents#reading-text).
+Use **Playback highlighting** to choose sentence and timed words, sentence alone, or off.
+Expand **Writing Desk appearance** to personalize the editor’s page, typeface, size, and spacing.
+These controls affect display. Your manuscript keeps its formatting when you export it.
+
+Each browser and Windows app profile remembers its own settings. **Restore appearance defaults**
+resets the theme, background design, contrast, zoom, and device-wide reading and writing appearance. In the Windows app,
+**App zoom** changes the interface size and reflows the layout. Use **Ctrl+plus** or **Ctrl+minus**
+to change it and **Ctrl+0** to return to 100%. Browsers have their own zoom controls.
 
 ## Playback
 
@@ -115,10 +129,14 @@ are kept, and audio is generated again as you listen.
 ## Included books
 
 Use **Show included books** to show or hide the public-domain collection in **Explore**. Books you
-have already opened stay in your library. If your installation downloads books on demand, this
-category reports the number and size of the downloaded originals. **Remove book downloads** frees
-that space. You can download the originals again from Explore. Manage these options on the computer
-running TTSNative.
+have already opened stay in your library. The section shows how many EPUBs come with the app, how
+much space cached downloads use, and how many included books are in your library with the total size
+of their saved EPUBs. **Remove book downloads** clears the download cache and keeps library copies
+and personal data. Use the book's options in **My library** to remove one cached download or
+permanently delete its library copy. **Storage** lists reading text and saved originals separately
+from the database's other data and reusable space. Generated narration has its own cache. Manage
+downloads and library removal on the computer running TTSNative. See
+[Included books](Reading-Documents#included-books).
 
 ## Phones and tablets
 
@@ -172,9 +190,9 @@ when you pull new code. **What's new** and **Release history** show the notes of
 version at a time with **Older** and **Newer**, also offline; the version at the bottom of the sidebar
 leads here.
 
-**Copy diagnostics** copies a short report to the clipboard: versions, platform, memory, GPUs, ONNX
-Runtime providers, disk use and whether network access is on. It contains no documents or personal
-data. Paste it into bug reports.
+**Copy diagnostics** copies shareable versions, platform, memory, GPUs, ONNX Runtime providers,
+disk use and whether network access is on. Review the details before pasting them into a public bug
+report.
 
 ## Configuration
 

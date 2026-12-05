@@ -10,6 +10,7 @@
  */
 import type { QueryClient } from '@tanstack/react-query';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCollectionMutation } from './collectionMutation';
 import { api } from './client';
 import { keys } from './queries';
 import type {
@@ -69,16 +70,16 @@ function absorb(client: QueryClient, changed: readonly DocumentSummary[]) {
 }
 
 /** A folder or collection change: the rail's lists (and the library's facets) are read again. */
-function useRailMutation<Input, Result>(run: (input: Input) => Promise<Result>) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: run,
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: libraryKeys.folders });
-      void client.invalidateQueries({ queryKey: libraryKeys.collections });
-      void client.invalidateQueries({ queryKey: keys.documents, exact: true });
-    },
-  });
+function useRailMutation<Input, Result>(run: (input: Input) => Promise<Result>, deletion = false) {
+  return useCollectionMutation(
+    run,
+    [
+      { queryKey: libraryKeys.folders },
+      { queryKey: libraryKeys.collections },
+      { queryKey: keys.documents, exact: true },
+    ],
+    deletion,
+  );
 }
 
 export function useCreateFolder() {
@@ -96,8 +97,9 @@ export function useUpdateFolder() {
 }
 
 export function useDeleteFolder() {
-  return useRailMutation((id: string) =>
-    api<void>(`/api/library/folders/${id}`, { method: 'DELETE' }),
+  return useRailMutation(
+    (id: string) => api<void>(`/api/library/folders/${id}`, { method: 'DELETE' }),
+    true,
   );
 }
 
@@ -115,8 +117,9 @@ export function useUpdateCollection() {
 }
 
 export function useDeleteCollection() {
-  return useRailMutation((id: string) =>
-    api<void>(`/api/library/collections/${id}`, { method: 'DELETE' }),
+  return useRailMutation(
+    (id: string) => api<void>(`/api/library/collections/${id}`, { method: 'DELETE' }),
+    true,
   );
 }
 

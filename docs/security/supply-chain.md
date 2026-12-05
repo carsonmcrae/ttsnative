@@ -5,6 +5,9 @@
 
 ## Controls
 
+The [dependency coverage matrix](dependency-coverage.md) lists the audit and publication gates.
+The [advisory tracking register](dependency-tracking.md) records remaining findings and review dates.
+
 | Control                                                                                                                                                                                                                                                          | Where                                                   |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | Exact npm versions, `save-exact`, committed `package-lock.json`                                                                                                                                                                                                  | `package.json`, `.npmrc`                                |
@@ -14,7 +17,7 @@
 | 14-day release cool-down: `exclude-newer = "14 days"` in both Python projects and `min-release-age=14` for npm                                                                                                                                                   | `apps/*/pyproject.toml`, `.npmrc`                       |
 | Pinned uv binary with SHA-256 for six platforms                                                                                                                                                                                                                  | `scripts/toolchain.json`                                |
 | Pinned model artifacts with SHA-256 and host allow-list                                                                                                                                                                                                          | `apps/server/src/ltts/modelstore/manifest.json`         |
-| `npm audit --audit-level=high`, `pip-audit` of the server environment and of both Chatterbox extras (OSV, no install)                                                                                                                                            | `npm run security` (`scripts/audit-worker.mjs`), CI     |
+| Production npm advisory gate, target-aware Python lock auditing, and optional pack and native inventory reports                                                                                                                                                  | `npm run security`, CI and release verification         |
 | Secret scanning (gitleaks), CodeQL (JS/TS + Python), dependency review on PRs (fails on high severity, covers both Python lockfiles)                                                                                                                             | `.github/workflows`                                     |
 | Dependabot release cool-downs (14 days for npm, the server and the Cargo crates, 30 for the Chatterbox worker, 7 for GitHub Actions) and grouped updates                                                                                                         | `.github/dependabot.yml`                                |
 | No language, runtime or package manager without its tooling: a file that brings in PHP, Ruby, Go, the JVM, .NET, a second JavaScript or Python package manager or a container image fails CI until its Dependabot entry, audit and scanner coverage come with it | `scripts/check-ecosystems.mjs`                          |
@@ -22,24 +25,24 @@
 | GitHub Actions pinned to commit SHAs                                                                                                                                                                                                                             | `.github/workflows`                                     |
 | Windows app: Tauri crates pinned exactly (each at least 14 days old when chosen), `Cargo.lock` committed, Rust toolchain pinned                                                                                                                                  | `apps/desktop/src-tauri`                                |
 | Windows app runtime: Python from python-build-standalone installed by the pinned uv (verified), server packages hash-checked from the lock, Kokoro by the model store; recorded in `desktop-runtime-manifest.json`                                               | `scripts/desktop/build-runtime.mjs`                     |
-| Release artifacts: SBOMs (web, server, worker, desktop shell), `SHA256SUMS.txt`, build provenance, update signature verified against the app's key                                                                                                               | `.github/workflows/release.yml`                         |
+| Release artifacts: SBOMs (web, server, Chatterbox CPU and CUDA, Voice Designer, desktop shell), `SHA256SUMS.txt`, build provenance, update signature verified against the app's key                                                                              | `.github/workflows/release.yml`                         |
 
 ## Known advisories in the optional Chatterbox environment
 
 `chatterbox-tts` 0.1.7 pins exact, older versions of its machine-learning stack. Where a patched
 release is compatible, the worker lifts the pin (`override-dependencies` in
 `apps/chatterbox-worker/pyproject.toml`; for torch a `dependency-metadata` entry, because an override
-would detach torch from the per-extra PyTorch index). `npm run security` audits both extras through
-`scripts/audit-worker.mjs`, against OSV because PyTorch's `+cpu` and `+cu126` builds are not on PyPI.
+would detach torch from the per-extra PyTorch index). `npm run security` audits both extras against
+OSV using the upstream versions for PyTorch's `+cpu` and `+cu126` builds.
 
-| Package           | Pinned by chatterbox    | Locked            | Why                                                                                               |
-| ----------------- | ----------------------- | ----------------- | ------------------------------------------------------------------------------------------------- |
-| diffusers         | 0.29.0                  | 0.38.0            | Two high-severity `trust_remote_code` advisories (GHSA-98h9-4798-4q5v, GHSA-7wx4-6vff-v64p)       |
-| safetensors       | 0.5.3                   | 0.8.0             | Required by diffusers 0.38                                                                        |
-| transformers      | 5.2.0                   | 5.11.0            | Four high-severity advisories below (5.11 rather than 5.10.x, which crashed on torch 2.6)         |
-| torch, torchaudio | 2.6.0 (`+cu124`)        | 2.11.0 (`+cu126`) | 18 of the 19 advisories below; torchaudio has no release after 2.11, so torch stops there too     |
-| Pillow            | No (diffusers needs it) | 13.0.0            | Nine advisories in 12.3.0, fixed only in 13.0.0 ([below](#pillow-13-2026-10-20))                  |
-| virtualenv        | No (via s3tokenizer)    | 21.14.10          | Four advisories in 21.14.5 and 21.14.7, fixed by 21.14.9 ([below](#virtualenv-211410-2026-10-21)) |
+| Package           | Pinned by chatterbox    | Locked                    | Why                                                                                               |
+| ----------------- | ----------------------- | ------------------------- | ------------------------------------------------------------------------------------------------- |
+| diffusers         | 0.29.0                  | 0.38.0                    | Two high-severity `trust_remote_code` advisories (GHSA-98h9-4798-4q5v, GHSA-7wx4-6vff-v64p)       |
+| safetensors       | 0.5.3                   | 0.8.0                     | Required by diffusers 0.38                                                                        |
+| transformers      | 5.2.0                   | 5.11.0                    | Four high-severity advisories below (5.11 rather than 5.10.x, which crashed on torch 2.6)         |
+| torch, torchaudio | 2.6.0 (`+cu124`)        | 2.13.0, 2.11.0 (`+cu126`) | PyTorch 2.13.0 fixes the remaining advisory. TorchAudio 2.11 uses the stable PyTorch ABI.         |
+| Pillow            | No (diffusers needs it) | 13.0.0                    | Nine advisories in 12.3.0, fixed only in 13.0.0 ([below](#pillow-13-2026-10-20))                  |
+| virtualenv        | No (via s3tokenizer)    | 21.14.10                  | Four advisories in 21.14.5 and 21.14.7, fixed by 21.14.9 ([below](#virtualenv-211410-2026-10-21)) |
 
 The cu126 build supports the same GPUs as cu124 did (sm_50 to sm_90, Maxwell through Hopper). Linux
 wheels now need glibc 2.28 or newer.
@@ -70,15 +73,14 @@ hash-pinned wheel). It made no TorchScript, `torch.export`, `torch.compile` or H
 | GHSA-fgcw-684q-jj6r / PYSEC-2026-2290 (high): LightGlue remote code    | transformers (5.5.0)        | No: no LightGlue model                                                                          | Fixed                                    |
 | GHSA-x9r9-c232-4q39 / PYSEC-2026-4174 (high): custom generate download | transformers (after 5.8.1)  | No: no `custom_generate`, offline mode                                                          | Fixed                                    |
 | GHSA-xrqw-3rrv-vx5w / PYSEC-2026-3929 (high): `save_pretrained` paths  | transformers (5.10.0)       | No: nothing is saved                                                                            | Fixed                                    |
-| GHSA-rrmf-rvhw-rf47 / PYSEC-2025-194 (low): `torch.jit.script`         | torch (2.13.0)              | No: never called (instrumented run, and no caller in Chatterbox, s3tokenizer or the model code) | **Ignored**                              |
+| GHSA-rrmf-rvhw-rf47 / PYSEC-2025-194 (low): `torch.jit.script`         | torch (2.13.0)              | No: never called (instrumented run, and no caller in Chatterbox, s3tokenizer or the model code) | Fixed in the Chatterbox worker           |
 | GHSA-h35f-9h28-mq5c / PYSEC-2026-3447: sdist `MANIFEST.in` bypass      | setuptools (83.0.0)         | No: the worker never builds an sdist                                                            | Fixed (84.0.0, overriding torch's `<82`) |
 
-The one **ignored** ID is passed to `pip-audit --ignore-vuln` in `scripts/audit-worker.mjs`, and the
-matching Dependabot alert is dismissed as "vulnerable code not used":
-
-- `PYSEC-2025-194`: the fix needs torch 2.13, which has no matching torchaudio; revisit when Chatterbox
-  drops torchaudio or torchaudio ships again. torchaudio 2.11 ships compiled extensions built against
-  torch 2.11, so `.github/dependabot.yml` holds the worker's torch below 2.12 until then.
+The CPU and CUDA 12.6 worker locks use PyTorch 2.13.0 with TorchAudio 2.11.0.
+[TorchAudio 2.11 uses PyTorch’s stable ABI](https://docs.pytorch.org/audio/main/installation.html#compatibility-matrix),
+which lets the worker use the patched PyTorch release with the existing TorchAudio wheels. The worker
+audit includes `PYSEC-2025-194` again. The separately downloaded Voice Designer runtime has its own
+audit inventory and its approved pack also uses the patched PyTorch version.
 
 setuptools moved to 84.0.0 (2026-10-19). torch declares `setuptools<82`, but only
 `torch.utils.cpp_extension` uses it, to build C++ extensions at runtime, which nothing here does.
@@ -138,17 +140,17 @@ diffusers accepts any Pillow. The licence is unchanged (MIT-CMU). Only Pillow mo
   someone to create an environment with the `virtualenv` command, give it a name holding `\$(...)`,
   and activate it in bash.
 - **The fix.** The lock first moved to 21.14.7 (2026-10-12) and, once that version was reported too,
-  to 21.14.10 (2026-10-17; no advisories are open against it), through a per-package exception to
+  to 21.14.10 (2026-10-17), through a per-package exception to
   the 14-day cool-down and a floor of `virtualenv>=21.14.9` in `override-dependencies`. Nothing else
-  in the lock changed, and `s3tokenizer` stays at 0.3.0. The exception line in `pyproject.toml` says
-  to drop it after 2026-10-31, when the release is two weeks old.
+  in the lock changed, and `s3tokenizer` stayed at 0.3.0. The later advisory GHSA-cx6f-vjhg-g3cc
+  also affects 21.14.10. The lock now takes 21.14.13, which fixes it.
 - **Still installed.** `uv sync --no-dev` leaves out only this project's own development group; it
   can't drop `pre-commit` or `virtualenv`, because `s3tokenizer` declares `pre-commit` as a runtime
-  requirement. Both stay in the environment, `virtualenv` at 21.14.10 and unused. Removing them would
+  requirement. Both stay in the environment, and `virtualenv` is unused. Removing them would
   take an override that marks `pre-commit` as never installed, as this file already does for gradio;
   that is a change for a later release, not a release-week one.
 - **Revisit.** Reassess if `s3tokenizer` drops the `pre-commit` requirement (then both packages can
-  leave the environment altogether), or if a newer advisory names 21.14.10.
+  leave the environment altogether), or if a newer advisory affects the locked version.
 
 ### Verification
 
@@ -178,25 +180,26 @@ install. The exception was removed on 2026-10-30, once the 14-day window covered
 
 `certifi` 2026.10.19 (uploaded 2026-10-20) fixes GHSA-6q48-6c7w-9gw2, which `pip-audit` began reporting
 against 2026.7.22 on 2026-10-20 and which failed the security job for every pull request. Both Python
-projects take it through a security exception (`exclude-newer-package`, cut-off 2026-10-21) rather than
-waiting out the cool-down; certifi is Mozilla's CA bundle as data, with no install-time code. Remove the
-exception after 2026-11-03.
+projects took it through a security exception (`exclude-newer-package`, cut-off 2026-10-21). Certifi is
+Mozilla's CA bundle as data, with no install-time code.
 
-`Pillow` 13.0.0 (uploaded 2026-10-16) comes into the worker through the same kind of security exception
-(cut-off 2026-10-17), for the [nine advisories above](#pillow-13-2026-10-20); it ships wheels, so nothing
-is built on install. Remove the exception after 2026-10-30. Dependabot runs uv with these settings, so
-its security update fails (`dependency_file_not_resolvable`) while the fixed release is still inside the
-window, as it did for Pillow; add the exception by hand.
+`Pillow` 13.0.0 (uploaded 2026-10-16) entered the worker through the same kind of security exception
+(cut-off 2026-10-17), for the [nine advisories above](#pillow-13-2026-10-20). It ships wheels, so nothing
+is built on install. Dependabot uses the repository's uv settings. When the only fix is inside the
+cool-down, Dependabot cannot resolve it, and a temporary exception can be reviewed manually.
 
 Security fixes on 2026-10-30, each through the same kind of exception and each with wheels only (nothing
 is built on install); Dependabot couldn't update them for the same reason:
 
-| Package               | Lock                                                                                 | Advisories                                                         | Release    | Remove the exception after |
-| --------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------ | ---------- | -------------------------- |
-| `filelock` 4.2.1      | server (dev: `pip-audit`'s cache) and worker (Hugging Face and torch download locks) | GHSA-v4x8-3wr5-3wq8 (high) and twelve more                         | 2026-10-17 | 2026-10-31                 |
-| `setuptools` 84.2.0   | worker                                                                               | GHSA-xmj3-9gf7-h52w (fixed since 84.1.0; legacy wheel installs)    | 2026-10-19 | 2026-11-02                 |
-| `virtualenv` 21.14.13 | worker (pre-commit only; never run)                                                  | GHSA-cx6f-vjhg-g3cc (high, a regression in 21.14.9)                | 2026-10-22 | 2026-11-05                 |
-| `brotli` 1.2.1        | worker                                                                               | GHSA-9v8h-qqgm-4m35 (critical: out-of-bounds write while decoding) | 2026-10-22 | 2026-11-05                 |
+| Package               | Lock                                                                                 | Advisories                                                         | Release    |
+| --------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------ | ---------- |
+| `filelock` 4.2.1      | server (dev: `pip-audit`'s cache) and worker (Hugging Face and torch download locks) | GHSA-v4x8-3wr5-3wq8 (high) and twelve more                         | 2026-10-17 |
+| `setuptools` 84.2.0   | worker                                                                               | GHSA-xmj3-9gf7-h52w (fixed since 84.1.0; legacy wheel installs)    | 2026-10-19 |
+| `virtualenv` 21.14.13 | worker (pre-commit only; never run)                                                  | GHSA-cx6f-vjhg-g3cc (high, a regression in 21.14.9)                | 2026-10-22 |
+| `brotli` 1.2.1        | worker                                                                               | GHSA-9v8h-qqgm-4m35 (critical: out-of-bounds write while decoding) | 2026-10-22 |
+
+On 2026-12-03, all six Python releases qualified under the ordinary 14-day window. Both projects
+removed their package-specific cool-down exceptions and kept the same locked package versions.
 
 `undici` 8.12.2 (2026-10-15) fixes GHSA-4w7w-5xrc-9h26, GHSA-2m5v-pch6-74hx, GHSA-qrxm-fqhp-jwvm,
 GHSA-xjj6-f33q-929c and GHSA-9fm3-97px-rjf6 within the cool-down; it comes only through `jsdom` in the
@@ -242,9 +245,78 @@ known advisories.
   -113724, fixed in 21.14.9). TTSNative never runs virtualenv (uv builds the environment), but the
   advisories fail the audit, so 21.14.10 (2026-10-17) comes in through a security exception
   (`exclude-newer-package`), re-locked with the same uv that wrote the lock so only virtualenv changes;
-  existing installs are offered the in-place update. Drop the exception after 2026-10-31.
+  existing installs were offered the in-place update. The worker later moved to 21.14.13 as recorded
+  in [the cool-down history](#release-cool-down).
 - **Licences:** see [license-inventory.md](license-inventory.md) for what the installer ships and the
   GPL/LGPL source offer.
+
+## Scorecard vulnerabilities and optional runtimes
+
+On December 3, 2026, [Scorecard alert #28](https://github.com/carsonmcrae/ttsnative/security/code-scanning/28)
+was open on `main` at `a000645`. The [Scorecard run](https://github.com/carsonmcrae/ttsnative/actions/runs/47143276925)
+uploaded one repository-level `VulnerabilitiesID` result for seven advisory IDs. The pinned action's
+[policy](https://github.com/ossf/scorecard-action/blob/23f22cd43608bae7a1f1fa2603d7314dee9538a5/policies/template.yml)
+requires 10/10 for that check to stop reporting. The development branch fixes
+[GHSA-rrmf-rvhw-rf47](https://github.com/advisories/GHSA-rrmf-rvhw-rf47) in Chatterbox and Voice Designer
+with PyTorch 2.13.0. Scorecard scans the Chatterbox `uv.lock`. Voice Designer's separate Windows manifest
+was audited directly against OSV.
+
+### Rust advisories still in the desktop lock
+
+The [direct installer build](https://github.com/carsonmcrae/ttsnative/actions/runs/47035987919/job/144012385308)
+and [Store build](https://github.com/carsonmcrae/ttsnative/actions/runs/47035987919/job/144012385245)
+for the 2.5.0 candidate downloaded `chrono` but compiled none of the six affected crates. The
+[Windows Cargo audit](https://github.com/carsonmcrae/ttsnative/actions/runs/47035763480/job/144011421615)
+passed with no advisory ignores. The development branch still locks the same versions for these
+six crates. A direct OSV query of all 494 registry packages in the development `Cargo.lock` found
+the same six advisories after grouping aliases. The Linux and BSD dependency paths need their own
+checks before distributing native builds.
+
+| Advisory                                                                   | Locked crate and owner                                                                                 | Exposure and supported path                                                                                                                                                                                                                                                                              |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543.html) | `chrono` 0.4.45 through optional `serde_with` 3.24.0 support in `tauri-utils` 2.10.2                   | The Windows build does not select the Chrono feature. RustSec lists all versions as unmaintained. The upstream owners can remove the optional dependency or replace it with `jiff` or `time`. Check the feature graph again if Tauri changes.                                                            |
+| [RUSTSEC-2024-0429](https://rustsec.org/advisories/RUSTSEC-2024-0429.html) | `glib` 0.18.5 through the Linux/BSD GTK and WebKit paths in Tauri, Wry, Tao, menu and indicator crates | The advisory covers unsoundness in the affected GLib iterator. `glib` 0.20.0 and later are patched. Qualify the full Tauri 2.13.0 graph after its December 12 cooldown. Its upstream lock uses `glib` 0.22.11. Check every resolved path and validate windowing and desktop integration before updating. |
+| [RUSTSEC-2024-0370](https://rustsec.org/advisories/RUSTSEC-2024-0370.html) | `proc-macro-error` 1.0.4 through `glib-macros` 0.18.5 and `gtk3-macros` 0.18.2                         | Unmaintained build dependency on the Linux/BSD GTK paths. RustSec lists no patched release. The macro crates in Tauri 2.13.0's upstream lock no longer require it. Verify its removal from TTSNative's lock during the same upgrade.                                                                     |
+| [RUSTSEC-2026-0371](https://rustsec.org/advisories/RUSTSEC-2026-0371.html) | `zbus_names` 4.3.4 through `zbus` and `zbus_macros` 5.19.0                                             | Unmaintained D-Bus name library. It moved into `zbus` 6 as `names`. Both the opener and single-instance plugin paths must migrate.                                                                                                                                                                       |
+| [RUSTSEC-2026-0370](https://rustsec.org/advisories/RUSTSEC-2026-0370.html) | `zvariant` 5.15.0 through `zbus`, `zbus_macros` and `zbus_names`                                       | Unmaintained D-Bus wire library. It moved into `zbus` 6 as `wire`. Both plugin paths must migrate.                                                                                                                                                                                                       |
+| [RUSTSEC-2026-0372](https://rustsec.org/advisories/RUSTSEC-2026-0372.html) | `zvariant_derive` 5.15.0 through `zvariant`                                                            | Unmaintained build dependency for D-Bus derives. The macros moved into `zbus` 6. Both plugin paths must migrate.                                                                                                                                                                                         |
+
+`tauri-plugin-opener` 2.7.3 brings in D-Bus on Linux/BSD. `tauri-plugin-single-instance` 2.5.5 brings it
+in on Linux. Both currently require `zbus` 5.x. Follow the
+[upstream migration](https://github.com/tauri-apps/plugins-workspace/issues/3716) and validate opener
+behavior and single-instance forwarding after both paths can upgrade. The
+[Tauri 2.13.0 upstream lock](https://github.com/tauri-apps/tauri/blob/tauri-v2.13.0/Cargo.lock)
+is evidence for the GTK candidate. TTSNative still needs to resolve and audit its own lock.
+
+### Voice Designer dependencies with upstream constraints
+
+The Windows pack installs PyTorch 2.13.0 on CUDA 12.6 and keeps TorchAudio 2.11.0. It also updates
+setuptools to 84.2.0 and wheel to 0.46.3 and installs the pinned `packaging` before offline source
+builds. These changes address the reported PyTorch, setuptools and wheel advisories in that pack.
+On December 3, 2026, the source app installed the pack from hash-verified files on Windows and
+`uv pip check` passed for all 90 packages. The RTX 3080 generated a synthetic audition, then a new
+app instance generated speech using the saved voice. Both outputs passed automated WAV checks.
+
+The published Qwen package still requires Accelerate 1.12.0 and Transformers 4.57.3. Upgrading either
+beyond those pins requires a supported Qwen update or a separately qualified replacement.
+[Published Qwen package](https://pypi.org/project/qwen-tts/0.1.1/) · [Accelerate advisory](https://osv.dev/vulnerability/GHSA-4j2p-28q2-5m79)
+
+The patched Pillow 13.0.0 needs a compatible Gradio version.
+Gradio 6.32.0 accepts Pillow 13 but requires Hugging Face Hub 1.16 or later, which conflicts with
+Transformers 4.57.3's requirement for Hub below 1.0. The combined runtime must resolve cleanly before
+changing those pins. These findings are separate from the seven in Scorecard #28.
+
+The installed worker loads hash-verified, unsharded safetensors from fixed local paths. It disables
+Hub network access and remote model code and does not start the upstream Gradio demo. These constraints
+reduce exposure to the reported model-loading and image paths. The affected packages remain installed.
+
+### Verifying closure
+
+After the maintainer integrates the dependency fixes, check the next successful Scorecard upload on
+`main` for the integrated commit. With only the PyTorch finding cleared, the six Rust advisories can
+still produce `VulnerabilitiesID` and keep #28 open. Verify automatic closure only after the same
+`supply-chain/local` category uploads a result without that finding. Check the analyzed commit,
+category and alert instances if a clean upload leaves #28 open.
 
 ## Updating dependencies
 
@@ -267,7 +339,7 @@ The root `package.json` has two npm `overrides` for peer ranges that lag behind:
 
 ### minimatch 11.0.9 (2026-11-17)
 
-The scoped override minimatch@^10.0.0 takes 11.0.9 to fix GHSA-g3hv-75wg-m249 (Dependabot #70)
+The former scoped override `minimatch@^10.0.0` took 11.0.9 to fix GHSA-g3hv-75wg-m249 (Dependabot #70)
 and three later upstream advisories: [quadratic compilation](https://github.com/isaacs/minimatch/security/advisories/GHSA-cf2h-pxjq-68xw),
 [cache growth](https://github.com/isaacs/minimatch/security/advisories/GHSA-hqmv-qgp3-jx75), and
 [escaping](https://github.com/isaacs/minimatch/security/advisories/GHSA-c859-jr93-m5j4). The later
@@ -276,20 +348,29 @@ fixes all four is 11.0.8; 11.0.9 also corrects numeric extglob matching.
 
 The three affected copies belong to ESLint, its config-array helper and typescript-eslint. They are
 development tools and are not included in the Windows runtime. Existing 3.x and 5.x users remain
-unchanged, and the selected lint-file set is unchanged. Remove the override when the consuming tools
-declare a patched range themselves.
+unchanged, and the selected lint-file set is unchanged.
 
-There is no fixed release outside the 14-day window. Package-specific security exceptions in .npmrc
-allow minimatch 11.0.9 (2026-11-16) and its required @isaacs/nonrecursive-glob-match 1.1.0
-(2026-11-05), while retaining the cool-down for every other package. Remove those exceptions after
-2026-12-01 and 2026-11-20 respectively. Both use BlueOak-1.0.0, support the project's Node version,
-and have no preinstall, install or postinstall hooks. Install scripts remain disabled; the lock keeps
+On 2026-12-03, the move to typescript-eslint 8.73.0 let all three consumers use minimatch 11 under
+their own declared ranges. The scoped override was removed and the lock kept all three copies at
+11.0.9. Some earlier 11.x releases satisfy those ranges, so confirm that these copies stay on
+11.0.8 or later when updating the lock.
+[typescript-estree 8.73.0 manifest](https://github.com/typescript-eslint/typescript-eslint/blob/v8.73.0/packages/typescript-estree/package.json)
+
+When the override landed, the fixed releases were inside the 14-day window. Package-specific
+exceptions in `.npmrc` allowed minimatch 11.0.9 (2026-11-16) and `@isaacs/nonrecursive-glob-match`
+1.1.0 (2026-11-05). The exceptions were removed on 2026-12-03 after both releases qualified under
+the ordinary window. Both use BlueOak-1.0.0, support the project's Node version, and have no
+preinstall, install or postinstall hooks. Install scripts remain disabled, and the lock keeps
 brace-expansion at the mature 5.0.12 release.
 
 The OpenTelemetry alerts #68 and #69 are already addressed by pull request #106: both Python locks
 contain opentelemetry-api 1.45.2, the patched release for GHSA-mf5v-w3w3-f6cg.
 
 ### picomatch 4.0.7 (2026-11-17 assessment)
+
+**Update (2026-12-03).** GitHub withdrew [GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)
+on November 18 after determining it was not a security issue. The assessment below records what
+was known on November 17.
 
 Dependabot #71 concerns [GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)
 (CVE-2026-112366): repeated single-branch extglob patterns can cause exponential regular-expression
@@ -316,9 +397,7 @@ matches GitHub's [default development-dependency auto-triage rule](https://docs.
 and [published criteria](https://docs.github.com/en/code-security/reference/supply-chain-security/criteria-for-preset-rules),
 although the alert API does not identify the applied rule. The normal security command's
 `npm audit --omit=dev` excludes this dependency, so a passing production audit does not clear this
-advisory. Recheck the advisory, upstream fix and npm releases before the next dependency update;
-adopt a published compatible patch when available, with the usual lock review and build/test
-verification.
+advisory at the time of the assessment.
 
 ## Updating a model
 

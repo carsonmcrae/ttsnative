@@ -14,6 +14,7 @@ from itertools import chain
 from pydantic import Field
 
 from ltts.common import ApiModel
+from ltts.documents.markdown_indents import INDENT_SPACE
 from ltts.documents.structures import BlockKind, Extraction
 
 MAX_MARKDOWN_DRAFT_CHARS = 2_000_000
@@ -54,14 +55,16 @@ def reading_sample(extraction: Extraction) -> MarkdownReadingPreview:
         if remaining <= 0 or index >= _SAMPLE_LINES:
             truncated = True
             break
-        words = block.text[:remaining]
+        prefix = INDENT_SPACE if block.indentation == "indent" and not previous_line else ""
+        display = prefix + block.text
+        words = display[:remaining]
         if previous_line:
             paragraphs[-1].text += "\n" + words
         else:
             paragraphs.append(MarkdownPreviewBlock(kind=block.kind, text=words))
         previous_line = block.line_break
         remaining -= len(words) + 1
-        if len(words) < len(block.text):
+        if len(words) < len(display):
             truncated = True
             break
     return MarkdownReadingPreview(title=extraction.title or "Document", blocks=paragraphs, truncated=truncated)

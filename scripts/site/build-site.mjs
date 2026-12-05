@@ -7,8 +7,8 @@
  *   drops sections whose files are missing (`<!-- requires: … -->` … `<!-- /requires -->`); fills in
  *   %BASE_URL% (the address Pages reports, so a custom domain is picked up automatically); adds the
  *   Windows download, the latest version and the release history, one page per version plus the index
- *   (releases.mjs; with `--releases github` only published releases and a verified installer,
- *   otherwise no installer is advertised) and the Microsoft Store listing once it is live (store.mjs);
+ *   (releases.mjs; with `--releases github` only published releases and verified installers,
+ *   otherwise the Windows link leads to the public download page) and the live Store listing;
  *   builds the public guides and verifies canonical pages before writing sitemap.xml and robots.txt.  Usage: `node scripts/site/build-site.mjs --out _site --base-url https://example.com [--releases github]
  *   [--expect-installer X.Y.Z]` (the last fails the build unless that version's installer is advertised).
  * Does NOT belong: The page content (site/) or deployment (.github/workflows/pages.yml).
@@ -21,6 +21,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
@@ -31,6 +32,7 @@ import {
   fillDownload,
   fillHead,
   fillLatest,
+  fillOlderInstallers,
   fillReleasePage,
   githubReleases,
   releasePages,
@@ -40,7 +42,14 @@ import {
 } from './releases.mjs';
 import { fillStore, storeListing } from './store.mjs';
 import { fillHomeDiscovery, fillPageDiscovery, robotsText } from './discovery.mjs';
-import { brokenLinks, checkReleaseFlags, pageProblems, sitemap } from './checks.mjs';
+import {
+  brokenLinks,
+  checkPublicAssets,
+  checkReleaseFlags,
+  pageProblems,
+  referencedMedia,
+  sitemap,
+} from './checks.mjs';
 import { renderPublicGuides } from './guides.mjs';
 import { fillPublicVideos } from './videos.mjs';
 
@@ -67,31 +76,45 @@ export function applyRequirements(/** @type {string} */ html, /** @type {string}
 
 /**
  * After a release, the Pages run is told which installer it must find (`--expect-installer`), so a
- * site that would not advertise the new version fails visibly instead of quietly keeping the old
- * download.
+ * site that would not advertise the new version and its verification files fails visibly.
  * @param {import('./releases.mjs').Installer | null} installer
  */
-function installerAsExpected(installer) {
+async function installerAsExpected(installer) {
   if (!process.argv.includes('--expect-installer')) return true;
   const expected = option('--expect-installer');
-  if (installer?.version === expected) return true;
-  console.error(
-    `expected the Windows installer ${expected} to be published; found ${installer ? installer.version : 'none'}`,
+  if (installer?.version !== expected) {
+    console.error(
+      `expected the Windows installer ${expected} to be published; found ${installer ? installer.version : 'none'}`,
+    );
+    return false;
+  }
+  const { checksums, signature } = installer;
+  if (!checksums || !signature) {
+    console.error(`expected version-pinned checksums and an updater signature for ${expected}`);
+    return false;
+  }
+  const responses = await Promise.all(
+    [checksums, signature].map((url) => fetch(url, { method: 'HEAD', redirect: 'follow' })),
   );
+  if (responses.every((response) => response.ok)) return true;
+  console.error(`could not reach the published checksums or updater signature for ${expected}`);
   return false;
 }
 
-/** Published release notes (drafts never) and the installer to advertise, if any. */
+/** Release notes and installer links for the selected build mode. */
 async function releaseInfo() {
   const finished = readReleases().releases.filter((release) => !release.draft);
   const known = finished.map((release) => release.version);
   const mode = process.argv.includes('--releases') ? option('--releases') : 'local';
-  if (mode === 'local') return { releases: finished, installer: null, known, github: false };
+  if (mode === 'local') {
+    return { releases: finished, installer: null, olderInstallers: [], known, github: false };
+  }
   if (mode !== 'github') throw new Error('Unknown --releases mode: ' + mode);
-  const { published, installer } = await githubReleases();
+  const { published, installer, installers } = await githubReleases();
   return {
     releases: finished.filter((release) => published.has(release.version)),
     installer,
+    olderInstallers: installer ? installers.slice(1) : installers,
     known,
     github: true,
   };
@@ -105,28 +128,20 @@ async function releaseInfo() {
 function copyMedia(out, guides) {
   const media = path.join(repoRoot, 'docs', 'media');
   mkdirSync(path.join(out, 'media'), { recursive: true });
-  for (const file of readdirSync(media).filter(
-    (f) => /\.(mp4|webp|vtt)$/.test(f) || f === 'social-preview.png',
-  )) {
-    copyFileSync(path.join(media, file), path.join(out, 'media', file));
-  }
-  // Only the screenshots the pages use: docs/images also holds ones meant for the README.
+  const templates = path.join(repoRoot, 'site');
   const sources = [
-    ...['index.html', '404.html', 'features/index.html'].map((page) =>
-      readFileSync(path.join(out, page), 'utf8'),
-    ),
+    ...readdirSync(templates, { encoding: 'utf8', recursive: true })
+      .filter((file) => file.endsWith('.html'))
+      .map((file) => readFileSync(path.join(templates, file), 'utf8')),
     ...guides.map((guide) => guide.html),
   ];
-  const wanted = new Set(
-    sources.flatMap((html) => [...html.matchAll(/images\/([\w.-]+)/g)].map((m) => String(m[1]))),
-  );
-  const tutorials = new Set(
-    sources.flatMap((html) =>
-      [...html.matchAll(/tutorials\/([a-z0-9-]+\.(?:mp4|webp|vtt))/g)].map((match) =>
-        String(match[1]),
-      ),
-    ),
-  );
+  const publishedMedia = referencedMedia(sources, 'media', 'mp4|webm|webp|vtt|png|jpe?g|svg|mp3');
+  for (const file of readdirSync(media)) {
+    if (publishedMedia.has(file))
+      copyFileSync(path.join(media, file), path.join(out, 'media', file));
+  }
+  const wanted = referencedMedia(sources, 'images', 'webp|png|jpe?g|svg');
+  const tutorials = referencedMedia(sources, 'tutorials', 'mp4|webp|vtt');
   if (tutorials.size) mkdirSync(path.join(out, 'tutorials'), { recursive: true });
   for (const file of tutorials) {
     copyFileSync(
@@ -142,6 +157,14 @@ function copyMedia(out, guides) {
 
 /** @param {string} out @param {string} base @param {(html: string, page: string) => string} fill @param {boolean} writersPublished */
 function renderSections(out, base, fill, writersPublished) {
+  const blogBack = readFileSync(
+    path.join(repoRoot, 'site', 'partials', 'blog-back.html'),
+    'utf8',
+  ).trimEnd();
+  const blogCredit = readFileSync(
+    path.join(repoRoot, 'site', 'partials', 'blog-credit.html'),
+    'utf8',
+  ).trimEnd();
   const sections = [
     {
       page: 'features/index.html',
@@ -174,6 +197,13 @@ function renderSections(out, base, fill, writersPublished) {
       kind: /** @type {const} */ ('blog'),
     },
   ];
+  sections.push({
+    page: 'blog/read-your-writing-aloud/index.html',
+    title: 'How to proofread by listening to your writing aloud',
+    description:
+      'Catch repeated words, awkward sentences, and stiff dialogue by listening to your draft with free text-to-speech.',
+    kind: 'blog',
+  });
   const writersPost = 'blog/tts-for-writers/index.html';
   if (writersPublished) {
     sections.push({
@@ -186,9 +216,13 @@ function renderSections(out, base, fill, writersPublished) {
   } else {
     rmSync(path.join(out, writersPost));
     rmSync(path.join(out, 'blog/tts-for-writers/writing-desk.png'));
+    rmSync(path.join(out, 'blog/tts-for-writers/cover.webp'));
   }
   return sections.map((post) => {
-    const html = fill(readFileSync(path.join(out, post.page), 'utf8'), post.page);
+    const template = readFileSync(path.join(out, post.page), 'utf8')
+      .replaceAll('<!-- blog:back -->', () => blogBack)
+      .replaceAll('<!-- blog:credit -->', () => blogCredit);
+    const html = fill(template, post.page);
     const discovered = fillPageDiscovery(html, base, post);
     return {
       page: post.page,
@@ -213,6 +247,7 @@ function addNavigation(pages, base, navigation) {
         ? '<a class="skip" href="#main">Skip to content</a>\n    '
         : '';
     entry.html = entry.html.replace(/<main\b/, (main) => skip + header + '    ' + main);
+    entry.html = entry.html.replace(/(<main\b[^>]*\bid="main")/, '$1 tabindex="-1"');
   }
 }
 
@@ -282,8 +317,8 @@ async function main() {
   const guides = renderPublicGuides();
   copyMedia(out, guides);
 
-  const { releases, installer, known, github } = await releaseInfo();
-  if (!installerAsExpected(installer)) {
+  const { releases, installer, olderInstallers, known, github } = await releaseInfo();
+  if (!(await installerAsExpected(installer))) {
     process.exitCode = 1;
     return;
   }
@@ -306,21 +341,16 @@ async function main() {
       readFileSync(path.join(repoRoot, 'apps', 'desktop', 'store', 'identity.json'), 'utf8'),
     ),
   );
-  // The store blocks sit inside the download section, so they are decided once that section is.
   const fill = (/** @type {string} */ html, /** @type {string} */ page) => {
     checkReleaseFlags(html);
-    return fillLatest(
-      fillStore(
-        fillDownload(
-          undecided(
-            applyConditions(applyRequirements(fillHead(html, shared, page), out), released),
-          ),
-          installer,
-        ),
-        listing,
-      ),
-      latest,
-    ).replaceAll('%BASE_URL%', () => base);
+    const content = undecided(
+      applyConditions(applyRequirements(fillHead(html, shared, page), out), released),
+    );
+    const download = fillOlderInstallers(
+      fillDownload(content, installer, !github),
+      olderInstallers,
+    );
+    return fillLatest(fillStore(download, listing), latest).replaceAll('%BASE_URL%', () => base);
   };
   const pages = renderBasePages(out, base, fill, installer, listing);
   const template = readFileSync(path.join(out, 'releases.html'), 'utf8');
@@ -351,7 +381,16 @@ async function main() {
   writeVerifiedPages(pages, out, base);
   writeFileSync(path.join(out, 'sitemap.xml'), sitemap(pages, base));
   writeFileSync(path.join(out, 'robots.txt'), robotsText(base));
-  const offered = installer ? `Windows installer ${installer.version}` : 'no Windows installer';
+  const publicAssets = readdirSync(out, { encoding: 'utf8', recursive: true }).flatMap((file) => {
+    const stat = statSync(path.join(out, file));
+    return stat.isFile() ? [{ file, size: stat.size }] : [];
+  });
+  checkPublicAssets(publicAssets);
+  const offered = installer
+    ? `Windows installer ${installer.version}`
+    : github
+      ? 'no current Windows installer'
+      : 'Windows links to public downloads';
   console.log(
     `Site built in ${path.relative(repoRoot, out) || out} for ${base} (${releases.length} releases, ${offered})`,
   );

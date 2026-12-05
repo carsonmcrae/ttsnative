@@ -109,7 +109,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   try {
     return (await response.json()) as T;
   } catch (error) {
-    reportError(error, 'http', 'invalid_response');
+    if (!options.signal?.aborted) reportError(error, 'http', 'invalid_response');
     throw error;
   }
 }

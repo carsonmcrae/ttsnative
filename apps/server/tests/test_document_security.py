@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Carson McRae
 """Purpose: Adversarial document tests — hostile archives, XML attacks and parser isolation.
 
-Scope: Zip bombs (ratio and total size), entry-count limits, encrypted members, path-traversal
+Scope: Bounded ZIP compatibility and recovery, ratio and total size limits, encrypted members, path-traversal
 member names, billion-laughs/XXE entity declarations in EPUB and DOCX, and the sandboxed
 extraction process (success, timeout, crash containment). Also checks that document text is
 treated purely as data (instruction-like text is read, never acted upon).
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import io
 import zipfile
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -33,6 +34,29 @@ def write(tmp_path: Path, name: str, data: bytes) -> Path:
     path = tmp_path / name
     path.write_bytes(data)
     return path
+
+
+@pytest.mark.parametrize("compression", [zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA], ids=["bzip2", "lzma"])
+@pytest.mark.parametrize("doc_type", [DocumentType.DOCX, DocumentType.EPUB])
+def test_bounded_compressed_document_remains_readable_after_size_refusal(
+    tmp_path: Path, compression: int, doc_type: DocumentType
+) -> None:
+    text = "A short synthetic chapter."
+    if doc_type == DocumentType.DOCX:
+        source = make_docx(tmp_path / "source.docx", [("Normal", text)])
+    else:
+        source = write(tmp_path, "source.epub", make_epub([("Sample", f"<p>{text}</p>")]))
+    candidate = tmp_path / f"compressed.{doc_type.value}"
+    with zipfile.ZipFile(source) as original, zipfile.ZipFile(candidate, "w") as archive:
+        for name in original.namelist():
+            method = zipfile.ZIP_STORED if name == "mimetype" else compression
+            archive.writestr(name, original.read(name), compress_type=method)
+
+    with pytest.raises(DocumentExtractionError) as error:
+        extract(candidate, doc_type, "sample", replace(LIMITS, max_archive_uncompressed_bytes=128))
+    assert error.value.code == "archive_limits"
+    recovered = extract(candidate, doc_type, "sample", LIMITS)
+    assert text in [block.text for section in recovered.sections for block in section.blocks]
 
 
 @pytest.mark.parametrize("kind", ["docx", "epub"])

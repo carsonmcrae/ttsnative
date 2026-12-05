@@ -22,7 +22,9 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Banner } from '@/components/ui/Feedback';
 import { ExportStatus, FfmpegHelp } from '@/features/exports/ExportStatus';
+import { useForegroundExportSound } from '@/features/exports/useForegroundExportSound';
 import { RESUMABLE } from '@/features/exports/exportText';
+import { announceOperation } from '@/lib/operationSounds';
 import { AudiobookDetails, useDetailsDraft } from './AudiobookDetails';
 import type { ExportChoices } from './ExportOptions';
 import { choicesToRequest, ExportOptions } from './ExportOptions';
@@ -76,6 +78,7 @@ export function ExportDialog({
   const startingNow = useRef(false); // guards the moment before `starting` re-renders
   const start = useStartExport();
   const job = useJob(jobId);
+  const watchExport = useForegroundExportSound(job.data, open);
   const stopped = job.data ? RESUMABLE.has(job.data.status) : false;
   const saved = useExportDetail(jobId, stopped);
 
@@ -98,8 +101,11 @@ export function ExportDialog({
         ...choicesToRequest(current, currentSection),
         useCover: true,
       });
+      announceOperation('started');
+      watchExport(created);
       setJobId(created.id);
     } catch (error) {
+      announceOperation('failed');
       setProblem(error);
     } finally {
       startingNow.current = false;
@@ -113,6 +119,7 @@ export function ExportDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Export audio"
+      size="lg"
       description="Generate the whole document (or part of it) with the current voice and download it."
       footer={
         <>
@@ -147,8 +154,12 @@ export function ExportDialog({
         {job.data ? (
           <ExportStatus
             job={job.data}
+            observing={open}
             saved={stopped ? saved.data : undefined}
-            onResumed={(resumed) => setJobId(resumed.id)}
+            onResumed={(resumed) => {
+              watchExport(resumed);
+              setJobId(resumed.id);
+            }}
           />
         ) : null}
         {jobId ? (

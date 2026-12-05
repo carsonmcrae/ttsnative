@@ -20,6 +20,7 @@ import { Skeleton, StatusRegion } from '@/components/ui/Feedback';
 import { Switch } from '@/components/ui/Field';
 import { Slider } from '@/components/ui/Slider';
 import { cn } from '@/lib/cn';
+import { SfxPlaybackNotice } from './SfxPlaybackNotice';
 import { pluralize } from '@/lib/format';
 import { EffectDialog } from './EffectDialog';
 import { EffectRow, SuggestionRow } from './EffectRows';
@@ -347,11 +348,7 @@ export function SoundPanel({
         </Button>
       </div>
       <AnalysisNote result={analyse.data} />
-      {state.notice ? (
-        <p role="alert" className="text-[13px] font-medium text-danger">
-          {state.notice.message}
-        </p>
-      ) : null}
+      {state.notice ? <SfxPlaybackNotice notice={state.notice} /> : null}
       {error ? <FailureBanner error={error} /> : null}
       {arrangement.isPending ? <Skeleton className="h-16" /> : null}
       {arrangement.isError ? <FailureBanner error={arrangement.error} /> : null}
