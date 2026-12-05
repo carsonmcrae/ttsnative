@@ -11,7 +11,8 @@ import { seriousViolations } from './helpers';
 test('protects a composed manuscript and recovers a previous draft as a separate book', async ({
   page,
 }, testInfo) => {
-  const title = 'The Lantern Ledger';
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const title = `The Lantern Ledger — attempt ${testInfo.retry + 1}`;
   const author = 'Synthetic Author';
   const firstText = 'Mara recorded a **bright light** in the north tower.';
   const secondText = 'At dusk, the *harbor master* set out for the point.';
@@ -53,16 +54,24 @@ test('protects a composed manuscript and recovers a previous draft as a separate
   const protection = page.getByRole('region', { name: 'Manuscript protection' });
   await expect(protection.getByRole('checkbox')).toBeChecked();
   await protection.getByRole('button', { name: 'Show folder backups' }).click();
-  const earlier = protection.getByRole('listitem').filter({ hasText: '2 chapters' });
+  const earlier = protection
+    .getByRole('listitem')
+    .filter({ hasText: title })
+    .filter({ hasText: '2 chapters' });
   await expect(earlier).toContainText(title);
   await page.screenshot({ path: testInfo.outputPath('manuscript-protection.png') });
   await earlier.getByRole('button', { name: 'Review recovery' }).click();
   const recovery = page.getByRole('dialog', { name: 'Recover this manuscript?' });
   await expect(recovery).toContainText(author);
+  await recovery.evaluate(async (dialog) => {
+    await Promise.all(
+      dialog.getAnimations({ subtree: true }).map((animation) => animation.finished),
+    );
+  });
   expect(await seriousViolations(page)).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('manuscript-recovery.png') });
   await recovery.getByRole('button', { name: 'Recover manuscript' }).click();
-  await protection.getByRole('link', { name: /Open The Lantern Ledger/ }).click();
+  await protection.getByRole('link', { name: `Open ${title} (recovered)`, exact: true }).click();
   await expect(page).not.toHaveURL(originalUrl);
   await expect(page.getByLabel('Author (optional)')).toHaveValue(author);
 

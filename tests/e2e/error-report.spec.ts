@@ -8,6 +8,8 @@
 import { expect, test } from '@playwright/test';
 import { pasteText } from './helpers';
 
+test.use({ serviceWorkers: 'block' });
+
 const reference = 'TTS-0123456789abcdef';
 const sensitive = [
   'Synthetic private document title',
@@ -36,7 +38,9 @@ for (const suffix of ['', ' @mobile']) {
       // Simulate GitHub being unavailable. A background request would still be observed by the test.
       await context.route(`${github}/**`, (route) => route.abort('internetdisconnected'));
       let localFailure = true;
-      await page.route('**/api/documents/*/ignored-text?*', async (route) => {
+      const ignoredText = (url: URL) =>
+        /^\/api\/documents\/[^/]+\/ignored-text$/.test(url.pathname);
+      await context.route(ignoredText, async (route) => {
         if (!localFailure) {
           await route.continue();
           return;

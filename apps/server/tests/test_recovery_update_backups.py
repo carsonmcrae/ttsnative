@@ -119,6 +119,28 @@ def test_rotation_defers_busy_copy_and_keeps_previous_backups_when_creation_fail
     assert actual == {retained[-1], fourth, response.json()["id"]}
 
 
+def test_rotation_rechecks_the_candidate_after_taking_its_lock(
+    client: TestClient, services: Services, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    response = client.post(ROUTE, json=PRE_UPDATE)
+    assert response.status_code == 201
+    oldest = response.json()["id"]
+    for _ in range(2):
+        assert client.post(ROUTE, json=PRE_UPDATE).status_code == 201
+    path = services.db.path.parent / "recovery" / "portable" / f"{oldest}.zip"
+    enumerate_backups = recovery_portable_router.tracked_update_backups
+
+    def replace_after_enumeration(root: Path) -> list[tuple[Path, recovery_update_backups.UpdateBackupRecord]]:
+        tracked = list(enumerate_backups(root))
+        path.write_bytes(b"replacement after enumeration")
+        return tracked
+
+    with monkeypatch.context() as changed:
+        changed.setattr(recovery_portable_router, "tracked_update_backups", replace_after_enumeration)
+        assert client.post(ROUTE, json=PRE_UPDATE).status_code == 201
+    assert path.read_bytes() == b"replacement after enumeration"
+
+
 def test_automatic_backup_ignores_unresolvable_tracking_metadata(
     client: TestClient, services: Services, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -100,7 +100,10 @@ test('indents with Tab in both editors and keeps the prose after reopening @cros
   await page.keyboard.press('ControlOrMeta+Shift+z');
   expect(await paragraphs.nth(1).textContent()).toBe(reply);
 
-  await page.keyboard.press('Home');
+  // Home is a platform-dependent visual movement command. Set the intended paragraph boundary.
+  await paragraphs.nth(1).evaluate((paragraph) => {
+    document.getSelection()?.collapse(paragraph.firstChild!, 0);
+  });
   await expect.poll(() => chapter.evaluate(() => window.getSelection()?.anchorOffset)).toBe(0);
   await page.keyboard.press('Tab');
   expect(await paragraphs.nth(1).textContent()).toBe(`\u2003${reply}`);

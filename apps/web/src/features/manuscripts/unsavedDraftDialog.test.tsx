@@ -7,10 +7,43 @@
  */
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { desktop } from '@/lib/desktop';
 import { json, mockApi, renderWithApp } from '@/test/render';
 import type { Manuscript, ManuscriptWrite } from './manuscriptData';
 import ManuscriptsPage from './ManuscriptsPage';
+import { UnsavedDraftDialog } from './UnsavedDraftDialog';
+
+it('reports dirty drafts and in-flight saves to the desktop and clears the flag on unmount', async () => {
+  vi.stubGlobal('__TTSNATIVE_DESKTOP__', true);
+  const sync = vi.spyOn(desktop, 'setDraftDirty').mockResolvedValue(undefined);
+  try {
+    const props = {
+      dirty: false,
+      saving: false,
+      saveAndLeave: vi.fn(),
+      error: null,
+      conflict: false,
+    };
+    const view = renderWithApp(<UnsavedDraftDialog {...props} />);
+    expect(sync).toHaveBeenLastCalledWith(false);
+    view.unmount();
+
+    const dirty = renderWithApp(<UnsavedDraftDialog {...props} dirty />);
+    expect(sync).toHaveBeenLastCalledWith(true);
+    dirty.unmount();
+    expect(sync).toHaveBeenLastCalledWith(false);
+
+    sync.mockRejectedValueOnce(new Error('Native window stopped accepting commands'));
+    const saving = renderWithApp(<UnsavedDraftDialog {...props} saving />);
+    expect(sync).toHaveBeenLastCalledWith(true);
+    saving.unmount();
+    expect(sync).toHaveBeenLastCalledWith(false);
+  } finally {
+    sync.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
 
 it('keeps a draft after Save and leave fails, then saves and continues on retry', async () => {
   const chapter = { id: 'd'.repeat(32), title: 'The visit', text: 'The train was late.' };
