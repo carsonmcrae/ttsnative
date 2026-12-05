@@ -12,6 +12,9 @@ the [security policy](../../SECURITY.md) for reports that are still private.
 
 ## The flow
 
+For a reusable branch-to-production checklist with evidence fields and owner approval points, see
+the [branch closeout and release rollout guide](release-rollout.md).
+
 1. Development happens on a branch.
 2. The pull request adds a **change file** (`npm run change -- minor`) that declares its bump and its
    notes: plain-language entries for users, technical ones for developers. See
