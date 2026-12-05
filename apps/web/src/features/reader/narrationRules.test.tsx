@@ -5,7 +5,7 @@
  * Scope: Rule independence, validation, server updates, preview and reader integration.
  * Does NOT belong: Audio quality, rule persistence internals or engine capabilities.
  */
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -142,6 +142,14 @@ it('compares an inactive rule against ordinary narration in the selected voice',
   expect(await screen.findByRole('button', { name: 'Stop preview' })).toBeVisible();
   await user.click(button('Preview rule'));
   await waitFor(() => expect(onPreview).toHaveBeenCalledTimes(2));
+  await user.click(await screen.findByRole('button', { name: 'Preview ordinary' }));
+  await waitFor(() => expect(onPreview).toHaveBeenCalledTimes(3));
+  const clip = vi.mocked(HTMLMediaElement.prototype.play).mock.contexts.at(-1) as HTMLAudioElement;
+  await user.click(button('Stop preview'));
+  expect(vi.mocked(HTMLMediaElement.prototype.pause).mock.contexts.at(-1)).toBe(clip);
+  fireEvent(clip, new Event('pause'));
+  expect(await screen.findByRole('button', { name: 'Preview ordinary' })).toBeVisible();
+  expect(onPreview).toHaveBeenCalledTimes(3);
   const sent = calls
     .filter((call) => call.method === 'POST')
     .map((call) => JSON.parse(String(call.body)) as unknown);
@@ -150,6 +158,55 @@ it('compares an inactive rule against ordinary narration in the selected voice',
     { rule: italic, voiceId, pace: 1.1, original: false },
   ]);
   expect(updates).toHaveLength(0);
+});
+
+it('can change a new pause rule back to a pace rule without saving an invalid value', async () => {
+  const { user, updates } = fixture();
+  await user.click(await screen.findByRole('button', { name: 'Add rule' }));
+  const trigger = screen.getByRole('combobox', { name: 'Trigger' });
+  await user.selectOptions(trigger, 'paragraph');
+  expect(screen.getByRole('spinbutton', { name: 'Extra pause (seconds)' })).toHaveValue(0.4);
+  await user.selectOptions(trigger, 'italic');
+  const pace = screen.getByRole('spinbutton', { name: 'Speaking pace (×)' });
+  expect(pace).toHaveValue(0.85);
+  await user.clear(pace);
+  await user.type(pace, '0.83');
+  expect(button('Save rule')).toBeDisabled();
+  expect(updates).toEqual([]);
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog', { name: 'Add narration rule' })).not.toBeInTheDocument();
+});
+
+it('can retry loading rules and keeps existing rules after failed updates and resets', async () => {
+  let loaded = false;
+  const failure = (message: string) =>
+    new Response(JSON.stringify({ error: { code: 'unavailable', message } }), {
+      status: 503,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  const { user } = fixture([], {
+    [`GET ${path}`]: () =>
+      loaded ? { rules: [bold, italic], revision: 'first' } : failure('Rules could not load.'),
+    [`PUT ${path}`]: () => failure('Rules could not save.'),
+  });
+  expect(await screen.findByText('Rules could not load.')).toBeVisible();
+  loaded = true;
+  await user.click(button('Retry'));
+  expect(await screen.findByText('0.85× pace · Active')).toBeVisible();
+
+  await user.click(button('Disable Bold text rule'));
+  expect(await screen.findByText('Rules could not save.')).toBeVisible();
+  expect(screen.getByText('0.85× pace · Active')).toBeVisible();
+  await user.click(button('Reset to defaults'));
+  const reset = within(screen.getByRole('dialog', { name: 'Reset narration rules?' }));
+  await user.click(reset.getByRole('button', { name: 'Reset rules' }));
+  expect(await reset.findByText('Rules could not save.')).toBeVisible();
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog', { name: 'Reset narration rules?' })).toBeNull();
+
+  await user.click(button('Add rule'));
+  expect(screen.getByRole('combobox', { name: 'Trigger' })).toHaveValue('paragraph');
+  expect(screen.getByRole('spinbutton', { name: 'Extra pause (seconds)' })).toHaveValue(0.4);
 });
 
 it('keeps a saved pace editable when the rule includes a legacy gain setting', async () => {

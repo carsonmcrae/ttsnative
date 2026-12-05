@@ -276,3 +276,32 @@ it('listens in standard visual mode and saves before previewing a chosen chapter
     [chapters[1]!.id, '2'],
   ]);
 });
+
+it('keeps a failed save-and-listen draft and starts playback only after retry saves it', async () => {
+  const copy = documentDetail({ id: 'e'.repeat(32) });
+  let canSave = false;
+  const { user, calls, media } = await open({
+    ...readerRoutes(copy),
+    ['POST ' + base + '/read']: copy,
+    ['PUT ' + base]: () =>
+      canSave
+        ? { ...manuscript, revision: 2 }
+        : json(
+            { error: { code: 'storage_unavailable', message: 'Draft could not be saved.' } },
+            503,
+          ),
+  });
+  await user.click(button('Open writing workspace'));
+  await user.click(button('Markdown source'));
+  const draft = 'Do not lose this new paragraph.';
+  fireEvent.change(text(), { target: { value: draft } });
+  await user.click(button('Save and listen'));
+  expect(await screen.findByText('Draft could not be saved.')).toBeVisible();
+  expect(text()).toHaveValue(draft);
+  expect(calls.some(({ path }) => path === base + '/read')).toBe(false);
+  expect(media.play).not.toHaveBeenCalled();
+  canSave = true;
+  await user.click(button('Save and listen'));
+  expect(await screen.findByText('Preview uses saved version 2.')).toBeVisible();
+  await waitFor(() => expect(media.play).toHaveBeenCalledOnce());
+});

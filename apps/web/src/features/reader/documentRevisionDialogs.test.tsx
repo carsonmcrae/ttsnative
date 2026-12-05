@@ -91,7 +91,9 @@ describe('editing while the reader changes', () => {
     const heading = readerPassages([
       { ...segments[0]!, paragraphIndex: 0, kind: 'heading', text: 'A heading' },
     ]);
-    render(<DocumentEditDialog {...editDialogProps()} passages={heading} version={0} />);
+    render(
+      <DocumentEditDialog {...editDialogProps()} passages={heading} selection={null} version={0} />,
+    );
     const field = screen.getByLabelText<HTMLTextAreaElement>('Reading text');
     await user.click(field);
     await user.tab();

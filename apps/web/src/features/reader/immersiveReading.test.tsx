@@ -151,6 +151,54 @@ it('offers a GitHub report when fullscreen is refused and leaves the compact Rea
   }
 });
 
+it('keeps the Reader open when fullscreen exit fails, then returns home on retry', async () => {
+  let full: Element | null = null;
+  const exit = vi.fn(async () => {
+    full = null;
+    document.dispatchEvent(new Event('fullscreenchange'));
+  });
+  Object.defineProperties(document, {
+    fullscreenEnabled: { configurable: true, value: true },
+    fullscreenElement: { configurable: true, get: () => full },
+    exitFullscreen: { configurable: true, value: exit },
+  });
+  Object.defineProperty(document.documentElement, 'requestFullscreen', {
+    configurable: true,
+    value: vi.fn(async () => {
+      full = document.documentElement;
+      document.dispatchEvent(new Event('fullscreenchange'));
+    }),
+  });
+  try {
+    const { user, sentence } = await openReader();
+    await user.click(screen.getByRole('button', { name: 'Immersive reading mode' }));
+    await user.click(screen.getByRole('button', { name: 'Reading controls' }));
+    await user.click(screen.getByRole('button', { name: 'Enter fullscreen' }));
+    expect(screen.getByRole('button', { name: 'Exit fullscreen' })).toBeVisible();
+
+    const home = screen.getByRole('link', { name: 'TTSNative Home' });
+    fireEvent.click(home, { ctrlKey: true });
+    expect(exit).not.toHaveBeenCalled();
+    exit.mockRejectedValueOnce(new DOMException('Exit denied', 'NotAllowedError'));
+    await user.click(home);
+    expect(await screen.findByText('Fullscreen is unavailable in this window.')).toBeVisible();
+    expect(screen.getByText('Sentence 2.')).toBe(sentence);
+    expect(screen.getByRole('button', { name: 'Reading controls' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+
+    await user.click(home);
+    expect(exit).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText('Sentence 2.')).not.toBeInTheDocument();
+  } finally {
+    for (const property of ['fullscreenEnabled', 'fullscreenElement', 'exitFullscreen']) {
+      Reflect.deleteProperty(document, property);
+    }
+    Reflect.deleteProperty(document.documentElement, 'requestFullscreen');
+  }
+});
+
 it('keeps the same passage at its viewport offset when the Reader reflows', async () => {
   const { user, sentence } = await openReader();
   const main = screen.getByRole('main');

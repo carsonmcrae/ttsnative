@@ -77,4 +77,34 @@ describe('foreground export sounds', () => {
     rerender({ current: job('succeeded', 2), active: true });
     expect(announceOperation).toHaveBeenCalledExactlyOnceWith('completed');
   });
+
+  it('ignores stale terminal snapshots until the resumed job becomes active again', () => {
+    const cached = job('failed', 1);
+    const { result, rerender } = watch(cached);
+    act(() => result.current(job('queued', 1)));
+    rerender({ current: { ...cached }, active: true });
+    expect(announceOperation).not.toHaveBeenCalled();
+    rerender({ current: job('running', 1), active: true });
+    rerender({ current: job('failed', 1), active: true });
+    expect(announceOperation).toHaveBeenCalledExactlyOnceWith('failed');
+  });
+
+  it('stops watching when the tab becomes hidden and ignores while it stays hidden', () => {
+    let hidden = false;
+    const visibility = vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
+    try {
+      const { result, rerender } = watch();
+      act(() => result.current(job('running', 1)));
+      act(() => document.dispatchEvent(new Event('visibilitychange')));
+      hidden = true;
+      act(() => document.dispatchEvent(new Event('visibilitychange')));
+      act(() => result.current(job('succeeded', 2)));
+      rerender({ current: job('succeeded', 3), active: true });
+      hidden = false;
+      rerender({ current: job('succeeded', 4), active: true });
+      expect(announceOperation).not.toHaveBeenCalled();
+    } finally {
+      visibility.mockRestore();
+    }
+  });
 });
