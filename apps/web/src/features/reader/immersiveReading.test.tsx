@@ -31,6 +31,15 @@ async function openReader() {
   return { ...view, user, sentence };
 }
 
+async function openFullscreenControls() {
+  const reader = await openReader();
+  await reader.user.click(screen.getByRole('button', { name: 'Immersive reading mode' }));
+  await reader.user.click(screen.getByRole('button', { name: 'Reading controls' }));
+  const controls = within(screen.getByRole('group', { name: 'Reader actions' }));
+  await reader.user.click(controls.getByRole('button', { name: 'Enter fullscreen' }));
+  return { ...reader, controls };
+}
+
 it('restores Reader focus and persists the page preferences shared with the ordinary Reader', async () => {
   const { user, sentence, container, unmount } = await openReader();
   const entry = screen.getByRole('button', { name: 'Immersive reading mode' });
@@ -132,11 +141,7 @@ it('offers a GitHub report when fullscreen is refused and leaves the compact Rea
     value: vi.fn().mockRejectedValue(new DOMException('Fullscreen denied', 'NotAllowedError')),
   });
   try {
-    const { user, sentence } = await openReader();
-    await user.click(screen.getByRole('button', { name: 'Immersive reading mode' }));
-    await user.click(screen.getByRole('button', { name: 'Reading controls' }));
-    const controls = within(screen.getByRole('group', { name: 'Reader actions' }));
-    await user.click(controls.getByRole('button', { name: 'Enter fullscreen' }));
+    const { controls, sentence } = await openFullscreenControls();
     const failure = within(await controls.findByRole('alert'));
     expect(failure.getByText('Fullscreen is unavailable in this window.')).toBeVisible();
     expect(failure.getByRole('link', { name: 'Report on GitHub' })).toHaveAttribute(
@@ -170,10 +175,7 @@ it('keeps the Reader open when fullscreen exit fails, then returns home on retry
     }),
   });
   try {
-    const { user, sentence } = await openReader();
-    await user.click(screen.getByRole('button', { name: 'Immersive reading mode' }));
-    await user.click(screen.getByRole('button', { name: 'Reading controls' }));
-    await user.click(screen.getByRole('button', { name: 'Enter fullscreen' }));
+    const { user, sentence } = await openFullscreenControls();
     expect(screen.getByRole('button', { name: 'Exit fullscreen' })).toBeVisible();
 
     const home = screen.getByRole('link', { name: 'TTSNative Home' });

@@ -12,7 +12,7 @@ import type { PlaybackController } from '@/features/player/controller';
 import { stubDictation } from '@/test/dictation';
 import { json, mockApi, PlayerSpy, preferences, renderWithApp, voice } from '@/test/render';
 import SimpleTtsPage from './SimpleTtsPage';
-import { speechChunks } from './simplePlayback';
+import { createSimplePlayback, speechChunks, textFromPosition } from './simplePlayback';
 
 const GEORGE = 'kokoro:bm_george';
 const DEFAULT_PICKER = /Voice: Heart/;
@@ -110,6 +110,19 @@ it('fits long input into preview limits without dropping non-BMP characters or s
   expect(chunks.join('').replaceAll(/\s/g, '')).toBe(text.replaceAll(/\s/g, ''));
   expect(speechChunks('One' + ' '.repeat(840) + 'Two')).toEqual(['One', 'Two']);
   expect(speechChunks('a'.repeat(240) + ' b')).toEqual(['a'.repeat(240) + ' b']);
+});
+
+it('keeps a deliberate clause break and handles starts at the end of the draft', async () => {
+  const opening = 'A quiet walk by the sea '.repeat(11).trimEnd() + ',';
+  const ending = 'the clouds gathered '.repeat(9).trimEnd() + '.';
+  expect(speechChunks(opening + ' ' + ending)).toEqual([opening, ending]);
+
+  const draft = 'Read this sentence.';
+  expect(textFromPosition(draft, draft.length, true)).toBe('');
+  const { controller, start } = createSimplePlayback(new Audio());
+  await start('  \n', 'kokoro:af_heart');
+  expect(controller.getState().status).toBe('idle');
+  expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
 });
 
 it.each([

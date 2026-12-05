@@ -15,6 +15,7 @@ import {
   preferences,
   readerRoutes,
   renderWithApp,
+  voice,
 } from '@/test/render';
 import { CHAPTER_TEXT_LIMIT, type Manuscript } from './manuscriptData';
 import { findInManuscript, replaceManuscriptText } from './manuscriptFind';
@@ -304,4 +305,25 @@ it('keeps a failed save-and-listen draft and starts playback only after retry sa
   await user.click(button('Save and listen'));
   expect(await screen.findByText('Preview uses saved version 2.')).toBeVisible();
   await waitFor(() => expect(media.play).toHaveBeenCalledOnce());
+});
+
+it('uses the alternate listening voice for a saved chapter preview', async () => {
+  const copy = documentDetail({ id: 'e'.repeat(32) });
+  const alternate = voice({ id: 'kokoro:bm_george', name: 'George', language: 'English (UK)' });
+  const { user, calls } = await open({
+    ...readerRoutes(copy),
+    ['POST ' + base + '/read']: copy,
+    'GET /api/voices': [voice(), alternate],
+  });
+  await user.click(await screen.findByRole('button', { name: /^Voice: Heart/ }));
+  await user.click(screen.getByRole('option', { name: /George/ }));
+  await user.click(button('Listen to saved chapter'));
+  expect(await screen.findByText('Preview uses saved version 1.')).toBeVisible();
+  await waitFor(() =>
+    expect(
+      calls.some(
+        ({ path, query }) => path.includes('/audio') && query.get('voice') === alternate.id,
+      ),
+    ).toBe(true),
+  );
 });

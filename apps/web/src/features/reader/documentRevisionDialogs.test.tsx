@@ -88,17 +88,39 @@ describe('editing while the reader changes', () => {
 
   it('leaves Tab available for navigation when editing a heading', async () => {
     const user = userEvent.setup();
+    const props = editDialogProps();
     const heading = readerPassages([
       { ...segments[0]!, paragraphIndex: 0, kind: 'heading', text: 'A heading' },
     ]);
-    render(
-      <DocumentEditDialog {...editDialogProps()} passages={heading} selection={null} version={0} />,
-    );
+    render(<DocumentEditDialog {...props} passages={heading} selection={null} version={0} />);
     const field = screen.getByLabelText<HTMLTextAreaElement>('Reading text');
     await user.click(field);
     await user.tab();
     expect(field).not.toHaveFocus();
     expect(field).toHaveValue('A heading');
+    fireEvent.change(field, { target: { value: 'A revised heading' } });
+    await user.click(field);
+    await user.keyboard('{Escape}');
+    expect(props.onClose).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: 'A heading' } });
+    await user.keyboard('{Escape}');
+    expect(props.onClose).toHaveBeenCalledOnce();
+  });
+
+  it('releases captured Tab after Escape while the reading text is focused', async () => {
+    const user = userEvent.setup();
+    const props = editDialogProps();
+    const paragraphs = readerPassages([
+      { ...segments[0]!, paragraphIndex: 0, kind: 'paragraph', text: 'A paragraph.' },
+    ]);
+    render(<DocumentEditDialog {...props} passages={paragraphs} selection={null} version={0} />);
+    const field = screen.getByLabelText('Reading text');
+    await user.click(field);
+    await user.keyboard('{Escape}');
+    expect(field).toHaveFocus();
+    expect(props.onClose).not.toHaveBeenCalled();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
   });
 
   it('focuses the selected range and retains a stale draft for copying', async () => {
