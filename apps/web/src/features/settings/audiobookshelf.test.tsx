@@ -153,6 +153,23 @@ describe('Audiobookshelf settings', () => {
     await waitFor(() => expect(within(section).queryByRole('button', { name: 'Forget' })).not.toBeInTheDocument()); // prettier-ignore
   });
 
+  it('keeps the connection visible when forgetting it fails', async () => {
+    const url = 'http://shelf.local';
+    const message = 'The stored connection could not be removed.';
+    const { user } = setup({ configured: true, url, hasKey: true }, undefined, {
+      'DELETE /api/integrations/audiobookshelf': () =>
+        json({ error: { code: 'unavailable', message } }, 503),
+    });
+    const section = await screen.findByRole('region', { name: 'Audiobookshelf' });
+    await user.click(await within(section).findByRole('button', { name: 'Forget' }));
+    const confirm = screen.getByRole('dialog', { name: 'Forget Audiobookshelf?' });
+    await user.click(within(confirm).getByRole('button', { name: 'Forget' }));
+    expect(await within(confirm).findByRole('alert')).toHaveTextContent(message);
+    expect(within(confirm).getByRole('button', { name: 'Forget' })).toBeEnabled();
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    expect(within(section).getByLabelText('Server address')).toHaveValue(url);
+  });
+
   it('opens from the settings index and reports a failed settings load', async () => {
     mockApi({
       'GET /api/engines': [kokoro()],
