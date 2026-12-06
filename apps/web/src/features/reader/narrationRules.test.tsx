@@ -128,6 +128,23 @@ it('can restore ordinary narration without affecting another book', async () => 
   expect(calls.filter((call) => call.method === 'PUT').map((call) => call.path)).toEqual([path]);
 });
 
+it('keeps the reset confirmation open until the book update finishes', async () => {
+  let complete!: (value: unknown) => void;
+  const pending = new Promise((resolve) => {
+    complete = resolve;
+  });
+  const { user, calls, onChanged } = fixture([bold], { [`PUT ${path}`]: () => pending });
+  await user.click(await screen.findByRole('button', { name: 'Reset to defaults' }));
+  await user.click(button('Reset rules'));
+  await user.keyboard('{Escape}');
+  expect(screen.getByRole('dialog', { name: 'Reset narration rules?' })).toBeVisible();
+  expect(calls.filter(({ method }) => method === 'PUT')).toHaveLength(1);
+  complete({ rules: [], revision: 'reset' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(await screen.findByText(/Ordinary narration is on/)).toBeVisible();
+  expect(onChanged).toHaveBeenCalledOnce();
+});
+
 it('compares an inactive rule against ordinary narration in the selected voice', async () => {
   const { user, calls, onPreview, updates } = fixture([italic], {
     [`POST ${path}/preview`]: (_url: URL, init: RequestInit) => {
@@ -271,6 +288,24 @@ it('explains when the reading voice cannot preview a pace change', async () => {
   expect(button('Preview rule')).toBeDisabled();
   expect(button('Preview ordinary')).toBeEnabled();
   expect(calls.some((call) => call.method === 'POST')).toBe(false);
+});
+
+it('blocks duplicate preview requests and restores keyboard focus when the preview closes', async () => {
+  let finish!: (response: Response) => void;
+  const clip = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const { user, calls } = fixture([italic], { [`POST ${path}/preview`]: () => clip });
+  const opener = await screen.findByRole('button', { name: 'Preview Italic text rule' });
+  await user.click(opener);
+  await user.click(button('Preview ordinary'));
+  expect(button('Preview rule')).toBeDisabled();
+  await user.click(button('Preview rule'));
+  expect(calls.filter(({ method }) => method === 'POST')).toHaveLength(1);
+  finish(new Response(null, { headers: { 'X-Audio-Url': '/api/audio/ordinary' } }));
+  expect(await screen.findByRole('button', { name: 'Stop preview' })).toBeVisible();
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(opener).toHaveFocus());
 });
 
 it('retries preview preparation and lets a blocked audio clip play again without resynthesis', async () => {

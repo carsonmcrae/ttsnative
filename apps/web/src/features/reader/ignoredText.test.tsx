@@ -283,6 +283,39 @@ it('restores only the selected part of a previously ignored span', async () => {
   expect(within(screen.getByRole('button', { name: text })).queryByText('skipped')).toBeNull();
 });
 
+it('offers distinct restore controls for repeated ignored text in one sentence', async () => {
+  const firstBook = text.indexOf('book');
+  const { user, updates } = fixture([
+    { index: 0, start: firstBook, end: firstBook + 4 },
+    { index: 0, start: finalBook, end: finalBook + 4 },
+  ]);
+  await user.click(await screen.findByText('Ignored text (2)'));
+  expect(screen.getByRole('button', { name: /sentence 1, passage 1 of 2/ })).toBeVisible();
+  await user.click(screen.getByRole('button', { name: /sentence 1, passage 2 of 2/ }));
+  expect(await screen.findByText('Selection restored to narration.')).toBeVisible();
+  expect(updates[0]).toMatchObject({
+    ignored: false,
+    ranges: [{ index: 0, start: finalBook, end: finalBook + 4, expectedText: text }],
+  });
+});
+
+it('asks the reader to narrow an oversized selection without submitting changes', async () => {
+  const chapter = Array.from({ length: 257 }, (_, index) => ({
+    ...segments[0],
+    index,
+    text: `Example sentence ${index + 1}.`,
+  }));
+  const { updates } = fixture([], undefined, {
+    [`GET ${path}/sections/0`]: { sectionIndex: 0, segments: chapter },
+  });
+  const first = await screen.findByRole('button', { name: 'Example sentence 1.' });
+  const last = screen.getByRole('button', { name: 'Example sentence 257.' });
+  select(first.firstChild!, 0, chapter[256]!.text.length, last.firstChild!);
+  expect(await screen.findByText('Select up to 256 sentences at a time.')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Ignore in narration' })).not.toBeInTheDocument();
+  expect(updates).toHaveLength(0);
+});
+
 it('refreshes only changed prepared clips and keeps an unaffected sentence playing', async () => {
   const { media, user, calls } = fixture();
   const current = await screen.findByRole('button', { name: text });
