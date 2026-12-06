@@ -5,7 +5,7 @@
  * Scope: Device settings, reading-passage anchoring, and immersive keyboard and focus behavior.
  * Does NOT belong: Synthesis, chapter navigation internals, or live browser rendering.
  */
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { saveDeviceSetting } from '@/lib/deviceSettings';
@@ -254,4 +254,20 @@ it('navigates sections, adjusts and resets zoom, and dismisses controls outside 
   await user.click(screen.getByRole('button', { name: 'Exit immersive reading mode' }));
   expect(screen.getByRole('button', { name: 'Immersive reading mode' })).toHaveFocus();
   expect(screen.getByText('Sentence 2.').textContent).toBe(sentence.textContent);
+});
+
+it('keeps compact playback controls in sync with the actual media clock', async () => {
+  const { user, media } = await openReader();
+  await user.click(screen.getByRole('button', { name: 'Immersive reading mode' }));
+  const progress = screen.getByRole('progressbar', { name: 'Listening progress' });
+  expect(progress).toHaveAttribute('value', '0');
+  await user.click(screen.getByRole('button', { name: 'Play' }));
+  const pause = await screen.findByRole('button', { name: 'Pause' });
+  act(() => {
+    media.currentTime = 1;
+    media.emit('timeupdate');
+  });
+  expect(Number(progress.getAttribute('value'))).toBeGreaterThan(0);
+  await user.click(pause);
+  expect(screen.getByRole('button', { name: 'Play' })).toBeVisible();
 });
