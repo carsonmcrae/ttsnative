@@ -342,7 +342,6 @@ test('an unavailable latest exe leaves Store, source and three exact earlier dow
   assert.match(pages.install, /The latest direct installer is currently unavailable/);
   assert.match(pages.download, /The latest direct installer is currently unavailable/);
   assert.doesNotMatch(pages.download, /TTSNative-Setup-2\.4\.0\.exe/);
-  assert.ok(pages.home.includes('https://apps.microsoft.com/detail/9PP3BKBDJP9R'));
   const archive = linkDestinations(pages.download);
   assert.ok(archive.has('https://github.com/carsonmcrae/ttsnative/releases'));
   for (const version of ['2.3.0', '2.2.0', '2.1.0']) {

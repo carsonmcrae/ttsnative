@@ -112,6 +112,42 @@ it('fits long input into preview limits without dropping non-BMP characters or s
   expect(speechChunks('a'.repeat(240) + ' b')).toEqual(['a'.repeat(240) + ' b']);
 });
 
+it('retains the passage and can retry a failed WAV export', async () => {
+  const user = userEvent.setup();
+  const { calls } = mockApi({
+    ...base,
+    'POST /api/simple-tts/export': vi
+      .fn()
+      .mockReturnValueOnce(
+        json({ error: { code: 'disk_full', message: 'There is no space for this WAV.' } }, 507),
+      )
+      .mockReturnValue({ id: 'retry-job' }),
+  });
+  renderWithApp(<SimpleTtsPage />);
+  setText(PASSAGE);
+  const save = screen.getByRole('button', { name: 'Save as WAV' });
+  await waitFor(() => expect(save).toBeEnabled());
+  await user.click(save);
+  expect(await screen.findByText('There is no space for this WAV.')).toBeVisible();
+  expect(screen.getByLabelText('Text to read')).toHaveValue(PASSAGE);
+  await user.click(save);
+  expect(await screen.findByRole('link', { name: 'Open Exports' })).toBeVisible();
+  expect(
+    calls.filter(({ path }) => path === '/api/simple-tts/export').map(({ body }) => body),
+  ).toEqual([JSON.stringify({ text: PASSAGE }), JSON.stringify({ text: PASSAGE })]);
+});
+
+it('allows listening from a paired browser while keeping WAV export on the host', async () => {
+  vi.stubGlobal('location', new URL('https://reader.test/'));
+  mockApi({ ...base, 'POST /api/voices/': fakeAudio });
+  const user = userEvent.setup();
+  renderWithApp(<SimpleTtsPage />);
+  setText(PASSAGE);
+  await user.click(await screen.findByRole('button', { name: 'Play' }));
+  expect(await screen.findByText('Reading aloud')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Save as WAV' })).not.toBeInTheDocument();
+});
+
 it('keeps a deliberate clause break and handles starts at the end of the draft', async () => {
   const opening = 'A quiet walk by the sea '.repeat(11).trimEnd() + ',';
   const ending = 'the clouds gathered '.repeat(9).trimEnd() + '.';
