@@ -327,3 +327,29 @@ it('uses the alternate listening voice for a saved chapter preview', async () =>
     ).toBe(true),
   );
 });
+
+it('starts at the heading when the saved chapter has no body text to skip to', async () => {
+  const copy = documentDetail({ id: 'e'.repeat(32) });
+  const audioPath = `/api/documents/${copy.id}/segments/0/audio`;
+  const { user, calls, media } = await open({
+    ...readerRoutes(copy),
+    [`GET /api/documents/${copy.id}/sections/0`]: {
+      sectionIndex: 0,
+      segments: [
+        {
+          index: 0,
+          sectionIndex: 0,
+          paragraphIndex: 0,
+          boundary: 'paragraph',
+          kind: 'heading',
+          text: 'Departure',
+        },
+      ],
+    },
+    ['POST ' + base + '/read']: copy,
+  });
+  await user.selectOptions(screen.getByLabelText('Start preview at'), 'text');
+  await user.click(button('Listen to saved chapter'));
+  await waitFor(() => expect(media.play).toHaveBeenCalledOnce());
+  expect(calls.some(({ path }) => path === audioPath)).toBe(true);
+});
