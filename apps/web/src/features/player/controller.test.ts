@@ -291,6 +291,7 @@ describe('PlaybackController edge cases', () => {
     await controller.nextSection();
     await controller.previousSection();
     await controller.setVoice('kokoro:b');
+    await controller.refreshAudio([0]);
     controller.pause();
     media.emit('ended');
     expect(controller.getState()).toMatchObject({ status: 'idle', voiceId: 'kokoro:b' });

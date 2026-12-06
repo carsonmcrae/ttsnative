@@ -158,6 +158,33 @@ it('preserves the server error reference when a change to ignored text fails', a
   expect(sentence.querySelector('[data-ignored-text]')).toBeNull();
 });
 
+it('refreshes the reading text and its ignore revision after another device edits the selection', async () => {
+  let stale = false;
+  const replacement = text.replace('shelf', 'desk');
+  const { user, calls } = fixture([], undefined, {
+    [`GET ${path}/sections/0`]: () => ({
+      sectionIndex: 0,
+      segments: stale ? [{ ...segments[0], text: replacement }, segments[1]] : segments,
+    }),
+    [`GET ${path}/ignored-text`]: () => ({ ranges: [], revision: stale ? 'second' : 'first' }),
+    [`PUT ${path}/ignored-text`]: () => {
+      stale = true;
+      return json(
+        { error: { code: 'stale_ignore_selection', message: 'Select the changed text again.' } },
+        409,
+      );
+    },
+  });
+  const sentence = await screen.findByRole('button', { name: text });
+  select(sentence.firstChild!, finalBook, finalBook + 4);
+  await user.click(await screen.findByRole('button', { name: 'Ignore in narration' }));
+  expect(await screen.findByRole('button', { name: replacement })).toBeVisible();
+  expect(await screen.findByText('Select the changed text again.')).toBeVisible();
+  expect(
+    calls.filter(({ method, path: url }) => method === 'GET' && url === path + '/ignored-text'),
+  ).toHaveLength(2);
+});
+
 it('keeps exact UTF-16 boundaries when a selection crosses sentences and highlighted words', () => {
   localStorage.setItem('ltts.readingText', JSON.stringify({ highlight: 'words' }));
   const { container } = renderWithApp(

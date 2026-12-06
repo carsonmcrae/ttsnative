@@ -273,6 +273,36 @@ it('explains when the reading voice cannot preview a pace change', async () => {
   expect(calls.some((call) => call.method === 'POST')).toBe(false);
 });
 
+it('retries preview preparation and lets a blocked audio clip play again without resynthesis', async () => {
+  const { user, calls } = fixture([italic], {
+    [`POST ${path}/preview`]: vi
+      .fn()
+      .mockReturnValueOnce(
+        new Response(
+          JSON.stringify({ error: { code: 'unavailable', message: 'Preview unavailable.' } }),
+          {
+            status: 503,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        ),
+      )
+      .mockImplementation(
+        () => new Response(null, { headers: { 'X-Audio-Url': '/api/audio/ordinary' } }),
+      ),
+  });
+  await user.click(await screen.findByRole('button', { name: 'Preview Italic text rule' }));
+  await user.click(button('Preview ordinary'));
+  expect(await screen.findByText('Preview unavailable.')).toBeVisible();
+  vi.mocked(HTMLMediaElement.prototype.play).mockRejectedValueOnce(new Error('Sound blocked'));
+  await user.click(button('Preview ordinary'));
+  expect(await screen.findByText('The preview could not play. Try again.')).toBeVisible();
+  await user.click(button('Preview ordinary'));
+  expect(await screen.findByRole('button', { name: 'Stop preview' })).toBeVisible();
+  expect(
+    calls.filter(({ method, path: url }) => method === 'POST' && url === path + '/preview'),
+  ).toHaveLength(2);
+});
+
 it('shows book-specific server rules and keeps visual indentation separate across navigation', async () => {
   const other = documentDetail({ id: 'b'.repeat(32), title: 'Another manuscript' });
   const { calls } = mockReaderApi(book, {
