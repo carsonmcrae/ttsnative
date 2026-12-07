@@ -82,6 +82,7 @@ describe('document reader tools', () => {
   it('saves and reopens a paragraph indentation override without reloading narration', async () => {
     let state = initial;
     let indentation: EditRequest['indentation'] = null;
+    let rejectIndentation = false;
     const content = (): SectionContent => {
       const section = sectionText(book, 0);
       return {
@@ -100,6 +101,12 @@ describe('document reader tools', () => {
       ['GET ' + endpoint + '/sections/0/characters']: [],
       ['GET ' + endpoint + '/sections/0']: content,
       ['POST ' + endpoint + '/edits']: (_url: URL, request: RequestInit) => {
+        if (rejectIndentation) {
+          return Response.json(
+            { error: { code: 'unavailable', message: 'The paragraph formatting could not save.' } },
+            { status: 503 },
+          );
+        }
         const body = JSON.parse(String(request.body)) as EditRequest;
         indentation = body.indentation;
         state = {
@@ -190,6 +197,18 @@ describe('document reader tools', () => {
     await user.click(entry.getByRole('button', { name: 'Undo edit' }));
     expect(await entry.findByRole('button', { name: 'Redo edit' })).toBeVisible();
     await user.click(history.getByRole('button', { name: 'Close' }));
+    expect(paragraph('Sentence 2.')).not.toHaveClass(indented);
+
+    rejectIndentation = true;
+    const editor = await open();
+    const indentControl = editor.getByLabelText('Paragraph indentation');
+    await user.selectOptions(indentControl, 'indent');
+    await user.click(editor.getByRole('button', { name: 'Save edit' }));
+    expect(await editor.findByRole('alert')).toHaveTextContent(
+      'The paragraph formatting could not save.',
+    );
+    expect(indentControl).toHaveValue('indent');
+    await user.click(editor.getByRole('button', { name: 'Cancel' }));
     expect(paragraph('Sentence 2.')).not.toHaveClass(indented);
     expect(load).not.toHaveBeenCalled();
   });

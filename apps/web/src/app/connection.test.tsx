@@ -93,7 +93,7 @@ describe('Reconnect banner', () => {
 });
 
 describe('A page that fails', () => {
-  function failWith(error: Error) {
+  function failWith(error: unknown) {
     vi.spyOn(console, 'error').mockImplementation(() => undefined); // React reports the error
     const Broken = (): never => {
       throw error;
@@ -117,6 +117,13 @@ describe('A page that fails', () => {
     failWith(new Error('Something broke.'));
     expect(screen.getByRole('heading', { name: 'Something went wrong' })).toBeInTheDocument();
     expect(screen.getByText('Something broke.')).toBeInTheDocument();
+  });
+
+  it('offers a safe retry when a component throws a plain string', () => {
+    failWith('A private file path that should never be displayed.');
+    expect(screen.getByRole('heading', { name: 'Something went wrong' })).toBeInTheDocument();
+    expect(screen.queryByText('A private file path that should never be displayed.')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Retry' })).toHaveAttribute('href', '/voices?tab=mine');
   });
 });
 

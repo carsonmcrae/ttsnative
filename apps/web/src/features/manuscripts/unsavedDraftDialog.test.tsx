@@ -37,6 +37,7 @@ it('reports dirty drafts and in-flight saves to the desktop and clears the flag 
     sync.mockRejectedValueOnce(new Error('Native window stopped accepting commands'));
     const saving = renderWithApp(<UnsavedDraftDialog {...props} saving />);
     expect(sync).toHaveBeenLastCalledWith(true);
+    sync.mockRejectedValueOnce(new Error('Native window already closed'));
     saving.unmount();
     expect(sync).toHaveBeenLastCalledWith(false);
   } finally {

@@ -67,6 +67,22 @@ function start(
 }
 
 describe('PlaybackController and its audio element', () => {
+  it('clamps time seeks to the prepared clip and ignores nonfinite seeks', async () => {
+    const { controller, audio } = start();
+    await controller.load(BOOK, 0, false);
+    controller.seekTime(1);
+    expect(audio.currentTime).toBe(0);
+    await controller.play();
+    controller.seekTime(1.5);
+    controller.seekTime(Number.NaN);
+    expect(audio.currentTime).toBe(1.5);
+    controller.seekTime(8);
+    expect(controller.getState().currentTime).toBe(5);
+    controller.seekTime(-1);
+    expect(controller.getState().currentTime).toBe(0);
+    expect(audio.play).toHaveBeenCalledOnce();
+  });
+
   it('moves to the next sentence without ever reporting a pause', async () => {
     const { audio, controller, statuses } = start();
     await controller.load(BOOK, 0, true);

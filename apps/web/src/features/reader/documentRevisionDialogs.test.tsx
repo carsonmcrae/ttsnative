@@ -80,6 +80,16 @@ describe('editing while the reader changes', () => {
     expect(save).toBeDisabled();
     await user.keyboard('{Control>}y{/Control}');
     expect(field).toHaveClass('indent-[1.5em]');
+    field.setSelectionRange(2, 7, 'backward');
+    await user.tab({ shift: true });
+    expect(field).not.toHaveClass('indent-[1.5em]');
+    expect(field).toHaveValue(long);
+    expect([field.selectionStart, field.selectionEnd, field.selectionDirection]).toEqual([
+      2,
+      7,
+      'backward',
+    ]);
+    await user.tab();
     await user.click(save);
     expect(props.onSave).toHaveBeenCalledWith(
       expect.objectContaining({ text: long, indentation: 'indent' }),

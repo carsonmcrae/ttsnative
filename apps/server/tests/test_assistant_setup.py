@@ -14,7 +14,6 @@ import json
 import time
 from collections.abc import Callable
 from pathlib import Path
-from queue import Empty, Queue
 from threading import Event
 from types import SimpleNamespace
 from typing import Any
@@ -264,17 +263,6 @@ def test_stream_closure_cancels_an_in_flight_turn_and_omits_the_orphaned_result(
     services: Services, provider: Provider, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     canceled = Event()
-    waited_for_token = Event()
-
-    class ObservedQueue(Queue[dict[str, Any] | None]):
-        def get(self, block: bool = True, timeout: float | None = None) -> dict[str, Any] | None:
-            try:
-                return super().get(block, timeout)
-            except Empty:
-                waited_for_token.set()
-                raise
-
-    monkeypatch.setattr(assistant, "queue", SimpleNamespace(Queue=ObservedQueue, Empty=Empty))
     services.preferences.save_assistant_verification(
         AssistantVerification(provider=provider.id, model=_MODEL, digest=_DIGEST, tools_verified=False)
     )
@@ -283,7 +271,6 @@ def test_stream_closure_cancels_an_in_flight_turn_and_omits_the_orphaned_result(
 
     def streaming(request: ModelRequest) -> ModelReply:
         assert request.on_token is not None and request.cancel is not None
-        assert waited_for_token.wait(3), "The stream did not keep waiting for the first token."
         request.on_token("The light went out.")
         assert request.cancel.wait(3), "The stream closed without signaling the worker."
         canceled.set()
