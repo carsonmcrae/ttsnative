@@ -44,6 +44,12 @@ function renderInstall(extra?: ReactNode) {
   return userEvent.setup();
 }
 
+async function beginInstall(user: ReturnType<typeof userEvent.setup>) {
+  const dialog = await screen.findByRole('dialog');
+  await user.click(within(dialog).getByRole('button', { name: 'Install and restart' }));
+  return dialog;
+}
+
 function mockInstaller(install: (args: Record<string, unknown>) => unknown) {
   tauri.invoke.mockImplementation(async (command: string, args: Record<string, unknown>) => {
     if (command === 'update_check') return { status: 'available', update: UPDATE };
@@ -187,6 +193,22 @@ it('refreshes an already-open list after a backup survives a failed update', asy
   expect(await screen.findByText('Automatic pre-update backup · TTSNative 2.0.0')).toBeVisible();
 });
 
+it('tells the user when the final native backup fails and allows another attempt', async () => {
+  const installer = vi.fn(({ onEvent }: Record<string, unknown>) => {
+    const channel = onEvent as { onmessage: (event: unknown) => void };
+    channel.onmessage({ event: 'backup' });
+    throw new Error('The final verified backup could not be created.');
+  });
+  mockInstaller(installer);
+  const user = renderInstall();
+  const dialog = await beginInstall(user);
+  const alert = await within(dialog).findByRole('alert');
+  expect(alert).toHaveTextContent('The library backup could not be verified');
+  expect(alert).toHaveTextContent('The final verified backup could not be created.');
+  await user.click(within(dialog).getByRole('button', { name: 'Try again' }));
+  await waitFor(() => expect(installer).toHaveBeenCalledTimes(2));
+});
+
 it.each([
   [
     json(
@@ -217,8 +239,7 @@ it.each([
     let result: unknown = response;
     mockApi({ [BACKUP_ROUTE]: () => result });
     const user = renderInstall();
-    const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Install and restart' }));
+    const dialog = await beginInstall(user);
     const alert = await within(dialog).findByRole('alert');
     expect(alert).toHaveTextContent('The library backup could not be verified');
     expect(alert).toHaveTextContent(message);

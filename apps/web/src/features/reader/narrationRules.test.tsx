@@ -32,7 +32,11 @@ const bold: NarrationRule = { trigger: 'bold', enabled: true, value: 0.85 };
 const italic: NarrationRule = { trigger: 'italic', enabled: false, value: 1.15 };
 const paragraph: NarrationRule = { trigger: 'paragraph', enabled: true, value: 400 };
 
-function fixture(initial: NarrationRule[] = [], extras: Record<string, unknown> = {}) {
+function fixture(
+  initial: NarrationRule[] = [],
+  extras: Record<string, unknown> = {},
+  previewVoice = voiceId,
+) {
   let rules = initial;
   let revision = 0;
   const updates: NarrationRulesUpdate[] = [];
@@ -62,7 +66,7 @@ function fixture(initial: NarrationRule[] = [], extras: Record<string, unknown> 
   const { queryClient } = renderWithApp(
     <NarrationRules
       documentId={book.id}
-      voiceId={voiceId}
+      voiceId={previewVoice}
       pace={1.1}
       onChanged={onChanged}
       onPreview={onPreview}
@@ -288,6 +292,15 @@ it('explains when the reading voice cannot preview a pace change', async () => {
   expect(button('Preview rule')).toBeDisabled();
   expect(button('Preview ordinary')).toBeEnabled();
   expect(calls.some((call) => call.method === 'POST')).toBe(false);
+});
+
+it('asks for a reading voice before preparing any preview audio', async () => {
+  const { user, calls } = fixture([paragraph], {}, '');
+  await user.click(await screen.findByRole('button', { name: 'Preview Paragraph boundary rule' }));
+  expect(screen.getByText('Choose a reading voice to preview.')).toBeVisible();
+  expect(button('Preview ordinary')).toBeDisabled();
+  expect(button('Preview rule')).toBeDisabled();
+  expect(calls.some(({ method }) => method === 'POST')).toBe(false);
 });
 
 it('blocks duplicate preview requests and restores keyboard focus when the preview closes', async () => {

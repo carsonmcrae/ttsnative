@@ -332,6 +332,27 @@ it('offers retry when speech cannot be recognized', async () => {
   expect(onText).not.toHaveBeenCalled();
 });
 
+it('reports a transcription failure and lets a new recording recover', async () => {
+  const failure = json(
+    { error: { code: 'dictation_unavailable', message: 'The recognizer could not run.' } },
+    503,
+  );
+  const transcribe = vi.fn().mockReturnValueOnce(failure).mockReturnValue({ text: 'Recovered.' });
+  mockApi({ 'GET /api/dictation': ready, 'POST /api/dictation/transcribe': transcribe });
+  vi.spyOn(PcmRecorder.prototype, 'start').mockResolvedValue();
+  vi.spyOn(PcmRecorder.prototype, 'stop').mockResolvedValue(clip);
+  const { user, onText, dictate } = openNative();
+  const finish = async () =>
+    user.click(await screen.findByRole('button', { name: 'Stop and transcribe' }));
+  await dictate();
+  await finish();
+  expect(await screen.findByRole('alert')).toHaveTextContent('The recognizer could not run.');
+  expect(onText).not.toHaveBeenCalled();
+  await dictate();
+  await finish();
+  await waitFor(() => expect(onText).toHaveBeenCalledExactlyOnceWith('Recovered.'));
+});
+
 it('ignores a late setup check after the writer cancels', async () => {
   const status = hold<typeof ready>();
   mockApi({ 'GET /api/dictation': () => status.pending });

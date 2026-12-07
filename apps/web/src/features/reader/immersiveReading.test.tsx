@@ -182,6 +182,12 @@ it('keeps the Reader open when fullscreen exit fails, then returns home on retry
     fireEvent.click(home, { ctrlKey: true });
     expect(exit).not.toHaveBeenCalled();
     exit.mockRejectedValueOnce(new DOMException('Exit denied', 'NotAllowedError'));
+    await user.click(screen.getByRole('button', { name: 'Exit immersive reading mode' }));
+    expect(await screen.findByText('Fullscreen is unavailable in this window.')).toBeVisible();
+    expect(screen.getByText('Sentence 2.')).toBe(sentence);
+    expect(screen.getByRole('button', { name: 'Exit fullscreen' })).toBeVisible();
+
+    exit.mockRejectedValueOnce(new DOMException('Exit denied', 'NotAllowedError'));
     await user.click(home);
     expect(await screen.findByText('Fullscreen is unavailable in this window.')).toBeVisible();
     expect(screen.getByText('Sentence 2.')).toBe(sentence);
@@ -191,7 +197,7 @@ it('keeps the Reader open when fullscreen exit fails, then returns home on retry
     );
 
     await user.click(home);
-    expect(exit).toHaveBeenCalledTimes(2);
+    expect(exit).toHaveBeenCalledTimes(3);
     expect(screen.queryByText('Sentence 2.')).not.toBeInTheDocument();
   } finally {
     for (const property of ['fullscreenEnabled', 'fullscreenElement', 'exitFullscreen']) {
@@ -270,4 +276,22 @@ it('keeps compact playback controls in sync with the actual media clock', async 
   expect(Number(progress.getAttribute('value'))).toBeGreaterThan(0);
   await user.click(pause);
   expect(screen.getByRole('button', { name: 'Play' })).toBeVisible();
+});
+
+it('opens the shared contents and search dialogs without leaving immersive mode', async () => {
+  const { user, container } = await openReader();
+  await user.click(screen.getByRole('button', { name: 'Immersive reading mode' }));
+  await user.click(screen.getByRole('button', { name: 'Contents' }));
+  const contents = await screen.findByRole('dialog', { name: 'Contents' });
+  await user.click(within(contents).getByRole('button', { name: /Chapter Two/ }));
+  expect(await screen.findByText('Sentence 4.')).toBeVisible();
+  expect(screen.queryByRole('dialog', { name: 'Contents' })).toBeNull();
+
+  await user.click(screen.getByRole('button', { name: 'Reading controls' }));
+  await user.click(screen.getByRole('button', { name: 'Find in book' }));
+  const search = await screen.findByRole('dialog', { name: 'Search this document' });
+  expect(search).toBeVisible();
+  await user.keyboard('{Escape}');
+  expect(container.querySelector('[data-immersive-reader]')).toBeInTheDocument();
+  expect(screen.getByText('Sentence 4.')).toBeVisible();
 });

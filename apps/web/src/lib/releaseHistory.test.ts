@@ -110,6 +110,10 @@ describe('the desktop bridge', () => {
     await desktop.snooze('2.1.0');
     await desktop.setAutoCheck(false);
     await desktop.openFolder('logs');
+    await desktop.setDraftDirty(true);
+    await desktop.setDraftDirty(false);
+    expect(tauri.invoke).toHaveBeenCalledWith('set_draft_dirty', { dirty: true });
+    expect(tauri.invoke).toHaveBeenCalledWith('set_draft_dirty', { dirty: false });
     const documentProgress = vi.fn();
     await desktop.importOpenDocuments(documentProgress);
     const events: unknown[] = [];
@@ -120,6 +124,8 @@ describe('the desktop bridge', () => {
       'update_snooze',
       'update_set_auto',
       'open_folder',
+      'set_draft_dirty',
+      'set_draft_dirty',
       'import_open_documents',
       'update_install',
     ]);

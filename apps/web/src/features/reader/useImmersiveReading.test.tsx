@@ -129,9 +129,31 @@ it('preserves the selected passage and compensates for reflow at the visible tex
     expect(result.current.mode.active).toBe(true);
     act(() => result.current.mode.zoom.resizePage(125));
     expect(result.current.mode.zoom.level).toBe(125);
+    act(() => result.current.mode.zoom.reset());
+    expect(result.current.mode.zoom.level).toBe(100);
     expect(main.scrollTop).toBe(160);
   } finally {
     selection.removeAllRanges();
     main.remove();
   }
+});
+
+it('does not scroll when a short viewport has no visible text below the toolbar', () => {
+  const scroller = document.createElement('main');
+  const root = document.createElement('div');
+  const text = document.createElement('p');
+  text.className = 'reader-text';
+  scroller.append(root);
+  root.append(text);
+  scroller.scrollTop = 40;
+  const viewport = new DOMRect(0, 0, 600, 45);
+  vi.spyOn(text, 'getBoundingClientRect').mockReturnValue(viewport);
+  vi.spyOn(scroller, 'getBoundingClientRect').mockReturnValue(viewport);
+  const hit = vi.fn();
+  property(document, 'elementFromPoint', hit);
+  const { result } = renderHook(() => useImmersiveMode({ current: root }));
+  act(() => result.current.mode.switchMode(true));
+  expect(result.current.mode.active).toBe(true);
+  expect(scroller.scrollTop).toBe(40);
+  expect(hit).not.toHaveBeenCalled();
 });
