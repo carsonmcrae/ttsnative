@@ -373,3 +373,24 @@ it('shows book-specific server rules and keeps visual indentation separate acros
     calls.filter((call) => call.method === 'PUT' && call.path.endsWith('/narration-rules')),
   ).toEqual([]);
 });
+
+it('pauses active book narration before playing a rule preview', async () => {
+  mockReaderApi(book, {
+    [`GET ${path}`]: { rules: [paragraph], revision: 'first' },
+    [`POST ${path}/preview`]: () =>
+      new Response(null, { headers: { 'X-Audio-Url': '/api/audio/paragraph-preview' } }),
+  });
+  const user = userEvent.setup();
+  const { media } = renderWithApp(<ReaderPage />, {
+    path: '/read/:documentId',
+    route: `/read/${book.id}`,
+  });
+  await user.click(await screen.findByRole('button', { name: 'Sentence 2.' }));
+  await waitFor(() => expect(media.play).toHaveBeenCalledOnce());
+  await user.click(screen.getByText('Reading settings', { exact: true }));
+  await user.click(await screen.findByRole('button', { name: 'Preview Paragraph boundary rule' }));
+  media.pause.mockClear();
+  await user.click(button('Preview rule'));
+  expect(await screen.findByRole('button', { name: 'Stop preview' })).toBeVisible();
+  expect(media.pause).toHaveBeenCalledOnce();
+});

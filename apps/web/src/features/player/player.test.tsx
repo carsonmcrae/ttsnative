@@ -56,7 +56,7 @@ function api(doc: DocumentDetail = documentDetail(), overrides: Record<string, u
 
 async function openPlayer(doc: DocumentDetail = documentDetail()) {
   const user = userEvent.setup();
-  renderWithApp(
+  const { media } = renderWithApp(
     <>
       <ReaderPage />
       <PlayerBar />
@@ -67,7 +67,7 @@ async function openPlayer(doc: DocumentDetail = documentDetail()) {
   const position = within(player).getByRole('slider', { name: 'Position in document' });
   const at = (sentence: number) =>
     waitFor(() => expect(position).toHaveAttribute('aria-valuetext', `Sentence ${sentence} of 4`));
-  return { user, player, position, at };
+  return { user, player, position, at, media };
 }
 
 const savedPreferences = (calls: { method: string; path: string; body: unknown }[]) =>
@@ -76,6 +76,26 @@ const savedPreferences = (calls: { method: string; path: string; body: unknown }
     .map((call) => JSON.parse(String(call.body)) as typeof preferences);
 
 describe('PlayerBar', () => {
+  it('seeks by elapsed time after a single-sentence clip is prepared', async () => {
+    const doc = documentDetail({
+      segmentCount: 1,
+      sectionCount: 1,
+      sections: [{ index: 0, title: 'Short clip', startSegment: 0, segmentCount: 1, page: 1 }],
+    });
+    api(doc);
+    const { user, player, media } = await openPlayer(doc);
+    await user.click(within(player).getByRole('button', { name: 'Play' }));
+    const position = await within(player).findByRole('slider', { name: 'Position in audio' });
+    expect(position).toHaveAttribute('aria-valuemax', '2');
+    position.focus();
+    await user.keyboard('{End}');
+    expect(media.currentTime).toBe(2);
+    await user.click(within(player).getByRole('button', { name: 'Pause' }));
+    position.focus();
+    await user.keyboard('{Home}');
+    expect(media.currentTime).toBe(0);
+  });
+
   it('follows playback after a keyboard seek', async () => {
     api();
     const { user, player, position, at } = await openPlayer();

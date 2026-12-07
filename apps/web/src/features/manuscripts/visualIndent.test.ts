@@ -39,6 +39,13 @@ it('outdents the current hard line without changing its neighbor', () => {
   expect(instance.getHTML()).toBe('<p>alpha<br>bravo</p>');
 });
 
+it('removes the tab immediately before the caret and preserves leading indentation', () => {
+  const instance = editor(`<p>${tab}alpha${tab}bravo</p>`);
+  instance.commands.setTextSelection(8);
+  indentVisualChapter(instance, true);
+  expect(instance.getHTML()).toBe(`<p>${tab}alphabravo</p>`);
+});
+
 it('keeps a mark within a run but does not extend it past its edge', () => {
   const instance = editor('<p><strong>bold</strong> plain</p>');
   instance.commands.setTextSelection(2);
