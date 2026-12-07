@@ -392,6 +392,34 @@ describe('Library list', () => {
     const request = calls.find(({ method }) => method === 'DELETE');
     expect(request?.path).toBe(`/api/documents/${ordinary?.id}`);
     expect(request?.query.has('removeDownload')).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Select' }));
+    const toolbar = within(screen.getByRole('toolbar', { name: 'Selected documents' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Select Wardens of Time' }));
+    expect(toolbar.getByRole('button', { name: 'Delete…' })).toBeEnabled();
+    await user.click(screen.getByRole('checkbox', { name: 'Select The Time Machine' }));
+    expect(toolbar.queryByRole('button', { name: /Delete|Remove from library/ })).toBeNull();
+  });
+
+  it('offers bulk redownload for the selected uncached edition only', async () => {
+    const { calls } = mockApi({
+      'GET /api/library/works': [catalogWork(included, false), catalogWork(carol, true)],
+      'GET /api/library/works/settings': settings,
+      'POST /api/library/works/the-time-machine/open': included,
+    });
+    const { user } = renderList([included, carol]);
+    await screen.findByText('4.0 KB to download');
+    await user.click(screen.getByRole('button', { name: 'Select' }));
+    for (const title of [included.title, carol.title]) {
+      await user.click(screen.getByRole('checkbox', { name: `Select ${title}` }));
+    }
+    await user.click(screen.getByRole('button', { name: 'Download again…' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Download again?' }));
+    expect(dialog.getByText(/Download 4.0 KB/)).toHaveTextContent(included.title);
+    await user.click(dialog.getByRole('button', { name: 'Download again' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(calls.filter(({ method }) => method === 'POST').map(({ path }) => path)).toEqual([
+      '/api/library/works/the-time-machine/open',
+    ]);
   });
 
   it('clears only the selected book caches and restores one original without replacing the book', async () => {
