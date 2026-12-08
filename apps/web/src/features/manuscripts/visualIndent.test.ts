@@ -55,6 +55,13 @@ it('leaves trailing indentation outside the final bold word', () => {
   expect(instance.getHTML()).toBe(`<p><strong>last</strong>${tab}</p>`);
 });
 
+it('does not extend a leading bold word onto new indentation', () => {
+  const instance = editor('<p><strong>first</strong> rest</p>');
+  instance.commands.setTextSelection(1);
+  indentVisualChapter(instance, false);
+  expect(instance.getHTML()).toBe(`<p>${tab}<strong>first</strong> rest</p>`);
+});
+
 it('removes the tab immediately before the caret and preserves leading indentation', () => {
   const instance = editor(`<p>${tab}alpha${tab}bravo</p>`);
   instance.commands.setTextSelection(8);
