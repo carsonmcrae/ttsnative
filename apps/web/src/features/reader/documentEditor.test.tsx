@@ -13,6 +13,7 @@ import type { CommentOut, EditorState, EditRequest, SectionContent } from '@/api
 import type { usePlayer } from '@/features/player/PlayerProvider';
 import {
   documentDetail,
+  json,
   mockReaderApi,
   PlayerSpy,
   renderWithApp,
@@ -294,6 +295,7 @@ describe('document reader tools', () => {
 
   it('anchors a selected repeated word after an emoji across a line break, then edits and removes the note', async () => {
     let notes: CommentOut[] = [];
+    let deleteAttempts = 0;
     const content: SectionContent = sectionText(book, 0);
     content.segments[1]!.text = '😀 Repeat Repeat.';
     content.segments[1]!.boundary = 'line';
@@ -312,6 +314,8 @@ describe('document reader tools', () => {
         return notes[0];
       },
       ['DELETE ' + endpoint + '/comments/note']: () => {
+        if (++deleteAttempts === 1)
+          return json({ error: { code: 'busy', message: 'Could not delete the note.' } }, 409);
         notes = [];
         return new Response(null, { status: 204 });
       },
@@ -367,6 +371,8 @@ describe('document reader tools', () => {
     const confirmation = within(
       await screen.findByRole('dialog', { name: 'Delete this comment?' }),
     );
+    await user.click(confirmation.getByRole('button', { name: 'Delete comment' }));
+    expect(await confirmation.findByText('Could not delete the note.')).toBeVisible();
     await user.click(confirmation.getByRole('button', { name: 'Delete comment' }));
     expect(await screen.findByText(/No comments yet/)).toBeVisible();
   });
