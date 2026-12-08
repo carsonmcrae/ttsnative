@@ -316,6 +316,13 @@ it('asks the reader to narrow an oversized selection without submitting changes'
   expect(updates).toHaveLength(0);
 });
 
+it('does not offer restoration for a range whose sentence is missing', async () => {
+  const { user, updates } = fixture([{ index: 8, start: 0, end: 4 }]);
+  await user.click(await screen.findByText('Ignored text (1)'));
+  expect(screen.queryByRole('button', { name: /Read aloud again/ })).toBeNull();
+  expect(updates).toEqual([]);
+});
+
 it('refreshes only changed prepared clips and keeps an unaffected sentence playing', async () => {
   const { media, user, calls } = fixture();
   const current = await screen.findByRole('button', { name: text });

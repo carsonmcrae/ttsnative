@@ -252,6 +252,16 @@ describe('Delete', () => {
     expect(dialog).toHaveTextContent('You can add the books again from Explore.');
   });
 
+  it('uses a plural removal confirmation when all selected items are included books', () => {
+    mockApi({});
+    renderDialog('delete', [
+      { ...one, bundledWorkId: 'alices-adventures-in-wonderland' },
+      { ...two, bundledWorkId: 'pride-and-prejudice' },
+    ]);
+    const dialog = screen.getByRole('dialog', { name: 'Remove 2 books from your library?' });
+    expect(dialog).toHaveTextContent('You can add the books again from Explore.');
+  });
+
   it('explains a failure and keeps the dialog open', async () => {
     mockApi({
       'DELETE /api/documents/': () => json({ error: { code: 'x', message: 'Still in use.' } }, 409),

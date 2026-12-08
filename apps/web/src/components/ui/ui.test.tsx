@@ -11,6 +11,7 @@ import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as operationSounds from '@/lib/operationSounds';
 import { Button, IconButton } from './Button';
 import { closeOnly, ConfirmDialog, Dialog } from './Dialog';
 import { Badge, Banner, EmptyState, ProgressBar, StatusRegion } from './Feedback';
@@ -284,11 +285,32 @@ function Notifier() {
     <>
       <button onClick={() => toast.notify('success', 'Saved', 'All good.')}>Notify</button>
       <button onClick={() => toast.notify('error', 'Failed')}>Fail</button>
+      <button onClick={() => toast.notify('info', 'Pending')}>Inform</button>
+      <button onClick={() => toast.notify('success', 'Removed', undefined, 'trash')}>Remove</button>
     </>
   );
 }
 
 describe('Toast', () => {
+  it('keeps progress notifications silent and cues confirmed removal', () => {
+    const announce = vi.spyOn(operationSounds, 'announceOperation').mockImplementation(() => {});
+    try {
+      render(
+        <ToastProvider>
+          <Notifier />
+        </ToastProvider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Inform' }));
+      expect(screen.getByText('Pending')).toBeVisible();
+      expect(announce).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+      expect(screen.getByText('Removed')).toBeVisible();
+      expect(announce).toHaveBeenCalledExactlyOnceWith('deleted');
+    } finally {
+      announce.mockRestore();
+    }
+  });
+
   it('dismisses success toasts automatically and keeps errors until dismissed', () => {
     vi.useFakeTimers();
     render(
