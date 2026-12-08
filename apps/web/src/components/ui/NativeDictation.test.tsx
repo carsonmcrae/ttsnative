@@ -217,6 +217,18 @@ it('explains permission denial and recovers from device disconnection', async ()
   expect(screen.getByRole('button', { name: 'Dictate' })).toBeEnabled();
 });
 
+it('provides a report reference for an unexpected browser microphone failure', async () => {
+  mockApi({ 'GET /api/dictation': { supported: true, installed: true } });
+  vi.spyOn(PcmRecorder.prototype, 'start').mockRejectedValueOnce(
+    new DOMException('Unexpected driver result', 'UnknownError'),
+  );
+  const { dictate, onText } = openNative();
+  await dictate();
+  expect(await screen.findByRole('link', { name: 'Report on GitHub' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Dictate' })).toBeEnabled();
+  expect(onText).not.toHaveBeenCalled();
+});
+
 it('can dismiss setup and retry an optional download after it fails', async () => {
   mockApi({
     'GET /api/dictation': { supported: true, installed: false },
