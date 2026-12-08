@@ -12,6 +12,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { NarrationRule, NarrationRulesUpdate } from '@/api/types';
 import {
   documentDetail,
+  json,
   kokoro,
   mockApi,
   mockReaderApi,
@@ -338,6 +339,24 @@ it('explains when the reading voice cannot preview a pace change', async () => {
   expect(button('Preview rule')).toBeDisabled();
   expect(button('Preview ordinary')).toBeEnabled();
   expect(calls.some((call) => call.method === 'POST')).toBe(false);
+});
+
+it('preserves book rules if another device edits them and the refresh also fails', async () => {
+  const updates: NarrationRulesUpdate[] = [];
+  const { user } = fixture([bold], {
+    [`GET ${path}`]: () =>
+      updates.length === 1
+        ? json({ error: { code: 'offline', message: 'Refresh unavailable.' } }, 503)
+        : { rules: [bold], revision: 'first' },
+    [`PUT ${path}`]: (_url: URL, init: RequestInit) => {
+      updates.push(JSON.parse(String(init.body)) as NarrationRulesUpdate);
+      return json({ error: { code: 'narration_rules_changed', message: 'Rules changed.' } }, 409);
+    },
+  });
+  await user.click(await screen.findByRole('button', { name: 'Disable Bold text rule' }));
+  expect(await screen.findByText('Refresh unavailable.')).toBeVisible();
+  expect(screen.getByText('0.85× pace · Active')).toBeVisible();
+  expect(updates).toEqual([{ rules: [{ ...bold, enabled: false }], expectedRevision: 'first' }]);
 });
 
 it('asks for a reading voice before preparing any preview audio', async () => {
