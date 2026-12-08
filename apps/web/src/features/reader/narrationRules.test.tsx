@@ -170,6 +170,29 @@ it('keeps the reset confirmation open until the book update finishes', async () 
   expect(onChanged).toHaveBeenCalledOnce();
 });
 
+it('keeps an edit open and protects every occupied trigger while saving', async () => {
+  let complete!: (value: unknown) => void;
+  const pending = new Promise((resolve) => {
+    complete = resolve;
+  });
+  const rules: NarrationRule[] = [
+    bold,
+    italic,
+    paragraph,
+    { trigger: 'heading', enabled: true, value: 600 },
+  ];
+  const { user, calls } = fixture(rules, { [`PUT ${path}`]: () => pending });
+  expect(await screen.findByRole('button', { name: 'Add rule' })).toBeDisabled();
+  await user.click(button('Edit Bold text rule'));
+  const dialog = within(screen.getByRole('dialog', { name: 'Edit narration rule' }));
+  await user.click(dialog.getByRole('button', { name: 'Save rule' }));
+  await user.keyboard('{Escape}');
+  expect(dialog.getByRole('combobox', { name: 'Trigger' })).toBeDisabled();
+  expect(calls.filter(({ method }) => method === 'PUT')).toHaveLength(1);
+  complete({ rules, revision: 'saved' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
 it('compares an inactive rule against ordinary narration in the selected voice', async () => {
   const { user, calls, onPreview, updates } = fixture([italic], {
     [`POST ${path}/preview`]: (_url: URL, init: RequestInit) => {
