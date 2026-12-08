@@ -35,9 +35,9 @@ function selectedWithin(element: HTMLElement, range: Range): IgnoreSelection | n
   return end > start ? { index: Number(element.dataset.index), start, end, expectedText } : null;
 }
 
-export function selectedSentenceRanges(root: HTMLElement): IgnoreSelection[] {
+export function selectedSentenceRanges(root: HTMLElement | null): IgnoreSelection[] {
   const selection = document.getSelection();
-  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return [];
+  if (!root || !selection || selection.isCollapsed || selection.rangeCount === 0) return [];
   const range = selection.getRangeAt(0);
   if (!root.contains(range.commonAncestorContainer)) return [];
   const candidates = range.commonAncestorContainer.parentElement?.closest('.reader-seg');

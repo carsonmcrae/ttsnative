@@ -215,6 +215,7 @@ it('keeps exact UTF-16 boundaries when a selection crosses sentences and highlig
     { index: 0, start: emojiOffset, end: text.length, expectedText: text },
     { index: 1, start: 0, end: 2, expectedText: '“Yes?”' },
   ]);
+  expect(selectedSentenceRanges(null)).toEqual([]);
 });
 
 it('preserves a newer selection while an earlier exclusion refreshes the reader', async () => {

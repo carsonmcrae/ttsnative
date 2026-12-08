@@ -13,7 +13,7 @@ export const SIMPLE_TTS_CHAR_LIMIT = 6000;
 const PREVIEW_CHAR_LIMIT = 400;
 const sentences = new Intl.Segmenter('en', { granularity: 'sentence' });
 
-export function textFromPosition(text: string, cursor: number, fromSentence: boolean): string {
+export function textFromPosition(text: string, cursor = 0, fromSentence: boolean): string {
   if (!fromSentence) return text.slice(cursor);
   return text.slice(sentences.segment(text).containing(cursor)?.index ?? cursor);
 }

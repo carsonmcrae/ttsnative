@@ -169,7 +169,8 @@ export function useCustomModelConnection() {
   async function test(input: CustomAssistantUpdate) {
     const saved = await save(input);
     try {
-      return await verifyAssistantModel(saved.model ?? input.model, 'custom', saved.revision);
+      // Verify the submitted model using the same whitespace normalization as the save endpoint.
+      return await verifyAssistantModel(input.model.trim(), 'custom', saved.revision);
     } finally {
       void query.invalidateQueries({ queryKey: setupKey });
     }

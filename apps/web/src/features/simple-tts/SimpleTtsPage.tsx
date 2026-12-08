@@ -131,12 +131,11 @@ function PlaybackControls({
       </StatusRegion>
       {state.document && state.duration > 0 ? (
         <div className="grid w-full gap-1">
-          {passage ? (
-            <p className="line-clamp-2 text-sm text-muted">
-              {`Passage ${state.segmentIndex + 1} of ${state.document.segmentCount}: `}
-              {passage}
-            </p>
-          ) : null}
+          <p className="line-clamp-2 text-sm text-muted">
+            {`Passage ${state.segmentIndex + 1} of ${state.document.segmentCount}`}
+            {': '}
+            {passage}
+          </p>
           <ClipPosition
             currentTime={state.currentTime}
             duration={state.duration}
@@ -282,7 +281,7 @@ export default function SimpleTtsPage() {
   const tooLong = length > SIMPLE_TTS_CHAR_LIMIT;
   const audioError = state.error ?? preview.state.error;
   function selectedPassage() {
-    const cursor = field.current?.selectionStart ?? 0;
+    const cursor = field.current?.selectionStart;
     return startAt === 'beginning' ? text : textFromPosition(text, cursor, startAt === 'sentence');
   }
   const openFile = useMutation({

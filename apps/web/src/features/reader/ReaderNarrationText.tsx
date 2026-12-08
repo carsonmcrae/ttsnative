@@ -191,7 +191,7 @@ export function ReaderNarrationText({
   const ignored = useMemo(() => (ranges ? groupBySentence(ranges) : undefined), [ranges]);
   const apply = (selected: IgnoreSelection[], omit: boolean) => {
     if (!query.data || submitting.current) return;
-    const original = textRoot.current ? selectedSentenceRanges(textRoot.current) : [];
+    const original = selectedSentenceRanges(textRoot.current);
     submitting.current = true;
     setNotice('');
     save.mutate(

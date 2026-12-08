@@ -161,6 +161,7 @@ it('keeps a deliberate clause break and handles starts at the end of the draft',
 
   const draft = 'Read this sentence.';
   expect(textFromPosition(draft, draft.length, true)).toBe('');
+  expect(textFromPosition(draft, undefined, true)).toBe(draft);
   const { controller, start } = createSimplePlayback(new Audio());
   await start('  \n', 'kokoro:af_heart');
   expect(controller.getState().status).toBe('idle');
