@@ -23,6 +23,24 @@ const documents = [
 const settings = { ...preferences, defaultVoiceId: 'kokoro:bm_george', pace: 1.1 };
 
 const dialog = () => screen.getByRole('dialog', { name: 'Export selected documents' });
+
+it('offers a report and a retry when the server refuses an export due to storage failure', async () => {
+  mockApi({
+    'GET /api/preferences': settings,
+    'POST /api/exports': json({ error: { code: 'disk_full', message: 'Storage is full.' } }, 507),
+  });
+  renderWithApp(<BatchExportDialog documents={documents.slice(0, 1)} onClose={vi.fn()} />);
+  const modal = within(dialog());
+  const queue = modal.getByRole('button', { name: 'Queue exports' });
+  await waitFor(() => expect(queue).toBeEnabled());
+  await userEvent.click(queue);
+  expect(await modal.findByText('Storage is full.')).toBeVisible();
+  expect(modal.getByRole('link', { name: 'Report on GitHub' })).toHaveAttribute(
+    'href',
+    expect.stringContaining('/issues/new'),
+  );
+  expect(modal.getByRole('button', { name: 'Retry unqueued' })).toBeEnabled();
+});
 const jobs = (calls: ReturnType<typeof mockApi>['calls']) =>
   calls.filter((call) => call.method === 'POST' && call.path === '/api/exports');
 

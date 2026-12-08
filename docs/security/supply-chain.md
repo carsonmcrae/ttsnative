@@ -217,6 +217,12 @@ and [RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650.html).
 The exception covers this version only. Require the normal locked native build, tests and
 Windows dependency audit before accepting the change.
 
+The transitive Rust security-fix rule also applies to `pin-project-lite` 0.2.19, which
+replaces the yanked 0.2.17 lock entry and fixes an
+[upstream soundness issue](https://github.com/taiki-e/pin-project-lite/issues/100).
+The crate registry and OSV were checked before qualification. The locked Windows
+dependency audit still applies.
+
 Everything the installer ships was checked against OSV.dev, pip-audit and npm audit, and the installed
 files against their packages: every file in the 41 locked Python packages matches the SHA-256 recorded by
 its hash-checked wheel, nothing outside the lock is installed (pip, which came with Python, is now

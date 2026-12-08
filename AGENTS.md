@@ -72,6 +72,19 @@ a gate pass; report a gap you can't close honestly. A new language, runtime or p
 package manager"). Release readiness has its own gate
 ([docs/guides/release-process.md](docs/guides/release-process.md)).
 
+### Token and Usage Efficiency
+
+- Prefer targeted file inspection over exhaustive repository scans.
+- Reuse existing investigation results where applicable.
+- Limit command output to relevant information.
+- Avoid repeatedly reading unchanged files.
+- Run targeted tests during implementation and full required validation at closeout.
+- Avoid unnecessary subagents and redundant review passes.
+- Keep progress updates concise.
+- Maintain a concise, persistent handoff document containing current progress, decisions, blockers,
+  and remaining work.
+- Do not reduce test coverage, security standards, or acceptance criteria to conserve tokens.
+
 ## Data and secrets
 
 - Never commit or print credentials: SonarQube tokens, the updater signing key and its password,

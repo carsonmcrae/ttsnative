@@ -77,6 +77,27 @@ function fixture(
 
 const button = (name: string) => screen.getByRole('button', { name });
 
+it('keeps the entered pace when a refetch takes the selected trigger', async () => {
+  const { user, queryClient, updates } = fixture();
+  await user.click(await screen.findByRole('button', { name: 'Add rule' }));
+  const pace = screen.getByRole('spinbutton', { name: 'Speaking pace (×)' });
+  await user.clear(pace);
+  await user.type(pace, '1.25');
+  act(() => {
+    queryClient.setQueryData(['documents', book.id, 'narration-rules'], {
+      rules: [bold],
+      revision: 'from-another-editor',
+    });
+  });
+  expect(await screen.findByText('This trigger already has a rule.')).toBeVisible();
+  expect(button('Save rule')).toBeDisabled();
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Trigger' }), 'italic');
+  expect(pace).toHaveValue(1.25);
+  expect(button('Save rule')).toBeEnabled();
+  await user.click(button('Cancel'));
+  expect(updates).toEqual([]);
+});
+
 it('creates, edits, enables, disables and deletes rules independently', async () => {
   const { user, updates, onChanged } = fixture();
   expect(await screen.findByText(/Ordinary narration is on/)).toBeVisible();
@@ -171,6 +192,8 @@ it('compares an inactive rule against ordinary narration in the selected voice',
   fireEvent(clip, new Event('pause'));
   expect(await screen.findByRole('button', { name: 'Preview ordinary' })).toBeVisible();
   expect(onPreview).toHaveBeenCalledTimes(3);
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).toBeNull();
   const sent = calls
     .filter((call) => call.method === 'POST')
     .map((call) => JSON.parse(String(call.body)) as unknown);

@@ -372,3 +372,17 @@ it('lets the owner turn off saved chat, verified actions and inference independe
     },
   ]);
 });
+
+it('keeps verified app actions unavailable with an active custom writing provider', async () => {
+  mockApi({
+    ['GET ' + path('/settings')]: {
+      enabled: true,
+      selectedProvider: 'custom',
+      selectedModel: model,
+      allowAppActions: true,
+    },
+  });
+  renderWithApp(<AssistantSection />);
+  expect(await screen.findByRole('switch', { name: 'Allow writing model' })).toBeChecked();
+  expect(screen.queryByRole('switch', { name: 'Allow verified app actions' })).toBeNull();
+});
