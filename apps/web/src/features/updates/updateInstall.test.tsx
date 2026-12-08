@@ -6,11 +6,13 @@
  * Does NOT belong: Real Windows installer or library mutation trials.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { Manuscript } from '@/features/manuscripts/manuscriptData';
+import { useManuscriptDraft } from '@/features/manuscripts/useManuscriptDraft';
 import { PortableBackups } from '@/features/settings/PortableBackups';
 import { json, mockApi } from '@/test/render';
 import { UpdateDialog } from './UpdateDialog';
@@ -49,6 +51,48 @@ async function beginInstall(user: ReturnType<typeof userEvent.setup>) {
   await user.click(within(dialog).getByRole('button', { name: 'Install and restart' }));
   return dialog;
 }
+
+it('freezes manuscript edits during backup and accepts edits again after an update fails', async () => {
+  const manuscript: Manuscript = {
+    id: 'draft',
+    title: 'My book',
+    author: '',
+    chapters: [],
+    revision: 1,
+    updatedAt: '2026-12-01T00:00:00Z',
+    createdAt: '2026-12-01T00:00:00Z',
+    createdAtInferred: false,
+    wordCount: 0,
+    chapterCount: 0,
+  };
+  let finishBackup!: (result: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    finishBackup = resolve;
+  });
+  mockApi({ [BACKUP_ROUTE]: () => pending });
+  function Draft() {
+    const { draft, setDraft } = useManuscriptDraft(manuscript);
+    return (
+      <label>
+        Draft title
+        <input
+          value={draft.title}
+          onChange={(event) => setDraft({ ...draft, title: event.currentTarget.value })}
+        />
+      </label>
+    );
+  }
+  const user = renderInstall(<Draft />);
+  const field = screen.getByLabelText('Draft title');
+  const dialog = within(await beginInstall(user));
+  expect(await dialog.findByText('Creating and verifying a Complete backup…')).toBeVisible();
+  fireEvent.change(field, { target: { value: 'Queued during update' } });
+  expect(field).toHaveValue('My book');
+  finishBackup(json({ error: { code: 'busy', message: 'Backup unavailable.' } }, 409));
+  expect(await dialog.findByText(/Backup unavailable/)).toBeVisible();
+  fireEvent.change(field, { target: { value: 'Edited after failure' } });
+  expect(field).toHaveValue('Edited after failure');
+});
 
 function mockInstaller(install: (args: Record<string, unknown>) => unknown) {
   tauri.invoke.mockImplementation(async (command: string, args: Record<string, unknown>) => {

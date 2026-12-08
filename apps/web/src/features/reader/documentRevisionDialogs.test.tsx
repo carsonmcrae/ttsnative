@@ -53,6 +53,18 @@ function editDialogProps() {
 }
 
 describe('editing while the reader changes', () => {
+  it('keeps the editor open when the pending save receives a close request', async () => {
+    const user = userEvent.setup();
+    const props = { ...editDialogProps(), version: 0, selection: null };
+    const view = render(<DocumentEditDialog {...props} busy />);
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(props.onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Edit reading text' })).toBeVisible();
+    view.rerender(<DocumentEditDialog {...props} />);
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(props.onClose).toHaveBeenCalledOnce();
+  });
+
   it('can undo and redo first-line indentation without changing the reading text', async () => {
     const user = userEvent.setup();
     const paragraphs = readerPassages([

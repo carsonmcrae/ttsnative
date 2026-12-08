@@ -141,6 +141,7 @@ export function ComposerNarration({
       ? chapter
       : saved.chapters.find(({ id }) => id === listenChapter)) ?? chapter;
   const stale = Boolean(preview && (dirty || preview.revision !== saved.revision));
+  const listeningVoices = voices.data;
 
   return (
     <div className="flex flex-col gap-1">
@@ -149,12 +150,12 @@ export function ComposerNarration({
         aria-label="Narration preview"
         role="group"
       >
-        {voices.data?.some(({ available }) => available) ? (
+        {listeningVoices?.some(({ available }) => available) ? (
           <Field label="Listening voice">
             {({ id }) => (
               <VoicePicker
                 triggerId={id}
-                voices={voices.data ?? []}
+                voices={listeningVoices}
                 value={voice ?? state.voiceId}
                 onChange={setVoice}
               />

@@ -23,9 +23,8 @@ const MARKDOWN_DELIMITER = /^[ \t]*(?:`{3,}|~{3,}|(?:={1,}|(?:[-*_][ \t]*){3,})[
 
 function writableStart(text: string, start: number, lineEnd: number) {
   const line = text.slice(start, lineEnd);
-  return MARKDOWN_DELIMITER.test(line)
-    ? undefined
-    : start + (MARKDOWN_PREFIX.exec(line)?.[0].length ?? 0);
+  if (MARKDOWN_DELIMITER.test(line)) return undefined;
+  return lineEnd - line.replace(MARKDOWN_PREFIX, '').length;
 }
 
 function changeLine(
