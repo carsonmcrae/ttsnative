@@ -82,6 +82,10 @@ describe('editing while the reader changes', () => {
     expect(save).toBeDisabled();
     await user.keyboard('{Control>}y{/Control}');
     expect(field).toHaveClass('indent-[1.5em]');
+    fireEvent.input(field, { target: { value: long + ' temporary' }, inputType: 'insertText' });
+    fireEvent.input(field, { target: { value: long }, inputType: 'historyUndo' });
+    expect(field).toHaveValue(long);
+    expect(field).toHaveClass('indent-[1.5em]');
     field.setSelectionRange(2, 7, 'backward');
     await user.tab({ shift: true });
     expect(field).not.toHaveClass('indent-[1.5em]');
