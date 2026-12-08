@@ -295,3 +295,18 @@ it('opens the shared contents and search dialogs without leaving immersive mode'
   expect(container.querySelector('[data-immersive-reader]')).toBeInTheDocument();
   expect(screen.getByText('Sentence 4.')).toBeVisible();
 });
+
+it('shows compact playback recovery when the full audio player is hidden', async () => {
+  const { user, media } = await openReader();
+  await user.click(screen.getByRole('button', { name: 'Immersive reading mode' }));
+  media.play.mockRejectedValueOnce(new Error('Output disconnected'));
+  await user.click(screen.getByRole('button', { name: 'Play' }));
+  expect(await screen.findByRole('button', { name: 'Retry' })).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Reading controls' }));
+  await user.click(screen.getByRole('button', { name: 'Show audio player' }));
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Hide audio player' }));
+  await user.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('button', { name: 'Pause' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+});
