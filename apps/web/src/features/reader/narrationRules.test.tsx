@@ -176,17 +176,17 @@ it('keeps an edit open and protects every occupied trigger while saving', async 
   const pending = new Promise((resolve) => {
     complete = resolve;
   });
-  const rules: NarrationRule[] = [
-    bold,
-    italic,
-    paragraph,
-    { trigger: 'heading', enabled: true, value: 600 },
-  ];
+  const heading: NarrationRule = { trigger: 'heading', enabled: true, value: 600 };
+  const rules = [bold, italic, paragraph, heading];
   const { user, calls } = fixture(rules, { [`PUT ${path}`]: () => pending });
   expect(await screen.findByRole('button', { name: 'Add rule' })).toBeDisabled();
   await user.click(button('Edit Bold text rule'));
   const dialog = within(screen.getByRole('dialog', { name: 'Edit narration rule' }));
-  await user.click(dialog.getByRole('button', { name: 'Save rule' }));
+  const submit = dialog.getByRole('button', { name: 'Save rule' });
+  act(() => {
+    submit.click();
+    submit.click();
+  });
   await user.keyboard('{Escape}');
   expect(dialog.getByRole('combobox', { name: 'Trigger' })).toBeDisabled();
   expect(calls.filter(({ method }) => method === 'PUT')).toHaveLength(1);

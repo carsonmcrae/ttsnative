@@ -99,6 +99,7 @@ export function NarrationRules({
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
+  const submitting = useRef(false);
   const [dialog, setDialog] = useState<RuleDialog | null>(null);
   const [dialogRevision, setDialogRevision] = useState<string>();
   const query = useNarrationRules(documentId);
@@ -126,10 +127,16 @@ export function NarrationRules({
     else heading.current?.focus();
   };
   const update = (updates: NarrationRule[], onSuccess?: () => void) => {
-    if (query.data && !save.isPending) {
+    if (query.data && !submitting.current) {
+      submitting.current = true;
       save.mutate(
         { rules: updates, expectedRevision: dialogRevision ?? query.data.revision },
-        { onSuccess: () => onSuccess?.() },
+        {
+          onSuccess: () => onSuccess?.(),
+          onSettled: () => {
+            submitting.current = false;
+          },
+        },
       );
     }
   };
@@ -146,22 +153,23 @@ export function NarrationRules({
             <Button
               size="sm"
               disabled={save.isPending || !newTrigger}
-              onClick={(event) => {
-                if (newTrigger) {
-                  show(
-                    {
-                      kind: 'edit',
-                      rule: {
-                        trigger: newTrigger,
-                        value: usesPace(newTrigger) ? 0.85 : 400,
-                        enabled: true,
-                      },
-                      creating: true,
-                    },
-                    event.currentTarget,
-                  );
-                }
-              }}
+              onClick={
+                newTrigger
+                  ? (event) =>
+                      show(
+                        {
+                          kind: 'edit',
+                          rule: {
+                            trigger: newTrigger,
+                            value: usesPace(newTrigger) ? 0.85 : 400,
+                            enabled: true,
+                          },
+                          creating: true,
+                        },
+                        event.currentTarget,
+                      )
+                  : undefined
+              }
             >
               Add rule
             </Button>

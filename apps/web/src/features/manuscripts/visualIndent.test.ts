@@ -91,3 +91,10 @@ it('nests list items when possible, and leaves an entire-document selection unch
   indentVisualChapter(instance, false);
   expect(instance.getJSON()).toEqual(original);
 });
+
+it('indents prose in the first list item when the list cannot nest it', () => {
+  const instance = editor('<ul><li><p>First</p></li><li><p>Second</p></li></ul>');
+  instance.commands.setTextSelection(3);
+  indentVisualChapter(instance, false);
+  expect(instance.getHTML()).toBe(`<ul><li><p>${tab}First</p></li><li><p>Second</p></li></ul>`);
+});
