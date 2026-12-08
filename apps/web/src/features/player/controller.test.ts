@@ -218,16 +218,16 @@ describe('PlaybackController', () => {
     expect(media.playbackRate).toBe(1.5);
   });
 
-  it('releases failed audio and reuses prepared prefetch when retried', async () => {
+  it('retries failed prefetch on demand and reuses other prepared audio', async () => {
     const { controller, media, deps, requests } = setup();
-    await controller.load(DOC, 0, true);
     const original = deps.fetchSegment;
     deps.fetchSegment = (...args) =>
       args[1] === 4 ? Promise.reject(new Error('engine missing')) : original(...args);
+    await controller.load(DOC, 1, true);
     await controller.seek(4);
     expect(media.src).toBe('');
     expect(requests.filter(({ signal }) => signal.aborted).map(({ index }) => index)).toEqual([
-      0, 1, 2,
+      1, 2,
     ]);
     expect(controller.getState()).toMatchObject({
       status: 'error',
