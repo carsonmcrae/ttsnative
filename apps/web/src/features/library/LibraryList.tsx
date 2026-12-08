@@ -166,17 +166,10 @@ export function LibraryList({
     action: BookDownloadAction;
     works: readonly BundledWork[];
   } | null>(null);
-  const openCardAction = useCallback(
-    (action: DocumentAction, document: DocumentSummary) => {
-      if (action === 'remove-download' || action === 'download-again') {
-        const work = workById.get(document.bundledWorkId ?? '');
-        if (work) setBookDialog({ action, works: [work] });
-        return;
-      }
-      setDialog({ action, documents: [document] });
-    },
-    [workById],
-  );
+  const openCardAction = useCallback((action: DocumentAction, document: DocumentSummary) => {
+    if (typeof action === 'string') setDialog({ action, documents: [document] });
+    else setBookDialog({ action: action.kind, works: [action.work] });
+  }, []);
   const filterView = useDeferredValue(filters);
   const shown = useMemo(() => applyFilters(documents, filterView), [documents, filterView]);
   const formatActivityDate = createRelativeDateFormatter();

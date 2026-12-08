@@ -5,7 +5,7 @@
  * Scope: Integrates the text, the selection tools, and the keyboard-accessible restoration list.
  * Does NOT belong: Document editing, audio synthesis, or applying the annotations.
  */
-import { useMemo, useState, type ComponentProps, type RefObject } from 'react';
+import { useMemo, useRef, useState, type ComponentProps, type RefObject } from 'react';
 import { useIgnoredText, useSaveIgnoredText } from '@/api/ignoredTextQueries';
 import { useSection } from '@/api/queries';
 import type { DocumentStyles, IgnoredRange, IgnoreSelection } from '@/api/types';
@@ -185,16 +185,21 @@ export function ReaderNarrationText({
   const { documentId, sectionIndex } = body;
   const query = useIgnoredText(documentId, sectionIndex);
   const save = useSaveIgnoredText(documentId, onNarrationChanged);
+  const submitting = useRef(false);
   const [notice, setNotice] = useState('');
   const ranges = query.data?.ranges;
   const ignored = useMemo(() => (ranges ? groupBySentence(ranges) : undefined), [ranges]);
   const apply = (selected: IgnoreSelection[], omit: boolean) => {
-    if (!query.data || save.isPending) return;
+    if (!query.data || submitting.current) return;
     const original = textRoot.current ? selectedSentenceRanges(textRoot.current) : [];
+    submitting.current = true;
     setNotice('');
     save.mutate(
       { ranges: selected, ignored: omit, expectedRevision: query.data.revision, sectionIndex },
       {
+        onSettled: () => {
+          submitting.current = false;
+        },
         onSuccess: () => {
           const first = selected[0];
           const reader = textRoot.current;

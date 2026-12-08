@@ -307,6 +307,31 @@ it('keeps a failed save-and-listen draft and starts playback only after retry sa
   await waitFor(() => expect(media.play).toHaveBeenCalledOnce());
 });
 
+it('listens to the remaining chapter after deleting the selected preview chapter', async () => {
+  const copy = documentDetail({ id: 'e'.repeat(32) });
+  const { user, calls } = await open({
+    ...readerRoutes(copy),
+    ['POST ' + base + '/read']: copy,
+    ['PUT ' + base]: (_url: URL, request: RequestInit) => ({
+      ...manuscript,
+      ...JSON.parse(String(request.body)),
+      revision: 2,
+    }),
+  });
+  await user.selectOptions(screen.getByLabelText('Chapter to listen to'), chapters[1]!.id);
+  await user.click(screen.getByRole('button', { name: /Departure/ }));
+  await user.click(button('Remove chapter'));
+  const confirmation = within(screen.getByRole('dialog', { name: 'Remove this chapter?' }));
+  await user.click(confirmation.getByRole('button', { name: 'Remove chapter' }));
+  await user.click(button('Save draft'));
+  await waitFor(() => expect(button('Listen to saved chapter')).toBeEnabled());
+  await user.click(button('Listen to saved chapter'));
+  expect(await screen.findByText('Preview uses saved version 2.')).toBeVisible();
+  expect(calls.find(({ path }) => path === base + '/read')?.query.get('chapter_id')).toBe(
+    chapters[0]!.id,
+  );
+});
+
 it('uses the alternate listening voice for a saved chapter preview', async () => {
   const copy = documentDetail({ id: 'e'.repeat(32) });
   const alternate = voice({ id: 'kokoro:bm_george', name: 'George', language: 'English (UK)' });

@@ -227,7 +227,11 @@ it('preserves a newer selection while an earlier exclusion refreshes the reader'
   const ignore = () => screen.getByRole('button', { name: 'Ignore in narration' });
   const first = text.indexOf('book');
   select(sentence.firstChild!, first, first + 4);
-  await user.click(ignore());
+  const control = ignore();
+  act(() => {
+    control.click();
+    control.click();
+  });
   const tail = await waitFor(() => {
     const sibling = sentence.querySelector('[data-ignored-text]')?.nextSibling;
     expect(sibling).toBeDefined();
@@ -235,6 +239,7 @@ it('preserves a newer selection while an earlier exclusion refreshes the reader'
   });
 
   const offset = finalBook - first - 4;
+  expect(updates).toHaveLength(1);
   select(tail, offset, offset + 4);
   expect(ignore()).toBeDisabled();
   await act(async () => finishRefresh());

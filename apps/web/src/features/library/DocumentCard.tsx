@@ -36,7 +36,8 @@ const ICONS = {
   html: Globe,
 } as const;
 const SHOWN_TAGS = 3;
-export type DocumentAction = OrganizeAction | BookDownloadAction;
+type DownloadAction = { kind: BookDownloadAction; work: BundledWork };
+export type DocumentAction = OrganizeAction | DownloadAction;
 const LANGUAGE_NAMES = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' });
 
 function sourceLanguage(language?: string | null): string | null {
@@ -108,7 +109,7 @@ function CardMenu({
 }: Readonly<{
   canDelete: boolean;
   doc: DocumentSummary;
-  downloadAction: BookDownloadAction | undefined;
+  downloadAction: DownloadAction | undefined;
   onAction: (action: DocumentAction) => void;
 }>) {
   const [open, setOpen] = useState(false);
@@ -128,7 +129,7 @@ function CardMenu({
   if (here && downloadAction) {
     items.push({
       action: downloadAction,
-      label: downloadAction === 'remove-download' ? 'Remove download…' : 'Download again…',
+      label: downloadAction.kind === 'remove-download' ? 'Remove download…' : 'Download again…',
     });
   }
   if (canDelete) {
@@ -159,7 +160,7 @@ function CardMenu({
         <div className="flex min-w-44 flex-col">
           {items.map((item) => (
             <button
-              key={item.action}
+              key={item.label}
               type="button"
               className={cn(menuItem, item.danger && 'text-danger')}
               onClick={() => {
@@ -218,10 +219,9 @@ export const DocumentCard = memo(function DocumentCard({
   const percent = doc.progress?.percent ?? 0;
   const favorite = doc.shelf.favorite;
   const documentType = doc.shelf.documentType ? typeLabel(doc.shelf.documentType) : null;
-  const downloadAction = work?.downloaded
-    ? 'remove-download'
-    : canRedownload
-      ? 'download-again'
+  const downloadAction: DownloadAction | undefined =
+    work && (work.downloaded || canRedownload)
+      ? { kind: work.downloaded ? 'remove-download' : 'download-again', work }
       : undefined;
   const byline = [doc.author, documentType, sourceLanguage(doc.language)]
     .filter(Boolean)

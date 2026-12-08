@@ -73,9 +73,7 @@ export function ImmersiveHeader({
       : ((activeIndex + (state.duration > 0 ? state.currentTime / state.duration : 0)) * 100) /
         Math.max(doc.segmentCount, 1);
 
-  const jump = (section: SectionOut | undefined) => {
-    if (section) onJump(section.startSegment, section.index);
-  };
+  const jump = (section: SectionOut) => onJump(section.startSegment, section.index);
   return (
     <>
       <ImmersiveControls
@@ -83,11 +81,9 @@ export function ImmersiveHeader({
         trigger={trigger}
         playing={playback.playingThis}
         progress={Math.round(Math.min(100, listened))}
-        hasPrevious={Boolean(previous)}
-        hasNext={Boolean(next)}
         onPlay={onPlay}
-        onPrevious={() => jump(previous)}
-        onNext={() => jump(next)}
+        onPrevious={previous && (() => jump(previous))}
+        onNext={next && (() => jump(next))}
         onContents={onContents}
         onSearch={onSearch}
         onPreferences={onPreferences}
@@ -103,19 +99,15 @@ export function ImmersiveHeader({
 interface ReaderActions {
   playing: boolean;
   progress: number;
-  hasPrevious: boolean;
-  hasNext: boolean;
   onPlay: () => void;
-  onPrevious: () => void;
-  onNext: () => void;
+  onPrevious: (() => void) | undefined;
+  onNext: (() => void) | undefined;
   onContents: () => void;
   onPreferences: () => void;
 }
 
 function PrimaryControls({
   playing,
-  hasPrevious,
-  hasNext,
   onPlay,
   onPrevious,
   onNext,
@@ -129,7 +121,7 @@ function PrimaryControls({
           label="Previous section"
           icon={<ChevronLeft size={20} aria-hidden="true" />}
           className="size-[44px]"
-          disabled={!hasPrevious}
+          disabled={!onPrevious}
           onClick={onPrevious}
         />
         <IconButton
@@ -146,7 +138,7 @@ function PrimaryControls({
           label="Next section"
           icon={<ChevronRight size={20} aria-hidden="true" />}
           className="size-[44px]"
-          disabled={!hasNext}
+          disabled={!onNext}
           onClick={onNext}
         />
       </div>

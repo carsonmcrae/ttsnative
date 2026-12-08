@@ -9,7 +9,7 @@ import { useId, useRef, useState } from 'react';
 import { useNarrationRules, useSaveNarrationRules } from '@/api/narrationRuleQueries';
 import type { NarrationRule } from '@/api/types';
 import { Button } from '@/components/ui/Button';
-import { ConfirmDialog, Dialog } from '@/components/ui/Dialog';
+import { closeOnly, ConfirmDialog, Dialog } from '@/components/ui/Dialog';
 import { StatusRegion } from '@/components/ui/Feedback';
 import { FailureBanner, RetryFailure } from '@/components/ui/RecoverableError';
 import {
@@ -230,9 +230,7 @@ export function NarrationRules({
           size="sm"
           title={`Preview ${TRIGGER_NAMES[dialog.rule.trigger]} rule`}
           description="Compare the same sample with ordinary narration and with this rule applied."
-          onOpenChange={(open) => {
-            if (!open) close();
-          }}
+          onOpenChange={closeOnly(close)}
           onCloseAutoFocus={closeFocus}
         >
           <RulePreview {...preview} rule={dialog.rule} />
