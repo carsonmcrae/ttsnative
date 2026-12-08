@@ -63,25 +63,44 @@ it('reports sizes and active or locked clips after confirmed cache clearing', as
 });
 
 it.each([
-  { failedEntries: 2, activeEntries: 0, cue: 'failed' },
-  { failedEntries: 0, activeEntries: 2, cue: null },
+  {
+    failedEntries: 2,
+    activeEntries: 0,
+    removedEntries: 0,
+    cue: 'failed',
+    message: '2 items could not be removed',
+  },
+  {
+    failedEntries: 0,
+    activeEntries: 2,
+    removedEntries: 0,
+    cue: null,
+    message: '2 active items kept',
+  },
+  {
+    failedEntries: 0,
+    activeEntries: 0,
+    removedEntries: 2,
+    cue: 'deleted',
+    message: '2 files removed',
+  },
 ])(
-  'distinguishes failed removal from active items kept in cache',
-  async ({ failedEntries, activeEntries, cue }) => {
+  'distinguishes cache removal outcomes (%#)',
+  async ({ failedEntries, activeEntries, removedEntries, cue, message }) => {
     const announcement = vi.spyOn(operationSounds, 'announceOperation');
     const { user } = setup({
       'POST /api/system/cache/clear': {
         failedEntries,
         activeEntries,
-        removedEntries: 0,
+        removedEntries,
         recoveredBytes: 0,
       },
     });
     await user.click(await screen.findByRole('button', { name: 'Clear audio cache' }));
     const confirm = await screen.findByRole('dialog', { name: 'Clear the audio cache?' });
     await user.click(within(confirm).getByRole('button', { name: 'Clear cache' }));
-    const result = await screen.findByText(/0 files removed/);
-    expect(result).toHaveTextContent(cue ? '2 items could not be removed' : '2 active items kept');
+    const result = await screen.findByText(/\d+ files removed/);
+    expect(result).toHaveTextContent(message);
     expect(announcement.mock.calls).toEqual(cue ? [[cue]] : []);
   },
 );

@@ -211,6 +211,12 @@ rule to new resolutions through `min-release-age=14` in `.npmrc` (npm 11.10 or n
 
 ### Windows app (2026-10-21 review)
 
+On December 8, 2026, the maintainer approved early qualification of the direct Windows
+`serde_json` pin at 1.0.157 for [RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649.html)
+and [RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650.html).
+The exception covers this version only. Require the normal locked native build, tests and
+Windows dependency audit before accepting the change.
+
 Everything the installer ships was checked against OSV.dev, pip-audit and npm audit, and the installed
 files against their packages: every file in the 41 locked Python packages matches the SHA-256 recorded by
 its hash-checked wheel, nothing outside the lock is installed (pip, which came with Python, is now

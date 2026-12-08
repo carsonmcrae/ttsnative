@@ -69,6 +69,8 @@ describe('editing while the reader changes', () => {
     const save = screen.getByRole('button', { name: 'Save edit' });
     await waitFor(() => expect(field).toHaveFocus());
     expect(save).toBeDisabled();
+    expect(fireEvent.keyDown(field, { key: 'Tab', isComposing: true })).toBe(true);
+    expect(field).not.toHaveClass('indent-[1.5em]');
     await user.tab();
     expect(field).toHaveFocus();
     expect(field).toHaveClass('indent-[1.5em]');

@@ -152,6 +152,12 @@ it('keeps a deliberate clause break and handles starts at the end of the draft',
   const opening = 'A quiet walk by the sea '.repeat(11).trimEnd() + ',';
   const ending = 'the clouds gathered '.repeat(9).trimEnd() + '.';
   expect(speechChunks(opening + ' ' + ending)).toEqual([opening, ending]);
+  const boundaryClause = 'wind '.repeat(79) + 'rose,';
+  expect(boundaryClause).toHaveLength(400);
+  expect(speechChunks(boundaryClause + ' and the clouds gathered.')).toEqual([
+    boundaryClause,
+    'and the clouds gathered.',
+  ]);
 
   const draft = 'Read this sentence.';
   expect(textFromPosition(draft, draft.length, true)).toBe('');

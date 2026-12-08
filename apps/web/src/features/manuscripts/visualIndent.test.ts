@@ -39,6 +39,22 @@ it('outdents the current hard line without changing its neighbor', () => {
   expect(instance.getHTML()).toBe('<p>alpha<br>bravo</p>');
 });
 
+it('indents only the selected hard lines inside a block quote', () => {
+  const instance = editor('<blockquote><p>old<br>first<br>last<br>next</p></blockquote>');
+  instance.commands.setTextSelection({ from: 7, to: 15 });
+  indentVisualChapter(instance, false);
+  expect(instance.getHTML()).toBe(
+    `<blockquote><p>old<br>${tab}first<br>${tab}last<br>next</p></blockquote>`,
+  );
+});
+
+it('leaves trailing indentation outside the final bold word', () => {
+  const instance = editor('<p><strong>last</strong></p>');
+  instance.commands.setTextSelection(5);
+  indentVisualChapter(instance, false);
+  expect(instance.getHTML()).toBe(`<p><strong>last</strong>${tab}</p>`);
+});
+
 it('removes the tab immediately before the caret and preserves leading indentation', () => {
   const instance = editor(`<p>${tab}alpha${tab}bravo</p>`);
   instance.commands.setTextSelection(8);
