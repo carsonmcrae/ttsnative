@@ -99,6 +99,17 @@ it('keeps fullscreen active and reveals controls if the host rejects Escape', as
   expect(result.current.mode.fullscreen.failure).toBeNull();
 });
 
+it('keeps the saved zoom when a control requests the same zoom or has no next level', () => {
+  const { result } = renderHook(() => useImmersiveMode(createRef<HTMLDivElement>()));
+  act(() => result.current.mode.zoom.resizePage(200));
+  const { zoom } = result.current.mode;
+  expect(zoom.higher).toBeUndefined();
+  act(() => zoom.resizePage(zoom.higher));
+  act(() => zoom.resizePage(200));
+  expect(result.current.mode.zoom.level).toBe(200);
+  expect(localStorage.getItem('ttsnative.reader.immersive.zoom')).toBe('200');
+});
+
 it('preserves the selected passage and compensates for reflow at the visible text', () => {
   const main = document.createElement('main');
   main.innerHTML = '<div><div class="reader-text"><p>First passage.</p></div></div>';

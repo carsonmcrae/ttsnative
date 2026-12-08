@@ -46,7 +46,10 @@ it('reports dirty drafts and in-flight saves to the desktop and clears the flag 
   }
 });
 
-it('keeps a draft after Save and leave fails, then saves and continues on retry', async () => {
+it.each([
+  { code: 'refused', status: 503, report: true },
+  { code: 'manuscript_changed', status: 409, report: false },
+])('keeps a draft when Save and leave returns $code, then saves on retry', async (failure) => {
   const chapter = { id: 'd'.repeat(32), title: 'The visit', text: 'The train was late.' };
   const draft = { title: 'The Station', author: '', revision: 1, chapters: [chapter] };
   const saved: Manuscript = {
@@ -96,9 +99,11 @@ it('keeps a draft after Save and leave fails, then saves and continues on retry'
   await waitFor(() => expect(saveAndLeave).toHaveAttribute('aria-busy', 'true'));
   await user.keyboard('{Escape}');
   expect(saveAndLeave).toBeInTheDocument();
-  failFirstSave(json({ error: { code: 'refused', message: 'Could not save the draft.' } }, 503));
+  failFirstSave(
+    json({ error: { code: failure.code, message: 'Could not save the draft.' } }, failure.status),
+  );
   expect(await dialog.findByRole('alert')).toHaveTextContent('Could not save the draft.');
-  expect(dialog.getByRole('link', { name: 'Report on GitHub' })).toBeInTheDocument();
+  expect(Boolean(dialog.queryByRole('link', { name: 'Report on GitHub' }))).toBe(failure.report);
   expect(field).toHaveValue(updatedText);
   expect(router.state.location.pathname).toBe(route);
 
