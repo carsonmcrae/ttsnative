@@ -215,13 +215,13 @@ export function collectDevicePreferences(storage: DeviceStorage = localStorage) 
 
 async function readBackup(file: Blob): Promise<Record<string, unknown>> {
   // A valid backup can encode allowed values using six-character JSON escape sequences.
+  const unreadable = 'This device preferences file could not be read.';
   const value = await readImportJson(file, 6 * MAX_STORED_VALUE_CHARS, {
-    unreadable: 'This device preferences file could not be read.',
+    unreadable,
     tooComplex:
       'This file contains more settings data than TTSNative supports. Choose a device preferences backup exported from Settings.',
   }).catch((error: unknown) => {
-    if (!(error instanceof Error)) throw error;
-    throw new PreferenceBackupValidationError(error.message);
+    throw new PreferenceBackupValidationError(error instanceof Error ? error.message : unreadable);
   });
   if (
     !record(value) ||

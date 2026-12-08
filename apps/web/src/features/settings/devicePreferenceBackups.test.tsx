@@ -163,6 +163,16 @@ it.each([
   expect(writes).not.toHaveBeenCalled();
 });
 
+it('reports an unreadable backup when the file adapter throws a raw failure', async () => {
+  const backup = new Blob(['{}']);
+  vi.spyOn(backup, 'slice').mockImplementation(() => {
+    throw 'Private adapter details';
+  });
+  await expect(previewDevicePreferences(backup)).rejects.toThrow(
+    'This device preferences file could not be read.',
+  );
+});
+
 it('recognizes legacy partial preferences and refuses to write a stale or untrusted preview', async () => {
   localStorage.setItem('ltts.theme', 'light');
   const changes = await previewDevicePreferences(

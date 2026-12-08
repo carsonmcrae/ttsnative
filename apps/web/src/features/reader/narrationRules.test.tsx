@@ -359,6 +359,31 @@ it('preserves book rules if another device edits them and the refresh also fails
   expect(updates).toEqual([{ rules: [{ ...bold, enabled: false }], expectedRevision: 'first' }]);
 });
 
+it('refreshes a conflicting quick toggle before retrying with the new revision', async () => {
+  const updates: NarrationRulesUpdate[] = [];
+  const { user } = fixture([bold], {
+    [`GET ${path}`]: () =>
+      updates.length === 0
+        ? { rules: [bold], revision: 'first' }
+        : { rules: [bold, italic], revision: 'other-editor' },
+    [`PUT ${path}`]: (_url: URL, init: RequestInit) => {
+      const update = JSON.parse(String(init.body)) as NarrationRulesUpdate;
+      updates.push(update);
+      return updates.length === 1
+        ? json({ error: { code: 'narration_rules_changed', message: 'Rules changed.' } }, 409)
+        : { rules: update.rules, revision: 'saved' };
+    },
+  });
+  await user.click(await screen.findByRole('button', { name: 'Disable Bold text rule' }));
+  expect(await screen.findByText('1.15× pace · Disabled')).toBeVisible();
+  await user.click(button('Disable Bold text rule'));
+  expect(await screen.findByText('0.85× pace · Disabled')).toBeVisible();
+  expect(updates.at(-1)).toEqual({
+    rules: [italic, { ...bold, enabled: false }],
+    expectedRevision: 'other-editor',
+  });
+});
+
 it('asks for a reading voice before preparing any preview audio', async () => {
   const { user, calls } = fixture([paragraph], {}, '');
   await user.click(await screen.findByRole('button', { name: 'Preview Paragraph boundary rule' }));
