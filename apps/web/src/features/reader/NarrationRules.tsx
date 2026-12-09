@@ -91,6 +91,34 @@ function RuleRow({ rule, busy, onPreview, onEdit, onToggle, onDelete }: Readonly
   );
 }
 
+function AddRuleButton({
+  trigger,
+  busy,
+  onOpen,
+}: Readonly<{
+  trigger: NarrationRule['trigger'] | undefined;
+  busy: boolean;
+  onOpen: (rule: NarrationRule, button: HTMLButtonElement) => void;
+}>) {
+  return (
+    <Button
+      size="sm"
+      disabled={busy || !trigger}
+      onClick={
+        trigger
+          ? (event) =>
+              onOpen(
+                { trigger, value: usesPace(trigger) ? 0.85 : 400, enabled: true },
+                event.currentTarget,
+              )
+          : undefined
+      }
+    >
+      Add rule
+    </Button>
+  );
+}
+
 export function NarrationRules({
   onChanged,
   ...preview
@@ -150,29 +178,11 @@ export function NarrationRules({
         </h2>
         {query.data ? (
           <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              disabled={save.isPending || !newTrigger}
-              onClick={
-                newTrigger
-                  ? (event) =>
-                      show(
-                        {
-                          kind: 'edit',
-                          rule: {
-                            trigger: newTrigger,
-                            value: usesPace(newTrigger) ? 0.85 : 400,
-                            enabled: true,
-                          },
-                          creating: true,
-                        },
-                        event.currentTarget,
-                      )
-                  : undefined
-              }
-            >
-              Add rule
-            </Button>
+            <AddRuleButton
+              trigger={newTrigger}
+              busy={save.isPending}
+              onOpen={(rule, button) => show({ kind: 'edit', rule, creating: true }, button)}
+            />
             <Button
               size="sm"
               variant="ghost"
