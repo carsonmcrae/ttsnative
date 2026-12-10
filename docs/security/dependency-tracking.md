@@ -173,8 +173,10 @@ prerelease line before rc2. CPython bounds ZIP decompressor output in the fixed 
 The qualified 3.12.16 interpreter accepted ordinary bzip2 and LZMA document members and
 recovered after the application refused a smaller archive budget. Zstandard ZIP support
 is absent from that interpreter. Both Chatterbox extras and Voice Designer used 3.11.16 in
-the tested installations. They have separate update paths. The optional interpreter finding
-remains tracked for the reviewed audio and text inference paths with app-controlled model artifacts.
+the original tested installations. Voice Designer now pins 3.11.18, which changes its verified
+runtime fingerprint and requires the installed upgrade test. Chatterbox selects its interpreter
+separately. The optional interpreter review remains tracked for the audio and text inference paths
+with app-controlled model artifacts.
 Packaged server acceptance remains a release gate because the server handles untrusted archives.
 Reassess that disposition if an optional worker gains a reachable untrusted archive path.
 [PSF version ranges and fix references](https://github.com/psf/advisory-database/blob/main/advisories/python/PSF-2026-39.json)

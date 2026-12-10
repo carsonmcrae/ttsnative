@@ -17,7 +17,7 @@ from ltts.modelstore.store import Artifact, ArtifactFile
 
 ASSETS = Path(__file__).with_name("voice_designer_assets")
 ENGINE_ID = "qwen-designer"
-PYTHON_VERSION = "3.11.16"
+PYTHON_VERSION = "3.11.18"
 # Pinned Hub URLs can redirect through Hugging Face's documented AWS or GCP download CDN.
 MODEL_HOSTS = frozenset(
     {
