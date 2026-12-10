@@ -173,7 +173,9 @@ describe('reviewing scanned PDF pages', () => {
     expect(dialog.getByLabelText('Last page (optional)')).toHaveValue(null);
     await user.click(dialog.getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'Review a scanned PDF' })).not.toBeInTheDocument(),
+      expect(
+        screen.queryByRole('dialog', { name: 'Review a scanned PDF' }),
+      ).not.toBeInTheDocument(),
     );
     expect(calls.find(({ path }) => path === PREVIEW)?.query.get('lastPage')).toBeNull();
     expect(calls.some(({ path }) => path === COMMIT)).toBe(false);
