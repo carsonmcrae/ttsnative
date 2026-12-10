@@ -49,6 +49,13 @@ qualification. [Direct build](https://github.com/carsonmcrae/ttsnative/actions/r
 | [RUSTSEC-2026-0372](https://rustsec.org/advisories/RUSTSEC-2026-0372.html), `zvariant_derive` 5.15.0 | `zvariant` on the same paths. Unmaintained Linux/BSD build-time derives.                                               | Maintainer and Tauri plugins. Same eligibility and January 4 review. Require both migrations and removal of the standalone derive crate.                                                                                                                                                       |
 | [RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543.html), `chrono` 0.4.45          | `tauri-utils` through `serde_with`. Unmaintained optional lockfile edge. The verified Windows builds omit the feature. | Maintainer and upstream Cargo or serde_with. Earliest after a compatible stable release and cooldown. Review December 12. Resolve when the optional crate is absent from the actual lock and the supported targets still build.                                                                |
 
+The December 10 dependency rollup uses filelock 4.3.0 for both the server and Chatterbox.
+The affected npm parents allow minimatch 11.0.5, which is outside the affected
+11.0.6–11.0.9 range in [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w).
+The overrides apply only to those parents. Recheck after 11.0.10 clears cooldown
+on December 14 at 1:39 p.m. Central and remove the overrides once normal resolution
+retains an unaffected version.
+
 After cooldown, resolve the Tauri update with Cargo and capture the feature-aware graph for
 Windows, native Linux/BSD and macOS. Audit both the regenerated lock and the Windows target. Use
 clean Direct and Store builds to verify WebView2 startup and recovery, opener routing, single-instance
