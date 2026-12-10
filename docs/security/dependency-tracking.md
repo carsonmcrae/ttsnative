@@ -56,6 +56,17 @@ The overrides apply only to those parents. Recheck after 11.0.10 clears cooldown
 on December 14 at 1:39 p.m. Central and remove the overrides once normal resolution
 retains an unaffected version.
 
+The December 10 locked-Python gate also found `orjson` 3.12.0 through the worker's
+locked Gradio graph, marked `sys_platform == 'never'` in both exported Chatterbox
+inventories. The separate Voice Designer Windows pack pins 3.13.0.
+[PYSEC-2026-4403](https://osv.dev/vulnerability/PYSEC-2026-4403),
+[4404](https://osv.dev/vulnerability/PYSEC-2026-4404),
+[4405](https://osv.dev/vulnerability/PYSEC-2026-4405), and
+[4406](https://osv.dev/vulnerability/PYSEC-2026-4406) were reported. PyPI's latest
+release was 3.13.0 at review. The maintainer owns the next review when an unaffected
+release or compatible upstream dependency change is available. Require a fresh audit
+of both extras and the Windows pack, plus normal runtime qualification.
+
 After cooldown, resolve the Tauri update with Cargo and capture the feature-aware graph for
 Windows, native Linux/BSD and macOS. Audit both the regenerated lock and the Windows target. Use
 clean Direct and Store builds to verify WebView2 startup and recovery, opener routing, single-instance

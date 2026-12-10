@@ -90,7 +90,9 @@ it('retains draft text, source selection and one editor across workspace switche
   await user.selectOptions(within(details()).getByLabelText('Page width'), 'narrow');
   expect(editor.closest('.writing-desk-text')).toHaveStyle('--writing-width: 52ch');
   await user.selectOptions(within(details()).getByLabelText('Typeface'), 'mono');
-  expect(editor.closest('.writing-desk-text')).toHaveStyle('--writing-font: var(--font-mono)');
+  expect(
+    editor.closest<HTMLElement>('.writing-desk-text')?.style.getPropertyValue('--writing-font'),
+  ).toBe('var(--font-mono)');
 
   await user.click(button('Details'));
   expect(details).toThrow();

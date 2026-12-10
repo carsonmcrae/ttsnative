@@ -169,7 +169,7 @@ describe('PlayerBar', () => {
     await user.clear(search);
     await user.type(search, 'geo');
     await user.click(within(list).getByRole('option', { name: /George/ }));
-    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(picker).toHaveAttribute('aria-expanded', 'false');
     expect(
       within(player).getAllByRole('button', { name: 'Voice: George. Change voice' }),
     ).toHaveLength(2);
