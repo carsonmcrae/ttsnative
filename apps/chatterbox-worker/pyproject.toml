@@ -49,10 +49,9 @@ conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
 # call (setuptools 82 removed that package) is served by ltts_chatterbox_worker/compat.py.
 # Pillow comes in through diffusers, which imports it but decodes no images here; 12.3.0 has nine
 # advisories (GHSA-8g5g-8vmr-9782 critical, six high) fixed only in 13.0.0. gradio caps pillow<13, but
-# it is never installed (above); diffusers accepts any Pillow.
+# it is omitted from the inference-only requirements below; diffusers accepts any Pillow.
 # Triage of every advisory and the latest numbers: docs/security/supply-chain.md.
 override-dependencies = [
-  "gradio; sys_platform == 'never'",
   "diffusers>=0.38.0,<0.39",
   "safetensors>=0.8.0,<0.9",
   "transformers>=5.11.0,<5.12",
@@ -61,9 +60,9 @@ override-dependencies = [
   "virtualenv>=21.14.9,<22",
 ]
 
-# chatterbox-tts 0.1.7's declared requirements, verbatim except torch/torchaudio==2.6.0, which become
-# the >=2.9 range it already declares for Python 3.14. The extras use patched PyTorch 2.13 and
-# TorchAudio 2.11, which uses the stable PyTorch ABI.
+# chatterbox-tts 0.1.7's inference requirements. Omit the unused Gradio demo dependency so its
+# packages are absent from the lock. Use the torch/torchaudio >=2.9 range upstream already declares
+# for Python 3.14. The extras use patched PyTorch 2.13 and TorchAudio 2.11's stable PyTorch ABI.
 # An override can't do this: it would detach torch from the per-extra PyTorch index below.
 [[tool.uv.dependency-metadata]]
 name = "chatterbox-tts"
@@ -83,7 +82,6 @@ requires-dist = [
   "safetensors==0.5.3",
   "spacy-pkuseg",
   "pykakasi==2.3.0",
-  "gradio==6.8.0",
   "pyloudnorm",
   "omegaconf",
 ]

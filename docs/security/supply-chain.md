@@ -119,7 +119,7 @@ Pillow 13 drops Python 3.10 (the worker runs 3.11, and 13.0.0 has cp311 wheels f
 the lock) and removes `Image._show`, the `ImageCms` product fields, `ExifTags.IFD.Makernote` and
 type-changing `Image.fromarray(mode=...)`. A search of the installed worker environment found none of
 the removed names; its `fromarray(mode=...)` calls are in diffusers and transformers image pipelines the
-worker never loads. gradio declares `pillow<13` but is never installed (`sys_platform == 'never'`), and
+worker never loads. Gradio declares `pillow<13` and is omitted from Chatterbox's inference lock, and
 diffusers accepts any Pillow. The licence is unchanged (MIT-CMU). Only Pillow moved in the lock, and its
 15 files match the SHA-256 digests PyPI publishes.
 
@@ -147,7 +147,7 @@ diffusers accepts any Pillow. The licence is unchanged (MIT-CMU). Only Pillow mo
 - **Still installed.** `uv sync --no-dev` leaves out only this project's own development group; it
   can't drop `pre-commit` or `virtualenv`, because `s3tokenizer` declares `pre-commit` as a runtime
   requirement. Both stay in the environment, and `virtualenv` is unused. Removing them would
-  take an override that marks `pre-commit` as never installed, as this file already does for gradio;
+  take an override that marks `pre-commit` as never installed;
   that is a change for a later release, not a release-week one.
 - **Revisit.** Reassess if `s3tokenizer` drops the `pre-commit` requirement (then both packages can
   leave the environment altogether), or if a newer advisory affects the locked version.

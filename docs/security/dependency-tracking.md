@@ -58,7 +58,11 @@ retains an unaffected version.
 
 The December 10 locked-Python gate also found `orjson` 3.12.0 through the worker's
 locked Gradio graph, marked `sys_platform == 'never'` in both exported Chatterbox
-inventories. The separate Voice Designer Windows pack pins 3.13.0.
+inventories. Chatterbox now omits the unused demo from its version-specific dependency
+metadata. Regenerating the lock removed 23 demo-only packages. CPU and CUDA package
+sets matched the previous installable sets on Windows x64, Linux x64 and ARM64, and
+macOS x64 and ARM64. Retained package sources and archive hashes matched.
+The separate Voice Designer Windows pack still pins 3.13.0.
 [PYSEC-2026-4403](https://osv.dev/vulnerability/PYSEC-2026-4403),
 [4404](https://osv.dev/vulnerability/PYSEC-2026-4404),
 [4405](https://osv.dev/vulnerability/PYSEC-2026-4405), and
