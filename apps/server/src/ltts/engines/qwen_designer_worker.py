@@ -33,7 +33,7 @@ def _offline() -> None:
     if directory := os.environ.get("LTTS_VC_RUNTIME_DIR"):
         # An external Python launched by a Store app cannot load DLLs from the package directory.
         # The host supplies a verified copy in the pack's user-writable folder.
-        for name in ("vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll"):
+        for name in ("vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll", "msvcp140_atomic_wait.dll"):
             ctypes.CDLL(str(Path(directory) / name))
 
 

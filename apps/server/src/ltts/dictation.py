@@ -33,7 +33,7 @@ from ltts import dictation_build
 from ltts.common import NO_CONSOLE_WINDOW, ApiModel
 from ltts.container import ServicesDep
 from ltts.dictation_build import digest as _digest
-from ltts.engines.worker_launch import VC_RUNTIME_DLLS
+from ltts.engines.worker_launch import BASE_VC_RUNTIME_DLLS
 from ltts.errors import AppError, BusyError, EngineUnavailableError, PayloadTooLargeError
 from ltts.storage_router import require_host
 
@@ -71,7 +71,7 @@ _SAMPLE_RATE = 16_000
 _MAX_SECONDS = 60
 _MAX_BYTES = _MAX_SECONDS * _SAMPLE_RATE * 2 + 64
 _WORK = Lock()
-_WINDOWS_RUNTIME_DLLS = (*VC_RUNTIME_DLLS, "vcomp140.dll")
+_WINDOWS_RUNTIME_DLLS = (*BASE_VC_RUNTIME_DLLS, "vcomp140.dll")
 _WINDOWS_LOADER_FAILURES = {0xC000007B, 0xC0000135, 0xC0000139}
 log = logging.getLogger("ltts.dictation")
 router = APIRouter(prefix="/api/dictation", tags=["offline dictation"], dependencies=[Depends(require_host)])

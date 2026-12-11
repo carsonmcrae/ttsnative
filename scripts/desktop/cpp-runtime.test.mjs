@@ -19,7 +19,14 @@ import {
   verifyBundledCppRuntime,
 } from './cpp-runtime.mjs';
 
-const CRT = ['msvcp140.dll', 'msvcp140_1.dll', 'vcruntime140.dll', 'vcruntime140_1.dll'];
+const ATOMIC_WAIT = 'msvcp140_atomic_wait.dll';
+const CRT = [
+  'msvcp140.dll',
+  'msvcp140_1.dll',
+  ATOMIC_WAIT,
+  'vcruntime140.dll',
+  'vcruntime140_1.dll',
+];
 const OPENMP = 'vcomp140.dll';
 const VERSION = '14.52.37029.0';
 const SIGNER = 'CN=Microsoft Corporation, O=Microsoft Corporation, C=US';
@@ -55,12 +62,14 @@ function dll(
 const inspect = (files) =>
   files.map((file) => ({ file, ...JSON.parse(readFileSync(file).subarray(0x80).toString()) }));
 
-test('a flat runtime must include the OpenMP DLL as well as all four CRT DLLs', (t) => {
+test('a flat runtime requires both atomic wait and OpenMP', (t) => {
   const root = scratch(t);
   const files = CRT.map((name) => dll(root, name));
   assert.equal(redistributableFiles(root), null);
   files.push(dll(root, OPENMP));
   assert.deepEqual(redistributableFiles(root), files);
+  rmSync(path.join(root, ATOMIC_WAIT));
+  assert.equal(redistributableFiles(root), null);
 });
 
 test('Visual Studio discovery selects the OpenMP sibling from the same toolset family', (t) => {

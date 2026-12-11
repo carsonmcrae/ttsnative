@@ -29,7 +29,13 @@ import { pathToFileURL } from 'node:url';
 import { BootstrapError, ok, printFailure, step } from '../lib/log.mjs';
 import { missingImports, peImports } from '../lib/pe-imports.mjs';
 
-const CRT_FILES = ['msvcp140.dll', 'msvcp140_1.dll', 'vcruntime140.dll', 'vcruntime140_1.dll'];
+const CRT_FILES = [
+  'msvcp140.dll',
+  'msvcp140_1.dll',
+  'msvcp140_atomic_wait.dll',
+  'vcruntime140.dll',
+  'vcruntime140_1.dll',
+];
 const OPENMP = 'vcomp140.dll';
 const FILES = [...CRT_FILES, OPENMP];
 const CRT_DIRECTORY = /^(Microsoft\.VC\d+)\.CRT$/i;

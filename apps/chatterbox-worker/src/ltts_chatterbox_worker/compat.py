@@ -17,14 +17,20 @@ from __future__ import annotations
 # nosemgrep: python.lang.compatibility.python37.python37-compatibility-importlib2
 import importlib.resources
 import importlib.util
-import os
 import sys
 import types
 from collections.abc import Callable
+from pathlib import Path
 
 # The server names the folder that holds its Visual C++ runtime (the desktop app ships one).
 VC_RUNTIME_DIR_ENV = "LTTS_VC_RUNTIME_DIR"
-VC_RUNTIME_DLLS = ("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll")
+VC_RUNTIME_DLLS = (
+    "vcruntime140.dll",
+    "vcruntime140_1.dll",
+    "msvcp140.dll",
+    "msvcp140_1.dll",
+    "msvcp140_atomic_wait.dll",
+)
 Loader = tuple[Callable[[str], bool], Callable[[str], object]]  # (is a DLL of this name loaded, load this path)
 
 
@@ -67,11 +73,11 @@ def preload_vc_runtime(folder: str | None, loader: Loader | None = None) -> list
     is_loaded, load = loader or _windows_loader()
     done: list[str] = []
     for name in VC_RUNTIME_DLLS:
-        path = os.path.join(folder, name)
-        if is_loaded(name) or not os.path.isfile(path):
+        path = Path(folder) / name
+        if is_loaded(name) or not path.is_file():
             continue
         try:
-            load(path)
+            load(str(path))
         except OSError:
             continue
         done.append(name)
