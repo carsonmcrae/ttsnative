@@ -91,7 +91,7 @@
     "globals": "17.14.0",
     "jscpd": "5.4.3",
     "jsdom": "31.0.1",
-    "knip": "6.48.0",
+    "knip": "6.49.0",
     "openapi-typescript": "7.13.0",
     "prettier": "3.10.1",
     "prettier-plugin-tailwindcss": "0.8.1",
