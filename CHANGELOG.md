@@ -4,6 +4,177 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). See [docs/guides/release-process.md](docs/guides/release-process.md).
 
+## [2.6.0] - 2026-12-10
+
+### Added
+
+- Choose Paper, Sepia, Night, a high-contrast theme, or your own color combination for the whole app.
+- Personalize the Reader and Writing Desk and save a different reading layout for individual books.
+- Connect the writing assistant to a compatible model running on your computer or hosted by a provider you choose.
+- Choose **Open writing workspace** in Writing Desk to find and organize chapters, focus on your draft, and listen as you edit.
+- Protect saved manuscripts in a folder outside TTSNative, with readable copies you can recover after a reinstall or unwanted edits.
+- Read the public-domain World English Bible offline from Explore.
+- Remove an individual included book from My Library and get it again from Explore.
+- Pick from seven new app-wide color palettes, including Blush Pink, Sage Green, and Ocean Blue.
+- Pair any palette with a subtle background pattern while keeping reading and writing surfaces solid.
+- Select text within a sentence and leave it out of playback and new audio exports while keeping it visible in the book.
+- Open Immersive Reading Mode for a book-like view with adjustable reading zoom that keeps your place and narration as you switch views.
+- Choose Off, Minimal for operation results, or Full for interface sounds. All three presets include a separate volume control and 12 previews on each device.
+- Choose which paragraphs start with an indent when you edit reading text, or let them follow the book setting.
+- Choose per book whether to read running headers, footers and page numbers identified in PDFs, authored Word headers and footers, or explicitly marked page text in digital publications. Add missed PDF lines when page-edge layout is available.
+- Indent the first line of each paragraph from a book's Reading settings.
+- Preview and save narration rules for each book to adjust the pace of sentences with bold or italic text and add pauses after paragraphs or headings in playback and audio exports.
+- Download previous Windows installers from the website and find safe rollback instructions under Settings → About in the directly installed app.
+- Create a verified library backup with exports before starting an update from the direct Windows app.
+- Delete a manuscript from Writing Desk without removing its independent reading copies, exports, or external backups.
+- Listen to saved writing in either workspace and choose a voice and a starting point.
+- Start Simple TTS from the beginning, the cursor, or the current sentence, and move through the audio while it plays.
+- Save Simple TTS audio as a WAV from Exports, with a text copy retained in your Library.
+
+### Changed
+
+- Give your connected assistant access to the specific library and writing actions you choose.
+- See more accurate descriptions of several built-in narration effects when choosing sounds for a book.
+- Preview all 12 interface sounds and hear distinct feedback for completed or failed actions without cutting off cues during rapid interactions.
+- Find the Microsoft Store, Windows installer, and source setup routes from the website even when a direct download is unavailable.
+- Start narration sooner when its audio is ready and an audiobook export is running.
+- The writing workspace gives your draft more room, keeps the chapter outline close, and lets you open details as needed.
+- In the writing workspace, the editor fills the chapter panel by default, and the title lines up with the left edge of the divider.
+- Manuscript protection protects more recovery points after large edits and retries unfinished backups when you reopen the app.
+- In Windows backup settings, you can choose a destination folder and see how much space your listed manuscript backups use.
+- Listening again to the same unchanged chapter can reuse its preview and keep the Library tidier.
+- Remove an included book's download from My Library and keep your place, bookmarks, edits, and library organization.
+- See how much space reading text, saved originals, and downloadable copies use.
+- Download the World English Bible on demand and find chapters with the Contents filter.
+- Sort large libraries by title faster, including when titles break ties in author order.
+- Return search results faster when many sentences in a document match.
+- Reduce the time spent preparing built-in voices for playback and exports.
+- Open and filter large libraries faster by reusing the date format across cards.
+- Keep long chapters more responsive while the reader highlights the words being spoken.
+- Use less memory when searching long documents and moving quickly between chapters.
+- Show matching documents sooner when filtering a large library.
+- Find guides for offline text-to-speech, reading PDFs aloud, and making audiobooks directly from the homepage.
+- Open the free browser reader or the Windows installer page directly from the homepage.
+- Learn to resume an EPUB, check a scanned PDF, or export a PDF to MP3 from the public guides.
+- Compare the public browser reader, the Windows app, and source setup, with a short way to check offline narration for yourself.
+- Find the Windows download and follow a chaptered EPUB-to-M4B export from the public guides.
+
+### Fixed
+
+- See how much space included books use in your library, in downloads, and in the installation.
+- See which contrast option is selected when Windows high contrast replaces the app's colors.
+- Text ignored in narration stays attached to its sentence when you correct surrounding sentences or change paragraph spacing.
+- Narration cleans up empty brackets and stranded separators when you ignore an aside or a word at either end of a sentence.
+- The ignored-text list distinguishes separate occurrences of the same words when you restore them.
+- Recoverable errors include a GitHub bug-report link with an error ID and basic diagnostics, including when the Windows app cannot start.
+- Windows startup returns to recovery controls when a restart fails, and error references stay available in local logs after reopening the app.
+- Keep alternating chapter headers out of continuous narration when they repeat across nearby PDF pages.
+- Use Tab to indent and Shift+Tab to outdent in the writing and reading-text editors, then press Escape followed by Tab to move focus.
+- Questions ending in a link keep their question mark when read aloud.
+- Imported Unicode question marks keep their question delivery instead of disappearing or being spoken as the names of punctuation marks.
+- End export subtitles and read-along EPUB highlights when the sentence finishes, before a narration pause.
+- Simple TTS keeps sentences together where possible instead of cutting them at a short character limit.
+- Scrub within short Library recordings that contain just one sentence.
+- See where a custom writing request goes before sending it. Earlier chat is shared only when you choose to include it.
+- Clear a saved model key without removing the connection, and stop an active custom request from the assistant.
+- Download the World English Bible from a versioned catalog that remains available across app releases.
+- Delete imported documents again when using the older authenticated network connection.
+- An interrupted book download or a full disk leaves no partial download behind.
+- Update notes and other detailed dialogs use more of the available window width, making long text and side-by-side controls easier to read.
+- Apply security updates to the optional Voice Designer engine.
+- Apply a security update to the optional Chatterbox voice-cloning engine.
+- Fix a security issue when opening compressed documents in the Windows app and its browser and phone sessions.
+- Require an update or repair before optional voice engines use an outdated runtime.
+- Verify Voice Designer’s model files before loading them.
+- Closing a dialog returns keyboard focus to the control that opened it so you can keep working from the same place.
+- Long document and voice filenames, Assistant previews, and error messages wrap on small screens.
+- The audio mixer stays within short windows, including when you open it from the phone-sized player.
+- The desktop update notice leaves room for the rest of the app when a release has long notes.
+- Reader headings and controls fit narrow windows, and hovered primary buttons are easier to read in the dark theme.
+- Navigating Help and Settings by keyboard keeps focus in a useful place.
+- Keep recent document downloads in Exports when several files are prepared at the same time.
+- The Views panel now lines up with the top of the Library search bar on wide screens.
+- If a page cannot load, its explanation, error reference, and Retry button appear together in a panel.
+- See the author and language in the Library when an imported FictionBook or older Kindle book provides them.
+- Narration keeps the selected voice after an interrupted voice preview.
+- Release narration audio when reading finishes, the sleep timer stops playback, or you move to another sentence while paused.
+- Release obsolete narration while waiting after a seek or a voice or pace change, and cancel unfinished prefetch when generation fails.
+- Pressing Pause keeps narration stopped even if the audio was still starting or the sentence had just ended.
+- Reader selection controls stay clear of Search and the playback bar as you scroll, even when they wrap onto several rows.
+- Changing a selection quickly with the keyboard applies actions to the text you actually selected.
+- Use Report on GitHub from recoverable errors to open a bug report while keeping any retry action available.
+- Open Windows downloads and walkthroughs directly from the project documentation.
+- Delete your TTSNative data from the Windows app and see a warning if any files could not be removed.
+- Open several documents in the Windows app without losing earlier selections.
+- Retrying narration after an interrupted voice change now uses the full fine-tuned voice.
+- The app waits briefly for an unresponsive voice engine to exit before continuing.
+- Voice requests can finish when an optional voice engine prints unexpected output.
+
+### Security
+
+- Before a direct Windows update starts the installer, TTSNative stops library writes and verifies a fresh Complete backup.
+- TTSNative asks you to save an unsaved Writing Desk draft before closing or updating the Windows app.
+- Find automatic update backups in Backup & recovery with the version that created them.
+- Automatic update backup rotation keeps the three latest verified copies and preserves backups you make yourself.
+
+### Technical
+
+- Expand the native CLI and MCP catalog with narration rules, ignored text, Simple TTS extraction, storage, accelerator maintenance, and library and manuscript backup workflows.
+- Add MCP operation selection, CLI JSON input from stdin, and document and manuscript download support.
+- Book Composer shares the Writing Desk draft, editor, save history and Library playback infrastructure.
+- External manuscript protection publishes separate, verified archives of committed revisions and restores them without overwriting an existing manuscript.
+- Deduplicate error references across retries, bound journal traffic, and guard native startup against stale operations.
+- Show official Windows install links in offline website previews and build the previous-installer list from verified published release assets.
+- Verify installer availability and exact release companions, and document library compatibility and rollback boundaries for each published Windows release.
+- Verify and cancel custom provider requests against the exact connection revision.
+- Generate the CLI and MCP capability inventory, and require an explicit automation decision for new API routes.
+- Require an automation review for changed application capabilities and record the remaining Windows assistant acceptance checks.
+- Roll in the Cargo, GitHub Actions, Python, and npm updates from Dependabot PRs #143–#149.
+- Use filelock 4.3.0 in the server and resolve the affected minimatch 11 dependencies to 11.0.5.
+- Pin the optional Windows Voice Designer runtime to patched CPython 3.11.18.
+- Remove the unused Gradio demo dependencies from the Chatterbox lock.
+- Preserve committed recovery points across backup coalescing and allow a bounded final backup attempt at server shutdown.
+- Verify the public file size and SHA-256 of every catalog download before publishing a release.
+- Use wider responsive dialog sizes for long release notes, previews, forms and lists, and preserve gutters around centered dialogs.
+- Update the hash-pinned PyTorch, setuptools, and wheel artifacts in the separately downloaded Windows pack. Install the pinned packaging dependency before building offline sources.
+- Document the remaining desktop and Voice Designer dependency findings from the Scorecard investigation.
+- Keep TorchAudio 2.11 and the existing CPU and CUDA 12.6 channels. Audit both locked worker variants without the previous PyTorch advisory exception.
+- Bundle CPython 3.12.16 through uv 0.13.8 and require complete dependency lock and advisory evidence.
+- Pin the Windows desktop shell's JSON parser to serde_json 1.0.157 for two RustSec fixes.
+- Audit independent dependency inventories and verify packaged runtimes against their release manifests.
+- Publish distinct Voice Designer and Chatterbox CPU and CUDA dependency inventories with release evidence.
+- Exercise reflow, overlay focus and feedback through shared components and populated Playwright workflows.
+- Record the release acceptance conditions for revisiting long-session renderer growth.
+- Remove expired npm and uv dependency cool-down exceptions while retaining the locked security fixes.
+- The worker locks the same package versions. Its updated lock fingerprint can trigger the usual optional Chatterbox worker update prompt.
+- Invalidate the Chatterbox voice selection before auditioning so the next render restores its requested conditioning after an error.
+- Clear obsolete narration prefetch and update Media Session metadata only when its displayed contents change.
+- Establish the 2.6.0 persisted-data and managed recovery compatibility baseline.
+- Preserve the portable ZIP format and stable backup IDs when recording and rotating verified automatic Direct update backups.
+- Position selection actions within the visible Reader scroll area and synchronize programmatic keyboard selections before toolbar activation.
+- Close WebView2 and the backend before erasing the two app-owned folders inside the main process. Keep the single-instance lock during removal and guard directory identity and reparse boundaries.
+- Process Windows Open With arguments in a bounded native queue. Keep the loopback import path and report unreadable files and excess selections after importing the other accepted files.
+- Ensure the loopback import client can start before any updater request and in Store builds.
+- Restore Chatterbox's original weights before retrying or switching from a partially applied adapter.
+- Wait for the worker process to exit after force-killing it and log a warning if the bounded wait expires.
+- Decode worker replies as strict UTF-8 one line at a time and log a generic warning for malformed lines or non-object JSON.
+- Compare six representative appearance screenshots in pinned Chromium and document baseline review and native accessibility acceptance.
+- Record backlog fixes, focused verification, and the remaining acceptance gaps.
+- Verify read-along EPUB playback, highlighting, and chapter navigation in Thorium Desktop.
+- Record resolved backlog issues, live interoperability results, and the remaining Windows installer checks.
+- Record the public 2.5.0 Windows update, installer, and website verification.
+- Consolidate documented cleanup, unfinished work, and verification gaps in the repository backlog.
+- Document the integrated branch, protected Windows candidate, GitHub and Pages publication, and Microsoft Store rollout checklist.
+- Update typescript-eslint to 8.73.0 and remove the scoped minimatch override. The lock retains minimatch 11.0.9 for the affected lint tooling.
+- Set the December 3 proofreading post’s scheduled publication time to 3:30 PM Central.
+- Reduce the public video sizes while keeping their audio and dimensions. Complete walkthrough captions and descriptive transcripts, and enforce the published asset budgets during the site build.
+- Improve website focus, validation, and visual stability. Reduce screenshot transfer, exclude unreferenced media, and cover public asset budgets and playback cleanup.
+- Give the genuine Kokoro recordings a homepage shortcut and a compact audition grid, and keep sample playback and the browser reader from talking over each other.
+- Keep rapid sample switches from canceling the newer recording. Cover keyboard playback, handoffs between recordings and browser speech, and the absence of browser model assets from the public build.
+- Expand the website’s voice audition and offer on-device and online browser voices in one picker, with a compact scrolling menu and confirmation for online playback. Add blog search, date sorting, pagination, article artwork, and a proofreading guide. The homepage reader accepts pasted text with a character count and length limits.
+- Align the blog controls and identify the homepage recordings as Kokoro voices from the Windows app.
+- Correct the published 2.5.0 SQLite schema used to validate Windows upgrade evidence.
+
 ## [2.5.0] - 2026-12-01
 
 ### Added
@@ -604,6 +775,7 @@ fresh with `npm install && npm run dev`.
 Initial Gradio prototype (`kokoro_tts_ui.py`), tagged `v1.0.0` at commit `1452251`. See
 [docs/architecture/legacy-audit.md](docs/architecture/legacy-audit.md).
 
+[2.6.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.2.0...v2.3.0
