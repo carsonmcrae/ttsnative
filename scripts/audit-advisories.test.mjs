@@ -12,6 +12,7 @@ import {
   cudaInventory,
   designerInventory,
   optionalCoverage,
+  optionalInventory,
   pythonInventory,
   pythonPackage,
 } from './lib/advisory-inventory.mjs';
@@ -25,6 +26,24 @@ const designerTorch = [
   100,
   'a'.repeat(64),
 ];
+
+test('audits the Windows Whisper binary by commit and the native build by release tag', () => {
+  const { packages } = optionalInventory();
+  const dictation = packages.filter((entry) => entry.name === 'whisper.cpp');
+  assert.deepEqual(
+    dictation.map(({ version, query }) => ({ version, query })),
+    [
+      { version: 'b5907', query: { commit: '5eaee0cc9024eb9e9a99469199920c8b7f5cb9ec' } },
+      {
+        version: 'v1.9.6',
+        query: {
+          package: { ecosystem: 'GIT', name: 'https://github.com/ggml-org/whisper.cpp.git' },
+          version: 'v1.9.6',
+        },
+      },
+    ],
+  );
+});
 
 test('includes platform-specific Python variants without evaluating markers on the runner', () => {
   const marker = "sys_platform == 'win32'";

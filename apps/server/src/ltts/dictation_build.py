@@ -18,17 +18,17 @@ from contextlib import suppress
 from pathlib import Path, PurePosixPath
 
 SOURCE = (
-    "https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.8.3.tar.gz",
-    "870ba21409cdf66697dc4db15ebdb13bc67037d76c7cc63756c81471d8f1731a",
-    10_000_000,
+    "https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.6.tar.gz",
+    "7ab15dc88022d2425ad94dcffd8abbf1b6d7018089b4e48d6b40780738e0b445",
+    11_000_000,
 )
 CLI = "whisper-cli"
 MANIFEST = "whisper-build.sha256"
 LICENSE = "whisper-LICENSE"
 FILES = {CLI, MANIFEST, LICENSE}
-_SOURCE_DIR = "whisper.cpp-1.8.3"
-_MAX_SOURCE_FILES = 2_000
-_MAX_SOURCE_BYTES = 40_000_000
+_SOURCE_DIR = "whisper.cpp-1.9.6"
+_MAX_SOURCE_FILES = 2_600
+_MAX_SOURCE_BYTES = 45_000_000
 _SIGKILL = 9  # POSIX signal, unavailable as a Python constant on Windows.
 
 

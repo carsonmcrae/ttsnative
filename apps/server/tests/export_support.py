@@ -62,13 +62,16 @@ def pause_after_saving(monkeypatch: pytest.MonkeyPatch, services: Services, afte
     one never starts (a pause from inside the engine races with saving the sentence in flight). Returns a
     function to call with the export's id once it is known."""
     original = ExportWorkspace.save
+    export_root = services.exports._root()
     known = threading.Event()
     state: dict[str, Any] = {"saved": 0, "job": ""}
 
     def save(self: ExportWorkspace, index: int, key: str, samples: Any, rate: int) -> None:
         original(self, index, key, samples, rate)
+        if self.folder.parent != export_root or not known.wait(10) or self.folder.name != state["job"]:
+            return
         state["saved"] += 1
-        if state["saved"] == after and known.wait(10):
+        if state["saved"] == after:
             services.exports.pause(state["job"])
 
     monkeypatch.setattr(ExportWorkspace, "save", save)

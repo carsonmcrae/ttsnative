@@ -8,6 +8,7 @@ Does NOT belong: Parser-specific emphasis extraction or reader UI interactions.
 
 import zipfile
 from io import BytesIO
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -24,6 +25,7 @@ from ltts.container import Services
 from ltts.documents.narration_rules import RuleEffects
 from ltts.documents.styling import PartPlan, SegmentPlan
 from ltts.engines.base import SPEAKING_PACE
+from ltts.exports.workspace import ExportWorkspace
 from ltts.lan.policy import brief, open_to_unpaired, refused_remotely
 from ltts.synthesis.render import render
 from ltts.synthesis.service import ClientGoneError
@@ -144,10 +146,12 @@ def test_playback_export_and_cache_share_the_rules(client: TestClient, pace_voic
 
 
 def test_resumed_export_captions_exclude_added_pauses_and_reuse_unchanged_parts(
-    client: TestClient, services: Services, pace_voice: FakeEngine, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, services: Services, pace_voice: FakeEngine, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     doc = upload(client, b"First train. A second train.\n\nLast stop.")
     announce = pause_after_saving(monkeypatch, services, after=2)
+    # A finishing export from another library must not count toward this job's pause.
+    ExportWorkspace(tmp_path / "unrelated-export").save(0, "b" * 64, np.zeros(32, dtype=np.float32), SAMPLE_RATE)
     started = client.post("/api/exports", json={"documentId": doc, "voiceId": VOICE, "format": "wav", "captions": True})
     assert started.status_code == 202
     job_id = started.json()["id"]

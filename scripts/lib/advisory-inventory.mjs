@@ -14,7 +14,7 @@ import { readToolchain, repoRoot, serverDir } from './paths.mjs';
 export const workerDir = path.join(repoRoot, 'apps', 'chatterbox-worker');
 const engineDir = path.join(serverDir, 'src', 'ltts', 'engines');
 
-/** @typedef {{ package: { ecosystem: 'PyPI' | 'GIT', name: string }, version: string }} OsvQuery */
+/** @typedef {{ package: { ecosystem: 'PyPI' | 'GIT', name: string }, version: string } | { commit: string }} OsvQuery */
 /**
  * @typedef {{ name: string, version: string, scope: string, gated: boolean,
  *   marker?: string, query?: OsvQuery, coverage?: string }} InventoryEntry
@@ -239,10 +239,16 @@ function nativeInventory() {
     /^PYTHON_VERSION = "([\d.]+)"$/m,
     'Voice Designer Python',
   );
+  const windowsWhisperPath = path.join(serverDir, 'src/ltts/dictation.py');
   const windowsWhisper = sourcePin(
-    path.join(serverDir, 'src/ltts/dictation.py'),
-    /ggml-org\/whisper\.cpp\/releases\/download\/(v[\d.]+)\//,
+    windowsWhisperPath,
+    /ggml-org\/whisper\.cpp\/releases\/download\/(b\d+)\//,
     'Whisper.cpp Windows',
+  );
+  const windowsWhisperCommit = sourcePin(
+    windowsWhisperPath,
+    /^WINDOWS_WHISPER_COMMIT = "([a-f0-9]{40})"$/m,
+    'Whisper.cpp Windows commit',
   );
   const sourceWhisper = sourcePin(
     path.join(serverDir, 'src/ltts/dictation_build.py'),
@@ -256,7 +262,13 @@ function nativeInventory() {
     pythonPackage('uv', uv, 'Verified uv binary / desktop and bootstrap', false),
     gitPackage('CPython', 'python/cpython', 'v' + desktopPin, 'Bundled Windows Python'),
     gitPackage('CPython', 'python/cpython', 'v' + designerPin, 'Voice Designer / Windows Python'),
-    gitPackage('whisper.cpp', 'ggml-org/whisper.cpp', windowsWhisper, 'Dictation / Windows binary'),
+    {
+      name: 'whisper.cpp',
+      version: windowsWhisper,
+      scope: 'Dictation / Windows binary',
+      gated: false,
+      query: { commit: windowsWhisperCommit },
+    },
     gitPackage(
       'whisper.cpp',
       'ggml-org/whisper.cpp',
