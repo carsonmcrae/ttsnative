@@ -38,10 +38,12 @@ from ltts.errors import AppError, BusyError, EngineUnavailableError, PayloadTooL
 from ltts.storage_router import require_host
 
 _RUNTIME = (
-    "https://github.com/ggml-org/whisper.cpp/releases/download/v1.8.3/whisper-bin-x64.zip",
-    "d824b1e37599f882b396e73f1ee0bfd5d0529f700314c48311dcbd00b803321d",
-    4_000_000,
+    "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip",
+    "ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b",
+    10_000_000,
 )
+# The official b5907 Windows build identifies itself as Whisper.cpp 1.9.6.
+WINDOWS_WHISPER_COMMIT = "5eaee0cc9024eb9e9a99469199920c8b7f5cb9ec"
 _MODEL = (
     "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin",
     "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002",
@@ -49,13 +51,22 @@ _MODEL = (
 )
 _WINDOWS_CLI = "whisper-cli.exe"
 _FILES = {
-    _WINDOWS_CLI: "0ff971e410240a0b97117432d771245698f376e06105c011959d2bfc4bb23311",
-    "whisper.dll": "4037a6567fbb08fc7efda18e4d128a95df9c31ba171af20439d1a93b785d007e",
-    "ggml.dll": "bcfeaf6e5b59c315fc36e290715aa7a84b22461e968543c13dfcf57df7b1b81d",
-    "ggml-base.dll": "61c9c57f49f380896ed54ed3f71735e10a2d986f482c2b0a55e72b47f731b193",
-    "ggml-cpu.dll": "eb2f1d023e51c40b27463b5ab165600eb48cb60323740f400b1b62e1c8706c56",
+    _WINDOWS_CLI: "5d6dfed3346283b7deda6059540903c9fcffb438bdb9691dbbef8703215e74ab",
+    "whisper.dll": "9b97c86cc0980bf630c673916b2ab7a3f8f591bc8ed59361210d21d111b61e79",
+    "ggml.dll": "854b3c776bf7b5dfe12dc64206a81fece241582d49adff87346b934e1f006361",
+    "ggml-base.dll": "8d39c07aa87336605b9f635a620dca54717a05ee469a0a8360a98548c13f79f0",
+    "ggml-cpu-alderlake.dll": "ad8f82b0844638d32ae3430164253c2959c6ced3df91dfe537bf4a4659a78192",
+    "ggml-cpu-cannonlake.dll": "ee77279108cabd969f343d59e1b276cd4865e253fd9a95ff2964a3ffc8deb1e1",
+    "ggml-cpu-cascadelake.dll": "5fc36128c3fd4bdd9695a15a6fb107f0ddae8dfdfff5ebeb2c164cb86fab6c44",
+    "ggml-cpu-haswell.dll": "4f73242546d21ac9d969d7f0b65b59425b6735f200a282217e4bcdb1241b7412",
+    "ggml-cpu-icelake.dll": "0c81fb0c1eb667d16704db6769746452204765948e0acccf5a4ac0c24d48de87",
+    "ggml-cpu-sandybridge.dll": "7359322839c10611644a5f4905ae2bf94727f0d75199f7952c0156bbc07428a4",
+    "ggml-cpu-skylakex.dll": "1677c24c9dfc47e78af1a23151c39d7275198bc6195c6d3c6b303ab845527d48",
+    "ggml-cpu-sse42.dll": "12750ca1f363f89aac65897eec07e263f529fd4935d0ee12922663c7904b95e2",
+    "ggml-cpu-x64.dll": "c693e520294a5c4c664676d32a5adbd4dd4afc737abd7f722299833d46807ad1",
 }
 _MODEL_NAME = "ggml-base.en.bin"
+_PREVIOUS_RUNTIME = "dictation-whisper-v1.8.3"
 _SAMPLE_RATE = 16_000
 _MAX_SECONDS = 60
 _MAX_BYTES = _MAX_SECONDS * _SAMPLE_RATE * 2 + 64
@@ -92,7 +103,7 @@ class _DesktopRuntimeManifest(ApiModel):
 
 
 def _root(services: ServicesDep) -> Path:
-    return services.settings.resolved_models_dir / "dictation-whisper-v1.8.3"
+    return services.settings.resolved_models_dir / "dictation-whisper-v1.9.6"
 
 
 def _supported() -> bool:
@@ -179,7 +190,20 @@ def _download(client: httpx.Client, source: tuple[str, str, int], path: Path) ->
         raise ValueError("Download did not match upstream digest")
 
 
-def _prepare_install(stage: Path, setup: Setup, tools: dict[str, str]) -> None:
+def _reuse_model(previous: Path, destination: Path) -> bool:
+    if previous.is_symlink() or previous.is_junction():
+        return False
+    model = previous / _MODEL_NAME
+    try:
+        if model.is_symlink() or not model.is_file() or model.stat().st_size > _MODEL[2]:
+            return False
+        _copy_verified_part(model, destination, _MODEL[1])
+    except OSError:
+        return False
+    return True
+
+
+def _prepare_install(stage: Path, setup: Setup, tools: dict[str, str], previous: Path) -> None:
     archive = stage.parent / "whisper.zip"
     with httpx.Client(follow_redirects=True, timeout=45) as client:
         if setup == "windows-package":
@@ -188,7 +212,8 @@ def _prepare_install(stage: Path, setup: Setup, tools: dict[str, str]) -> None:
             source_archive = stage.parent / "whisper-source.tar.gz"
             _download(client, dictation_build.SOURCE, source_archive)
             dictation_build.build_cli(source_archive, stage, tools)
-        _download(client, _MODEL, stage / _MODEL_NAME)
+        if not _reuse_model(previous, stage / _MODEL_NAME):
+            _download(client, _MODEL, stage / _MODEL_NAME)
     if setup == "windows-package":
         with zipfile.ZipFile(archive) as packaged:
             for name in _FILES:
@@ -220,7 +245,7 @@ def install_dictation(services: ServicesDep) -> DictationStatus:
         with tempfile.TemporaryDirectory(dir=root.parent) as scratch:
             stage = Path(scratch) / "verified"
             stage.mkdir()
-            _prepare_install(stage, setup, tools)
+            _prepare_install(stage, setup, tools, root.with_name(_PREVIOUS_RUNTIME))
             if not _installed(stage):
                 raise ValueError("Installed assets did not verify")
             _activate(stage, root)
@@ -358,11 +383,14 @@ def _transcribe(root: Path, data: bytes, desktop_runtime: Path | None) -> Transc
         with tempfile.TemporaryDirectory(prefix="ttsnative-dictation-") as scratch:
             scratch_root = Path(scratch)
             workdir = root
-            environment = None
+            excluded_environment = {"GGML_BACKEND_PATH"}
             if setup == "windows-package" and desktop_runtime is not None:
                 executable = _stage_windows_cli(root, scratch_root, desktop_runtime)
                 workdir = executable.parent
-                environment = {name: value for name, value in os.environ.items() if name.upper() != "PATH"}
+                excluded_environment.add("PATH")
+            environment = {
+                name: value for name, value in os.environ.items() if name.upper() not in excluded_environment
+            }
             audio = scratch_root / "speech.wav"
             audio.write_bytes(data)
             command = [

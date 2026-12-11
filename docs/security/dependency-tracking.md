@@ -211,16 +211,16 @@ Reassess that disposition if an optional worker gains a reachable untrusted arch
 | CVE-2026-114583 / PSF-2026-45 [CPython #160097](https://github.com/python/cpython/issues/160097) | Both. Tarfile extraction filters. Same digest and explicit member-type checks on the app's dictation source build.                                                                                                                                                         | Track and qualify the patched build and archive checks.                                                                              |
 | CVE-2026-115557 / PSF-2026-46 [CPython #160042](https://github.com/python/cpython/pull/160042)   | Both. Trust of compromised TLS intermediates. Pinned artifact hashes provide a separate check. General HTTPS paths still require interpreter and trust-store qualification.                                                                                                | Prioritize the bundled update and verify TLS servicing.                                                                              |
 
-- [CVE-2026-110810](https://github.com/advisories/GHSA-v488-xqq5-cf9f) affects the separately installed
-  whisper.cpp v1.8.3 dictation binary and the separately pinned source build of that version.
-  The advisory describes a local model loader issue through 1.9.4. Dictation selects pinned model
-  bytes and accepts audio through its app interface. The
-  maintainer owns qualification of v1.9.5 or later, which is available after cooldown. Review on
-  **December 10, 2026**. Track the current constrained model path. Resolve after the supported
-  binary and model pair pass the offline and packaged dictation checks. [Patched release](https://github.com/ggml-org/whisper.cpp/releases/tag/v1.9.5)
+- [CVE-2026-110810](https://github.com/advisories/GHSA-v488-xqq5-cf9f) describes a local model loader
+  issue through 1.9.4. The managed 1.8.3 pins predate the fix. The replacement uses the 1.9.6 native
+  source release and official Windows CPU build b5907, a 1.9.6 build published November 20.
+  Both revisions contain the upstream fix. Audit the Windows binary's exact source commit and the
+  native source tag. The app selects checksum-verified English model bytes and accepts WAV audio.
+  Confirm installed Windows setup, rejection of the old runtime, and offline transcription before
+  release. [Upstream fix](https://github.com/ggml-org/whisper.cpp/commit/60c0be6ac8fa71b1a2ae2dd938a31a34a508e774)
 - The same Whisper audit lists [CVE-2025-14569](https://nvd.nist.gov/vuln/detail/CVE-2025-14569)
   and [CVE-2026-10298](https://nvd.nist.gov/vuln/detail/CVE-2026-10298) through 1.8.2, and
   [CVE-2026-17512](https://nvd.nist.gov/vuln/detail/CVE-2026-17512) on a later 1.8.4 build.
-  Verify the commit range of [CVE-2026-17513](https://nvd.nist.gov/vuln/detail/CVE-2026-17513)
-  against the chosen binary and source on **December 10, 2026**. Native version and feature review
-  also applies to vendor-selected components with incomplete automatic coverage.
+  [CVE-2026-17513](https://nvd.nist.gov/vuln/detail/CVE-2026-17513) lists affected commit `95ea8f9b`
+  without a complete affected range. The intake pins and app input boundary still apply.
+  Review native versions and features when advisory coverage lacks a complete range.

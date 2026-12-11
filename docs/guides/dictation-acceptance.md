@@ -32,7 +32,12 @@ allow a few minutes for the build. Once it succeeds, dictation works without the
 without downloading anything during transcription. Existing administrators can continue to use an
 absolute `TTSNATIVE_WHISPER_CLI` and its `TTSNATIVE_WHISPER_CLI_SHA256` instead. An invalid explicit
 runtime fails verification and requires fixing the trusted configuration.
-[Whisper.cpp release](https://github.com/ggml-org/whisper.cpp/releases/tag/v1.8.3)
+[Whisper.cpp source release](https://github.com/ggml-org/whisper.cpp/releases/tag/v1.9.6)
+
+On upgrade from the earlier managed runtime, run offline dictation setup again. TTSNative reuses
+the old English model only if its checksum still matches. Windows setup downloads the verified
+CPU package from the upstream Windows build. Verify recognition after upgrading and repeat it
+with the internet disconnected. [Windows build](https://github.com/ggml-org/whisper.cpp/releases/tag/b5907)
 
 The Ubuntu and macOS CI jobs run the actual managed build and recognition of the upstream public
 reference recording. This test verifies the host runtime and API. Native desktop packaging and

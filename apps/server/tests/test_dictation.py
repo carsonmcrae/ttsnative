@@ -150,7 +150,8 @@ def test_install_guards_host_cpu_and_retries_failed_setup(
                 for name in (*dictation._FILES, "unneeded.exe"):
                     fixture.writestr("Release/" + name, name)
         else:
-            path.write_bytes(b"model" if outcome == "verified" else b"damaged model")
+            assert outcome != "verified", "expected to reuse the verified model"
+            path.write_bytes(b"damaged model")
 
     monkeypatch.setattr(dictation, "_download", download)
     failed = client.post("/api/dictation/install")
@@ -159,6 +160,15 @@ def test_install_guards_host_cpu_and_retries_failed_setup(
     outcome = "corrupted"
     assert client.post("/api/dictation/install").status_code == 503
     assert (root / "whisper.dll").read_bytes() == b"damaged"
+    previous = root.with_name(dictation._PREVIOUS_RUNTIME)
+    previous.mkdir()
+    (previous / dictation._MODEL_NAME).write_bytes(expected_files[dictation._MODEL_NAME])
+    outdated = previous / dictation._WINDOWS_CLI
+    outdated.write_bytes(b"old executable")
+    assert client.get("/api/dictation").json()["installed"] is False
+    assert (
+        client.post("/api/dictation/transcribe", content=wav()).json()["error"]["code"] == "dictation_install_required"
+    )
     outcome = "verified"
     installed = client.post("/api/dictation/install")
     assert installed.json() == {
@@ -169,6 +179,7 @@ def test_install_guards_host_cpu_and_retries_failed_setup(
     }
     assert not (root / "unneeded.exe").exists()
     assert all((root / name).read_bytes() == data for name, data in expected_files.items())
+    assert outdated.read_bytes() == b"old executable"
     assert client.post("/api/dictation/install").json() == installed.json()
 
 
@@ -360,6 +371,7 @@ def test_windows_desktop_stages_verified_whisper_with_app_local_libraries(
     expected_files: dict[str, bytes],
 ) -> None:
     libraries = _desktop_library_fixture(tmp_path, condition, monkeypatch)
+    monkeypatch.setenv("GGML_BACKEND_PATH", str(tmp_path / "unverified.dll"))
     monkeypatch.setattr(services.settings, "agent_kind", "desktop")
     root = dictation._root(services)
     root.mkdir(parents=True)
@@ -372,7 +384,7 @@ def test_windows_desktop_stages_verified_whisper_with_app_local_libraries(
     def copy(source: Path, destination: Path) -> Path:
         staged.append(destination.parent)
         result = original_copy(source, destination)
-        if condition == "changed Whisper copy" and source.name == "ggml-cpu.dll":
+        if condition == "changed Whisper copy" and source.name == "ggml-cpu-x64.dll":
             destination.write_bytes(b"modified")
         return result
 
@@ -385,7 +397,7 @@ def test_windows_desktop_stages_verified_whisper_with_app_local_libraries(
         assert program.parent == options["cwd"] == staged[0]
         assert program != root / program.name
         assert isinstance(options["env"], dict)
-        assert all(name.upper() != "PATH" for name in options["env"])
+        assert all(name.upper() not in {"PATH", "GGML_BACKEND_PATH"} for name in options["env"])
         assert {p.name: p.read_bytes() for p in program.parent.iterdir()} == {
             **libraries,
             **{name: expected_files[name] for name in dictation._FILES},

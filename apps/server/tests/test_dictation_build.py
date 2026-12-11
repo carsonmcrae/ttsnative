@@ -19,6 +19,8 @@ import pytest
 
 from ltts import dictation_build
 
+_SOURCE_DIR = dictation_build._SOURCE_DIR
+
 
 def archive(tmp_path: Path, entries: list[tuple[str, bytes | None]]) -> Path:
     path = tmp_path / "source.tar.gz"
@@ -42,24 +44,24 @@ def pin(path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.parametrize(
     "name",
-    ["../outside", "whisper.cpp-1.8.3/../outside", "whisper.cpp-1.8.3/escape\\file", "whisper.cpp-1.8.3/input"],
+    ["../outside", f"{_SOURCE_DIR}/../outside", f"{_SOURCE_DIR}/escape\\file", f"{_SOURCE_DIR}/input"],
 )
 def test_rejects_unexpected_paths_and_duplicates(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     name: str,
 ) -> None:
-    path = archive(tmp_path, [("whisper.cpp-1.8.3/input", b"a"), (name, b"b")])
+    path = archive(tmp_path, [(f"{_SOURCE_DIR}/input", b"a"), (name, b"b")])
     pin(path, monkeypatch)
     with pytest.raises(ValueError, match="unexpected archive entry"):
         dictation_build._extract_source(path, tmp_path)
-    assert not (tmp_path / "whisper.cpp-1.8.3").exists()
+    assert not (tmp_path / _SOURCE_DIR).exists()
 
 
 def test_rejects_links_even_inside_the_source_prefix(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "source.tar.gz"
     with tarfile.open(path, "w:gz") as source:
-        member = tarfile.TarInfo("whisper.cpp-1.8.3/link")
+        member = tarfile.TarInfo(f"{_SOURCE_DIR}/link")
         member.type = tarfile.SYMTYPE
         member.linkname = "CMakeLists.txt"
         source.addfile(member)
@@ -69,7 +71,7 @@ def test_rejects_links_even_inside_the_source_prefix(tmp_path: Path, monkeypatch
 
 
 def test_rejects_unpinned_and_oversized_sources(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    path = archive(tmp_path, [("whisper.cpp-1.8.3", None), ("whisper.cpp-1.8.3/file", b"data")])
+    path = archive(tmp_path, [(_SOURCE_DIR, None), (f"{_SOURCE_DIR}/file", b"data")])
     with pytest.raises(ValueError, match="pinned digest"):
         dictation_build._extract_source(path, tmp_path)
     pin(path, monkeypatch)
@@ -111,7 +113,7 @@ def test_uses_an_existing_toolchain_only(monkeypatch: pytest.MonkeyPatch, tmp_pa
 
 
 def test_build_stages_cli_license_and_digest_before_use(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    path = archive(tmp_path, [("whisper.cpp-1.8.3", None), ("whisper.cpp-1.8.3/LICENSE", b"MIT")])
+    path = archive(tmp_path, [(_SOURCE_DIR, None), (f"{_SOURCE_DIR}/LICENSE", b"MIT")])
     pin(path, monkeypatch)
     stage = tmp_path / "verified"
     stage.mkdir()

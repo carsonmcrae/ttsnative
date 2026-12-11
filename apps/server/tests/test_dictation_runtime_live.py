@@ -36,7 +36,7 @@ def test_native_source_install_and_recognition(
     with httpx.Client(follow_redirects=True, timeout=45) as downloads:
         dictation._download(downloads, dictation_build.SOURCE, archive)
     with tarfile.open(archive, "r:gz") as source:
-        sample = source.extractfile("whisper.cpp-1.8.3/samples/jfk.wav")
+        sample = source.extractfile(f"{dictation_build._SOURCE_DIR}/samples/jfk.wav")
         assert sample is not None
         audio = sample.read()
 
