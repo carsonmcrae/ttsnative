@@ -217,6 +217,18 @@ it('explains permission denial and recovers from device disconnection', async ()
   expect(screen.getByRole('button', { name: 'Dictate' })).toBeEnabled();
 });
 
+it('provides a report reference for an unexpected browser microphone failure', async () => {
+  mockApi({ 'GET /api/dictation': { supported: true, installed: true } });
+  vi.spyOn(PcmRecorder.prototype, 'start').mockRejectedValueOnce(
+    new DOMException('Unexpected driver result', 'UnknownError'),
+  );
+  const { dictate, onText } = openNative();
+  await dictate();
+  expect(await screen.findByRole('link', { name: 'Report on GitHub' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Dictate' })).toBeEnabled();
+  expect(onText).not.toHaveBeenCalled();
+});
+
 it('can dismiss setup and retry an optional download after it fails', async () => {
   mockApi({
     'GET /api/dictation': { supported: true, installed: false },
@@ -330,6 +342,27 @@ it('offers retry when speech cannot be recognized', async () => {
   await user.click(await screen.findByRole('button', { name: 'Stop and transcribe' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('No speech was recognized');
   expect(onText).not.toHaveBeenCalled();
+});
+
+it('reports a transcription failure and lets a new recording recover', async () => {
+  const failure = json(
+    { error: { code: 'dictation_unavailable', message: 'The recognizer could not run.' } },
+    503,
+  );
+  const transcribe = vi.fn().mockReturnValueOnce(failure).mockReturnValue({ text: 'Recovered.' });
+  mockApi({ 'GET /api/dictation': ready, 'POST /api/dictation/transcribe': transcribe });
+  vi.spyOn(PcmRecorder.prototype, 'start').mockResolvedValue();
+  vi.spyOn(PcmRecorder.prototype, 'stop').mockResolvedValue(clip);
+  const { user, onText, dictate } = openNative();
+  const finish = async () =>
+    user.click(await screen.findByRole('button', { name: 'Stop and transcribe' }));
+  await dictate();
+  await finish();
+  expect(await screen.findByRole('alert')).toHaveTextContent('The recognizer could not run.');
+  expect(onText).not.toHaveBeenCalled();
+  await dictate();
+  await finish();
+  await waitFor(() => expect(onText).toHaveBeenCalledExactlyOnceWith('Recovered.'));
 });
 
 it('ignores a late setup check after the writer cancels', async () => {

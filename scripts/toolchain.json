@@ -1,39 +1,39 @@
 {
   "//": "Purpose: Pinned, checksum-verified toolchain downloads used by scripts/lib/uv.mjs. Scope: The uv binary only (uv then provisions Python 3.12 with its own verified downloads). Does NOT belong: Model artifacts (apps/server/src/ltts/modelstore/manifest.json) or npm/Python dependency pins (lockfiles).",
   "uv": {
-    "version": "0.13.4",
+    "version": "0.13.8",
     "minimumSystemVersion": "0.9.0",
-    "releaseBaseUrl": "https://github.com/astral-sh/uv/releases/download/0.13.4",
+    "releaseBaseUrl": "https://github.com/astral-sh/uv/releases/download/0.13.8",
     "artifacts": {
       "win32-x64": {
         "file": "uv-x86_64-pc-windows-msvc.zip",
-        "size": 15237259,
-        "sha256": "ccec7508a07d9933d7cb1261880633efcf1f30d6e6eddab21823f1dae6f23225"
+        "size": 15529884,
+        "sha256": "529e78a9cec6cd7e3e014f7ecd8bda0c113969d4ed0f2efeedb85c30943325b8"
       },
       "win32-arm64": {
         "file": "uv-aarch64-pc-windows-msvc.zip",
-        "size": 15595599,
-        "sha256": "c4bc5a9534b2bb6a12fe29ea748445e1a6f9cb7bb275211c4fb74c52ecf317a5"
+        "size": 15590791,
+        "sha256": "59e6d919bed1f72035e622a7c930058f08a8931c4c78ceaf9f56e7fb74dd2c48"
       },
       "darwin-x64": {
         "file": "uv-x86_64-apple-darwin.tar.gz",
-        "size": 17217446,
-        "sha256": "7be2dcd316122f4b3e5a0a7889f6248266c14425374e105ff7dc9779184603a6"
+        "size": 17208261,
+        "sha256": "a04c2ffeac28b2003a2c13caf538ab425fcd7def3e4a41571f4a8fb370a66af3"
       },
       "darwin-arm64": {
         "file": "uv-aarch64-apple-darwin.tar.gz",
-        "size": 14326193,
-        "sha256": "e0b1d4743ce64c55d9f0f4a444afa6b81125680070ee04e853fcd0f6c1ebf8f1"
+        "size": 14375545,
+        "sha256": "6b71028a6b904f2ae3340ef52e595512de807d06c0a20eaef2f692581b246558"
       },
       "linux-x64": {
         "file": "uv-x86_64-unknown-linux-gnu.tar.gz",
-        "size": 16653835,
-        "sha256": "2b428396f12572d4429cf210ca234dd599a33b3af0958a4d5ed569d63e3f344f"
+        "size": 16855069,
+        "sha256": "5acfd9177cfecf0bf87578f059728215ccc884388988f55f7a65041b57387d91"
       },
       "linux-arm64": {
         "file": "uv-aarch64-unknown-linux-gnu.tar.gz",
-        "size": 15769557,
-        "sha256": "1ae72b4718729e2ccc4f1ae2c6d1e531ca8467800e0546e9130b3886023a60ab"
+        "size": 16065638,
+        "sha256": "74f2f5c6024d397481db228db8fc25eed420db192243f88438c118e7e013e585"
       }
     }
   },

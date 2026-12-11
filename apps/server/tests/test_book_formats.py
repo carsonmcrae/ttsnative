@@ -15,6 +15,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
 from book_builders import LIMITS, MobiSpec, make_fb2, make_mobi, palmdoc_compress, write
 from builders import make_zip
@@ -277,6 +278,53 @@ def test_fb2_inside_a_zip(tmp_path: Path) -> None:
     )
     result = extract(write(tmp_path, "b.fb2.zip", archive), DocumentType.FB2, "b", LIMITS)
     assert outline(result)[0] == ("Zipped", [("heading", "Zipped"), ("paragraph", "From a ZIP.")])
+
+
+@pytest.mark.parametrize(
+    ("filename", "content", "author", "language"),
+    [
+        (
+            "book.fb2",
+            make_fb2([("One", ["The first line."])], authors=(("Anna", "Writer"), ("Jo", "Author")), lang="ru"),
+            "Anna Writer, Jo Author",
+            "ru",
+        ),
+        (
+            "book.fb2.zip",
+            make_zip({"book.fb2": make_fb2([("One", ["The first line."])], authors=(), lang="de")}),
+            None,
+            "de",
+        ),
+        (
+            "book.mobi",
+            make_mobi(MobiSpec(exth=[(100, b"Anna Writer"), (524, b"pt-BR")])),
+            "Anna Writer",
+            "pt-BR",
+        ),
+    ],
+)
+def test_imported_book_metadata_is_visible_and_independent_of_author_edits(
+    client: TestClient, filename: str, content: bytes, author: str | None, language: str
+) -> None:
+    response = client.post(
+        "/api/documents/upload",
+        params={"filename": filename},
+        content=content,
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert response.status_code == 201, response.text
+    uploaded = response.json()
+    assert (uploaded["author"], uploaded["language"]) == (author, language)
+    url = f"/api/documents/{uploaded['id']}"
+    [listed] = client.get("/api/documents").json()
+    assert (listed["author"], listed["language"]) == (author, language)
+    assert client.get(f"{url}/details").json()["author"] == author
+
+    for edited_author in ("Edited name", None):
+        updated = client.put(f"{url}/details", json={"author": edited_author})
+        assert updated.status_code == 200, updated.text
+        document = client.get(url).json()
+        assert (document["author"], document["language"]) == (edited_author, language)
 
 
 # -- MOBI -------------------------------------------------------------------------

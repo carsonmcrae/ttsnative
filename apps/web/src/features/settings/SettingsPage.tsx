@@ -141,6 +141,7 @@ export default function SettingsPage() {
   const current = categories.find(({ id }) => hash === `#${id}`) ?? groups[0].items[0];
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([current.id]));
   const panel = useRef<HTMLFieldSetElement>(null);
+  const picker = useRef<HTMLSelectElement>(null);
   const address = (id: string) => ({ pathname, search, hash: `#${id}` });
   const CurrentIcon = current.icon;
 
@@ -148,6 +149,8 @@ export default function SettingsPage() {
   if (!visited.has(current.id)) setVisited(new Set([...visited, current.id]));
 
   useEffect(() => {
+    // Arrow keys can change a native select before the user has finished choosing a section.
+    if (document.activeElement === picker.current) return;
     panel.current?.focus({ preventScroll: true });
     panel.current?.scrollIntoView({ block: 'nearest' });
   }, [current.id]);
@@ -207,6 +210,7 @@ export default function SettingsPage() {
               <div className="flex items-center gap-3">
                 <CurrentIcon size={20} className="shrink-0 text-accent-text" aria-hidden="true" />
                 <Select
+                  ref={picker}
                   id={id}
                   value={current.id}
                   onChange={(event) => void navigate(address(event.target.value))}

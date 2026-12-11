@@ -25,7 +25,15 @@ import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Badge, Banner, Skeleton, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Input, Select } from '@/components/ui/Field';
 import { Section } from '@/components/ui/Layout';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useToast } from '@/components/ui/Toast';
+import { reportError, type ErrorReport } from '@/lib/errorReports';
+
+type ShelfProblem = Readonly<{ message: string; report: ErrorReport | false }>;
+
+function shelfFailure(error: unknown): ShelfProblem {
+  return { message: describeError(error), report: reportError(error, 'mutation') };
+}
 
 function Destination({
   libraries,
@@ -110,14 +118,14 @@ function ShelfForm({ saved }: Readonly<{ saved: ShelfSettings | undefined }>) {
   const [libraries, setLibraries] = useState<ShelfLibrary[] | null>(null);
   const [libraryId, setLibraryId] = useState(saved?.libraryId ?? '');
   const [folderId, setFolderId] = useState(saved?.folderId ?? '');
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<ShelfProblem | null>(null);
   const [testing, setTesting] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const hasKey = Boolean(saved?.hasKey);
 
   const valid = () => {
     const found = checkInput(url.trim(), apiKey.trim(), hasKey);
-    setProblem(found);
+    setProblem(found ? { message: found, report: false } : null);
     return !found;
   };
   const input = (): ShelfSettingsInput => ({
@@ -139,7 +147,7 @@ function ShelfForm({ saved }: Readonly<{ saved: ShelfSettings | undefined }>) {
       setFolderId(folder?.id ?? '');
     } catch (error) {
       setLibraries(null);
-      setProblem(describeError(error));
+      setProblem(shelfFailure(error));
     } finally {
       setTesting(false);
     }
@@ -152,7 +160,7 @@ function ShelfForm({ saved }: Readonly<{ saved: ShelfSettings | undefined }>) {
         setApiKey('');
         toast.notify('success', 'Audiobookshelf saved');
       },
-      onError: (error) => setProblem(describeError(error)),
+      onError: (error) => setProblem(shelfFailure(error)),
     });
   };
 
@@ -241,7 +249,11 @@ function ShelfForm({ saved }: Readonly<{ saved: ShelfSettings | undefined }>) {
           A library and folder are saved. Test the connection to change them.
         </p>
       ) : null}
-      {problem ? <Banner tone="error">{problem}</Banner> : null}
+      {problem ? (
+        <Banner tone="error" report={problem.report}>
+          {problem.message}
+        </Banner>
+      ) : null}
       <div className="flex flex-wrap gap-2 border-t border-line pt-4">
         <Button variant="primary" loading={save.isPending && !testing} onClick={saveAll}>
           Save
@@ -262,7 +274,13 @@ function ShelfForm({ saved }: Readonly<{ saved: ShelfSettings | undefined }>) {
         open={confirm}
         onOpenChange={setConfirm}
         title="Forget Audiobookshelf?"
-        description="The server address and API key are removed from this computer. Books you already sent stay on your server."
+        description={
+          <>
+            The server address and API key are removed from this computer. Books you already sent
+            stay on your server.
+            {forget.error ? <FailureBanner error={forget.error} /> : null}
+          </>
+        }
         confirmLabel="Forget"
         busy={forget.isPending}
         onConfirm={forgetAll}

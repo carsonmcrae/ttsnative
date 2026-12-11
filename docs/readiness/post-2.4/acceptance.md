@@ -1,5 +1,9 @@
 # Post-2.4.0 expansion acceptance
 
+The [TTSNative backlog](../../backlog.md#verification-still-needed) tracks current verification
+gaps. The [2.5.0 acceptance record](../2.5.0/acceptance.md) contains the later direct-channel
+preservation and release evidence.
+
 This record covers the feature branch and its isolated trial libraries. The current public direct build is 2.4.0. The release scripts derive 2.5.0 from the pending change file. The public U.S. Microsoft Store catalog reported 2.3.0.0 during the upgrade baseline check. [Microsoft product catalog](https://displaycatalog.mp.microsoft.com/v7.0/products/9PP3BKBDJP9R?market=US&languages=en-us)
 
 ## Feature acceptance

@@ -111,7 +111,7 @@ export function approvedCandidateRun(run, cert, repo) {
 }
 
 /** @param {string} file */
-async function hashFile(file) {
+export async function hashFile(file) {
   const hash = createHash('sha256');
   for await (const chunk of createReadStream(file)) hash.update(chunk);
   return hash.digest('hex');

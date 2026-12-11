@@ -13,6 +13,14 @@ from typing import Literal
 
 DOCUMENT_COVER_PATH = "/api/documents/{document_id}/cover"
 DIALOGUE_PREFERENCES_PATH = "/api/preferences/dialogue"
+NARRATION_RULES_PATH = "/api/documents/{document_id}/narration-rules"
+IGNORED_TEXT_PATH = "/api/documents/{document_id}/ignored-text"
+ACCELERATOR_PATH = "/api/engines/kokoro/accelerator"
+PORTABLE_BACKUP_PATH = "/api/recovery/archives"
+PORTABLE_BACKUP_ITEM = PORTABLE_BACKUP_PATH + "/{archive_id}"
+MANUSCRIPT_BACKUP_PATH = "/api/recovery/manuscripts"
+MANUSCRIPT_SNAPSHOTS_PATH = MANUSCRIPT_BACKUP_PATH + "/snapshots"
+MANUSCRIPT_SNAPSHOT = MANUSCRIPT_SNAPSHOTS_PATH + "/{snapshot_id}"
 
 
 @dataclass(frozen=True)
@@ -31,11 +39,12 @@ OPERATIONS = (
     Operation("status", "GET", "/api/agent/v1/status", "read"),
     Operation("navigation_open", "POST", "/api/agent/v1/navigation"),
     Operation("documents_list", "GET", "/api/documents", "read"),
-    Operation("documents_get", "GET", "/api/documents/{document_id}"),
+    Operation("documents_get", "GET", "/api/agent/v1/document-details/{document_id}", "read"),
     Operation("documents_section", "GET", "/api/documents/{document_id}/sections/{section_index}", "read"),
     Operation("documents_search", "GET", "/api/documents/{document_id}/search", "read"),
     Operation("documents_upload", "POST", "/api/agent/v1/documents/upload", "change", "upload"),
     Operation("documents_paste", "POST", "/api/documents/text"),
+    Operation("simple_tts_extract", "POST", "/api/simple-tts/open", "read", "upload"),
     Operation("documents_ocr_preview", "POST", "/api/documents/ocr-preview", "change", "upload"),
     Operation("documents_ocr_commit", "POST", "/api/documents/ocr-preview/commit"),
     Operation("documents_markdown_preview", "POST", "/api/documents/markdown-preview", "change", "upload"),
@@ -72,6 +81,8 @@ OPERATIONS = (
     Operation("documents_cleanup", "GET", "/api/documents/{document_id}/cleanup", "read"),
     Operation("documents_apply_cleanup", "POST", "/api/documents/{document_id}/cleanup/apply"),
     Operation("documents_undo_cleanup", "POST", "/api/documents/{document_id}/cleanup/undo"),
+    Operation("documents_page_cleanup", "GET", "/api/documents/{document_id}/page-cleanup", "read"),
+    Operation("documents_update_page_cleanup", "PUT", "/api/documents/{document_id}/page-cleanup"),
     Operation("bookmarks_list", "GET", "/api/documents/{document_id}/bookmarks", "read"),
     Operation("bookmarks_create", "POST", "/api/documents/{document_id}/bookmarks"),
     Operation("bookmarks_update", "PATCH", "/api/documents/{document_id}/bookmarks/{bookmark_id}"),
@@ -99,6 +110,10 @@ OPERATIONS = (
     Operation("library_hide_book", "PUT", "/api/library/works/{work_id}/hidden"),
     Operation("styles_get", "GET", "/api/documents/{document_id}/styles", "read"),
     Operation("styles_update", "PUT", "/api/documents/{document_id}/styles"),
+    Operation("narration_rules_get", "GET", NARRATION_RULES_PATH, "read"),
+    Operation("narration_rules_update", "PUT", NARRATION_RULES_PATH),
+    Operation("ignored_text_get", "GET", IGNORED_TEXT_PATH, "read"),
+    Operation("ignored_text_update", "PUT", IGNORED_TEXT_PATH),
     Operation("cast_update", "PUT", "/api/documents/{document_id}/cast"),
     Operation("cast_characters", "GET", "/api/documents/{document_id}/characters", "read"),
     Operation(
@@ -215,6 +230,8 @@ OPERATIONS = (
     Operation("engines_update", "POST", "/api/engines/{engine_id}/update", "confirm", network=True),
     Operation("engines_repair", "POST", "/api/engines/{engine_id}/repair", "confirm", network=True),
     Operation("engines_uninstall", "DELETE", "/api/engines/{engine_id}", "confirm"),
+    Operation("engines_install_accelerator", "POST", ACCELERATOR_PATH, "confirm", network=True),
+    Operation("engines_uninstall_accelerator", "DELETE", ACCELERATOR_PATH, "confirm"),
     Operation("jobs_list", "GET", "/api/jobs", "read"),
     Operation("jobs_get", "GET", "/api/jobs/{job_id}", "read"),
     Operation("jobs_cancel", "POST", "/api/jobs/{job_id}/cancel", "confirm"),
@@ -241,13 +258,32 @@ OPERATIONS = (
     Operation("system_info", "GET", "/api/system", "read"),
     Operation("storage_overview", "GET", "/api/system/storage", "read"),
     Operation("storage_items", "GET", "/api/system/storage/{category}/items", "read"),
+    Operation("storage_audio_imports", "GET", "/api/system/storage/audio-imports", "read"),
     Operation("storage_set_cache_limit", "PUT", "/api/system/storage/cache-limit", "confirm"),
     Operation("storage_cleanup_item", "POST", "/api/system/storage/cleanup", "confirm"),
     Operation("system_clear_cache", "POST", "/api/system/cache/clear", "confirm"),
     Operation("recovery_checkpoints", "GET", "/api/recovery", "read"),
+    Operation("recovery_create_checkpoint", "POST", "/api/recovery", "confirm"),
     Operation("recovery_verify_checkpoint", "POST", "/api/recovery/{checkpoint_id}/verify", "read"),
-    Operation("recovery_archives", "GET", "/api/recovery/archives", "read"),
-    Operation("recovery_verify_archive", "POST", "/api/recovery/archives/{archive_id}/verify", "read"),
+    Operation("recovery_restore_checkpoint_copy", "POST", "/api/recovery/{checkpoint_id}/restore-copy", "confirm"),
+    Operation("recovery_archives", "GET", PORTABLE_BACKUP_PATH, "read"),
+    Operation("recovery_create_archive", "POST", PORTABLE_BACKUP_PATH, "confirm"),
+    Operation("recovery_verify_archive", "POST", PORTABLE_BACKUP_ITEM + "/verify", "read"),
+    Operation("recovery_download_archive", "GET", PORTABLE_BACKUP_ITEM + "/download", "confirm", "download"),
+    Operation("recovery_remove_archive", "DELETE", PORTABLE_BACKUP_ITEM, "confirm"),
+    Operation("recovery_restore_archive_copy", "POST", PORTABLE_BACKUP_ITEM + "/restore-copy", "confirm"),
+    Operation("recovery_restore_uploaded_copy", "POST", PORTABLE_BACKUP_PATH + "/restore-upload", "confirm", "upload"),
+    Operation("manuscript_backups_status", "GET", MANUSCRIPT_BACKUP_PATH, "read"),
+    Operation("manuscript_backups_list", "GET", MANUSCRIPT_SNAPSHOTS_PATH, "read"),
+    Operation("manuscript_backups_preview", "GET", MANUSCRIPT_SNAPSHOT + "/preview", "read"),
+    Operation("manuscript_backups_create", "POST", MANUSCRIPT_BACKUP_PATH + "/backup", "confirm"),
+    Operation("manuscript_backups_restore", "POST", MANUSCRIPT_SNAPSHOT + "/restore", "confirm"),
+    Operation(
+        "manuscript_backups_inspect_upload", "POST", MANUSCRIPT_BACKUP_PATH + "/inspect-upload", "read", "upload"
+    ),
+    Operation(
+        "manuscript_backups_restore_upload", "POST", MANUSCRIPT_BACKUP_PATH + "/restore-upload", "confirm", "upload"
+    ),
 )
 
 

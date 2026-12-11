@@ -22,6 +22,12 @@ const archive = () => {
 function open(upload: () => unknown) {
   const user = userEvent.setup();
   const { calls } = mockApi({
+    'GET /api/recovery/manuscripts': {
+      enabled: true,
+      directory: null,
+      error: null,
+      manuscripts: [],
+    },
     'GET /api/recovery': [],
     ['GET ' + root]: [],
     ['POST ' + target]: upload,

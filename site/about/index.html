@@ -54,10 +54,10 @@
           <div>
             <h2>This website</h2>
             <p>
-              This page has no cookies, analytics or third-party requests: everything is served from
-              this site. The browser reader uses on-device voices and keeps your text and files on
-              this device. The site is hosted on GitHub Pages, which, like any web host, logs
-              visitors' IP addresses for security and operations (see
+              This website has no cookies or analytics. The browser reader uses on-device voices by
+              default. If you choose an online voice and confirm playback, your browser sends the
+              text to its speech provider. GitHub Pages hosts this site and logs visitors’ IP
+              addresses for security and operations (see
               <a
                 href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement"
                 >GitHub's privacy statement</a
@@ -175,6 +175,10 @@
             used for setup, updates and optional voice downloads<!-- if:released-2.4.0 -->, and for
             downloading Explore books on Windows<!-- /if:released-2.4.0 -->. The
             <a href="%BASE_URL%/guides/">illustrated guides</a> cover setup and reading.
+            <!-- if:released-2.6.0 -->
+            Choosing a hosted writing model also requires internet access. Its provider receives the
+            chat context and any excerpt you share.
+            <!-- /if:released-2.6.0 -->
           </p>
         </details>
         <details>
@@ -190,9 +194,9 @@
         <details>
           <summary>Is the browser demo the same as the app?</summary>
           <p>
-            No. The browser reader uses on-device voices your browser provides. The app uses the
-            Kokoro and Chatterbox models on your computer, adds document reading, highlighting,
-            export and Voice Studio.
+            No. The browser reader uses voices your browser provides, including online voices when
+            available. The app uses the Kokoro and Chatterbox models on your computer, adds document
+            reading, highlighting, export and Voice Studio.
           </p>
         </details>
         <details>

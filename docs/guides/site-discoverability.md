@@ -26,15 +26,16 @@ on separate schedules. [Google Search Console URL Inspection](https://support.go
 ## Pages and search intent
 
 The homepage reader answers the broad text-to-speech query with a task visitors can complete
-immediately. It uses only voices the browser identifies as on-device and accepts pasted text or a
-local plain text file. GitHub Pages serves static files, so the reader requires no hosted inference,
-model downloads or API credentials. TTSNative's Kokoro voices, document formats and audio export
-remain available in the installed app.
+immediately. The reader accepts pasted text and defaults to an on-device voice when one is
+available. Online voices appear in the same picker and require confirmation before the browser sends
+the passage to its speech provider. GitHub Pages serves static files, and TTSNative operates no
+website speech endpoint or database. The Windows app provides Kokoro voices, document import, and
+audio export.
 
-The homepage limits readings to 10,000 characters, queues one speech chunk at a time, and allows
-six starts per minute in an open page. These are browser-side controls. They do not limit requests to
-static assets on GitHub Pages, and the site has no speech endpoint to protect. The reader's content
-security policy blocks network connections and form submission.
+The homepage accepts passages of 3 to 10,000 characters, queues one speech chunk at a time, and
+keeps one playback session active. These controls bound browser work. Requests for static assets
+are served independently by GitHub Pages, and the site has no speech endpoint. The reader's content
+security policy blocks page-script network connections and form submission, and browser speech uses the selected provider separately.
 
 The top navigation links to the standalone Features, Guides, Blog, Install and About pages. Keep the
 existing homepage fragments as links to their new destinations, and leave `/download/` available as
@@ -118,6 +119,60 @@ The preview was served from loopback without compression. The live site was serv
 CDN with gzip. These unthrottled samples describe delivery and viewport behavior at the time of the
 audit. Compare post-deployment performance on the same origin and network conditions.
 
+## Browser-local Kokoro evaluation
+
+A localhost prototype used Kokoro.js 1.2.1, Transformers.js 3.8.1 and the Apache-2.0
+Kokoro 82M v1.0 q8 ONNX model at revision `1939ad2a8e416c0acfeecc08a694d14ef25f2231`.
+It generated Heart and Bella audio from typed English text inside a dedicated Edge worker. The
+model's SHA-256 matched the upstream LFS object. The worker fetched model, voice and runtime assets
+from localhost and rejected other origins. The passage stayed in worker messages and audio stayed
+in memory. The production reader and Pages workflow do not load any part of this prototype.
+[Model assets](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231)
+· [Kokoro.js runtime](https://github.com/hexgrad/kokoro/blob/main/kokoro.js/README.md)
+
+| Metric                                                    | Edge q8 WASM | Edge q8 WebGPU |
+| --------------------------------------------------------- | -----------: | -------------: |
+| Worker setup with a loopback download                     |       1.53 s |         1.81 s |
+| First Heart synthesis                                     |      14.01 s |        16.38 s |
+| Warm Heart synthesis                                      |      12.96 s |        12.92 s |
+| Bella synthesis with the network disconnected after setup |      18.69 s |        14.03 s |
+| Renderer working set immediately after setup              |       628 MB |         629 MB |
+
+The passage produced roughly 13 seconds of speech. Measurements are single-run desktop observations
+on a Ryzen 9 5950X with 64 GB of RAM and a GeForce RTX 3080. Working set is the sum for Edge renderer processes,
+including a roughly 84 MB idle baseline. It excludes GPU-process memory and is a snapshot rather
+than a peak. Loopback time excludes consumer-network latency. WASM was single-threaded. The WebGPU adapter
+reported NVIDIA Ampere. The q8 WebGPU run assigned some operations to the CPU, so the result does not predict the performance of
+different WebGPU model formats or hardware. Phone performance and listening quality remain unverified.
+
+With immutable HTTP caching alone, the 92.36 MB model and 21.60 MB WASM file downloaded again
+after navigation, and a disconnected reopen failed. With a separate versioned Cache Storage
+experiment on the same browser context, model setup after navigation took 1.28 s and a disconnected
+reopen took 1.32 s, with zero additional requests in either case. This does not establish
+persistence across browser restarts, eviction, or private browsing.
+
+The 92.36 MB weights, 21.60 MB WASM runtime, 2.21 MB worker, loader and tokenizer files, and two
+0.52 MB voices totaled 117.26 MB before HTTP compression. At that size, roughly 850 uncached setups
+would consume the entire documented 100 GB monthly GitHub Pages soft bandwidth allowance, before
+other website traffic. Local gzip reduced the main assets to about 68 MB before voice vectors and
+other small files. That compression was measured on disk and depends on the host serving it. The upstream WebGPU-recommended fp32 model alone is 325.53 MB.
+[GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
+
+Keep the prototype out of the public build until there is a distribution path with a reviewed
+browser-only dependency set, corresponding source and notices for the embedded eSpeak NG, and an
+asset host that can sustain cold downloads. The stock npm dependency graph pulls in a Node-only
+image dependency with high-severity advisories. That finding concerns the build dependency graph,
+rather than the browser's text path. eSpeak NG's licence remains relevant even though the npm
+wrapper lists Apache-2.0. [eSpeak NG source and licence](https://github.com/espeak-ng/espeak-ng)
+
+A browser release candidate would use pinned same-origin worker code and a versioned asset manifest
+with expected lengths and SHA-256 hashes. If the model bytes use a separate approved origin, limit
+worker requests to that origin and its specific asset locations, verify bytes before caching, and
+test CORS on the final responses. Use a user-triggered download with progress and retry, keep only
+versioned model assets in cache, preserve browser-voice fallback, and revoke audio URLs or stop
+the worker when a request becomes obsolete. Validate a fresh offline reopen and benchmark a
+physical phone before promising either. These checks do not require sending writing to a server.
+
 ## Owner setup and measurement
 
 1. Verify `https://ttsnative.com/` in Google Search Console and Bing Webmaster Tools. Use an
@@ -140,13 +195,65 @@ audit. Compare post-deployment performance on the same origin and network condit
 5. Use first-party aggregated referrer or campaign data for identifiable AI-search links if the
    host makes it available. Record unavailable reporting as unknown. Keep only aggregate counts
    and public routes. The site and app add no tracking, fingerprinting, or telemetry for this work.
+   Use Google's Generative AI report for clicks and impressions within Search. Those figures also
+   appear in overall Search performance. Use Bing's AI Performance report for citations and grounding
+   queries, with web clicks tracked separately.
+
+Track the homepage for broad queries such as “text to speech,” “TTS,” and “free text to speech.”
+Track the guide URLs for “offline text to speech Windows,” “read PDF aloud,” and “convert EPUB to
+audiobook.” Record the exact dates covered by each report and compare the same search type and
+date ranges. GitHub's traffic report counts visits and clones for the repository. Keep those
+separate from traffic arriving at `ttsnative.com`.
+
+Group landing pages by the destination a searcher actually reached:
+
+| Destination                              | Measure without adding a tracker                                                                                                                                                         |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Homepage and browser reader              | Search clicks to the canonical homepage measure arrival. A homepage click does not show whether someone pressed Speak.                                                                   |
+| Install instructions and workflow guides | Search clicks to each canonical URL measure arrival. Keep direct search visits separate from internal clicks.                                                                            |
+| Official downloads and GitHub            | Compare aggregate GitHub website referrals and published release asset counts over the same window, where available. An asset download does not show whether somebody installed the app. |
+
+Save separate exports for finalized and provisional search windows. Report visible branded and
+nonbranded query clicks alongside an unattributed remainder. Treat browser playback, internal
+navigation, and successful installation as unmeasured unless first-party aggregate evidence is
+available. A later measurement decision can consider anonymous aggregate counts without text,
+device identifiers, cross-site scripts, or cookies. The current site adds no instrumentation.
+
+[Google Search AI reporting](https://developers.google.com/search/blog/2026/12/search-generative-ai-insights) · [Bing AI Performance](https://www.bing.com/webmasters/help/ai-performance-9f8e7d6c)
+
+### December 3, 2026 discovery baseline
+
+Keep the finalized search window separate from newer provisional data. The source for the counts is
+the recorded owner-dashboard review, except where the table identifies a public check.
+
+| Measure                              | Verified baseline and coverage                                                                                                                                                                                                                                                                                   |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Google web search, Nov 30–Dec 1      | 22 clicks and 67 impressions. Visible branded queries account for 18 clicks, and the remaining four are unclassified. The homepage received 21 of the 22 clicks.                                                                                                                                                 |
+| Priority URL inspections             | Google reported the homepage and offline guide indexed. Google had discovered the PDF and audiobook guides. Bing reported the homepage indexed and all three guides discovered and awaiting crawl. Both dashboards processed the Dec 1 sitemap with 17 discovered URLs. The Dec 3 public sitemap served 23 URLs. |
+| AI search                            | Google's Generative AI report showed 3 clicks and 39 impressions within the same Google Search totals. Bing reported zero citations through Dec 1. ChatGPT and Perplexity citations or referrals have no verified counts.                                                                                        |
+| GitHub traffic and release downloads | GitHub's 14-day traffic report on Dec 3 showed 60 repository views (32 unique) referred from ttsnative.com and 11 views (10 unique) from Bing. The public v2.5.0 release API counted 10 direct Windows EXE downloads on Dec 3. Store downloads and successful installs are unmeasured here.                      |
+| External references                  | AlternativeTo approved the TTSNative listing. It includes Balabolka as an alternative and showed no reviews at the Dec 3 check. Tingkaopu lists the Windows app and Agensi lists the Reader skill. Attributable traffic from these listings is unverified.                                                       |
+
+[Google Search Console](https://search.google.com/search-console/performance/search-analytics?resource_id=sc-domain%3Attsnative.com) · [Bing Webmaster Tools](https://www.bing.com/webmasters/) · [GitHub release asset counts](https://api.github.com/repos/carsonmcrae/ttsnative/releases/tags/v2.5.0) · [GitHub Traffic](https://github.com/carsonmcrae/ttsnative/graphs/traffic)
+
+[AlternativeTo listing](https://alternativeto.net/software/ttsnative/about/) · [Tingkaopu listing](https://tingkaopu.com/en/tool/ttsnative/) · [Agensi Reader skill](https://www.agensi.io/skills/ttsnative-reader-private-document-narration-and-audiobooks)
+
+For the next 28-day comparison, capture a dated baseline for each source on the day the website goes
+live. Count only visible, classified queries when reporting nonbranded impressions and clicks.
+Classify them by the workflow the visitor searched for, including offline Windows reading, PDF
+narration and EPUB-to-audiobook export. Record each guide's index status and entrance clicks. Record
+the change in the exact EXE asset count and, if available, website referrals into GitHub over their
+own reporting window. Keep unmatched queries, browser play, internal link clicks and completed
+installs unmeasured. Compare guide indexing and nonbranded impressions before interpreting click
+changes. The baseline is too short and branded to estimate a conversion rate.
 
 ```powershell
-node scripts/site/build-site.mjs --out .tools/site-candidate --base-url https://ttsnative.com --releases github --expect-installer 2.3.0
+$publishedVersion = '2.5.0' # Use the version of the published installer you want to verify.
+node scripts/site/build-site.mjs --out .tools/site-candidate --base-url https://ttsnative.com --releases github --expect-installer $publishedVersion
 node scripts/site/indexnow.mjs .tools/site-before .tools/site-candidate
 ```
 
-Set `--expect-installer` to the version actually published when running a future release check.
+`$publishedVersion` is the expected public installer version, independent of the checkout version.
 Keep the previous generated site directory as `.tools/site-before`. Build locally before the live
 URL checks. The website build fails when the requested release and validated installer disagree.
 IndexNow and webmaster sitemap submissions are optional owner-operated steps after approval.

@@ -112,33 +112,37 @@ def read_adapter(path: str, layers: dict[str, Any]) -> dict[str, tuple[Any, Any]
 
 
 class Adapters:
-    """Which adapter is merged into T3 now, and a copy of the original weights to restore exactly."""
+    """Track a loaded model's complete adapter and keep its original weights for restoration."""
 
     def __init__(self) -> None:
         self.current: str | None = None
         self._original: dict[str, Any] | None = None
+        self._weights_changed = False  # includes an interrupted merge or restoration
 
     def use(self, model: Any, path: str | None) -> None:
-        if path == self.current:
+        path = path or None
+        if path == self.current and (path is not None or not self._weights_changed):
             return
         import torch
 
         layers = _layers(model)
         pairs = read_adapter(path, layers) if path else None  # checked before any weight changes
         with torch.no_grad():
-            if self.current is not None and self._original is not None:
+            if self._weights_changed and self._original is not None:
+                self.current = None
                 for name, layer in layers.items():
                     layer.weight.copy_(self._original[name])
-                self.current = None
+                self._weights_changed = False
             if pairs is not None:
                 if self._original is None:
                     self._original = {
                         name: layer.weight.detach().to("cpu", copy=True) for name, layer in layers.items()
                     }
-                self.current = path  # set first, so a failure part-way is still restored next time
+                self._weights_changed = True
                 for name, layer in layers.items():
                     a, b = (tensor.to(layer.weight.device) for tensor in pairs[name])
                     layer.weight.add_((b @ a).t().to(layer.weight.dtype) * SCALE)
+        self.current = path
 
 
 @functools.cache

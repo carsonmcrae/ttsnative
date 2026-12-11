@@ -28,12 +28,18 @@ from ltts.container import Services, build_services
 from ltts.db import Database
 from ltts.engines.base import AudioClip, VoiceSpec
 from ltts.errors import SynthesisError
-from ltts.synthesis.cache import AudioCache
-from ltts.synthesis.scheduler import PRIORITY_EXPORT, PRIORITY_PLAYBACK, PRIORITY_PREVIEW, EngineScheduler
+from ltts.synthesis.cache import AudioCache, consuming_audio
+from ltts.synthesis.scheduler import (
+    PRIORITY_EXPORT,
+    PRIORITY_PLAYBACK,
+    PRIORITY_PREFETCH,
+    PRIORITY_PREVIEW,
+    EngineScheduler,
+)
 from ltts.synthesis.service import ClientGoneError
 
 
-def blocked(scheduler: EngineScheduler) -> threading.Event:
+def blocked(scheduler: EngineScheduler, priority: int = PRIORITY_PLAYBACK) -> threading.Event:
     """Occupy the scheduler's worker until the returned event is set."""
     gate = threading.Event()
     started = threading.Event()
@@ -42,7 +48,7 @@ def blocked(scheduler: EngineScheduler) -> threading.Event:
         started.set()
         gate.wait(10)
 
-    scheduler.submit("gate", PRIORITY_PLAYBACK, hold)
+    scheduler.submit("gate", priority, hold)
     assert started.wait(5)
     return gate
 
@@ -132,7 +138,7 @@ class ScriptedEngine(FakeEngine):
         if text == "Refused.":
             raise SynthesisError("The engine refused.", code="engine_refused")
         if text == "Crash.":
-            raise RuntimeError("segfault-like failure")
+            raise RuntimeError(_PRIVATE_NARRATION)
         return super().synthesize(text, voice, pace)
 
 
@@ -148,7 +154,10 @@ def never_disconnected() -> Any:
     return check
 
 
-def test_engine_audio_problems_become_clear_errors(scripted: Services) -> None:
+_PRIVATE_NARRATION = "Synthetic private narration from an engine exception"
+
+
+def test_engine_audio_problems_become_clear_errors(scripted: Services, caplog: pytest.LogCaptureFixture) -> None:
     synthesis = scripted.synthesis
     with pytest.raises(SynthesisError) as empty:
         synthesis.render_blocking("kokoro:alpha", "Silence.", "sentence", 1.0, PRIORITY_EXPORT, lambda: False)
@@ -161,6 +170,8 @@ def test_engine_audio_problems_become_clear_errors(scripted: Services) -> None:
     with pytest.raises(SynthesisError, match="Speech generation failed") as crashed:
         asyncio.run(synthesis.render("kokoro:alpha", "Crash.", "sentence", 1.0, PRIORITY_PREVIEW, never_disconnected()))
     assert crashed.value.code == "synthesis_failed"
+    assert "synthesis failed" in caplog.text and "RuntimeError" in caplog.text
+    assert _PRIVATE_NARRATION not in caplog.text
 
 
 def test_a_cancelled_export_stops_waiting_and_releases_its_work(scripted: Services) -> None:
@@ -189,6 +200,43 @@ def test_a_listener_who_leaves_releases_the_queued_work(scripted: Services) -> N
     gate.set()
     synthesis._scheduler("kokoro").submit("after", PRIORITY_EXPORT, lambda: None).result(5)
     assert synthesis.cached_or_none("kokoro:alpha", "Skipped.", "sentence", 1.0) is None  # never synthesised
+
+
+@pytest.mark.parametrize("priority", [PRIORITY_PLAYBACK, PRIORITY_PREFETCH])
+def test_cached_narration_is_available_and_leased_while_an_export_uses_the_engine(
+    scripted: Services, priority: int
+) -> None:
+    synthesis = scripted.synthesis
+    sentence = ("kokoro:alpha", "Already prepared.", "sentence", 1.0)
+    warmed = synthesis.render_blocking(*sentence, PRIORITY_EXPORT, lambda: False)
+    wav = warmed.path.read_bytes()
+    gate = blocked(synthesis._scheduler("kokoro"), PRIORITY_EXPORT)
+
+    async def request_cached_audio() -> None:
+        with consuming_audio():
+            clip = await asyncio.wait_for(synthesis.render(*sentence, priority, never_disconnected()), timeout=2)
+            assert clip == warmed
+            assert scripted.audio_cache.purge_voice("kokoro:alpha") == 0  # still being read
+            assert clip.path.read_bytes() == wav
+
+    try:
+        asyncio.run(request_cached_audio())
+        assert synthesis.cached_or_none(*sentence) is None  # the lease released the retired clip
+    finally:
+        gate.set()
+
+
+def test_a_playback_cache_probe_failure_keeps_the_existing_error_response(
+    scripted: Services, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unreadable(_key: str) -> None:
+        raise PermissionError("The cache file cannot be accessed.")
+
+    monkeypatch.setattr(scripted.audio_cache, "get", unreadable)
+    with pytest.raises(SynthesisError, match="Speech generation failed"):
+        asyncio.run(
+            scripted.synthesis.render("kokoro:alpha", "Read.", "sentence", 1.0, PRIORITY_PLAYBACK, never_disconnected())
+        )
 
 
 def test_purging_a_voice_removes_its_cached_audio(scripted: Services) -> None:

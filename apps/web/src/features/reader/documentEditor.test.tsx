@@ -9,10 +9,11 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { exportKeys } from '@/api/exportQueries';
-import type { CommentOut, EditorState, SectionContent } from '@/api/types';
+import type { CommentOut, EditorState, EditRequest, SectionContent } from '@/api/types';
 import type { usePlayer } from '@/features/player/PlayerProvider';
 import {
   documentDetail,
+  json,
   mockReaderApi,
   PlayerSpy,
   renderWithApp,
@@ -40,6 +41,7 @@ const firstVersion: EditorState = {
       version: 1,
       before: original,
       after: revised,
+      indentationChanged: false,
       createdAt: stamp,
       active: true,
       action: 'edit',
@@ -78,6 +80,140 @@ async function openEditor(suffix = '') {
 }
 
 describe('document reader tools', () => {
+  it('saves and reopens a paragraph indentation override without reloading narration', async () => {
+    let state = initial;
+    let indentation: EditRequest['indentation'] = null;
+    let rejectIndentation = false;
+    const content = (): SectionContent => {
+      const section = sectionText(book, 0);
+      return {
+        ...section,
+        segments: section.segments.map((segment, index) =>
+          index === 1
+            ? { ...segment, indentation: indentation ?? null }
+            : index === 2
+              ? { ...segment, paragraphIndex: 2 }
+              : segment,
+        ),
+      };
+    };
+    const { calls } = mockReaderApi(book, {
+      ['GET ' + endpoint + '/editor']: () => state,
+      ['GET ' + endpoint + '/sections/0/characters']: [],
+      ['GET ' + endpoint + '/sections/0']: content,
+      ['POST ' + endpoint + '/edits']: (_url: URL, request: RequestInit) => {
+        if (rejectIndentation) {
+          return Response.json(
+            { error: { code: 'unavailable', message: 'The paragraph formatting could not save.' } },
+            { status: 503 },
+          );
+        }
+        const body = JSON.parse(String(request.body)) as EditRequest;
+        indentation = body.indentation;
+        state = {
+          ...state,
+          version: state.version + 1,
+          history: [
+            {
+              ...firstVersion.history[0]!,
+              version: state.version + 1,
+              before: body.text,
+              after: body.text,
+              indentationChanged: true,
+            },
+            ...state.history,
+          ],
+        };
+        return state;
+      },
+      ['POST ' + endpoint + '/edits/restore']: () => {
+        const undone = state.history[0]!;
+        indentation = 'no-indent';
+        state = {
+          ...state,
+          version: state.version + 1,
+          history: [
+            { ...undone, version: state.version + 1, active: false, action: 'undo' },
+            { ...undone, active: false },
+            ...state.history.slice(1),
+          ],
+        };
+        return state;
+      },
+    });
+    const { user, controller } = await openEditor();
+    const load = vi.spyOn(controller(), 'load');
+    const paragraph = (text: string) => screen.getByRole('button', { name: text }).closest('p');
+    const heading = await screen.findByRole('heading', { name: 'First chapter', level: 2 });
+    const open = async () => {
+      await user.click(screen.getByRole('button', { name: 'Edit text' }));
+      const editor = within(await screen.findByRole('dialog', { name: 'Edit reading text' }));
+      const picker = await editor.findByLabelText('Paragraph', { exact: true });
+      expect(editor.queryByLabelText('Paragraph indentation')).toBeNull();
+      await user.selectOptions(picker, '1');
+      return editor;
+    };
+    const save = async (value: string, oldValue: string) => {
+      const editor = await open();
+      const indent = editor.getByLabelText('Paragraph indentation');
+      expect(indent).toHaveValue(oldValue);
+      await user.selectOptions(indent, value);
+      expect(editor.getByLabelText('Reading text')).toHaveValue('Sentence 2.');
+      expect(editor.getByLabelText('Paragraph', { exact: true })).toBeDisabled();
+      await user.click(editor.getByRole('button', { name: 'Save edit' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'Edit reading text' })).toBeNull(),
+      );
+    };
+
+    const indented = 'indent-[1.5em]';
+    expect(paragraph('Sentence 2.')).not.toHaveClass(indented);
+    await save('indent', '');
+    expect(paragraph('Sentence 2.')).toHaveClass(indented);
+    expect(paragraph('Sentence 3.')).not.toHaveClass(indented);
+    await user.click(screen.getByText('Reading settings', { exact: true }));
+    await user.click(screen.getByRole('checkbox', { name: 'Indent paragraphs' }));
+    await save('no-indent', 'indent');
+    expect(paragraph('Sentence 2.')).not.toHaveClass(indented);
+    expect(paragraph('Sentence 3.')).toHaveClass(indented);
+    expect(heading).not.toHaveClass(indented);
+    await save('', 'no-indent');
+    expect(paragraph('Sentence 2.')).toHaveClass(indented);
+
+    const saves = calls
+      .filter(({ path, method }) => path.endsWith('/edits') && method === 'POST')
+      .map(({ body }) => JSON.parse(String(body)) as EditRequest);
+    expect(saves.map(({ indentation, text }) => [indentation, text])).toEqual([
+      ['indent', 'Sentence 2.'],
+      ['no-indent', 'Sentence 2.'],
+      [null, 'Sentence 2.'],
+    ]);
+    expect(load).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Edit history' }));
+    const history = within(await screen.findByRole('dialog', { name: 'Edit history' }));
+    const summary = await history.findByText('Edit · Version 3 · First chapter · Paragraph 2');
+    const entry = within(summary.closest('details')!);
+    await user.click(summary);
+    expect(entry.getByText('Paragraph indentation changed.')).toBeVisible();
+    await user.click(entry.getByRole('button', { name: 'Undo edit' }));
+    expect(await entry.findByRole('button', { name: 'Redo edit' })).toBeVisible();
+    await user.click(history.getByRole('button', { name: 'Close' }));
+    expect(paragraph('Sentence 2.')).not.toHaveClass(indented);
+
+    rejectIndentation = true;
+    const editor = await open();
+    const indentControl = editor.getByLabelText('Paragraph indentation');
+    await user.selectOptions(indentControl, 'indent');
+    await user.click(editor.getByRole('button', { name: 'Save edit' }));
+    expect(await editor.findByRole('alert')).toHaveTextContent(
+      'The paragraph formatting could not save.',
+    );
+    expect(indentControl).toHaveValue('indent');
+    await user.click(editor.getByRole('button', { name: 'Cancel' }));
+    expect(paragraph('Sentence 2.')).not.toHaveClass(indented);
+    expect(load).not.toHaveBeenCalled();
+  });
+
   it('saves a paragraph revision, rebases the paused sentence, and toggles the edit in history', async () => {
     let state = initial;
     const updated = documentDetail({
@@ -159,6 +295,7 @@ describe('document reader tools', () => {
 
   it('anchors a selected repeated word after an emoji across a line break, then edits and removes the note', async () => {
     let notes: CommentOut[] = [];
+    let deleteAttempts = 0;
     const content: SectionContent = sectionText(book, 0);
     content.segments[1]!.text = '😀 Repeat Repeat.';
     content.segments[1]!.boundary = 'line';
@@ -177,6 +314,8 @@ describe('document reader tools', () => {
         return notes[0];
       },
       ['DELETE ' + endpoint + '/comments/note']: () => {
+        if (++deleteAttempts === 1)
+          return json({ error: { code: 'busy', message: 'Could not delete the note.' } }, 409);
         notes = [];
         return new Response(null, { status: 204 });
       },
@@ -232,6 +371,8 @@ describe('document reader tools', () => {
     const confirmation = within(
       await screen.findByRole('dialog', { name: 'Delete this comment?' }),
     );
+    await user.click(confirmation.getByRole('button', { name: 'Delete comment' }));
+    expect(await confirmation.findByText('Could not delete the note.')).toBeVisible();
     await user.click(confirmation.getByRole('button', { name: 'Delete comment' }));
     expect(await screen.findByText(/No comments yet/)).toBeVisible();
   });

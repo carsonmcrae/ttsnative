@@ -30,10 +30,10 @@ from ltts.engines.base import (
     VoiceInfo,
     VoiceSpec,
 )
-from ltts.engines.qwen_designer_install import QwenDesignerPack
+from ltts.engines.qwen_designer_install import QwenDesignerPack, designer_worker_environment
 from ltts.engines.qwen_designer_worker import BASE, DESIGN, SAMPLE_RATE
 from ltts.engines.worker_client import WorkerAcceleratorError, WorkerClient, WorkerError
-from ltts.engines.worker_launch import prepare_vc_runtime, worker_environment
+from ltts.engines.worker_launch import prepare_vc_runtime
 from ltts.errors import AppError, ConflictError, EngineUnavailableError, SynthesisError
 from ltts.jobs import JobContext
 from ltts.modelstore.store import ModelStore
@@ -75,10 +75,13 @@ class QwenDesignerEngine(Engine):
 
     def info(self) -> EngineInfo:
         ready, installed_bytes = self.is_ready(), self._pack.installed_bytes()
+        update = self._pack.update_available()
         status: EngineStatus = "ready"
         message = "Ready"
         if not ready:
-            if self._pack.needs_repair():
+            if update:
+                status, message = "needs_repair", "Update the Voice Designer runtime before using it."
+            elif self._pack.needs_repair():
                 status, message = "needs_repair", "The optional pack needs repair."
             else:
                 status, message = "not_installed", "The optional model pack has not been downloaded."
@@ -109,7 +112,7 @@ class QwenDesignerEngine(Engine):
                 )
             ],
             installed_bytes=installed_bytes,
-            update_available=ready and self._pack.update_available(),
+            update_available=update,
             blocked_reason=self._pack.blocked_reason() if not ready else None,
             performance=EnginePerformance(
                 runtime="PyTorch (CUDA build)" if ready else None,
@@ -190,7 +193,7 @@ class QwenDesignerEngine(Engine):
                 str(_WORKER),
                 str(runtime / "models"),
             ],
-            worker_environment(os.environ, dlls),
+            designer_worker_environment(os.environ, dlls, runtime / "hf-cache"),
             runtime,
             min(self._settings.clone_worker_idle_unload_s, _IDLE_UNLOAD_S),
         )
@@ -201,8 +204,10 @@ class QwenDesignerEngine(Engine):
         with self._lock:
             runtime = self._pack.runtime()
             if runtime is None:
+                self.close()
                 raise EngineUnavailableError(
-                    "Install Qwen Voice Designer in Settings → Engines & models.", code="engine_not_installed"
+                    "Install Qwen Voice Designer or repair it in Settings → Engines & models.",
+                    code="engine_not_installed",
                 )
             client = self._client(runtime, model)
             if not client.loaded_for_call():

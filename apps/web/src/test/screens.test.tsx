@@ -363,9 +363,9 @@ describe('Settings', () => {
     mockApi({ ...base, 'GET /api/system': json({ error: { code: 'x', message: 'x' } }, 500) });
     const user = userEvent.setup();
     renderWithApp(<SettingsPage />);
-    await user.click(await screen.findByRole('radio', { name: 'Dark' }));
+    await user.click(await screen.findByRole('radio', { name: 'Neutral Dark' }));
     expect(document.documentElement).toHaveClass('dark');
-    await user.click(screen.getByRole('radio', { name: 'Light' }));
+    await user.click(screen.getByRole('radio', { name: 'Neutral Light' }));
     expect(document.documentElement).not.toHaveClass('dark');
     await user.click(screen.getByRole('link', { name: 'Engines & models' }));
     expect(await screen.findByText(/Using 337 MB/)).toBeInTheDocument();
@@ -374,14 +374,22 @@ describe('Settings', () => {
   it('builds a privacy-safe diagnostics report', () => {
     const report = diagnosticsReport(
       {
-        version: '2.0.0', python: '3.12.10', platform: 'Windows 11', machine: 'AMD64', cpuCores: 16,
+        version: '2.0.0-dev.4+private-server-branch.abcdef', python: '3.12.10', platform: 'Windows 11', machine: 'AMD64', cpuCores: 16,
         memoryTotalBytes: 64 * 1024 ** 3, memoryAvailableBytes: 32 * 1024 ** 3, gpus: [{ vendor: 'NVIDIA', name: 'RTX', memoryMb: 10240 }],
         onnxProviders: ['CPUExecutionProvider'], networkExposed: false, lanMode: false, telemetry: false, limits: {},
-        storage: { dataDir: 'C:/data', freeBytes: 1, totalBytes: 2, modelsBytes: 3, audioCacheBytes: 4, audioCacheLimitBytes: 5, voicesBytes: 6, exportsBytes: 7, databaseBytes: 8 },
+        storage: { dataDir: 'C:/Users/SyntheticPerson/private-data', freeBytes: 1, totalBytes: 2, modelsBytes: 3, audioCacheBytes: 4, audioCacheLimitBytes: 5, voicesBytes: 6, exportsBytes: 7, databaseBytes: 8 },
       },
-      '2.0.0',
+      '2.0.0-dev.7+private-web-branch.abcdef.dirty',
     ); // prettier-ignore
     expect(report).toContain('NVIDIA RTX');
-    expect(report).not.toContain('C:/data');
+    expect(report).toContain('web 2.0.0-dev.7 / server 2.0.0-dev.4');
+    for (const privateValue of [
+      'SyntheticPerson',
+      'private-data',
+      'private-server-branch',
+      'private-web-branch',
+    ]) {
+      expect(report).not.toContain(privateValue);
+    }
   });
 });

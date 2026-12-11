@@ -27,7 +27,8 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from lan_support import LAN_ADDRESS, ORIGIN, FakeListener, here, paired, phone
+from lan_support import LAN_ADDRESS, ORIGIN, FakeListener, here, legacy_remote, paired, phone
+from ltts.config import Settings
 from ltts.container import Services
 from ltts.lan import listener as listener_module
 from ltts.lan import network as network_module
@@ -40,6 +41,7 @@ from ltts.lan.trust import NetworkTrust
 # Every API route a paired phone or tablet may use. A new route stays on this computer until it is
 # added to lan/policy.py; if it is, add it here too, deliberately.
 REACHABLE = {
+    "POST /api/system/error-references",
     "GET /api/health", "GET /api/system", "GET /api/engines", "GET /api/jobs", "GET /api/jobs/{job_id}",
     "GET /api/voices", "POST /api/voices/{voice_id}/preview", "GET /api/audio/{key}",
     "POST /api/simple-tts/open",
@@ -72,6 +74,10 @@ REACHABLE = {
     "PATCH /api/documents/{document_id}/sections/{section_index}",
     "GET /api/documents/{document_id}/segments/{index}/audio", "POST /api/documents/{document_id}/segments/{index}/takes",
     "GET /api/documents/{document_id}/styles", "PUT /api/documents/{document_id}/styles",
+    "GET /api/documents/{document_id}/ignored-text", "PUT /api/documents/{document_id}/ignored-text",
+    "GET /api/documents/{document_id}/narration-rules", "PUT /api/documents/{document_id}/narration-rules",
+    "POST /api/documents/{document_id}/narration-rules/preview",
+    "GET /api/documents/{document_id}/page-cleanup", "PUT /api/documents/{document_id}/page-cleanup",
     "PUT /api/documents/{document_id}/shelf", "POST /api/library/organize", "GET /api/library/tags",
     "GET /api/library/folders", "POST /api/library/folders", "PATCH /api/library/folders/{folder_id}",
     "DELETE /api/library/folders/{folder_id}", "GET /api/library/collections", "POST /api/library/collections",
@@ -121,6 +127,18 @@ def test_every_api_route_a_paired_device_can_reach_is_listed(client: TestClient)
         if path.startswith("/api/") and not refused_remotely(method.upper(), _sample(path))
     }
     assert reachable == REACHABLE
+
+
+def test_only_paired_phones_can_write_an_error_reference(client: TestClient, lan: Services) -> None:
+    url = "/api/system/error-references"
+    report = {"id": "TTS-0123456789abcdef", "source": "page", "code": "unexpected"}
+    assert phone(client).post(url, json=report).status_code == 401
+    device = paired(client, lan)
+    assert device.post(url, json={**report, "token": "synthetic-secret"}).status_code == 422
+    assert device.post(url, json=report).status_code == 204
+    assert device.get(url).status_code == 403
+    recorded = (lan.settings.resolved_data_dir / "logs" / "error-references.log").read_text()
+    assert report["id"] in recorded and "synthetic-secret" not in recorded
 
 
 def test_paired_lan_client_cannot_request_or_approve_builtin_assistant_commands(
@@ -256,8 +274,39 @@ def test_only_the_computer_controls_included_books(client: TestClient, lan: Serv
         device.put("/api/library/works/settings", json={"enabled": False}).json()["error"]["code"]
         == "not_allowed_remotely"
     )
-    removed = device.delete("/api/library/works/downloads", params={"workId": "the-time-machine"})
-    assert removed.status_code == 403 and removed.json()["error"]["code"] == "not_allowed_remotely"
+    for query in ({}, {"workId": "the-time-machine"}):
+        removed = device.delete("/api/library/works/downloads", params=query)
+        assert removed.status_code == 403 and removed.json()["error"]["code"] == "not_allowed_remotely"
+    opener = "/api/library/works/the-time-machine/open"
+    book = device.post(opener).json()
+    document = f"/api/documents/{book['id']}"
+    for query in ({}, {"removeDownload": True}):
+        deleted = device.delete(document, params=query)
+        assert deleted.status_code == 403 and deleted.json()["error"]["code"] == "not_allowed_remotely"
+    assert device.post(opener, params={"refreshDownload": True}).status_code == 403
+    assert device.put("/api/library/works/the-time-machine/hidden", json={"hidden": True}).status_code == 200
+    assert device.get(document).status_code == 200
+    imported = device.post("/api/documents/text", json={"text": "A personal note."}).json()["id"]
+    uploaded = f"/api/documents/{imported}"
+    assert device.delete(uploaded).json()["error"]["code"] == "not_allowed_remotely"
+    assert device.get(uploaded).status_code == 200
+
+
+def test_legacy_remote_keeps_document_deletion_without_managing_book_downloads(
+    client: TestClient, settings: Settings, services: Services
+) -> None:
+    book = client.post("/api/library/works/the-time-machine/open").json()
+    document = f"/api/documents/{book['id']}"
+    remote = legacy_remote(settings, services)
+    assert remote.get(document).status_code == 200
+    assert remote.delete(document, params={"removeDownload": True}).json()["error"]["code"] == "not_allowed_remotely"
+    assert remote.delete("/api/library/works/downloads").json()["error"]["code"] == "local_only"
+    assert client.get(document).status_code == 200
+    imported = client.post("/api/documents/text", json={"text": "A personal note."}).json()["id"]
+    uploaded = f"/api/documents/{imported}"
+    assert remote.delete(uploaded).status_code == 204
+    assert client.get(uploaded).status_code == 404
+    assert remote.delete(document).status_code == 204  # The established operation deletes only the library document.
 
 
 def test_the_speech_api_answers_for_itself_on_the_lan_listener(client: TestClient, lan: Services) -> None:

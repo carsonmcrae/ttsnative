@@ -17,8 +17,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-cpu = ["torch==2.11.0", "torchaudio==2.11.0"]
-cuda = ["torch==2.11.0", "torchaudio==2.11.0"]
+cpu = ["torch==2.13.0", "torchaudio==2.11.0"]
+cuda = ["torch==2.13.0", "torchaudio==2.11.0"]
 
 [project.scripts]
 ltts-chatterbox-worker = "ltts_chatterbox_worker.__main__:main"
@@ -34,18 +34,6 @@ packages = ["src/ltts_chatterbox_worker"]
 # Supply-chain cool-down, kept in step with apps/server: only resolve releases that have been public
 # for at least two weeks (the PyTorch indexes publish upload times too).
 exclude-newer = "14 days"
-# Security exceptions, newer than the window; each goes once the 14-day window covers its release.
-# certifi 2026.10.19 fixes GHSA-6q48-6c7w-9gw2 (as in apps/server); drop after 2026-11-03.
-# pillow 13.0.0 (2026-10-16) fixes nine advisories (override below); drop after 2026-10-30.
-# virtualenv 21.14.13 (2026-10-22) fixes GHSA-cx6f-vjhg-g3cc, a regression in 21.14.9 (it arrives only through
-# s3tokenizer's pre-commit requirement and nothing here runs it); drop after 2026-11-05.
-# filelock 4.2.1 (2026-10-17) fixes thirteen advisories in the locks Hugging Face and torch take around
-# downloads; drop after 2026-10-31.
-# setuptools 84.2.0 (2026-10-19) has the GHSA-xmj3-9gf7-h52w fix from 84.1.0 (legacy wheel installs); drop after
-# 2026-11-02.
-# brotli 1.2.1 (2026-10-22) fixes GHSA-9v8h-qqgm-4m35 (critical: out-of-bounds write while decoding); drop after
-# 2026-11-05.
-exclude-newer-package = { certifi = "2026-10-21T00:00:00Z", pillow = "2026-10-17T00:00:00Z", virtualenv = "2026-10-23T00:00:00Z", filelock = "2026-10-18T00:00:00Z", setuptools = "2026-10-20T00:00:00Z", brotli = "2026-10-23T00:00:00Z" }
 conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
 # chatterbox-tts declares gradio as a hard dependency but never imports it; drop it (and its large
 # dependency tree) from this environment. It also pins diffusers==0.29.0, which has high-severity
@@ -61,10 +49,9 @@ conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
 # call (setuptools 82 removed that package) is served by ltts_chatterbox_worker/compat.py.
 # Pillow comes in through diffusers, which imports it but decodes no images here; 12.3.0 has nine
 # advisories (GHSA-8g5g-8vmr-9782 critical, six high) fixed only in 13.0.0. gradio caps pillow<13, but
-# it is never installed (above); diffusers accepts any Pillow.
+# it is omitted from the inference-only requirements below; diffusers accepts any Pillow.
 # Triage of every advisory and the latest numbers: docs/security/supply-chain.md.
 override-dependencies = [
-  "gradio; sys_platform == 'never'",
   "diffusers>=0.38.0,<0.39",
   "safetensors>=0.8.0,<0.9",
   "transformers>=5.11.0,<5.12",
@@ -73,9 +60,9 @@ override-dependencies = [
   "virtualenv>=21.14.9,<22",
 ]
 
-# chatterbox-tts 0.1.7's declared requirements, verbatim except torch/torchaudio==2.6.0, which become
-# the >=2.9 range it already declares for Python 3.14 so the extras above can pick 2.11 (fixes the
-# weights_only unpickler advisory GHSA-63cw-57p8-fm3p and 17 others; torchaudio stops at 2.11).
+# chatterbox-tts 0.1.7's inference requirements. Omit the unused Gradio demo dependency so its
+# packages are absent from the lock. Use the torch/torchaudio >=2.9 range upstream already declares
+# for Python 3.14. The extras use patched PyTorch 2.13 and TorchAudio 2.11's stable PyTorch ABI.
 # An override can't do this: it would detach torch from the per-extra PyTorch index below.
 [[tool.uv.dependency-metadata]]
 name = "chatterbox-tts"
@@ -95,7 +82,6 @@ requires-dist = [
   "safetensors==0.5.3",
   "spacy-pkuseg",
   "pykakasi==2.3.0",
-  "gradio==6.8.0",
   "pyloudnorm",
   "omegaconf",
 ]

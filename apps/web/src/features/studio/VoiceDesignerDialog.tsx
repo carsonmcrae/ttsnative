@@ -15,8 +15,10 @@ import { Button, buttonClasses } from '@/components/ui/Button';
 import { ConfirmDialog, Dialog } from '@/components/ui/Dialog';
 import { Banner, ProgressBar, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Input } from '@/components/ui/Field';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { EnginePanel } from '@/features/engines/EngineSetup';
 import { JobActivityButton } from '@/features/jobs/JobActivity';
+import { reportError } from '@/lib/errorReports';
 import { useVoiceDesign } from './useVoiceDesign';
 import { VOICE_NAME_LIMIT, VoiceDesignInputs } from './VoiceDesignInputs';
 import { VoiceDesignResults } from './VoiceDesignResults';
@@ -44,7 +46,11 @@ function DesignProgress({ design }: Readonly<{ design: Design }>) {
   }
   if (job.status === 'failed' || job.status === 'interrupted') {
     return (
-      <Banner tone="error" title="Voice generation stopped">
+      <Banner
+        tone="error"
+        title="Voice generation stopped"
+        report={reportError(job, 'runtime', 'voice_generation_stopped')}
+      >
         {job.message}
       </Banner>
     );
@@ -83,7 +89,11 @@ function LoadingSamples({ design }: Readonly<{ design: Design }>) {
   const { generation, edit } = design;
   if (generation.isPending) return <StatusRegion>Loading audition samples…</StatusRegion>;
   return (
-    <Banner tone="error" title="No audition samples available">
+    <Banner
+      tone="error"
+      title="No audition samples available"
+      report={generation.error ? reportError(generation.error, 'query') : undefined}
+    >
       <div className="flex flex-wrap gap-2">
         {generation.error ? <p className="basis-full">{describeError(generation.error)}</p> : null}
         <Button size="sm" onClick={() => void generation.refetch()}>
@@ -105,18 +115,16 @@ function GenerationForm({ design, ready }: Readonly<{ design: Design; ready: boo
         <VoiceDesignInputs draft={draft} onChange={setDraft} disabled={active || busy} />
       ) : null}
       <DesignProgress design={design} />
-      {start.error ? (
-        <Banner tone="error" title="Couldn’t generate voices">
-          {describeError(start.error)}
-        </Banner>
-      ) : null}
+      {start.error ? <FailureBanner error={start.error} title="Couldn’t generate voices" /> : null}
       {cancel.error ? (
-        <Banner tone="error" title="Couldn’t cancel generation">
-          {describeError(cancel.error)}
-        </Banner>
+        <FailureBanner error={cancel.error} title="Couldn’t cancel generation" />
       ) : null}
       {status.isError ? (
-        <Banner tone="error" title="Couldn’t check generation progress">
+        <Banner
+          tone="error"
+          title="Couldn’t check generation progress"
+          report={reportError(status.error, 'query')}
+        >
           <p>{describeError(status.error)}</p>
           <Button size="sm" className="mt-2" onClick={() => void status.refetch()}>
             Retry progress check
@@ -158,11 +166,7 @@ function ComparisonForm({ design }: Readonly<{ design: Design }>) {
         </Field>
       ) : null}
       {savedName ? <Banner tone="success" title={`Saved “${savedName}” to Your voices`} /> : null}
-      {save.error ? (
-        <Banner tone="error" title="Couldn’t save this voice">
-          {describeError(save.error)}
-        </Banner>
-      ) : null}
+      {save.error ? <FailureBanner error={save.error} title="Couldn’t save this voice" /> : null}
     </>
   );
 }

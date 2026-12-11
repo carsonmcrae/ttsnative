@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: One document in the library with its metadata, progress and actions.
- * Scope: Cover (or a type icon), title, author, type, file type, size, sections and estimated
+ * Scope: Cover (or a type icon), title, author, source language, type, file type, size, sections and estimated
  *   listening time, reading progress, tags, a favorite star, a menu (move, collections, details,
  *   delete), a checkbox while selecting, and dragging the card onto a folder in the rail.
  * Does NOT belong: The dialogs the menu opens (OrganizeDialogs.tsx) or data fetching beyond the
@@ -10,24 +10,20 @@
  */
 import { BookText, FileText, FileType2, Globe, Hash, MoreHorizontal, Star } from 'lucide-react';
 import type { DragEvent } from 'react';
-import { useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useUpdateShelf } from '@/api/libraryQueries';
-import type { DocumentSummary } from '@/api/types';
+import type { BundledWork, DocumentSummary } from '@/api/types';
 import { IconButton } from '@/components/ui/Button';
 import { Badge, ProgressBar } from '@/components/ui/Feedback';
 import { Popover } from '@/components/ui/Menu';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { cn } from '@/lib/cn';
-import {
-  fileTypeLabel,
-  formatBytes,
-  formatDuration,
-  formatRelativeDate,
-  pluralize,
-} from '@/lib/format';
+import { fileTypeLabel, formatBytes, formatDuration, pluralize } from '@/lib/format';
+import type { BookDownloadAction } from './BookDownloadDialog';
 import { MarkdownReviewDialog } from './MarkdownReviewDialog';
 import type { OrganizeAction } from './OrganizeDialogs';
+import { bookFileFacts } from './bookFiles';
 import { DOCUMENT_DRAG_TYPE } from './views';
 import { typeLabel } from './vocabulary';
 
@@ -40,11 +36,26 @@ const ICONS = {
   html: Globe,
 } as const;
 const SHOWN_TAGS = 3;
+type DownloadAction = { kind: BookDownloadAction; work: BundledWork };
+export type DocumentAction = OrganizeAction | DownloadAction;
+const LANGUAGE_NAMES = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' });
+
+function sourceLanguage(language?: string | null): string | null {
+  if (!language) return null;
+  try {
+    return LANGUAGE_NAMES.of(language) ?? language;
+  } catch {
+    // Some books use labels that are not standard language tags.
+    return language;
+  }
+}
 
 export function documentFacts(doc: DocumentSummary): string[] {
   return [
     fileTypeLabel(doc.fileType),
-    formatBytes(doc.sizeBytes),
+    doc.bundledWorkId
+      ? `${formatBytes(doc.retainedSourceBytes ?? 0)} retained original`
+      : formatBytes(doc.sizeBytes),
     doc.pageCount ? pluralize(doc.pageCount, 'page') : pluralize(doc.sectionCount, 'section'),
     doc.estimatedSeconds < 60
       ? '< 1 min listen'
@@ -91,18 +102,43 @@ const menuItem =
   'flex min-h-9 items-center rounded-[var(--radius-sm)] px-2.5 text-left text-sm hover:bg-surface-2';
 
 function CardMenu({
+  canDelete,
   doc,
+  downloadAction,
   onAction,
-}: Readonly<{ doc: DocumentSummary; onAction: (action: OrganizeAction) => void }>) {
+}: Readonly<{
+  canDelete: boolean;
+  doc: DocumentSummary;
+  downloadAction: DownloadAction | undefined;
+  onAction: (action: DocumentAction) => void;
+}>) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
-  const editableMarkdown = doc.fileType === 'md' && onThisComputer();
-  const items: readonly { action: OrganizeAction; label: string; danger?: boolean }[] = [
+  const trigger = useRef<HTMLButtonElement>(null);
+  const closeMenu = () => {
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+  };
+  const here = onThisComputer();
+  const editableMarkdown = doc.fileType === 'md' && here;
+  const items: { action: DocumentAction; label: string; danger?: boolean }[] = [
     { action: 'move', label: 'Move to folder…' },
     { action: 'collect', label: 'Collections…' },
     { action: 'edit', label: 'Edit details…' },
-    { action: 'delete', label: 'Delete…', danger: true },
   ];
+  if (here && downloadAction) {
+    items.push({
+      action: downloadAction,
+      label: downloadAction.kind === 'remove-download' ? 'Remove download…' : 'Download again…',
+    });
+  }
+  if (canDelete) {
+    items.push({
+      action: 'delete',
+      label: doc.bundledWorkId ? 'Remove from library…' : 'Delete…',
+      danger: true,
+    });
+  }
   return (
     <>
       <Popover
@@ -113,6 +149,7 @@ function CardMenu({
         onOpenChange={setOpen}
         trigger={
           <IconButton
+            ref={trigger}
             label={`Options for ${doc.title}`}
             icon={<MoreHorizontal size={16} />}
             size="sm"
@@ -123,10 +160,13 @@ function CardMenu({
         <div className="flex min-w-44 flex-col">
           {items.map((item) => (
             <button
-              key={item.action}
+              key={item.label}
               type="button"
               className={cn(menuItem, item.danger && 'text-danger')}
-              onClick={() => onAction(item.action)}
+              onClick={() => {
+                closeMenu();
+                onAction(item.action);
+              }}
             >
               {item.label}
             </button>
@@ -136,7 +176,7 @@ function CardMenu({
               type="button"
               className={menuItem}
               onClick={() => {
-                setOpen(false);
+                closeMenu();
                 setEditing(true);
               }}
             >
@@ -152,25 +192,40 @@ function CardMenu({
   );
 }
 
-export function DocumentCard({
+export const DocumentCard = memo(function DocumentCard({
+  canDelete,
   doc,
+  work,
+  canRedownload = false,
+  activity,
+  activityLabel,
   selectable = false,
   selected = false,
   onSelectChange,
   onAction,
 }: Readonly<{
+  canDelete: boolean;
   doc: DocumentSummary;
+  work?: BundledWork | undefined;
+  canRedownload?: boolean;
+  activity: string;
+  activityLabel: string;
   selectable?: boolean;
   selected?: boolean;
   onSelectChange?: ((selected: boolean) => void) | undefined;
-  onAction: (action: OrganizeAction, doc: DocumentSummary) => void;
+  onAction: (action: DocumentAction, doc: DocumentSummary) => void;
 }>) {
   const shelf = useUpdateShelf();
   const percent = doc.progress?.percent ?? 0;
   const favorite = doc.shelf.favorite;
   const documentType = doc.shelf.documentType ? typeLabel(doc.shelf.documentType) : null;
-  const byline = [doc.author, documentType].filter(Boolean).join(' · ');
-  const activity = doc.progress?.updatedAt ?? doc.createdAt;
+  const downloadAction: DownloadAction | undefined =
+    work && (work.downloaded || canRedownload)
+      ? { kind: work.downloaded ? 'remove-download' : 'download-again', work }
+      : undefined;
+  const byline = [doc.author, documentType, sourceLanguage(doc.language)]
+    .filter(Boolean)
+    .join(' · ');
   const dragStart = (event: DragEvent<HTMLLIElement>) => {
     event.dataTransfer.setData(DOCUMENT_DRAG_TYPE, doc.id);
     event.dataTransfer.effectAllowed = 'move';
@@ -213,6 +268,11 @@ export function DocumentCard({
           <p className="mt-1 text-[13px] leading-snug wrap-anywhere text-muted">
             {documentFacts(doc).join(' · ')}
           </p>
+          {work ? (
+            <p className="mt-1 text-[13px] leading-snug wrap-anywhere text-muted">
+              {bookFileFacts(work).join(' · ')}
+            </p>
+          ) : null}
         </div>
       </div>
       <div className="flex shrink-0 flex-col items-end">
@@ -224,7 +284,12 @@ export function DocumentCard({
           className="relative z-10 max-sm:size-11"
           onClick={() => shelf.mutate({ documentId: doc.id, favorite: !favorite })}
         />
-        <CardMenu doc={doc} onAction={(action) => onAction(action, doc)} />
+        <CardMenu
+          canDelete={canDelete}
+          doc={doc}
+          downloadAction={downloadAction}
+          onAction={(action) => onAction(action, doc)}
+        />
       </div>
       <div className="col-span-full min-w-0 space-y-2.5 border-t border-line pt-2.5">
         {doc.shelf.tags.length ? (
@@ -249,10 +314,10 @@ export function DocumentCard({
             <Badge>New</Badge>
           )}
           <time dateTime={activity} className="ml-auto text-xs text-muted">
-            {formatRelativeDate(activity)}
+            {activityLabel}
           </time>
         </div>
       </div>
     </li>
   );
-}
+});

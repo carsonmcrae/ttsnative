@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -31,6 +32,7 @@ from ltts.engines.qwen_designer_artifacts import (
     MODEL_HOSTS,
     MODELS,
     PACK_REVISION,
+    PACK_REVISION_ALIASES,
     PYTHON_VERSION,
     REQUIREMENTS,
     STAGING_BYTES,
@@ -40,14 +42,54 @@ from ltts.engines.qwen_designer_artifacts import (
 )
 from ltts.engines.qwen_designer_worker import MIN_COMPUTE_CAPABILITY, MIN_VRAM_MIB
 from ltts.engines.worker_launch import prepare_vc_runtime, worker_environment
-from ltts.errors import EngineUnavailableError
+from ltts.errors import AppError, EngineUnavailableError
 from ltts.hardware import detect_gpus
 from ltts.jobs import JobContext
-from ltts.modelstore.store import ModelStore
+from ltts.modelstore.store import MARKER, ModelStore
 
 _FOLDER = re.compile(r"runtime-[a-f0-9]{32}\Z")
 _PYTHON = Path("runtime/Scripts/python.exe")
 _WORKER = Path(__file__).with_name("qwen_designer_worker.py")
+
+
+def _linked(path: Path) -> bool:
+    return path.is_symlink() or path.is_junction()
+
+
+def designer_worker_environment(base: Mapping[str, str], dlls: Path, cache: Path) -> dict[str, str]:
+    """Run Qwen offline without inheriting alternate Hugging Face or Transformers caches."""
+    env = worker_environment(
+        {
+            key: value
+            for key, value in base.items()
+            if not key.upper().startswith(("HF_", "HUGGINGFACE_", "TRANSFORMERS_"))
+        },
+        dlls,
+    )
+    env.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1", HF_HOME=str(cache))
+    return env
+
+
+def _verify_layout(models: ModelStore, model: str) -> None:
+    """Allow only the installed manifest and the regular files the checkpoint declares."""
+    folder = models.directory(model)
+    files = {folder / MARKER, *(folder / item.name for item in models.artifact(model).files)}
+    directories = {folder, *(parent for file in files for parent in file.parents if folder in parent.parents)}
+    if not _linked(models.root):
+        for directory in sorted(directories):  # Check each parent before looking inside a child directory.
+            if _linked(directory) or not directory.is_dir():
+                break
+            if any(
+                _linked(file) or (file not in directories and (file not in files or not file.is_file()))
+                for file in directory.iterdir()
+            ):
+                break
+        else:
+            return
+    raise EngineUnavailableError(
+        "The Voice Designer model contains unexpected files or links. Repair it in Settings → Engines & models.",
+        code="engine_runtime_damaged",
+    )
 
 
 def _run(command: list[str], env: dict[str, str], working: Path, context: JobContext, failure: str) -> None:
@@ -113,12 +155,19 @@ class QwenDesignerPack:
     def blocked_reason(self) -> str | None:
         return _compatible()
 
-    def _active(self) -> Path | None:
-        name = read_marker(self._marker).get("folder")
+    def _active(self, *, current: bool = False) -> Path | None:
+        if _linked(self.root) or _linked(self._marker):
+            return None
+        record = read_marker(self._marker)
+        if current:
+            revision = record.get("revision")
+            if not isinstance(revision, str) or (revision != PACK_REVISION and revision not in PACK_REVISION_ALIASES):
+                return None
+        name = record.get("folder")
         if not isinstance(name, str) or not _FOLDER.fullmatch(name):
             return None
         candidate = self.root / name
-        return None if candidate.is_symlink() or candidate.is_junction() else candidate
+        return None if _linked(candidate) else candidate
 
     def _models(self, runtime: Path) -> ModelStore:
         if runtime not in self._verified_models:
@@ -129,20 +178,30 @@ class QwenDesignerPack:
         return self._verified_models[runtime]
 
     def runtime(self) -> Path | None:
-        active = self._active()
-        if active is None or not (active / _PYTHON).is_file():
+        active = self._active(current=True)
+        if active is None or any(_linked(active / part) for part in (_PYTHON, *_PYTHON.parents)):
+            return None
+        if not (active / _PYTHON).is_file():
             return None
         models = self._models(active)
+        try:
+            for model in MODELS:
+                _verify_layout(models, model)
+        except EngineUnavailableError:
+            return None
         return active if all(models.is_installed(model) and not models.damage(model) for model in MODELS) else None
 
     def update_available(self) -> bool:
-        return self.runtime() is not None and read_marker(self._marker).get("revision") != PACK_REVISION
+        return self._active() is not None and self._active(current=True) is None
 
     def needs_repair(self) -> bool:
         return self._marker.is_file() and self.runtime() is None
 
     def verify(self, runtime: Path, model: str) -> None:
+        # Hash the exact model files again before each new worker load, even after a same-size edit.
+        self._verified_models.pop(runtime, None)
         store = self._models(runtime)
+        _verify_layout(store, model)
         if not store.is_installed(model):
             raise EngineUnavailableError(
                 "The Voice Designer model needs to be reinstalled.", code="engine_not_installed"
@@ -150,12 +209,22 @@ class QwenDesignerPack:
         store.require_intact(model)
 
     def installed_bytes(self) -> int:
+        if self._active() is None:
+            return 0
         size = read_marker(self._marker).get("installedBytes", 0)
         return size if isinstance(size, int) and size >= 0 else 0
 
     def install(self, context: JobContext) -> dict[str, Any]:
-        if self.runtime() is not None and read_marker(self._marker).get("revision") == PACK_REVISION:
-            return {"engine": ENGINE_ID}
+        self._require_owned_root()
+        active = self.runtime()
+        if active is not None:
+            try:
+                for model in MODELS:
+                    self.verify(active, model)
+            except AppError:
+                pass  # Explicit reinstall can replace an active pack with a damaged model layout.
+            else:
+                return {"engine": ENGINE_ID}
         if reason := self.blocked_reason():
             raise EngineUnavailableError(reason, code="accelerator_unavailable")
         uv = find_uv()
@@ -169,6 +238,8 @@ class QwenDesignerPack:
         pending = self._marker.with_suffix(".pending")
         try:
             self._install_models(candidate, context)
+            for model in MODELS:
+                _verify_layout(self._models(candidate), model)
             self._install_runtime(uv, candidate, context)
             context.check()
             marker = {"folder": candidate.name, "revision": PACK_REVISION, "installedBytes": tree_bytes(candidate)}
@@ -270,13 +341,7 @@ class QwenDesignerPack:
                 raise EngineUnavailableError(
                     "Voice Designer could not prepare its Visual C++ runtime.", code=exc.code
                 ) from None
-            probe_env = worker_environment(env, dlls)
-            probe_env.update(
-                HF_HUB_OFFLINE="1",
-                TRANSFORMERS_OFFLINE="1",
-                HF_HUB_DISABLE_TELEMETRY="1",
-                HF_HOME=str(scratch / "hf-cache"),
-            )
+            probe_env = designer_worker_environment(env, dlls, scratch / "hf-cache")
             _run(
                 [str(candidate / _PYTHON), "-I", "-X", "utf8", str(_WORKER), "--probe"],
                 probe_env,
@@ -296,7 +361,14 @@ class QwenDesignerPack:
             shutil.rmtree(runtime, ignore_errors=True)
 
     def uninstall(self) -> None:
+        self._require_owned_root()
         active = self._active()
         self._marker.unlink(missing_ok=True)
         if active is not None:
             self._remove(active)
+
+    def _require_owned_root(self) -> None:
+        if _linked(self.root):
+            raise EngineUnavailableError(
+                "The Voice Designer installation folder is a link.", code="engine_runtime_damaged"
+            )

@@ -19,9 +19,15 @@ import { OrganizeDialog } from './OrganizeDialogs';
 
 afterEach(() => vi.unstubAllGlobals());
 
-/** The first (or last) request that changed something; reads by the providers are skipped. */
+/** The first or last library write, independent of background error reporting. */
 const sent = (calls: ReturnType<typeof mockApi>['calls'], which: 0 | -1 = 0) =>
-  calls.filter((call) => call.method !== 'GET').at(which);
+  calls
+    .filter(
+      ({ method, path }) =>
+        method !== 'GET' &&
+        (path.startsWith('/api/library/') || path.startsWith('/api/documents/')),
+    )
+    .at(which);
 
 const F1 = '1'.repeat(32);
 const F2 = '2'.repeat(32);
@@ -49,7 +55,7 @@ function renderDialog(
 ) {
   const onClose = vi.fn();
   const latest: { player: ReturnType<typeof usePlayer> | null } = { player: null };
-  renderWithApp(
+  const { queryClient } = renderWithApp(
     <>
       <OrganizeDialog
         action={action}
@@ -61,7 +67,7 @@ function renderDialog(
       <PlayerSpy onPlayer={(player) => (latest.player = player)} />
     </>,
   );
-  return { user: userEvent.setup(), onClose, latest };
+  return { user: userEvent.setup(), onClose, latest, queryClient };
 }
 
 describe('Move to folder', () => {
@@ -200,7 +206,9 @@ describe('Edit details', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: 'History' }));
     await user.type(within(dialog).getByLabelText('Add tags'), 'school');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(calls.filter((c) => c.method !== 'GET')).toHaveLength(2));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.path === '/api/library/organize')).toHaveLength(2),
+    );
     expect(sent(calls, -1)?.body).toBe(
       `{"documentIds":["${one.id}","${two.id}"],"documentType":"essay","genres":["history"],"addTags":["school"]}`,
     );
@@ -214,7 +222,10 @@ describe('Delete', () => {
       'PUT /api/documents/': {},
       ...{ [`GET /api/documents/${one.id}/sections/`]: { sectionIndex: 0, segments: [] } },
     });
-    const { user, onClose, latest } = renderDialog('delete', [one, two]);
+    const { user, onClose, latest } = renderDialog('delete', [
+      { ...one, bundledWorkId: 'alice' },
+      two,
+    ]);
     await act(() =>
       latest.player?.controller.load({ ...one, sections: [], skipped: new Set() }, 0, false),
     );
@@ -226,26 +237,43 @@ describe('Delete', () => {
       `/api/documents/${one.id}`,
       `/api/documents/${two.id}`,
     ]);
+    expect(
+      calls.filter((c) => c.method === 'DELETE').map((c) => c.query.get('removeDownload')),
+    ).toEqual(['true', null]);
     expect(latest.player?.state.document).toBeNull();
   });
 
-  it('says that a bundled book stays in Explore', () => {
+  it('explains what removing an included book deletes and where to get it again', () => {
     mockApi({});
     renderDialog('delete', [{ ...one, bundledWorkId: 'alices-adventures-in-wonderland' }]);
-    expect(screen.getByRole('dialog', { name: 'Delete this document?' })).toHaveTextContent(
-      'The book stays in Explore, so you can open it again later.',
-    );
+    const dialog = screen.getByRole('dialog', { name: 'Remove this book from your library?' });
+    expect(dialog).toHaveTextContent('reading progress will be permanently removed');
+    expect(dialog).toHaveTextContent('favorites, tags, collection memberships');
+    expect(dialog).toHaveTextContent('You can add the books again from Explore.');
+  });
+
+  it('uses a plural removal confirmation when all selected items are included books', () => {
+    mockApi({});
+    renderDialog('delete', [
+      { ...one, bundledWorkId: 'alices-adventures-in-wonderland' },
+      { ...two, bundledWorkId: 'pride-and-prejudice' },
+    ]);
+    const dialog = screen.getByRole('dialog', { name: 'Remove 2 books from your library?' });
+    expect(dialog).toHaveTextContent('You can add the books again from Explore.');
   });
 
   it('explains a failure and keeps the dialog open', async () => {
     mockApi({
       'DELETE /api/documents/': () => json({ error: { code: 'x', message: 'Still in use.' } }, 409),
     });
-    const { user, onClose } = renderDialog('delete', [one]);
+    const { user, onClose, queryClient } = renderDialog('delete', [one]);
+    const storageKey = ['storage', 'overview'];
+    queryClient.setQueryData(storageKey, {});
     const dialog = screen.getByRole('dialog', { name: 'Delete this document?' });
     expect(dialog).toHaveTextContent('“Wardens” and its reading progress');
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Still in use.');
     expect(onClose).not.toHaveBeenCalled();
+    expect(queryClient.getQueryState(storageKey)?.isInvalidated).toBe(true);
   });
 });

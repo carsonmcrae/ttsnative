@@ -144,4 +144,6 @@ def test_formatting_tracks_clear_ranges_and_omits_ambiguous_runs() -> None:
     spaced = word.add_paragraph(style="List Number")
     spaced.add_run("  Item").bold = True
     normalized = formatting(spaced)
-    assert normalized and normalized.listing == "number" and normalized.spans == []
+    assert normalized and normalized.listing == "number" and normalized.text == "Item"
+    assert normalized.spans == [(0, 4, True, False)]
+    assert runs_for(normalized.text, normalized) == [Run("Item", bold=True)]

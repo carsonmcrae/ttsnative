@@ -11,9 +11,22 @@ import path from 'node:path';
 import { publicPath } from './discovery.mjs';
 
 const RELEASE_FLAG = /^released-\d+\.\d+\.\d+$/;
-const FEATURE_FLAGS = new Set(['release', 'download', 'no-download', 'store', 'no-store']);
+const FEATURE_FLAGS = new Set([
+  'release',
+  'download',
+  'no-download',
+  'windows-options',
+  'preview-download',
+  'no-preview-download',
+  'older-installers',
+  'installer-checksums',
+  'installer-signature',
+  'store',
+  'no-store',
+]);
 const CRAWLER_TAGS = new Set(['robots', 'googlebot', 'bingbot', 'oai-searchbot', 'perplexitybot']);
-const TOKENS = /%(?:BASE_URL|ROOT|APP_SUMMARY|PAGE_[A-Z]+|LATEST_[A-Z]+|WIN_[A-Z]+|STORE_URL)%/;
+const TOKENS =
+  /%(?:BASE_URL|ROOT|HOME_SUMMARY|PAGE_[A-Z]+|LATEST_[A-Z]+|WIN_[A-Z]+|STORE_URL|OLDER_INSTALLERS)%/;
 const CONDITIONS = /<!--\s*\/?if:\s*([^\s>]+)/g;
 
 /** @param {string} html */
@@ -226,4 +239,34 @@ export function sitemap(pages, base) {
     '</urlset>',
     '',
   ].join('\n');
+}
+
+/** @param {{ file: string, size: number }[]} entries */
+export function checkPublicAssets(entries) {
+  let bytes = 0;
+  for (const { file, size } of entries) {
+    const name = path.basename(file);
+    if (
+      /(?:kokoro|ort-wasm|onnxruntime|phonemizer|transformers).*\.(?:m?js|map)$/i.test(name) ||
+      /(?:^|[-.])prototype.*\.(?:html|m?js|map)$/i.test(name) ||
+      /\.(?:onnx|wasm|bin|safetensors|gguf|tflite)$/i.test(name)
+    ) {
+      throw new Error('Unapproved model or inference asset in the public build: ' + file);
+    }
+    if (size > 12_000_000) throw new Error('Review public assets larger than 12 MB: ' + file);
+    bytes += size;
+  }
+  if (bytes > 25_000_000)
+    throw new Error('Review Pages bandwidth before exceeding 25 MB per build');
+}
+
+/** @param {string[]} sources @param {string} folder @param {string} extensions */
+export function referencedMedia(sources, folder, extensions) {
+  const ref = new RegExp(
+    '(?:["\\s:/])' + folder + '/([\\w.-]+\\.(?:' + extensions + '))(?=[?#"\\s]|$)',
+    'g',
+  );
+  return new Set(
+    sources.flatMap((html) => [...html.matchAll(ref)].map((match) => String(match[1]))),
+  );
 }

@@ -308,7 +308,7 @@ def test_organising_and_presets_never_touch_the_shipped_books(client: TestClient
     client.delete(f"/api/library/folders/{folder['id']}")
     assert client.get(f"/api/documents/{doc}").status_code == 200  # the document outlives its folder
     version, works = catalog_module.load_catalog()  # every shipped file still matches its recorded hash
-    assert version >= 1 and len(works) == 25
+    assert version >= 2 and len(works) == 26
     assert not list((services.settings.resolved_data_dir / "tmp").glob("*.upload"))  # and no copy was left behind
 
 

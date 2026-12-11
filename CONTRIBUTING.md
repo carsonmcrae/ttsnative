@@ -90,6 +90,22 @@ Before declaring, answer for every user-facing change:
 Backend-only changes, internal refactors and test improvements need no unrelated website or interface
 changes.
 
+### Automation disposition
+
+Every addition or change to application functionality requires an explicit CLI and MCP disposition
+in the pull request. Review the existing disposition even when the API route stays the same.
+
+- For supported automation, update the [named operation map](apps/server/src/ltts/agent/operation_map.py)
+  and tests. Identify the supported surfaces, read or change access, confirmation requirements, file
+  transfers and grants, network access, and any privacy limits.
+- For intentionally unsupported API functionality, record the exact method, path, and reason in
+  the [route dispositions](apps/server/src/ltts/agent/dispositions.py). Explain UI-only functionality
+  and its reason in the pull request. Reserve sensitive actions for the appropriate user controls.
+- Keep [inventory and parity tests](apps/server/tests/test_agent_capabilities.py) in normal server
+  validation. They verify the inventory output and flag missing or stale route dispositions.
+  `npm run check` and server CI run these tests. Use `npm run --silent agent:inventory` to inspect the
+  machine-readable contracts and dispositions.
+
 ### Help and tutorial review
 
 The PR release-impact job recommends the specific in-app articles, walkthrough steps, wiki guides,

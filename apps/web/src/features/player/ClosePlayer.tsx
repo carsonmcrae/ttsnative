@@ -9,10 +9,9 @@ import { useMutation } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { matchPath, useLocation, useNavigate } from 'react-router';
-import { describeError } from '@/api/client';
 import { IconButton } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Dialog';
-import { Banner } from '@/components/ui/Feedback';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { usePlayer } from './PlayerProvider';
 
 export function ClosePlayer({ documentId }: Readonly<{ documentId: string }>) {
@@ -65,9 +64,7 @@ export function ClosePlayer({ documentId }: Readonly<{ documentId: string }>) {
           <div className="grid gap-3">
             <p>Closing stops playback and saves your current reading position for next time.</p>
             {close.isError ? (
-              <Banner tone="error" title="Couldn’t save your reading position">
-                {describeError(close.error)}
-              </Banner>
+              <FailureBanner error={close.error} title="Couldn’t save your reading position" />
             ) : null}
           </div>
         }

@@ -8,14 +8,19 @@
  * Does NOT belong: Choosing the view (LibraryRail), uploading (UploadArea) or a card (DocumentCard).
  */
 import { CheckSquare, Star, X } from 'lucide-react';
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useMemo, useState, type ReactNode } from 'react';
+import { useBundledWorks, useIncludedBooks } from '@/api/catalogQueries';
+import { useThisDevice } from '@/api/lanQueries';
 import { useOrganize } from '@/api/libraryQueries';
-import type { Collection, DocumentSummary, Folder } from '@/api/types';
+import type { BundledWork, Collection, DocumentSummary, Folder } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, StatusRegion } from '@/components/ui/Feedback';
-import { pluralize } from '@/lib/format';
+import { onThisComputer } from '@/features/lan/LanIndicator';
+import { cn } from '@/lib/cn';
+import { createRelativeDateFormatter, pluralize } from '@/lib/format';
 import { BatchExportDialog } from './BatchExportDialog';
-import { DocumentCard } from './DocumentCard';
+import { BookDownloadDialog, type BookDownloadAction } from './BookDownloadDialog';
+import { DocumentCard, type DocumentAction } from './DocumentCard';
 import type { Filters } from './LibraryFilters';
 import { applyFilters, defaultFilters, hasNarrowing, LibraryFilterBar } from './LibraryFilters';
 import type { OrganizeAction } from './OrganizeDialogs';
@@ -29,21 +34,34 @@ interface ListProps {
   folders: readonly Folder[];
   collections: readonly Collection[];
   total: number; // every document in the library
+  rail?: ReactNode;
+  viewContext?: ReactNode;
 }
 
 function BulkBar({
   chosen,
+  downloads,
+  canRedownload,
+  canDelete,
+  onBookAction,
   onAction,
   onExport,
   onDone,
 }: Readonly<{
   chosen: readonly DocumentSummary[];
+  downloads: readonly BundledWork[];
+  canRedownload: boolean;
+  canDelete: boolean;
+  onBookAction: (action: BookDownloadAction, works: readonly BundledWork[]) => void;
   onAction: (action: OrganizeAction) => void;
   onExport: () => void;
   onDone: () => void;
 }>) {
   const organize = useOrganize();
   const allFavorite = chosen.length > 0 && chosen.every((doc) => doc.shelf.favorite);
+  const here = onThisComputer();
+  const cached = downloads.filter((work) => work.downloaded);
+  const available = downloads.filter((work) => work.downloadRequired);
   return (
     <div
       role="toolbar"
@@ -74,14 +92,26 @@ function BulkBar({
       >
         {allFavorite ? 'Remove favorite' : 'Favorite'}
       </Button>
-      <Button
-        size="sm"
-        variant="danger"
-        onClick={() => onAction('delete')}
-        disabled={!chosen.length}
-      >
-        Delete…
-      </Button>
+      {here && cached.length ? (
+        <Button size="sm" onClick={() => onBookAction('remove-download', cached)}>
+          Remove downloads…
+        </Button>
+      ) : null}
+      {here && canRedownload && available.length ? (
+        <Button size="sm" onClick={() => onBookAction('download-again', available)}>
+          Download again…
+        </Button>
+      ) : null}
+      {canDelete ? (
+        <Button
+          size="sm"
+          variant="danger"
+          onClick={() => onAction('delete')}
+          disabled={!chosen.length}
+        >
+          {chosen.some((doc) => doc.bundledWorkId) ? 'Remove from library…' : 'Delete…'}
+        </Button>
+      ) : null}
       <Button size="sm" variant="ghost" icon={<X size={14} />} onClick={onDone}>
         Done
       </Button>
@@ -104,7 +134,26 @@ function NoMatches({ filters, onClear }: Readonly<{ filters: Filters; onClear: (
   );
 }
 
-export function LibraryList({ documents, view, folders, collections, total }: Readonly<ListProps>) {
+export function LibraryList({
+  documents,
+  view,
+  folders,
+  collections,
+  total,
+  rail,
+  viewContext,
+}: Readonly<ListProps>) {
+  const here = onThisComputer();
+  const device = useThisDevice(!here);
+  const canDeleteImported = device.data?.paired === false;
+  const hasBooks = documents.some((doc) => doc.bundledWorkId);
+  const catalog = useBundledWorks(hasBooks);
+  const { data: included } = useIncludedBooks(hasBooks);
+  const canRedownload = included?.enabled === true;
+  const workById = useMemo(
+    () => new Map(catalog.data?.map((work) => [work.workId, work])),
+    [catalog.data],
+  );
   const [filters, setFilters] = useState(defaultFilters);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -113,9 +162,22 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
     documents: DocumentSummary[];
   } | null>(null);
   const [exporting, setExporting] = useState<readonly DocumentSummary[] | null>(null);
+  const [bookDialog, setBookDialog] = useState<{
+    action: BookDownloadAction;
+    works: readonly BundledWork[];
+  } | null>(null);
+  const openCardAction = useCallback((action: DocumentAction, document: DocumentSummary) => {
+    if (typeof action === 'string') setDialog({ action, documents: [document] });
+    else setBookDialog({ action: action.kind, works: [action.work] });
+  }, []);
   const filterView = useDeferredValue(filters);
   const shown = useMemo(() => applyFilters(documents, filterView), [documents, filterView]);
+  const formatActivityDate = createRelativeDateFormatter();
   const chosen = documents.filter((doc) => selected.has(doc.id));
+  const selectedBooks = chosen.flatMap((doc) => {
+    const work = workById.get(doc.bundledWorkId ?? '');
+    return work ? [work] : [];
+  });
   const nothingMatches = documents.length > 0 && shown.length === 0; // searched or filtered away
   const tools = total > 1;
   const title = viewTitle(view, folders, collections);
@@ -138,77 +200,104 @@ export function LibraryList({ documents, view, folders, collections, total }: Re
     });
 
   return (
-    <div className="@container min-w-0">
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold tracking-tight wrap-anywhere">{title}</h2>
-          <StatusRegion className="mt-0.5 text-[13px] text-muted">{count}</StatusRegion>
+    <div
+      className={cn(
+        'grid min-w-0 grid-cols-1 items-start gap-x-5',
+        rail && '@min-[54rem]:grid-cols-[15.25rem_minmax(0,1fr)]',
+      )}
+    >
+      <div className="col-end-[-1] row-start-1 min-w-0">
+        {viewContext}
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold tracking-tight wrap-anywhere">{title}</h2>
+            <StatusRegion className="mt-0.5 text-[13px] text-muted">{count}</StatusRegion>
+          </div>
+          {tools ? (
+            <Button
+              size="sm"
+              variant={selecting ? 'subtle' : 'secondary'}
+              icon={<CheckSquare size={14} aria-hidden="true" />}
+              className="max-sm:h-11"
+              aria-pressed={selecting}
+              onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+            >
+              Select
+            </Button>
+          ) : null}
         </div>
-        {tools ? (
-          <Button
-            size="sm"
-            variant={selecting ? 'subtle' : 'secondary'}
-            icon={<CheckSquare size={14} aria-hidden="true" />}
-            className="max-sm:h-11"
-            aria-pressed={selecting}
-            onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+      </div>
+      {rail && <aside className="col-start-1 row-start-2 hidden @min-[54rem]:block">{rail}</aside>}
+      <div className="@container col-end-[-1] row-start-2 min-w-0">
+        {tools ? <LibraryFilterBar filters={filters} onChange={setFilters} /> : null}
+        {selecting ? (
+          <BulkBar
+            chosen={chosen}
+            downloads={selectedBooks}
+            canRedownload={canRedownload}
+            canDelete={here || (canDeleteImported && chosen.every((doc) => !doc.bundledWorkId))}
+            onBookAction={(action, works) => setBookDialog({ action, works })}
+            onAction={(action) => setDialog({ action, documents: chosen })}
+            onExport={() => setExporting(chosen)}
+            onDone={stopSelecting}
+          />
+        ) : null}
+        {documents.length === 0 ? (
+          <EmptyState icon={<CheckSquare size={24} />} title={emptyCopy(view).title}>
+            {emptyCopy(view).hint}
+          </EmptyState>
+        ) : null}
+        {nothingMatches ? (
+          <NoMatches
+            filters={filterView}
+            onClear={() => setFilters({ ...defaultFilters(), sort: filters.sort })}
+          />
+        ) : null}
+        {shown.length > 0 ? (
+          <ul
+            aria-busy={filters !== filterView}
+            className="grid grid-cols-1 gap-3 @min-[41rem]:grid-cols-2"
           >
-            Select
-          </Button>
+            {shown.map((doc) => {
+              const activity = doc.progress?.updatedAt ?? doc.createdAt;
+              const work = workById.get(doc.bundledWorkId ?? '');
+              return (
+                <DocumentCard
+                  key={doc.id}
+                  canDelete={here || (canDeleteImported && !doc.bundledWorkId)}
+                  doc={doc}
+                  work={work}
+                  canRedownload={canRedownload && work?.downloadRequired === true}
+                  activity={activity}
+                  activityLabel={formatActivityDate(activity)}
+                  selectable={selecting}
+                  selected={selected.has(doc.id)}
+                  onSelectChange={selecting ? (on) => select(doc.id, on) : undefined}
+                  onAction={openCardAction}
+                />
+              );
+            })}
+          </ul>
+        ) : null}
+        {exporting ? (
+          <BatchExportDialog documents={exporting} onClose={() => setExporting(null)} />
+        ) : null}
+        {bookDialog ? (
+          <BookDownloadDialog {...bookDialog} onClose={() => setBookDialog(null)} />
+        ) : null}
+        {dialog ? (
+          <OrganizeDialog
+            action={dialog.action}
+            documents={dialog.documents}
+            folders={folders}
+            collections={collections}
+            onClose={() => {
+              setDialog(null);
+              if (dialog.action === 'delete') stopSelecting();
+            }}
+          />
         ) : null}
       </div>
-      {tools ? <LibraryFilterBar filters={filters} onChange={setFilters} /> : null}
-      {selecting ? (
-        <BulkBar
-          chosen={chosen}
-          onAction={(action) => setDialog({ action, documents: chosen })}
-          onExport={() => setExporting(chosen)}
-          onDone={stopSelecting}
-        />
-      ) : null}
-      {documents.length === 0 ? (
-        <EmptyState icon={<CheckSquare size={24} />} title={emptyCopy(view).title}>
-          {emptyCopy(view).hint}
-        </EmptyState>
-      ) : null}
-      {nothingMatches ? (
-        <NoMatches
-          filters={filterView}
-          onClear={() => setFilters({ ...defaultFilters(), sort: filters.sort })}
-        />
-      ) : null}
-      {shown.length > 0 ? (
-        <ul
-          aria-busy={filters !== filterView}
-          className="grid grid-cols-1 gap-3 @min-[41rem]:grid-cols-2"
-        >
-          {shown.map((doc) => (
-            <DocumentCard
-              key={doc.id}
-              doc={doc}
-              selectable={selecting}
-              selected={selected.has(doc.id)}
-              onSelectChange={selecting ? (on) => select(doc.id, on) : undefined}
-              onAction={(action, target) => setDialog({ action, documents: [target] })}
-            />
-          ))}
-        </ul>
-      ) : null}
-      {exporting ? (
-        <BatchExportDialog documents={exporting} onClose={() => setExporting(null)} />
-      ) : null}
-      {dialog ? (
-        <OrganizeDialog
-          action={dialog.action}
-          documents={dialog.documents}
-          folders={folders}
-          collections={collections}
-          onClose={() => {
-            setDialog(null);
-            if (dialog.action === 'delete') stopSelecting();
-          }}
-        />
-      ) : null}
     </div>
   );
 }

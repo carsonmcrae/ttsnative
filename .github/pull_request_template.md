@@ -38,5 +38,7 @@ Anything you could **not** test, and why:
 - [ ] Docs updated (not `CHANGELOG.md` or version numbers: releases write those)
 - [ ] Reviewed all affected user-facing surfaces (app, desktop, website, documentation and release
       information); updated and verified them, or explained why no changes were needed
+- [ ] Recorded the [automation disposition](https://github.com/carsonmcrae/ttsnative/blob/main/CONTRIBUTING.md#automation-disposition) for each
+      new or changed application capability, including UI-only functionality
 - [ ] No new dependency, or its licence/maintenance/install scripts were reviewed
 - [ ] No document text, recordings or secrets in logs, fixtures or commits

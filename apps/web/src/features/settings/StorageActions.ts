@@ -7,6 +7,8 @@
  */
 import { api } from '@/api/client';
 import type { CleanupResult, StorageCategory, StorageItem } from '@/api/types';
+import { allBookDownloadsWarning } from '@/features/library/bookFiles';
+import { DATABASE_SPACE_REUSE, PERSONALIZATION_REMOVED } from '@/features/library/libraryRemoval';
 import { formatBytes } from '@/lib/format';
 
 export const storageUrl = '/api/system/storage';
@@ -16,17 +18,11 @@ export type StorageAction =
   | { kind: 'limit'; limitMb: number | null }
   | { kind: 'clear' }
   | { kind: 'item'; category: StorageCategory; item: StorageItem }
-  | { kind: 'document' | 'media' | 'backup'; id: string; name: string }
-  | { kind: 'books' };
+  | { kind: 'document'; item: StorageItem }
+  | { kind: 'media' | 'backup'; id: string; name: string }
+  | { kind: 'books'; bytes: number };
 
 const removals = {
-  document: {
-    url: '/api/documents/',
-    title: 'Delete this document?',
-    effect: 'Its source, edits, comments and reading progress will be removed from your library.',
-    confirmLabel: 'Delete document',
-    success: 'Document deleted.',
-  },
   media: {
     url: '/api/media/',
     title: 'Remove this audio import?',
@@ -62,6 +58,12 @@ export async function runStorageAction(action: StorageAction): Promise<CleanupRe
     case 'books':
       await api('/api/library/works/downloads', { method: 'DELETE' });
       return 'Included book downloads removed.';
+    case 'document':
+      await api(`/api/documents/${action.item.id}`, {
+        method: 'DELETE',
+        query: { removeDownload: action.item.bundledWorkId ? true : undefined },
+      });
+      return action.item.bundledWorkId ? 'Book removed from your library.' : 'Document deleted.';
     default: {
       const removal = removals[action.kind];
       await api(removal.url + action.id, { method: 'DELETE' });
@@ -95,10 +97,20 @@ export function storageConfirmation(action: StorageAction) {
     case 'books':
       return {
         title: 'Remove included book downloads?',
-        description:
-          'Downloaded originals can be downloaded again. Books already in your library stay there.',
+        description: allBookDownloadsWarning(action.bytes),
         confirmLabel: 'Remove downloads',
       };
+    case 'document': {
+      const { name, bytes, bundledWorkId } = action.item;
+      const source = bundledWorkId
+        ? 'retained EPUB, reading text, progress and cached download'
+        : 'retained source, reading text and progress';
+      return {
+        title: bundledWorkId ? 'Remove this book from your library?' : 'Delete this document?',
+        description: `“${name}” and its ${source} will be removed. The retained original uses ${formatBytes(bytes)}. ${PERSONALIZATION_REMOVED} ${DATABASE_SPACE_REUSE}${bundledWorkId ? ' You can add the book again from Explore.' : ''}`,
+        confirmLabel: bundledWorkId ? 'Remove from library' : 'Delete document',
+      };
+    }
     default: {
       const { title, effect, confirmLabel } = removals[action.kind];
       return { title, description: `${action.name}. ${effect}`, confirmLabel };

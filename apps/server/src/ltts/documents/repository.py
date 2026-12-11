@@ -7,7 +7,7 @@ such as the automatic cleanup); list/get/delete; fetch a section's or a single s
 search a document's sentences; rename a section or move where it starts (keeping segments, counts
 and the longer "end of section" pause in step); save and read progress. Rows are mapped to API
 models here, with what is read aloud counted as they are read (``spoken.py``), the author from the
-audiobook details, whether a cover exists, and how the document is organised (``shelf.py``).
+audiobook details, the imported language, whether a cover exists, and how the document is organised (``shelf.py``).
 Does NOT belong: Validation or extraction (``service.py``).
 """
 
@@ -21,8 +21,10 @@ from typing import cast
 
 from ltts.common import utc_now
 from ltts.db import Database
+from ltts.documents.authoring_preview import AuthoringPreview
 from ltts.documents.edit_blocks import move_section_anchors
 from ltts.documents.originals import Source, StoredMarkdown, markdown_source, save_source
+from ltts.documents.page_cleanup import page_cleanup_key
 from ltts.documents.schemas import (
     CHARS_PER_SECOND,
     DocumentDetail,
@@ -36,7 +38,7 @@ from ltts.documents.schemas import (
 )
 from ltts.documents.shelf import ShelfFacets, facets
 from ltts.documents.spoken import UNREAD_SQL, Unread, unread
-from ltts.documents.structures import SectionInfo, Segment
+from ltts.documents.structures import Indentation, SectionInfo, Segment
 from ltts.errors import ConflictError, NotFoundError
 
 _SECTION_GONE = "That section does not exist."
@@ -45,10 +47,12 @@ _DOCUMENT_GONE = "That document no longer exists."
 # is passed as :document_id.
 _SUMMARY_SQL = """
 SELECT d.*, p.segment_idx AS p_segment, p.voice_id AS p_voice, p.updated_at AS p_updated, dd.author AS author,
-       bd.work_id AS bundled_work_id
+       dd.language AS language, bd.work_id AS bundled_work_id,
+       CASE WHEN bd.work_id IS NOT NULL THEN COALESCE(length(ds.content), 0) END AS retained_source_bytes
 FROM documents d LEFT JOIN progress p ON p.document_id = d.id
 LEFT JOIN document_details dd ON dd.document_id = d.id
 LEFT JOIN bundled_documents bd ON bd.document_id = d.id
+LEFT JOIN document_sources ds ON ds.document_id = bd.document_id
 WHERE (:document_id IS NULL OR d.id = :document_id)
 ORDER BY COALESCE(p.updated_at, d.created_at) DESC
 """
@@ -84,9 +88,11 @@ def _summary(row: sqlite3.Row, unspoken: Unread, shelf: ShelfFacets, has_cover: 
         last_opened_at=row["last_opened_at"],
         progress=progress,
         author=row["author"],
+        language=row["language"],
         has_cover=has_cover,
         shelf=shelf,
         bundled_work_id=row["bundled_work_id"],
+        retained_source_bytes=row["retained_source_bytes"],
     )
 
 
@@ -109,8 +115,7 @@ class DocumentRepository:
         segments: list[Segment],
         annotations: Sequence[tuple[int, str, str]] = (),
         source: Source | None = None,
-        *,
-        author: str | None = None,
+        preview: AuthoringPreview | None = None,
     ) -> None:
         """Store a document with its sentences and their ``(sentence, kind, value)`` annotations (checked already)."""
         with self._db.connect() as conn:
@@ -129,12 +134,26 @@ class DocumentRepository:
                     str(meta.get("formatting", "{}")),
                     cast(str | None, meta.get("edited_markdown")),
                 )
-            if author:
-                conn.execute("INSERT INTO document_details (document_id,author) VALUES (?,?)", (meta["id"], author))
+            author, language = meta.get("author"), meta.get("language")
+            if author or language:
+                conn.execute(
+                    "INSERT INTO document_details (document_id, author, language) VALUES (?, ?, ?)",
+                    (meta["id"], author, language),
+                )
             conn.executemany(
-                "INSERT INTO segments VALUES (?, ?, ?, ?, ?, ?, ?)",
+                """INSERT INTO segments (document_id,idx,section_idx,paragraph_idx,kind,boundary,text,emphasis_json)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                 [
-                    (meta["id"], s.index, s.section_index, s.paragraph_index, s.kind, s.boundary, s.text)
+                    (
+                        meta["id"],
+                        s.index,
+                        s.section_index,
+                        s.paragraph_index,
+                        s.kind,
+                        s.boundary,
+                        s.text,
+                        json.dumps(s.emphasis),
+                    )
                     for s in segments
                 ],
             )
@@ -142,6 +161,13 @@ class DocumentRepository:
                 "INSERT INTO segment_annotations (document_id, segment_idx, kind, value) VALUES (?, ?, ?, ?)",
                 [(meta["id"], index, kind, value) for index, kind, value in annotations],
             )
+            indents = {s.paragraph_index: s.indentation for s in segments if s.indentation is not None}
+            conn.executemany(
+                "INSERT INTO paragraph_indents (document_id, paragraph_idx, indentation) VALUES (?, ?, ?)",
+                ((meta["id"], index, indentation) for index, indentation in indents.items()),
+            )
+            if preview is not None:
+                preview.record(conn, str(meta["id"]))
 
     def list_all(self) -> list[DocumentSummary]:
         with self._db.connect() as conn:
@@ -194,12 +220,14 @@ class DocumentRepository:
     def section(self, document_id: str, section_index: int) -> SectionContent:
         with self._db.connect() as conn:
             rows = conn.execute(
-                "SELECT * FROM segments WHERE document_id = ? AND section_idx = ? ORDER BY idx",
+                """SELECT s.*, p.indentation FROM segments s
+                   LEFT JOIN paragraph_indents p ON p.document_id = s.document_id AND p.paragraph_idx = s.paragraph_idx
+                   WHERE s.document_id = ? AND s.section_idx = ? ORDER BY s.idx""",
                 (document_id, section_index),
             ).fetchall()
         if not rows:
             raise NotFoundError(_SECTION_GONE, code="section_not_found")
-        return SectionContent(section_index=section_index, segments=[_segment(r) for r in rows])
+        return SectionContent(section_index=section_index, segments=[_segment(r, r["indentation"]) for r in rows])
 
     def segments_detail(self, document_id: str) -> list[SegmentOut]:
         """Every segment of a document, in order, with its paragraph and kind."""
@@ -229,16 +257,24 @@ class DocumentRepository:
     def search(self, document_id: str, query: str, limit: int) -> SearchResults:
         """Sentences containing ``query`` in any letter case, in reading order (the first ``limit``)."""
         wanted = " ".join(query.split()).casefold()
+        total = 0
+        matches: list[sqlite3.Row] = []
         with self._db.connect() as conn:
             if conn.execute("SELECT 1 FROM documents WHERE id = ?", (document_id,)).fetchone() is None:
                 raise NotFoundError(_DOCUMENT_GONE, code="document_not_found")
             rows = conn.execute(
                 "SELECT idx, section_idx, text FROM segments WHERE document_id = ? ORDER BY idx", (document_id,)
-            ).fetchall()
-        # Matched in Python: SQLite only folds the case of ASCII letters.
-        matches = [row for row in rows if wanted in " ".join(row["text"].split()).casefold()]
-        hits = [SearchHit(segment_index=r["idx"], section_index=r["section_idx"], text=r["text"]) for r in matches]
-        return SearchResults(query=query, total=len(hits), hits=hits[:limit])
+            )
+            # Match in Python because SQLite only folds ASCII. Negative limits retain slice semantics.
+            for row in rows:
+                if wanted in " ".join(row["text"].split()).casefold():
+                    total += 1
+                    if total <= limit or limit < 0:
+                        matches.append(row)
+        hits = [
+            SearchHit(segment_index=r["idx"], section_index=r["section_idx"], text=r["text"]) for r in matches[:limit]
+        ]
+        return SearchResults(query=query, total=total, hits=hits)
 
     def segment(self, document_id: str, index: int) -> tuple[str, str]:
         """Return ``(text, boundary)`` for one segment."""
@@ -263,6 +299,7 @@ class DocumentRepository:
         with self._db.connect() as conn:
             if conn.execute("DELETE FROM documents WHERE id = ?", (document_id,)).rowcount == 0:
                 raise NotFoundError(_DOCUMENT_GONE, code="document_not_found")
+            conn.execute("DELETE FROM preferences WHERE key = ?", (page_cleanup_key(document_id),))
 
     def save_progress(self, document_id: str, segment_index: int, voice_id: str | None) -> None:
         with self._db.connect() as conn:
@@ -308,7 +345,7 @@ def _move_start(
     conn.execute("UPDATE segments SET boundary = 'section' WHERE document_id = ? AND idx = ?", (document_id, start - 1))
 
 
-def _segment(r: sqlite3.Row) -> SegmentOut:
+def _segment(r: sqlite3.Row, indentation: Indentation | None = None) -> SegmentOut:
     return SegmentOut(
         index=r["idx"],
         section_index=r["section_idx"],
@@ -316,4 +353,5 @@ def _segment(r: sqlite3.Row) -> SegmentOut:
         kind=r["kind"],
         boundary=r["boundary"],
         text=r["text"],
+        indentation=indentation,
     )

@@ -2,29 +2,29 @@
 # Copyright (c) 2026 Carson McRae
 """Purpose: The bundled literary catalog: the public-domain works that ship with the app, and opening one.
 
-Scope: Reads ``catalog.json`` and the works, covers and credits beside it from the package data (never by
-file path, never written), checks every shipped file against its recorded SHA-256 and leaves out a work
-that fails, lists the works with whether each is already in the library or hidden from Explore, and opens
-a work: its EPUB is copied to the temporary folder and read through the same sniffing, sandboxed
-extraction and cleanup as an upload, then linked to the work (``bundled_documents``), given its author,
-description, cover, type and genres, and returned as an ordinary document. Opening a work twice returns
-the document that exists. A work can be hidden from Explore and shown again (``hidden_works``).
+Scope: Verify shipped or downloaded EPUBs against the catalog, report space used by installation files,
+downloads and retained library originals, and manage downloads and library copies. The same ingestion
+pipeline used for uploads reads the EPUB and creates a document linked to its work. Opening a work again
+returns its existing document. Explore visibility is saved independently of either copy.
 Does NOT belong: HTTP (``router.py``), immersive presets (``presets.py``) or building the catalog
 (scripts/library/build_catalog.py).
 """
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import logging
 import shutil
 import threading
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from importlib import resources
 from importlib.resources.abc import Traversable
 from pathlib import Path
+from stat import S_ISREG
 from typing import Any, Literal
 
 from pydantic import ConfigDict, Field
@@ -37,8 +37,8 @@ from ltts.documents.repository import DocumentRepository
 from ltts.documents.schemas import CHARS_PER_SECOND, DocumentDetail
 from ltts.documents.service import DocumentService
 from ltts.documents.shelf import Genre, ShelfStore, ShelfUpdate, WorkType
-from ltts.errors import ConflictError, NotFoundError
-from ltts.library.book_download import download_book, verify_book
+from ltts.errors import ConflictError, InsufficientStorageError, NotFoundError
+from ltts.library.book_download import PINNED_BOOK_URL, download_book, verify_book
 
 log = logging.getLogger("ltts.library")
 WORK_ID_PATTERN = r"^[a-z0-9][a-z0-9-]{2,79}$"
@@ -47,6 +47,7 @@ CHARS_PER_WORD = (
 )
 _PACKAGE = "ltts.library"
 _PREFERENCE = "included-books"
+_ASSET_FOLDERS = ("works", "covers", "presets")
 
 
 class Author(ApiModel):
@@ -110,6 +111,8 @@ class CatalogWork(ApiModel):
     bytes: int
     sha256: str
     text_version: int
+    download_url: str | None = Field(default=None, pattern=PINNED_BOOK_URL)
+    text_chars: int | None = Field(default=None, gt=0)
     cover: dict[str, Any] | None = None
     cover_note: str | None = None
     rights: Rights
@@ -143,6 +146,10 @@ class WorkOut(ApiModel):
     hidden: bool
     download_required: bool = False
     downloaded: bool = False
+    bundled: bool
+    file_bytes: int
+    downloaded_bytes: int
+    library_bytes: int
 
 
 class HiddenUpdate(ApiModel):
@@ -155,8 +162,18 @@ class IncludedBooksChoice(ApiModel):
 
 class IncludedBooksStatus(IncludedBooksChoice):
     bundled: bool
+    bundled_count: int
+    bundled_bytes: int
     downloaded_count: int
     downloaded_bytes: int
+    library_count: int
+    library_bytes: int
+
+
+@dataclass(frozen=True, slots=True)
+class LibraryCopy:
+    document_id: str
+    source_bytes: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,6 +217,19 @@ def _intact(root: Traversable, relative: str, sha256: str) -> bool:
     return file.is_file() and hashlib.sha256(file.read_bytes()).hexdigest() == sha256
 
 
+@contextmanager
+def _temporary_epub(path: Path, data: bytes) -> Iterator[None]:
+    try:
+        path.write_bytes(data)
+        yield
+    except OSError as exc:
+        if exc.errno in (errno.ENOSPC, errno.EDQUOT):
+            raise InsufficientStorageError("There is not enough free disk space to save this book.") from exc
+        raise
+    finally:
+        path.unlink(missing_ok=True)
+
+
 class Catalog:
     def __init__(self, settings: Settings, db: Database, stores: LibraryStores, package: Traversable | None = None):
         self._settings = settings
@@ -227,17 +257,18 @@ class Catalog:
         return IncludedBooksChoice.model_validate_json(row[0]).enabled if row else self._settings.bundled_books
 
     def included_status(self) -> IncludedBooksStatus:
-        sizes: list[int] = []
-        for work in self._works.values():
-            try:
-                sizes.append(self._download_path(work).stat().st_size)
-            except FileNotFoundError:
-                continue
+        bundled_sizes = [work.bytes for work in self._works.values()] if self._settings.bundled_books else []
+        downloads = [size for work in self._works.values() if (size := self._download_size(work)) is not None]
+        library = self._library_copies()
         return IncludedBooksStatus(
             enabled=self.enabled(),
             bundled=self._settings.bundled_books,
-            downloaded_count=len(sizes),
-            downloaded_bytes=sum(sizes),
+            bundled_count=len(bundled_sizes),
+            bundled_bytes=sum(bundled_sizes),
+            downloaded_count=len(downloads),
+            downloaded_bytes=sum(downloads),
+            library_count=len(library),
+            library_bytes=sum(copy.source_bytes for copy in library.values()),
         )
 
     def set_enabled(self, body: IncludedBooksChoice) -> IncludedBooksStatus:
@@ -248,26 +279,65 @@ class Catalog:
             )
         return self.included_status()
 
+    def delete_library_copy(self, document_id: str) -> None:
+        """Delete an included document and its cached original under the same lock as opening it."""
+        with self._lock:
+            with self._db.connect() as conn:
+                row = conn.execute(
+                    "SELECT work_id FROM bundled_documents WHERE document_id = ?", (document_id,)
+                ).fetchone()
+            if row is None:
+                raise NotFoundError("This document isn't an included book.", code="included_book_not_found")
+            work = self._works.get(row["work_id"])
+            if work is not None:
+                self._remove_download(work)
+            self._stores.repository.delete(document_id)
+
     def remove_downloads(self, work_id: str | None = None) -> IncludedBooksStatus:
         works = (self.work(work_id),) if work_id is not None else self._works.values()
         with self._lock:
             for work in works:
-                self._download_path(work).unlink(missing_ok=True)
+                self._remove_download(work)
         return self.included_status()
+
+    def _remove_download(self, work: CatalogWork) -> None:
+        try:
+            self._download_path(work).unlink(missing_ok=True)
+        except OSError as exc:
+            raise ConflictError(
+                "Couldn't remove this book's download. Try again in a moment.", code="book_remove_failed"
+            ) from exc
 
     def _download_path(self, work: CatalogWork) -> Path:
         return self._download_dir / f"{work.work_id}.epub"
 
+    def _download_size(self, work: CatalogWork) -> int | None:
+        try:
+            stat = self._download_path(work).stat()
+        except FileNotFoundError:
+            return None
+        return stat.st_size if S_ISREG(stat.st_mode) else None
+
+    def _library_copies(self) -> dict[str, LibraryCopy]:
+        # Older imports can still be read even if they have no original EPUB in document_sources.
+        with self._db.connect() as conn:
+            rows = conn.execute(
+                "SELECT b.work_id, b.document_id, COALESCE(length(s.content), 0) "
+                "FROM bundled_documents b LEFT JOIN document_sources s ON s.document_id = b.document_id"
+            )
+            return {row[0]: LibraryCopy(row[1], row[2]) for row in rows}
+
     # -- listing ---------------------------------------------------------------
     def list_all(self) -> list[WorkOut]:
         with self._db.connect() as conn:
-            rows = conn.execute("SELECT work_id, document_id FROM bundled_documents").fetchall()
-            opened = {row["work_id"]: row["document_id"] for row in rows}
             hidden = {row["work_id"] for row in conn.execute("SELECT work_id FROM hidden_works")}
+        opened = self._library_copies()
         return [self._out(work, opened.get(work.work_id), work.work_id in hidden) for work in self._works.values()]
 
-    def _out(self, work: CatalogWork, document_id: str | None, hidden: bool) -> WorkOut:
-        downloaded = self._download_path(work).is_file()
+    def _out(self, work: CatalogWork, copy: LibraryCopy | None, hidden: bool) -> WorkOut:
+        download_size = self._download_size(work)
+        downloaded = download_size is not None
+        bundled = self._settings.bundled_books
         return WorkOut(
             work_id=work.work_id, title=work.title, sort_title=work.sort_title,
             authors=[author.name for author in work.authors], first_published=work.first_published,
@@ -277,8 +347,9 @@ class Catalog:
             has_cover=work.cover is not None, cover_note=work.cover_note,
             edition_source=str(work.edition["source"]), edition_source_url=str(work.edition["source_url"]),
             rights_scope=work.rights.scope, rights_caveat=work.rights.caveat, featured=work.featured,
-            document_id=document_id, hidden=hidden,
-            download_required=not self._settings.bundled_books and not downloaded, downloaded=downloaded,
+            document_id=copy.document_id if copy else None, hidden=hidden,
+            download_required=not bundled and not downloaded, downloaded=downloaded, bundled=bundled,
+            file_bytes=work.bytes, downloaded_bytes=download_size or 0, library_bytes=copy.source_bytes if copy else 0,
         )  # fmt: skip
 
     def cover(self, work_id: str) -> CoverFile:
@@ -297,46 +368,50 @@ class Catalog:
             row = conn.execute("SELECT document_id FROM bundled_documents WHERE work_id = ?", (work_id,)).fetchone()
         return row["document_id"] if row else None
 
-    def open(self, work_id: str, *, refresh_download: bool = False) -> DocumentDetail:
+    def open(self, work_id: str, *, refresh_download: bool = False, allow_download: bool = True) -> DocumentDetail:
         """The work as a document in the library: the one that exists, or a new one read from the shipped file."""
         with self._lock:
-            return self._open(work_id, refresh_download=refresh_download)
+            return self._open(work_id, refresh_download=refresh_download, allow_download=allow_download)
 
-    def _book_text(self, work: CatalogWork) -> bytes:
+    def _book_text(self, work: CatalogWork, *, allow_download: bool) -> bytes:
         if self._settings.bundled_books:
-            return self._root.joinpath(*work.file.split("/")).read_bytes()
+            source = self._root.joinpath(*work.file.split("/"))
+            data = source.read_bytes() if source.is_file() else b""
+            if not verify_book(data, work.bytes, work.sha256):
+                raise ConflictError("The installed EPUB doesn't match the catalog.", code="book_checksum")
+            return data
         target = self._download_path(work)
         if target.is_file():
             data = target.read_bytes() if target.stat().st_size == work.bytes else b""
             if verify_book(data, work.bytes, work.sha256):
                 return data
-            target.unlink()
+            self._remove_download(work)
             raise ConflictError("The saved copy doesn't match the catalog. Download it again.", code="book_checksum")
+        if not allow_download:
+            raise ConflictError("Open this book in Explore to review and approve its download.", code="book_not_local")
         self._download_dir.mkdir(parents=True, exist_ok=True)
         ensure_free_space(self._download_dir, work.bytes, self._settings.min_free_disk_mb)
-        data = download_book(work.work_id, work.bytes, work.sha256)
+        data = download_book(work.work_id, work.bytes, work.sha256, url=work.download_url)
         temporary = target.with_name(f"{new_id()}.part")
-        try:
-            temporary.write_bytes(data)
+        with _temporary_epub(temporary, data):
             temporary.replace(target)
-        finally:
-            temporary.unlink(missing_ok=True)
         return data
 
-    def _open(self, work_id: str, *, refresh_download: bool) -> DocumentDetail:
+    def _open(self, work_id: str, *, refresh_download: bool, allow_download: bool) -> DocumentDetail:
         work = self.work(work_id)
         existing = self.document_for(work_id)
         if existing is not None and not refresh_download:
             return self._stores.repository.get(existing)
         if not self.enabled():
             raise ConflictError("Turn on Included books in Settings to add this book.", code="books_disabled")
-        data = self._book_text(work)
+        data = self._book_text(work, allow_download=allow_download)
         if existing is not None:
             return self._stores.repository.get(existing)
         target = self._settings.path("tmp") / f"{new_id()}.upload"
-        target.write_bytes(data)
-        digest = hashlib.sha256(data).hexdigest()
-        document = self._stores.documents.ingest_file(target, f"{work_id}.epub", len(data), digest)
+        with _temporary_epub(target, data):
+            document = self._stores.documents.ingest_file(
+                target, f"{work_id}.epub", len(data), work.sha256, verified_text_chars=work.text_chars
+            )
         with self._db.connect() as conn:
             conn.execute(
                 "INSERT INTO bundled_documents (document_id, work_id, edition_id, content_sha256, catalog_version, "
@@ -367,14 +442,16 @@ class Catalog:
                 )
             else:
                 conn.execute("DELETE FROM hidden_works WHERE work_id = ?", (work_id,))
-        return self._out(work, self.document_for(work_id), hidden)
+        return self._out(work, self._library_copies().get(work_id), hidden)
 
 
 def shipped_files(root: Traversable | None = None) -> Iterable[Path]:
     """Every file the catalog ships (for tests and the size report)."""
     base = root or _package()
-    for folder in ("works", "covers", "presets"):
-        yield from (Path(str(item)) for item in base.joinpath(folder).iterdir() if item.is_file())
+    for folder in _ASSET_FOLDERS:
+        assets = base.joinpath(folder)
+        if assets.is_dir():
+            yield from (Path(str(item)) for item in assets.iterdir() if item.is_file())
 
 
 def copy_to(destination: Path, root: Traversable | None = None) -> None:
@@ -382,7 +459,10 @@ def copy_to(destination: Path, root: Traversable | None = None) -> None:
     base = root or _package()
     for name in ("catalog.json", "CREDITS.md"):
         shutil.copyfile(str(base.joinpath(name)), destination / name)
-    for folder in ("works", "covers", "presets"):
+    for folder in _ASSET_FOLDERS:
+        assets = base.joinpath(folder)
+        if not assets.is_dir():
+            continue
         (destination / folder).mkdir(exist_ok=True)
-        for item in base.joinpath(folder).iterdir():
+        for item in assets.iterdir():
             shutil.copyfile(str(item), destination / folder / item.name)

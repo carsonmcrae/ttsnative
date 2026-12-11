@@ -19,6 +19,7 @@ from pydantic import Field
 from ltts.common import ApiModel
 from ltts.documents.pdf_ocr import MAX_OCR_PAGES
 from ltts.documents.shelf import ShelfFacets
+from ltts.documents.structures import Indentation
 
 CHARS_PER_SECOND = 15.0
 MAX_TITLE_CHARS = 200
@@ -63,9 +64,11 @@ class DocumentSummary(ApiModel):
     last_opened_at: str | None
     progress: ReadingProgress | None = None
     author: str | None  # from the audiobook details, for sorting and searching the library
+    language: str | None = None  # as declared by the imported book
     has_cover: bool = False
     shelf: ShelfFacets  # folder, favourite, type, genres, tags, collections
     bundled_work_id: str | None = None  # set when the document is one of the books that ship with the app
+    retained_source_bytes: int | None = None  # actual stored EPUB bytes for an included book
 
 
 class DocumentDetail(DocumentSummary):
@@ -103,6 +106,7 @@ class SegmentOut(ApiModel):
     kind: Literal["heading", "paragraph"]
     boundary: Literal["sentence", "line", "paragraph", "section"]  # "line": a verse line ends here
     text: str
+    indentation: Indentation | None = None
 
 
 class SectionContent(ApiModel):

@@ -20,7 +20,9 @@ export function IssueList({ issues }: Readonly<{ issues: readonly Issue[] }>) {
   if (!primary) return null;
   return (
     <div className="flex flex-col gap-2">
-      <Banner tone={primary.severity === 'error' ? 'error' : 'warning'}>{primary.message}</Banner>
+      <Banner tone={primary.severity === 'error' ? 'error' : 'warning'} report={false}>
+        {primary.message}
+      </Banner>
       {others.length > 0 ? (
         <div className="rounded-[var(--radius-md)] border border-line px-4 py-3 text-[13px]">
           <p className="font-medium">Also noticed</p>

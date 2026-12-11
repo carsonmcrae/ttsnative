@@ -46,6 +46,7 @@ describe('Reconnect banner', () => {
     await act(() => vi.advanceTimersByTimeAsync(0)); // the shell's first request finds no server
     expect(region).toHaveTextContent('Reconnecting…');
     expect(region).not.toHaveTextContent("isn't reachable");
+    expect(screen.queryByRole('link', { name: 'Report on GitHub' })).not.toBeInTheDocument();
     expect(checks()).toBe(0);
 
     await act(() => vi.advanceTimersByTimeAsync(1000));
@@ -57,6 +58,11 @@ describe('Reconnect banner', () => {
     expect(region).toHaveTextContent(
       "Reconnecting… TTSNative isn't reachable. Is the computer on and the app running?",
     );
+    const report = screen.getByRole<HTMLAnchorElement>('link', { name: 'Report on GitHub' });
+    const issue = new URL(report.href);
+    expect(issue.pathname).toBe('/carsonmcrae/ttsnative/issues/new');
+    expect(issue.searchParams.get('diagnostics')).toContain('network_error');
+    expect(issue.searchParams.get('diagnostics')).not.toContain('/api/health');
 
     up = true;
     fireEvent.click(screen.getByRole('button', { name: 'Retry now' }));
@@ -87,7 +93,7 @@ describe('Reconnect banner', () => {
 });
 
 describe('A page that fails', () => {
-  function failWith(error: Error) {
+  function failWith(error: unknown) {
     vi.spyOn(console, 'error').mockImplementation(() => undefined); // React reports the error
     const Broken = (): never => {
       throw error;
@@ -102,7 +108,8 @@ describe('A page that fails', () => {
   it('explains a part of the app that could not be fetched, and retries with a full load', () => {
     failWith(new TypeError('Failed to fetch dynamically imported module: /assets/Voices-1.js'));
     expect(screen.getByRole('heading', { name: "This page couldn't load" })).toBeInTheDocument();
-    expect(screen.getByText(/TTSNative isn.t reachable — is the computer on and the app running\?/)).toBeInTheDocument(); // prettier-ignore
+    expect(screen.getByText(/Part of TTSNative could not be loaded/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Report on GitHub' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Retry' })).toHaveAttribute('href', '/voices?tab=mine');
   });
 
@@ -110,6 +117,13 @@ describe('A page that fails', () => {
     failWith(new Error('Something broke.'));
     expect(screen.getByRole('heading', { name: 'Something went wrong' })).toBeInTheDocument();
     expect(screen.getByText('Something broke.')).toBeInTheDocument();
+  });
+
+  it('offers a safe retry when a component throws a plain string', () => {
+    failWith('A private file path that should never be displayed.');
+    expect(screen.getByRole('heading', { name: 'Something went wrong' })).toBeInTheDocument();
+    expect(screen.queryByText('A private file path that should never be displayed.')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Retry' })).toHaveAttribute('href', '/voices?tab=mine');
   });
 });
 

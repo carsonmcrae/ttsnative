@@ -73,6 +73,12 @@ function SavedBackups({
     <ul className="divide-y divide-line rounded-[var(--radius-md)] border border-line">
       {backups.map((backup) => (
         <li key={backup.id} className="grid gap-2 p-3">
+          {backup.origin === 'pre-update' ? (
+            <p className="font-medium">
+              Automatic pre-update backup
+              {backup.sourceVersion ? ` · TTSNative ${backup.sourceVersion}` : ''}
+            </p>
+          ) : null}
           <div className="font-medium">
             {backup.createdAt && backup.compatible
               ? `${new Date(backup.createdAt).toLocaleString()} · ${formatBytes(backup.size)} · Schema ${backup.schemaVersion}`
@@ -257,7 +263,11 @@ export function PortableBackups({ beforeUpdate }: Readonly<{ beforeUpdate: boole
         ) : null}
         <LargeFileWarning bytes={archive?.size} />
         <div id="portable-restore-error">
-          {file && !archive ? <Banner tone="error">Choose a .zip backup file.</Banner> : null}
+          {file && !archive ? (
+            <Banner tone="error" report={false}>
+              Choose a .zip backup file.
+            </Banner>
+          ) : null}
         </div>
       </div>
       {error ? <Banner tone="error">{describeError(error)}</Banner> : null}

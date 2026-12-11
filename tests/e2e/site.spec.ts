@@ -6,7 +6,6 @@
  *   accessibility on a website build served over loopback.
  * Does NOT belong: The app (the other specs) or the page's wording.
  */
-import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync, statSync } from 'node:fs';
@@ -15,6 +14,9 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { formatDate, readReleases } from '../../scripts/lib/releases.mjs';
 import { seriousViolations } from './helpers';
+import { blogTests } from './site-blog';
+import { guideTests } from './site-guides';
+import { fakeSpeech, playbackTests } from './site-playback';
 
 /**
  * A local build treats every finished notes file in docs/releases as released, newest first, so the
@@ -38,6 +40,7 @@ const TYPES: Record<string, string> = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.webp': 'image/webp',
+  '.mp3': 'audio/mpeg',
   '.woff2': 'font/woff2',
   '.xml': 'application/xml',
   '.txt': 'text/plain',
@@ -73,101 +76,52 @@ test.afterAll(() => {
   server.close();
 });
 
-/**
- * A scripted SpeechSynthesis: one voice on the device, one online; records what it was asked and
- * queues utterances like a browser (window.finishUtterance() ends the one being spoken).
- */
-async function fakeSpeech(page: Page, hasDeviceVoice = true) {
-  await page.addInitScript((includeDeviceVoice) => {
-    const spoken: { text: string; rate: number; voice: string }[] = [];
-    const voices = [
-      {
-        name: 'Cloud Voice',
-        lang: 'en-US',
-        localService: false,
-        voiceURI: 'cloud',
-        default: false,
-      },
-      {
-        name: 'Device Voice',
-        lang: 'en-US',
-        localService: true,
-        voiceURI: 'device',
-        default: true,
-      },
-    ];
-    class Utterance {
-      text: string;
-      rate = 1;
-      lang = '';
-      voice: { name: string } | null = null;
-      onstart: (() => void) | null = null;
-      onend: (() => void) | null = null;
-      onerror: ((event: { error: string }) => void) | null = null;
-      constructor(text: string) {
-        this.text = text;
-      }
-    }
-    const queue: Utterance[] = [];
-    let paused = false;
-    // The real speechSynthesis is a read-only accessor, so it is redefined rather than assigned.
-    Object.defineProperties(window, {
-      SpeechSynthesisUtterance: { value: Utterance, configurable: true },
-      spoken: { value: spoken },
-      finishUtterance: {
-        value: () => {
-          if (paused) return;
-          const finished = queue.shift();
-          const queued = queue[0];
-          finished?.onend?.();
-          queued?.onstart?.();
-        },
-      },
-      speechSynthesis: {
-        configurable: true,
-        value: {
-          getVoices: () => (includeDeviceVoice ? voices : voices.slice(0, 1)),
-          addEventListener: () => undefined,
-          get paused() {
-            return paused;
-          },
-          pause: () => {
-            paused = true;
-          },
-          resume: () => {
-            paused = false;
-          },
-          cancel: () => {
-            spoken.push({ text: '(cancel)', rate: 0, voice: '' });
-            for (const u of queue.splice(0)) u.onerror?.({ error: 'interrupted' });
-          },
-          speak: (u: Utterance) => {
-            spoken.push({ text: u.text, rate: u.rate, voice: u.voice?.name ?? '' });
-            queue.push(u);
-            if (queue.length === 1) u.onstart?.();
-          },
-        },
-      },
-    });
-  }, hasDeviceVoice);
-}
+playbackTests(() => BASE);
 
 test.describe('website @site @cross-browser', () => {
-  test('calls to action reach their pages, and social links use the base URL', async ({ page }) => {
-    await page.goto(`${BASE}/`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Free text-to-speech');
-    await expect(page.getByRole('region', { name: 'Browser reader' })).toBeVisible();
-    for (const [name, destination, heading] of [
-      ['Get TTSNative', '/install/', 'Install TTSNative'],
-      ['Explore the app', '/features/', 'TTSNative features'],
-    ] as const) {
-      const link = page.getByRole('main').getByRole('link', { name, exact: true });
-      await expect(link).toHaveAttribute('href', BASE + destination);
-      await link.click();
-      await expect(page).toHaveURL(BASE + destination);
-      await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
-      await page.goBack();
+  test('keyboard skip and walkthrough anchors keep their destinations visible', async ({
+    page,
+  }) => {
+    for (const width of [320, 640, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(BASE + '/features/');
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('main')).toBeFocused();
+      await page.getByRole('link', { name: 'Walkthroughs', exact: true }).click();
+      const unobscured = await page
+        .getByRole('heading', { name: 'See it working' })
+        .evaluate((heading) => {
+          const header = document.querySelector('.top')!;
+          const offset =
+            getComputedStyle(header).position === 'sticky'
+              ? header.getBoundingClientRect().bottom
+              : 0;
+          return heading.getBoundingClientRect().top >= offset;
+        });
+      expect(unobscured).toBe(true);
+      const transcript = page.locator('summary').filter({ hasText: 'Read the transcript' }).first();
+      await transcript.press('Enter');
+      await expect(transcript.locator('..')).toHaveAttribute('open', '');
     }
+  });
+
+  test('calls to action reach their pages, and social links use the base URL', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 780 });
+    await page.goto(`${BASE}/`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Free online text-to-speech');
+    await page.getByRole('link', { name: 'Try your text', exact: true }).click();
+    await expect(page).toHaveURL(BASE + '/#try');
+    await expect(page.getByRole('region', { name: 'Browser reader' })).toBeInViewport();
+    const app = page
+      .getByRole('main')
+      .getByRole('link', { name: 'Get the Windows app', exact: true });
+    await expect(app).toHaveAttribute('href', BASE + '/install/');
+    await app.click();
+    await expect(page).toHaveURL(BASE + '/install/');
+    await expect(page.getByRole('heading', { name: 'Install TTSNative', level: 1 })).toBeVisible();
+    await page.goBack();
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `${BASE}/`);
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
       'content',
@@ -196,8 +150,10 @@ test.describe('website @site @cross-browser', () => {
     expect(response.ok()).toBeTruthy();
     const html = await response.text();
     expect(html).toMatch(/<title>[^<]*Text-to-Speech[^<]*Windows[^<]*TTSNative<\/title>/i);
-    expect(html).toContain('Free text-to-speech</h1>');
-    expect(html).toMatch(/<meta name="description" content="[^"]*browser[^"]*offline on Windows/i);
+    expect(html).toContain('Free online text-to-speech</h1>');
+    expect(html).toMatch(
+      /<meta name="description" content="[^"]*browser voices[^"]*Windows 11 app for offline/i,
+    );
     const data = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)?.[1];
     expect(data).toBeDefined();
     const structured = JSON.parse(data!);
@@ -212,80 +168,109 @@ test.describe('website @site @cross-browser', () => {
         }),
       ]),
     );
-    expect(html).not.toContain('%APP_SUMMARY%');
+    expect(html).not.toContain('%HOME_SUMMARY%');
   });
 
-  test('public guides are linked, crawlable and fit a narrow screen', async ({ page }) => {
+  test('the preview exposes Store, direct download and Git source routes', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 780 });
-    await page.goto(BASE + '/');
-    await page.getByRole('banner').getByRole('link', { name: 'Guides', exact: true }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      'Guides for local text-to-speech',
-    );
-    const guide = BASE + '/guides/character-voices/';
-    await page.locator('main a[href="' + guide + '"]').click();
-    await expect(page).toHaveURL(guide);
-    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', guide);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/character|dialogue/i);
-    await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
-    const response = await page.request.get(guide);
-    const html = await response.text();
-    expect(response.ok()).toBeTruthy();
-    expect(html).toContain('"@type": "TechArticle"');
-    expect(html).toContain('How to get started');
-    expect(html).toContain('Source and documentation on GitHub');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      390,
-    );
-    await page.getByRole('link', { name: 'All guides' }).click();
-    await expect(page).toHaveURL(BASE + '/guides/');
-  });
-
-  test('the blog leads to a crawlable article and back to the browser reader', async ({ page }) => {
-    const article = `${BASE}/blog/listen-to-documents-offline/`;
     await page.goto(`${BASE}/`);
-    await page
-      .getByRole('navigation', { name: 'Main' })
-      .getByRole('link', { name: 'Blog' })
-      .click();
-    await expect(page.getByRole('heading', { name: 'Blog', level: 1 })).toBeVisible();
-    await page
-      .getByRole('link', { name: 'Why I built TTSNative to read documents aloud', exact: true })
-      .click();
-    await expect(page).toHaveURL(article);
+    const options = page.getByRole('navigation', { name: 'Installation options' });
+    const store = 'https://apps.microsoft.com/detail/9PP3BKBDJP9R';
+    const direct = 'https://ttsnative.com/download/';
+    await expect(options.getByRole('link', { name: 'Microsoft Store' })).toHaveAttribute(
+      'href',
+      store,
+    );
+    await expect(options.getByRole('link', { name: 'Run from source' })).toHaveAttribute(
+      'href',
+      BASE + '/install/#install',
+    );
+    await options.getByRole('link', { name: 'Windows downloads' }).click();
+    await expect(page).toHaveURL(BASE + '/download/');
+    await expect(options.getByRole('link', { name: 'Microsoft Store' })).toHaveAttribute(
+      'href',
+      store,
+    );
     await expect(
-      page.getByRole('heading', {
-        name: 'Why I built TTSNative to read documents aloud',
-        level: 1,
-      }),
-    ).toBeVisible();
-    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', article);
-    const markup = await page.locator('script[type="application/ld+json"]').textContent();
-    expect(markup).toContain('"@type": "BlogPosting"');
-    const sitemap = await page.request.get(`${BASE}/sitemap.xml`);
-    const urls = await sitemap.text();
-    expect(urls).toContain(`<loc>${BASE}/blog/</loc>`);
-    expect(urls).toContain(`<loc>${article}</loc>`);
-    await page.getByRole('link', { name: 'Open the browser reader' }).click();
-    await expect(page).toHaveURL(`${BASE}/#try`);
-    await expect(page.getByRole('region', { name: 'Browser reader' })).toBeVisible();
+      options.getByRole('link', { name: 'Open the public download page' }),
+    ).toHaveAttribute('href', direct);
+    await expect(options.getByRole('link', { name: 'Run from source' })).toHaveAttribute(
+      'href',
+      BASE + '/install/#install',
+    );
+    await page.getByRole('link', { name: 'Windows installation steps' }).click();
+    await expect(page).toHaveURL(BASE + '/install/#download');
+    await expect(page.getByRole('link', { name: 'Microsoft Store' })).toHaveAttribute(
+      'href',
+      store,
+    );
+    await expect(
+      page.getByRole('link', { name: 'Download the Windows installer' }),
+    ).toHaveAttribute('href', direct);
+    await page.getByRole('link', { name: 'Run from source' }).click();
+    await expect(page).toHaveURL(BASE + '/install/#install');
+    await expect(page.locator('#install-commands')).toContainText('git clone');
   });
 
-  test('the speech demo opens a local file and speaks only with on-device voices', async ({
-    page,
-  }) => {
+  guideTests(() => BASE);
+  blogTests(() => BASE);
+
+  test('the voice picker stays compact with a long list', async ({ page }) => {
+    await fakeSpeech(page, true, 40);
+    await page.setViewportSize({ width: 390, height: 780 });
+    await page.goto(BASE + '/#try');
+    const picker = page.getByLabel('Browser voice');
+    test.skip(
+      !(await page.evaluate(
+        () =>
+          CSS.supports('appearance', 'base-select') && CSS.supports('selector(::picker(select))'),
+      )),
+      'The browser uses its native menu fallback.',
+    );
+    await picker.press('Space');
+    const height = await picker.evaluate(
+      (node) => getComputedStyle(node, '::picker(select)').maxBlockSize,
+    );
+    expect(height).toBe('256px');
+    await expect(page.locator('#speech-voice:open')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#speech-voice:open')).toHaveCount(0);
+  });
+
+  test('online voice playback requires confirmation', async ({ page }) => {
+    await fakeSpeech(page, false);
+    await page.goto(BASE + '/#try');
+    await expect(page.getByLabel('Browser voice').locator('option')).toHaveText([
+      'Cloud Natural Voice · en-US · Online',
+    ]);
+    await page.getByLabel('Text to read').fill('Read this sample.');
+    const speak = page.getByRole('button', { name: 'Speak' });
+    page.once('dialog', (dialog) => dialog.dismiss());
+    await speak.click();
+    await expect(page.locator('#speech-status')).toHaveText('Online playback canceled.');
+    expect(await page.evaluate(() => (window as unknown as { spoken: unknown[] }).spoken)).toEqual(
+      [],
+    );
+    page.once('dialog', (dialog) => dialog.accept());
+    await speak.click();
+    expect(
+      await page.evaluate(() => (window as unknown as { spoken: unknown[] }).spoken),
+    ).toContainEqual({ text: 'Read this sample.', rate: 1, voice: 'Cloud Natural Voice' });
+  });
+
+  test('the reader defaults to on-device speech and enforces text limits', async ({ page }) => {
     await fakeSpeech(page);
     await page.goto(`${BASE}/#try`);
     const voice = page.getByLabel('Browser voice');
     await expect(voice).toBeEnabled();
-    await expect(voice.locator('option')).toHaveText(['Device Voice · en-US']);
-
-    await page.getByLabel('Open a text file').setInputFiles({
-      name: 'reading.txt',
-      mimeType: 'text/plain',
-      buffer: Buffer.from('Hello from the website.'),
-    });
-    await expect(page.getByLabel('Text to read')).toHaveValue('Hello from the website.');
+    await expect(voice.locator('option')).toHaveText([
+      'Device Voice · en-US',
+      'Cloud Natural Voice · en-US · Online',
+    ]);
+    await expect(page.locator('input[type=file]')).toHaveCount(0);
+    const text = page.getByLabel('Text to read');
+    await text.fill('Hello from the website.');
+    await expect(page.locator('#speech-count')).toHaveText('23 / 10,000');
     await page.getByLabel(/Speed/).fill('1.5');
     await expect(page.getByText('1.5×')).toBeVisible();
     await page.getByRole('button', { name: 'Speak' }).click();
@@ -305,20 +290,22 @@ test.describe('website @site @cross-browser', () => {
     await page.getByRole('button', { name: 'Stop' }).click();
     await expect(page.locator('#speech-status')).toHaveText('Stopped.');
 
-    await page.getByLabel('Text to read').fill('  ');
+    await text.fill('  a ');
     await page.getByRole('button', { name: 'Speak' }).click();
-    await expect(page.locator('#speech-status')).toHaveText('Type something to read first.');
-  });
-
-  test('the browser reader stays disabled if it can find only online voices', async ({ page }) => {
-    await fakeSpeech(page, false);
-    await page.goto(`${BASE}/#try`);
-    await expect(page.getByLabel('Browser voice')).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Speak' })).toBeDisabled();
-    await expect(page.locator('#speech-status')).toContainText('No on-device voice is available.');
-    await expect(page.getByLabel('Browser voice').locator('option')).toHaveText([
-      'No voices found',
-    ]);
+    await expect(page.locator('#speech-status')).toHaveText(
+      'Enter at least 3 characters to speak.',
+    );
+    await text.fill('a sentence '.repeat(1000));
+    await expect(page.locator('#speech-count')).toHaveText('10,000 / 10,000');
+    await expect(text).not.toHaveAttribute('aria-invalid');
+    expect(await text.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+    await text.evaluate((node) => {
+      (node as HTMLTextAreaElement).value = 'a'.repeat(10001);
+    });
+    await page.getByRole('button', { name: 'Speak' }).click();
+    await expect(page.locator('#speech-status')).toHaveText(
+      'Shorten the passage before speaking it.',
+    );
   });
 
   test('the demo reads sentence by sentence and highlights the one being read', async ({
@@ -411,7 +398,7 @@ test.describe('website @site @cross-browser', () => {
     await expect(page.getByRole('heading', { level: 2, name: nameOf(LATEST) })).toBeVisible();
   });
 
-  test('the permanent download address says plainly when no installer is published', async ({
+  test('the local download page links to public installers and the three install options', async ({
     page,
   }) => {
     await page.goto(`${BASE}/download/`);
@@ -419,10 +406,24 @@ test.describe('website @site @cross-browser', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       'Download TTSNative for Windows',
     );
-    await expect(page.getByText("The Windows installer hasn't been published yet.")).toBeVisible();
-    const source = page.getByRole('link', { name: 'Run TTSNative from its source code' });
-    await expect(source).toHaveAttribute('href', `${BASE}/install/#install`);
+    await expect(page.getByRole('link', { name: 'Open the public download page' })).toHaveAttribute(
+      'href',
+      'https://ttsnative.com/download/',
+    );
+    await expect(page.getByRole('heading', { name: 'Previous Windows installers' })).toBeVisible();
     expect(await seriousViolations(page)).toEqual([]);
+    await page.getByRole('link', { name: 'Windows installation steps', exact: true }).click();
+    await expect(page).toHaveURL(`${BASE}/install/#download`);
+    await expect(page.getByRole('link', { name: 'Microsoft Store', exact: true })).toHaveAttribute(
+      'href',
+      'https://apps.microsoft.com/detail/9PP3BKBDJP9R',
+    );
+    await expect(
+      page.getByRole('link', { name: 'Download the Windows installer', exact: true }),
+    ).toHaveAttribute('href', 'https://ttsnative.com/download/');
+    const source = page
+      .getByRole('navigation', { name: 'On this page' })
+      .getByRole('link', { name: 'Run from source', exact: true });
     await source.click();
     await expect(page).toHaveURL(`${BASE}/install/#install`);
     await expect(page.getByRole('region', { name: 'Install commands' })).toBeVisible();

@@ -20,13 +20,16 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
 from ltts.documents.cleanup_store import MARKERS
+from ltts.documents.ignored_text import KIND, decode_ranges, ranges_cover_speech
+from ltts.documents.narration_exclusions import exclude
 from ltts.documents.normalize import word_count
 
 # Every skipped sentence and every sentence with markers left unread (``MARKERS``), of one document or all.
 UNREAD_SQL = """
 SELECT a.document_id, a.segment_idx, a.kind, a.value, s.text
 FROM segment_annotations a JOIN segments s ON s.document_id = a.document_id AND s.idx = a.segment_idx
-WHERE a.kind IN ('skip', 'footnotes', 'citations') AND (:document_id IS NULL OR a.document_id = :document_id)
+WHERE a.kind IN ('skip', 'footnotes', 'citations', 'ignore_ranges')
+  AND (:document_id IS NULL OR a.document_id = :document_id)
 """
 
 
@@ -73,12 +76,14 @@ def unread(rows: Iterable[sqlite3.Row]) -> dict[str, Unread]:
     found: dict[str, Unread] = {}
     for (document_id, index), (text, kinds) in sentences.items():
         counted = found.setdefault(document_id, Unread())
-        if "skip" in kinds:
+        ranges = decode_ranges(kinds[KIND]) if KIND in kinds else ()
+        if "skip" in kinds or ranges_cover_speech(text, ranges):
             counted.skipped.add(index)
             counted.chars += len(text) + 1
             counted.words += word_count(text)
             continue
-        read = as_read(text, [pair for kind in MARKERS if kind in kinds for pair in _pairs(kinds[kind])])
+        pairs = [pair for kind in MARKERS if kind in kinds for pair in _pairs(kinds[kind])]
+        read = as_read(exclude(text, ranges), pairs)
         counted.chars += len(text) - len(read)
         counted.words += word_count(text) - word_count(read)
     return found

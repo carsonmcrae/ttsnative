@@ -44,12 +44,10 @@ export function VoiceFilePreview({ preview }: Readonly<{ preview: VoicePreview }
     >
       <div className="flex items-start gap-3">
         <UserRound size={18} className="mt-0.5 shrink-0 text-accent" aria-hidden />
-        <div className="min-w-0">
-          <p className="font-medium break-words">{preview.name}</p>
+        <div className="min-w-0 wrap-anywhere">
+          <p className="font-medium">{preview.name}</p>
           {preview.creator ? <p className="text-muted">By {preview.creator}</p> : null}
-          {preview.description ? (
-            <p className="mt-1 break-words text-muted">{preview.description}</p>
-          ) : null}
+          {preview.description ? <p className="mt-1 text-muted">{preview.description}</p> : null}
           <p className="mt-1 text-[13px] text-muted">{facts.join(' · ')}</p>
           {preview.styles.length > 0 ? (
             <p className="text-[13px] text-muted">

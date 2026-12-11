@@ -76,7 +76,9 @@ it('rejects malformed JSON before sending it to the local server', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Choose a readable JSON pronunciation dictionary.',
   );
-  expect(calls.some(({ method }) => method === 'POST')).toBe(false);
+  expect(
+    calls.some(({ method, path }) => method === 'POST' && path.startsWith('/api/pronunciation')),
+  ).toBe(false);
 });
 
 it('confirms and clears only the current library-wide rule IDs, preserving per-document rules', async () => {

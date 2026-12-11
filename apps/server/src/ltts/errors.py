@@ -21,6 +21,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from ltts.error_log import store_reference
+
 log = logging.getLogger("ltts.errors")
 
 
@@ -111,6 +113,11 @@ def _failure_headers(code: str, status: int, headers: Mapping[str, str] | None =
     return {**(headers or {}), "X-Error-ID": reference}
 
 
+async def _record_server_failure(request: Request, reference: str, code: str) -> None:
+    settings = request.app.state.services.settings
+    await store_reference(request, settings, reference, "server", code)
+
+
 def _cut_off(request: Request) -> int:
     """How many bytes the security middleware allowed before it stopped reading this body, or 0."""
     return int(request.scope.get("state", {}).get(BODY_TOO_LARGE) or 0)
@@ -119,10 +126,18 @@ def _cut_off(request: Request) -> int:
 def _too_large(cut_at: int) -> JSONResponse:
     """A 413 that says so, rather than "something went wrong" or "couldn't parse the body"."""
     limit = cut_at // (1024 * 1024)
+    size = f"{limit} MB" if limit else f"{cut_at} bytes"
     return JSONResponse(
-        _body("payload_too_large", f"The request is larger than the {limit} MB limit.", {"limitBytes": cut_at}),
+        _body("payload_too_large", f"The request is larger than the {size} limit.", {"limitBytes": cut_at}),
         status_code=413,
         headers=_failure_headers("payload_too_large", 413),
+    )
+
+
+def safe_traceback(exc: BaseException) -> str:
+    """Record frame locations without exception values, source lines or local variables."""
+    return "\n".join(
+        f"{frame.filename}:{frame.lineno} in {frame.name}" for frame in traceback.extract_tb(exc.__traceback__)
     )
 
 
@@ -130,11 +145,14 @@ def install_error_handlers(app: FastAPI) -> None:
     """Register handlers so every error response has the same safe shape."""
 
     @app.exception_handler(AppError)
-    async def _app_error(_: Request, exc: AppError) -> JSONResponse:
+    async def _app_error(request: Request, exc: AppError) -> JSONResponse:
+        headers = _failure_headers(exc.code, exc.status_code, exc.headers)
+        if exc.status_code >= 500:
+            await _record_server_failure(request, headers["X-Error-ID"], f"http_{exc.status_code}")
         return JSONResponse(
             _body(exc.code, exc.message, exc.details),
             status_code=exc.status_code,
-            headers=_failure_headers(exc.code, exc.status_code, exc.headers),
+            headers=headers,
         )
 
     @app.exception_handler(RequestValidationError)
@@ -151,17 +169,21 @@ def install_error_handlers(app: FastAPI) -> None:
         if cut_at := _cut_off(request):  # FastAPI reports a body it couldn't read as a plain 400
             return _too_large(cut_at)
         message = exc.detail if isinstance(exc.detail, str) else "Request failed."
+        headers = _failure_headers("http_error", exc.status_code, exc.headers)
+        if exc.status_code >= 500:
+            await _record_server_failure(request, headers["X-Error-ID"], f"http_{exc.status_code}")
         return JSONResponse(
             _body("http_error", message),
             status_code=exc.status_code,
-            headers=_failure_headers("http_error", exc.status_code, exc.headers),
+            headers=headers,
         )
 
     @app.exception_handler(Exception)
     async def _unexpected(request: Request, exc: Exception) -> JSONResponse:
         reference = f"TTS-{uuid4().hex[:16]}"
+        await _record_server_failure(request, reference, "internal_error")
         # Where it failed, without the exception's message, which can quote document text.
-        where = "".join(traceback.format_tb(exc.__traceback__)).rstrip()
+        where = safe_traceback(exc)
         log.error(
             "unhandled error %s id=%s\n%s",
             type(exc).__name__,

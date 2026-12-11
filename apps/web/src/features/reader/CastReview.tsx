@@ -434,6 +434,7 @@ export function PassageSpeakerDialog({
       onOpenChange={closeOnly(onClose)}
       onCloseAutoFocus={onCloseAutoFocus}
       title="Correct speaker"
+      size="lg"
       description="Choose who speaks each quote in this sentence. The change applies to this document’s playback and new exports."
     >
       <div className="flex flex-col gap-3">

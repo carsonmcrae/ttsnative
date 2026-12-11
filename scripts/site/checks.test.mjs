@@ -8,12 +8,19 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { brokenLinks, checkReleaseFlags, pageProblems, sitemap } from './checks.mjs';
+import {
+  brokenLinks,
+  checkPublicAssets,
+  checkReleaseFlags,
+  pageProblems,
+  referencedMedia,
+  sitemap,
+} from './checks.mjs';
 import { fillPageDiscovery, robotsText } from './discovery.mjs';
 import { applyConditions, dropUnreleased, releasedFlags } from './releases.mjs';
 
@@ -140,38 +147,61 @@ test('checks relative, absolute and cross-page fragment links on a custom Pages 
   assert.deepEqual(brokenLinks(source, out, base, page), [missing, beyondBase, '../missing.webp']);
 });
 
-test('the production-mode build keeps new claims gated and advertises the two verified routes', (context) => {
-  const out = mkdtempSync(path.join(os.tmpdir(), 'ttsn-site-production-'));
-  context.after(() => rmSync(out, { recursive: true, force: true }));
+const installerBase = 'https://github.com/carsonmcrae/ttsnative/releases/download';
+const storeUrl = 'https://apps.microsoft.com/detail/9PP3BKBDJP9R';
+
+/** @param {string} html */
+function linkDestinations(html) {
+  return new Set([...html.matchAll(/<a\b[^>]*\shref="([^"]+)"/gi)].map((match) => match[1]));
+}
+
+/**
+ * @param {string} out
+ * @param {string[]} versions
+ * @param {{ unavailable?: string, omitSignature?: boolean }} options
+ */
+function writeReleaseFixture(out, versions, { unavailable = '', omitSignature = false } = {}) {
   const setup = path.join(out, 'github-fixture.mjs');
-  const build = fileURLToPath(new URL('./build-site.mjs', import.meta.url));
-  const output = path.join(out, 'site');
-  const asset =
-    'https://github.com/carsonmcrae/ttsnative/releases/download/v2.3.0/TTSNative-Setup-2.3.0.exe';
+  const installers = versions.map((version) => {
+    const name = `TTSNative-Setup-${version}.exe`;
+    const url = `${installerBase}/v${version}`;
+    return {
+      tag_name: `v${version}`,
+      draft: false,
+      prerelease: false,
+      published_at: `2026-11-${version.split('.')[1]}0`,
+      assets: [
+        {
+          name,
+          size: 100_000_000,
+          browser_download_url: `${url}/${name}`,
+          digest: `sha256:${'a'.repeat(64)}`,
+        },
+        { name: 'SHA256SUMS.txt', browser_download_url: `${url}/SHA256SUMS.txt` },
+        ...(omitSignature
+          ? []
+          : [{ name: `${name}.sig`, browser_download_url: `${url}/${name}.sig` }]),
+      ],
+    };
+  });
   writeFileSync(
     setup,
-    'globalThis.fetch = async (url, options) => options?.method === "HEAD" ? ' +
-      'new Response(null, {status: 200}) : Response.json(' +
-      JSON.stringify([
-        {
-          tag_name: 'v2.4.0',
-          draft: true,
-          prerelease: false,
-          published_at: '2026-11-30',
-          assets: [],
-        },
-        {
-          tag_name: 'v2.3.0',
-          draft: false,
-          prerelease: false,
-          published_at: '2026-11-17',
-          assets: [
-            { name: 'TTSNative-Setup-2.3.0.exe', size: 100_000_000, browser_download_url: asset },
-          ],
-        },
-      ]) +
-      ');',
+    `globalThis.fetch = async (url, options) => {
+      if (options?.method === 'HEAD') {
+        const missing = ${JSON.stringify(unavailable)};
+        return new Response(null, { status: missing && url.includes(missing) ? 404 : 200 });
+      }
+      if (!url.startsWith('https://api.github.com/')) throw new Error('Unexpected asset download');
+      return Response.json(${JSON.stringify(installers)});
+    };`,
   );
+  return setup;
+}
+
+/** @param {string} out @param {string} setup @param {string[]} extra */
+function buildWebsite(out, setup, extra = []) {
+  const build = fileURLToPath(new URL('./build-site.mjs', import.meta.url));
+  const output = path.join(out, 'site');
   execFileSync(process.execPath, [
     '--import',
     pathToFileURL(setup).href,
@@ -180,13 +210,41 @@ test('the production-mode build keeps new claims gated and advertises the two ve
     output,
     '--base-url',
     base,
-    '--releases',
-    'github',
-    '--expect-installer',
-    '2.3.0',
+    ...extra,
   ]);
-  const home = readFileSync(path.join(output, 'index.html'), 'utf8');
-  const install = readFileSync(path.join(output, 'install', 'index.html'), 'utf8');
+  return output;
+}
+
+/** @param {string} out */
+function readInstallPages(out) {
+  const read = (/** @type {string} */ file) => readFileSync(path.join(out, file), 'utf8');
+  return {
+    home: read('index.html'),
+    install: read('install/index.html'),
+    download: read('download/index.html'),
+  };
+}
+
+/** @param {ReturnType<typeof readInstallPages>} pages @param {string | null} direct */
+function assertInstallRoutes({ home, install, download }, direct) {
+  for (const html of [home, install, download]) assert.ok(linkDestinations(html).has(storeUrl));
+  assert.ok(linkDestinations(home).has(base + '/download/'));
+  assert.ok(linkDestinations(home).has(base + '/install/#install'));
+  assert.ok(linkDestinations(install).has('#install'));
+  assert.ok(linkDestinations(download).has(base + '/install/#install'));
+  if (direct) {
+    assert.ok(linkDestinations(install).has(direct));
+    assert.ok(linkDestinations(download).has(direct));
+  }
+}
+
+test('the production-mode build keeps new claims gated and advertises all three installation routes', (context) => {
+  const out = mkdtempSync(path.join(os.tmpdir(), 'ttsn-site-production-'));
+  context.after(() => rmSync(out, { recursive: true, force: true }));
+  const setup = writeReleaseFixture(out, ['2.3.0', '2.2.0', '2.1.0']);
+  const output = buildWebsite(out, setup, ['--releases', 'github', '--expect-installer', '2.3.0']);
+  const pages = readInstallPages(output);
+  const { home, install, download } = pages;
   const features = readFileSync(path.join(output, 'features', 'index.html'), 'utf8');
   const sitemapXml = readFileSync(path.join(output, 'sitemap.xml'), 'utf8');
   const blog = readFileSync(path.join(output, 'blog', 'index.html'), 'utf8');
@@ -197,15 +255,49 @@ test('the production-mode build keeps new claims gated and advertises the two ve
     readFileSync(path.join(output, 'blog', 'tts-for-writers', 'writing-desk.png')),
   );
   const guide = readFileSync(path.join(output, 'guides', 'character-voices', 'index.html'), 'utf8');
-  const destinations = new Set(
-    [...install.matchAll(/<a\b[^>]*\shref="([^"]+)"/gi)].map((match) => match[1]),
+  const direct = `${installerBase}/v2.3.0/TTSNative-Setup-2.3.0.exe`;
+  assertInstallRoutes(pages, direct);
+  const destinations = linkDestinations(install);
+  assert.ok(destinations.has('#download'));
+  assert.ok(destinations.has(`${base}/download/#previous-versions`));
+  assert.match(install, /git clone/);
+  assert.match(download, /id="previous-versions"/);
+  assert.match(download, /Windows-App#return-to-an-earlier-version/);
+  assert.ok(
+    linkDestinations(download).has('https://github.com/carsonmcrae/ttsnative/security/advisories'),
   );
-  assert.ok(destinations.has(asset));
-  assert.ok(destinations.has('https://apps.microsoft.com/detail/9PP3BKBDJP9R'));
+  for (const version of ['2.3.0', '2.2.0', '2.1.0']) {
+    assert.ok(download.includes(`${installerBase}/v${version}/TTSNative-Setup-${version}.exe`));
+    assert.ok(download.includes(`${installerBase}/v${version}/SHA256SUMS.txt`));
+    assert.ok(download.includes(`${installerBase}/v${version}/TTSNative-Setup-${version}.exe.sig`));
+  }
+  assert.doesNotMatch(download, /Open the public download page|TTSNative-Setup-2\.4\.0/);
   assert.ok(home.includes('"softwareVersion": "2.3.0"'));
   assert.match(home, /id="speech"/);
+  const samples = [...home.matchAll(/<audio\b[^>]+>/gi)].map(([tag]) => tag);
+  assert.equal(samples.length, 7);
+  for (const tag of samples) {
+    assert.match(tag, /\bpreload="none"/);
+    assert.match(tag, /\bsrc="audio\/[^"]+\.mp3"/);
+  }
+  const files = readdirSync(output, { encoding: 'utf8', recursive: true });
+  assert.ok(!files.includes(path.join('media', 'backup-recovery.mp4')));
+  const walkthroughs = [...features.matchAll(/<video\b[^>]+>/gi)].map(([tag]) => tag);
+  assert.equal(walkthroughs.length, 2);
+  for (const tag of walkthroughs) assert.match(tag, /\bpreload="none"/);
   assert.match(home, /aria-current="page">Home/);
+  const homeLinks = linkDestinations(home);
+  for (const slug of [
+    'offline-text-to-speech',
+    'pdf-accessibility',
+    'convert-epub-pdf-to-audiobook',
+  ]) {
+    const url = base + '/guides/' + slug + '/';
+    assert.ok(homeLinks.has(url), 'Discoverable from the homepage: ' + url);
+    assert.ok(sitemapXml.includes('<loc>' + url + '</loc>'), 'Included in the sitemap: ' + url);
+  }
   assert.match(features, /"@type":"VideoObject"/);
+  assert.match(features, /Choose how to use TTSNative/);
   assert.match(features, /<a class="skip" href="#main">Skip to content<\/a>\s*<header/);
   assert.doesNotMatch(features, /Simple TTS for a quick listen|Harbor Narrator/);
   for (const route of ['/features/', '/install/', '/about/']) {
@@ -215,4 +307,97 @@ test('the production-mode build keeps new claims gated and advertises the two ve
   assert.doesNotMatch(guide, /Available in TTSNative 2\.4\.0 and later|released-2\.4\.0/);
   assert.match(guide, /"@type": "TechArticle"/);
   assert.match(guide, /Get TTSNative for Windows/);
+});
+
+test('the offline preview shows the Store, public installer, and source options', (context) => {
+  const out = mkdtempSync(path.join(os.tmpdir(), 'ttsn-site-preview-'));
+  context.after(() => rmSync(out, { recursive: true, force: true }));
+  const setup = path.join(out, 'offline.mjs');
+  writeFileSync(
+    setup,
+    'globalThis.fetch = () => { throw new Error("Preview must work offline"); };',
+  );
+  const output = buildWebsite(out, setup);
+  const pages = readInstallPages(output);
+  const { install, download } = pages;
+  assertInstallRoutes(pages, 'https://ttsnative.com/download/');
+  assert.match(install, /git clone/);
+  assert.doesNotMatch(install, /there's no installer|TTSNative-Setup-.*\.exe/);
+  assert.match(download, /href="https:\/\/ttsnative\.com\/download\/#previous-versions"/);
+  assert.doesNotMatch(
+    download,
+    /The latest direct installer is currently unavailable|TTSNative-Setup-.*\.exe/,
+  );
+});
+
+test('an unavailable latest exe leaves Store, source and three exact earlier downloads available', (context) => {
+  const out = mkdtempSync(path.join(os.tmpdir(), 'ttsn-site-installer-gap-'));
+  context.after(() => rmSync(out, { recursive: true, force: true }));
+  const setup = writeReleaseFixture(out, ['2.4.0', '2.3.0', '2.2.0', '2.1.0'], {
+    unavailable: '/v2.4.0/',
+  });
+  const output = buildWebsite(out, setup, ['--releases', 'github']);
+  const pages = readInstallPages(output);
+  assertInstallRoutes(pages, null);
+  assert.match(pages.install, /The latest direct installer is currently unavailable/);
+  assert.match(pages.download, /The latest direct installer is currently unavailable/);
+  assert.doesNotMatch(pages.download, /TTSNative-Setup-2\.4\.0\.exe/);
+  const archive = linkDestinations(pages.download);
+  assert.ok(archive.has('https://github.com/carsonmcrae/ttsnative/releases'));
+  for (const version of ['2.3.0', '2.2.0', '2.1.0']) {
+    assert.ok(archive.has(`${installerBase}/v${version}/TTSNative-Setup-${version}.exe`));
+    assert.ok(archive.has(`https://github.com/carsonmcrae/ttsnative/releases/tag/v${version}`));
+  }
+  assert.throws(
+    () => buildWebsite(out, setup, ['--releases', 'github', '--expect-installer', '2.4.0']),
+    /expected the Windows installer 2\.4\.0 to be published; found none/,
+  );
+});
+
+test('the release site gate requires reachable version-pinned verification assets', (context) => {
+  const out = mkdtempSync(path.join(os.tmpdir(), 'ttsn-site-installer-verification-'));
+  context.after(() => rmSync(out, { recursive: true, force: true }));
+  const args = ['--releases', 'github', '--expect-installer', '2.3.0'];
+  const missing = writeReleaseFixture(out, ['2.3.0'], { omitSignature: true });
+  assert.throws(
+    () => buildWebsite(out, missing, args),
+    /expected version-pinned checksums and an updater signature for 2\.3\.0/,
+  );
+  const unreachable = writeReleaseFixture(out, ['2.3.0'], { unavailable: '.exe.sig' });
+  assert.throws(
+    () => buildWebsite(out, unreachable, args),
+    /could not reach the published checksums or updater signature for 2\.3\.0/,
+  );
+});
+
+test('allows normal media and rejects unreviewed asset growth or inference files', () => {
+  const recording = { file: 'media/walkthrough.mp4', size: 9_172_598 };
+  assert.doesNotThrow(() => checkPublicAssets([recording]));
+  assert.throws(() => checkPublicAssets([{ ...recording, size: 12_000_001 }]), /larger than 12 MB/);
+  assert.throws(() => checkPublicAssets(Array.from({ length: 3 }, () => recording)), /25 MB/);
+  for (const file of [
+    'models/model.onnx',
+    'runtime/ort-wasm.wasm',
+    'prototype.js',
+    'local-voice-prototype.html',
+    'models/model.gguf',
+    'kokoro-worker.mjs',
+  ]) {
+    assert.throws(
+      () => checkPublicAssets([{ file, size: 1 }]),
+      /Unapproved model or inference asset/,
+    );
+  }
+});
+
+test('finds media referenced by blog pages, guides and the shared head', () => {
+  const sources = [
+    '<video poster="../media/blog-preview.webp" src="../media/blog-demo.mp4">',
+    '<track src="%BASE_URL%/media/guide-demo.vtt">',
+    '<meta property="og:image" content="%BASE_URL%/media/social-preview.png">',
+  ];
+  assert.deepEqual(
+    [...referencedMedia(sources, 'media', 'webp|mp4|vtt|png')],
+    ['blog-preview.webp', 'blog-demo.mp4', 'guide-demo.vtt', 'social-preview.png'],
+  );
 });

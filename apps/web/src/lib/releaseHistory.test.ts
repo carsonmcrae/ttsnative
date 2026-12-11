@@ -110,20 +110,30 @@ describe('the desktop bridge', () => {
     await desktop.snooze('2.1.0');
     await desktop.setAutoCheck(false);
     await desktop.openFolder('logs');
-    await desktop.openDocumentInfo();
-    await desktop.takeOpenDocument();
+    await desktop.setDraftDirty(true);
+    await desktop.setDraftDirty(false);
+    expect(tauri.invoke).toHaveBeenCalledWith('set_draft_dirty', { dirty: true });
+    expect(tauri.invoke).toHaveBeenCalledWith('set_draft_dirty', { dirty: false });
+    const documentProgress = vi.fn();
+    await desktop.importOpenDocuments(documentProgress);
     const events: unknown[] = [];
-    await desktop.install((event) => events.push(event));
+    await desktop.install('2.1.0', (event) => events.push(event));
     expect(tauri.invoke.mock.calls.map((call: unknown[]) => call[0])).toEqual([
       'desktop_info',
       'update_check',
       'update_snooze',
       'update_set_auto',
       'open_folder',
-      'open_document_info',
-      'take_open_document',
+      'set_draft_dirty',
+      'set_draft_dirty',
+      'import_open_documents',
       'update_install',
     ]);
+    const documentChannel = (tauri.invoke.mock.calls.at(-2) as unknown[])[1] as {
+      onProgress: { onmessage: (event: unknown) => void };
+    };
+    documentChannel.onProgress.onmessage({ sizeBytes: 100 });
+    expect(documentProgress).toHaveBeenCalledWith({ sizeBytes: 100 });
     const channel = (tauri.invoke.mock.calls.at(-1) as unknown[])[1] as {
       onEvent: { onmessage: (event: unknown) => void };
     };

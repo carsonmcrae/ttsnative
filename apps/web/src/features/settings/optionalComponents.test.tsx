@@ -170,7 +170,9 @@ it('dismisses only the installer handoff and preserves the review when dismissal
   expect(screen.getByRole('button', { name: 'Review downloads' })).toBeDisabled();
   expect(screen.queryByRole('button', { name: 'Dismiss setup choices' })).not.toBeInTheDocument();
   expect(
-    calls.filter(({ method }) => method !== 'GET').map(({ method, path }) => [method, path]),
+    calls
+      .filter(({ method, path }) => method !== 'GET' && path !== '/api/system/error-references')
+      .map(({ method, path }) => [method, path]),
   ).toEqual([
     ['DELETE', SETUP],
     ['DELETE', SETUP],

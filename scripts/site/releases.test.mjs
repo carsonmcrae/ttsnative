@@ -3,9 +3,9 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Tests for the website's Windows download and release history.
- * Scope: Only a published release with an installer whose download answers is advertised; drafts and
- *   pre-releases are ignored; a broken download link fails the build; the download section is filled
- *   in or dropped; the history shows one version with its date, the list of versions and Older /
+ * Scope: Latest and earlier downloads come from stable GitHub releases; the download section is
+ *   filled in, dropped or linked to the live site for preview; the history shows one version with its
+ *   date, the list of versions and Older /
  *   Newer, escapes the notes and links each GitHub release; every version gets its own page; the
  *   footer names the latest release.
  * Does NOT belong: The rest of the site build (link checks in build-site.mjs).
@@ -19,8 +19,8 @@ import {
   fillDownload,
   fillHead,
   fillLatest,
+  fillOlderInstallers,
   fillReleasePage,
-  githubReleases,
   releasePages,
   releasedFlags,
   dropUnreleased,
@@ -50,90 +50,44 @@ const RELEASES = [
   },
 ];
 
-const asset = (/** @type {string} */ name, size = 300 * 1_048_576) => ({
-  name,
-  size,
-  browser_download_url: `https://github.com/carsonmcrae/ttsnative/releases/download/x/${name}`,
-});
-
-/**
- * @param {unknown[]} releases
- * @param {number} headStatus
- * @returns {typeof fetch}
- */
-function fakeFetch(releases, headStatus = 200) {
-  return /** @type {typeof fetch} */ (
-    async (_url, init) =>
-      init?.method === 'HEAD'
-        ? new Response(null, { status: headStatus })
-        : new Response(JSON.stringify(releases), { status: 200 })
-  );
-}
-
-test('the latest published release with an installer is advertised', async () => {
-  const { published, installer } = await githubReleases(
-    fakeFetch([
-      {
-        tag_name: 'v2.2.0',
-        draft: true,
-        prerelease: false,
-        published_at: '2026-12-01T00:00:00Z',
-        assets: [asset('TTSNative-Setup-2.2.0.exe')],
-      },
-      {
-        tag_name: 'v2.2.0-rc.1',
-        draft: false,
-        prerelease: true,
-        published_at: '2026-11-20T00:00:00Z',
-        assets: [],
-      },
-      {
-        tag_name: 'v2.1.0',
-        draft: false,
-        prerelease: false,
-        published_at: '2026-11-02T10:00:00Z',
-        assets: [asset('TTSNative-Setup-2.1.0.exe'), asset('SHA256SUMS.txt', 900)],
-      },
-      {
-        tag_name: 'v2.0.0',
-        draft: false,
-        prerelease: false,
-        published_at: '2026-10-19T20:29:48Z',
-        assets: [],
-      },
-    ]),
-  );
-  assert.deepEqual(
-    [...published].toSorted((a, b) => a.localeCompare(b)),
-    ['2.0.0', '2.1.0'],
-  );
-  assert.deepEqual(installer, {
+test('earlier installer links display the date, size and verification material for each version', () => {
+  const template =
+    '<!-- if:older-installers --><ul>%OLDER_INSTALLERS%</ul><!-- /if:older-installers -->';
+  const installer = {
     version: '2.1.0',
-    url: 'https://github.com/carsonmcrae/ttsnative/releases/download/x/TTSNative-Setup-2.1.0.exe',
-    size: 300 * 1_048_576,
+    url: 'https://x/setup.exe?size=0&download=1',
+    size: 310 * 1_048_576,
     date: '2026-11-02',
-    checksums: 'https://github.com/carsonmcrae/ttsnative/releases/download/x/SHA256SUMS.txt',
-  });
+    checksums: 'https://x/SHA256SUMS.txt',
+    signature: 'https://x/setup.exe.sig',
+  };
+  const earlier = { ...installer, version: '2.0.0', checksums: null, signature: null };
+  const html = fillOlderInstallers(template, [installer, earlier]);
+  assert.match(
+    html,
+    /size=0&amp;download=1">TTSNative-Setup-2\.1\.0\.exe<\/a> · 310 MB · November 2, 2026/,
+  );
+  assert.match(html, /releases\/tag\/v2\.1\.0">2\.1\.0 release notes/);
+  assert.match(html, /releases\/tag\/v2\.0\.0">2\.0\.0 release notes/);
+  assert.match(html, /SHA256SUMS\.txt">2\.1\.0 SHA-256 checksums/);
+  assert.match(html, /setup\.exe\.sig">2\.1\.0 updater signature/);
+  assert.doesNotMatch(html, /2\.0\.0 (?:SHA-256 checksums|updater signature)/);
+  assert.equal(fillOlderInstallers(template, []), '');
 });
 
-test('no installer is advertised before one is published, and a broken link fails the build', async () => {
-  const old = [
-    {
-      tag_name: 'v2.0.0',
-      draft: false,
-      prerelease: false,
-      published_at: '2026-10-19T00:00:00Z',
-      assets: [asset('ttsnative-2.0.0-source.tar.gz')],
-    },
-  ];
-  assert.equal((await githubReleases(fakeFetch(old))).installer, null);
-  assert.equal((await githubReleases(fakeFetch([]))).installer, null);
-  const broken = [{ ...old[0], assets: [asset('TTSNative-Setup-2.0.0.exe')] }];
-  await assert.rejects(githubReleases(fakeFetch(broken, 404)), /answers HTTP 404/);
-  await assert.rejects(
-    githubReleases(/** @type {typeof fetch} */ (async () => new Response('', { status: 403 }))),
-    /HTTP 403/,
+test('the local download preview points to the live site without claiming a release version', () => {
+  const page = [
+    '<!-- if:windows-options --><a href="%WIN_URL%">Windows</a><!-- /if:windows-options -->',
+    '<!-- if:preview-download -->Preview<!-- /if:preview-download -->',
+    '<!-- if:no-preview-download -->Public<!-- /if:no-preview-download -->',
+    '<!-- if:download -->%WIN_VERSION%<!-- /if:download -->',
+  ].join('\n');
+  assert.match(
+    fillDownload(page, null, true),
+    /href="https:\/\/ttsnative\.com\/download\/">Windows<\/a>\s*Preview/,
   );
+  assert.doesNotMatch(fillDownload(page, null, true), /%WIN_|Public/);
+  assert.equal(fillDownload(page, null).trim(), 'Public');
 });
 
 test('the permanent Windows download page lets the visitor choose when to download', () => {
@@ -153,7 +107,7 @@ test('the permanent Windows download page lets the visitor choose when to downlo
   );
   assert.match(published, /TTSNative 2\.1\.0 for Windows \(310 MB\)/);
   const unpublished = fillDownload(page, null);
-  assert.match(unpublished, /Run TTSNative from its source code/);
+  assert.match(unpublished, /Run from source/);
   assert.doesNotMatch(unpublished, /\.exe|%WIN_/);
 });
 
@@ -169,7 +123,7 @@ test('the download section is filled in, or replaced by the source install', () 
       date: '2026-11-02',
       checksums: null,
     }),
-    '<a href="https://x/a.exe">2.1.0 · 310 MB · November 2, 2026 · https://github.com/carsonmcrae/ttsnative/releases/latest</a>',
+    '<a href="https://x/a.exe">2.1.0 · 310 MB · November 2, 2026 · https://github.com/carsonmcrae/ttsnative/releases/tag/v2.1.0</a>',
   );
   assert.equal(
     applyConditions('<!-- if:a -->A<!-- /if:a --><!-- if:b -->B<!-- /if:b -->', {

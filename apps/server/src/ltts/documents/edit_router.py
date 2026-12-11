@@ -35,6 +35,7 @@ def get_editor(document_id: DocumentId, services: ServicesDep) -> EditorState:
 def save_edit(document_id: DocumentId, body: EditRequest, services: ServicesDep) -> EditorState:
     revisions.apply(services.db, document_id, body, services.settings.max_text_chars)
     services.styling.invalidate_analysis(document_id)
+    services.storage.invalidate()
     return get_editor(document_id, services)
 
 
@@ -42,6 +43,7 @@ def save_edit(document_id: DocumentId, body: EditRequest, services: ServicesDep)
 def restore_edit(document_id: DocumentId, body: RestoreRequest, services: ServicesDep) -> EditorState:
     revisions.restore(services.db, document_id, body, services.settings.max_text_chars)
     services.styling.invalidate_analysis(document_id)
+    services.storage.invalidate()
     return get_editor(document_id, services)
 
 

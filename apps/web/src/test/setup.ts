@@ -10,6 +10,12 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 
+// jsdom computes animation names but cannot run animations or dispatch their completion events.
+// Exercise overlay exit behavior without animation here. Playwright runs with the real styles.
+const animationStyles = document.createElement('style');
+animationStyles.textContent = '* { animation-name: none !important; }';
+document.head.append(animationStyles);
+
 afterEach(() => {
   cleanup();
   localStorage.clear();

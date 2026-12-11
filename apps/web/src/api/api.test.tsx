@@ -11,7 +11,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '@/app/App';
-import { json, kokoro, mockApi } from '@/test/render';
+import { documentDetail, json, kokoro, mockApi, sectionText } from '@/test/render';
 import { api, describeError, prepareAudio } from './client';
 import { useDocument, useEngines, useInstallEngine, useSection } from './queries';
 
@@ -42,6 +42,31 @@ describe('api client edge cases', () => {
       vi.fn(async () => Promise.reject(abort)),
     );
     await expect(api('/api/x')).rejects.toBe(abort);
+  });
+
+  it('lets a cancellation during JSON reading through without reporting a malformed response', async () => {
+    const abort = new AbortController();
+    const response = new Response(
+      new ReadableStream({
+        start(stream) {
+          abort.signal.addEventListener('abort', () => stream.error(abort.signal.reason), {
+            once: true,
+          });
+        },
+      }),
+    );
+    const read = vi.spyOn(response, 'json');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      mockApi({ 'GET /api/x': response });
+      const pending = api('/api/x', { signal: abort.signal });
+      await waitFor(() => expect(read).toHaveBeenCalledOnce());
+      abort.abort();
+      await expect(pending).rejects.toBe(abort.signal.reason);
+      expect(log).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it('reports malformed successful responses without logging the body', async () => {
@@ -107,6 +132,34 @@ describe('query hooks', () => {
     expect(document.result.current.fetchStatus).toBe('idle');
     expect(section.result.current.fetchStatus).toBe('idle');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('cancels an abandoned section while reusing a completed section', async () => {
+    const book = documentDetail();
+    const path = `/api/documents/${book.id}/sections`;
+    const chapter = sectionText(book, 1);
+    const { calls, fetchMock } = mockApi({
+      [`GET ${path}/0`]: (_url: URL, { signal }: RequestInit) =>
+        new Promise<never>((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+        }),
+      [`GET ${path}/1`]: chapter,
+    });
+    const { result, rerender } = renderHook((index: number) => useSection(book.id, index), {
+      initialProps: 0,
+      wrapper,
+    });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    const abandoned = fetchMock.mock.calls[0]?.[1]?.signal;
+
+    rerender(1);
+    expect(abandoned?.aborted).toBe(true);
+    await waitFor(() => expect(result.current.data).toEqual(chapter));
+
+    rerender(0);
+    rerender(1);
+    expect(result.current.data).toEqual(chapter);
+    expect(calls.filter((call) => call.path === `${path}/1`)).toHaveLength(1);
   });
 
   it('polls engines while one is installing', async () => {

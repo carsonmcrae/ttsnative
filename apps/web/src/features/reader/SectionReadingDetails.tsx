@@ -8,12 +8,12 @@
  */
 import { ArrowDownRight } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
-import { describeError } from '@/api/client';
 import { useSection } from '@/api/queries';
 import { useSectionCharacters } from '@/api/stylingQueries';
 import type { SectionCharacter, SectionOut, SegmentOut, SfxEffect, SfxSound } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { StatusRegion } from '@/components/ui/Feedback';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useAssignedMedia, type ImportedMedia } from '@/features/imported-media/queries';
 import { TRACKS } from '@/features/music/library';
 import { useMusic } from '@/features/music/MusicProvider';
@@ -156,9 +156,7 @@ function sectionDialogue(
 ) {
   if (cast.isError || text.isError)
     return (
-      <p className="text-muted">
-        Couldn't load section dialogue. {describeError(cast.error ?? text.error)}
-      </p>
+      <FailureBanner error={cast.error ?? text.error} title="Couldn't load section dialogue." />
     );
   if (cast.isFetching || text.isFetching || !cast.data)
     return <StatusRegion className="text-muted">Loading section dialogue…</StatusRegion>;
@@ -222,7 +220,7 @@ export function SectionReadingDetails(props: Readonly<SectionReadingProps>) {
   return (
     <section aria-labelledby={titleId} className="mt-4 space-y-3 border-t border-line pt-3">
       <div>
-        <h2 id={titleId} className="font-semibold">
+        <h2 id={titleId} className="font-semibold wrap-anywhere">
           This section · {section.title}
         </h2>
         <p className="mt-1 text-muted">
@@ -268,7 +266,7 @@ function SectionAudio({ documentId, location, playerHasDocument, textReady }: Se
         scope={imported.musicScope}
         playerHasDocument={playerHasDocument}
         loading={imported.isLoading}
-        error={imported.isError}
+        error={imported.error}
       />
       <SectionEffects
         documentId={documentId}
@@ -291,7 +289,7 @@ function SectionMusic({
   scope: number | null | undefined;
   playerHasDocument: boolean;
   loading: boolean;
-  error: boolean;
+  error: unknown;
 }>) {
   const { state } = useMusic();
   const track = TRACKS.find(({ id }) => id === state.trackId)?.title;
@@ -299,7 +297,7 @@ function SectionMusic({
 
   let details;
   if (loading) details = <StatusRegion className="text-muted">Loading section music…</StatusRegion>;
-  else if (error) details = <p className="text-muted">Couldn't load section music.</p>;
+  else if (error) details = <FailureBanner error={error} title="Couldn't load section music." />;
   else
     details = (
       <p className="text-muted">
@@ -380,11 +378,12 @@ function SectionEffects({
   const assignment = assignedEffect(imported, section);
   const shown = assignment && textReady ? [assignment, ...effects] : effects;
   const loading = imported.isLoading || placements.isFetching;
-  const error = imported.isError || placements.isError;
+  const error = imported.error ?? placements.error;
   let summary;
   if (loading)
     summary = <StatusRegion className="text-muted">Loading section effects…</StatusRegion>;
-  else if (error) summary = <p className="text-muted">Couldn't load all section effects.</p>;
+  else if (error)
+    summary = <FailureBanner error={error} title="Couldn't load all section effects." />;
   else if (textReady && !shown.length && !effect)
     summary = <p className="text-muted">No sound effects placed in this section.</p>;
 

@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { renderPublicGuides } from './guides.mjs';
-import { dropUnreleased, keepUnreleased } from './releases.mjs';
+import { applyConditions, dropUnreleased, keepUnreleased, releasedFlags } from './releases.mjs';
 
 const pages = renderPublicGuides();
 
@@ -51,4 +51,20 @@ test('published 2.3 guide content excludes 2.4 commands and offers accurate work
   );
   assert.ok(issue);
   assert.ok(shipped.includes('4,000 characters per request'));
+});
+
+test('writing model and scoped agent setup are published with 2.6', () => {
+  const page = pages.find(({ page }) => page === 'guides/local-tts-automation/index.html');
+  assert.ok(page);
+  const versions = ['2.4.0', '2.5.0', '2.6.0'];
+  const before = applyConditions(page.html, releasedFlags(versions, versions.slice(0, 2)));
+  const after = applyConditions(page.html, releasedFlags(versions, versions));
+  assert.ok(before.includes('Model Context Protocol (MCP)'));
+  for (const copy of [
+    'OpenAI-compatible Chat Completions',
+    'Give an external assistant library access',
+  ]) {
+    assert.ok(!before.includes(copy));
+    assert.ok(after.includes(copy));
+  }
 });

@@ -18,11 +18,15 @@ import { isJobActive } from '@/api/queries';
 import type { JobOut } from '@/api/types';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Dialog';
+import { ErrorReference } from '@/components/ui/ErrorReference';
 import { Banner, ProgressBar } from '@/components/ui/Feedback';
 import { onThisComputer } from '@/features/lan/LanIndicator';
+import { reportError } from '@/lib/errorReports';
 import { formatBytes, formatDuration, pluralize } from '@/lib/format';
+import { announceOperation } from '@/lib/operationSounds';
 import { EXPORT_HELP_URL, exportResult, isSingleAudioFile, savedText, TOUCH } from './exportText';
 import { SendToShelf } from './SendToShelf';
+import { useForegroundExportSound } from './useForegroundExportSound';
 
 interface SavedWork {
   savedSentences: number;
@@ -31,10 +35,13 @@ interface SavedWork {
 
 interface ExportStatusProps {
   job: JobOut;
+  /** True while the status is on screen. A closed dialog must not play completed results. */
+  observing?: boolean;
   /** What a stopped export has saved, when the caller knows (the Exports page shows it itself). */
   saved?: SavedWork | undefined;
   /** Called with the job a resume answered with: the same export carries on. */
   onResumed?: ((job: JobOut) => void) | undefined;
+  onCancelRequested?: ((job: JobOut) => void) | undefined;
   /** Offer Delete for a finished export's file (the Exports page). */
   deletable?: boolean;
   /** The finished file was deleted earlier (its folder is empty). */
@@ -47,15 +54,23 @@ function Actions({ children }: Readonly<{ children: ReactNode }>) {
 
 function Problem({ error }: Readonly<{ error: unknown }>) {
   return error ? (
-    <p role="alert" className="mt-2 font-medium text-danger">
-      {describeError(error)}
-    </p>
+    <div role="alert" className="mt-2 font-medium text-danger">
+      <p>{describeError(error)}</p>
+      <ErrorReference report={reportError(error, 'mutation')} />
+    </div>
   ) : null;
 }
 
-function CancelExport({ job, saved }: Readonly<{ job: JobOut; saved?: SavedWork | undefined }>) {
-  const cancel = useExportAction('cancel');
+function CancelExport({
+  job,
+  saved,
+  onCancelRequested,
+}: Readonly<Pick<ExportStatusProps, 'job' | 'saved' | 'onCancelRequested'>>) {
   const [open, setOpen] = useState(false);
+  const cancel = useExportAction('cancel', (result) => {
+    onCancelRequested?.(result);
+    setOpen(false);
+  });
   const running = isJobActive(job);
   const what = saved?.savedSentences
     ? `This discards ${pluralize(saved.savedSentences, 'saved sentence')}.`
@@ -78,13 +93,16 @@ function CancelExport({ job, saved }: Readonly<{ job: JobOut; saved?: SavedWork 
         confirmLabel="Cancel export"
         cancelLabel="Keep it"
         busy={cancel.isPending}
-        onConfirm={() => cancel.mutate(job.id, { onSuccess: () => setOpen(false) })}
+        onConfirm={() => cancel.mutate(job.id)}
       />
     </>
   );
 }
 
-function RunningExport({ job }: Readonly<{ job: JobOut }>) {
+function RunningExport({
+  job,
+  onCancelRequested,
+}: Readonly<Pick<ExportStatusProps, 'job' | 'onCancelRequested'>>) {
   const pause = useExportAction('pause');
   // The export stops after the sentence it is working on; until then the job still runs.
   const pausing = pause.isPending || pause.isSuccess;
@@ -104,7 +122,7 @@ function RunningExport({ job }: Readonly<{ job: JobOut }>) {
         >
           Pause
         </Button>
-        {onThisComputer() ? <CancelExport job={job} /> : null}
+        {onThisComputer() ? <CancelExport job={job} onCancelRequested={onCancelRequested} /> : null}
       </div>
       <Problem error={pause.error} />
     </div>
@@ -143,8 +161,11 @@ export function FfmpegHelp({ resumable }: Readonly<{ resumable: boolean }>) {
   );
 }
 
-function StoppedExport({ job, saved, onResumed }: Readonly<ExportStatusProps>) {
-  const resume = useExportAction('resume');
+function StoppedExport({ job, saved, onResumed, onCancelRequested }: Readonly<ExportStatusProps>) {
+  const resume = useExportAction('resume', (resumed) => {
+    announceOperation('started');
+    onResumed?.(resumed);
+  });
   const ffmpeg = job.status === 'failed' && job.errorCode === 'ffmpeg_missing';
   // A failure explains itself in its message; a pause or a closed app is explained here.
   const copy = STOPPED_COPY[job.status] ?? { title: 'Export failed', text: job.message };
@@ -159,12 +180,14 @@ function StoppedExport({ job, saved, onResumed }: Readonly<ExportStatusProps>) {
           variant="primary"
           icon={<RotateCcw size={14} />}
           loading={resume.isPending}
-          onClick={() => resume.mutate(job.id, { onSuccess: (resumed) => onResumed?.(resumed) })}
+          onClick={() => resume.mutate(job.id)}
           className={TOUCH}
         >
           Resume
         </Button>
-        {onThisComputer() ? <CancelExport job={job} saved={saved} /> : null}
+        {onThisComputer() ? (
+          <CancelExport job={job} saved={saved} onCancelRequested={onCancelRequested} />
+        ) : null}
       </Actions>
       <Problem error={resume.error} />
     </Banner>
@@ -233,11 +256,19 @@ function FinishedExport({ job, deletable, removed }: Readonly<ExportStatusProps>
 }
 
 export function ExportStatus(props: Readonly<ExportStatusProps>) {
-  const { job } = props;
-  if (isJobActive(job)) return <RunningExport job={job} />;
+  const { job, onResumed, observing = true } = props;
+  const watchExport = useForegroundExportSound(job, observing);
+  const onCancelRequested = (accepted: JobOut) => watchExport(accepted, 'cancellation');
+  if (isJobActive(job)) return <RunningExport job={job} onCancelRequested={onCancelRequested} />;
   if (job.status === 'succeeded') return <FinishedExport {...props} />;
   if (job.status === 'canceled') {
     return <Banner title="Export canceled">Its saved sentences were discarded.</Banner>;
   }
-  return <StoppedExport {...props} />;
+  return (
+    <StoppedExport
+      {...props}
+      onResumed={onResumed ?? watchExport}
+      onCancelRequested={onCancelRequested}
+    />
+  );
 }

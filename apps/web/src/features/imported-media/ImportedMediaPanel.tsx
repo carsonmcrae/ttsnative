@@ -17,6 +17,7 @@ import { Checkbox, Field, Input, Select } from '@/components/ui/Field';
 import { FilePicker } from '@/components/ui/FilePicker';
 import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
 import { formatBytes, formatClock } from '@/lib/format';
+import { announceOperation } from '@/lib/operationSounds';
 import { MediaAssignment } from './MediaAssignment';
 import {
   audioUrl,
@@ -57,7 +58,13 @@ function MediaEditor({ item, documentId }: Readonly<{ item: ImportedMedia; docum
       return api(url, { method: 'DELETE' });
     },
     onSettled: () => setPending(null),
-    onSuccess: refresh,
+    onSuccess: (_result, action) => {
+      if ('kind' in action && action.kind === 'remove') announceOperation('deleted');
+      return refresh();
+    },
+    onError: (_error, action) => {
+      if ('kind' in action && action.kind === 'remove') announceOperation('failed');
+    },
   });
   return (
     <div className="grid min-w-0 gap-4 rounded-[var(--radius-lg)] border border-line bg-surface p-3 sm:p-4">
@@ -74,7 +81,7 @@ function MediaEditor({ item, documentId }: Readonly<{ item: ImportedMedia; docum
         <audio
           key={item.revision}
           aria-label={`Preview ${item.name}`}
-          className="w-full max-w-md dark:[color-scheme:dark]"
+          className="w-full max-w-md"
           controls
           preload="none"
           src={audioUrl(item)}

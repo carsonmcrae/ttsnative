@@ -10,6 +10,8 @@ import { Link, useSearchParams } from 'react-router';
 import { buttonClasses } from '@/components/ui/Button';
 import { Banner, EmptyState } from '@/components/ui/Feedback';
 
+const EXPECTED_REFUSALS = new Set(['pair', 'disk', 'processing', 'file']);
+
 function shareProblem(reason: string | null) {
   switch (reason) {
     case 'pair':
@@ -38,7 +40,9 @@ export default function ShareTargetPage() {
         </Link>
       }
     >
-      <Banner tone="error">{shareProblem(reason)}</Banner>
+      <Banner tone="error" report={reason && EXPECTED_REFUSALS.has(reason) ? false : undefined}>
+        {shareProblem(reason)}
+      </Banner>
     </EmptyState>
   );
 }

@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import Depends, Request
 
 from ltts.common import MB
+from ltts.custom_assistant_provider import CustomAssistantStore
 from ltts.db import Database
 from ltts.documents.bookmarks import BookmarkStore
 from ltts.documents.casting import CastingStore
@@ -23,6 +24,7 @@ from ltts.documents.collections import CollectionStore
 from ltts.documents.delivery import Sentence
 from ltts.documents.details import DocumentDetailsStore
 from ltts.documents.folders import FolderStore
+from ltts.documents.ignored_text import IgnoredTextStore
 from ltts.documents.repository import DocumentRepository
 from ltts.documents.service import DocumentService
 from ltts.documents.shelf import ShelfStore
@@ -36,6 +38,7 @@ from ltts.lan.service import LanService
 from ltts.library.catalog import Catalog, LibraryStores
 from ltts.library.preset_service import PresetService, PresetStores
 from ltts.library.presets import load_presets
+from ltts.manuscript_backup import ManuscriptProtection
 from ltts.modelstore.store import ModelStore
 from ltts.pronunciation.store import PronunciationStore
 from ltts.secrets import SecretStore
@@ -67,6 +70,7 @@ class Services:
     settings: Settings
     db: Database
     jobs: JobManager
+    manuscript_protection: ManuscriptProtection
     document_repo: DocumentRepository
     document_service: DocumentService
     model_store: ModelStore
@@ -87,6 +91,7 @@ class Services:
     pronunciations: PronunciationStore
     bookmarks: BookmarkStore
     styling: StylingStore
+    ignored_text: IgnoredTextStore
     casting: CastingStore
     details: DocumentDetailsStore
     shelf: ShelfStore
@@ -97,6 +102,7 @@ class Services:
     audiobookshelf: Audiobookshelf
     speech_api: SpeechApi
     sfx: SoundEffectStore
+    custom_assistant: CustomAssistantStore
 
 
 def build_services(
@@ -161,10 +167,12 @@ def build_services(
     marks = MarkHooks(voice_finder(lambda: [(v.id, v.name) for v in registry.voices()]), styling.annotate)
     document_service = DocumentService(settings, documents, isolate=isolate_extraction, marks=marks)
     shelf = ShelfStore(db)
+    secrets = SecretStore(settings.path("secrets"))
     return Services(
         settings=settings,
         db=db,
         jobs=jobs,
+        manuscript_protection=ManuscriptProtection(settings, db),
         document_repo=documents,
         document_service=document_service,
         model_store=store,
@@ -185,6 +193,7 @@ def build_services(
         pronunciations=pronunciations,
         bookmarks=BookmarkStore(db),
         styling=styling,
+        ignored_text=styling.ignored_text,
         casting=casting,
         details=details,
         shelf=shelf,
@@ -198,9 +207,10 @@ def build_services(
             lambda: {voice.id for voice in registry.voices() if voice.available},
             load_presets(),
         ),
-        audiobookshelf=Audiobookshelf(db, SecretStore(settings.path("secrets"))),
+        audiobookshelf=Audiobookshelf(db, secrets),
         speech_api=SpeechApi(settings, speech_store, synthesis, registry),
         sfx=sfx,
+        custom_assistant=CustomAssistantStore(secrets),
     )
 
 

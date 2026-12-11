@@ -7,10 +7,9 @@
  */
 import { ImagePlus, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { describeError } from '@/api/client';
 import { useRemoveCover, useUploadCover } from '@/api/exportQueries';
 import { Button } from '@/components/ui/Button';
-import { Banner } from '@/components/ui/Feedback';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
 import { TOUCH } from '@/features/exports/exportText';
 
@@ -30,13 +29,13 @@ export function CoverPicker({
   const upload = useUploadCover(documentId);
   const remove = useRemoveCover(documentId);
   const input = useRef<HTMLInputElement>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const failed = (error: unknown) => setProblem(describeError(error));
+  const [problem, setProblem] = useState<{ validation: string } | { error: unknown } | null>(null);
+  const failed = (error: unknown) => setProblem({ error });
 
   const choose = (file: File) => {
     const found = coverProblem(file);
     upload.reset();
-    setProblem(found);
+    setProblem(found ? { validation: found } : null);
     if (!found) upload.mutate(file, { onError: failed });
   };
 
@@ -92,7 +91,12 @@ export function CoverPicker({
           ) : null}
         </div>
         <LargeFileWarning bytes={upload.variables?.size} threshold={COVER_WARNING_BYTES} />
-        {problem ? <Banner tone="error">{problem}</Banner> : null}
+        {problem && 'validation' in problem ? (
+          <p role="alert" className="text-sm text-danger">
+            {problem.validation}
+          </p>
+        ) : null}
+        {problem && 'error' in problem ? <FailureBanner error={problem.error} /> : null}
       </div>
       <input
         ref={input}

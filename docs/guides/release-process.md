@@ -12,6 +12,9 @@ the [security policy](../../SECURITY.md) for reports that are still private.
 
 ## The flow
 
+For a reusable branch-to-production checklist with evidence fields and owner approval points, see
+the [branch closeout and release rollout guide](release-rollout.md).
+
 1. Development happens on a branch.
 2. The pull request adds a **change file** (`npm run change -- minor`) that declares its bump and its
    notes: plain-language entries for users, technical ones for developers. See
@@ -59,6 +62,8 @@ the [security policy](../../SECURITY.md) for reports that are still private.
    Keep any offline MSIX sideload results in the packaged-app test record. Merge the readiness
    evidence by itself, with every change after the candidate under `docs/readiness/X.Y.Z/`. A change
    to the code, release notes or build inputs requires a new candidate.
+   For 2.6.0, also check the [planned updater and backup protections](../architecture/desktop-and-releases.md#managed-recovery-roadmap)
+   in the integrated Direct and Store trials. Standalone version switching has its own later qualification.
 8. **Publishing** requires the maintainer's explicit approval. Tag the commit with the reviewed
    evidence, then push the tag.
 
@@ -76,7 +81,9 @@ the [security policy](../../SECURITY.md) for reports that are still private.
    the release description.
 10. ttsnative.com rebuilds with the new installer and release notes. Verify the public direct
     download and the in-app signed update from the previous published Windows installer. Confirm
-    that the update reopens TTSNative and preserves the trial library.
+    that the update reopens TTSNative and preserves the trial library. Verify the earlier installers,
+    checksums and notes shown by the [Windows download page](https://ttsnative.com/download/) against
+    the [retention policy](#windows-installer-retention).
 11. Once the direct release and website are verified, the maintainer can submit the unchanged MSIX
     from `ttsnative-store-package-<attempt>` to Partner Center. Microsoft certifies and signs the
     package for Store delivery. Record Microsoft certification and verify the delivered Store build
@@ -124,6 +131,28 @@ offered it) and fix forward with a patch version; never move or reuse a tag.
 
 Record packaged-app checks and Microsoft certification in the Store trial record. Use **After
 publishing** for the GitHub download, direct updater and website checks.
+
+### Book catalog downloads
+
+Windows downloads the exact EPUB described by the installed catalog. The original catalog still uses
+`v2.3.0`. When an edition needs a new download location, pin it to a protected version or catalog
+tag in this repository and keep older tags for existing installations.
+
+For the World English Bible, the maintainer creates and pushes `v2.6.0-books.1` on the post-merge
+`main` commit that includes the matching `apps/server/src/ltts/library/works/world-english-bible.epub`.
+Make the catalog tag available before the Windows candidate download test. The existing `v*` rules
+protect it from update and deletion. Its suffix keeps it outside the app-release workflow's tag trigger.
+When the EPUB bytes change, give the new catalog edition its own tag and retain the previous edition.
+
+Run the following after the catalog tag is public and before accepting the packaged download.
+The production release workflow repeats this check before it publishes. It uses real requests and
+the same byte-size and SHA-256 verification as the app. Ordinary automated tests use local fixtures.
+
+```bash
+node scripts/uv-run.mjs --cwd apps/server run --frozen python -I ../../scripts/library/verify_downloads.py
+```
+
+Record the installed-app checks alongside the [included-books acceptance checklist](../readiness/2.6.0/included-books/README.md).
 
 ### A pull request lands after the release branch was cut
 
@@ -231,6 +260,110 @@ Everything merged after 2.0.0 and before change files existed is described for d
 `[Unreleased]` in `CHANGELOG.md` and for users in `.changes/merged-since-2.0.0.md`; the next
 `release:prepare` folds both into that release. Branches started before change files existed should
 move any lines they added under `[Unreleased]` into a change file (user entries plus Technical).
+
+## Windows installer retention
+
+Keep the exact certified `TTSNative-Setup-<version>.exe`, `SHA256SUMS.txt`, updater signature,
+release notes and published provenance on each version's tagged GitHub Release. The Windows
+download page shows at least the three newest eligible stable installers when three exist. The
+current release leads when its installer is available, and the next eligible release fills each
+gap. The page links to the complete [GitHub release archive](https://github.com/carsonmcrae/ttsnative/releases).
+Keep earlier release assets on their own tags when they rotate off the page. GitHub Actions
+artifacts are temporary build records.
+
+The website's installer eligibility is based on publication and withdrawal. The
+[Windows compatibility record](windows-version-compatibility.md) tracks managed recovery eligibility
+separately for exact installed versions and channels. Verified historical installers can remain
+available through the website and archive even when managed recovery support is unknown.
+
+An eligible installer is a reachable official EXE with a GitHub SHA-256 digest on the matching
+stable tag. Website builds check release metadata and reachability without fetching the installer
+body. For release acceptance, compare the SHA-256 of the actual downloaded installer with both
+`SHA256SUMS.txt` and the certified candidate hash. Verify the matching detached updater signature
+with the release public key and retain the attestation. A GitHub metadata digest and a successful
+link probe do not establish that a downloaded copy passed either check.
+
+Run the verifier against the downloaded EXE, its matching `.sig`, and the checksum manifest from
+the same release. Compare the resulting SHA-256 with the candidate record and verify provenance
+with `gh attestation verify <installer> --repo carsonmcrae/ttsnative`.
+
+```sh
+node scripts/release/verify-update-signature.mjs <installer> <installer.sig> SHA256SUMS.txt
+```
+
+Preserve the original published bytes and issue a new release for fixes. Withdraw an installer
+only for a documented security or legal reason. The maintainer marks the affected release as a
+pre-release, records the withdrawal and any public advisory in the release notes, rebuilds the
+website, and checks the download and updater routes. If necessary, retire the affected binary
+through GitHub's release controls. Preserve the tagged record and corresponding source to the extent
+permitted by the withdrawal. [Security policy](../../SECURITY.md)
+
+## Persisted data and recovery compatibility
+
+For releases that change stored user data, preferences, documents, backups, voices or existing
+functionality, document which versions can read, edit and migrate each affected format. Update the
+[Windows version record](windows-version-compatibility.md) and release notes. Name specific fields,
+features and associated files that an older app cannot read or would discard on save. Record
+export or transfer options and whether a tested reverse migration can preserve all the affected
+data. Treat an unverified version pair as unknown.
+
+Use 2.6.0 as the baseline for persisted-data protection and future managed recovery compatibility.
+Preserve installed forward upgrades from supported source versions, including supported legacy
+upgrades. The 2.6.0 release retains the current format-3 installed trials from the latest published
+Direct package and 2.1.0 and 2.2.0. Those trials certify the current candidate's installed forward
+upgrades, isolated library recovery and failure handling. Qualify the standalone version-switching
+coordinator in a later release on its own installed evidence.
+
+Qualify managed recovery for exact supported version pairs and channels starting at 2.6.0. Add
+each eligible predecessor as supported releases become available until the window contains the
+candidate and its two newest eligible predecessors. Document any gaps for security withdrawal,
+unsupported channels or inconclusive compatibility. Treat recovery for versions before 2.6.0 as
+best effort. Preserve reports of what earlier versions do in the lab and keep their known safe
+isolation instructions. Historical managed recovery trials are optional for release readiness.
+
+Before an incompatible migration, verify a recoverable copy that includes the required originals,
+recordings, edits and export files. Document available-space needs, compatible restore formats,
+the recovery steps when the app cannot open and whether the user can retain an earlier version.
+The 2.6.0 [protection plan](../architecture/desktop-and-releases.md#managed-recovery-roadmap)
+requires the managed Direct update boundary to enforce verification and protect writes and unsaved
+drafts through installation. Verify that a missing, failed or superseded backup blocks the managed
+update and that an ordinary application exit accounts for unsaved Writing Desk work.
+
+For the planned automatic retention, keep the latest three verified pre-update **Complete** archives
+per library when three exist. Rotate only known managed Direct copies after another archive verifies.
+Defer removal when a managed archive is busy or removal fails. Preserve manual backups, archives of
+unknown origin, the last known-good copy and external manuscript protection. In the existing
+**Backup & recovery** list, identify automatic archives with their source app version and timestamp.
+Use the existing verification, download and staged restore actions. Verify selection and recovery
+on the installed candidate before describing this behavior as supported.
+
+Use automated migration, format, corruption and interruption tests for the changed boundaries.
+Run each claimed forward upgrade and managed recovery path on the exact installed Windows candidate
+with disposable profiles and synthetic fixtures. Record the tested installer hashes, library and
+backup schema, observed results and any unavailable paths. For a supported earlier installation,
+verify return to the newer library and preservation of the work in both profiles.
+For an unsupported rollback, document the verified recovery alternative and leave unpublished or
+untested paths unavailable. [Windows trial procedure](windows-preservation-trial.md#verify-earlier-version-recovery)
+
+For the first release with automatic manuscript protection, verify first-launch creation of the
+external folder and protection of an existing draft on the current candidate. Include a synthetic
+archive and its SHA-256 in the Direct and Store upgrade, repair, uninstall and reinstall trials.
+Compare it after application data erasure and each supported version switch as well. Restore it
+with a compatible new profile and compare the saved text, chapter order and metadata.
+[Manuscript protection contract](data-safety.md#automatic-manuscript-protection)
+
+For the first release with custom writing models, include a disposable local endpoint and synthetic
+API key in the candidate recovery trials. Check that a forward upgrade keeps the previous native
+model selection. On a compatible copied library, check that 2.5.0 can still open and change that
+native selection with the new custom preference row present. Verify that restoring a checkpoint or
+portable backup to a fresh profile requires entering and testing the endpoint again and that the
+original profile retains its connection. Record these results with the exact installed versions.
+Also test **Clear saved key** and **Disconnect** on the disposable profile. Check that the former
+keeps the endpoint and model while clearing the key, the latter removes the connection, and neither
+sends a test request. A fresh profile restored from backup should require configuring the endpoint,
+entering the key if required, and verifying again before making a writing request.
+The [2.6.0 assistant and automation checklist](../readiness/2.6.0/assistant-automation.md) assigns
+the installed and integrated checks to Active Development.
 
 ## Historical releases
 

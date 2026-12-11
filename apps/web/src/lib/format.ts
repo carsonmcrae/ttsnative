@@ -52,13 +52,29 @@ export function fileTypeLabel(type: string): string {
 }
 
 export function formatRelativeDate(iso: string | null | undefined, now: Date = new Date()): string {
-  if (!iso) return '';
-  const date = new Date(iso);
-  const days = Math.floor((now.getTime() - date.getTime()) / 86_400_000);
-  if (days <= 0) return 'Today';
-  if (days === 1) return 'Yesterday';
-  if (days < 7) return `${days} days ago`;
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  return createRelativeDateFormatter(now)(iso);
+}
+
+/** Share the current time and lazily reuse the local date format across a list of dates. */
+export function createRelativeDateFormatter(now = new Date()) {
+  const nowMs = now.getTime();
+  let olderDate: Intl.DateTimeFormat | undefined;
+  return (iso: string | null | undefined): string => {
+    if (!iso) return '';
+    const date = new Date(iso);
+    const at = date.getTime();
+    if (Number.isNaN(at)) return date.toLocaleDateString();
+    const days = Math.floor((nowMs - at) / 86_400_000);
+    if (days <= 0) return 'Today';
+    if (days === 1) return 'Yesterday';
+    if (days < 7) return `${days} days ago`;
+    olderDate ??= new Intl.DateTimeFormat(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+    return olderDate.format(date);
+  };
 }
 
 export function pluralize(count: number, singular: string, plural = `${singular}s`): string {

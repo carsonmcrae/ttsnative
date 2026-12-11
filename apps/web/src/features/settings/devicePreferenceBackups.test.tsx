@@ -9,6 +9,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { DICTATION_INPUT_KEY } from '@/lib/deviceSettings';
+import { decodeInterfaceSoundSettings, INTERFACE_SOUNDS_KEY } from '@/lib/interfaceSounds';
 import { DevicePreferenceBackups } from './DevicePreferenceBackups';
 import {
   collectDevicePreferences,
@@ -32,7 +33,12 @@ afterEach(() => {
 
 it('collects only supported preference values and retains the storage encoding on restore', async () => {
   const settings = {
-    theme: ['ltts.theme', 'dark'],
+    theme: ['ltts.theme', 'custom'],
+    customTheme: ['ltts.theme.custom', { base: 'forest-green', accent: 'teal' }],
+    backgroundDesign: [
+      'ltts.backgroundDesign',
+      { design: 'linen', intensity: 'subtle', spacing: 'wide' },
+    ],
     contrast: ['ltts.contrast', 'more'],
     readingText: [
       'ltts.readingText',
@@ -42,10 +48,15 @@ it('collects only supported preference values and retains the storage encoding o
         highlight: 'sentence',
         typeface: 'sans',
         letters: 'wide',
+        alignment: 'justify',
+        column: 'narrow',
+        indent: 'first-line',
       },
     ],
+    writingAppearance: ['ltts.writingAppearance', { canvas: 'plain', width: 'standard' }],
     readingControls: ['ttsnative.reader.reading-settings-open', true],
     narrationVolume: ['ltts.narrationVolume', 36],
+    interfaceSounds: [INTERFACE_SOUNDS_KEY, { mode: 'minimal', volume: 27 }],
     music: ['ltts.music', { volume: 17, trackId: 'imported:ambient-1' }],
     soundEffects: ['ltts.sfx', { volume: 52, intensity: 'minimal' }],
     voiceFavorites: ['ltts.voiceFavorites', ['kokoro:af_heart', 'custom:local-voice']],
@@ -74,7 +85,7 @@ it('collects only supported preference values and retains the storage encoding o
   });
   const reads = vi.spyOn(Storage.prototype, 'getItem');
   const backup = collectDevicePreferences();
-  expect(backup).toMatchObject({ count: 15, skipped: 0 });
+  expect(backup).toMatchObject({ count: 19, skipped: 0 });
   expect(reads.mock.calls.map(([key]) => key)).toEqual(expected.map(({ key }) => key));
   expect(JSON.parse(backup.text)).toEqual({
     format: FORMAT,
@@ -92,6 +103,19 @@ it('collects only supported preference values and retains the storage encoding o
     'private',
     'private',
   ]);
+});
+
+it.each([
+  [true, 'full'],
+  [false, 'off'],
+])('restores the earlier interface sounds setting %s', async (enabled, mode) => {
+  const changes = await previewDevicePreferences(
+    file({ interfaceSounds: { enabled, volume: 17 } }),
+  );
+  restoreDevicePreferences(changes);
+  expect(
+    decodeInterfaceSoundSettings(JSON.parse(localStorage.getItem(INTERFACE_SOUNDS_KEY)!)),
+  ).toEqual({ mode, volume: 17 });
 });
 
 it.each([
@@ -117,6 +141,8 @@ it.each([
   ],
   ['nested unknown property', contents({ music: { volume: 55, token: 'private' } }), 'unsupported'],
   ['nested invalid data', contents({ readingText: { size: 'unknown' } }), 'unsupported'],
+  ['invalid interface volume', contents({ interfaceSounds: { volume: -5 } }), 'unsupported'],
+  ['unknown custom theme accent', contents({ customTheme: { accent: '#ffffff' } }), 'unsupported'],
   ['empty preference object', contents({ recordingCleanup: {} }), 'unsupported'],
   ['scalar volume string', contents({ narrationVolume: '30' }), 'unsupported'],
   ['out of range volume', contents({ narrationVolume: 102 }), 'unsupported'],
@@ -135,6 +161,16 @@ it.each([
   const writes = vi.spyOn(Storage.prototype, 'setItem');
   await expect(previewDevicePreferences(new Blob([text]))).rejects.toThrow(message);
   expect(writes).not.toHaveBeenCalled();
+});
+
+it('reports an unreadable backup when the file adapter throws a raw failure', async () => {
+  const backup = new Blob(['{}']);
+  vi.spyOn(backup, 'slice').mockImplementation(() => {
+    throw 'Private adapter details';
+  });
+  await expect(previewDevicePreferences(backup)).rejects.toThrow(
+    'This device preferences file could not be read.',
+  );
 });
 
 it('recognizes legacy partial preferences and refuses to write a stale or untrusted preview', async () => {
@@ -221,14 +257,17 @@ it('reports storage errors in each direction and permits another attempt', async
   });
   await user.click(download);
   expect(screen.getByRole('alert')).toHaveTextContent('Browser storage is unavailable.');
+  expect(screen.getByRole('link', { name: 'Report on GitHub' })).toBeVisible();
   inaccessible.mockRestore();
   await user.upload(picker, file({ theme: 11 }));
   expect(await screen.findByRole('alert')).toHaveTextContent('unsupported device preference');
+  expect(screen.queryByRole('link', { name: 'Report on GitHub' })).not.toBeInTheDocument();
   await user.upload(picker, file({ theme: 'dark' }));
   const modal = within(await screen.findByRole('dialog', { name: 'Restore device preferences?' }));
   localStorage.setItem('ltts.theme', 'light');
   await user.click(modal.getByRole('button', { name: 'Restore preferences' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Device preferences changed');
+  expect(screen.queryByRole('link', { name: 'Report on GitHub' })).not.toBeInTheDocument();
   expect(localStorage.getItem('ltts.theme')).toBe('light');
 });
 

@@ -76,11 +76,7 @@ export const Textarea = forwardRef<
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(
   function Select({ className, children, ...rest }, ref) {
     return (
-      <select
-        ref={ref}
-        className={cn(CONTROL, 'h-10 min-w-0 cursor-pointer select-chevron pr-8', className)}
-        {...rest}
-      >
+      <select ref={ref} className={cn(CONTROL, 'h-10 min-w-0 cursor-pointer', className)} {...rest}>
         {children}
       </select>
     );
@@ -162,9 +158,9 @@ export function SwitchControl({
       onCheckedChange={onCheckedChange}
       aria-label={label}
       aria-describedby={describedBy}
-      className="relative h-6 w-11 shrink-0 rounded-full bg-surface-3 transition-colors data-[state=checked]:bg-accent"
+      className="relative h-6 w-11 shrink-0 rounded-full bg-muted transition-colors data-[state=checked]:bg-accent"
     >
-      <RadixSwitch.Thumb className="block size-5 translate-x-0.5 rounded-full bg-white shadow-soft transition-transform data-[state=checked]:translate-x-[22px]" />
+      <RadixSwitch.Thumb className="block size-5 translate-x-0.5 rounded-full bg-surface shadow-soft transition-transform data-[state=checked]:translate-x-[22px] data-[state=checked]:bg-accent-fg" />
     </RadixSwitch.Root>
   );
 }

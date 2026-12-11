@@ -8,6 +8,7 @@
  *   uninstalling differs between a Store copy and the direct install).
  * Does NOT belong: Updates from GitHub (updates.test.tsx).
  */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -46,10 +47,12 @@ function app(copy: typeof STORE | typeof DIRECT, erase: () => Promise<void> = as
   });
   const user = userEvent.setup();
   render(
-    <UpdatesProvider>
-      <UpdateNotice />
-      <AboutUpdates version="2.2.0" />
-    </UpdatesProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <UpdatesProvider>
+        <UpdateNotice />
+        <AboutUpdates version="2.2.0" />
+      </UpdatesProvider>
+    </QueryClientProvider>,
     { wrapper: MemoryRouter },
   );
   return user;

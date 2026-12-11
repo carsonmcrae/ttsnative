@@ -5,12 +5,13 @@
  * Scope: Inline markers, line markers, the draft limit and unavailable editor controls.
  * Does NOT belong: Markdown rendering, exports, or persistent manuscript storage.
  */
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { expect, it, vi } from 'vitest';
+import { useWritingAppearance } from '@/lib/writingAppearance';
 import { stubDictation } from '@/test/dictation';
-import { ChapterMarkdownField } from './ChapterTextField';
+import { ChapterMarkdownField, ChapterTextField } from './ChapterTextField';
 import { CHAPTER_TEXT_LIMIT } from './manuscriptData';
 
 function openChapter(initial: string) {
@@ -30,6 +31,29 @@ function action(name: string) {
     name,
   });
 }
+
+it('restyles the live visual and Markdown editors without applying manuscript formatting', async () => {
+  const update = vi.fn();
+  const { result } = renderHook(useWritingAppearance);
+  const { container } = render(<ChapterTextField value="A quiet night" onChange={update} />);
+  const canvas = container.querySelector<HTMLElement>('.writing-desk-text')!;
+  const visual = screen.getByRole('textbox', { name: 'Chapter text' });
+  act(() => result.current[1]({ canvas: 'paper', size: 'xlarge', width: 'narrow' }));
+  expect(canvas).toHaveAttribute('data-writing-canvas', 'paper');
+  expect(canvas.style.getPropertyValue('--writing-size')).toBe('1.4rem');
+  expect(canvas.style.getPropertyValue('--writing-width')).toBe('52ch');
+  expect(screen.getByRole('textbox', { name: 'Chapter text' })).toBe(visual);
+  expect(visual).toHaveTextContent('A quiet night');
+
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Markdown source' }));
+  const source = screen.getByRole('textbox', { name: 'Chapter text' });
+  expect(source).toHaveValue('A quiet night');
+  expect(source.closest('.writing-desk-text')).toBe(canvas);
+  act(() => result.current[2]());
+  expect(canvas).toHaveAttribute('data-writing-canvas', 'theme');
+  expect(source).toHaveValue('A quiet night');
+  expect(update).not.toHaveBeenCalled();
+});
 
 it('bolds selected words without moving surrounding whitespace and restores the selection', async () => {
   const { user, field } = openChapter('A quiet night');

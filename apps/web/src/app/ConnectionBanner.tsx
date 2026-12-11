@@ -15,7 +15,9 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { api, ApiError } from '@/api/client';
 import { isServerReachable, subscribeToConnection } from '@/api/connection';
 import { Button } from '@/components/ui/Button';
+import { ErrorReference } from '@/components/ui/ErrorReference';
 import { StatusRegion } from '@/components/ui/Feedback';
+import { reportError } from '@/lib/errorReports';
 
 const EXPLAIN_AFTER = 2; // failed checks
 
@@ -25,23 +27,25 @@ const waitAfter = (failures: number) => Math.min(1000 * 2 ** failures, 30_000);
 interface Round {
   failures: number;
   wait: number;
+  error: ApiError | null;
 }
 
 /** One more failed check: wait longer before the next. */
-const failedAgain = ({ failures }: Round): Round => ({
+const failedAgain = ({ failures, error }: Round, failure: ApiError): Round => ({
   failures: failures + 1,
   wait: waitAfter(failures + 1),
+  error: error ?? failure,
 });
 
 function Reconnecting() {
-  const [round, setRound] = useState<Round>({ failures: 0, wait: waitAfter(0) });
+  const [round, setRound] = useState<Round>({ failures: 0, wait: waitAfter(0), error: null });
   useEffect(() => {
     let cancelled = false;
     const timer = setTimeout(() => {
       // Any answer (even a refusal) means the server is back; this component then goes away.
       void api('/api/health').catch((error: unknown) => {
         if (cancelled || !(error instanceof ApiError && error.status === 0)) return;
-        setRound(failedAgain);
+        setRound((current) => failedAgain(current, error));
       });
     }, round.wait);
     return () => {
@@ -67,10 +71,15 @@ function Reconnecting() {
           size="sm"
           variant="ghost"
           className="max-sm:h-11"
-          onClick={() => setRound(({ failures }) => ({ failures, wait: 0 }))}
+          onClick={() => setRound((current) => ({ ...current, wait: 0 }))}
         >
           Retry now
         </Button>
+      ) : null}
+      {explain && round.error ? (
+        <div className="basis-full">
+          <ErrorReference report={reportError(round.error, 'http', 'network_error')} />
+        </div>
       ) : null}
     </div>
   );

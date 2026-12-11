@@ -32,6 +32,7 @@ export const keys = {
   documents: ['documents'] as const,
   document: (id: string) => ['documents', id] as const,
   section: (id: string, index: number) => ['documents', id, 'sections', index] as const,
+  ignoredText: (id: string) => ['documents', id, 'ignored-text'] as const,
   voices: ['voices'] as const,
   engines: ['engines'] as const,
   job: (id: string) => ['jobs', id] as const,
@@ -63,7 +64,8 @@ export function useDocument(id: string | undefined) {
 export function useSection(id: string | undefined, index: number | undefined) {
   return useQuery({
     queryKey: keys.section(id ?? '', index ?? -1),
-    queryFn: () => api<SectionContent>(`/api/documents/${id}/sections/${index}`),
+    queryFn: ({ signal }) =>
+      api<SectionContent>(`/api/documents/${id}/sections/${index}`, { signal }),
     enabled: Boolean(id) && index !== undefined && index >= 0,
     staleTime: Infinity,
   });
@@ -208,8 +210,18 @@ export function useUpdateSection() {
 export function useDeleteDocument() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => api<void>(`/api/documents/${id}`, { method: 'DELETE' }),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.documents }),
+    mutationFn: ({ id, removeDownload }: { id: string; removeDownload: boolean }) =>
+      api<void>(`/api/documents/${id}`, {
+        method: 'DELETE',
+        query: { removeDownload: removeDownload || undefined },
+      }),
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: keys.documents }),
+        client.invalidateQueries({ queryKey: ['library'] }),
+        client.invalidateQueries({ queryKey: ['storage'] }),
+        client.invalidateQueries({ queryKey: ['global-search'] }),
+      ]),
   });
 }
 

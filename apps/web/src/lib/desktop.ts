@@ -37,9 +37,18 @@ export type CheckResult =
   | { status: 'failed'; message: string };
 
 export type InstallEvent =
+  | { event: 'backup' }
   | { event: 'downloading'; downloaded: number; total: number | null }
   | { event: 'verifying' }
   | { event: 'installing' };
+
+export interface OpenDocumentsResult {
+  lastImportedId: string | null;
+  failedFiles: number;
+  firstFailedFile: string | null;
+  firstFailure: string | null;
+  overflowed: boolean;
+}
 
 export function isDesktop(): boolean {
   return (globalThis as { __TTSNATIVE_DESKTOP__?: boolean }).__TTSNATIVE_DESKTOP__ === true;
@@ -51,16 +60,20 @@ export const desktop = {
   snooze: (version: string) => invoke<void>('update_snooze', { version }),
   setAutoCheck: (enabled: boolean) => invoke<void>('update_set_auto', { enabled }),
   openFolder: (which: 'data' | 'logs' | 'notices') => invoke<void>('open_folder', { which }),
-  openDocumentInfo: () => invoke<{ sizeBytes: number }>('open_document_info'),
-  takeOpenDocument: () => invoke<{ id: string }>('take_open_document'),
+  importOpenDocuments: (onProgress: (event: { sizeBytes: number }) => void) => {
+    const channel = new Channel<{ sizeBytes: number }>();
+    channel.onmessage = onProgress;
+    return invoke<OpenDocumentsResult>('import_open_documents', { onProgress: channel });
+  },
   windowAction: (action: 'minimize' | 'toggleMaximize' | 'close') => getCurrentWindow()[action](),
   setZoom: (factor: number) => getCurrentWebview().setZoom(factor),
+  setDraftDirty: (dirty: boolean) => invoke<void>('set_draft_dirty', { dirty }),
   /** Stops the server and closes the app; the user's folders are deleted once it has closed. */
   deleteUserData: () => invoke<void>('delete_user_data'),
   /** Downloads, verifies and starts the installer; on success the app closes and reopens itself. */
-  install: (onEvent: (event: InstallEvent) => void) => {
+  install: (version: string, onEvent: (event: InstallEvent) => void) => {
     const channel = new Channel<InstallEvent>();
     channel.onmessage = onEvent;
-    return invoke<void>('update_install', { onEvent: channel });
+    return invoke<void>('update_install', { version, onEvent: channel });
   },
 };

@@ -13,6 +13,8 @@ import { isShelfReady, useSendToShelf, useShelfSettings } from '@/api/exportQuer
 import { isJobActive, useJob } from '@/api/queries';
 import type { JobOut } from '@/api/types';
 import { Button } from '@/components/ui/Button';
+import { ErrorReference } from '@/components/ui/ErrorReference';
+import { reportError } from '@/lib/errorReports';
 import { TOUCH } from './exportText';
 
 function sendStatus(job: JobOut | undefined, error: unknown) {
@@ -30,7 +32,9 @@ export function SendToShelf({ exportId }: Readonly<{ exportId: string }>) {
   const upload = useJob(send.data?.id);
   if (!isShelfReady(settings.data)) return null;
   const sending = send.isPending || isJobActive(upload.data);
-  const status = sendStatus(upload.data, send.error);
+  const status = sendStatus(upload.data, send.error ?? upload.error);
+  const failure =
+    send.error ?? upload.error ?? (upload.data?.status === 'failed' ? upload.data : null);
   const sent = upload.data?.status === 'succeeded';
   return (
     <>
@@ -51,6 +55,13 @@ export function SendToShelf({ exportId }: Readonly<{ exportId: string }>) {
       >
         {status?.text}
       </p>
+      {failure ? (
+        <div className="basis-full">
+          <ErrorReference
+            report={reportError(failure, 'runtime', 'audiobookshelf_upload_failed')}
+          />
+        </div>
+      ) : null}
     </>
   );
 }

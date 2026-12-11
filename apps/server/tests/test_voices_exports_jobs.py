@@ -201,24 +201,28 @@ def test_a_job_restarted_while_its_last_run_still_finishes_keeps_one_place_and_t
     """After an unclean recovery a job can show as interrupted while its thread is still finishing."""
     jobs: JobManager = services.jobs
     release_first, second_started = threading.Event(), threading.Event()
+    release_second = threading.Event()
 
     def first(_ctx: JobContext) -> None:
-        release_first.wait(5)
+        release_first.wait()
 
     def second(ctx: JobContext) -> None:
         second_started.set()
-        while True:
-            ctx.check()
-            time.sleep(0.01)
+        release_second.wait()
+        ctx.check()
 
     job = jobs.submit(KIND, {}, first)
-    until(lambda: jobs.get(job.id).status == JobStatus.RUNNING)
-    assert jobs.recover() == 1  # as at start-up: the run looks interrupted, though its thread is alive
-    assert jobs.restart(job.id, second).status in (JobStatus.QUEUED, JobStatus.RUNNING)
-    assert second_started.wait(5) and jobs.occupancy(EXPORT_LANE) == (1, 0)  # both runs share the one place
-    release_first.set()
-    until(lambda: jobs.get(job.id).status == JobStatus.SUCCEEDED)  # the first run wrote its ending
-    jobs.cancel(job.id)  # reaches the run that is still going
+    try:
+        until(lambda: jobs.get(job.id).status == JobStatus.RUNNING)
+        assert jobs.recover() == 1  # as at start-up: the run looks interrupted, though its thread is alive
+        assert jobs.restart(job.id, second).status in (JobStatus.QUEUED, JobStatus.RUNNING)
+        assert second_started.wait(5) and jobs.occupancy(EXPORT_LANE) == (1, 0)
+        release_first.set()
+        until(lambda: jobs.get(job.id).status == JobStatus.SUCCEEDED)
+        jobs.cancel(job.id)  # reaches the run that is still going
+    finally:
+        release_first.set()
+        release_second.set()
     until(lambda: jobs.get(job.id).status == JobStatus.CANCELED)
     assert jobs.occupancy(EXPORT_LANE) == (0, 0)
 

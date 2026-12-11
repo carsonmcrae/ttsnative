@@ -221,7 +221,8 @@ def test_one_hundred_thousand_sentence_library_stays_responsive(
                 (identifier, f"Library volume {book}", identifier * 2),
             )
             conn.executemany(
-                "INSERT INTO segments VALUES (?, ?, 0, 0, 'paragraph', 'sentence', ?)",
+                """INSERT INTO segments (document_id,idx,section_idx,paragraph_idx,kind,boundary,text)
+                   VALUES (?, ?, 0, 0, 'paragraph', 'sentence', ?)""",
                 [(identifier, index, f"This is a common chapter. The sequence is {index}.") for index in range(200)],
             )
         conn.execute(

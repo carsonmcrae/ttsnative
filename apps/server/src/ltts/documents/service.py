@@ -2,11 +2,8 @@
 # Copyright (c) 2026 Carson McRae
 """Purpose: Orchestrate document ingestion from a saved upload or pasted text to stored segments.
 
-Scope: Enforces document-count and concurrency limits, verifies the real file type, runs the
-sandboxed extractor, segments the result, runs the automatic cleanup (``cleanup.py``: what to skip
-and which footnote and citation markers to leave unread, stored with the document and noted in its
-warnings) and persists it. Web pages are fetched (``url_import``) and then read like an uploaded HTML file.
-Temporary files are always removed.
+Scope: Verify formats and capacity, run sandboxed extraction and cleanup, and store segments and warnings.
+Web imports share the HTML pipeline. Temporary files are always removed.
 Does NOT belong: HTTP concerns (``router.py``) or parsing (``extract_*``).
 """
 
@@ -24,7 +21,10 @@ from typing import NamedTuple, cast
 from ltts.common import MB, ensure_free_space, new_id
 from ltts.config import Settings
 from ltts.documents import cleanup
-from ltts.documents.cleanup_store import Annotation, records
+from ltts.documents.authoring_preview import AuthoringPreview
+from ltts.documents.cleanup_store import records
+from ltts.documents.details import MAX_AUTHOR_CHARS
+from ltts.documents.emphasis import original_formats
 from ltts.documents.extract_html import decode_html
 from ltts.documents.extract_text import decode_bytes, text_paragraphs, text_to_extraction
 from ltts.documents.extractors import extract
@@ -36,7 +36,8 @@ from ltts.documents.markdown_review import (
     reading_sample,
 )
 from ltts.documents.normalize import clean_inline, word_count
-from ltts.documents.originals import PreviewFile, Source
+from ltts.documents.originals import PreviewFile, Source, display_filename
+from ltts.documents.page_cleanup import PAGE_EDGE_KIND
 from ltts.documents.repository import DocumentRepository
 from ltts.documents.sandbox import extract_isolated
 from ltts.documents.schemas import (
@@ -62,7 +63,7 @@ from ltts.documents.structures import (
     SectionInfo,
     Segment,
 )
-from ltts.documents.styling import KINDS
+from ltts.documents.styling import checked_annotations
 from ltts.documents.url_import import fetch_page
 from ltts.errors import BusyError, ConflictError, DocumentExtractionError, UnsupportedDocumentError
 
@@ -94,21 +95,6 @@ _BUSY_WAIT_S = 30.0
 _RECENT_PREVIEWS = MAX_PDF_REVIEW_RANGES
 _RECENT_MARKDOWN_DRAFTS = 4
 _SIMPLE_TTS_EXTENSIONS = frozenset({".txt", ".md", ".markdown", ".pdf", ".docx", ".epub"})
-
-
-def _checked(rows: list[Annotation]) -> list[Annotation]:
-    """The cleanup's annotations, checked like any other before they are stored."""
-    for _, kind, value in rows:
-        if not KINDS[kind](value):
-            raise ValueError(f"invalid {kind} annotation")
-    return rows
-
-
-def display_filename(filename: str) -> str:
-    """A safe label for the UI: base name only, no control characters, bounded length."""
-    base = filename.replace("\\", "/").rsplit("/", 1)[-1]
-    cleaned = "".join(ch for ch in base if ch.isprintable()).strip()
-    return cleaned[:MAX_TITLE_CHARS] or "document"
 
 
 class DocumentService:
@@ -166,7 +152,7 @@ class DocumentService:
         try:
             limits = self._extraction_limits(preview)
             if max_text_chars is not None:
-                limits = replace(limits, max_text_chars=min(limits.max_text_chars, max_text_chars))
+                limits = replace(limits, max_text_chars=max_text_chars)
             if not self._isolate:
                 return extract(path, doc_type, title, limits)
             return extract_isolated(
@@ -180,7 +166,7 @@ class DocumentService:
         finally:
             self._slots.release()
 
-    def ingest_file(
+    def ingest_file(  # noqa: PLR0913 - Keep the provenance and optional metadata explicit.
         self,
         path: Path,
         filename: str,
@@ -189,15 +175,19 @@ class DocumentService:
         *,
         title: str | None = None,
         author: str | None = None,
+        verified_text_chars: int | None = None,
+        preview: AuthoringPreview | None = None,
     ) -> DocumentDetail:
+        """Import a file. A checksum-verified catalog edition may carry its measured text size."""
         try:
             self._check_capacity()
-            label = display_filename(filename)
+            label = display_filename(filename, MAX_TITLE_CHARS)
             doc_type = detect_type(path, label)
-            extraction = self._run_extraction(path, doc_type, Path(label).stem)
+            text_limit = max(self._settings.max_text_chars, verified_text_chars or 0)
+            extraction = self._run_extraction(path, doc_type, Path(label).stem, max_text_chars=text_limit)
             if title is not None:
                 extraction = replace(extraction, title=title)
-            return self._store(extraction, _Source(doc_type, label, size, sha256, path), author=author)
+            return self._store(extraction, _Source(doc_type, label, size, sha256, path), author=author, preview=preview)
         finally:
             path.unlink(missing_ok=True)
 
@@ -219,7 +209,7 @@ class DocumentService:
     def preview_markdown(self, path: Path, filename: str, size: int, sha256: str) -> MarkdownPreview:
         """Preview an upload without adding it to the library or changing the original bytes."""
         try:
-            label = display_filename(filename)
+            label = display_filename(filename, MAX_TITLE_CHARS)
             if detect_type(path, label) is not DocumentType.MARKDOWN:
                 raise UnsupportedDocumentError("Choose a Markdown file to review.", code="markdown_required")
             limit = self._markdown_draft_limit()
@@ -294,7 +284,7 @@ class DocumentService:
             code="simple_tts_text_limit",
         )
         try:
-            label = display_filename(filename)
+            label = display_filename(filename, MAX_TITLE_CHARS)
             if Path(label).suffix.lower() not in _SIMPLE_TTS_EXTENSIONS:
                 raise UnsupportedDocumentError(
                     "Choose a TXT, Markdown, PDF, DOCX, or EPUB file. Open other supported formats in the Library.",
@@ -320,7 +310,7 @@ class DocumentService:
         self, path: Path, filename: str, size: int, sha256: str, first: int, last: int | None
     ) -> PdfPreview:
         try:
-            label = display_filename(filename)
+            label = display_filename(filename, MAX_TITLE_CHARS)
             doc_type = detect_type(path, label)
             if doc_type is not DocumentType.PDF:
                 raise DocumentExtractionError("Choose a PDF to review its pages.", code="pdf_required")
@@ -447,6 +437,7 @@ class DocumentService:
         *,
         author: str | None = None,
         edited_markdown: str | None = None,
+        preview: AuthoringPreview | None = None,
     ) -> DocumentDetail:
         doc_type, filename, size, sha256, content = source
         segments, sections = segment_extraction(extraction)
@@ -463,6 +454,8 @@ class DocumentService:
         all_text = " ".join(s.text for s in segments)
         fallback = clean_inline(segments[0].text)[:60]
         title = clean_inline(extraction.title or "")[:MAX_TITLE_CHARS] or fallback or "Untitled"
+        source_author = clean_inline(extraction.author or "")[:MAX_AUTHOR_CHARS] or None
+        language = clean_inline(extraction.language or "")[:128] or None
         document_id = new_id()
         # The source and edited Markdown can occupy two copies until the WAL checkpoint.
         source_bytes = size + 4 * len(edited_markdown or "")
@@ -480,14 +473,20 @@ class DocumentService:
                 "segment_count": len(segments),
                 "warnings_json": json.dumps(warnings),
                 "source_sha256": sha256,
-                "formatting": json.dumps({k: asdict(v) for k, v in extraction.formatting.items()}),
+                "formatting": json.dumps(
+                    {k: asdict(v) for k, v in original_formats(segments, extraction.formatting).items()}
+                ),
                 "edited_markdown": edited_markdown,
+                "author": author if author is not None else source_author,
+                "language": language,
             },
             sections,
             segments,
-            _checked(records(findings)),
+            checked_annotations(
+                records(findings) + [(s.index, PAGE_EDGE_KIND, s.page_edge) for s in segments if s.page_edge]
+            ),
             source=content,
-            author=author,
+            preview=preview,
         )
         for annotation in marked:
             assert self._marks is not None  # noqa: S101 - annotations only come from speech marks
@@ -496,4 +495,4 @@ class DocumentService:
             "document stored",
             extra={"document_id": document_id, "type": doc_type.value, "segments": len(segments)},
         )
-        return self._repo.get(document_id)
+        return self._repo.get(document_id, opened=preview is None)

@@ -320,6 +320,12 @@ describe('Background music in the audio mixer', () => {
     expect(await within(library).findByRole('alert')).toHaveTextContent(
       'Couldn’t play “Quiet Study”.',
     );
+    const report = within(library).getByRole<HTMLAnchorElement>('link', {
+      name: 'Report on GitHub',
+    });
+    const diagnostics = new URL(report.href).searchParams.get('diagnostics');
+    expect(diagnostics).toContain('music_playback_failed');
+    expect(diagnostics).not.toContain('Quiet Study');
   });
 
   it('says so in a browser without Web Audio', async () => {

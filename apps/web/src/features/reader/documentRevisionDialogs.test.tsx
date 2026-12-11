@@ -28,6 +28,7 @@ const entry = {
   paragraphIndex: 0,
   before: 'Cat.',
   after: 'Cat ran.',
+  indentationChanged: false,
   active: true,
   action: 'edit' as const,
   createdAt: '2026-11-29T12:00:00Z',
@@ -52,6 +53,104 @@ function editDialogProps() {
 }
 
 describe('editing while the reader changes', () => {
+  it('keeps the editor open when the pending save receives a close request', async () => {
+    const user = userEvent.setup();
+    const props = { ...editDialogProps(), version: 0, selection: null };
+    const view = render(<DocumentEditDialog {...props} busy />);
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(props.onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Edit reading text' })).toBeVisible();
+    view.rerender(<DocumentEditDialog {...props} />);
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(props.onClose).toHaveBeenCalledOnce();
+  });
+
+  it('can undo and redo first-line indentation without changing the reading text', async () => {
+    const user = userEvent.setup();
+    const paragraphs = readerPassages([
+      { ...segments[0]!, paragraphIndex: 0, kind: 'paragraph', text: long },
+    ]);
+    const props = {
+      ...editDialogProps(),
+      passages: paragraphs,
+      selection: { passage: paragraphs[0]!, start: 0, end: 0 },
+      version: 0,
+    };
+    render(<DocumentEditDialog {...props} />);
+    const field = screen.getByLabelText<HTMLTextAreaElement>('Reading text');
+    const save = screen.getByRole('button', { name: 'Save edit' });
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(save).toBeDisabled();
+    expect(fireEvent.keyDown(field, { key: 'Tab', isComposing: true })).toBe(true);
+    expect(field).not.toHaveClass('indent-[1.5em]');
+    await user.tab();
+    expect(field).toHaveFocus();
+    expect(field).toHaveClass('indent-[1.5em]');
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 0]);
+    await user.tab();
+    expect(field).toHaveValue(long);
+    await user.keyboard('{Control>}z{/Control}');
+    expect(field).not.toHaveClass('indent-[1.5em]');
+    expect(save).toBeDisabled();
+    await user.keyboard('{Control>}y{/Control}');
+    expect(field).toHaveClass('indent-[1.5em]');
+    fireEvent.input(field, { target: { value: long + ' temporary' }, inputType: 'insertText' });
+    fireEvent.input(field, { target: { value: long }, inputType: 'historyUndo' });
+    expect(field).toHaveValue(long);
+    expect(field).toHaveClass('indent-[1.5em]');
+    field.setSelectionRange(2, 7, 'backward');
+    await user.tab({ shift: true });
+    expect(field).not.toHaveClass('indent-[1.5em]');
+    expect(field).toHaveValue(long);
+    expect([field.selectionStart, field.selectionEnd, field.selectionDirection]).toEqual([
+      2,
+      7,
+      'backward',
+    ]);
+    await user.tab();
+    await user.click(save);
+    expect(props.onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ text: long, indentation: 'indent' }),
+    );
+  });
+
+  it('leaves Tab available for navigation when editing a heading', async () => {
+    const user = userEvent.setup();
+    const props = editDialogProps();
+    const heading = readerPassages([
+      { ...segments[0]!, paragraphIndex: 0, kind: 'heading', text: 'A heading' },
+    ]);
+    render(<DocumentEditDialog {...props} passages={heading} selection={null} version={0} />);
+    const field = screen.getByLabelText<HTMLTextAreaElement>('Reading text');
+    await user.click(field);
+    await user.tab();
+    expect(field).not.toHaveFocus();
+    expect(field).toHaveValue('A heading');
+    fireEvent.change(field, { target: { value: 'A revised heading' } });
+    await user.click(field);
+    await user.keyboard('{Escape}');
+    expect(props.onClose).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: 'A heading' } });
+    await user.keyboard('{Escape}');
+    expect(props.onClose).toHaveBeenCalledOnce();
+  });
+
+  it('releases captured Tab after Escape while the reading text is focused', async () => {
+    const user = userEvent.setup();
+    const props = editDialogProps();
+    const paragraphs = readerPassages([
+      { ...segments[0]!, paragraphIndex: 0, kind: 'paragraph', text: 'A paragraph.' },
+    ]);
+    render(<DocumentEditDialog {...props} passages={paragraphs} selection={null} version={0} />);
+    const field = screen.getByLabelText('Reading text');
+    await user.click(field);
+    await user.keyboard('{Escape}');
+    expect(field).toHaveFocus();
+    expect(props.onClose).not.toHaveBeenCalled();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+  });
+
   it('focuses the selected range and retains a stale draft for copying', async () => {
     const user = userEvent.setup();
     const props = {
@@ -90,7 +189,10 @@ describe('editing while the reader changes', () => {
     expect(props.onClose).not.toHaveBeenCalled();
     view.rerender(<DocumentEditDialog {...props} error={new Error('Save problem')} />);
     expect(screen.getByText('Save problem')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Report on GitHub' })).toBeVisible();
     await user.keyboard('{Escape}');
+    expect(props.onClose).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(props.onClose).toHaveBeenCalledOnce();
     expect(props.onSave).not.toHaveBeenCalled();
   });

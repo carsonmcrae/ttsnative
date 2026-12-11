@@ -8,11 +8,10 @@
 import { ChevronDown } from 'lucide-react';
 import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useState } from 'react';
-import { describeError } from '@/api/client';
 import type { EditorState, EditOut, RestoreRequest, SectionOut } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
-import { Banner, StatusRegion } from '@/components/ui/Feedback';
+import { StatusRegion } from '@/components/ui/Feedback';
 
 const ACTIONS: Readonly<Record<EditOut['action'], string>> = {
   edit: 'Edit',
@@ -94,9 +93,7 @@ function HistoryEntries({
 >) {
   if (!editor)
     return loadingError ? (
-      <Banner tone="error" action={<Button onClick={onRetry}>Retry</Button>}>
-        {describeError(loadingError)}
-      </Banner>
+      <FailureBanner error={loadingError} action={<Button onClick={onRetry}>Retry</Button>} />
     ) : (
       <StatusRegion label="Loading edit history">Loading edit history…</StatusRegion>
     );
@@ -145,7 +142,10 @@ function HistoryEntries({
                 <time dateTime={edit.createdAt}>{new Date(edit.createdAt).toLocaleString()}</time>
                 {edit.action === 'edit' && status}
               </p>
-              <ChangeText edit={edit} />
+              {edit.indentationChanged ? (
+                <p className="text-sm">Paragraph indentation changed.</p>
+              ) : null}
+              {edit.before !== edit.after ? <ChangeText edit={edit} /> : null}
               {edit.action === 'edit' ? (
                 <Button
                   className="justify-self-start"
@@ -184,7 +184,7 @@ export function DocumentHistoryDialog({
       title={restore ? RESTORE_TITLES[restore] : 'Edit history'}
       description={
         restore
-          ? 'This restores the text and keeps its edit history. Comments whose passages change may become detached.'
+          ? 'This restores the text and paragraph indentation and keeps the edit history. Comments whose passages change may become detached.'
           : undefined
       }
       size="lg"

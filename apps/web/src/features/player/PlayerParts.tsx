@@ -19,26 +19,31 @@ import {
 import { Link } from 'react-router';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
+import { ErrorReference } from '@/components/ui/ErrorReference';
 import { OptionList, Popover } from '@/components/ui/Menu';
 import { Slider } from '@/components/ui/Slider';
+import { reportError } from '@/lib/errorReports';
 import { formatClock } from '@/lib/format';
 import type { PlaybackController, PlayerError } from './controller';
 import { SHORTCUTS, SPEEDS } from './useShortcuts';
 
 /** Errors fixed in Settings → Engines & models rather than by retrying. */
 const SETTINGS_ERRORS = new Set(['engine_not_installed', 'model_damaged']);
+const PLAYBACK_FAILURE = { code: 'playback_error', message: 'Playback failed.' };
 
 export function ErrorStrip({
   error,
   onRetry,
 }: Readonly<{ error: PlayerError | null; onRetry: () => void }>) {
+  const failure = error ?? PLAYBACK_FAILURE;
   return (
     <div
       className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-line bg-danger-soft px-4 py-2 text-sm"
       role="alert"
     >
-      <span>{error?.message ?? 'Playback failed.'}</span>
-      {SETTINGS_ERRORS.has(error?.code ?? '') ? (
+      <span>{failure.message}</span>
+      <ErrorReference report={error?.report ?? reportError(failure, 'runtime', failure.code)} />
+      {SETTINGS_ERRORS.has(failure.code) ? (
         <Link
           to="/settings#engines"
           className="font-medium text-accent-text underline-offset-2 hover:underline"
@@ -80,6 +85,7 @@ export function Transport({
       />
       <IconButton
         label={playing ? 'Pause' : 'Play'}
+        data-interface-sound={playing ? 'pause' : 'play'}
         variant="primary"
         size="lg"
         className="rounded-full"
@@ -137,6 +143,32 @@ interface PositionProps {
   totalSeconds: number;
   onScrub: (value: number) => void;
   onCommit: (value: number) => void;
+}
+
+export function ClipPosition({
+  currentTime,
+  duration,
+  onSeek,
+}: Readonly<{
+  currentTime: number;
+  duration: number;
+  onSeek: (seconds: number) => void;
+}>) {
+  return (
+    <div className="flex min-w-0 grow basis-60 items-center gap-3 text-xs text-muted tabular-nums">
+      <span aria-hidden="true">{formatClock(currentTime)}</span>
+      <Slider
+        label="Position in audio"
+        min={0}
+        max={duration}
+        step={0.1}
+        value={Math.min(currentTime, duration)}
+        valueText={formatClock}
+        onChange={onSeek}
+      />
+      <span aria-hidden="true">{formatClock(duration)}</span>
+    </div>
+  );
 }
 
 export function PositionSlider({

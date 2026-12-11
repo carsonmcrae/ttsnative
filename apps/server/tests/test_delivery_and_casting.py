@@ -82,6 +82,11 @@ def test_a_quotation_over_several_sentences_keeps_its_speaker() -> None:
     assert characters(lines) == [("Nicole", 2)]
 
 
+def test_imported_question_mark_sets_dialogue_delivery() -> None:
+    lines = analyse([Sentence(0, 0, "paragraph", "«Is that Jess’s book⁉»")])
+    assert lines[0].dialogue and lines[0].style == QUESTION
+
+
 def test_pronouns_and_common_words_are_never_names() -> None:
     lines = lines_of('"Hello," she said.', '"Hi," The said.', '"Go," said Someone.')
     assert all(line.speaker is None for line in lines.values())  # type: ignore[attr-defined]

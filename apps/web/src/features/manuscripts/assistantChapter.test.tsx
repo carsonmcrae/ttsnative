@@ -51,7 +51,7 @@ function holdResponse() {
 async function openAssistant(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('button', { name: 'TTSNative Assistant' }));
   expect(screen.getByRole('textbox', { name: 'Ask the assistant' })).toBeVisible();
-  await user.click(screen.getByRole('button', { name: 'Use a local AI model' }));
+  await user.click(screen.getByRole('button', { name: 'Use a writing model' }));
 }
 
 async function openWithReply(overrides: Record<string, unknown> = {}) {
@@ -73,7 +73,7 @@ async function openWithReply(overrides: Record<string, unknown> = {}) {
   const user = userEvent.setup();
   await openAssistant(user);
   expect(screen.queryByRole('button', { name: 'Insert reply in chapter' })).not.toBeInTheDocument();
-  await screen.findByRole('combobox', { name: 'Local model' });
+  await screen.findByRole('combobox', { name: 'Writing model' });
   await user.type(screen.getByLabelText('Ask the assistant'), 'Suggest a new line.');
   await user.click(screen.getByRole('button', { name: 'Send' }));
   expect(await screen.findByText(reply)).toBeVisible();
@@ -171,7 +171,7 @@ it('guards chat submission and includes only recent history that fits the contex
   expect(posted()).toHaveLength(0);
 
   models.release(json(runtimeSetup()));
-  await screen.findByRole('combobox', { name: 'Local model' });
+  await screen.findByRole('combobox', { name: 'Writing model' });
   const input = screen.getByLabelText('Ask the assistant');
   const send = () => screen.getByRole('button', { name: 'Send' });
   const form = send().closest('form')!;

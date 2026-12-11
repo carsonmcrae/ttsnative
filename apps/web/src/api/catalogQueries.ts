@@ -24,10 +24,11 @@ export function useBundledWorks(enabled: boolean) {
   });
 }
 
-export function useIncludedBooks() {
+export function useIncludedBooks(enabled = true) {
   return useQuery({
     queryKey: includedKey,
     queryFn: () => api<IncludedBooksStatus>('/api/library/works/settings'),
+    enabled,
   });
 }
 
@@ -40,19 +41,21 @@ export function useUpdateIncludedBooks() {
   });
 }
 
-export function useRemoveBookDownloads(workId?: string) {
+export function useRemoveBookDownloads() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () =>
+    mutationFn: (workId?: string) =>
       api<IncludedBooksStatus>('/api/library/works/downloads', {
         method: 'DELETE',
         query: { workId },
       }),
-    onSuccess: (books) => {
-      client.setQueryData(includedKey, books);
-      void client.invalidateQueries({ queryKey: worksKey });
-      void client.invalidateQueries({ queryKey: ['storage'] });
-    },
+    onSuccess: (books) => client.setQueryData(includedKey, books),
+    onSettled: (_books, error) =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: worksKey }),
+        client.invalidateQueries({ queryKey: ['storage'] }),
+        error && client.invalidateQueries({ queryKey: includedKey }),
+      ]),
   });
 }
 

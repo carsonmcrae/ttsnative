@@ -28,8 +28,9 @@ ask the user to check the app or upgrade to an agent-protocol-1 build. Do not re
 ## App automation
 
 On a TTSNative build with the operation catalog, run scripts/ttsnative-cli.mjs with `operations` to discover the
-available named operations. Use `call NAME --input-json JSON` to invoke one. Standard local MCP
-clients can launch `scripts/ttsnative-mcp.mjs` using Node.js 22.22 or later.
+available named operations. Use `call NAME --input-json JSON` to invoke one or `--input-json -` to
+read the JSON from stdin. Standard local MCP clients can launch `scripts/ttsnative-mcp.mjs` using
+Node.js 22.22 or later. Use `--only-tool NAME` for each operation you want the client to access.
 See [Local automation with TTSNative](https://github.com/carsonmcrae/ttsnative/blob/main/docs/guides/agent-automation.md)
 for the operation schema, per-tool file grants, and approvals.
 

@@ -16,23 +16,38 @@ from pathlib import Path
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
+from ltts.documents.emphasis import InlineText
 from ltts.documents.extract_text import decode_bytes, read_structured_source
-from ltts.documents.normalize import clean_inline
+from ltts.documents.markdown_indents import preserve_indents
 from ltts.documents.structures import Block, BlockKind, ExtractedSection, Extraction, ExtractionLimits
 
 
 def _inline_blocks(token: Token, heading_level: int | None) -> list[Block]:
-    lines: list[list[str]] = [[]]
+    lines = [InlineText()]
+    bold = italic = 0
     for child in token.children or []:
         if child.type in {"text", "code_inline", "image"}:
-            lines[-1].append(child.content)
+            lines[-1].add(child.content, (bool(bold), bool(italic)))
+        elif child.type in {"strong_open", "strong_close"}:
+            bold += 1 if child.type == "strong_open" else -1
+        elif child.type in {"em_open", "em_close"}:
+            italic += 1 if child.type == "em_open" else -1
         elif child.type == "softbreak" and heading_level is not None:
-            lines[-1].append(" ")
+            lines[-1].add(" ", (bool(bold), bool(italic)))
         elif child.type in {"softbreak", "hardbreak"}:
-            lines.append([])
-    readable = [line for parts in lines if (line := clean_inline("".join(parts)))]
+            lines.append(InlineText())
+    readable = [result for result in (line.finish() for line in lines) if result[0]]
     kind: BlockKind = "heading" if heading_level else "paragraph"
-    return [Block(kind, text, line_break=i + 1 < len(readable)) for i, text in enumerate(readable)]
+    return [
+        Block(
+            kind,
+            text,
+            line_break=i + 1 < len(readable),
+            emphasis=spans,
+            indentation="indent" if i == 0 and kind == "paragraph" and lines[0].has_indent() else None,
+        )
+        for i, (text, spans) in enumerate(readable)
+    ]
 
 
 class SectionBuilder:
@@ -60,7 +75,7 @@ class SectionBuilder:
 
 
 def markdown_to_extraction(source: str, title: str | None) -> Extraction:
-    tokens = MarkdownIt("commonmark", {"html": False}).parse(source)
+    tokens = preserve_indents(MarkdownIt("commonmark", {"html": False})).parse(source)
     builder = SectionBuilder(title)
     pending_heading: int | None = None
     for token in tokens:

@@ -11,24 +11,51 @@ import { PlaybackController, type MediaLike } from '@/features/player/controller
 
 export const SIMPLE_TTS_CHAR_LIMIT = 6000;
 const PREVIEW_CHAR_LIMIT = 400;
-const FIRST_CLIP_CHAR_LIMIT = 240;
+const sentences = new Intl.Segmenter('en', { granularity: 'sentence' });
 
-export function speechChunks(text: string): string[] {
+export function textFromPosition(text: string, cursor = 0, fromSentence: boolean): string {
+  if (!fromSentence) return text.slice(cursor);
+  return text.slice(sentences.segment(text).containing(cursor)?.index ?? cursor);
+}
+
+function splitLongSentence(text: string): string[] {
   const characters = Array.from(text.trim());
   const chunks: string[] = [];
   let offset = 0;
   while (offset < characters.length) {
-    // A shorter first clip plays sooner. The controller prepares subsequent clips while it plays.
-    const size = chunks.length === 0 ? FIRST_CLIP_CHAR_LIMIT : PREVIEW_CHAR_LIMIT;
-    const window = characters.slice(offset, offset + size);
+    const window = characters.slice(offset, offset + PREVIEW_CHAR_LIMIT);
     const next = characters[offset + window.length];
     const lastSpace =
       next && !/\s/u.test(next) ? window.findLastIndex((char) => /\s/u.test(char)) : -1;
-    const end = lastSpace > 0 ? lastSpace : window.length;
+    // Prefer a clause break sufficiently near the limit rather than cutting a phrase in two.
+    const clause = next
+      ? window.findLastIndex(
+          (char, i) =>
+            i >= window.length * 0.55 && /[,;:–—]/u.test(char) && /\s/u.test(window[i + 1] ?? next),
+        )
+      : -1;
+    const end = clause >= 0 ? clause + 1 : lastSpace > 0 ? lastSpace : window.length;
     const chunk = window.slice(0, end).join('').trim();
     if (chunk) chunks.push(chunk);
     offset += end;
   }
+  return chunks;
+}
+
+export function speechChunks(text: string): string[] {
+  // Batch whole sentences where possible. Only a sentence beyond the engine request limit splits.
+  const chunks: string[] = [];
+  let batch = '';
+  for (const { segment } of sentences.segment(text.trim())) {
+    if (Array.from(batch + segment).length > PREVIEW_CHAR_LIMIT) {
+      if (batch.trim()) chunks.push(batch.trim());
+      batch = '';
+    }
+    if (Array.from(segment.trim()).length > PREVIEW_CHAR_LIMIT)
+      chunks.push(...splitLongSentence(segment));
+    else batch += segment;
+  }
+  if (batch.trim()) chunks.push(batch.trim());
   return chunks;
 }
 
@@ -52,6 +79,7 @@ export function createSimplePlayback(media: MediaLike) {
   function start(text: string, voiceId: string) {
     controller.unload();
     chunks = speechChunks(text);
+    if (!chunks.length) return Promise.resolve();
     void controller.setVoice(voiceId);
     controller.setVolume(readNarrationVolume() / 100);
     return controller.load(
@@ -67,5 +95,5 @@ export function createSimplePlayback(media: MediaLike) {
     );
   }
 
-  return { controller, start };
+  return { controller, start, passageAt: (index: number) => chunks[index] };
 }

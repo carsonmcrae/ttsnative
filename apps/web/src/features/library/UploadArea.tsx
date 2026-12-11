@@ -20,6 +20,7 @@ import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
 import { Popover } from '@/components/ui/Menu';
 import { IndeterminateBar } from '@/components/ui/Spinner';
 import { cn } from '@/lib/cn';
+import { announceBatch, announceOperation, operationCallback } from '@/lib/operationSounds';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { SpeechMarksOption } from './SpeechMarksOption';
 
@@ -115,6 +116,7 @@ export function useDocumentIntake() {
         if (single && 'documentId' in outcome && active.current) {
           busy.current = false;
           setState(null);
+          announceOperation('completed');
           void navigate(`/read/${outcome.documentId}`);
           return;
         }
@@ -122,7 +124,14 @@ export function useDocumentIntake() {
         if (stop) break;
       }
       busy.current = false;
-      if (active.current) setState({ kind: 'finished', outcomes, total });
+      if (active.current) {
+        announceBatch(
+          outcomes.filter((outcome) => 'documentId' in outcome).length,
+          total,
+          'completed',
+        );
+        setState({ kind: 'finished', outcomes, total });
+      }
     },
     [markdownFile, navigate, upload],
   );
@@ -149,11 +158,13 @@ export function PasteTextDialog({
       { text, speechMarks: marks, ...(title.trim() ? { title: title.trim() } : {}) },
       {
         onSuccess: (document) => {
+          announceOperation('completed');
           onOpenChange(false);
           setText('');
           setTitle('');
           void navigate(`/read/${document.id}`);
         },
+        onError: operationCallback('failed'),
       },
     );
   return (
@@ -265,7 +276,11 @@ export function DropTarget({ onFiles, busy, children, className }: Readonly<Drop
   const [zone, setZone] = useState<HTMLDivElement | null>(null);
   const dragging = useFileDrop(zone, onFiles);
   return (
-    <div ref={setZone} className={cn('relative', className)}>
+    <div
+      ref={setZone}
+      data-interface-file-drop={!busy || undefined}
+      className={cn('relative', className)}
+    >
       {children}
       {dragging ? (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-[var(--radius-xl)] border-2 border-dashed border-accent bg-accent-soft/90">

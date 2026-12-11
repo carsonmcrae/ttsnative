@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Distinguish built-in app commands from optional local model chat.
+ * Purpose: Distinguish built-in app commands from optional writing model chat.
  * Scope: Command examples, mode switching, and model selection.
  * Does NOT belong: Running commands, granting permissions, or obtaining setup data.
  */
@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { Field, Select } from '@/components/ui/Field';
 import type { AssistantSetupStatus } from './queries';
 
-export interface LocalChatModel {
+export interface WritingChatModel {
   setup: AssistantSetupStatus;
   name: string;
   change: (name: string) => void;
@@ -23,7 +23,7 @@ export function AssistantChatMode({
   onChooseModel,
   onCommands,
 }: Readonly<{
-  model?: LocalChatModel | undefined;
+  model?: WritingChatModel | undefined;
   busy: boolean;
   onChooseModel: () => void;
   onCommands: () => void;
@@ -39,7 +39,7 @@ export function AssistantChatMode({
           disabled={busy}
           onClick={onChooseModel}
         >
-          Use a local AI model
+          Use a writing model
         </Button>
       </div>
     );
@@ -57,7 +57,7 @@ export function AssistantChatMode({
         Use app commands
       </Button>
       <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
-        <Field label="Local model">
+        <Field label="Writing model">
           {({ id }) => (
             <Select
               id={id}

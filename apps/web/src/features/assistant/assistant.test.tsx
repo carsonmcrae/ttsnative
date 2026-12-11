@@ -18,7 +18,7 @@ const BASE = '/api/local-assistant';
 const path = (name: string) => BASE + name;
 async function open(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('button', { name: 'TTSNative Assistant' }));
-  const choose = screen.queryByRole('button', { name: 'Use a local AI model' });
+  const choose = screen.queryByRole('button', { name: 'Use a writing model' });
   if (choose) await user.click(choose);
 }
 const verifiedTools = {
@@ -106,7 +106,7 @@ it('sends selected text deliberately, keeps history when switching models, and s
   renderWithApp(<AssistantLauncher />);
   await open(user);
   await user.selectOptions(
-    await screen.findByRole('combobox', { name: 'Local model' }),
+    await screen.findByRole('combobox', { name: 'Writing model' }),
     anotherModel,
   );
   await user.type(screen.getByLabelText('Ask the assistant'), 'Revise this paragraph.');
@@ -262,6 +262,9 @@ it('serializes review with chat, retries a failed decision, and rejects an inval
   await user.click(decline.getByRole('button', { name: 'Decline action' }));
   expect(await screen.findByText('Declined')).toBeVisible();
   expect(screen.getByText('Draft skipped.')).toBeVisible();
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { name: 'TTSNative Assistant' })).toHaveFocus(),
+  );
   const remaining = screen.getByRole('button', { name: 'Review action' });
   await user.click(remaining);
   await user.click(
@@ -352,7 +355,7 @@ it('lets the owner turn off saved chat, verified actions and inference independe
   expect(actions).toBeChecked();
   await user.click(actions);
   await waitFor(() => expect(actions).not.toBeChecked());
-  await user.click(screen.getByRole('switch', { name: 'Allow local inference' }));
+  await user.click(screen.getByRole('switch', { name: 'Allow writing model' }));
   expect(await screen.findByText(/App commands are ready to use/)).toBeVisible();
   const saved = calls
     .filter(({ method }) => method === 'PUT')
@@ -368,4 +371,18 @@ it('lets the owner turn off saved chat, verified actions and inference independe
       enabled: false,
     },
   ]);
+});
+
+it('keeps verified app actions unavailable with an active custom writing provider', async () => {
+  mockApi({
+    ['GET ' + path('/settings')]: {
+      enabled: true,
+      selectedProvider: 'custom',
+      selectedModel: model,
+      allowAppActions: true,
+    },
+  });
+  renderWithApp(<AssistantSection />);
+  expect(await screen.findByRole('switch', { name: 'Allow writing model' })).toBeChecked();
+  expect(screen.queryByRole('switch', { name: 'Allow verified app actions' })).toBeNull();
 });

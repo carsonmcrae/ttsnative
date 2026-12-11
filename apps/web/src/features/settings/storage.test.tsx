@@ -9,7 +9,9 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as lan from '@/features/lan/LanIndicator';
-import { json, mockApi, renderWithApp } from '@/test/render';
+import type { usePlayer } from '@/features/player/PlayerProvider';
+import * as operationSounds from '@/lib/operationSounds';
+import { documentDetail, json, mockApi, PlayerSpy, renderWithApp } from '@/test/render';
 import { StorageSection } from './SystemSections';
 
 const url = '/api/system/storage';
@@ -28,8 +30,8 @@ const overview = {
 function setup(overrides: Record<string, unknown> = {}) {
   const { calls } = mockApi({ ['GET ' + url]: overview, ...overrides });
   const user = userEvent.setup();
-  renderWithApp(<StorageSection />);
-  return { user, calls };
+  const { queryClient } = renderWithApp(<StorageSection />);
+  return { user, calls, queryClient };
 }
 afterEach(() => {
   vi.restoreAllMocks();
@@ -59,6 +61,49 @@ it('reports sizes and active or locked clips after confirmed cache clearing', as
   );
   expect(calls.filter((call) => call.path === url)).toHaveLength(2);
 });
+
+it.each([
+  {
+    failedEntries: 2,
+    activeEntries: 0,
+    removedEntries: 0,
+    cue: 'failed',
+    message: '2 items could not be removed',
+  },
+  {
+    failedEntries: 0,
+    activeEntries: 2,
+    removedEntries: 0,
+    cue: null,
+    message: '2 active items kept',
+  },
+  {
+    failedEntries: 0,
+    activeEntries: 0,
+    removedEntries: 2,
+    cue: 'deleted',
+    message: '2 files removed',
+  },
+])(
+  'distinguishes cache removal outcomes (%#)',
+  async ({ failedEntries, activeEntries, removedEntries, cue, message }) => {
+    const announcement = vi.spyOn(operationSounds, 'announceOperation');
+    const { user } = setup({
+      'POST /api/system/cache/clear': {
+        failedEntries,
+        activeEntries,
+        removedEntries,
+        recoveredBytes: 0,
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Clear audio cache' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Clear the audio cache?' });
+    await user.click(within(confirm).getByRole('button', { name: 'Clear cache' }));
+    const result = await screen.findByText(/\d+ files removed/);
+    expect(result).toHaveTextContent(message);
+    expect(announcement.mock.calls).toEqual(cue ? [[cue]] : []);
+  },
+);
 
 it('validates allocations, confirms a shrink and restores the recommendation', async () => {
   let limit = overview.cacheLimitBytes;
@@ -111,9 +156,11 @@ it('requires review of the named completed export and shows deletion errors', as
   expect(within(confirm).getByText(/Chapter one.wav/)).toBeVisible();
   await user.click(within(confirm).getByRole('button', { name: 'Remove file' }));
   expect(await screen.findByText('This export changed.')).toBeVisible();
-  expect(calls.filter((c) => c.method === 'POST').map((c) => JSON.parse(String(c.body)))).toEqual([
-    { category: 'exports', itemId: item.id },
-  ]);
+  expect(
+    calls
+      .filter((c) => c.method === 'POST' && c.path === url + '/cleanup')
+      .map((c) => JSON.parse(String(c.body))),
+  ).toEqual([{ category: 'exports', itemId: item.id }]);
 });
 
 it('retries partial inventory, pages retained originals and keeps file removal off source records', async () => {
@@ -323,7 +370,7 @@ it('shows loading, retry and empty states for managed copies and upload history'
 
 it('confirms whole-document and download deletion separately from original-file retention', async () => {
   const id = 'd'.repeat(32);
-  const { user, calls } = setup({
+  const { user, calls, queryClient } = setup({
     ['GET ' + url]: {
       ...overview,
       categories: [
@@ -350,18 +397,89 @@ it('confirms whole-document and download deletion separately from original-file 
   await user.click(screen.getByRole('button', { name: /Original imported files/ }));
   await user.click(await screen.findByRole('button', { name: 'Delete Paper' }));
   const document = within(screen.getByRole('dialog', { name: 'Delete this document?' }));
-  expect(document.getByText(/source, edits, comments and reading progress/)).toHaveTextContent(
+  expect(document.getByText(/retained source, reading text and progress/)).toHaveTextContent(
     'Paper',
   );
   await user.click(document.getByRole('button', { name: 'Delete document' }));
   expect(await screen.findByText('Document deleted.')).toBeVisible();
+  const catalogKeys = [
+    ['library', 'works'],
+    ['library', 'included-books'],
+  ];
+  for (const key of catalogKeys) queryClient.setQueryData(key, {});
   await user.click(screen.getByRole('button', { name: /On-demand book downloads/ }));
   await user.click(screen.getByRole('button', { name: 'Remove book downloads' }));
   const books = within(screen.getByRole('dialog', { name: 'Remove included book downloads?' }));
   await user.click(books.getByRole('button', { name: 'Remove downloads' }));
   expect(await screen.findByText('Included book downloads removed.')).toBeVisible();
+  for (const key of catalogKeys) expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
   expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.path)).toEqual([
     '/api/documents/' + id,
     '/api/library/works/downloads',
   ]);
+});
+
+it('reports reading text and installation files separately and unloads a book removed from Storage', async () => {
+  const book = documentDetail({ title: 'Alice', bundledWorkId: 'alice' });
+  const { calls } = mockApi({
+    ['GET ' + url]: {
+      ...overview,
+      categories: [
+        { category: 'originals', count: 1, bytes: 1024 },
+        { category: 'reading_text', count: 1, bytes: 8192 },
+        { category: 'books', count: 1, bytes: 1024 },
+      ],
+    },
+    ['GET ' + url + '/originals/items']: {
+      items: [
+        {
+          id: book.id,
+          name: book.title,
+          bytes: 1024,
+          touched: null,
+          removable: false,
+          bundledWorkId: 'alice',
+        },
+      ],
+      total: 1,
+    },
+    ['GET ' + url + '/reading_text/items']: {
+      items: [{ id: book.id, name: book.title, bytes: 8192, touched: null, removable: false }],
+      total: 1,
+    },
+    'GET /api/library/works/settings': { bundledCount: 1, bundledBytes: 4096 },
+    [`GET /api/documents/${book.id}/sections/`]: { sectionIndex: 0, segments: [] },
+    [`DELETE /api/documents/${book.id}`]: new Response(null, { status: 204 }),
+  });
+  const latest: { player: ReturnType<typeof usePlayer> | null } = { player: null };
+  renderWithApp(
+    <>
+      <StorageSection />
+      <PlayerSpy onPlayer={(player) => (latest.player = player)} />
+    </>,
+  );
+  const user = userEvent.setup();
+  expect(await screen.findByText(/1 installation EPUB · 4.0 KB outside/)).toBeVisible();
+  const text = screen.getByRole('button', { name: /Extracted reading text/ });
+  expect(text).toHaveTextContent('8.0 KB');
+  await user.click(text);
+  expect(await screen.findByRole('link', { name: book.title })).toHaveAttribute(
+    'href',
+    `/read/${book.id}`,
+  );
+  await act(() =>
+    latest.player?.controller.load({ ...book, sections: [], skipped: new Set() }, 0, false),
+  );
+  await user.click(screen.getByRole('button', { name: /Original imported files/ }));
+  await user.click(await screen.findByRole('button', { name: 'Remove Alice from library' }));
+  const dialog = within(
+    screen.getByRole('dialog', { name: 'Remove this book from your library?' }),
+  );
+  expect(dialog.getByText(/library database can reuse deleted space/)).toHaveTextContent(
+    'cached download',
+  );
+  await user.click(dialog.getByRole('button', { name: 'Remove from library' }));
+  expect(await screen.findByText('Book removed from your library.')).toBeVisible();
+  expect(calls.find(({ method }) => method === 'DELETE')?.query.get('removeDownload')).toBe('true');
+  expect(latest.player?.controller.getState().document).toBeNull();
 });

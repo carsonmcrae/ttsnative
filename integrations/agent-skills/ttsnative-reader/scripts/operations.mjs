@@ -31,6 +31,18 @@ const OPERATION_NAME = /^[a-z][a-z0-9_]{0,59}$/;
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 const SECTIONS = ['path', 'query', 'body'];
 const ID = /^[0-9a-f]{32}$/;
+const DOWNLOAD_TYPES = new Set([
+  'application/epub+zip',
+  'application/octet-stream',
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/zip',
+  'text/html',
+  'text/markdown',
+  'text/plain',
+]);
+// Allow full document sections and large edits while bounding buffered messages.
+export const OPERATION_JSON_LIMIT = 16 * 1024 * 1024;
 
 /** @param {unknown} value @returns {value is MapObject} */
 export function record(value) {
@@ -162,8 +174,9 @@ async function newOutput(output) {
 async function saveOutput(response, target) {
   const temporary = target + '.part-' + randomBytes(8).toString('hex');
   try {
-    const mediaType = String(response.headers['content-type'] || '').split(';')[0] ?? '';
-    if (!/^(audio\/[^;]+|image\/[^;]+|application\/(?:octet-stream|zip))$/.test(mediaType)) {
+    const mediaType =
+      (response.headers['content-type'] ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+    if (!DOWNLOAD_TYPES.has(mediaType) && !/^(audio|image)\/[a-z0-9.+-]+$/.test(mediaType)) {
       response.resume();
       throw new ClientError('unexpected_media_type');
     }
@@ -214,7 +227,8 @@ async function sendOperation(instance, route, method, body, transfer) {
       outbound.once('error', (error) =>
         reject(error instanceof ClientError ? error : new ClientError('connection_failed')),
       );
-      outbound.setTimeout(30_000, () => outbound.destroy(new ClientError('request_timeout')));
+      const timeout = route.startsWith('/actions/recovery_') ? 30 * 60_000 : 5 * 60_000;
+      outbound.setTimeout(timeout, () => outbound.destroy(new ClientError('request_timeout')));
       if (transfer.stream) void pipeline(transfer.stream, outbound).catch(reject);
       else outbound.end(bytes);
     },
@@ -274,7 +288,9 @@ async function launchNavigation(instance, data, launcher) {
   if (
     !record(data) ||
     typeof data.path !== 'string' ||
-    !/^\/(?:library|explore|voices|studio|exports|settings(?:#[a-z-]+)?)$/.test(data.path)
+    !/^\/(?:library|explore|simple-tts|voices|studio|exports|write|help|settings(?:#[a-z-]+)?)$/.test(
+      data.path,
+    )
   )
     throw new ClientError('invalid_navigation_target');
   const address = loopback(instance.uiUrl, true) + data.path;
@@ -315,7 +331,7 @@ export async function callOperation(instance, operation, input, options) {
     response.resume();
     return {};
   }
-  const data = await readJson(response);
+  const data = await readJson(response, OPERATION_JSON_LIMIT);
   return actionResult(instance, operation.name, data, options.launch ?? launch);
 }
 
@@ -335,7 +351,9 @@ export async function cliOperations(instance, args, launcher = launch, uploadWar
   if (!operation || args.positionals.length !== 2) throw new ClientError('unknown_operation');
   let input;
   try {
-    input = JSON.parse(args.values['input-json'] ?? '{}');
+    const supplied = args.values['input-json'] ?? '{}';
+    input =
+      supplied === '-' ? await readJson(process.stdin, OPERATION_JSON_LIMIT) : JSON.parse(supplied);
   } catch {
     throw new ClientError('invalid_operation_input');
   }

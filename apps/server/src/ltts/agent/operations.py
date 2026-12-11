@@ -68,6 +68,14 @@ def _local_refs(value: Any, models: dict[str, Any], definitions: dict[str, Any])
     return result
 
 
+def schema_with_local_refs(value: dict[str, Any], models: dict[str, Any]) -> dict[str, Any]:
+    definitions: dict[str, Any] = {}
+    schema: dict[str, Any] = _local_refs(value, models, definitions)
+    if definitions:
+        schema["$defs"] = definitions
+    return schema
+
+
 def _input_schema(spec: dict[str, Any], models: dict[str, Any]) -> dict[str, Any]:
     properties: dict[str, Any] = {}
     required = []
@@ -84,21 +92,42 @@ def _input_schema(spec: dict[str, Any], models: dict[str, Any]) -> dict[str, Any
         properties["body"] = content["schema"]
         if body.get("required"):
             required.append("body")
-    definitions: dict[str, Any] = {}
-    schema: dict[str, Any] = _local_refs(_object(properties, required), models, definitions)
-    if definitions:
-        schema["$defs"] = definitions
-    return schema
+    return schema_with_local_refs(_object(properties, required), models)
 
 
-def add_operations(app: FastAPI, guard: Callable[..., Any], routers: Iterable[APIRouter]) -> None:
-    routes = {
+def describe_operations(spec: dict[str, Any]) -> list[dict[str, Any]]:
+    """Build the input contract used by both the private catalog and the inventory."""
+    models = spec.get("components", {}).get("schemas", {})
+    result = []
+    for operation in OPERATIONS:
+        original = spec["paths"][operation.source][operation.method.lower()]
+        result.append(
+            {
+                "name": operation.name,
+                "description": original.get("description") or original["summary"],
+                "method": operation.method,
+                "route": _path(operation),
+                "access": operation.access,
+                "transfer": operation.transfer,
+                "network": operation.network,
+                "inputSchema": _input_schema(original, models),
+            }
+        )
+    return result
+
+
+def operation_routes(routers: Iterable[APIRouter]) -> dict[tuple[str, str], APIRoute]:
+    return {
         (route.path, method): route
         for router in routers
         for route in router.routes
         if isinstance(route, APIRoute)
         for method in (route.methods or ())
     }
+
+
+def add_operations(app: FastAPI, guard: Callable[..., Any], routers: Iterable[APIRouter]) -> None:
+    routes = operation_routes(routers)
     for operation in OPERATIONS:
         route = routes[operation.source, operation.method]
         dependencies = [Depends(guard), *route.dependencies]
@@ -111,27 +140,11 @@ def add_operations(app: FastAPI, guard: Callable[..., Any], routers: Iterable[AP
             status_code=route.status_code,
             response_class=route.response_class,
             response_model=route.response_model,
+            response_model_exclude_none=route.response_model_exclude_none,
             dependencies=dependencies,
             include_in_schema=False,
         )
 
     @app.get(PREFIX + "/operations", dependencies=[Depends(guard)], include_in_schema=False)
     def operations() -> dict[str, Any]:
-        spec = app.openapi()
-        models = spec.get("components", {}).get("schemas", {})
-        result = []
-        for operation in OPERATIONS:
-            original = spec["paths"][operation.source][operation.method.lower()]
-            result.append(
-                {
-                    "name": operation.name,
-                    "description": original.get("description") or original["summary"],
-                    "method": operation.method,
-                    "route": _path(operation),
-                    "access": operation.access,
-                    "transfer": operation.transfer,
-                    "network": operation.network,
-                    "inputSchema": _input_schema(original, models),
-                }
-            )
-        return {"catalogVersion": 1, "operations": result}
+        return {"catalogVersion": 1, "operations": describe_operations(app.openapi())}

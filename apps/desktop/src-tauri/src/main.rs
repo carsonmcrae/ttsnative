@@ -16,20 +16,24 @@
 mod backend;
 mod erase;
 mod open_document;
+mod open_document_queue;
 mod paths;
 mod prefs;
+mod startup_report;
 mod updates;
 
 use serde::Serialize;
 use std::sync::Mutex;
 use tauri::webview::NewWindowResponse;
-use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_window_state::StateFlags;
 
-use crate::backend::{Backend, Status};
+use crate::backend::{Backend, StartupRetry, StartupStatus, Status};
 use crate::open_document::PendingDocument;
 use crate::paths::Paths;
+
+mod update_admission;
 
 /// A request received while the server starts waits for its first navigation. No ticket is logged.
 #[derive(Default)]
@@ -112,19 +116,26 @@ fn receive_agent_read(app: &AppHandle, args: impl Iterator<Item = String>) {
 }
 
 fn receive_launch(app: &AppHandle, args: Vec<String>) {
-    let Some(file) = open_document::argument(args.iter()) else {
+    let mut files = open_document_queue::arguments(args.iter()).peekable();
+    if files.peek().is_none() {
+        drop(files);
         receive_agent_read(app, args.into_iter());
         return;
-    };
+    }
     focus_main(app);
-    app.state::<PendingDocument>().set(file);
+    let pending = app.state::<PendingDocument>();
+    if !pending.enqueue(files) {
+        return;
+    }
     let navigation = app.state::<Mutex<AgentNavigation>>();
     if navigation.lock().is_ok_and(|state| state.ready) {
         if let Some(origin) = app.state::<AppState>().backend.origin() {
             if let (Some(window), Some(target)) =
                 (app.get_webview_window("main"), local_target(&origin, "/desktop-open"))
             {
-                let _ = window.navigate(target);
+                if window.navigate(target).is_err() {
+                    pending.retry_route();
+                }
             }
         }
     }
@@ -170,13 +181,23 @@ fn desktop_info(app: AppHandle) -> DesktopInfo {
 }
 
 #[tauri::command]
-fn backend_status(app: AppHandle) -> Status {
-    app.state::<AppState>().backend.status()
+fn backend_status(app: AppHandle) -> StartupStatus {
+    app.state::<AppState>().backend.startup_status()
 }
 
 #[tauri::command]
-fn backend_retry(app: AppHandle) {
-    launch(app);
+fn backend_retry(app: AppHandle, window: WebviewWindow, observed_attempt: Option<u32>, replace_ready: bool) {
+    if !update_admission::INSTALL_ACTIVE.load(std::sync::atomic::Ordering::Acquire)
+        && window.url().is_ok_and(|url| is_start_screen(&url))
+    {
+        start_backend(
+            app,
+            Some(StartupRetry {
+                observed_attempt,
+                replace_ready,
+            }),
+        );
+    }
 }
 
 #[tauri::command]
@@ -196,15 +217,30 @@ fn open_folder(app: AppHandle, which: String) -> Result<(), String> {
 
 #[tauri::command]
 fn app_quit(app: AppHandle) {
-    app.exit(0);
+    if update_admission::DRAFT_DIRTY.load(std::sync::atomic::Ordering::Acquire) {
+        update_admission::explain_dirty_draft();
+    } else if !update_admission::INSTALL_ACTIVE.load(std::sync::atomic::Ordering::Acquire) {
+        app.exit(0);
+    }
 }
 
 /// Starts the server in the background and shows the app once it answers.
 pub fn launch(app: AppHandle) {
+    start_backend(app, None);
+}
+
+fn start_backend(app: AppHandle, retry: Option<StartupRetry>) {
+    if update_admission::INSTALL_ACTIVE.load(std::sync::atomic::Ordering::Acquire) {
+        return;
+    }
+    let Some(attempt) = app.state::<AppState>().backend.begin_start(retry) else {
+        return;
+    };
     if let Ok(mut navigation) = app.state::<Mutex<AgentNavigation>>().lock() {
         navigation.ready = false;
     }
-    std::thread::spawn(move || {
+    let launcher = app.clone();
+    let worker = std::thread::Builder::new().spawn(move || {
         let state = app.state::<AppState>();
         if let Status::Ready { url, origin } = state.backend.start(&state.paths) {
             let main_thread = app.clone();
@@ -212,27 +248,32 @@ pub fn launch(app: AppHandle) {
             // Select readiness and navigate on the same UI thread so a queued home cannot replace
             // a newer ticket navigation. Until this task runs, incoming tickets remain pending.
             let _ = app.run_on_main_thread(move || {
-                let navigation = main_thread.state::<Mutex<AgentNavigation>>();
-                let target = {
-                    let Ok(mut navigation) = navigation.lock() else { return };
-                    navigation
-                        .started()
-                        .and_then(|ticket| agent_target(&origin, &ticket))
-                        .or_else(|| {
-                            if main_thread.state::<PendingDocument>().available() {
-                                local_target(&origin, "/desktop-open")
-                            } else {
-                                None
-                            }
-                        })
-                        .or_else(|| url.parse::<Url>().ok())
-                };
-                if let (Some(window), Some(target)) = (main_thread.get_webview_window("main"), target) {
-                    let _ = window.navigate(target);
-                }
+                main_thread.state::<AppState>().backend.with_current_start(attempt, || {
+                    let navigation = main_thread.state::<Mutex<AgentNavigation>>();
+                    let target = {
+                        let Ok(mut navigation) = navigation.lock() else { return };
+                        let ticket = navigation.started();
+                        if main_thread.state::<PendingDocument>().available() {
+                            local_target(&origin, "/desktop-open")
+                        } else {
+                            ticket
+                                .and_then(|ticket| agent_target(&origin, &ticket))
+                                .or_else(|| url.parse::<Url>().ok())
+                        }
+                    };
+                    if let (Some(window), Some(target)) = (main_thread.get_webview_window("main"), target) {
+                        if window.navigate(target).is_err() {
+                            main_thread.state::<PendingDocument>().retry_route();
+                        }
+                    }
+                });
             });
         }
     });
+    if let Err(error) = worker {
+        let state = launcher.state::<AppState>();
+        state.backend.fail_worker_start(&state.paths, error);
+    }
 }
 
 fn is_start_screen(url: &Url) -> bool {
@@ -331,11 +372,20 @@ fn main() {
     // dropped before any window exists. The matching registry policy stays an administrator's decision.
     std::env::remove_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS");
     let pending_document = PendingDocument::default();
-    if let Some(file) = open_document::argument(std::env::args_os()) {
-        pending_document.set(file);
-    }
+    pending_document.enqueue(open_document_queue::arguments(std::env::args_os()));
     let builder = tauri::Builder::default()
         .manage(pending_document)
+        .manage(erase::EraseOnExit::default())
+        .on_window_event(|_, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if update_admission::INSTALL_ACTIVE.load(std::sync::atomic::Ordering::Acquire) {
+                    api.prevent_close();
+                } else if update_admission::DRAFT_DIRTY.load(std::sync::atomic::Ordering::Acquire) {
+                    api.prevent_close();
+                    update_admission::explain_dirty_draft();
+                }
+            }
+        })
         .manage(Mutex::new(AgentNavigation {
             ready: false,
             pending: agent_ticket(std::env::args()),
@@ -376,8 +426,9 @@ fn main() {
             desktop_info,
             erase::delete_user_data,
             open_folder,
-            open_document::take_open_document,
-            open_document::open_document_info,
+            open_document::import_open_documents,
+            startup_report::startup_error_report,
+            update_admission::set_draft_dirty,
             updates::update_check,
             updates::update_install,
             updates::update_set_auto,
@@ -387,7 +438,9 @@ fn main() {
         .expect("TTSNative could not start its window");
     app.run(|app, event| {
         if let RunEvent::Exit = event {
-            app.state::<AppState>().backend.stop();
+            app.state::<AppState>().backend.shutdown();
+            // Tauri still holds the single-instance lock through this exit callback.
+            erase::finish(app);
         }
     });
 }

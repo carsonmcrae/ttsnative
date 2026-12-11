@@ -7,10 +7,11 @@
  *   toast notifications (auto-dismiss, dismissal, misuse outside the provider).
  * Does NOT belong: Feature screens (src/test/*, src/features/**).
  */
-import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as operationSounds from '@/lib/operationSounds';
 import { Button, IconButton } from './Button';
 import { closeOnly, ConfirmDialog, Dialog } from './Dialog';
 import { Badge, Banner, EmptyState, ProgressBar, StatusRegion } from './Feedback';
@@ -58,6 +59,45 @@ describe('Dialog', () => {
     );
     expect(screen.getByRole('dialog', { name: 'Rename' })).toHaveAccessibleDescription('Rename');
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+  });
+
+  it('returns focus to the opener unless a dialog sets its own destination', async () => {
+    const user = userEvent.setup();
+    const Wrapper = ({ customFocus }: Readonly<{ customFocus: boolean }>) => {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Open editor</button>
+          <button id="after-editor">Editor shortcuts</button>
+          <Dialog
+            open={open}
+            onOpenChange={setOpen}
+            title="Edit document"
+            description={<p>Add or remove text.</p>}
+            onCloseAutoFocus={(event) => {
+              if (customFocus) {
+                event.preventDefault();
+                document.getElementById('after-editor')?.focus();
+              }
+            }}
+          />
+        </>
+      );
+    };
+    const { rerender } = render(<Wrapper customFocus={false} />);
+    const opener = screen.getByRole('button', { name: 'Open editor' });
+
+    await user.click(opener);
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('Add or remove text.');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(opener).toHaveFocus());
+
+    rerender(<Wrapper customFocus />);
+    await user.click(opener);
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Editor shortcuts' })).toHaveFocus(),
+    );
   });
 
   it('confirms or cancels a non-destructive action', async () => {
@@ -245,11 +285,32 @@ function Notifier() {
     <>
       <button onClick={() => toast.notify('success', 'Saved', 'All good.')}>Notify</button>
       <button onClick={() => toast.notify('error', 'Failed')}>Fail</button>
+      <button onClick={() => toast.notify('info', 'Pending')}>Inform</button>
+      <button onClick={() => toast.notify('success', 'Removed', undefined, 'trash')}>Remove</button>
     </>
   );
 }
 
 describe('Toast', () => {
+  it('keeps progress notifications silent and cues confirmed removal', () => {
+    const announce = vi.spyOn(operationSounds, 'announceOperation').mockImplementation(() => {});
+    try {
+      render(
+        <ToastProvider>
+          <Notifier />
+        </ToastProvider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Inform' }));
+      expect(screen.getByText('Pending')).toBeVisible();
+      expect(announce).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+      expect(screen.getByText('Removed')).toBeVisible();
+      expect(announce).toHaveBeenCalledExactlyOnceWith('deleted');
+    } finally {
+      announce.mockRestore();
+    }
+  });
+
   it('dismisses success toasts automatically and keeps errors until dismissed', () => {
     vi.useFakeTimers();
     render(
@@ -261,6 +322,10 @@ describe('Toast', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fail' }));
     expect(screen.getByRole('status')).toHaveTextContent('SavedAll good.');
     expect(screen.getByRole('alert')).toHaveTextContent('Failed');
+    expect(screen.getByRole('link', { name: 'Report on GitHub' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/issues/new?template=bug_report.yml'),
+    );
     act(() => vi.advanceTimersByTime(8000));
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss notification' }));

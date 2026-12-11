@@ -12,6 +12,7 @@ import { useId } from 'react';
 import { SwitchControl } from '@/components/ui/Field';
 import { VolumeControl } from '@/features/mixer/VolumeControl';
 import { usePlayer } from '@/features/player/PlayerProvider';
+import { SfxPlaybackNotice } from './SfxPlaybackNotice';
 import type { SfxState } from './session';
 import { useSfx } from './SfxProvider';
 
@@ -46,11 +47,7 @@ export function SfxChannel() {
       <p id={statusId} className="text-[13px] leading-snug text-muted">
         {statusText(state, narrating)}
       </p>
-      {state.notice ? (
-        <p role="alert" className="text-[13px] font-medium text-danger">
-          {state.notice.message}
-        </p>
-      ) : null}
+      {state.notice ? <SfxPlaybackNotice notice={state.notice} /> : null}
     </div>
   );
 }

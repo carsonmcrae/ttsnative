@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 import docx
 from docx.document import Document
+from docx.shared import Pt
 from docx.table import _Row
 from docx.text.paragraph import Paragraph
 from docx.text.run import Run
@@ -49,6 +50,8 @@ def _paragraph(document: Document, block: ExportBlock, *, page_break: bool) -> N
     )
     if page_break:
         paragraph.paragraph_format.page_break_before = True
+    if block.indentation is not None:
+        paragraph.paragraph_format.first_line_indent = Pt(18 if block.indentation == "indent" else 0)
     placed = _runs(paragraph, block)
     for note in block.notes:
         selected = [run for left, right, run in placed if left < note.stop and right > note.start]

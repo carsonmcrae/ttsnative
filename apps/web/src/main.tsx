@@ -8,6 +8,8 @@
  */
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { isServerReachable, subscribeToConnection } from '@/api/connection';
+import { flushErrorReferences, handleErrorJournalStorageChange } from '@/api/errorJournal';
 import { App } from '@/app/App';
 import { registerServiceWorker } from '@/app/serviceWorker';
 import { reportError } from '@/lib/errorReports';
@@ -23,6 +25,11 @@ if (root) {
 }
 
 globalThis.addEventListener('load', () => void registerServiceWorker());
+flushErrorReferences();
+subscribeToConnection(() => {
+  if (isServerReachable()) flushErrorReferences();
+});
+globalThis.addEventListener('storage', handleErrorJournalStorageChange);
 globalThis.addEventListener('error', (event) => {
   reportError(event.error, 'runtime', 'uncaught_error');
 });

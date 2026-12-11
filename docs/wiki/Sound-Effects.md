@@ -17,6 +17,25 @@ Effects never change the narration: they play on a separate audio path with thei
 limiter, so a loud effect cannot clip or drown the voice. If a sound fails to load, it is skipped and
 the narration carries on.
 
+## Interface sounds
+
+Choose a preset under **Settings → Playback → Interface sounds**.
+
+- **Off** is the default. All 12 previews are still available.
+- **Minimal** plays successful and failed operation outcomes and confirmed deletions.
+- **Full** also plays supported interaction cues, such as opening menus or changing controls.
+
+The preset and its volume are saved on this device, independently of narration, music, and sound
+effects. They are included in a portable backup. Older preferences are read as Full if enabled and
+Off if disabled, with the same volume. Restoring all app and reading defaults resets interface
+sounds to Off at 40%.
+
+After you interact with an operation control, the browser can play its result when it completes.
+The app plays one cue at a time and keeps at most one waiting. A failure or confirmed deletion
+takes priority over ordinary feedback waiting to play. Rapid cues of equal priority can combine
+into one cue. The corresponding on-screen results stay available. Hiding the app clears its cue
+queue. The current output device and its system mute still apply.
+
 ## Import a sound effect
 
 On the computer running TTSNative, open **Settings → Music & sound effects**.
@@ -80,17 +99,14 @@ ambience stops when you leave its sentences and starts again when you return.
 
 ## The sounds
 
-The bundled library has 36 sounds across weather, nature, animals, doors, footsteps, household,
-fantasy, impacts, vehicles, atmosphere and machines. Every one was synthesised from a recipe in the
-repository, so there are no recordings and nothing to license beyond the project's MIT licence;
-`apps/web/public/sfx/CREDITS.md` lists them. Importing your own sounds is not supported yet.
+The bundled library has 36 synthesized sounds across weather, nature, animals, doors, footsteps,
+household, fantasy, impacts, vehicles, atmosphere and machines. All 36 use the project's MIT licence.
 
-Eight of them are marked **Experimental** in the library: the dog, owl, wolf, horse, birdsong,
-crowd, breaking glass and clashing swords, whose real sources the synthesis cannot yet make
-convincing. They are never suggested automatically, and a reading experience never places them;
-you can still add one by hand if it suits your book. Sounds never play louder than the narration:
-by default they sit well under it, and even at the loudest settings an effect only reaches the
-narration's own level.
+Dog, owl, wolf, horse, birdsong, crowd, breaking glass and clashing swords are marked
+**Experimental**. These clips approximate their named sounds and are available for manual placement.
+Preview a clip under **Reader → Sounds → Add an effect** before choosing it for a scene. Use an
+[imported WAV](#import-a-sound-effect) if you prefer a recording. The default volume keeps effects
+below the narration, and the limiter caps the loudest settings at the narration's level.
 
 ## Where your arrangement lives
 

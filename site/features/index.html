@@ -29,6 +29,7 @@
           Read documents aloud, follow along with highlighting, and save narration as audio.
         </p>
         <nav aria-label="On this page" class="actions">
+          <a class="btn" href="#choose">Choose how to use it</a>
           <a class="btn" href="#features">Features</a>
           <a class="btn" href="#watch">Walkthroughs</a>
           <a class="btn" href="#voices">Voice samples</a>
@@ -36,12 +37,75 @@
       </header>
       <figure class="wrap feature-preview">
         <img
-          src="%BASE_URL%/images/reader-light.png"
+          src="%BASE_URL%/images/reader-light.webp"
           width="1440"
           height="900"
           alt="TTSNative highlighting the current sentence in a document"
         />
       </figure>
+      <section id="choose" class="wrap" aria-labelledby="choose-title">
+        <h2 id="choose-title">Choose how to use TTSNative</h2>
+        <p>
+          Both the public reader and the app are free. TTSNative's application code uses the
+          <a href="https://github.com/carsonmcrae/ttsnative/blob/main/LICENSE">MIT license</a>.
+          TTSNative requires no account or subscription.
+        </p>
+        <table aria-labelledby="choose-title">
+          <thead>
+            <tr>
+              <th scope="col">Option</th>
+              <th scope="col">What you can do</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row"><a href="%BASE_URL%/#try">Public browser reader</a></th>
+              <td>
+                Paste a passage and use a voice from your device or browser. Online voices require
+                your approval before playback. Use the app for document import and audio export.
+              </td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="%BASE_URL%/install/">Windows app</a></th>
+              <td>
+                On 64-bit Windows 11, import PDFs, DRM-free EPUBs, Word documents, Markdown and
+                text. Installed voices generate speech on your computer. Follow the highlights,
+                resume from your last position, or export a book as audio.
+              </td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="%BASE_URL%/install/#install">Run from source</a></th>
+              <td>
+                Run the app in a local browser on Windows, Apple Silicon Macs, or Linux. Setup needs
+                Git, Node.js and internet access for its first downloads. Check the
+                <a href="%BASE_URL%/install/#requirements">tested platforms and requirements</a>
+                before choosing this route.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <h3>Check offline reading with your own file</h3>
+        <p>
+          With a voice installed in the app, disconnect from the internet, then import a new local
+          text PDF or EPUB. Start playback and export a short section as MP3. A new file lets you
+          check that the app can generate speech offline without previously cached narration.
+          Reconnect to fetch optional models or updates. See how
+          <a href="%BASE_URL%/about/#privacy">the app handles files and network access</a>.
+        </p>
+        <h3>Other readers to consider</h3>
+        <p>
+          <a href="https://www.cross-plus-a.com/balabolka.htm">Balabolka</a> is a free Windows
+          reader with a portable build. It reads PDF and EPUB, uses compatible voices installed in
+          Windows, and can save speech as audio. TTSNative includes Kokoro voices and a library that
+          remembers your place in each book.
+        </p>
+        <p>
+          <a href="https://speechify.com/pricing/">Speechify</a> offers free and paid plans across
+          phones, computers and browser extensions. Check its supported devices if you need a native
+          mobile app. TTSNative's packaged app is for Windows 11, with optional browser pairing for
+          phones and tablets on the same network.
+        </p>
+      </section>
       <section id="features" class="band" aria-labelledby="features-title">
         <div class="wrap">
           <h2 id="features-title">What you can do with TTSNative</h2>
@@ -80,6 +144,90 @@
                 to be rendered up front.
               </p>
             </li>
+            <!-- if:released-2.6.0 -->
+            <li id="immersive-reading-mode">
+              <h3>Read in Immersive Reading Mode</h3>
+              <p>
+                Give your book a centered reading column with a compact toolbar you can hide. Adjust
+                the reading zoom, text width and spacing, or choose a new app theme. Narration and
+                read-along highlighting continue when you switch views on Windows, in your local
+                browser, or on a paired phone or tablet.
+              </p>
+              <p>
+                <a
+                  href="https://github.com/carsonmcrae/ttsnative/blob/main/docs/wiki/Reading-Documents.md#immersive-reading-mode"
+                >
+                  See how to use Immersive Reading Mode
+                </a>
+              </p>
+            </li>
+            <li id="appearance">
+              <h3>Make the app your own</h3>
+              <p>
+                Give the Library, Reader, Writing Desk and player a warm Paper palette, or try Blush
+                Pink, Sage Green, Ocean Blue and other app-wide themes. Pair a palette with an
+                optional background design, and preview reading typography and the Writing Desk
+                canvas in Settings.
+              </p>
+              <p>
+                <a
+                  href="https://github.com/carsonmcrae/ttsnative/blob/main/docs/wiki/Settings-and-Models.md#appearance"
+                >
+                  See the appearance settings
+                </a>
+              </p>
+            </li>
+            <li id="paragraph-indentation">
+              <h3>Set paragraph indentation in the reader</h3>
+              <p>
+                Choose a book default for first-line indentation. In Edit text on the computer
+                running TTSNative, choose which paragraphs to indent, leave flush, or follow the
+                book default. Saved choices also appear on your paired phone.
+              </p>
+            </li>
+            <li id="narration-rules">
+              <h3>Set narration rules for a book</h3>
+              <p>
+                Preview a different speaking pace for sentences with bold or italic text, or add
+                pauses after paragraphs or headings. The rules you save for each book apply when you
+                listen and when you
+                <a href="../guides/convert-epub-pdf-to-audiobook/">export an audiobook</a>.
+              </p>
+            </li>
+            <li id="ignore-in-narration">
+              <h3>Leave selected text out of narration</h3>
+              <p>
+                Highlight a footnote marker, editorial note, or other text to leave it out of
+                playback and new audio exports. It stays visible in the book, and you can restore it
+                to narration at any time.
+              </p>
+            </li>
+            <li id="pdf-page-cleanup">
+              <h3>Control which page details are read</h3>
+              <p>
+                Choose whether the reader speaks recognized headers, footers and page numbers in
+                PDFs, Word documents and explicitly marked digital publications. Where a PDF saves
+                page-edge layout, add a missed line and keep the same words in a paragraph audible.
+              </p>
+            </li>
+            <li id="book-composer">
+              <h3>Write and listen in Book Composer</h3>
+              <p>
+                Open writing workspace from Writing Desk to organize chapters, search your
+                manuscript and focus on your draft. Listen to a saved chapter as you write, then
+                open a full reading copy to prepare your audiobook.
+              </p>
+              <p>
+                Saved manuscripts are automatically backed up to a separate folder on the computer,
+                with readable Markdown and earlier revisions you can recover.
+                <a
+                  href="https://github.com/carsonmcrae/ttsnative/blob/main/docs/guides/writing-desk.md"
+                >
+                  See the Writing Desk guide
+                </a>
+              </p>
+            </li>
+            <!-- /if:released-2.6.0 -->
             <!-- if:released-2.5.0 -->
             <li>
               <h3>Simple TTS for a quick listen</h3>
@@ -99,6 +247,16 @@
                 <code>/</code>. Add an optional local model through Ollama or llama.cpp for writing
                 and revision help.
               </p>
+              <!-- if:released-2.6.0 -->
+              <p>
+                Ollama is recommended for local writing help. Choose a compatible local or hosted
+                Chat Completions endpoint if you already have a model. The assistant shows where the
+                prompt goes and lets you choose whether to include recent chat or an excerpt.
+                <a href="%BASE_URL%/guides/local-tts-automation/"
+                  >Connect a writing model or agent</a
+                >.
+              </p>
+              <!-- /if:released-2.6.0 -->
             </li>
             <!-- /if:released-2.5.0 -->
             <!-- if:released-2.1.0 -->
@@ -111,6 +269,10 @@
                 On Windows you can enable the book catalog in Settings and download the books you
                 want.
                 <!-- /if:released-2.4.0 -->
+                <!-- if:released-2.6.0 -->
+                Download the public-domain World English Bible to read offline. Check how much space
+                books use and clear a cached download while keeping your place.
+                <!-- /if:released-2.6.0 -->
               </p>
             </li>
             <li>
@@ -143,6 +305,15 @@
               </p>
             </li>
             <!-- /if:released-2.2.0 -->
+            <!-- if:released-2.6.0 -->
+            <li>
+              <h3>Optional interface sounds</h3>
+              <p>
+                Choose Minimal for operation results or Full for navigation and control sounds too.
+                The cues are off by default, with their own previews and volume on each device.
+              </p>
+            </li>
+            <!-- /if:released-2.6.0 -->
             <li>
               <h3>Export audio and audiobooks</h3>
               <p>
@@ -268,8 +439,8 @@
               />
             </video>
             <figcaption>
-              A 2½-minute recording of the running app with its real narration: upload, read along,
-              compare voices, Voice Studio and export.
+              A 2½-minute recording of the Windows app. It shows how to import a document, follow
+              the narration, compare voices, try Voice Studio, and export audio.
               <a href="https://github.com/carsonmcrae/ttsnative/blob/main/docs/media/README.md"
                 >How the videos were made</a
               >.

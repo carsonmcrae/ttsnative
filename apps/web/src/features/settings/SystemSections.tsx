@@ -27,7 +27,7 @@ import { isDesktop } from '@/lib/desktop';
 import { formatBytes } from '@/lib/format';
 import { AUTHOR, COPYRIGHT, HOMEPAGE, LICENSE, PROJECT } from '@/lib/provenance';
 
-import { appVersion } from '@/lib/version';
+import { appVersion, diagnosticVersion } from '@/lib/version';
 import { BackupRecovery } from './BackupRecovery';
 import { StoragePanel } from './StoragePanel';
 import { onThisComputer } from '@/features/lan/LanIndicator';
@@ -140,7 +140,7 @@ export function PrivacySection() {
 export function diagnosticsReport(info: SystemInfo, webVersion: string): string {
   const gpus = info.gpus.map((gpu) => `${gpu.vendor} ${gpu.name}`).join(', ') || 'none detected';
   return [
-    `${PROJECT} web ${webVersion} / server ${info.version}`,
+    `${PROJECT} web ${diagnosticVersion(webVersion)} / server ${diagnosticVersion(info.version)}`,
     `Python ${info.python} on ${info.platform} (${info.machine}), ${info.cpuCores} logical CPUs`,
     `Memory: ${formatBytes(info.memoryAvailableBytes)} free of ${formatBytes(info.memoryTotalBytes)}`,
     `GPUs: ${gpus}`,
@@ -205,12 +205,11 @@ export function AboutSection() {
                   toast.notify(
                     'success',
                     'Diagnostics copied',
-                    'Contains no documents or personal data.',
+                    'Review the details before posting them publicly.',
                   );
                 })
                 .catch(() => {
                   setUncopied(report);
-                  toast.notify('error', 'Copy failed', 'Select the details below and copy them.');
                 });
             }}
           >
@@ -220,14 +219,19 @@ export function AboutSection() {
         {onThisComputer() ? <JobActivityButton /> : null}
       </div>
       {uncopied === null ? null : (
-        <textarea
-          readOnly
-          aria-label="Diagnostics"
-          value={uncopied}
-          rows={8}
-          onFocus={(event) => event.currentTarget.select()}
-          className="mt-3 w-full rounded-[var(--radius-md)] border border-line bg-surface-2 p-2 font-mono text-xs"
-        />
+        <div className="mt-3">
+          <Banner tone="error" title="Copy failed" report={false}>
+            Select the details below and copy them. Review them before posting publicly.
+          </Banner>
+          <textarea
+            readOnly
+            aria-label="Diagnostics"
+            value={uncopied}
+            rows={8}
+            onFocus={(event) => event.currentTarget.select()}
+            className="mt-3 w-full rounded-[var(--radius-md)] border border-line bg-surface-2 p-2 font-mono text-xs"
+          />
+        </div>
       )}
       <AboutUpdates version={version} />
       <p className="mt-4 text-[13px] text-muted">

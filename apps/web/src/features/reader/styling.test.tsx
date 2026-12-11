@@ -27,7 +27,6 @@ import { selectedSentences, SelectionStyler } from './SentenceStyling';
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect'); // jsdom has none; one test adds it
 });
 
 const takeOf = (take: number) => ({ take, audioUrl: `/api/audio/${String(take).repeat(64)}`, durationS: 2 }); // prettier-ignore
@@ -56,17 +55,12 @@ describe('Sentence styling', () => {
     expect(sentence('Sentence 1.')).toHaveAttribute('data-styled', 'false');
   });
 
-  it('floats beside the selection, even one whose text cannot be read', async () => {
-    Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
-      configurable: true,
-      value: () => ({ top: 300, left: 500, width: 100 }) as DOMRect,
-    });
+  it('offers sentence actions even when the selected text cannot be read as a string', async () => {
     vi.spyOn(Selection.prototype, 'toString').mockReturnValue(undefined as unknown as string);
     openStyledReader();
     await screen.findByText('Sentence 2.', { selector: '.reader-seg' });
     selectSentences(sentence('Sentence 2.'), sentence('Sentence 2.'));
-    const button = await screen.findByRole('button', { name: 'Voice & effect' });
-    expect(button.parentElement).toHaveStyle({ top: '252px', left: '550px' });
+    expect(await screen.findByRole('button', { name: 'Voice & effect' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Fix pronunciation' })).not.toBeInTheDocument();
   });
 
@@ -393,38 +387,6 @@ describe('Selected sentences', () => {
     selection.removeAllRanges();
     expect(selectedSentences(root)).toEqual([]);
     fireEvent.click(root); // nothing to style: no errors
-  });
-
-  it('positions selection tools beside nested highlighted text without extra actions', async () => {
-    mockReaderApi(doc);
-    const root = document.createElement('div');
-    root.innerHTML =
-      '<span class="reader-seg" data-index="4">Start <span><em>highlighted text</em></span></span>';
-    document.body.append(root);
-    try {
-      renderWithApp(
-        <SelectionStyler
-          documentId={doc.id}
-          root={{ current: root }}
-          styles={new Map()}
-          voiceId="kokoro:af_heart"
-          onChanged={vi.fn()}
-          onCorrectSpeaker={vi.fn()}
-        />,
-      );
-      const range = document.createRange();
-      range.selectNodeContents(root.querySelector('em')!);
-      const selection = document.getSelection()!;
-      selection.removeAllRanges();
-      selection.addRange(range);
-      act(() => document.dispatchEvent(new Event('selectionchange')));
-      const action = await screen.findByRole('button', { name: 'Voice & effect' });
-      expect(action.parentElement).toHaveStyle({ left: '160px' });
-      expect(selectedSentences(root)).toEqual([4]);
-    } finally {
-      document.getSelection()?.removeAllRanges();
-      root.remove();
-    }
   });
 
   it('offers nothing while there is no text to select in', () => {

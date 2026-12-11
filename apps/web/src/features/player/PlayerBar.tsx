@@ -22,6 +22,7 @@ import { DockResizeHandle, useDockSize } from './DockResize';
 import {
   ErrorStrip,
   nextSpeed,
+  ClipPosition,
   PositionSlider,
   ShortcutSheet,
   SpeedMenu,
@@ -96,6 +97,7 @@ export function PlayerBar() {
       size={size}
       active={bookmark.bookmarked}
       disabled={bookmark.busy}
+      data-interface-outcome=""
       onClick={bookmark.toggle}
     />
   );
@@ -117,7 +119,7 @@ export function PlayerBar() {
   return (
     <section
       aria-label="Audio player"
-      className="player-dock relative shrink-0 border-t border-line bg-surface/95 pt-(--dock-chrome) backdrop-blur [--dock-chrome:1.5rem] supports-[backdrop-filter]:bg-surface/85"
+      className="player-dock relative shrink-0 border-t border-line bg-player pt-(--dock-chrome) [--dock-chrome:1.5rem]"
     >
       <div className="dock-actions absolute inset-x-0 top-0 z-10 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start">
         <DockResizeHandle {...dock} />
@@ -161,18 +163,26 @@ export function PlayerBar() {
               </div>
             </div>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted tabular-nums">
-              <PositionSlider
-                position={position}
-                count={count}
-                fraction={listenedFraction(state, position, count)}
-                totalSeconds={document.estimatedSeconds / rate}
-                onScrub={setScrub}
-                onCommit={(value) => {
-                  void controller.seek(value);
-                  // The slider reports a keyboard commit before its matching preview update.
-                  queueMicrotask(() => setScrub(null));
-                }}
-              />
+              {count === 1 && state.duration > 0 ? (
+                <ClipPosition
+                  currentTime={state.currentTime}
+                  duration={state.duration}
+                  onSeek={(time) => controller.seekTime(time)}
+                />
+              ) : (
+                <PositionSlider
+                  position={position}
+                  count={count}
+                  fraction={listenedFraction(state, position, count)}
+                  totalSeconds={document.estimatedSeconds / rate}
+                  onScrub={setScrub}
+                  onCommit={(value) => {
+                    void controller.seek(value);
+                    // The slider reports a keyboard commit before its matching preview update.
+                    queueMicrotask(() => setScrub(null));
+                  }}
+                />
+              )}
               <div className="ml-auto flex items-center @min-[56rem]:hidden">
                 {voicePicker(true)}
                 {bookmarkButton('sm')}

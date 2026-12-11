@@ -27,19 +27,15 @@ it('replaces selected text and preserves text on both sides of the insertion', (
   expect(insertDictation(field, 'long').text).toBe('A long draft.');
 });
 
-it('explains recovery and gives a matching report ID when the browser lacks recognition', async () => {
+it('explains recovery without reporting unsupported browser dictation', async () => {
   vi.stubGlobal('SpeechRecognition', undefined);
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   render(<DictationButton controls="draft" onText={vi.fn()} />);
   await userEvent.setup().click(screen.getByRole('button', { name: 'Dictate' }));
   expect(screen.getByRole('alert')).toHaveTextContent('On-device dictation is unavailable');
-  const report = log.mock.lastCall?.[1] as { id: string };
-  const link = screen.getByRole<HTMLAnchorElement>('link', { name: 'Report on GitHub' });
-  expect(new URL(link.href).searchParams.get('what')).toContain(report.id);
+  expect(screen.queryByRole('link', { name: 'Report on GitHub' })).not.toBeInTheDocument();
   await userEvent.setup().click(screen.getByRole('button', { name: 'Use offline host dictation' }));
   expect(screen.getByRole('button', { name: 'Dictate' })).toBeEnabled();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  log.mockRestore();
 });
 
 it('keeps browser dictation available without offering host setup on the paired device', async () => {
@@ -78,6 +74,7 @@ it('reports a browser recognizer that fails before opening the microphone', asyn
   render(<DictationButton controls="draft" onText={vi.fn()} />);
   await userEvent.setup().click(screen.getByRole('button', { name: 'Dictate' }));
   expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t open the local recognizer');
+  expect(screen.getByRole('link', { name: 'Report on GitHub' })).toBeVisible();
 });
 
 class TestRecognition extends EventTarget {
@@ -134,13 +131,14 @@ it('offers a language pack, starts locally, and inserts final results only', asy
   expect(recognition.abort).toHaveBeenCalledOnce();
 });
 
-it('reports rejected permissions without falling back to a remote service', async () => {
+it('shows microphone permission guidance without reporting it or enabling remote dictation', async () => {
   vi.stubGlobal('SpeechRecognition', TestRecognition);
-  TestRecognition.available.mockRejectedValue(new Error('Denied'));
+  TestRecognition.available.mockRejectedValue(new DOMException('Denied', 'NotAllowedError'));
   const user = userEvent.setup();
   render(<DictationButton controls="draft" onText={vi.fn()} />);
   await user.click(screen.getByRole('button', { name: 'Dictate' }));
   expect(await screen.findByText(/Couldn’t start local dictation/)).toBeVisible();
+  expect(screen.queryByRole('link', { name: 'Report on GitHub' })).not.toBeInTheDocument();
   expect(TestRecognition.latest.start).not.toHaveBeenCalled();
 });
 

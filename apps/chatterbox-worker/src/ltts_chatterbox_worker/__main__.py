@@ -131,8 +131,8 @@ class Worker:
 
     def audition(self, request: dict[str, Any]) -> dict[str, Any]:
         with self._adapter(request):
+            self.voice = None  # audition replaces the model's conditionals, even if rendering later fails
             scores = studio.audition(self._loaded(), request)
-        self.voice = None  # audition loads its own conditionals, outside the cache
         return {"scores": scores, "sampleRate": self.model.sr}
 
     def tune_start(self, request: dict[str, Any]) -> dict[str, Any]:

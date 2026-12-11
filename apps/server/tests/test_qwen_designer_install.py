@@ -163,7 +163,10 @@ def pack(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace
     build = fixture_file("wheel-fixture.whl", "build", "files.pythonhosted.org")
     wheel = Artifact("windows-runtime", pins.ENGINE_ID, "fixture", "", "fixture", (build,))
     monkeypatch.setattr(installer, "WHEELS", wheel)
-    monkeypatch.setattr(installer, "REQUIREMENTS", (pins.Requirement("setuptools", "1.0", build),))
+    build_packages = ("packaging", "setuptools", "wheel")
+    monkeypatch.setattr(
+        installer, "REQUIREMENTS", tuple(pins.Requirement(name, "1.0", build) for name in build_packages)
+    )
     monkeypatch.setattr(installer, "STAGING_BYTES", 64)
     monkeypatch.setattr(installer, "_compatible", lambda: None)
     monkeypatch.setattr(installer, "find_uv", lambda: "verified-uv.exe")
@@ -194,7 +197,7 @@ def pack(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace
             python.write_bytes(b"isolated fixture python")
         if "-r" in argv or "sync" in argv:
             lock = Path(argv[-1]).read_text(encoding="utf-8")
-            assert lock == f"setuptools==1.0 --hash=sha256:{build.sha256}\n"
+            assert lock.splitlines() == [f"{name}==1.0 --hash=sha256:{build.sha256}" for name in build_packages]
 
     def prepare(_app_runtime: Path, candidate: Path) -> Path:
         runtime = candidate / "verified-cpp"
@@ -260,7 +263,7 @@ def test_failure_during_staged_update_preserves_the_previous_runtime(
     engine.install(Job())
     before = engine.runtime()
     monkeypatch.setattr(installer, "PACK_REVISION", "new")
-    assert engine.update_available()
+    assert engine.update_available() and engine.runtime() is None
     previous_marker = engine._marker.read_bytes()
 
     def run(argv: list[str], *args: Any) -> None:
@@ -282,10 +285,137 @@ def test_failure_during_staged_update_preserves_the_previous_runtime(
     expected = JobCanceledError if error == "canceled" else EngineUnavailableError
     with pytest.raises(expected):
         engine.install(Job())
-    assert engine.runtime() == before
+    assert engine.runtime() is None and engine.needs_repair()
+    assert engine.update_available()
     assert engine._marker.read_bytes() == previous_marker
     assert list(engine.root.glob("runtime-*")) == [before]
     assert not list(engine.root.glob("*.pending"))
+
+
+@pytest.mark.parametrize(
+    ("model", "extra"),
+    [
+        ("VoiceDesign", "model.safetensors.index.json"),
+        ("Base", "model.safetensors.index.json"),
+        ("Base", "speech_tokenizer/unexpected.json"),
+        ("VoiceDesign", "unexpected"),
+    ],
+)
+def test_pack_refuses_unpinned_model_entries_before_use(pack: SimpleNamespace, model: str, extra: str) -> None:
+    engine = pack.engine
+    engine.install(Job())
+    active = engine.runtime()
+    entry = active / "models" / model / extra
+    if entry.suffix:
+        entry.write_text("{}", encoding="utf-8")
+    else:
+        entry.mkdir()
+    assert engine.runtime() is None and engine.needs_repair()
+    with pytest.raises(EngineUnavailableError, match="unexpected files or links"):
+        engine.verify(active, model)
+    engine.install(Job())
+    assert engine.runtime() is not None and engine.runtime() != active
+
+
+@pytest.mark.parametrize("repair_first", [False, True])
+def test_same_size_change_is_rehashed_before_a_new_model_load(pack: SimpleNamespace, repair_first: bool) -> None:
+    engine = pack.engine
+    engine.install(Job())
+    active = engine.runtime()
+    engine.verify(active, "Base")
+    model = active / "models/Base/model.safetensors"
+    original = model.stat()
+    model.write_bytes(b"x" * original.st_size)
+    os.utime(model, ns=(original.st_atime_ns, original.st_mtime_ns))
+    assert engine.runtime() == active  # The fast query is allowed to reuse the metadata cache.
+    if repair_first:
+        engine.install(Job())
+        assert engine.runtime() not in (None, active) and not active.exists()
+    else:
+        with pytest.raises(ModelDamagedError, match="SHA-256"):
+            engine.verify(active, "Base")
+        assert engine.runtime() is None
+
+
+def test_pack_recognizes_only_current_pin_fingerprints_across_checkout_line_endings(pack: SimpleNamespace) -> None:
+    engine = pack.engine
+    engine.install(Job())
+    active = engine.runtime()
+    marker = json.loads(engine._marker.read_bytes())
+    models = (pins.ASSETS / "models.json").read_bytes().replace(b"\r\n", b"\n")
+    runtime = (pins.ASSETS / "windows-runtime.json").read_bytes().replace(b"\r\n", b"\n")
+    python = pins.PYTHON_VERSION.encode()
+    assert marker["revision"] == hashlib.sha256(python + models + runtime).hexdigest()
+    for model_eol, runtime_eol in [(b"\n", b"\r\n"), (b"\r\n", b"\n"), (b"\r\n", b"\r\n")]:
+        revision = hashlib.sha256(python + models.replace(b"\n", model_eol) + runtime.replace(b"\n", runtime_eol))
+        engine._marker.write_text(json.dumps({**marker, "revision": revision.hexdigest()}), encoding="utf-8")
+        assert engine.runtime() == active and not engine.update_available()
+    different_pins = runtime.replace(b'"torch"', b'"fixture-torch"', 1)
+    stale = hashlib.sha256(python + models + different_pins).hexdigest()
+    for revision in (stale, None, [marker["revision"]], {"digest": marker["revision"]}):
+        engine._marker.write_text(json.dumps({**marker, "revision": revision}), encoding="utf-8")
+        assert engine.runtime() is None and engine.update_available()
+
+
+@pytest.mark.parametrize("relative", ["models/Base/speech_tokenizer", "runtime/Scripts/python.exe"])
+def test_pack_refuses_incomplete_runtime_layout(pack: SimpleNamespace, relative: str) -> None:
+    engine = pack.engine
+    engine.install(Job())
+    active = engine.runtime()
+    missing = active / relative
+    missing.rename(active / "missing-fixture")
+    assert engine.runtime() is None and engine.needs_repair()
+
+
+@pytest.mark.parametrize("relative", ["models", "models/Base/speech_tokenizer", "models/Base/model.safetensors"])
+def test_pack_refuses_linked_model_locations(
+    pack: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, relative: str
+) -> None:
+    engine = pack.engine
+    engine.install(Job())
+    active = engine.runtime()
+    is_linked = installer._linked
+    monkeypatch.setattr(installer, "_linked", lambda path: path == active / relative or is_linked(path))
+    assert engine.runtime() is None and engine.needs_repair()
+    with pytest.raises(EngineUnavailableError, match="unexpected files or links"):
+        engine.verify(active, "Base")
+
+
+@pytest.mark.parametrize("relative", [".", "active.json", "runtime/Scripts", "runtime/Scripts/python.exe"])
+def test_pack_refuses_linked_activation_and_runtime_paths(
+    pack: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, relative: str
+) -> None:
+    engine = pack.engine
+    engine.install(Job())
+    active = engine.runtime()
+    target = (engine.root if relative in (".", "active.json") else active) / relative
+    original = installer._linked
+    monkeypatch.setattr(installer, "_linked", lambda path: path == target or original(path))
+    assert engine.runtime() is None
+    if relative == ".":
+        with pytest.raises(EngineUnavailableError, match="installation folder is a link"):
+            engine.install(Job())
+        with pytest.raises(EngineUnavailableError, match="installation folder is a link"):
+            engine.uninstall()
+
+
+def test_older_activation_marker_cannot_reactivate_a_pack_after_repair(
+    pack: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    engine = pack.engine
+    engine.install(Job())
+    old_runtime = engine.runtime()
+    old_marker = engine._marker.read_bytes()
+    remove = engine._remove
+    # Simulate an interrupted cleanup or a filesystem recovery that retained the old generation.
+    monkeypatch.setattr(engine, "_remove", lambda path: None if path == old_runtime else remove(path))
+    monkeypatch.setattr(installer, "PACK_REVISION", "new-lock")
+    engine.install(Job())
+    newer_runtime = engine.runtime()
+    assert newer_runtime != old_runtime and old_runtime.is_dir()
+    engine._marker.write_bytes(old_marker)
+    assert engine.runtime() is None and engine.needs_repair() and engine.update_available()
+    assert newer_runtime.is_dir()
 
 
 def test_pack_detects_corrupt_weights_repairs_atomically_and_preserves_unrelated_files(pack: SimpleNamespace) -> None:

@@ -13,7 +13,7 @@
         "On the host computer, add a single Markdown file to review and edit its source before saving. A single newline and a Markdown hard break start a new line. Blank lines start a new paragraph and pause longer. The original stays available for download even if you edit the library copy.",
         "After import, choose Edit Markdown source in the document’s Library menu to review the saved markup and make a revised copy.",
         "Open Writing desk to write and format chapters in Visual or Markdown. Chapters save as you work. Use Version history to review an earlier revision, Open reading copy to listen, or Download to choose Word, Markdown, EPUB, HTML, or plain text.",
-        "On the host computer, open the TTSNative Assistant bubble and type / to browse commands, or try Create a new manuscript about my life or Resume reading Sherlock Holmes. App commands are available immediately. Add a local model from the assistant for writing and revision help.",
+        "On the host computer, open the TTSNative Assistant bubble and type / to browse commands, or try Create a new manuscript about my life or Resume reading Sherlock Holmes. App commands are available immediately. For writing help, choose Use a writing model. Ollama is the recommended local setup. Choose Custom endpoint to use a compatible local or hosted service.",
         "Use Paste text for a short passage. On the host computer, open More import options to import a public web page.",
         "Open a document to read it. Find it again with Library search, Filters & sort, or the views on the left.",
         "Use the menus beside Collections and Folders to organize documents. In a narrow window, open Organize to find those actions."
@@ -40,15 +40,22 @@
       "id": "reading-and-listening",
       "title": "Read, listen and find your place",
       "summary": "Play from a sentence, move through chapters, search a book and save bookmarks.",
-      "terms": "play pause listen narrator chapter heading contents bookmark note continue resume sleep timer text reading position audio",
+      "terms": "play pause listen narrator chapter heading contents bookmark note continue resume sleep timer text reading position audio immersive reading mode focus sepia fullscreen zen reading zoom magnify interface sounds button clicks success delete cues",
       "target": "playback",
       "steps": [
         "Open a document in Library. Choose Play to resume, or select the sentence where you want the narration to start.",
         "Open Contents to jump to a section or bookmark. Search this document finds a word or phrase across sections.",
+        "Choose the Immersive reading mode icon for a centered reading column. Narration and highlighting continue as you switch views.",
+        "Use the compact toolbar to play or pause, check progress, move between sections, open Contents, or adjust Reading preferences.",
+        "Open the three-dot Reading controls to hide or show the reading toolbar. Choose Show audio player for voice, speed, seeking, bookmarks and the mixer. Click or tap outside to close the menu.",
+        "Under Reading controls, adjust Reading zoom between 80% and 200%, or reset it to 100%. Zoom works in fullscreen and is saved on this device.",
+        "Use Reading controls to enter or exit fullscreen where available, or choose Exit immersive reading mode to return to the full Reader. Escape closes open controls or exits fullscreen first.",
+        "Select the TTSNative logo, or choose Home from Reading controls when the toolbar is hidden, to return to the Library and leave fullscreen.",
         "Use the player to change speed, start a sleep timer, or mix background music and sound effects where available.",
         "The player starts at the largest size that fits. Hover over the player or move keyboard focus to it to find the resize grip and Close reader button.",
         "Drag the grip down or scroll down over it to shrink the player. Choose Close reader in the upper-right corner and confirm to save your place and close the book.",
-        "In Settings → Playback, use Play each sentence to repeat a passage before the player advances."
+        "In Settings → Playback, use Play each sentence to repeat a passage before the player advances.",
+        "In Settings → Playback → Interface sounds, choose Off, Minimal for completed actions and errors, or Full for interaction and operation cues. Off is the default. All 12 previews and a separate volume are available in every mode."
       ],
       "example": "Choose two plays per sentence for listening practice.",
       "related": [
@@ -263,7 +270,8 @@
       "steps": [
         "Install Tesseract and the recognition language you need on the host computer, then restart TTSNative. PDFs with selectable text work without it.",
         "In Library, open More import options and choose Review a scanned PDF. Select the file and page range, preview the pages, and read any warnings.",
-        "Correct text before choosing Add to library. Shaded, multi-column or handwritten pages may need extra review. The original PDF remains unchanged."
+        "Correct text before choosing Add to library. Shaded, multi-column or handwritten pages may need extra review. The original PDF remains unchanged.",
+        "In a PDF's Reading settings, use PDF page cleanup to control whether detected headers, footers and page numbers are read. Enter missed lines when page-edge layout is available. Other books with recognized page text have a Headers and footers setting. You can always select a missed occurrence and choose Ignore in narration."
       ],
       "related": ["importing-documents", "pronunciations"],
       "troubleshooting": [
@@ -285,11 +293,12 @@
       "id": "editing-documents",
       "title": "Correct the text of an imported document",
       "summary": "Fix spelling or extraction errors in the reader and review your changes before sharing a revised copy.",
-      "terms": "edit editing typing proofread paragraph OCR source original history undo redo review comment annotation export DOCX TXT HTML PDF",
+      "terms": "edit editing typing proofread paragraph indent indentation OCR source original history undo redo review comment annotation export DOCX TXT HTML PDF",
       "target": "uploads",
       "steps": [
         "Open a document in Library. Choose Edit text in the reader, or select a passage before opening the editor.",
         "Choose a paragraph, edit Reading text and select Save edit. Use a blank line to split a paragraph.",
+        "Under Paragraph indentation, choose Use book default, Indent, or No indent, then select Save edit. Your choice changes the reading layout.",
         "Open Edit history to compare the original passage and the revised text. Use Undo edit or Redo edit to move between saved states.",
         "Select a passage and choose Add a comment to keep a private note with the document. Review detached comments after editing their passages.",
         "Use Export document to save the revised text. Choose Original imported file when you want the retained source file.",
@@ -315,8 +324,8 @@
     {
       "id": "appearance-and-highlighting",
       "title": "Customize the reading view and highlighting",
-      "summary": "Adjust reading text, theme, contrast, tracking and Windows app zoom.",
-      "terms": "accessibility dyslexia font typography spacing zoom high contrast dark light karaoke follow word sentence highlight visual tracking",
+      "summary": "Preview app themes and personalize reading text, highlighting, and the Writing Desk canvas.",
+      "terms": "accessibility dyslexia font typography spacing zoom high contrast dark light paper sepia night pink sage blue lavender forest ocean peach custom accent background pattern linen grid dots notebook writing canvas margin alignment karaoke follow word sentence highlight visual tracking",
       "target": "appearance",
       "steps": [
         "In Settings → Appearance, try the themes, higher contrast, text size, spacing or typeface with the preview.",
@@ -326,6 +335,9 @@
       "example": "Choose sentence-only tracking and relaxed line spacing if word-by-word motion is distracting.",
       "related": ["reading-and-listening", "phone-and-tablet"],
       "troubleshooting": [
+        "Open Background design in Settings → Appearance to pair a pattern with any palette. Choose Solid for a plain canvas.",
+        "Paper changes the whole app. Expand Reading appearance or Writing Desk appearance to adjust the text and page separately.",
+        "To keep a layout for just one book, open Reading settings in the Reader and turn on Customize appearance for this book.",
         "If individual words never highlight, that voice or passage may lack reliable word timings. Try Sentence highlighting.",
         "If the interface itself is too small, use App zoom in the Windows app or the browser’s zoom control."
       ],
@@ -344,12 +356,13 @@
       "id": "included-books",
       "title": "Download or remove included books",
       "summary": "Enable the public-domain catalog and manage titles stored on the host.",
-      "terms": "included books classics public domain explore download redownload space remove hide cache credits library",
+      "terms": "included books classics public domain bible explore download redownload space remove hide cache credits library",
       "target": "books",
       "steps": [
         "On the host computer, open Settings → Included books and turn on access to the collection.",
         "Use Explore included books to open or download a title. Check the credits to see where each edition came from.",
-        "Remove downloaded originals when you need space. An imported Library copy and its progress are managed separately."
+        "Settings shows the books in your library and the space used by saved EPUBs, cached downloads and editions included with the app.",
+        "Use a book's download controls in My library or Explore to remove a cached EPUB and keep your reading data. Choose Remove from library only when you want to delete the library copy and its personal data."
       ],
       "related": ["importing-documents", "reading-and-listening"],
       "troubleshooting": [
@@ -402,7 +415,8 @@
       "terms": "privacy offline CLI MCP AI agent API protocol settings reset update diagnostics about token automation",
       "target": "about",
       "steps": [
-        "Your library and generated audio stay on the host computer. Downloads, web imports and Audiobookshelf transfers are actions you choose.",
+        "Your library and generated audio are stored on the host computer. If you choose a hosted writing model, the service receives chat context and the manuscript excerpt you share.",
+        "For a custom writing model, use an OpenAI-compatible Chat Completions API base URL and the provider’s exact model ID. Test connection checks it with a sample prompt.",
         "In Settings, check Privacy, Speech API or About to review access. Keep credentials private and grant assistants only the operations they need.",
         "About shows the current version, diagnostics and release history. Restore defaults resets preferences. Use the separate confirmations in Pronunciation and Dialogue recognition to clear custom rules and tags."
       ],

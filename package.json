@@ -26,6 +26,7 @@
     "start": "node scripts/start.mjs",
     "doctor": "node scripts/doctor.mjs",
     "agent": "node integrations/agent-skills/ttsnative-reader/scripts/ttsnative-cli.mjs",
+    "agent:inventory": "node scripts/uv-run.mjs --cwd apps/server run --frozen python -m ltts.agent.capabilities",
     "agent:package": "node scripts/agent/package.mjs",
     "build": "npm run build --workspace @ltts/web",
     "brand:build": "node scripts/brand/build-brand.mjs",
@@ -48,6 +49,7 @@
     "test:inference": "node scripts/uv-run.mjs --cwd apps/server run --frozen pytest -m inference -n 0",
     "test:coverage": "npm run test:coverage --workspace @ltts/web && node scripts/uv-run.mjs --cwd apps/server run --frozen pytest --cov --cov-report=term-missing",
     "test:e2e": "npm run build && playwright test",
+    "test:visual": "playwright test --config playwright.visual.config.ts",
     "lint": "npm run lint:web && npm run lint:server && npm run lint:repo",
     "lint:web": "eslint . --max-warnings 0",
     "lint:server": "node scripts/uv-run.mjs --cwd apps/server run --frozen ruff check src tests && node scripts/uv-run.mjs --cwd apps/server run --frozen ruff format --check src tests",
@@ -59,7 +61,7 @@
     "api:check": "node scripts/gen-api-types.mjs --check",
     "deps:check": "knip && node scripts/uv-run.mjs --cwd apps/server run --frozen deptry src",
     "duplication": "jscpd --config .jscpd.json .",
-    "security": "npm audit --omit=dev --audit-level=high && node scripts/uv-run.mjs --cwd apps/server export --frozen --no-dev --no-emit-project --format requirements-txt -o ../../.tools/server-requirements.txt --quiet && node scripts/uv-run.mjs --cwd apps/server run --frozen pip-audit --strict -r ../../.tools/server-requirements.txt && node scripts/audit-worker.mjs",
+    "security": "node scripts/audit-advisories.mjs",
     "licenses": "node scripts/license-inventory.mjs",
     "sonar:coverage": "npm run test:coverage --workspace @ltts/web && node scripts/uv-run.mjs --cwd apps/server run --frozen pytest --cov --cov-report=term --cov-report=xml:coverage.xml",
     "sonar": "npx --yes @sonar/scan@5.0.1",
@@ -79,21 +81,22 @@
     "@axe-core/playwright": "4.14.0",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
-    "@tauri-apps/cli": "2.12.4",
+    "@tauri-apps/cli": "2.12.6",
     "@types/node": "24.19.2",
-    "@vitest/coverage-v8": "5.1.0",
+    "@vitest/coverage-v8": "5.1.1",
     "eslint": "10.15.0",
     "eslint-plugin-jsx-a11y": "6.10.2",
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-react-refresh": "0.5.8",
     "globals": "17.14.0",
     "jscpd": "5.4.3",
-    "knip": "6.45.1",
+    "jsdom": "31.0.0",
+    "knip": "6.48.0",
     "openapi-typescript": "7.13.0",
     "prettier": "3.10.1",
     "prettier-plugin-tailwindcss": "0.8.1",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.72.1"
+    "typescript-eslint": "8.73.0"
   },
   "overrides": {
     "eslint-plugin-jsx-a11y": {
@@ -102,6 +105,14 @@
     "openapi-typescript": {
       "typescript": "$typescript"
     },
-    "minimatch@^10.0.0": "11.0.9"
+    "@eslint/config-array": {
+      "minimatch": "11.0.5"
+    },
+    "eslint": {
+      "minimatch": "11.0.5"
+    },
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "11.0.5"
+    }
   }
 }

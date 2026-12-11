@@ -2,138 +2,39 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: The reading view for one document.
- * Scope: Loads the document into the player at the saved position (without auto-playing), follows
- *   the spoken section while playing, offers the contents and bookmarks panel (sidebar on desktop,
- *   dialog on phones), search, the "adjust this section" correction, the document's voices and
- *   effects (per sentence from a text selection, and a dialogue voice) and the Sounds panel, jumps
- *   to any sentence from them, hands the player the sentences to skip, marks the sentences that
- *   carry a sound effect, and composes the header, warnings (the cleanup's notice as its review
- *   note), section text and section pager.
- * Does NOT belong: Player controls (PlayerBar) or text rendering details (DocumentText).
+ * Scope: Player document, section navigation, reading settings, tools, and the viewed section.
+ * Does NOT belong: Playback internals or sentence rendering.
  */
-import { ListTree, PenLine } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ListTree } from 'lucide-react';
+import { useCallback, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { ApiError, describeError } from '@/api/client';
 import { useDocument, usePreferences, useVoices } from '@/api/queries';
 import { useBookmarks } from '@/api/readingQueries';
-import { useDocumentStyles } from '@/api/stylingQueries';
 import type { DocumentDetail, SectionOut } from '@/api/types';
-import { Button, buttonClasses } from '@/components/ui/Button';
+import { buttonClasses } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState, Skeleton, StatusRegion } from '@/components/ui/Feedback';
+import { ErrorReference } from '@/components/ui/ErrorReference';
+import { reportError } from '@/lib/errorReports';
 import { usePageTitle } from '@/components/ui/Layout';
-import { DefaultVoicesBanner } from '@/features/engines/EngineSetup';
 import { AgentReader } from '@/features/agent/AgentReader';
 import { useFailedAgentRead } from '@/features/agent/useAgentRead';
-import type { PlayerDocument } from '@/features/player/controller';
-import { usePlayer } from '@/features/player/PlayerProvider';
 import { useEffectLabels } from '@/features/sfx/useEffectLabels';
-import { readingWord } from '@/lib/wordTiming';
 import { AdjustSectionDialog } from './AdjustSectionDialog';
-import { CastButton } from './CastDialog';
-import { DocumentNotices } from './CleanupNote';
+import { ImmersiveHeader, ImmersivePreferences } from './ImmersiveControls';
+import { ReaderChrome } from './ReaderChrome';
 import { ReaderDocumentTools } from './ReaderDocumentTools';
 import { ReaderPanels } from './ReaderPanels';
-import { ReaderHeader, SectionBody, SectionPager } from './ReaderParts';
-import { ReadingExperience } from './ReadingExperience';
+import { ReaderNarrationText } from './ReaderNarrationText';
+import { SectionPager } from './ReaderParts';
 import { SearchDialog } from './SearchDialog';
-import { SelectionStyler } from './SentenceStyling';
 import { describeStyle } from './stylingLabels';
 import { DocumentToolButtons, useDocumentTools } from './useDocumentTools';
+import { useImmersiveMode } from './useImmersiveReading';
+import { useReaderAppearance } from './useReaderAppearance';
 import { usePassageSpeaker } from './usePassageSpeaker';
-
-function toPlayerDocument(doc: DocumentDetail, skipped: ReadonlySet<number>): PlayerDocument {
-  return {
-    id: doc.id,
-    title: doc.title,
-    segmentCount: doc.segmentCount,
-    estimatedSeconds: doc.estimatedSeconds,
-    sections: doc.sections,
-    skipped,
-  };
-}
-
-function sectionOf(doc: Pick<DocumentDetail, 'sections'>, segment: number): number {
-  return (
-    doc.sections.find((s) => segment >= s.startSegment && segment < s.startSegment + s.segmentCount)
-      ?.index ?? 0
-  );
-}
-
-/** Narration is under way: playing, or fetching the next sentence to play. */
-const isNarrating = (status: string) => status === 'playing' || status === 'loading';
-
-function useReaderPosition(doc: DocumentDetail, requestedSentence: number | null) {
-  const { controller, state } = usePlayer();
-  const isLoaded = state.document?.id === doc.id;
-  const activeIndex = isLoaded ? state.segmentIndex : null;
-  const speaking = isLoaded ? (controller.sectionAt(state.segmentIndex)?.index ?? null) : null;
-  const [viewed, setViewed] = useState(() =>
-    sectionOf(doc, requestedSentence ?? doc.progress?.segmentIndex ?? 0),
-  );
-  const [followed, setFollowed] = useState(speaking);
-  const styling = useDocumentStyles(doc.id);
-  const styleByIndex = useMemo(
-    () => new Map((styling.data?.segments ?? []).map((style) => [style.index, style])),
-    [styling.data],
-  );
-  const skipped = useMemo(
-    () => new Set([...styleByIndex.values()].filter((style) => style.skip).map((s) => s.index)),
-    [styleByIndex],
-  );
-  const playerDoc = useMemo(() => toPlayerDocument(doc, skipped), [doc, skipped]);
-
-  // Follow the narration at a section boundary, including while the next sentence loads.
-  if (speaking !== followed) {
-    setFollowed(speaking);
-    if (speaking !== null && isNarrating(state.status)) setViewed(speaking);
-  }
-
-  useEffect(() => {
-    if (requestedSentence !== null || state.document?.id !== doc.id)
-      void controller.load(playerDoc, requestedSentence ?? doc.progress?.segmentIndex ?? 0, false);
-    // Only when the document changes; the player owns the position afterwards.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc.id, requestedSentence]);
-
-  // A corrected section changes the document; the player keeps following the new boundaries.
-  useEffect(() => controller.refresh(playerDoc), [controller, playerDoc]);
-
-  const jumpTo = (segmentIndex: number, sectionIndex: number) => {
-    setViewed(sectionIndex);
-    if (isLoaded) void controller.seek(segmentIndex);
-    else void controller.load(playerDoc, segmentIndex, false);
-  };
-  const playFrom = (index: number) => {
-    if (isLoaded && index === state.segmentIndex && state.status !== 'playing')
-      void controller.play();
-    else void controller.load(playerDoc, index, true);
-  };
-  const resumeAt = isLoaded ? state.segmentIndex : (doc.progress?.segmentIndex ?? 0);
-  const stylingChanged = () => {
-    if (isLoaded) void controller.refreshAudio();
-  };
-  const playingThis = isLoaded && isNarrating(state.status);
-  return {
-    controller,
-    state,
-    activeIndex,
-    speaking,
-    viewed,
-    setViewed,
-    styling,
-    styleByIndex,
-    skipped,
-    playerDoc,
-    jumpTo,
-    playFrom,
-    resumeAt,
-    stylingChanged,
-    playingThis,
-    isLoaded,
-  };
-}
+import { useReaderPosition } from './useReaderPosition';
 
 function useReaderMarks(
   documentId: string,
@@ -154,37 +55,9 @@ function useReaderMarks(
   return { bookmarked, styled, effectLabels };
 }
 
-function ReaderSettings({
-  doc,
-  playback,
-  styled,
-  onJump,
-}: Readonly<{
-  doc: DocumentDetail;
-  playback: ReturnType<typeof useReaderPosition>;
-  styled: ReadonlyMap<number, string>;
-  onJump: (index: number, section: number) => void;
-}>) {
-  const section = doc.sections[playback.viewed];
-  if (!section) return null;
-  // A PDF chapter's opening page is not a precise location for the rest of that chapter.
-  const singlePdfPage = doc.fileType === 'pdf' && doc.pageCount === 1 && doc.sections.length === 1;
-  return (
-    <ReadingExperience
-      documentId={doc.id}
-      bundledWorkId={doc.bundledWorkId}
-      section={section}
-      originalPage={singlePdfPage ? (section.page ?? undefined) : undefined}
-      playerHasDocument={playback.isLoaded}
-      narratorId={playback.state.voiceId}
-      dialogueVoiceId={playback.styling.data?.dialogueVoiceId}
-      styled={styled}
-      skipped={playback.skipped}
-      onJump={(index) => onJump(index, section.index)}
-      onChanged={playback.stylingChanged}
-      onVoice={(voiceId) => void playback.controller.setVoice(voiceId)}
-    />
-  );
+interface PassageLocation {
+  index: number;
+  section: number;
 }
 
 interface ReaderProps {
@@ -195,34 +68,30 @@ interface ReaderProps {
   onClearComment: () => void;
 }
 
-function Reader({
-  doc,
-  requestedSentence,
-  character,
-  requestedComment,
-  onClearComment,
-}: Readonly<ReaderProps>) {
+function Reader(props: Readonly<ReaderProps>) {
+  const { doc, requestedSentence, character, requestedComment, onClearComment } = props;
   usePageTitle(doc.title);
   const playback = useReaderPosition(doc, requestedSentence);
   const { activeIndex, state, viewed } = playback;
   const preferences = usePreferences();
+  const appearance = useReaderAppearance(doc.id);
   const [tocOpen, setTocOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [commentJump, setCommentJump] = useState<number | null>(null);
-  const [navigationTarget, setNavigationTarget] = useState<{
-    index: number;
-    section: number;
-  } | null>(null);
+  const [navigationTarget, setNavigationTarget] = useState<PassageLocation | null>(null);
   const [adjusting, setAdjusting] = useState<SectionOut | undefined>();
   const textRoot = useRef<HTMLDivElement>(null);
+  const { mode, entry, trigger } = useImmersiveMode(textRoot);
+  const [preferencesOpen, setPreferencesOpen] = useState(false);
   const speakerCorrection = usePassageSpeaker(doc.id, textRoot, playback.stylingChanged);
+  const closeContents = useCallback(() => setTocOpen(false), []);
   const { activeTool: tool, ...tools } = useDocumentTools({
     documentId: doc.id,
     viewed,
     textRoot,
     requested: requestedComment,
     onClearRequest: onClearComment,
-    onBeforeOpen: () => setTocOpen(false),
+    onBeforeOpen: closeContents,
   });
   const { bookmarked, styled, effectLabels } = useReaderMarks(doc.id, playback.styleByIndex);
 
@@ -244,11 +113,21 @@ function Reader({
       comments={tools.contentComments}
     />
   );
-  const multiSection = doc.sections.length > 1;
-
+  const previous = doc.sections[viewed - 1];
+  const next = doc.sections[viewed + 1];
+  const play = () =>
+    playback.playingThis ? playback.controller.pause() : playback.playFrom(playback.resumeAt);
   return (
-    <div className="mx-auto flex max-w-6xl gap-8 px-4 py-6 sm:px-8 sm:py-8">
+    <div
+      className="mx-auto flex max-w-6xl gap-8 px-4 py-6 sm:px-8 sm:py-8"
+      data-immersive-reader={mode.active ? '' : undefined}
+      data-immersive-player={mode.playerOpen ? '' : undefined}
+      style={
+        mode.active ? ({ '--immersive-zoom': mode.zoom.level / 100 } as CSSProperties) : undefined
+      }
+    >
       <aside
+        hidden={mode.active}
         className="sticky top-6 hidden max-h-[calc(100dvh-12rem)] w-64 shrink-0 scrollbar-thin self-start overflow-y-auto lg:block"
         aria-label="Document contents"
       >
@@ -261,96 +140,73 @@ function Reader({
           stylesReady={playback.styling.isSuccess}
           stylesFailed={playback.styling.isError}
         />
-        <ReaderHeader
+        <ImmersiveHeader
           doc={doc}
+          playback={playback}
+          mode={mode}
+          trigger={trigger}
+          previous={previous}
+          next={next}
+          onJump={jumpTo}
+          onPlay={play}
           onContents={() => setTocOpen(true)}
           onSearch={() => setSearchOpen(true)}
-          onPlay={() =>
-            playback.playingThis
-              ? playback.controller.pause()
-              : playback.playFrom(playback.resumeAt)
-          }
-          playing={playback.playingThis}
+          onPreferences={() => setPreferencesOpen(true)}
         />
-        <DefaultVoicesBanner />
-        <DocumentNotices
-          documentId={doc.id}
-          warnings={doc.warnings}
-          onJump={jumpTo}
-          onChanged={playback.stylingChanged}
-        />
-        <ReaderSettings
+        <ReaderChrome
+          hidden={mode.active}
           doc={doc}
           playback={playback}
           styled={styled}
-          onJump={(index, section) => {
+          appearance={appearance}
+          onContents={() => setTocOpen(true)}
+          onSearch={() => setSearchOpen(true)}
+          onPlay={play}
+          onImmersive={() => mode.switchMode(true)}
+          immersiveEntry={entry}
+          onWarningJump={(index, section) => {
             jumpTo(index, section);
             setNavigationTarget({ index, section });
           }}
-        />
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[13px] font-medium text-muted">
-            {multiSection
-              ? `Section ${viewed + 1} of ${doc.sections.length} · ${doc.sections[viewed]?.title}`
-              : null}
-          </p>
-          <div className="flex flex-wrap gap-1">
-            <CastButton
-              character={character}
-              documentId={doc.id}
-              styling={playback.styling.data}
-              activeIndex={activeIndex}
-              voiceId={state.voiceId}
-              pace={state.pace}
-              sections={doc.sections}
-              onChanged={playback.stylingChanged}
-              onPreview={() => playback.controller.pause()}
-              onJump={jumpTo}
-              onCorrectSpeaker={speakerCorrection.open}
-            />
-            {multiSection ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<PenLine size={14} />}
-                onClick={() => setAdjusting(doc.sections[viewed])}
-              >
-                Adjust this section
-              </Button>
-            ) : null}
-            {tools.local ? <DocumentToolButtons sectionIndex={viewed} onOpen={tools.open} /> : null}
-          </div>
-        </div>
-        <div ref={textRoot}>
-          <SectionBody
-            requestedSentence={commentJump ?? requestedSentence}
-            navigationTarget={navigationTarget?.section === viewed ? navigationTarget : null}
-            documentId={doc.id}
-            sectionIndex={viewed}
-            activeIndex={activeIndex}
-            word={playback.isLoaded ? readingWord(state.wordTimes, state.currentTime) : undefined}
-            bookmarked={bookmarked}
-            styled={styled}
-            skipped={playback.skipped}
-            effects={effectLabels}
-            commentIndicators={tools.indicators}
-            onOpenComment={tools.openComments}
-            autoScroll={preferences.data?.autoScroll ?? true}
-            onSelect={playback.playFrom}
-          />
-        </div>
-        <SelectionStyler
-          documentId={doc.id}
-          root={textRoot}
-          styles={playback.styleByIndex}
-          voiceId={state.voiceId}
-          onChanged={playback.stylingChanged}
+          onJump={jumpTo}
+          character={character}
           onCorrectSpeaker={speakerCorrection.open}
-          {...(tools.local ? { renderSelectionActions: tools.selectionActions } : {})}
+          onAdjust={() => setAdjusting(doc.sections[viewed])}
+          documentTools={
+            tools.local ? <DocumentToolButtons sectionIndex={viewed} onOpen={tools.open} /> : null
+          }
+        />
+        <ReaderNarrationText
+          key={viewed}
+          textRoot={textRoot}
+          requestedSentence={commentJump ?? requestedSentence}
+          navigationTarget={navigationTarget?.section === viewed ? navigationTarget : null}
+          documentId={doc.id}
+          sectionIndex={viewed}
+          indentParagraphs={appearance.indentation.enabled}
+          readingText={appearance.readingText}
+          activeIndex={activeIndex}
+          word={playback.word}
+          bookmarked={bookmarked}
+          styled={styled}
+          skipped={playback.skipped}
+          effects={effectLabels}
+          commentIndicators={tools.indicators}
+          onOpenComment={tools.openComments}
+          autoScroll={preferences.data?.autoScroll ?? true}
+          onSelect={playback.playFrom}
+          onNarrationChanged={playback.narrationChanged}
+          controls={{
+            styles: playback.styleByIndex,
+            voiceId: state.voiceId,
+            onChanged: playback.stylingChanged,
+            onCorrectSpeaker: speakerCorrection.open,
+            ...(tools.local ? { renderSelectionActions: tools.selectionActions } : {}),
+          }}
         />
         <SectionPager
-          previous={doc.sections[viewed - 1]}
-          next={doc.sections[viewed + 1]}
+          previous={previous}
+          next={next}
           onSelect={(section) => {
             playback.setViewed(section.index);
             setCommentJump(null);
@@ -358,9 +214,14 @@ function Reader({
           }}
         />
       </article>
-      <Dialog open={tocOpen} onOpenChange={setTocOpen} title="Contents">
+      <Dialog open={tocOpen} onOpenChange={setTocOpen} title="Contents" size="lg">
         {panels}
       </Dialog>
+      <ImmersivePreferences
+        open={preferencesOpen}
+        onOpenChange={setPreferencesOpen}
+        appearance={appearance}
+      />
       <SearchDialog
         documentId={doc.id}
         sections={doc.sections}
@@ -381,6 +242,7 @@ function Reader({
         <ReaderDocumentTools
           key={tool.mode === 'comments' ? 'comment:' + (tool.requested ?? '') : tool.mode}
           doc={doc}
+          defaultIndent={appearance.indentation.enabled}
           tool={tool}
           comments={tools.comments}
           showIndicators={tools.showIndicators}
@@ -431,7 +293,14 @@ export default function ReaderPage() {
           </Link>
         }
       >
-        {missing ? 'It may have been deleted.' : describeError(document.error)}
+        {missing ? (
+          'It may have been deleted.'
+        ) : (
+          <>
+            {describeError(document.error)}
+            <ErrorReference report={reportError(document.error, 'query')} />
+          </>
+        )}
       </EmptyState>
     );
   }

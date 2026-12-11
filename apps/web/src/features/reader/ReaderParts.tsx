@@ -7,13 +7,23 @@
  *   sentences and sentences with a sound effect marked) and `SectionPager`.
  * Does NOT belong: Player coordination (ReaderPage) or sentence rendering (DocumentText).
  */
-import { ArrowLeft, ChevronLeft, ChevronRight, ListTree, Pause, Play, Search } from 'lucide-react';
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  ListTree,
+  Maximize2,
+  Pause,
+  Play,
+  Search,
+} from 'lucide-react';
+import { memo, type RefObject } from 'react';
 import { Link } from 'react-router';
-import { describeError } from '@/api/client';
 import { useSection } from '@/api/queries';
 import type { DocumentDetail, SectionOut } from '@/api/types';
 import { Button, IconButton } from '@/components/ui/Button';
-import { Badge, Banner, Skeleton, StatusRegion } from '@/components/ui/Feedback';
+import { Badge, Skeleton, StatusRegion } from '@/components/ui/Feedback';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { documentFacts } from '@/features/library/DocumentCard';
 import { DocumentText, type DocumentTextProps } from './DocumentText';
 
@@ -23,6 +33,8 @@ interface HeaderProps {
   onSearch: () => void;
   onPlay: () => void;
   playing: boolean;
+  onImmersive: () => void;
+  immersiveEntry: RefObject<HTMLButtonElement | null>;
 }
 
 /** The header's play button label: pause while narrating, otherwise resume or start. */
@@ -37,6 +49,8 @@ export function ReaderHeader({
   onSearch,
   onPlay,
   playing,
+  onImmersive,
+  immersiveEntry,
 }: Readonly<HeaderProps>) {
   const resuming = Boolean(doc.progress && doc.progress.segmentIndex > 0);
   return (
@@ -47,9 +61,9 @@ export function ReaderHeader({
       >
         <ArrowLeft size={15} /> Library
       </Link>
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col items-start gap-4 sm:flex-row sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">
+          <h1 className="text-2xl leading-tight font-semibold tracking-tight wrap-anywhere sm:text-3xl">
             {doc.title}
           </h1>
           <div className="mt-3 flex flex-wrap gap-1.5">
@@ -64,7 +78,7 @@ export function ReaderHeader({
             <p className="mt-2 truncate text-xs text-subtle">{doc.filename}</p>
           ) : null}
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex flex-wrap gap-2">
           <IconButton
             label="Search this document"
             icon={<Search size={18} />}
@@ -91,6 +105,14 @@ export function ReaderHeader({
           >
             {playLabel(playing, resuming)}
           </Button>
+          <IconButton
+            ref={immersiveEntry}
+            label="Immersive reading mode"
+            icon={<Maximize2 size={18} aria-hidden="true" />}
+            variant="secondary"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={onImmersive}
+          />
         </div>
       </div>
     </header>
@@ -104,7 +126,11 @@ interface BodyProps extends Omit<DocumentTextProps, 'segments'> {
   skipped: ReadonlySet<number>;
 }
 
-export function SectionBody({ documentId, sectionIndex, ...reading }: Readonly<BodyProps>) {
+export const SectionBody = memo(function SectionBody({
+  documentId,
+  sectionIndex,
+  ...reading
+}: Readonly<BodyProps>) {
   const section = useSection(documentId, sectionIndex);
   if (section.isPending) {
     return (
@@ -116,14 +142,10 @@ export function SectionBody({ documentId, sectionIndex, ...reading }: Readonly<B
     );
   }
   if (section.isError) {
-    return (
-      <Banner tone="error" title="This section couldn't be loaded">
-        {describeError(section.error)}
-      </Banner>
-    );
+    return <FailureBanner error={section.error} title="This section couldn't be loaded" />;
   }
   return <DocumentText segments={section.data.segments} {...reading} />;
-}
+});
 
 interface PagerProps {
   previous: SectionOut | undefined;
@@ -139,16 +161,21 @@ export function SectionPager({ previous, next, onSelect }: Readonly<PagerProps>)
       className="reader-text mx-auto mt-12 flex justify-between gap-3 border-t border-line pt-6 font-sans"
     >
       {previous ? (
-        <Button variant="ghost" icon={<ChevronLeft size={16} />} onClick={() => onSelect(previous)}>
+        <Button
+          variant="ghost"
+          icon={<ChevronLeft size={16} className="shrink-0" />}
+          className="min-w-0 shrink"
+          onClick={() => onSelect(previous)}
+        >
           <span className="max-w-48 truncate">{previous.title}</span>
         </Button>
       ) : (
         <span />
       )}
       {next ? (
-        <Button variant="ghost" onClick={() => onSelect(next)}>
+        <Button variant="ghost" className="min-w-0 shrink" onClick={() => onSelect(next)}>
           <span className="max-w-48 truncate">{next.title}</span>
-          <ChevronRight size={16} />
+          <ChevronRight size={16} className="shrink-0" />
         </Button>
       ) : null}
     </nav>

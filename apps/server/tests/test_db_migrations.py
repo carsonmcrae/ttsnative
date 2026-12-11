@@ -27,7 +27,7 @@ from ltts.config import Settings
 from ltts.container import build_services
 from ltts.db import MIGRATIONS, Database
 
-CURRENT = 25
+CURRENT = 28
 OWNED = {
     14: {"folders", "document_shelf", "document_genres", "document_tags", "collections", "collection_documents"},
     15: {"bundled_documents", "hidden_works"},
@@ -39,6 +39,8 @@ OWNED = {
     22: {"imported_media", "media_assignments"},
     23: {"manuscripts"},
     25: {"manuscript_revisions", "manuscript_chapter_bodies", "manuscript_revision_chapters"},
+    26: {"document_narration_rules"},
+    27: {"paragraph_indents"},
 }
 ADDED = set().union(*OWNED.values())
 DOC = "d" * 32
@@ -100,6 +102,8 @@ def _at_version(path: Path, version: int) -> None:
                 "INSERT INTO pronunciations (id, word, say_as, match_case, created_at) VALUES (?, 'Kael', 'Kale', 0, ?)",
                 ("e" * 32, NOW),
             )
+        if version >= 7:
+            conn.execute("INSERT INTO document_details (document_id, author) VALUES (?, 'Saved author')", (DOC,))
         if version >= 8:
             conn.execute(
                 "INSERT INTO document_characters (document_id, name, voice_id) VALUES (?, 'Ann', 'kokoro:alpha')",
@@ -120,7 +124,7 @@ def _rows(path: Path) -> dict[str, list[tuple[object, ...]]]:
         return rows
 
 
-@pytest.mark.parametrize("version", [1, 5, 13, 16, 19, 20])
+@pytest.mark.parametrize("version", [1, 5, 13, 16, 19, 20, 25, 27])
 def test_a_database_people_already_have_upgrades_with_its_rows_intact(
     version: int, settings: Settings, engines: dict[str, FakeEngine]
 ) -> None:
@@ -139,6 +143,7 @@ def test_a_database_people_already_have_upgrades_with_its_rows_intact(
         # Every row is still there with every value it had; later migrations only append columns with defaults.
         assert [row[: len(rows[0])] if rows else row for row in after[table]] == rows, table
     assert [row[1:] for row in after["discovery_segment_refs"]] == [(DOC, 0), (DOC, 1)]
+    assert [row[-1] for row in after["segments"]] == ["[]", "[]"]
     for table in ADDED - {"discovery_segment_refs"}:
         assert after[table] == []  # nothing is organised or bundled on a person's behalf
 
@@ -151,6 +156,8 @@ def test_a_database_people_already_have_upgrades_with_its_rows_intact(
             "folderId": None, "favorite": False, "documentType": None, "genres": [], "tags": [], "collectionIds": [],
         }  # fmt: skip
         assert doc["bundledWorkId"] is None
+        assert doc["author"] == ("Saved author" if version >= 7 else None)
+        assert doc["language"] is None
         assert client.get("/api/library/folders").json() == [] and client.get("/api/library/works").status_code == 200
         if version >= 5:
             assert [b["note"] for b in client.get(f"/api/documents/{DOC}/bookmarks").json()] == ["note"]
@@ -174,6 +181,7 @@ def test_a_fresh_database_is_at_the_current_version(tmp_path: Path) -> None:
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
         assert "word_timing" in {row[1] for row in conn.execute("PRAGMA table_info(audio_cache)")}
         assert "edited_markdown" in {row[1] for row in conn.execute("PRAGMA table_info(document_sources)")}
+        assert "language" in {row[1] for row in conn.execute("PRAGMA table_info(document_details)")}
     assert tables >= ADDED
 
 

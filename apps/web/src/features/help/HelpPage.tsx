@@ -171,10 +171,17 @@ export default function HelpPage() {
   const { articleId } = useParams();
   const content = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
+    content.current?.focus({ preventScroll: true });
     content.current?.scrollIntoView({ block: 'start' });
   }, [articleId]);
   return (
-    <div ref={content} className="mx-auto max-w-5xl px-4 py-6 sm:px-8 sm:py-10">
+    <div
+      ref={content}
+      role="region"
+      aria-label="Help content"
+      tabIndex={-1}
+      className="mx-auto max-w-5xl px-4 py-6 sm:px-8 sm:py-10"
+    >
       {articleId ? <HelpDetail articleId={articleId} /> : <HelpIndex />}
       <p className="mt-8 border-t border-line pt-4 text-xs text-muted">
         Help for TTSNative {baseVersion(appVersion())} · Revision {HELP_REVISION}

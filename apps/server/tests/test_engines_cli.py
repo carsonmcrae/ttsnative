@@ -45,9 +45,11 @@ def worker(tmp_path: Path):  # type: ignore[no-untyped-def]
     client.stop()
 
 
-def test_worker_round_trip_and_noise_tolerance(worker: WorkerClient) -> None:
+def test_worker_round_trip_and_noise_tolerance(worker: WorkerClient, caplog: pytest.LogCaptureFixture) -> None:
     assert worker.call("ping", 10)["op"] == "ping"
-    assert worker.call("noisy", 10)["op"] == "noisy"  # stray stdout lines are ignored
+    reply = worker.call("noisy", 10)
+    assert reply["op"] == "noisy" and reply["detail"] == "Café"
+    assert caplog.messages == ["worker wrote a non-protocol line to stdout"] * 7
     assert worker.running
 
 

@@ -12,7 +12,12 @@ import {
   type ManuscriptWrite,
 } from './manuscriptData';
 
-export type RecoveredDraft = { key: string; updated: number; draft: ManuscriptWrite };
+export type RecoveredDraft = {
+  key: string;
+  updated: number;
+  draft: ManuscriptWrite;
+  protectPrevious?: boolean;
+};
 const MAX_BUFFER_LENGTH = 4_500_000;
 const prefix = (id: string) => `ttsnative:draft:${id}:`;
 
@@ -61,9 +66,14 @@ export function newestRecovery(id: string): RecoveredDraft | null {
       const raw = localStorage.getItem(key);
       if (!raw || raw.length > MAX_BUFFER_LENGTH) continue;
       try {
-        const { updated, draft } = JSON.parse(raw) as Partial<RecoveredDraft>;
+        const { updated, draft, protectPrevious } = JSON.parse(raw) as Partial<RecoveredDraft>;
         if (typeof updated === 'number' && Number.isFinite(updated) && isDraft(draft)) {
-          candidates.push({ key, updated, draft });
+          candidates.push({
+            key,
+            updated,
+            draft,
+            ...(protectPrevious === true && { protectPrevious }),
+          });
         }
       } catch {
         // Ignore a damaged recovery entry without touching the other editing windows.
@@ -75,9 +85,13 @@ export function newestRecovery(id: string): RecoveredDraft | null {
   }
 }
 
-export function keepRecovery(key: string, draft: ManuscriptWrite) {
+export function keepRecovery(key: string, draft: ManuscriptWrite, protectPrevious = false) {
   try {
-    const raw = JSON.stringify({ updated: Date.now(), draft });
+    const raw = JSON.stringify({
+      updated: Date.now(),
+      draft,
+      ...(protectPrevious && { protectPrevious }),
+    });
     if (raw.length > MAX_BUFFER_LENGTH) return false;
     localStorage.setItem(key, raw);
     return true;

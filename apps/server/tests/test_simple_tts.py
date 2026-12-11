@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from httpx import Response
 
 from builders import make_docx, make_epub, make_pdf
+from conftest import wait_job
 from lan_support import FakeListener, paired, phone
 from ltts.config import Settings
 from ltts.container import Services
@@ -78,6 +79,27 @@ def test_accepts_the_limit_without_truncation(client: TestClient) -> None:
     result = _open(client, "at-limit.txt", passage.encode())
     assert result.status_code == 200, result.text
     assert result.json()["text"] == passage
+
+
+def test_save_audio_creates_a_downloadable_export_with_a_library_source(loopback_client: TestClient) -> None:
+    client = loopback_client
+    response = client.post("/api/simple-tts/export", params={"voiceId": "kokoro:alpha"}, json={"text": "A saved clip."})
+    assert response.status_code == 202, response.text
+    job = response.json()["id"]
+    assert wait_job(client, job)["status"] == "succeeded"
+    assert any(entry["job"]["id"] == job for entry in client.get("/api/exports").json())
+    assert client.get(f"/api/exports/{job}/download").content.startswith(b"RIFF")
+    assert client.get("/api/documents").json()[0]["title"] == "Simple TTS clip"
+
+
+def test_save_audio_refuses_an_over_limit_passage_before_creating_anything(loopback_client: TestClient) -> None:
+    response = loopback_client.post(
+        "/api/simple-tts/export", params={"voiceId": "kokoro:alpha"}, json={"text": " " + "x" * 6001 + " "}
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["error"]["code"] == "invalid_request"
+    assert loopback_client.get("/api/documents").json() == []
+    assert loopback_client.get("/api/exports").json() == []
 
 
 def test_paired_extraction_uses_the_upload_budget(client: TestClient, services: Services) -> None:

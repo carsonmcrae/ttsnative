@@ -128,6 +128,7 @@ export function ImportVoiceButton() {
         open={open}
         onOpenChange={closeOnly(close)}
         title="Import a voice"
+        size="lg"
         description="Add a voice someone shared with you as a .ttsvoice file."
         footer={
           <div className="flex justify-end gap-2">
@@ -151,7 +152,9 @@ export function ImportVoiceButton() {
             <Button size="sm" onClick={() => input.current?.click()}>
               Choose file
             </Button>
-            <span className="text-sm text-muted">{file ? file.name : 'No file chosen'}</span>
+            <span className="min-w-0 text-sm wrap-anywhere text-muted">
+              {file ? file.name : 'No file chosen'}
+            </span>
             <input
               ref={input}
               type="file"
@@ -191,7 +194,11 @@ export function ImportVoiceButton() {
               label={statement.data.statement}
             />
           ) : null}
-          {problem ? <Banner tone="error">{problem}</Banner> : null}
+          {problem ? (
+            <Banner tone="error" report={false}>
+              {problem}
+            </Banner>
+          ) : null}
           {importer.isError ? <FailureBanner error={importer.error} /> : null}
         </div>
       </Dialog>

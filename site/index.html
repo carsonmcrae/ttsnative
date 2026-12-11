@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   Purpose: The TTSNative website: what the app does, a browser speech demo, and how to install it.
-  Scope: The homepage browser reader runs without third-party requests.
+  Scope: The browser reader keeps speech on-device by default and supports opt-in online voices.
     The build (scripts/site/build-site.mjs) adds the videos, screenshots and logos, fills in
     %BASE_URL%, and drops sections whose files are missing (marked with "requires" comments).
   Does NOT belong: The app itself (apps/web) or the user guide (the wiki).
@@ -16,12 +16,12 @@
     />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>Free Text-to-Speech Online and Offline for Windows | TTSNative</title>
-    <meta name="description" content="%APP_SUMMARY%" />
+    <meta name="description" content="%HOME_SUMMARY%" />
     <link rel="canonical" href="%BASE_URL%/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="TTSNative" />
-    <meta property="og:title" content="TTSNative | Free Offline Text-to-Speech and Audiobooks" />
-    <meta property="og:description" content="%APP_SUMMARY%" />
+    <meta property="og:title" content="TTSNative | Free Browser Reader and Offline Windows App" />
+    <meta property="og:description" content="%HOME_SUMMARY%" />
     <meta property="og:url" content="%BASE_URL%/" />
     <!-- head:shared -->
     <!-- discovery:home -->
@@ -32,42 +32,57 @@
     <main id="main">
       <div class="wrap home-reader">
         <header class="home-intro">
-          <h1 id="hero-title">Free text-to-speech</h1>
+          <h1 id="hero-title">Free online text-to-speech</h1>
           <p class="lead">
-            Paste text or open a plain text file and listen right here. No signup or app download
-            needed.
+            Paste your own text to use your browser’s voices, or hear what Kokoro sounds like in the
+            TTSNative Windows app.
           </p>
           <p>
-            For PDFs, EPUBs, Word documents and audio export, use the free TTSNative app for Windows
-            11.
+            Use the free, open-source app for
+            <a href="%BASE_URL%/install/#requirements">64-bit Windows 11</a> to read PDFs, EPUBs, or
+            Word documents aloud. Once your voices are installed, you can generate speech and save
+            audio offline.
           </p>
           <div class="actions">
-            <a class="btn primary" href="%BASE_URL%/install/">Get TTSNative</a>
-            <a class="btn" href="%BASE_URL%/features/">Explore the app</a>
+            <a class="btn primary" href="#try">Try your text</a>
+            <a class="btn" href="#home-samples">Hear Kokoro samples</a>
+            <a class="btn" href="%BASE_URL%/install/">Get the Windows app</a>
           </div>
+          <nav id="download" aria-label="Installation options" class="home-resources">
+            <a href="%BASE_URL%/download/">Windows downloads</a>
+            <!-- if:store -->
+            <a href="%STORE_URL%">Microsoft Store</a>
+            <!-- /if:store -->
+            <a id="install" href="%BASE_URL%/install/#install">Run from source</a>
+          </nav>
         </header>
         <section id="try" class="reader-panel" aria-labelledby="try-title">
           <h2 id="try-title">Browser reader</h2>
           <form id="speech" class="demo" novalidate>
             <p id="speech-help" class="fine">
-              Uses your device’s voices. Text stays on this device.
+              This reader uses voices provided by your browser. On-device voices keep your text on
+              this device.
             </p>
-            <label for="speech-text">Text to read</label>
-            <textarea id="speech-text" rows="6" maxlength="10000" aria-describedby="speech-help">
-Paste a passage and press Speak. Follow along as each sentence is read to you.</textarea>
-            <div class="reader-file">
-              <label for="speech-file">Open a text file</label>
-              <input id="speech-file" type="file" accept=".txt,text/plain" />
-              <span class="fine">.txt · up to 10,000 characters</span>
+            <div class="reader-text-label">
+              <label for="speech-text">Text to read</label>
+              <span id="speech-count" class="fine"></span>
             </div>
+            <textarea
+              id="speech-text"
+              rows="6"
+              required
+              minlength="3"
+              maxlength="10000"
+              aria-describedby="speech-help speech-limits"
+            >
+Paste a passage and press Speak. Follow along as each sentence is read to you.</textarea>
+            <p id="speech-limits" class="fine">Enter 3–10,000 characters.</p>
             <div class="demo-row">
               <div>
                 <label for="speech-voice">Browser voice</label>
-                <div class="reader-select">
-                  <select id="speech-voice" disabled>
-                    <option>Loading voices…</option>
-                  </select>
-                </div>
+                <select id="speech-voice" aria-describedby="speech-online-help" disabled>
+                  <option>Loading voices…</option>
+                </select>
               </div>
               <div>
                 <label for="speech-rate"
@@ -76,21 +91,25 @@ Paste a passage and press Speak. Follow along as each sentence is read to you.</
                 <input id="speech-rate" type="range" min="0.5" max="2" step="0.1" value="1" />
               </div>
             </div>
+            <p id="speech-online-help" class="fine" hidden>
+              Online voices send your text to your browser’s speech provider after you confirm.
+            </p>
             <div class="actions">
               <button class="btn primary" type="submit" id="speech-play" disabled>Speak</button>
               <button class="btn" type="button" id="speech-pause" disabled>Pause</button>
               <button class="btn" type="button" id="speech-stop" disabled>Stop</button>
             </div>
+            <p class="fine"><a href="#home-samples">Hear Kokoro voices from the Windows app</a></p>
             <p id="speech-readalong" class="readalong" aria-hidden="true" hidden></p>
             <output id="speech-status" class="fine status-line" aria-live="polite"></output>
           </form>
         </section>
       </div>
       <section class="wrap home-voice-samples" aria-labelledby="home-samples">
-        <h2 id="home-samples">Hear TTSNative’s voices</h2>
+        <h2 id="home-samples">Hear TTSNative’s Kokoro voices</h2>
         <p>
-          These samples come from the Windows app. The browser reader above uses your device’s
-          installed voices for your own text.
+          Play a recording to hear how these voices sound in the Windows app. Try Heart and Bella
+          for US English, Emma and George for UK English, or sample Spanish and French.
         </p>
         <ul class="samples">
           <li>
@@ -103,12 +122,39 @@ Paste a passage and press Speak. Follow along as each sentence is read to you.</
             ></audio>
           </li>
           <li>
+            <span>Bella <small>US English</small></span>
+            <audio
+              controls
+              preload="none"
+              src="audio/af_bella.mp3"
+              aria-label="Bella voice sample"
+            ></audio>
+          </li>
+          <li>
+            <span>Michael <small>US English</small></span>
+            <audio
+              controls
+              preload="none"
+              src="audio/am_michael.mp3"
+              aria-label="Michael voice sample"
+            ></audio>
+          </li>
+          <li>
             <span>Emma <small>UK English</small></span>
             <audio
               controls
               preload="none"
               src="audio/bf_emma.mp3"
               aria-label="Emma voice sample"
+            ></audio>
+          </li>
+          <li>
+            <span>George <small>UK English</small></span>
+            <audio
+              controls
+              preload="none"
+              src="audio/bm_george.mp3"
+              aria-label="George voice sample"
             ></audio>
           </li>
           <li>
@@ -120,35 +166,60 @@ Paste a passage and press Speak. Follow along as each sentence is read to you.</
               aria-label="Dora voice sample"
             ></audio>
           </li>
+          <li>
+            <span>Siwis <small>French</small></span>
+            <audio
+              controls
+              preload="none"
+              src="audio/ff_siwis.mp3"
+              aria-label="Siwis voice sample"
+            ></audio>
+          </li>
         </ul>
-        <p><a href="%BASE_URL%/features/#voices">Hear more voice samples</a></p>
+        <p>
+          <a class="btn primary" href="%BASE_URL%/install/">Get these voices in the Windows app</a>
+        </p>
       </section>
-      <section class="band" aria-labelledby="explore-title">
+      <section id="guides" class="band" aria-labelledby="explore-title">
         <div class="wrap">
-          <h2 id="explore-title">Read, listen, and export</h2>
+          <h2 id="explore-title">What would you like to read aloud?</h2>
           <ul class="cards home-links">
             <li id="features">
-              <h3><a href="%BASE_URL%/features/">Read documents aloud</a></h3>
+              <h3>
+                <a href="%BASE_URL%/guides/offline-text-to-speech/"
+                  >Use offline text-to-speech on Windows</a
+                >
+              </h3>
               <p>
-                Import a PDF, EPUB, or Word document and follow along as each sentence is
-                highlighted.
+                Import notes or documents, use an installed voice, and listen without an internet
+                connection.
               </p>
             </li>
-            <li id="demo">
-              <h3><a href="%BASE_URL%/features/#demo">See the Windows app</a></h3>
-              <p>Watch a walkthrough of the reader, voice selection, and audio export.</p>
+            <li>
+              <h3><a href="%BASE_URL%/guides/pdf-accessibility/">Read a PDF aloud</a></h3>
+              <p>
+                Follow highlighted sentences and check whether a scanned PDF needs text recognition
+                first.
+              </p>
             </li>
-            <li id="guides">
-              <h3><a href="%BASE_URL%/guides/">Find a guide</a></h3>
-              <p>Read a scanned PDF, convert an EPUB into audio, or fix a name’s pronunciation.</p>
+            <li>
+              <h3>
+                <a href="%BASE_URL%/guides/convert-epub-pdf-to-audiobook/"
+                  >Convert an EPUB or PDF to an audiobook</a
+                >
+              </h3>
+              <p>
+                Preview the reading voice, then choose MP3, WAV, or a chaptered audiobook export.
+              </p>
             </li>
           </ul>
           <nav aria-label="More TTSNative resources" class="home-resources">
-            <a id="download" href="%BASE_URL%/install/">Windows download</a>
-            <a id="install" href="%BASE_URL%/install/#install">Source setup</a>
             <a id="requirements" href="%BASE_URL%/install/#requirements">System requirements</a>
             <a id="voices" href="%BASE_URL%/features/#voices">Voice samples</a>
             <a id="watch" href="%BASE_URL%/features/#watch">Video walkthroughs</a>
+            <a id="overview" href="%BASE_URL%/features/#overview">Project overview</a>
+            <a id="demo" href="%BASE_URL%/features/#demo">Windows app demo</a>
+            <a href="%BASE_URL%/guides/">All text-to-speech guides</a>
             <a id="privacy" href="%BASE_URL%/about/#privacy">Privacy</a>
             <a id="engineering" href="%BASE_URL%/about/#engineering">Engineering</a>
             <a id="faq" href="%BASE_URL%/about/#faq">Questions</a>

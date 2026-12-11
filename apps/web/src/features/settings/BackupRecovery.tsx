@@ -15,6 +15,7 @@ import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { formatBytes } from '@/lib/format';
 import { DevicePreferenceBackups } from './DevicePreferenceBackups';
+import { ManuscriptProtection } from './ManuscriptProtection';
 import { PortableBackups } from './PortableBackups';
 
 const base = '/api/recovery';
@@ -114,7 +115,9 @@ export function BackupRecovery() {
     return <p className="text-sm text-muted">Manage backups on the computer running TTSNative.</p>;
   return (
     <div className="grid min-w-0 gap-5 text-sm">
+      {!beforeUpdate ? <ManuscriptProtection /> : null}
       <PortableBackups key={String(beforeUpdate)} beforeUpdate={beforeUpdate} />
+      {beforeUpdate ? <ManuscriptProtection /> : null}
       <DevicePreferenceBackups />
       <Checkpoints />
     </div>

@@ -9,7 +9,7 @@
  */
 import { X } from 'lucide-react';
 import { Dialog as RadixDialog } from 'radix-ui';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { Button, IconButton } from './Button';
 
@@ -25,13 +25,14 @@ interface DialogProps {
   fixedBody?: boolean;
   onOpenAutoFocus?: (event: Event) => void;
   onCloseAutoFocus?: ((event: Event) => void) | undefined;
+  onEscapeKeyDown?: ((event: KeyboardEvent) => void) | undefined;
 }
 
 const WIDTHS = {
   sm: 'sm:max-w-md',
   md: 'sm:max-w-lg',
   lg: 'sm:max-w-2xl',
-  xl: 'sm:w-[calc(100%_-_2rem)] sm:max-w-4xl',
+  xl: 'sm:max-w-4xl',
 };
 
 /**
@@ -55,17 +56,30 @@ export function Dialog({
   fixedBody = false,
   onOpenAutoFocus,
   onCloseAutoFocus,
+  onEscapeKeyDown,
 }: Readonly<DialogProps>) {
+  const previousFocus = useRef<(Element & { focus?: HTMLElement['focus'] }) | null>(null);
+
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-50 bg-overlay backdrop-blur-[2px]" />
         <RadixDialog.Content
-          onOpenAutoFocus={onOpenAutoFocus}
-          onCloseAutoFocus={onCloseAutoFocus}
+          onEscapeKeyDown={onEscapeKeyDown}
+          onOpenAutoFocus={(event) => {
+            previousFocus.current = document.activeElement;
+            onOpenAutoFocus?.(event);
+          }}
+          onCloseAutoFocus={(event) => {
+            onCloseAutoFocus?.(event);
+            // This controlled dialog has no Radix trigger to restore by default.
+            if (!event.defaultPrevented && document.activeElement === document.body) {
+              previousFocus.current?.focus?.({ preventScroll: true });
+            }
+          }}
           className={cn(
-            'fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] w-full flex-col rounded-t-[var(--radius-xl)] border border-line bg-surface shadow-overlay',
-            'sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[85dvh] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[var(--radius-xl)]',
+            'fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] w-full flex-col rounded-t-[var(--radius-xl)] border border-line bg-panel shadow-overlay',
+            'sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[85dvh] sm:w-[calc(100%_-_2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[var(--radius-xl)]',
             WIDTHS[size],
             fixedBody && 'h-[min(36rem,90dvh)] sm:h-[min(36rem,82dvh)]',
           )}
@@ -73,12 +87,12 @@ export function Dialog({
         >
           <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-5 pt-5 pb-4 sm:px-6">
             <div className="min-w-0">
-              <RadixDialog.Title className="text-lg font-semibold tracking-tight">
+              <RadixDialog.Title className="text-lg font-semibold tracking-tight wrap-anywhere">
                 {title}
               </RadixDialog.Title>
               {description ? (
-                <RadixDialog.Description className="mt-1 text-sm text-muted">
-                  {description}
+                <RadixDialog.Description asChild>
+                  <div className="mt-1 text-sm wrap-anywhere text-muted">{description}</div>
                 </RadixDialog.Description>
               ) : (
                 <RadixDialog.Description className="sr-only">{title}</RadixDialog.Description>
@@ -90,14 +104,14 @@ export function Dialog({
           </div>
           <div
             className={cn(
-              'min-h-0 flex-1 px-5 py-5 sm:px-6',
+              'min-h-0 flex-1 px-5 py-5 wrap-anywhere sm:px-6',
               fixedBody ? 'flex flex-col overflow-hidden' : 'scrollbar-thin overflow-y-auto',
             )}
           >
             {children}
           </div>
           {footer ? (
-            <div className="flex flex-col-reverse gap-2 border-t border-line px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:flex-row sm:justify-end sm:px-6">
+            <div className="flex flex-col-reverse gap-2 border-t border-line px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:flex-row sm:flex-wrap sm:justify-end sm:px-6">
               {footer}
             </div>
           ) : null}
@@ -113,6 +127,7 @@ interface ConfirmDialogProps {
   title: string;
   description: ReactNode;
   confirmLabel: string;
+  size?: DialogProps['size'];
   /** The dismiss button's text, when "Cancel" would be ambiguous (e.g. cancelling an export). */
   cancelLabel?: string;
   onConfirm: () => void;
@@ -129,6 +144,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  size = 'sm',
   cancelLabel = 'Cancel',
   onConfirm,
   onCloseAutoFocus,
@@ -142,7 +158,7 @@ export function ConfirmDialog({
       onOpenChange={onOpenChange}
       onCloseAutoFocus={onCloseAutoFocus}
       title={title}
-      size="sm"
+      size={size}
       footer={
         <>
           <Button onClick={() => onOpenChange(false)} disabled={busy}>

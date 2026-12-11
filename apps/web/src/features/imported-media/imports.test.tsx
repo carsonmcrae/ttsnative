@@ -57,10 +57,12 @@ it('reports storage query and assignment errors, preserves file picker cancellat
   await screen.findByText('Library is busy.');
   const picker = screen.getByLabelText('Import WAV file');
   fireEvent.change(picker, { target: { files: [] } });
-  expect(calls.some((c) => c.method === 'POST')).toBe(false);
+  const imports = () =>
+    calls.filter(({ method, path }) => method === 'POST' && path === '/api/media');
+  expect(imports()).toHaveLength(0);
   await user.upload(picker, new File(['pcm'], '.wav', { type: 'audio/wav' }));
   expect(await screen.findByRole('status')).toHaveTextContent('Importing audio');
-  expect(calls.find((c) => c.method === 'POST')?.query.get('name')).toBe('Imported audio');
+  expect(imports()[0]?.query.get('name')).toBe('Imported audio');
   await act(async () => complete(json(melody)));
   await screen.findByLabelText('Preview Imported audio');
   fireEvent.change(screen.getByLabelText('Replace audio file'), { target: { files: [] } });
@@ -73,6 +75,7 @@ it('imports a cue, edits its metadata, assigns it to a section, replaces its fil
   const user = userEvent.setup();
   let items: ImportedMedia[] = [];
   let rows: Assignment[] = [];
+  let removalBlocked = true;
   const arrangement = `/api/documents/${doc.id}/media`;
   const { calls } = mockApi({
     'GET /api/preferences': preferences,
@@ -91,6 +94,8 @@ it('imports a cue, edits its metadata, assigns it to a section, replaces its fil
       return items[0];
     },
     [`DELETE /api/media/${item.id}`]: () => {
+      if (removalBlocked)
+        return json({ error: { code: 'busy', message: 'The audio could not be removed.' } }, 409);
       items = [];
       return new Response(null, { status: 204 });
     },
@@ -153,9 +158,16 @@ it('imports a cue, edits its metadata, assigns it to a section, replaces its fil
   );
   expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(0);
   await user.click(screen.getByRole('button', { name: 'Remove imported item' }));
-  await user.click(
-    within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove item' }),
-  );
+  const confirmRemoval = async () =>
+    user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove item' }),
+    );
+  await confirmRemoval();
+  expect(await screen.findByRole('alert')).toHaveTextContent('The audio could not be removed.');
+  expect(screen.getByLabelText('Managed audio')).toBeInTheDocument();
+  removalBlocked = false;
+  await user.click(screen.getByRole('button', { name: 'Remove imported item' }));
+  await confirmRemoval();
   await waitFor(() => expect(screen.queryByLabelText('Managed audio')).not.toBeInTheDocument());
 });
 

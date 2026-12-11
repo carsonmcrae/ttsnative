@@ -17,9 +17,10 @@ from html import escape
 from typing import Literal
 
 from ltts.db import Database
-from ltts.documents.edit_blocks import heading_title, paragraphs
+from ltts.documents.edit_blocks import ParagraphText, heading_title, paragraphs
+from ltts.documents.markdown_indents import INDENT_SPACE
 from ltts.documents.revisions import version
-from ltts.documents.structures import ParagraphFormat
+from ltts.documents.structures import Indentation, ParagraphFormat
 from ltts.documents.word_download import word_document
 from ltts.documents.word_format import Run, runs_for
 from ltts.errors import ConflictError, NotFoundError
@@ -47,6 +48,7 @@ class ExportBlock:
     fmt: ParagraphFormat | None = None
     notes: list[Note] = field(default_factory=list)
     heading_level: int = 1
+    indentation: Indentation | None = None
 
     def runs(self) -> list[Run]:
         return runs_for(self.text, self.fmt) if self.fmt else [Run(self.text)]
@@ -104,7 +106,13 @@ def snapshot(
                                    ORDER BY version DESC""",
             (document, revision),
         ):
-            blocks[(row["section_idx"], row["paragraph_idx"])] = row["kind"], row["before_text"]
+            key = (row["section_idx"], row["paragraph_idx"])
+            indents = (
+                tuple(json.loads(row["before_indents"]))
+                if row["before_indents"] is not None
+                else (blocks[key].indents if key in blocks else ())
+            )
+            blocks[key] = ParagraphText(row["kind"], row["before_text"], indents)
             section = sections[row["section_idx"]]
             if row["kind"] == "heading" and section["title"] == heading_title(row["after_text"]):
                 section["title"] = heading_title(row["before_text"])
@@ -113,17 +121,18 @@ def snapshot(
 
 def _chapters(
     titles: list[str],
-    blocks: dict[tuple[int, int], tuple[str, str]],
+    blocks: dict[tuple[int, int], ParagraphText],
     formats: dict[int, ParagraphFormat],
     notes: list[sqlite3.Row],
 ) -> list[Chapter]:
     chapters = [Chapter(title, []) for title in titles]
     locations: dict[tuple[int, int], list[ExportBlock]] = {}
-    for (section_index, root), (kind, text) in sorted(blocks.items()):
-        for para in text.split("\n\n"):
+    for (section_index, root), paragraph in sorted(blocks.items()):
+        for index, para in enumerate(paragraph.text.split("\n\n")):
             if para:
-                fmt = formats.get(root) if para == text else None
-                block = ExportBlock(kind, para, fmt)
+                fmt = formats.get(root) if para == paragraph.text else None
+                indentation = paragraph.indents[index] if index < len(paragraph.indents) else None
+                block = ExportBlock(paragraph.kind, para, fmt, indentation=indentation)
                 chapters[section_index].blocks.append(block)
                 locations.setdefault((section_index, root), []).append(block)
     _place_notes(chapters, locations, notes)
@@ -176,7 +185,10 @@ def _html_block(block: ExportBlock, cells: list[str]) -> str:
     if cells:
         return "<tr>" + "".join("<td>" + escape(cell) + "</td>" for cell in cells) + "</tr>"
     tag = "h2" if block.kind == "heading" else "p"
-    return f"<{tag}>" + "".join(_html_run(run) for run in block.runs()) + f"</{tag}>"
+    indent = {"indent": ' style="text-indent:1.5em"', "no-indent": ' style="text-indent:0"'}.get(
+        block.indentation or "", ""
+    )
+    return f"<{tag}{indent}>" + "".join(_html_run(run) for run in block.runs()) + f"</{tag}>"
 
 
 def _html_section(chapter: Chapter) -> list[str]:
@@ -220,7 +232,7 @@ def _markdown(text: str) -> str:
 def _markdown_block(block: ExportBlock) -> str:
     text = _markdown(block.text)
     if block.kind != "heading":
-        return text
+        return ("&emsp;" if block.indentation == "indent" else "") + text
     # A Setext heading can carry a hard break without starting a new paragraph on import.
     return f"{text}\n===" if "\n" in text else f"# {text}"
 
@@ -236,4 +248,6 @@ def render(db: Database, document: str, fmt: Format, revision: int | None, *, in
     blocks = _blocks(chapters)
     if fmt == "md":
         return ("\n\n".join(map(_markdown_block, blocks)) + "\n").encode()
-    return ("\n\n".join(block.text for block in blocks) + "\n").encode()
+    return (
+        "\n\n".join((INDENT_SPACE if block.indentation == "indent" else "") + block.text for block in blocks) + "\n"
+    ).encode()

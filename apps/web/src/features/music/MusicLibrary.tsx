@@ -10,11 +10,13 @@ import { Check, Play, Search, Square } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
+import { ErrorReference } from '@/components/ui/ErrorReference';
 import { Badge, StatusRegion } from '@/components/ui/Feedback';
 import { Input } from '@/components/ui/Field';
 import { FilterSelect, SearchFilters } from '@/components/ui/SearchFilters';
 import { Spinner } from '@/components/ui/Spinner';
 import { cn } from '@/lib/cn';
+import { reportError } from '@/lib/errorReports';
 import { formatClock, pluralize } from '@/lib/format';
 import type { MusicCategory, MusicTrack } from './library';
 import { CATEGORIES, categoryLabel, TRACKS } from './library';
@@ -54,7 +56,7 @@ function TrackRow({ track, name }: Readonly<{ track: MusicTrack; name: string }>
   const selected = state.trackId === track.id;
   const previewing = state.previewId === track.id;
   const loading = state.loadingId === track.id;
-  const error = state.error?.trackId === track.id ? state.error.message : null;
+  const error = state.error?.trackId === track.id ? state.error : null;
   const previewIcon = previewing ? <Square size={14} fill="currentColor" /> : <Play size={15} />;
   return (
     <li className="flex flex-col px-2 py-1.5">
@@ -114,9 +116,10 @@ function TrackRow({ track, name }: Readonly<{ track: MusicTrack; name: string }>
         </label>
       </div>
       {error ? (
-        <p role="alert" className="ml-12 px-2.5 pt-1 text-[13px] font-medium text-danger">
-          {error}
-        </p>
+        <div role="alert" className="ml-12 px-2.5 pt-1 text-[13px] font-medium text-danger">
+          <p>{error.message}</p>
+          <ErrorReference report={reportError(error, 'runtime', 'music_playback_failed')} />
+        </div>
       ) : null}
     </li>
   );

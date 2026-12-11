@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { readReadingText } from '@/lib/readingText';
 import { mockApi, preferences, renderWithApp } from '@/test/render';
+import { confirmRestoreDefaults } from '@/test/settings';
 import SettingsPage from './SettingsPage';
 
 afterEach(() => {
@@ -20,6 +21,7 @@ afterEach(() => {
 function api() {
   return mockApi({
     'GET /api/preferences': preferences,
+    'PUT /api/preferences': preferences,
     'POST /api/preferences/reset': preferences,
     'GET /api/integrations/audiobookshelf': { configured: false, hasKey: false },
   });
@@ -37,7 +39,8 @@ it.each([
 ])('previews and applies only the selected %s reset', async (scope, message, resetText) => {
   const { calls } = api();
   const { user } = renderSettings();
-  await user.click(screen.getByRole('radio', { name: 'Dark' }));
+  await user.click(screen.getByRole('radio', { name: 'Neutral Dark' }));
+  await user.click(screen.getByText('Reading appearance'));
   await user.click(screen.getByRole('radio', { name: 'Large' }));
   await user.click(screen.getByRole('button', { name: 'Restore defaults…' }));
   const dialog = screen.getByRole('dialog', { name: 'Restore app and reading defaults?' });
@@ -45,7 +48,7 @@ it.each([
   await user.click(within(dialog).getByRole('button', { name: 'Restore defaults' }));
   expect(await screen.findByText(message)).toBeVisible();
   expect(
-    screen.getByRole('radio', { name: scope === 'appearance' ? 'System' : 'Dark' }),
+    screen.getByRole('radio', { name: scope === 'appearance' ? 'System' : 'Neutral Dark' }),
   ).toBeChecked();
   expect(readReadingText().size).toBe(resetText ? 'medium' : 'large');
   const mutations = calls
@@ -54,6 +57,20 @@ it.each([
   expect(mutations).toEqual(
     scope === 'appearance' ? [] : [['/api/preferences/reset', JSON.stringify({ scope })]],
   );
+});
+
+it('keeps pending error references when restoring all preferences', async () => {
+  api();
+  const { user } = renderSettings();
+  const id = 'TTS-0123456789abcdef';
+  const key = 'ltts.pendingErrorReference.v2.' + id;
+  const pending = JSON.stringify({ report: { id, source: 'runtime', code: 'unexpected' }, at: 1 });
+  localStorage.setItem(key, pending);
+
+  await confirmRestoreDefaults(user);
+
+  expect(await screen.findByText('Appearance and playback defaults restored.')).toBeVisible();
+  expect(localStorage.getItem(key)).toBe(pending);
 });
 
 it('opens the separate auditable connections controls from reset', async () => {

@@ -21,7 +21,7 @@ from typing import Any
 
 import numpy as np
 
-from ltts.audio import Float32Array, finalize_segment, resample
+from ltts.audio import PAUSE_SECONDS, Float32Array, finalize_segment, resample
 from ltts.effects import Effect, apply_effect
 from ltts.engines.base import AudioClip, VoiceSpec
 from ltts.engines.registry import ResolvedVoice
@@ -38,6 +38,7 @@ class Piece:
     voice: ResolvedVoice
     spec: VoiceSpec
     spoken: str
+    pace: float | None = None
 
     def extras(self) -> dict[str, Any]:
         """What besides text and voice changes this piece's sound (only what applies to its engine)."""
@@ -63,6 +64,7 @@ class RenderJob:
     pace: float
     effect: Effect | None = None
     pause_ms: int | None = None
+    silent: bool = False
 
     @property
     def engine_id(self) -> str:
@@ -74,8 +76,15 @@ class RenderJob:
     def voice_id(self) -> str:
         return self.pieces[0].voice.voice_id
 
+    @property
+    def pause_seconds(self) -> float:
+        """The pause appended after the audible sentence, including any override."""
+        return PAUSE_SECONDS.get(self.boundary, 0.3) if self.pause_ms is None else self.pause_ms / 1000
+
     def key(self) -> str:
         extra: dict[str, Any] = {}
+        if self.silent:
+            extra["silent"] = True
         if self.effect:
             extra["effect"] = self.effect
         if self.pause_ms is not None:
@@ -86,7 +95,7 @@ class RenderJob:
                 engine=piece.voice.engine.revision(),
                 voice=piece.voice.voice_id,
                 voice_revision=piece.voice.revision,
-                pace=round(self.pace, 2),
+                pace=round(piece.pace if piece.pace is not None else self.pace, 2),
                 boundary=self.boundary,
                 text=piece.spoken,
                 **piece.extras(),
@@ -94,7 +103,7 @@ class RenderJob:
             )
         parts = [
             {"engine": p.voice.engine.revision(), "voice": p.voice.voice_id, "voice_revision": p.voice.revision,
-             "text": p.spoken, **p.extras()}
+             "text": p.spoken, **({"pace": p.pace} if p.pace is not None else {}), **p.extras()}
             for p in self.pieces
         ]  # fmt: skip
         return cache_key(parts=parts, pace=round(self.pace, 2), boundary=self.boundary, **extra)
@@ -102,7 +111,9 @@ class RenderJob:
 
 def render(job: RenderJob) -> AudioClip:
     """Synthesise every piece, join them, apply the effect, then fade and add the pause."""
-    clips = [piece.voice.engine.synthesize(piece.spoken, piece.spec, job.pace) for piece in job.pieces]
+    if job.silent:
+        return AudioClip(np.zeros(480, dtype=np.float32), 24_000)
+    clips = [piece.voice.engine.synthesize(piece.spoken, piece.spec, piece.pace or job.pace) for piece in job.pieces]
     if any(clip.samples.size == 0 for clip in clips):
         raise SynthesisError("The engine returned no audio for this passage.", code="empty_audio")
     rate = clips[0].sample_rate
@@ -113,6 +124,5 @@ def render(job: RenderJob) -> AudioClip:
         joined.append(resample(clip.samples, clip.sample_rate, rate))
     samples = np.concatenate(joined).astype(np.float32)
     raw = apply_effect(job.effect, samples, rate) if job.effect else samples
-    pause = None if job.pause_ms is None else job.pause_ms / 1000
     words = clips[0].word_times if len(clips) == 1 and not job.effect else ()
-    return AudioClip(finalize_segment(raw, rate, job.boundary, pause), rate, words)
+    return AudioClip(finalize_segment(raw, rate, job.boundary, job.pause_seconds), rate, words)

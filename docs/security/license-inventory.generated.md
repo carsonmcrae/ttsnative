@@ -75,43 +75,41 @@ Runtime dependencies only (development tooling is not distributed). Model weight
 | @radix-ui/react-visually-hidden@1.2.13 | MIT |  |
 | @radix-ui/rect@1.1.3 | MIT |  |
 | @remix-run/route-pattern@0.22.1 | MIT |  |
-| @tanstack/query-core@5.107.1 | MIT |  |
-| @tanstack/react-query@5.107.1 | MIT |  |
-| @tauri-apps/api@2.12.4 | Apache-2.0 OR MIT |  |
-| @tiptap/core@3.34.0 | MIT |  |
-| @tiptap/extension-blockquote@3.34.0 | MIT |  |
-| @tiptap/extension-bold@3.34.0 | MIT |  |
-| @tiptap/extension-bullet-list@3.34.0 | MIT |  |
-| @tiptap/extension-code-block@3.34.0 | MIT |  |
-| @tiptap/extension-code@3.34.0 | MIT |  |
-| @tiptap/extension-document@3.34.0 | MIT |  |
-| @tiptap/extension-dropcursor@3.34.0 | MIT |  |
-| @tiptap/extension-gapcursor@3.34.0 | MIT |  |
-| @tiptap/extension-hard-break@3.34.0 | MIT |  |
-| @tiptap/extension-heading@3.34.0 | MIT |  |
-| @tiptap/extension-horizontal-rule@3.34.0 | MIT |  |
-| @tiptap/extension-italic@3.34.0 | MIT |  |
-| @tiptap/extension-link@3.34.0 | MIT |  |
-| @tiptap/extension-list-item@3.34.0 | MIT |  |
-| @tiptap/extension-list-keymap@3.34.0 | MIT |  |
-| @tiptap/extension-list@3.34.0 | MIT |  |
-| @tiptap/extension-ordered-list@3.34.0 | MIT |  |
-| @tiptap/extension-paragraph@3.34.0 | MIT |  |
-| @tiptap/extension-strike@3.34.0 | MIT |  |
-| @tiptap/extension-text@3.34.0 | MIT |  |
-| @tiptap/extension-underline@3.34.0 | MIT |  |
-| @tiptap/extensions@3.34.0 | MIT |  |
-| @tiptap/markdown@3.34.0 | MIT |  |
-| @tiptap/pm@3.34.0 | MIT |  |
-| @tiptap/starter-kit@3.34.0 | MIT |  |
+| @tanstack/query-core@5.108.3 | MIT |  |
+| @tanstack/react-query@5.108.3 | MIT |  |
+| @tauri-apps/api@2.12.5 | Apache-2.0 OR MIT |  |
+| @tiptap/core@3.35.0 | MIT |  |
+| @tiptap/extension-blockquote@3.35.0 | MIT |  |
+| @tiptap/extension-bold@3.35.0 | MIT |  |
+| @tiptap/extension-bullet-list@3.35.0 | MIT |  |
+| @tiptap/extension-code-block@3.35.0 | MIT |  |
+| @tiptap/extension-code@3.35.0 | MIT |  |
+| @tiptap/extension-document@3.35.0 | MIT |  |
+| @tiptap/extension-dropcursor@3.35.0 | MIT |  |
+| @tiptap/extension-gapcursor@3.35.0 | MIT |  |
+| @tiptap/extension-hard-break@3.35.0 | MIT |  |
+| @tiptap/extension-heading@3.35.0 | MIT |  |
+| @tiptap/extension-horizontal-rule@3.35.0 | MIT |  |
+| @tiptap/extension-italic@3.35.0 | MIT |  |
+| @tiptap/extension-link@3.35.0 | MIT |  |
+| @tiptap/extension-list-item@3.35.0 | MIT |  |
+| @tiptap/extension-list-keymap@3.35.0 | MIT |  |
+| @tiptap/extension-list@3.35.0 | MIT |  |
+| @tiptap/extension-ordered-list@3.35.0 | MIT |  |
+| @tiptap/extension-paragraph@3.35.0 | MIT |  |
+| @tiptap/extension-strike@3.35.0 | MIT |  |
+| @tiptap/extension-text@3.35.0 | MIT |  |
+| @tiptap/extension-underline@3.35.0 | MIT |  |
+| @tiptap/extensions@3.35.0 | MIT |  |
+| @tiptap/pm@3.35.0 | MIT |  |
+| @tiptap/starter-kit@3.35.0 | MIT |  |
 | aria-hidden@1.2.6 | MIT |  |
 | clsx@2.1.1 | MIT |  |
 | cookie-es@3.1.1 | MIT |  |
 | detect-node-es@1.1.0 | MIT |  |
 | get-nonce@1.0.1 | MIT |  |
 | linkifyjs@4.4.0 | MIT |  |
-| lucide-react@1.73.0 | ISC |  |
-| marked@17.0.6 | MIT |  |
+| lucide-react@1.78.0 | ISC |  |
 | orderedmap@2.1.1 | MIT |  |
 | prosemirror-changeset@2.4.6 | MIT |  |
 | prosemirror-commands@1.7.2 | MIT |  |
@@ -130,12 +128,12 @@ Runtime dependencies only (development tooling is not distributed). Model weight
 | react-dom@19.3.1 | MIT |  |
 | react-remove-scroll-bar@2.3.8 | MIT |  |
 | react-remove-scroll@2.7.2 | MIT |  |
-| react-router@8.5.1 | MIT |  |
+| react-router@8.5.2 | MIT |  |
 | react-style-singleton@2.2.3 | MIT |  |
 | react@19.3.1 | MIT |  |
 | rope-sequence@1.3.4 | MIT |  |
 | scheduler@0.28.0 | MIT |  |
-| tailwind-merge@3.7.0 | MIT |  |
+| tailwind-merge@3.7.1 | MIT |  |
 | tslib@2.9.1 | 0BSD |  |
 | use-callback-ref@1.3.3 | MIT |  |
 | use-sidecar@1.1.3 | MIT |  |
@@ -147,7 +145,7 @@ Runtime dependencies only (development tooling is not distributed). Model weight
 | --- | --- | --- |
 | annotated-doc==0.0.5 | MIT |  |
 | annotated-types==0.8.0 | MIT |  |
-| anyio==4.15.1 | MIT |  |
+| anyio==4.16.0 | MIT |  |
 | attrs==26.1.0 | MIT |  |
 | certifi==2026.10.19 | Mozilla Public License 2.0 (MPL 2.0) |  |
 | cffi==2.1.1 | MIT-0 |  |
@@ -156,7 +154,7 @@ Runtime dependencies only (development tooling is not distributed). Model weight
 | defusedxml==0.7.1 | Python Software Foundation License |  |
 | dlinfo==2.0.0 | MIT |  |
 | espeakng-loader==0.2.4 | MIT wrapper bundling espeak-ng (GPL-3.0) | Ships the GPL-3.0 espeak-ng library; the Windows installer ships its licence and each release its source. |
-| fastapi==0.163.1 | MIT |  |
+| fastapi==0.165.0 | MIT |  |
 | flatbuffers==25.12.19 | Apache Software License |  |
 | h11==0.16.0 | MIT License |  |
 | httpcore==1.0.9 | BSD-3-Clause |  |
@@ -175,9 +173,9 @@ Runtime dependencies only (development tooling is not distributed). Model weight
 | protobuf==7.36.2 | 3-Clause BSD License |  |
 | psutil==7.2.2 | BSD-3-Clause |  |
 | pycparser==3.0 | BSD-3-Clause |  |
-| pydantic_core==2.50.4 | MIT |  |
+| pydantic_core==2.50.5 | MIT |  |
 | pydantic-settings==2.16.3 | MIT |  |
-| pydantic==2.14.3 | MIT |  |
+| pydantic==2.14.4 | MIT |  |
 | pypdfium2==5.15.2 | BSD-3-Clause, Apache-2.0, dependency licenses |  |
 | python-docx==1.2.0 | MIT License |  |
 | python-dotenv==1.2.4 | BSD-3-Clause |  |

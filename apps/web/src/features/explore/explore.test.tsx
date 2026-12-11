@@ -47,6 +47,10 @@ const work = (overrides: Partial<BundledWork>): BundledWork => ({
   hidden: false,
   downloadRequired: false,
   downloaded: false,
+  bundled: true,
+  fileBytes: 8192,
+  downloadedBytes: 0,
+  libraryBytes: 0,
   ...overrides,
 });
 
@@ -72,6 +76,7 @@ const poems = work({
   rightsScope: 'Public domain in the United States.',
   rightsCaveat: 'Rights elsewhere depend on the editor, whose dates are not recorded.',
   documentId: 'd'.repeat(32),
+  libraryBytes: 4096,
 });
 const hiddenWork = work({
   workId: 'up-from-slavery',
@@ -81,7 +86,16 @@ const hiddenWork = work({
   description: null,
 });
 const works = [work({}), alice, poems, hiddenWork];
-const preference = { enabled: true, bundled: true, downloadedCount: 0, downloadedBytes: 0 };
+const preference = {
+  enabled: true,
+  bundled: true,
+  bundledCount: 3,
+  bundledBytes: 24_576,
+  downloadedCount: 0,
+  downloadedBytes: 0,
+  libraryCount: 1,
+  libraryBytes: 4096,
+};
 
 function renderExplore(routes: Record<string, unknown> = {}, route = '/explore') {
   const api = mockApi({
@@ -124,11 +138,16 @@ describe('Explore', () => {
   it('asks for a download only on a card that needs one', async () => {
     const { user, calls, queryClient } = renderExplore({
       'GET /api/library/works/settings': { ...preference, bundled: false },
-      'GET /api/library/works': [work({ downloadRequired: true }), poems],
+      'GET /api/library/works': [
+        work({ bundled: false, downloadRequired: true }),
+        { ...poems, libraryBytes: 0 },
+      ],
       'POST /api/library/works/': documentDetail(),
     });
     expect(await screen.findByText('The Time Machine', { selector: 'h3' })).toBeVisible();
     expect(screen.getByText(/Browse the public-domain catalog/)).toBeVisible();
+    expect(screen.getByText('8.0 KB to download')).toBeVisible();
+    expect(screen.getByText('8.0 KB installation EPUB · 0 B retained original')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Continue' })).toBeVisible();
     expect(calls.some(({ method }) => method === 'POST')).toBe(false);
     const storageKey = ['storage', 'books'] as const;
@@ -147,7 +166,15 @@ describe('Explore', () => {
     let blocked = true;
     const { user, calls, router } = renderExplore({
       'GET /api/library/works/settings': { ...preference, bundled: false },
-      'GET /api/library/works': () => [{ ...poems, downloaded: cached, downloadRequired: !cached }],
+      'GET /api/library/works': () => [
+        {
+          ...poems,
+          bundled: false,
+          downloaded: cached,
+          downloadRequired: !cached,
+          downloadedBytes: cached ? 2048 : 0,
+        },
+      ],
       'DELETE /api/library/works/downloads': () => {
         if (blocked)
           return json({ error: { code: 'busy', message: 'That download is in use.' } }, 409);
@@ -157,11 +184,19 @@ describe('Explore', () => {
       'POST /api/library/works/': documentDetail({ id: 'd'.repeat(32) }),
     });
     const remove = await screen.findByRole('button', { name: 'Remove download' });
+    expect(screen.getByText('2.0 KB cached EPUB · 4.0 KB retained original')).toBeVisible();
     await user.click(remove);
-    expect(await screen.findByRole('alert')).toHaveTextContent('That download is in use.');
+    const dialog = within(screen.getByRole('dialog', { name: 'Remove download?' }));
+    expect(dialog.getByText(/Remove 2.0 KB of cached EPUB files/)).toHaveTextContent(
+      'reading progress',
+    );
+    expect(calls.some(({ method }) => method === 'DELETE')).toBe(false);
+    await user.click(dialog.getByRole('button', { name: 'Remove download' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent('That download is in use.');
     blocked = false;
-    await user.click(remove);
+    await user.click(dialog.getByRole('button', { name: 'Remove download' }));
     const again = await screen.findByRole('button', { name: 'Download and open' });
+    expect(screen.getByText('8.0 KB to download · 4.0 KB retained original')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Continue' })).toBeVisible();
     expect(
       calls
@@ -170,17 +205,25 @@ describe('Explore', () => {
         ?.query.get('workId'),
     ).toBe(poems.workId);
     await user.click(again);
-    expect(calls.find(({ method }) => method === 'POST')?.query.get('refreshDownload')).toBe(
-      'true',
-    );
+    expect(
+      calls
+        .find(({ method, path }) => method === 'POST' && path.includes('/works/'))
+        ?.query.get('refreshDownload'),
+    ).toBe('true');
     await waitFor(() => expect(router.state.location.pathname).toBe(`/read/${'d'.repeat(32)}`));
   });
 
-  it('keeps download removal off paired-device cards', async () => {
+  it('keeps cache management off paired-device cards', async () => {
     vi.spyOn(host, 'onThisComputer').mockReturnValue(false);
-    renderExplore({ 'GET /api/library/works': [{ ...poems, downloaded: true }] });
-    expect(await screen.findByRole('button', { name: 'Continue' })).toBeVisible();
+    renderExplore({
+      'GET /api/library/works': [
+        { ...poems, downloaded: true },
+        { ...work({}), documentId: 'e'.repeat(32), downloadRequired: true },
+      ],
+    });
+    expect(await screen.findAllByRole('button', { name: 'Continue' })).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Remove download' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Download and open' })).not.toBeInTheDocument();
   });
 
   it('can retry loading the catalog preference after a server error', async () => {
@@ -256,7 +299,7 @@ describe('Explore', () => {
       '/api/library/works/up-from-slavery/hidden',
     );
     await waitFor(() =>
-      expect(within(card).getByRole('button', { name: 'Hide' })).toBeInTheDocument(),
+      expect(within(card).getByRole('button', { name: 'Hide from Explore' })).toBeInTheDocument(),
     );
   });
 
@@ -280,7 +323,9 @@ describe('Explore', () => {
     expect(calls.find((c) => c.method === 'POST')?.path).toBe(
       '/api/library/works/the-time-machine/open',
     );
-    await user.click(within(await backToExplore()).getByRole('button', { name: 'Hide' }));
+    await user.click(
+      within(await backToExplore()).getByRole('button', { name: 'Hide from Explore' }),
+    );
     await waitFor(() =>
       expect(calls.filter((c) => c.method === 'PUT').at(-1)?.body).toBe('{"hidden":true}'),
     );

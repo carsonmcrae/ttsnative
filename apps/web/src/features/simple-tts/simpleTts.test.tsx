@@ -12,7 +12,7 @@ import type { PlaybackController } from '@/features/player/controller';
 import { stubDictation } from '@/test/dictation';
 import { json, mockApi, PlayerSpy, preferences, renderWithApp, voice } from '@/test/render';
 import SimpleTtsPage from './SimpleTtsPage';
-import { speechChunks } from './simplePlayback';
+import { createSimplePlayback, speechChunks, textFromPosition } from './simplePlayback';
 
 const GEORGE = 'kokoro:bm_george';
 const DEFAULT_PICKER = /Voice: Heart/;
@@ -66,6 +66,42 @@ function mediaElement() {
   return media as HTMLAudioElement;
 }
 
+it('moves between passages and queues only the selected start range for WAV export', async () => {
+  const preview = `/api/voices/${preferences.defaultVoiceId}/preview`;
+  const exportPath = '/api/simple-tts/export';
+  const { calls } = mockApi({
+    ...base,
+    [`POST ${preview}`]: fakeAudio,
+    [`POST ${exportPath}`]: { id: 'wav-job' },
+  });
+  const user = userEvent.setup();
+  renderWithApp(<SimpleTtsPage />);
+  const save = screen.getByRole('button', { name: 'Save as WAV' });
+  expect(save).toBeDisabled();
+  const sentence = 'The garden closes at dusk, and the caretaker checks that the gate is locked.';
+  const text = `${sentence} `.repeat(6).trim();
+  setText(text);
+  await user.click(screen.getByRole('button', { name: /^Play$/ }));
+  expect(await screen.findByText(/^Passage 1 of 2:/)).toBeVisible();
+  const passages = screen.getByRole('combobox', { name: 'Passage' });
+  await user.selectOptions(passages, '1');
+  expect(await screen.findByText(/^Passage 2 of 2:/)).toHaveTextContent(sentence);
+  await user.selectOptions(passages, '0');
+  expect(await screen.findByText(/^Passage 1 of 2:/)).toBeVisible();
+
+  const field = screen.getByLabelText<HTMLTextAreaElement>('Text to read');
+  field.setSelectionRange(text.lastIndexOf(sentence), text.lastIndexOf(sentence));
+  await user.selectOptions(screen.getByLabelText('Start reading from'), 'sentence');
+  await user.click(save);
+  expect(await screen.findByRole('link', { name: 'Open Exports' })).toHaveAttribute(
+    'href',
+    '/exports',
+  );
+  const queued = calls.find(({ path }) => path === exportPath);
+  expect(queued?.query.get('voiceId')).toBe(preferences.defaultVoiceId);
+  expect(queued?.body).toBe(JSON.stringify({ text: sentence }));
+});
+
 it('fits long input into preview limits without dropping non-BMP characters or spoken words', () => {
   expect(speechChunks(' \n\t ')).toEqual([]);
   const text = 'First\n\n' + 'hello world '.repeat(29) + '📘'.repeat(880) + ' end';
@@ -73,7 +109,92 @@ it('fits long input into preview limits without dropping non-BMP characters or s
   expect(chunks.every((chunk) => Array.from(chunk).length <= 400)).toBe(true);
   expect(chunks.join('').replaceAll(/\s/g, '')).toBe(text.replaceAll(/\s/g, ''));
   expect(speechChunks('One' + ' '.repeat(840) + 'Two')).toEqual(['One', 'Two']);
-  expect(speechChunks('a'.repeat(240) + ' b')).toEqual(['a'.repeat(240), 'b']);
+  expect(speechChunks('a'.repeat(240) + ' b')).toEqual(['a'.repeat(240) + ' b']);
+});
+
+it('retains the passage and can retry a failed WAV export', async () => {
+  const user = userEvent.setup();
+  const { calls } = mockApi({
+    ...base,
+    'POST /api/simple-tts/export': vi
+      .fn()
+      .mockReturnValueOnce(
+        json({ error: { code: 'disk_full', message: 'There is no space for this WAV.' } }, 507),
+      )
+      .mockReturnValue({ id: 'retry-job' }),
+  });
+  renderWithApp(<SimpleTtsPage />);
+  setText(PASSAGE);
+  const save = screen.getByRole('button', { name: 'Save as WAV' });
+  await waitFor(() => expect(save).toBeEnabled());
+  await user.click(save);
+  expect(await screen.findByText('There is no space for this WAV.')).toBeVisible();
+  expect(screen.getByLabelText('Text to read')).toHaveValue(PASSAGE);
+  await user.click(save);
+  expect(await screen.findByRole('link', { name: 'Open Exports' })).toBeVisible();
+  expect(
+    calls.filter(({ path }) => path === '/api/simple-tts/export').map(({ body }) => body),
+  ).toEqual([JSON.stringify({ text: PASSAGE }), JSON.stringify({ text: PASSAGE })]);
+});
+
+it('allows listening from a paired browser while keeping WAV export on the host', async () => {
+  vi.stubGlobal('location', new URL('https://reader.test/'));
+  mockApi({ ...base, 'POST /api/voices/': fakeAudio });
+  const user = userEvent.setup();
+  renderWithApp(<SimpleTtsPage />);
+  setText(PASSAGE);
+  await user.click(await screen.findByRole('button', { name: 'Play' }));
+  expect(await screen.findByText('Reading aloud')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Save as WAV' })).not.toBeInTheDocument();
+});
+
+it('keeps a deliberate clause break and handles starts at the end of the draft', async () => {
+  const opening = 'A quiet walk by the sea '.repeat(11).trimEnd() + ',';
+  const ending = 'the clouds gathered '.repeat(9).trimEnd() + '.';
+  expect(speechChunks(opening + ' ' + ending)).toEqual([opening, ending]);
+  const boundaryClause = 'wind '.repeat(79) + 'rose,';
+  expect(boundaryClause).toHaveLength(400);
+  expect(speechChunks(boundaryClause + ' and the clouds gathered.')).toEqual([
+    boundaryClause,
+    'and the clouds gathered.',
+  ]);
+
+  const draft = 'Read this sentence.';
+  expect(textFromPosition(draft, draft.length, true)).toBe('');
+  expect(textFromPosition(draft, undefined, true)).toBe(draft);
+  const { controller, start } = createSimplePlayback(new Audio());
+  await start('  \n', 'kokoro:af_heart');
+  expect(controller.getState().status).toBe('idle');
+  expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['beginning', 'Skip this sentence. Read this sentence.'],
+  ['cursor', 'this sentence.'],
+  ['sentence', 'Read this sentence.'],
+])('starts at the %s and makes a short clip seekable', async (mode, expected) => {
+  const path = '/api/voices/' + preferences.defaultVoiceId + '/preview';
+  const { calls } = mockApi({ ...base, ['POST ' + path]: fakeAudio });
+  const user = userEvent.setup();
+  renderWithApp(<SimpleTtsPage />);
+  const passage = 'Skip this sentence. Read this sentence.';
+  setText(passage);
+  const field = screen.getByLabelText<HTMLTextAreaElement>('Text to read');
+  field.setSelectionRange(passage.indexOf('this', 20), passage.indexOf('this', 20));
+  await user.selectOptions(screen.getByLabelText('Start reading from'), mode);
+  await user.click(screen.getByRole('button', { name: 'Play' }));
+  expect(await screen.findByText('Reading aloud')).toBeVisible();
+  expect(calls.find((call) => call.path === path)?.body).toBe(
+    JSON.stringify({ text: expected, pace: 1 }),
+  );
+  const slider = screen.getByRole('slider', { name: 'Position in audio' });
+  slider.focus();
+  await user.keyboard('{ArrowRight}');
+  expect(mediaElement().currentTime).toBeCloseTo(0.1);
+  await user.click(screen.getByRole('button', { name: 'Pause' }));
+  slider.focus();
+  await user.keyboard('{ArrowLeft}');
+  expect(mediaElement().currentTime).toBe(0);
 });
 
 it('previews the chosen voice without using or saving the draft and can cancel or stop it', async () => {
@@ -186,7 +307,7 @@ it('plays the selected voice, pauses, resumes, advances and finishes without tou
   const { calls } = mockApi({ ...base, ['POST ' + path]: fakeAudio });
   const user = userEvent.setup();
   renderWithApp(<SimpleTtsPage />);
-  const first = 'A'.repeat(240);
+  const first = 'A'.repeat(389) + '.';
   const next = 'The next clip.';
   setText(first + ' ' + next);
   await user.click(await screen.findByRole('button', { name: DEFAULT_PICKER }));
@@ -198,9 +319,20 @@ it('plays the selected voice, pauses, resumes, advances and finishes without tou
   await user.click(screen.getByRole('button', { name: 'Resume' }));
   await screen.findByText('Reading aloud');
   const audio = mediaElement();
-  act(() => audio.dispatchEvent(new Event('ended')));
+  const ended = vi.spyOn(audio, 'ended', 'get').mockReturnValue(false);
+  vi.mocked(HTMLMediaElement.prototype.play).mockImplementation(function (this: HTMLMediaElement) {
+    if (this === audio) ended.mockReturnValue(false);
+    return Promise.resolve();
+  });
+  // jsdom dispatches the event without updating the media element’s playback state.
+  const finishClip = () =>
+    act(() => {
+      ended.mockReturnValue(true);
+      audio.dispatchEvent(new Event('ended'));
+    });
+  finishClip();
   await screen.findByText('Reading aloud');
-  act(() => audio.dispatchEvent(new Event('ended')));
+  finishClip();
   expect(await screen.findByRole('button', { name: 'Play again' })).toBeEnabled();
   expect(screen.getByText('Finished reading')).toBeVisible();
   expect(

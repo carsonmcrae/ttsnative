@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import sqlite3
 from datetime import UTC, datetime
+from threading import Lock
 from typing import Literal
 from unicodedata import category
 
@@ -24,6 +25,7 @@ DocumentExportFormat = Literal["original", "txt", "markdown", "html", "docx"]
 _KEY = "exports/document-history"
 _LIMIT = 100
 _LOG = logging.getLogger(__name__)
+_WRITE_LOCK = Lock()
 
 
 class DocumentExportRecord(ApiModel):
@@ -43,8 +45,9 @@ _RECORDS = TypeAdapter(list[DocumentExportRecord])
 
 def record_document_export(db: Database, document_id: str, fmt: DocumentExportFormat) -> None:
     try:
-        with db.connect() as conn:
-            # Serialize the read and bounded update when several files are prepared together.
+        # Keep downloads in this process from competing for SQLite's busy timeout.
+        # The transaction also protects the ledger against writers in other processes.
+        with _WRITE_LOCK, db.connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             row = conn.execute("SELECT value_json FROM preferences WHERE key=?", (_KEY,)).fetchone()
             previous = [] if row is None else _RECORDS.validate_json(row[0])

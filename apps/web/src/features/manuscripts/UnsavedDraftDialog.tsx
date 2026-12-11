@@ -5,22 +5,39 @@
  * Scope: In-app confirmation and the browser’s own reload or close protection.
  * Does NOT belong: Draft persistence or deciding when a revision is dirty.
  */
+import { useLayoutEffect } from 'react';
 import { useBeforeUnload, useBlocker } from 'react-router';
+import { describeError } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { closeOnly, Dialog } from '@/components/ui/Dialog';
+import { Banner } from '@/components/ui/Feedback';
+import { desktop, isDesktop } from '@/lib/desktop';
+import { reportError } from '@/lib/errorReports';
 
 export function UnsavedDraftDialog({
   dirty,
   saving,
   saveAndLeave,
   error,
+  conflict,
 }: Readonly<{
   dirty: boolean;
   saving: boolean;
   saveAndLeave: (proceed: () => void) => void;
-  error: string | undefined;
+  error: unknown;
+  conflict: boolean;
 }>) {
   const blocker = useBlocker(dirty);
+  useLayoutEffect(() => {
+    if (!isDesktop()) return;
+    void desktop.setDraftDirty(dirty || saving).catch(() => undefined);
+  }, [dirty, saving]);
+  useLayoutEffect(() => {
+    if (!isDesktop()) return;
+    return () => {
+      void desktop.setDraftDirty(false).catch(() => undefined);
+    };
+  }, []);
   useBeforeUnload((event) => {
     if (!dirty) return;
     event.preventDefault();
@@ -48,7 +65,11 @@ export function UnsavedDraftDialog({
         </>
       }
     >
-      {error ? <p role="alert">{error}</p> : null}
+      {error ? (
+        <Banner tone="error" report={conflict ? false : reportError(error, 'mutation')}>
+          {describeError(error)}
+        </Banner>
+      ) : null}
     </Dialog>
   );
 }

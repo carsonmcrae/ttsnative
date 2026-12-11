@@ -102,6 +102,15 @@ async function expectInside(content: Locator, container: Locator) {
   ).toBeLessThanOrEqual(1);
 }
 
+async function expectTopAligned(left: Locator, right: Locator) {
+  await expect(left).toBeVisible();
+  const leftBox = await left.boundingBox();
+  const rightBox = await right.boundingBox();
+  if (!leftBox || !rightBox) throw new Error('Cannot measure the Library layout');
+  expect(Math.abs(leftBox.y - rightBox.y)).toBeLessThanOrEqual(1);
+  expect(leftBox.x + leftBox.width).toBeLessThan(rightBox.x);
+}
+
 test('the populated Library keeps actions and long text inside its available width', async ({
   page,
   request,
@@ -126,7 +135,7 @@ test('the populated Library keeps actions and long text inside its available wid
   const folder: { id: string } = await created.json();
   const query = 'UnmatchedText'.repeat(13);
 
-  for (const width of [320, 512, 768, 1024]) {
+  for (const width of [320, 512, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/library');
     const main = page.getByRole('main');
@@ -134,6 +143,8 @@ test('the populated Library keeps actions and long text inside its available wid
     const header = main.locator('header').filter({ has: title });
     const search = main.getByRole('searchbox', { name: 'Search your library' });
     await expect(search).toBeVisible();
+    const views = main.getByRole('navigation', { name: 'Library views' });
+    if (width === 1440) await expectTopAligned(views, search);
     for (const action of ['More import options', 'Paste text', 'Upload documents']) {
       const button = header.getByRole('button', { name: action, exact: true });
       await expectInside(button, header);
@@ -148,6 +159,7 @@ test('the populated Library keeps actions and long text inside its available wid
     await expect(imports).toBeFocused();
 
     if (width === 320) {
+      await expect(views).toBeHidden();
       const openOrganizer = main.getByRole('button', { name: 'Organize library' });
       await openOrganizer.click();
       const organize = page.getByRole('dialog', { name: 'Organize library' });
@@ -167,5 +179,6 @@ test('the populated Library keeps actions and long text inside its available wid
     await page.goto(`/library?folder=${folder.id}`);
     const heading = main.getByRole('heading', { name: folderName, level: 2, exact: true });
     await expectInside(heading, heading.locator('..'));
+    if (width === 1440) await expectTopAligned(views, search);
   }
 });

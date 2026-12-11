@@ -15,23 +15,34 @@ import { usePreferences, useVoices } from '@/api/queries';
 import type { DocumentSummary, Preferences } from '@/api/types';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { closeOnly, Dialog } from '@/components/ui/Dialog';
+import { ErrorReference } from '@/components/ui/ErrorReference';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Select } from '@/components/ui/Field';
 import { FORMATS } from '@/features/exports/exportText';
+import { reportError, type ErrorReport } from '@/lib/errorReports';
+import { announceBatch } from '@/lib/operationSounds';
 import { BATCH_FORMATS, BatchBookOptions } from './BatchBookOptions';
 import type { BatchFormat, BookOptions } from './BatchBookOptions';
 
 const MAX_DOCUMENTS = 10; // The server admits one running export and up to nine waiting jobs.
-type Outcome = { kind: 'added' | 'refused' | 'unconfirmed'; message: string };
+type Outcome = { kind: 'added' | 'refused' | 'unconfirmed'; message: string; report?: ErrorReport };
 type Document = Pick<DocumentSummary, 'id' | 'title'> &
   Partial<Pick<DocumentSummary, 'progress' | 'sectionCount'>>;
 const UNCONFIRMED_CODES = new Set(['network_error', 'internal_error', 'http_error']);
 
 function failedRequest(error: unknown): Outcome {
   if (error instanceof ApiError && !UNCONFIRMED_CODES.has(error.code)) {
-    return { kind: 'refused', message: describeError(error) };
+    return {
+      kind: 'refused',
+      message: describeError(error),
+      ...(error.status >= 500 ? { report: reportError(error, 'mutation') } : {}),
+    };
   }
-  return { kind: 'unconfirmed', message: 'Could not confirm. Check Exports before trying again.' };
+  return {
+    kind: 'unconfirmed',
+    message: 'Could not confirm. Check Exports before trying again.',
+    report: reportError(error, 'mutation'),
+  };
 }
 
 export function BatchExportDialog({
@@ -63,6 +74,7 @@ export function BatchExportDialog({
     if (starting.current) return;
     starting.current = true;
     setBusy(true);
+    let accepted = 0;
     try {
       for (const { id, progress } of remaining) {
         const chosen = options.get(id);
@@ -81,11 +93,13 @@ export function BatchExportDialog({
             useCover: true,
           });
           result = { kind: 'added', message: 'Added to Exports' };
+          accepted += 1;
         } catch (error) {
           result = failedRequest(error);
         }
         setOutcomes((previous) => new Map(previous).set(id, result));
       }
+      announceBatch(accepted, remaining.length, 'started');
     } finally {
       starting.current = false;
       setBusy(false);
@@ -99,6 +113,7 @@ export function BatchExportDialog({
         if (!busy) onClose();
       })}
       title="Export selected documents"
+      size="xl"
       description="Queue each book separately. Customize a book’s voice, format, pace, or section range."
       footer={
         <>
@@ -164,6 +179,9 @@ export function BatchExportDialog({
                   {outcomes.get(document.id)?.message ?? 'Ready to queue'}
                 </span>
               </div>
+              {outcomes.get(document.id)?.report ? (
+                <ErrorReference report={outcomes.get(document.id)?.report} />
+              ) : null}
               <BatchBookOptions
                 title={document.title}
                 sections={document.sectionCount ?? 1}

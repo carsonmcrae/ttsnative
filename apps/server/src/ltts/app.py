@@ -17,17 +17,21 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from anyio import CapacityLimiter
+from fastapi import APIRouter, FastAPI
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.types import ASGIApp
 
 from ltts import __version__
 from ltts.agent.operations import add_operations
 from ltts.agent.state import AgentState
 from ltts.config import Settings
 from ltts.container import Services, build_services
+from ltts.desktop_write_drain import DesktopWriteDrain
 from ltts.discovery.router import router as discovery_router
 from ltts.errors import NotFoundError, install_error_handlers
+from ltts.lifecycle import on_desktop_shutdown
 from ltts.security import SecurityMiddleware
 
 log = logging.getLogger("ltts.app")
@@ -78,6 +82,12 @@ def create_app(
     settings = settings or Settings()
     services = services or build_services(settings)
     agent = AgentState(settings)
+    drain: DesktopWriteDrain | None = None
+
+    def finish_desktop_requests() -> None:
+        services.custom_assistant.close()
+        if drain is not None:
+            drain.stop_and_wait()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -86,9 +96,14 @@ def create_app(
         if settings.warm_up_engines:
             threading.Thread(target=_warm_up, args=(services,), name="warm-up", daemon=True).start()
         agent.start()
+        services.custom_assistant.start()
+        services.manuscript_protection.start()
         try:
-            yield
+            with on_desktop_shutdown(finish_desktop_requests):
+                yield
         finally:
+            services.custom_assistant.close()
+            services.manuscript_protection.close()
             agent.close()
         await services.lan.disable()  # stop listening on the network before anything else goes
         for engine in services.engines.all():
@@ -107,17 +122,26 @@ def create_app(
     )
     app.state.services = services
     app.state.agent = agent
+    app.state.error_reference_io = CapacityLimiter(1)
     install_error_handlers(app)
 
     _register_routes(app)
     if static_dir is not None:
         _mount_static(app, static_dir)
     app.add_middleware(SecurityMiddleware, settings=settings, lan=services.lan)
+    if settings.agent_kind == "desktop":
+
+        def with_drain(inner: ASGIApp) -> DesktopWriteDrain:
+            nonlocal drain
+            drain = DesktopWriteDrain(inner)
+            return drain
+
+        app.add_middleware(with_drain)
     services.lan.attach(app)  # LAN mode serves this same app, with the same checks
     return app
 
 
-def _register_routes(app: FastAPI) -> None:
+def _register_routes(app: FastAPI) -> tuple[APIRouter, ...]:
     """Mount the application routes and register explicitly supported agent operations."""
     from ltts.agent.router import _native
     from ltts.agent.router import reader_router as agent_reader_router
@@ -125,6 +149,8 @@ def _register_routes(app: FastAPI) -> None:
     from ltts.dictation import router as dictation_router
     from ltts.documents.details_router import router as details_router
     from ltts.documents.edit_router import router as document_edits_router
+    from ltts.documents.ignored_text_router import router as ignored_text_router
+    from ltts.documents.narration_rules_router import router as narration_rules_router
     from ltts.documents.router import router as documents_router
     from ltts.documents.router import simple_tts_router
     from ltts.documents.share import router as share_router
@@ -137,6 +163,7 @@ def _register_routes(app: FastAPI) -> None:
     from ltts.library.router import presets_router
     from ltts.library.router import router as catalog_router
     from ltts.local_assistant import router as assistant_router
+    from ltts.manuscript_backup_router import router as manuscript_backup_router
     from ltts.manuscripts import router as manuscripts_router
     from ltts.media_router import router as media_router
     from ltts.optional_setup import router as setup_router
@@ -168,6 +195,8 @@ def _register_routes(app: FastAPI) -> None:
         preferences_router,
         pronunciation_router,
         styling_router,
+        narration_rules_router,
+        ignored_text_router,
         details_router,
         document_edits_router,
         shelf_router,
@@ -184,12 +213,14 @@ def _register_routes(app: FastAPI) -> None:
         storage_router,
         media_router,
         manuscripts_router,
+        manuscript_backup_router,
         portable_router,
         recovery_router,
+        assistant_router,
+        setup_router,
+        dictation_router,
     )
     for router in routers:
         app.include_router(router)
-    app.include_router(assistant_router)
-    app.include_router(setup_router)
-    app.include_router(dictation_router)
     add_operations(app, _native, routers)
+    return routers

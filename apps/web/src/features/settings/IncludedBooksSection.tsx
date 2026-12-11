@@ -6,6 +6,7 @@
  * Does NOT belong: Opening, crediting or deleting books from the user's library.
  */
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { FailureBanner } from '@/components/ui/RecoverableError';
 import {
   useIncludedBooks,
@@ -20,7 +21,9 @@ import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { Switch } from '@/components/ui/Field';
 import { Section } from '@/components/ui/Layout';
 import { onThisComputer } from '@/features/lan/LanIndicator';
+import { allBookDownloadsWarning } from '@/features/library/bookFiles';
 import { formatBytes, pluralize } from '@/lib/format';
+import { operationCallback } from '@/lib/operationSounds';
 
 function BookControls({ books }: Readonly<{ books: IncludedBooksStatus }>) {
   const update = useUpdateIncludedBooks();
@@ -54,30 +57,64 @@ function BookControls({ books }: Readonly<{ books: IncludedBooksStatus }>) {
           This installation comes with the book files. They are available offline in Explore.
         </p>
       ) : (
-        <>
-          <p className="text-sm text-muted">
-            The first time you open an included book, TTSNative downloads its EPUB and adds a copy
-            to your library.
-          </p>
-          <p className="text-sm">
-            {pluralize(books.downloadedCount, 'download')} · {formatBytes(books.downloadedBytes)}
-          </p>
-          {here && books.downloadedCount > 0 ? (
-            <Button size="sm" onClick={() => setConfirm(true)} disabled={busy}>
-              Remove book downloads
-            </Button>
-          ) : null}
-        </>
+        <p className="text-sm text-muted">
+          Open a book in Explore to add it to your library. Books marked for download also save an
+          EPUB in the download cache.
+        </p>
       )}
+      <div className="space-y-1 text-sm">
+        <p>
+          {pluralize(books.libraryCount, 'book')} in your library ·{' '}
+          {formatBytes(books.libraryBytes)} in retained EPUB originals
+        </p>
+        <p>
+          {pluralize(books.downloadedCount, 'cached download')} ·{' '}
+          {formatBytes(books.downloadedBytes)} in removable EPUB files
+        </p>
+        {books.bundledCount > 0 ? (
+          <p className="text-sm">
+            {pluralize(books.bundledCount, 'EPUB')} included with this installation ·{' '}
+            {formatBytes(books.bundledBytes)}
+          </p>
+        ) : null}
+      </div>
+      <p className="text-sm text-muted">
+        See{' '}
+        <Link to="/settings#storage" className="text-accent-text underline">
+          Storage
+        </Link>{' '}
+        for extracted reading text, library data and generated narration across your library.
+      </p>
+      {here && books.libraryCount > 0 ? (
+        <p className="text-sm text-muted">
+          To remove a cached download or permanently remove a book, use its menu in{' '}
+          <Link to="/library" className="text-accent-text underline">
+            My library
+          </Link>
+          .
+        </p>
+      ) : null}
+      {here && books.downloadedCount > 0 ? (
+        <Button size="sm" onClick={() => setConfirm(true)} disabled={busy}>
+          Remove book downloads
+        </Button>
+      ) : null}
       {error ? <FailureBanner error={error} /> : null}
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}
         title="Remove included book downloads?"
-        description="This frees the space used by downloaded book files. Books already in your library stay there. TTSNative can download an original again when needed."
+        description={allBookDownloadsWarning(books.downloadedBytes)}
         confirmLabel="Remove downloads"
+        destructive={false}
         busy={remove.isPending}
-        onConfirm={() => remove.mutate(undefined, { onSettled: () => setConfirm(false) })}
+        onConfirm={() =>
+          remove.mutate(undefined, {
+            onSuccess: operationCallback('deleted'),
+            onError: operationCallback('failed'),
+            onSettled: () => setConfirm(false),
+          })
+        }
       />
     </div>
   );

@@ -21,7 +21,7 @@ import json
 import threading
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from pydantic import Field
@@ -30,8 +30,11 @@ from ltts.common import VOICE_ID_PATTERN, ApiModel
 from ltts.db import Database
 from ltts.documents.cast_aliases import read_aliases
 from ltts.documents.cleanup import SKIP_REASONS, SkipReason
-from ltts.documents.cleanup_store import MARKERS, is_pairs, is_record
+from ltts.documents.cleanup_store import MARKERS, Annotation, is_pairs, is_record
 from ltts.documents.delivery import Line, Sentence, analyse
+from ltts.documents.ignored_text import IgnoredTextStore, restore_empty_sentence
+from ltts.documents.narration_rules import MAX_PAUSE_MS, ActiveRules, NarrationRulesStore, RuleEffects
+from ltts.documents.page_cleanup import PAGE_EDGE_KIND, PAGE_EDGE_VALUES
 from ltts.documents.quote_overrides import (
     QUOTE_SPEAKERS,
     CastLineUpdate,
@@ -51,7 +54,6 @@ SOUNDS: tuple[str, ...] = ("laugh", "chuckle", "sigh", "gasp", "cough", "clear t
 STYLES: tuple[str, ...] = ("narration", "question", "lively", "dialogue", "calm")
 MAX_STYLED = 5_000  # sentences changed in one request
 MAX_TAKE = 999
-MAX_PAUSE_MS = 10_000
 _ANALYSED = 8  # documents whose analysis is kept in memory
 
 
@@ -75,9 +77,18 @@ KINDS: dict[str, Callable[[str], bool]] = {
     "footnotes": is_pairs,  # footnote markers left unread: (written, spoken) replacements
     "citations": is_pairs,  # citation markers left unread: (marker, "") replacements
     "cleanup": is_record,  # what the import's cleanup found, kept so it can be applied again
+    PAGE_EDGE_KIND: lambda value: value in PAGE_EDGE_VALUES,
 }
 _FIELDS = {"voice_id": "voice", "effect": "effect", "sound": "sound", "style": "style", "take": "take",
            "pause_ms": "pause"}  # fmt: skip
+
+
+def checked_annotations(rows: list[Annotation]) -> list[Annotation]:
+    """Check import-time annotations against the same constraints as edits."""
+    for _, kind, value in rows:
+        if not KINDS[kind](value):
+            raise ValueError(f"invalid {kind} annotation")
+    return rows
 
 
 class SegmentStyleOut(ApiModel):
@@ -122,6 +133,7 @@ class PartPlan:
 
     text: str
     voice_id: str
+    start: int = 0  # code-point offset in the original sentence
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,6 +147,7 @@ class SegmentPlan:
     pause_ms: int | None = None  # instead of the usual pause after the sentence
     replacements: tuple[tuple[str, str], ...] = ()  # (written, spoken) for this sentence only
     parts: tuple[PartPlan, ...] = ()  # narration and quoted speech voiced separately
+    rules: RuleEffects = field(default_factory=RuleEffects)
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,6 +166,8 @@ class StylingStore:
         dialogue_words: Callable[[], tuple[str, ...]] | None = None,
     ):
         self._db = db
+        self.narration_rules = NarrationRulesStore(db)
+        self.ignored_text = IgnoredTextStore(db)
         self._sentences = sentences or (lambda _document_id: ())
         self._dialogue_words = dialogue_words or (lambda: ())
         self._analysed: OrderedDict[str, tuple[tuple[tuple[str, ...], dict[str, str], int], dict[int, Line]]] = (
@@ -183,6 +198,7 @@ class StylingStore:
         segments = []
         speakers = {}
         quote_speakers = {}
+        skipped = self.skipped(document_id)
         for index, kinds in self._rows(document_id).items():
             if "speaker_override" in kinds or "speaker" in kinds:
                 speakers[index] = self.speaker_for(kinds)
@@ -191,7 +207,7 @@ class StylingStore:
             values: dict[str, Any] = {field: kinds.get(kind) for field, kind in _FIELDS.items()}
             values["take"] = int(values["take"]) if values["take"] else None
             values["pause_ms"] = int(values["pause_ms"]) if values["pause_ms"] is not None else None
-            values["skip"] = kinds.get("skip")
+            values["skip"] = kinds.get("skip", "manual" if index in skipped else None)
             if any(value is not None for value in values.values()):
                 segments.append(SegmentStyleOut(index=index, **values))
         dialogue, split = self._cast(document_id)
@@ -218,15 +234,13 @@ class StylingStore:
             for index in sorted(set(update.indexes)):
                 for kind, value in changes.items():
                     self._write(conn, document_id, index, kind, None if value is None else str(value))
+                    if kind == "skip" and value is None:
+                        restore_empty_sentence(conn, document_id, index)
         return self.get(document_id)
 
     def skipped(self, document_id: str) -> set[int]:
         """The sentences left out of playback and exports."""
-        with self._db.connect() as conn:
-            rows = conn.execute(
-                "SELECT segment_idx FROM segment_annotations WHERE document_id = ? AND kind = 'skip'", (document_id,)
-            ).fetchall()
-        return {row["segment_idx"] for row in rows}
+        return self.ignored_text.export_snapshot(document_id)[1]
 
     def annotate(self, document_id: str, index: int, kind: str, value: str | None) -> None:
         """Set (or with None clear) one kind on one sentence, such as speech marks found at import."""
@@ -370,9 +384,24 @@ class StylingStore:
         text: str,
         voice_id: str,
         characters: dict[str, str] | None = None,
+        *,
+        rule_snapshot: ActiveRules | None = None,
     ) -> SegmentPlan:
         """Who reads a sentence and how (see the module docs for the order voices are chosen in)."""
-        kinds = self._rows_for(document_id, index)
+        with self._db.connect() as conn:
+            rows = conn.execute(
+                "SELECT kind, value FROM segment_annotations WHERE document_id = ? AND segment_idx = ?",
+                (document_id, index),
+            )
+            kinds: dict[str, str] = {row["kind"]: row["value"] for row in rows}
+            rules = self.narration_rules.for_segment(
+                conn,
+                document_id,
+                index,
+                explicit_style="style" in kinds,
+                explicit_pause="pause" in kinds,
+                snapshot=rule_snapshot,
+            )
         line = (
             self.lines(document_id).get(index)
             or analyse([Sentence(index, 0, "paragraph", text)], self._dialogue_words())[index]
@@ -392,15 +421,8 @@ class StylingStore:
             pause_ms=int(kinds["pause"]) if "pause" in kinds else None,
             replacements=replacements,
             parts=parts,
+            rules=rules,
         )
-
-    def _rows_for(self, document_id: str, index: int) -> dict[str, str]:
-        with self._db.connect() as conn:
-            rows = conn.execute(
-                "SELECT kind, value FROM segment_annotations WHERE document_id = ? AND segment_idx = ?",
-                (document_id, index),
-            ).fetchall()
-        return {row["kind"]: row["value"] for row in rows}
 
 
 def _split_voices(
@@ -420,7 +442,7 @@ def _split_voices(
                 voice = voices.characters.get(manual) or voices.dialogue or voices.narrator
             else:
                 voice = (voices.characters.get(part.speaker or "") if automatic else None) or fallback
-        parts.append(PartPlan(part.text, voice))
+        parts.append(PartPlan(part.text, voice, part.start))
     return tuple(parts)
 
 

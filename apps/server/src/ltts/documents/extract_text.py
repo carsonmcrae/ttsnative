@@ -15,6 +15,7 @@ import re
 from collections.abc import Iterable
 from pathlib import Path
 
+from ltts.documents.markdown_indents import INDENT_SPACE
 from ltts.documents.normalize import clean_inline, clean_text
 from ltts.documents.structures import Block, ExtractedSection, Extraction, ExtractionLimits
 from ltts.errors import DocumentExtractionError
@@ -49,13 +50,15 @@ def text_to_extraction(text: str, title: str | None) -> Extraction:
 def _paragraphs_to_extraction(paragraphs: Iterable[str], title: str | None) -> Extraction:
     sections: list[ExtractedSection] = []
     current = ExtractedSection(title=title or "Text")
-    for para in paragraphs:
+    for raw in paragraphs:
+        para = raw.lstrip(INDENT_SPACE)
+        indented = para != raw
         if len(para) <= 70 and _CHAPTER.match(para):
             if current.blocks:
                 sections.append(current)
             current = ExtractedSection(title=para, blocks=[Block("heading", para)])
             continue
-        current.blocks.append(Block("paragraph", para))
+        current.blocks.append(Block("paragraph", para, indentation="indent" if indented else None))
     if current.blocks:
         sections.append(current)
     return Extraction(title=title, sections=sections)
@@ -86,8 +89,12 @@ def _read_paragraphs(path: Path, encoding: str, errors: str, limit: int) -> Iter
             if have_break:
                 groups.append([])
                 have_break = False
-            groups[-1].append(line)
-    return groups[0] if len(groups) == 1 else (" ".join(group) for group in groups)
+            groups[-1].append(INDENT_SPACE + line if raw.startswith(INDENT_SPACE) else line)
+    return (
+        groups[0]
+        if len(groups) == 1
+        else (" ".join([group[0], *(line.lstrip(INDENT_SPACE) for line in group[1:])]) for group in groups)
+    )
 
 
 def extract_text_file(path: Path, title: str | None, limits: ExtractionLimits) -> Extraction:

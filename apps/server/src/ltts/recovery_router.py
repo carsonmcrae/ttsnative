@@ -69,8 +69,12 @@ class RecoveredCopy(ApiModel):
 
 def _inside(folder: Path, name: str) -> Path:
     path = folder / name
-    anchor = folder.resolve()
-    resolved = path.resolve()
+    try:
+        anchor = folder.resolve()
+        resolved = path.resolve()
+    except RuntimeError as exc:
+        # Python 3.12 raises RuntimeError for a link loop during resolution.
+        raise ConflictError("This recovery path could not be resolved.", code="invalid_checkpoint") from exc
     if resolved.parent != anchor or resolved != anchor / name:
         raise ConflictError("This recovery item points outside its folder.", code="invalid_checkpoint")
     with suppress(FileNotFoundError):

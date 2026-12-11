@@ -7,12 +7,49 @@
  */
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { desktop } from '@/lib/desktop';
 import { json, mockApi, renderWithApp } from '@/test/render';
 import type { Manuscript, ManuscriptWrite } from './manuscriptData';
 import ManuscriptsPage from './ManuscriptsPage';
+import { UnsavedDraftDialog } from './UnsavedDraftDialog';
 
-it('keeps a draft after Save and leave fails, then saves and continues on retry', async () => {
+it('reports dirty drafts and in-flight saves to the desktop and clears the flag on unmount', async () => {
+  vi.stubGlobal('__TTSNATIVE_DESKTOP__', true);
+  const sync = vi.spyOn(desktop, 'setDraftDirty').mockResolvedValue(undefined);
+  try {
+    const props = {
+      dirty: false,
+      saving: false,
+      saveAndLeave: vi.fn(),
+      error: null,
+      conflict: false,
+    };
+    const view = renderWithApp(<UnsavedDraftDialog {...props} />);
+    expect(sync).toHaveBeenLastCalledWith(false);
+    view.unmount();
+
+    const dirty = renderWithApp(<UnsavedDraftDialog {...props} dirty />);
+    expect(sync).toHaveBeenLastCalledWith(true);
+    dirty.unmount();
+    expect(sync).toHaveBeenLastCalledWith(false);
+
+    sync.mockRejectedValueOnce(new Error('Native window stopped accepting commands'));
+    const saving = renderWithApp(<UnsavedDraftDialog {...props} saving />);
+    expect(sync).toHaveBeenLastCalledWith(true);
+    sync.mockRejectedValueOnce(new Error('Native window already closed'));
+    saving.unmount();
+    expect(sync).toHaveBeenLastCalledWith(false);
+  } finally {
+    sync.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each([
+  { code: 'refused', status: 503, report: true },
+  { code: 'manuscript_changed', status: 409, report: false },
+])('keeps a draft when Save and leave returns $code, then saves on retry', async (failure) => {
   const chapter = { id: 'd'.repeat(32), title: 'The visit', text: 'The train was late.' };
   const draft = { title: 'The Station', author: '', revision: 1, chapters: [chapter] };
   const saved: Manuscript = {
@@ -62,8 +99,11 @@ it('keeps a draft after Save and leave fails, then saves and continues on retry'
   await waitFor(() => expect(saveAndLeave).toHaveAttribute('aria-busy', 'true'));
   await user.keyboard('{Escape}');
   expect(saveAndLeave).toBeInTheDocument();
-  failFirstSave(json({ error: { code: 'refused', message: 'Could not save the draft.' } }, 503));
+  failFirstSave(
+    json({ error: { code: failure.code, message: 'Could not save the draft.' } }, failure.status),
+  );
   expect(await dialog.findByRole('alert')).toHaveTextContent('Could not save the draft.');
+  expect(Boolean(dialog.queryByRole('link', { name: 'Report on GitHub' }))).toBe(failure.report);
   expect(field).toHaveValue(updatedText);
   expect(router.state.location.pathname).toBe(route);
 

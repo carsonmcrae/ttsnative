@@ -9,10 +9,12 @@ Does NOT belong: Permissions, source editing or the active manuscript row.
 from __future__ import annotations
 
 import hashlib
+import json
 import sqlite3
 
 from ltts.errors import NotFoundError
 from ltts.manuscript_models import Manuscript, ManuscriptChapter, ManuscriptRevision, RevisionReason
+from ltts.manuscript_recovery_queue import queued_revisions
 
 HISTORY_COUNT = 40  # including the current revision, which lives in the manuscript row
 HISTORY_BYTES = 32 * 1024 * 1024  # uncompressed, distinct historical chapter text per manuscript
@@ -95,10 +97,12 @@ def archive(conn: sqlite3.Connection, item: Manuscript, reason: RevisionReason) 
 
 def _prune(conn: sqlite3.Connection, manuscript_id: str, previous_revision: int) -> None:
     # The last saved revision always survives, including when a large or unusually encoded draft
-    # would otherwise exceed the storage target. Keep the rest as a contiguous window.
+    # would otherwise exceed the storage target. Pending recovery points also survive until published.
+    pinned = json.dumps(queued_revisions(conn, manuscript_id))
     conn.execute(
-        "DELETE FROM manuscript_revisions WHERE manuscript_id=? AND revision<=?",
-        (manuscript_id, previous_revision + 1 - HISTORY_COUNT),
+        "DELETE FROM manuscript_revisions WHERE manuscript_id=? AND revision<=? "
+        "AND revision NOT IN (SELECT value FROM json_each(?))",
+        (manuscript_id, previous_revision + 1 - HISTORY_COUNT, pinned),
     )
     _collect_bodies(conn, manuscript_id)
     while (
@@ -109,8 +113,9 @@ def _prune(conn: sqlite3.Connection, manuscript_id: str, previous_revision: int)
     ):
         deleted = conn.execute(
             "DELETE FROM manuscript_revisions WHERE manuscript_id=? AND revision=("
-            "SELECT MIN(revision) FROM manuscript_revisions WHERE manuscript_id=? AND revision<?)",
-            (manuscript_id, manuscript_id, previous_revision),
+            "SELECT MIN(revision) FROM manuscript_revisions WHERE manuscript_id=? AND revision<? "
+            "AND revision NOT IN (SELECT value FROM json_each(?)))",
+            (manuscript_id, manuscript_id, previous_revision, pinned),
         )
         if not deleted.rowcount:
             return

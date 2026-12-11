@@ -17,14 +17,16 @@ import queue
 import subprocess
 import threading
 import time
+from io import BufferedReader, TextIOWrapper
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from ltts.common import NO_CONSOLE_WINDOW
 from ltts.engines.worker_diagnostics import failure_fields
 from ltts.errors import SynthesisError
 
 log = logging.getLogger("ltts.worker")
+_STOP_WAIT_S = 5.0
 
 
 class WorkerError(SynthesisError):
@@ -103,10 +105,16 @@ class WorkerClient:
         threading.Thread(target=self._read_stdout, args=(proc,), daemon=True).start()
 
     def _read_stdout(self, proc: subprocess.Popen[str]) -> None:
-        for line in proc.stdout or ():
+        stdout = cast("TextIOWrapper[BufferedReader] | None", proc.stdout)
+        # Decode each byte line separately so a malformed line cannot consume later replies.
+        for line in stdout.buffer if stdout is not None else ():
             try:
-                self._replies.put(json.loads(line))
-            except json.JSONDecodeError:
+                reply = json.loads(line.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                reply = None
+            if isinstance(reply, dict):
+                self._replies.put(reply)
+            else:
                 log.warning("worker wrote a non-protocol line to stdout")
 
     def _ensure_running(self) -> None:
@@ -169,9 +177,13 @@ class WorkerClient:
                 raise OSError
             proc.stdin.write(json.dumps({"op": "shutdown"}) + "\n")
             proc.stdin.flush()
-            proc.wait(timeout=5)
+            proc.wait(timeout=_STOP_WAIT_S)
         except (OSError, subprocess.TimeoutExpired):
             proc.kill()
+            try:
+                proc.wait(timeout=_STOP_WAIT_S)
+            except subprocess.TimeoutExpired:
+                log.warning("voice engine worker did not exit after termination")
 
     def _idle_watch(self) -> None:
         while not self._closed.wait(self._idle_check_s):

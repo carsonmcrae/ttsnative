@@ -8,8 +8,10 @@
  */
 import { escapeHtml } from './releases.mjs';
 
-const SUMMARY =
-  'Free text-to-speech in your browser or offline on Windows. Read PDFs, EPUBs and Word documents aloud, follow the highlights, or export an audiobook.';
+const HOME_SUMMARY =
+  'Read pasted text aloud for free with browser voices. Get the open-source Windows 11 app for offline PDF and EPUB narration, highlighting, and audio export.';
+const APP_SUMMARY =
+  'Free, open-source Windows 11 text-to-speech. Read PDFs, EPUBs and Word documents offline with installed voices, follow highlights, and export audio.';
 const REPO_URL = 'https://github.com/carsonmcrae/ttsnative';
 
 /**
@@ -26,13 +28,13 @@ export function fillHomeDiscovery(html, base, installer, listing) {
     name: 'TTSNative',
     author: { '@id': `${base}/#maintainer` },
     url: home,
-    description: SUMMARY,
+    description: APP_SUMMARY,
     applicationCategory: 'UtilitiesApplication',
     operatingSystem: 'Windows 11 (64-bit)',
-    image: `${home}images/reader-light.png`,
+    image: `${home}images/reader-light.webp`,
     license: `${REPO_URL}/blob/main/LICENSE`,
     isAccessibleForFree: true,
-    sameAs: installer && listing ? [REPO_URL, listing.url] : [REPO_URL],
+    sameAs: listing ? [REPO_URL, listing.url] : [REPO_URL],
     offers: {
       '@type': 'Offer',
       price: 0,
@@ -42,7 +44,7 @@ export function fillHomeDiscovery(html, base, installer, listing) {
     ...(installer ? { softwareVersion: installer.version, downloadUrl: installer.url } : {}),
   };
   return html
-    .replaceAll('%APP_SUMMARY%', escapeHtml(SUMMARY))
+    .replaceAll('%HOME_SUMMARY%', escapeHtml(HOME_SUMMARY))
     .replace('<!-- discovery:home -->', () =>
       jsonLd([
         {
@@ -95,6 +97,7 @@ export function fillPageDiscovery(html, base, { page, title, description, kind }
   const type = kind ? pageTypes[kind] : 'WebPage';
   const authored = type === 'TechArticle' || type === 'BlogPosting';
   const published = /<meta property="article:published_time" content="([^"]+)"/.exec(html)?.[1];
+  const image = /<meta property="og:image" content="([^"]+)"/.exec(html)?.[1];
   const data = jsonLd([
     {
       '@type': type,
@@ -106,9 +109,7 @@ export function fillPageDiscovery(html, base, { page, title, description, kind }
       isPartOf: { '@id': `${base}/#website` },
       about: { '@id': `${base}/#software` },
       ...(authored ? { author: { '@id': `${base}/#maintainer` }, headline: title } : {}),
-      ...(type === 'BlogPosting'
-        ? { datePublished: published, image: `${base}/blog/carson-mcrae.webp` }
-        : {}),
+      ...(type === 'BlogPosting' ? { datePublished: published, image } : {}),
     },
     ...(authored ? [maintainer(base)] : []),
   ]);

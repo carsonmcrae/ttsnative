@@ -19,18 +19,17 @@ from typing import Any
 import numpy as np
 import pytest
 
-from chatterbox_harness import fake_chatterbox
+from chatterbox_harness import fake_chatterbox, mark_fake_runtime
 from ltts.config import Settings
 from ltts.engines.base import AudioClip, Audition, SpeakerIdentity, TuningTake, VoiceSpec
 from ltts.engines.chatterbox import ChatterboxEngine
-from ltts.engines.chatterbox_env import write_marker
 from ltts.errors import ConflictError, EngineUnavailableError
 
 
 @pytest.fixture
 def engine(settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[ChatterboxEngine]:
     instance = fake_chatterbox(settings, tmp_path / "worker", monkeypatch)
-    write_marker(instance._marker, "cpu", None, instance._venv)
+    mark_fake_runtime(instance, "cpu")
     yield instance
     instance.close()
 
@@ -166,7 +165,7 @@ def test_fine_tuning_runs_epoch_by_epoch_over_the_worker(
     settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     gpu = fake_chatterbox(settings, tmp_path / "gpu", monkeypatch)
-    write_marker(gpu._marker, "cuda", None, gpu._venv)
+    mark_fake_runtime(gpu, "cuda")
     try:
         takes = [TuningTake(tmp_path / "001.flac", "One."), TuningTake(tmp_path / "008.flac", "Eight.", held_out=True)]
         start = gpu.start_tuning(takes, tmp_path / "v.safetensors", 8, 1234)

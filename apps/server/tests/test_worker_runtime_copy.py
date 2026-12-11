@@ -173,7 +173,7 @@ def test_chatterbox_worker_receives_the_copied_runtime_folder(tmp_path: Path, mo
 
     monkeypatch.setattr(chatterbox.sys, "executable", str(runtime / "ttsnative-backend.exe"))
     monkeypatch.setattr(chatterbox, "WorkerClient", Worker)
-    assert engine._ensure_worker("cpu") == {"device": "cpu"}
+    assert engine._load("cpu") == {"device": "cpu"}
     assert engine._initialized_device() == "cpu"
     copied = Path(captured["env"][VC_RUNTIME_DIR_ENV])
     assert copied.parent == settings.resolved_engines_dir / "chatterbox" / "vc-runtime"

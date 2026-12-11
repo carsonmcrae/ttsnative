@@ -1,6 +1,6 @@
 {
   "schema": "ttsnative.literary-catalog/1",
-  "catalog_version": 1,
+  "catalog_version": 2,
   "built_for": "2026-10-21",
   "works": [
     {
@@ -4106,6 +4106,5696 @@
       },
       "featured": null,
       "preset_version": null
+    },
+    {
+      "work_id": "world-english-bible",
+      "title": "The Bible (World English Bible Updated)",
+      "sort_title": "Bible, The",
+      "authors": [
+        {
+          "name": "World English Bible translation team",
+          "sort_name": "World English Bible translation team"
+        }
+      ],
+      "contributors": [],
+      "first_published": 2020,
+      "language": "en-US",
+      "document_type": "other",
+      "genres": [
+        "other"
+      ],
+      "description": "The Old and New Testaments and the Deuterocanon/Apocrypha in a public-domain translation into modern American English.",
+      "content_notes": [],
+      "word_count": 940111,
+      "chapters": [
+        {
+          "id": "gen-1",
+          "title": "Genesis 1"
+        },
+        {
+          "id": "gen-2",
+          "title": "Genesis 2"
+        },
+        {
+          "id": "gen-3",
+          "title": "Genesis 3"
+        },
+        {
+          "id": "gen-4",
+          "title": "Genesis 4"
+        },
+        {
+          "id": "gen-5",
+          "title": "Genesis 5"
+        },
+        {
+          "id": "gen-6",
+          "title": "Genesis 6"
+        },
+        {
+          "id": "gen-7",
+          "title": "Genesis 7"
+        },
+        {
+          "id": "gen-8",
+          "title": "Genesis 8"
+        },
+        {
+          "id": "gen-9",
+          "title": "Genesis 9"
+        },
+        {
+          "id": "gen-10",
+          "title": "Genesis 10"
+        },
+        {
+          "id": "gen-11",
+          "title": "Genesis 11"
+        },
+        {
+          "id": "gen-12",
+          "title": "Genesis 12"
+        },
+        {
+          "id": "gen-13",
+          "title": "Genesis 13"
+        },
+        {
+          "id": "gen-14",
+          "title": "Genesis 14"
+        },
+        {
+          "id": "gen-15",
+          "title": "Genesis 15"
+        },
+        {
+          "id": "gen-16",
+          "title": "Genesis 16"
+        },
+        {
+          "id": "gen-17",
+          "title": "Genesis 17"
+        },
+        {
+          "id": "gen-18",
+          "title": "Genesis 18"
+        },
+        {
+          "id": "gen-19",
+          "title": "Genesis 19"
+        },
+        {
+          "id": "gen-20",
+          "title": "Genesis 20"
+        },
+        {
+          "id": "gen-21",
+          "title": "Genesis 21"
+        },
+        {
+          "id": "gen-22",
+          "title": "Genesis 22"
+        },
+        {
+          "id": "gen-23",
+          "title": "Genesis 23"
+        },
+        {
+          "id": "gen-24",
+          "title": "Genesis 24"
+        },
+        {
+          "id": "gen-25",
+          "title": "Genesis 25"
+        },
+        {
+          "id": "gen-26",
+          "title": "Genesis 26"
+        },
+        {
+          "id": "gen-27",
+          "title": "Genesis 27"
+        },
+        {
+          "id": "gen-28",
+          "title": "Genesis 28"
+        },
+        {
+          "id": "gen-29",
+          "title": "Genesis 29"
+        },
+        {
+          "id": "gen-30",
+          "title": "Genesis 30"
+        },
+        {
+          "id": "gen-31",
+          "title": "Genesis 31"
+        },
+        {
+          "id": "gen-32",
+          "title": "Genesis 32"
+        },
+        {
+          "id": "gen-33",
+          "title": "Genesis 33"
+        },
+        {
+          "id": "gen-34",
+          "title": "Genesis 34"
+        },
+        {
+          "id": "gen-35",
+          "title": "Genesis 35"
+        },
+        {
+          "id": "gen-36",
+          "title": "Genesis 36"
+        },
+        {
+          "id": "gen-37",
+          "title": "Genesis 37"
+        },
+        {
+          "id": "gen-38",
+          "title": "Genesis 38"
+        },
+        {
+          "id": "gen-39",
+          "title": "Genesis 39"
+        },
+        {
+          "id": "gen-40",
+          "title": "Genesis 40"
+        },
+        {
+          "id": "gen-41",
+          "title": "Genesis 41"
+        },
+        {
+          "id": "gen-42",
+          "title": "Genesis 42"
+        },
+        {
+          "id": "gen-43",
+          "title": "Genesis 43"
+        },
+        {
+          "id": "gen-44",
+          "title": "Genesis 44"
+        },
+        {
+          "id": "gen-45",
+          "title": "Genesis 45"
+        },
+        {
+          "id": "gen-46",
+          "title": "Genesis 46"
+        },
+        {
+          "id": "gen-47",
+          "title": "Genesis 47"
+        },
+        {
+          "id": "gen-48",
+          "title": "Genesis 48"
+        },
+        {
+          "id": "gen-49",
+          "title": "Genesis 49"
+        },
+        {
+          "id": "gen-50",
+          "title": "Genesis 50"
+        },
+        {
+          "id": "exo-1",
+          "title": "Exodus 1"
+        },
+        {
+          "id": "exo-2",
+          "title": "Exodus 2"
+        },
+        {
+          "id": "exo-3",
+          "title": "Exodus 3"
+        },
+        {
+          "id": "exo-4",
+          "title": "Exodus 4"
+        },
+        {
+          "id": "exo-5",
+          "title": "Exodus 5"
+        },
+        {
+          "id": "exo-6",
+          "title": "Exodus 6"
+        },
+        {
+          "id": "exo-7",
+          "title": "Exodus 7"
+        },
+        {
+          "id": "exo-8",
+          "title": "Exodus 8"
+        },
+        {
+          "id": "exo-9",
+          "title": "Exodus 9"
+        },
+        {
+          "id": "exo-10",
+          "title": "Exodus 10"
+        },
+        {
+          "id": "exo-11",
+          "title": "Exodus 11"
+        },
+        {
+          "id": "exo-12",
+          "title": "Exodus 12"
+        },
+        {
+          "id": "exo-13",
+          "title": "Exodus 13"
+        },
+        {
+          "id": "exo-14",
+          "title": "Exodus 14"
+        },
+        {
+          "id": "exo-15",
+          "title": "Exodus 15"
+        },
+        {
+          "id": "exo-16",
+          "title": "Exodus 16"
+        },
+        {
+          "id": "exo-17",
+          "title": "Exodus 17"
+        },
+        {
+          "id": "exo-18",
+          "title": "Exodus 18"
+        },
+        {
+          "id": "exo-19",
+          "title": "Exodus 19"
+        },
+        {
+          "id": "exo-20",
+          "title": "Exodus 20"
+        },
+        {
+          "id": "exo-21",
+          "title": "Exodus 21"
+        },
+        {
+          "id": "exo-22",
+          "title": "Exodus 22"
+        },
+        {
+          "id": "exo-23",
+          "title": "Exodus 23"
+        },
+        {
+          "id": "exo-24",
+          "title": "Exodus 24"
+        },
+        {
+          "id": "exo-25",
+          "title": "Exodus 25"
+        },
+        {
+          "id": "exo-26",
+          "title": "Exodus 26"
+        },
+        {
+          "id": "exo-27",
+          "title": "Exodus 27"
+        },
+        {
+          "id": "exo-28",
+          "title": "Exodus 28"
+        },
+        {
+          "id": "exo-29",
+          "title": "Exodus 29"
+        },
+        {
+          "id": "exo-30",
+          "title": "Exodus 30"
+        },
+        {
+          "id": "exo-31",
+          "title": "Exodus 31"
+        },
+        {
+          "id": "exo-32",
+          "title": "Exodus 32"
+        },
+        {
+          "id": "exo-33",
+          "title": "Exodus 33"
+        },
+        {
+          "id": "exo-34",
+          "title": "Exodus 34"
+        },
+        {
+          "id": "exo-35",
+          "title": "Exodus 35"
+        },
+        {
+          "id": "exo-36",
+          "title": "Exodus 36"
+        },
+        {
+          "id": "exo-37",
+          "title": "Exodus 37"
+        },
+        {
+          "id": "exo-38",
+          "title": "Exodus 38"
+        },
+        {
+          "id": "exo-39",
+          "title": "Exodus 39"
+        },
+        {
+          "id": "exo-40",
+          "title": "Exodus 40"
+        },
+        {
+          "id": "lev-1",
+          "title": "Leviticus 1"
+        },
+        {
+          "id": "lev-2",
+          "title": "Leviticus 2"
+        },
+        {
+          "id": "lev-3",
+          "title": "Leviticus 3"
+        },
+        {
+          "id": "lev-4",
+          "title": "Leviticus 4"
+        },
+        {
+          "id": "lev-5",
+          "title": "Leviticus 5"
+        },
+        {
+          "id": "lev-6",
+          "title": "Leviticus 6"
+        },
+        {
+          "id": "lev-7",
+          "title": "Leviticus 7"
+        },
+        {
+          "id": "lev-8",
+          "title": "Leviticus 8"
+        },
+        {
+          "id": "lev-9",
+          "title": "Leviticus 9"
+        },
+        {
+          "id": "lev-10",
+          "title": "Leviticus 10"
+        },
+        {
+          "id": "lev-11",
+          "title": "Leviticus 11"
+        },
+        {
+          "id": "lev-12",
+          "title": "Leviticus 12"
+        },
+        {
+          "id": "lev-13",
+          "title": "Leviticus 13"
+        },
+        {
+          "id": "lev-14",
+          "title": "Leviticus 14"
+        },
+        {
+          "id": "lev-15",
+          "title": "Leviticus 15"
+        },
+        {
+          "id": "lev-16",
+          "title": "Leviticus 16"
+        },
+        {
+          "id": "lev-17",
+          "title": "Leviticus 17"
+        },
+        {
+          "id": "lev-18",
+          "title": "Leviticus 18"
+        },
+        {
+          "id": "lev-19",
+          "title": "Leviticus 19"
+        },
+        {
+          "id": "lev-20",
+          "title": "Leviticus 20"
+        },
+        {
+          "id": "lev-21",
+          "title": "Leviticus 21"
+        },
+        {
+          "id": "lev-22",
+          "title": "Leviticus 22"
+        },
+        {
+          "id": "lev-23",
+          "title": "Leviticus 23"
+        },
+        {
+          "id": "lev-24",
+          "title": "Leviticus 24"
+        },
+        {
+          "id": "lev-25",
+          "title": "Leviticus 25"
+        },
+        {
+          "id": "lev-26",
+          "title": "Leviticus 26"
+        },
+        {
+          "id": "lev-27",
+          "title": "Leviticus 27"
+        },
+        {
+          "id": "num-1",
+          "title": "Numbers 1"
+        },
+        {
+          "id": "num-2",
+          "title": "Numbers 2"
+        },
+        {
+          "id": "num-3",
+          "title": "Numbers 3"
+        },
+        {
+          "id": "num-4",
+          "title": "Numbers 4"
+        },
+        {
+          "id": "num-5",
+          "title": "Numbers 5"
+        },
+        {
+          "id": "num-6",
+          "title": "Numbers 6"
+        },
+        {
+          "id": "num-7",
+          "title": "Numbers 7"
+        },
+        {
+          "id": "num-8",
+          "title": "Numbers 8"
+        },
+        {
+          "id": "num-9",
+          "title": "Numbers 9"
+        },
+        {
+          "id": "num-10",
+          "title": "Numbers 10"
+        },
+        {
+          "id": "num-11",
+          "title": "Numbers 11"
+        },
+        {
+          "id": "num-12",
+          "title": "Numbers 12"
+        },
+        {
+          "id": "num-13",
+          "title": "Numbers 13"
+        },
+        {
+          "id": "num-14",
+          "title": "Numbers 14"
+        },
+        {
+          "id": "num-15",
+          "title": "Numbers 15"
+        },
+        {
+          "id": "num-16",
+          "title": "Numbers 16"
+        },
+        {
+          "id": "num-17",
+          "title": "Numbers 17"
+        },
+        {
+          "id": "num-18",
+          "title": "Numbers 18"
+        },
+        {
+          "id": "num-19",
+          "title": "Numbers 19"
+        },
+        {
+          "id": "num-20",
+          "title": "Numbers 20"
+        },
+        {
+          "id": "num-21",
+          "title": "Numbers 21"
+        },
+        {
+          "id": "num-22",
+          "title": "Numbers 22"
+        },
+        {
+          "id": "num-23",
+          "title": "Numbers 23"
+        },
+        {
+          "id": "num-24",
+          "title": "Numbers 24"
+        },
+        {
+          "id": "num-25",
+          "title": "Numbers 25"
+        },
+        {
+          "id": "num-26",
+          "title": "Numbers 26"
+        },
+        {
+          "id": "num-27",
+          "title": "Numbers 27"
+        },
+        {
+          "id": "num-28",
+          "title": "Numbers 28"
+        },
+        {
+          "id": "num-29",
+          "title": "Numbers 29"
+        },
+        {
+          "id": "num-30",
+          "title": "Numbers 30"
+        },
+        {
+          "id": "num-31",
+          "title": "Numbers 31"
+        },
+        {
+          "id": "num-32",
+          "title": "Numbers 32"
+        },
+        {
+          "id": "num-33",
+          "title": "Numbers 33"
+        },
+        {
+          "id": "num-34",
+          "title": "Numbers 34"
+        },
+        {
+          "id": "num-35",
+          "title": "Numbers 35"
+        },
+        {
+          "id": "num-36",
+          "title": "Numbers 36"
+        },
+        {
+          "id": "deu-1",
+          "title": "Deuteronomy 1"
+        },
+        {
+          "id": "deu-2",
+          "title": "Deuteronomy 2"
+        },
+        {
+          "id": "deu-3",
+          "title": "Deuteronomy 3"
+        },
+        {
+          "id": "deu-4",
+          "title": "Deuteronomy 4"
+        },
+        {
+          "id": "deu-5",
+          "title": "Deuteronomy 5"
+        },
+        {
+          "id": "deu-6",
+          "title": "Deuteronomy 6"
+        },
+        {
+          "id": "deu-7",
+          "title": "Deuteronomy 7"
+        },
+        {
+          "id": "deu-8",
+          "title": "Deuteronomy 8"
+        },
+        {
+          "id": "deu-9",
+          "title": "Deuteronomy 9"
+        },
+        {
+          "id": "deu-10",
+          "title": "Deuteronomy 10"
+        },
+        {
+          "id": "deu-11",
+          "title": "Deuteronomy 11"
+        },
+        {
+          "id": "deu-12",
+          "title": "Deuteronomy 12"
+        },
+        {
+          "id": "deu-13",
+          "title": "Deuteronomy 13"
+        },
+        {
+          "id": "deu-14",
+          "title": "Deuteronomy 14"
+        },
+        {
+          "id": "deu-15",
+          "title": "Deuteronomy 15"
+        },
+        {
+          "id": "deu-16",
+          "title": "Deuteronomy 16"
+        },
+        {
+          "id": "deu-17",
+          "title": "Deuteronomy 17"
+        },
+        {
+          "id": "deu-18",
+          "title": "Deuteronomy 18"
+        },
+        {
+          "id": "deu-19",
+          "title": "Deuteronomy 19"
+        },
+        {
+          "id": "deu-20",
+          "title": "Deuteronomy 20"
+        },
+        {
+          "id": "deu-21",
+          "title": "Deuteronomy 21"
+        },
+        {
+          "id": "deu-22",
+          "title": "Deuteronomy 22"
+        },
+        {
+          "id": "deu-23",
+          "title": "Deuteronomy 23"
+        },
+        {
+          "id": "deu-24",
+          "title": "Deuteronomy 24"
+        },
+        {
+          "id": "deu-25",
+          "title": "Deuteronomy 25"
+        },
+        {
+          "id": "deu-26",
+          "title": "Deuteronomy 26"
+        },
+        {
+          "id": "deu-27",
+          "title": "Deuteronomy 27"
+        },
+        {
+          "id": "deu-28",
+          "title": "Deuteronomy 28"
+        },
+        {
+          "id": "deu-29",
+          "title": "Deuteronomy 29"
+        },
+        {
+          "id": "deu-30",
+          "title": "Deuteronomy 30"
+        },
+        {
+          "id": "deu-31",
+          "title": "Deuteronomy 31"
+        },
+        {
+          "id": "deu-32",
+          "title": "Deuteronomy 32"
+        },
+        {
+          "id": "deu-33",
+          "title": "Deuteronomy 33"
+        },
+        {
+          "id": "deu-34",
+          "title": "Deuteronomy 34"
+        },
+        {
+          "id": "jos-1",
+          "title": "Joshua 1"
+        },
+        {
+          "id": "jos-2",
+          "title": "Joshua 2"
+        },
+        {
+          "id": "jos-3",
+          "title": "Joshua 3"
+        },
+        {
+          "id": "jos-4",
+          "title": "Joshua 4"
+        },
+        {
+          "id": "jos-5",
+          "title": "Joshua 5"
+        },
+        {
+          "id": "jos-6",
+          "title": "Joshua 6"
+        },
+        {
+          "id": "jos-7",
+          "title": "Joshua 7"
+        },
+        {
+          "id": "jos-8",
+          "title": "Joshua 8"
+        },
+        {
+          "id": "jos-9",
+          "title": "Joshua 9"
+        },
+        {
+          "id": "jos-10",
+          "title": "Joshua 10"
+        },
+        {
+          "id": "jos-11",
+          "title": "Joshua 11"
+        },
+        {
+          "id": "jos-12",
+          "title": "Joshua 12"
+        },
+        {
+          "id": "jos-13",
+          "title": "Joshua 13"
+        },
+        {
+          "id": "jos-14",
+          "title": "Joshua 14"
+        },
+        {
+          "id": "jos-15",
+          "title": "Joshua 15"
+        },
+        {
+          "id": "jos-16",
+          "title": "Joshua 16"
+        },
+        {
+          "id": "jos-17",
+          "title": "Joshua 17"
+        },
+        {
+          "id": "jos-18",
+          "title": "Joshua 18"
+        },
+        {
+          "id": "jos-19",
+          "title": "Joshua 19"
+        },
+        {
+          "id": "jos-20",
+          "title": "Joshua 20"
+        },
+        {
+          "id": "jos-21",
+          "title": "Joshua 21"
+        },
+        {
+          "id": "jos-22",
+          "title": "Joshua 22"
+        },
+        {
+          "id": "jos-23",
+          "title": "Joshua 23"
+        },
+        {
+          "id": "jos-24",
+          "title": "Joshua 24"
+        },
+        {
+          "id": "jdg-1",
+          "title": "Judges 1"
+        },
+        {
+          "id": "jdg-2",
+          "title": "Judges 2"
+        },
+        {
+          "id": "jdg-3",
+          "title": "Judges 3"
+        },
+        {
+          "id": "jdg-4",
+          "title": "Judges 4"
+        },
+        {
+          "id": "jdg-5",
+          "title": "Judges 5"
+        },
+        {
+          "id": "jdg-6",
+          "title": "Judges 6"
+        },
+        {
+          "id": "jdg-7",
+          "title": "Judges 7"
+        },
+        {
+          "id": "jdg-8",
+          "title": "Judges 8"
+        },
+        {
+          "id": "jdg-9",
+          "title": "Judges 9"
+        },
+        {
+          "id": "jdg-10",
+          "title": "Judges 10"
+        },
+        {
+          "id": "jdg-11",
+          "title": "Judges 11"
+        },
+        {
+          "id": "jdg-12",
+          "title": "Judges 12"
+        },
+        {
+          "id": "jdg-13",
+          "title": "Judges 13"
+        },
+        {
+          "id": "jdg-14",
+          "title": "Judges 14"
+        },
+        {
+          "id": "jdg-15",
+          "title": "Judges 15"
+        },
+        {
+          "id": "jdg-16",
+          "title": "Judges 16"
+        },
+        {
+          "id": "jdg-17",
+          "title": "Judges 17"
+        },
+        {
+          "id": "jdg-18",
+          "title": "Judges 18"
+        },
+        {
+          "id": "jdg-19",
+          "title": "Judges 19"
+        },
+        {
+          "id": "jdg-20",
+          "title": "Judges 20"
+        },
+        {
+          "id": "jdg-21",
+          "title": "Judges 21"
+        },
+        {
+          "id": "rut-1",
+          "title": "Ruth 1"
+        },
+        {
+          "id": "rut-2",
+          "title": "Ruth 2"
+        },
+        {
+          "id": "rut-3",
+          "title": "Ruth 3"
+        },
+        {
+          "id": "rut-4",
+          "title": "Ruth 4"
+        },
+        {
+          "id": "1sa-1",
+          "title": "1 Samuel 1"
+        },
+        {
+          "id": "1sa-2",
+          "title": "1 Samuel 2"
+        },
+        {
+          "id": "1sa-3",
+          "title": "1 Samuel 3"
+        },
+        {
+          "id": "1sa-4",
+          "title": "1 Samuel 4"
+        },
+        {
+          "id": "1sa-5",
+          "title": "1 Samuel 5"
+        },
+        {
+          "id": "1sa-6",
+          "title": "1 Samuel 6"
+        },
+        {
+          "id": "1sa-7",
+          "title": "1 Samuel 7"
+        },
+        {
+          "id": "1sa-8",
+          "title": "1 Samuel 8"
+        },
+        {
+          "id": "1sa-9",
+          "title": "1 Samuel 9"
+        },
+        {
+          "id": "1sa-10",
+          "title": "1 Samuel 10"
+        },
+        {
+          "id": "1sa-11",
+          "title": "1 Samuel 11"
+        },
+        {
+          "id": "1sa-12",
+          "title": "1 Samuel 12"
+        },
+        {
+          "id": "1sa-13",
+          "title": "1 Samuel 13"
+        },
+        {
+          "id": "1sa-14",
+          "title": "1 Samuel 14"
+        },
+        {
+          "id": "1sa-15",
+          "title": "1 Samuel 15"
+        },
+        {
+          "id": "1sa-16",
+          "title": "1 Samuel 16"
+        },
+        {
+          "id": "1sa-17",
+          "title": "1 Samuel 17"
+        },
+        {
+          "id": "1sa-18",
+          "title": "1 Samuel 18"
+        },
+        {
+          "id": "1sa-19",
+          "title": "1 Samuel 19"
+        },
+        {
+          "id": "1sa-20",
+          "title": "1 Samuel 20"
+        },
+        {
+          "id": "1sa-21",
+          "title": "1 Samuel 21"
+        },
+        {
+          "id": "1sa-22",
+          "title": "1 Samuel 22"
+        },
+        {
+          "id": "1sa-23",
+          "title": "1 Samuel 23"
+        },
+        {
+          "id": "1sa-24",
+          "title": "1 Samuel 24"
+        },
+        {
+          "id": "1sa-25",
+          "title": "1 Samuel 25"
+        },
+        {
+          "id": "1sa-26",
+          "title": "1 Samuel 26"
+        },
+        {
+          "id": "1sa-27",
+          "title": "1 Samuel 27"
+        },
+        {
+          "id": "1sa-28",
+          "title": "1 Samuel 28"
+        },
+        {
+          "id": "1sa-29",
+          "title": "1 Samuel 29"
+        },
+        {
+          "id": "1sa-30",
+          "title": "1 Samuel 30"
+        },
+        {
+          "id": "1sa-31",
+          "title": "1 Samuel 31"
+        },
+        {
+          "id": "2sa-1",
+          "title": "2 Samuel 1"
+        },
+        {
+          "id": "2sa-2",
+          "title": "2 Samuel 2"
+        },
+        {
+          "id": "2sa-3",
+          "title": "2 Samuel 3"
+        },
+        {
+          "id": "2sa-4",
+          "title": "2 Samuel 4"
+        },
+        {
+          "id": "2sa-5",
+          "title": "2 Samuel 5"
+        },
+        {
+          "id": "2sa-6",
+          "title": "2 Samuel 6"
+        },
+        {
+          "id": "2sa-7",
+          "title": "2 Samuel 7"
+        },
+        {
+          "id": "2sa-8",
+          "title": "2 Samuel 8"
+        },
+        {
+          "id": "2sa-9",
+          "title": "2 Samuel 9"
+        },
+        {
+          "id": "2sa-10",
+          "title": "2 Samuel 10"
+        },
+        {
+          "id": "2sa-11",
+          "title": "2 Samuel 11"
+        },
+        {
+          "id": "2sa-12",
+          "title": "2 Samuel 12"
+        },
+        {
+          "id": "2sa-13",
+          "title": "2 Samuel 13"
+        },
+        {
+          "id": "2sa-14",
+          "title": "2 Samuel 14"
+        },
+        {
+          "id": "2sa-15",
+          "title": "2 Samuel 15"
+        },
+        {
+          "id": "2sa-16",
+          "title": "2 Samuel 16"
+        },
+        {
+          "id": "2sa-17",
+          "title": "2 Samuel 17"
+        },
+        {
+          "id": "2sa-18",
+          "title": "2 Samuel 18"
+        },
+        {
+          "id": "2sa-19",
+          "title": "2 Samuel 19"
+        },
+        {
+          "id": "2sa-20",
+          "title": "2 Samuel 20"
+        },
+        {
+          "id": "2sa-21",
+          "title": "2 Samuel 21"
+        },
+        {
+          "id": "2sa-22",
+          "title": "2 Samuel 22"
+        },
+        {
+          "id": "2sa-23",
+          "title": "2 Samuel 23"
+        },
+        {
+          "id": "2sa-24",
+          "title": "2 Samuel 24"
+        },
+        {
+          "id": "1ki-1",
+          "title": "1 Kings 1"
+        },
+        {
+          "id": "1ki-2",
+          "title": "1 Kings 2"
+        },
+        {
+          "id": "1ki-3",
+          "title": "1 Kings 3"
+        },
+        {
+          "id": "1ki-4",
+          "title": "1 Kings 4"
+        },
+        {
+          "id": "1ki-5",
+          "title": "1 Kings 5"
+        },
+        {
+          "id": "1ki-6",
+          "title": "1 Kings 6"
+        },
+        {
+          "id": "1ki-7",
+          "title": "1 Kings 7"
+        },
+        {
+          "id": "1ki-8",
+          "title": "1 Kings 8"
+        },
+        {
+          "id": "1ki-9",
+          "title": "1 Kings 9"
+        },
+        {
+          "id": "1ki-10",
+          "title": "1 Kings 10"
+        },
+        {
+          "id": "1ki-11",
+          "title": "1 Kings 11"
+        },
+        {
+          "id": "1ki-12",
+          "title": "1 Kings 12"
+        },
+        {
+          "id": "1ki-13",
+          "title": "1 Kings 13"
+        },
+        {
+          "id": "1ki-14",
+          "title": "1 Kings 14"
+        },
+        {
+          "id": "1ki-15",
+          "title": "1 Kings 15"
+        },
+        {
+          "id": "1ki-16",
+          "title": "1 Kings 16"
+        },
+        {
+          "id": "1ki-17",
+          "title": "1 Kings 17"
+        },
+        {
+          "id": "1ki-18",
+          "title": "1 Kings 18"
+        },
+        {
+          "id": "1ki-19",
+          "title": "1 Kings 19"
+        },
+        {
+          "id": "1ki-20",
+          "title": "1 Kings 20"
+        },
+        {
+          "id": "1ki-21",
+          "title": "1 Kings 21"
+        },
+        {
+          "id": "1ki-22",
+          "title": "1 Kings 22"
+        },
+        {
+          "id": "2ki-1",
+          "title": "2 Kings 1"
+        },
+        {
+          "id": "2ki-2",
+          "title": "2 Kings 2"
+        },
+        {
+          "id": "2ki-3",
+          "title": "2 Kings 3"
+        },
+        {
+          "id": "2ki-4",
+          "title": "2 Kings 4"
+        },
+        {
+          "id": "2ki-5",
+          "title": "2 Kings 5"
+        },
+        {
+          "id": "2ki-6",
+          "title": "2 Kings 6"
+        },
+        {
+          "id": "2ki-7",
+          "title": "2 Kings 7"
+        },
+        {
+          "id": "2ki-8",
+          "title": "2 Kings 8"
+        },
+        {
+          "id": "2ki-9",
+          "title": "2 Kings 9"
+        },
+        {
+          "id": "2ki-10",
+          "title": "2 Kings 10"
+        },
+        {
+          "id": "2ki-11",
+          "title": "2 Kings 11"
+        },
+        {
+          "id": "2ki-12",
+          "title": "2 Kings 12"
+        },
+        {
+          "id": "2ki-13",
+          "title": "2 Kings 13"
+        },
+        {
+          "id": "2ki-14",
+          "title": "2 Kings 14"
+        },
+        {
+          "id": "2ki-15",
+          "title": "2 Kings 15"
+        },
+        {
+          "id": "2ki-16",
+          "title": "2 Kings 16"
+        },
+        {
+          "id": "2ki-17",
+          "title": "2 Kings 17"
+        },
+        {
+          "id": "2ki-18",
+          "title": "2 Kings 18"
+        },
+        {
+          "id": "2ki-19",
+          "title": "2 Kings 19"
+        },
+        {
+          "id": "2ki-20",
+          "title": "2 Kings 20"
+        },
+        {
+          "id": "2ki-21",
+          "title": "2 Kings 21"
+        },
+        {
+          "id": "2ki-22",
+          "title": "2 Kings 22"
+        },
+        {
+          "id": "2ki-23",
+          "title": "2 Kings 23"
+        },
+        {
+          "id": "2ki-24",
+          "title": "2 Kings 24"
+        },
+        {
+          "id": "2ki-25",
+          "title": "2 Kings 25"
+        },
+        {
+          "id": "1ch-1",
+          "title": "1 Chronicles 1"
+        },
+        {
+          "id": "1ch-2",
+          "title": "1 Chronicles 2"
+        },
+        {
+          "id": "1ch-3",
+          "title": "1 Chronicles 3"
+        },
+        {
+          "id": "1ch-4",
+          "title": "1 Chronicles 4"
+        },
+        {
+          "id": "1ch-5",
+          "title": "1 Chronicles 5"
+        },
+        {
+          "id": "1ch-6",
+          "title": "1 Chronicles 6"
+        },
+        {
+          "id": "1ch-7",
+          "title": "1 Chronicles 7"
+        },
+        {
+          "id": "1ch-8",
+          "title": "1 Chronicles 8"
+        },
+        {
+          "id": "1ch-9",
+          "title": "1 Chronicles 9"
+        },
+        {
+          "id": "1ch-10",
+          "title": "1 Chronicles 10"
+        },
+        {
+          "id": "1ch-11",
+          "title": "1 Chronicles 11"
+        },
+        {
+          "id": "1ch-12",
+          "title": "1 Chronicles 12"
+        },
+        {
+          "id": "1ch-13",
+          "title": "1 Chronicles 13"
+        },
+        {
+          "id": "1ch-14",
+          "title": "1 Chronicles 14"
+        },
+        {
+          "id": "1ch-15",
+          "title": "1 Chronicles 15"
+        },
+        {
+          "id": "1ch-16",
+          "title": "1 Chronicles 16"
+        },
+        {
+          "id": "1ch-17",
+          "title": "1 Chronicles 17"
+        },
+        {
+          "id": "1ch-18",
+          "title": "1 Chronicles 18"
+        },
+        {
+          "id": "1ch-19",
+          "title": "1 Chronicles 19"
+        },
+        {
+          "id": "1ch-20",
+          "title": "1 Chronicles 20"
+        },
+        {
+          "id": "1ch-21",
+          "title": "1 Chronicles 21"
+        },
+        {
+          "id": "1ch-22",
+          "title": "1 Chronicles 22"
+        },
+        {
+          "id": "1ch-23",
+          "title": "1 Chronicles 23"
+        },
+        {
+          "id": "1ch-24",
+          "title": "1 Chronicles 24"
+        },
+        {
+          "id": "1ch-25",
+          "title": "1 Chronicles 25"
+        },
+        {
+          "id": "1ch-26",
+          "title": "1 Chronicles 26"
+        },
+        {
+          "id": "1ch-27",
+          "title": "1 Chronicles 27"
+        },
+        {
+          "id": "1ch-28",
+          "title": "1 Chronicles 28"
+        },
+        {
+          "id": "1ch-29",
+          "title": "1 Chronicles 29"
+        },
+        {
+          "id": "2ch-1",
+          "title": "2 Chronicles 1"
+        },
+        {
+          "id": "2ch-2",
+          "title": "2 Chronicles 2"
+        },
+        {
+          "id": "2ch-3",
+          "title": "2 Chronicles 3"
+        },
+        {
+          "id": "2ch-4",
+          "title": "2 Chronicles 4"
+        },
+        {
+          "id": "2ch-5",
+          "title": "2 Chronicles 5"
+        },
+        {
+          "id": "2ch-6",
+          "title": "2 Chronicles 6"
+        },
+        {
+          "id": "2ch-7",
+          "title": "2 Chronicles 7"
+        },
+        {
+          "id": "2ch-8",
+          "title": "2 Chronicles 8"
+        },
+        {
+          "id": "2ch-9",
+          "title": "2 Chronicles 9"
+        },
+        {
+          "id": "2ch-10",
+          "title": "2 Chronicles 10"
+        },
+        {
+          "id": "2ch-11",
+          "title": "2 Chronicles 11"
+        },
+        {
+          "id": "2ch-12",
+          "title": "2 Chronicles 12"
+        },
+        {
+          "id": "2ch-13",
+          "title": "2 Chronicles 13"
+        },
+        {
+          "id": "2ch-14",
+          "title": "2 Chronicles 14"
+        },
+        {
+          "id": "2ch-15",
+          "title": "2 Chronicles 15"
+        },
+        {
+          "id": "2ch-16",
+          "title": "2 Chronicles 16"
+        },
+        {
+          "id": "2ch-17",
+          "title": "2 Chronicles 17"
+        },
+        {
+          "id": "2ch-18",
+          "title": "2 Chronicles 18"
+        },
+        {
+          "id": "2ch-19",
+          "title": "2 Chronicles 19"
+        },
+        {
+          "id": "2ch-20",
+          "title": "2 Chronicles 20"
+        },
+        {
+          "id": "2ch-21",
+          "title": "2 Chronicles 21"
+        },
+        {
+          "id": "2ch-22",
+          "title": "2 Chronicles 22"
+        },
+        {
+          "id": "2ch-23",
+          "title": "2 Chronicles 23"
+        },
+        {
+          "id": "2ch-24",
+          "title": "2 Chronicles 24"
+        },
+        {
+          "id": "2ch-25",
+          "title": "2 Chronicles 25"
+        },
+        {
+          "id": "2ch-26",
+          "title": "2 Chronicles 26"
+        },
+        {
+          "id": "2ch-27",
+          "title": "2 Chronicles 27"
+        },
+        {
+          "id": "2ch-28",
+          "title": "2 Chronicles 28"
+        },
+        {
+          "id": "2ch-29",
+          "title": "2 Chronicles 29"
+        },
+        {
+          "id": "2ch-30",
+          "title": "2 Chronicles 30"
+        },
+        {
+          "id": "2ch-31",
+          "title": "2 Chronicles 31"
+        },
+        {
+          "id": "2ch-32",
+          "title": "2 Chronicles 32"
+        },
+        {
+          "id": "2ch-33",
+          "title": "2 Chronicles 33"
+        },
+        {
+          "id": "2ch-34",
+          "title": "2 Chronicles 34"
+        },
+        {
+          "id": "2ch-35",
+          "title": "2 Chronicles 35"
+        },
+        {
+          "id": "2ch-36",
+          "title": "2 Chronicles 36"
+        },
+        {
+          "id": "ezr-1",
+          "title": "Ezra 1"
+        },
+        {
+          "id": "ezr-2",
+          "title": "Ezra 2"
+        },
+        {
+          "id": "ezr-3",
+          "title": "Ezra 3"
+        },
+        {
+          "id": "ezr-4",
+          "title": "Ezra 4"
+        },
+        {
+          "id": "ezr-5",
+          "title": "Ezra 5"
+        },
+        {
+          "id": "ezr-6",
+          "title": "Ezra 6"
+        },
+        {
+          "id": "ezr-7",
+          "title": "Ezra 7"
+        },
+        {
+          "id": "ezr-8",
+          "title": "Ezra 8"
+        },
+        {
+          "id": "ezr-9",
+          "title": "Ezra 9"
+        },
+        {
+          "id": "ezr-10",
+          "title": "Ezra 10"
+        },
+        {
+          "id": "neh-1",
+          "title": "Nehemiah 1"
+        },
+        {
+          "id": "neh-2",
+          "title": "Nehemiah 2"
+        },
+        {
+          "id": "neh-3",
+          "title": "Nehemiah 3"
+        },
+        {
+          "id": "neh-4",
+          "title": "Nehemiah 4"
+        },
+        {
+          "id": "neh-5",
+          "title": "Nehemiah 5"
+        },
+        {
+          "id": "neh-6",
+          "title": "Nehemiah 6"
+        },
+        {
+          "id": "neh-7",
+          "title": "Nehemiah 7"
+        },
+        {
+          "id": "neh-8",
+          "title": "Nehemiah 8"
+        },
+        {
+          "id": "neh-9",
+          "title": "Nehemiah 9"
+        },
+        {
+          "id": "neh-10",
+          "title": "Nehemiah 10"
+        },
+        {
+          "id": "neh-11",
+          "title": "Nehemiah 11"
+        },
+        {
+          "id": "neh-12",
+          "title": "Nehemiah 12"
+        },
+        {
+          "id": "neh-13",
+          "title": "Nehemiah 13"
+        },
+        {
+          "id": "est-1",
+          "title": "Esther 1"
+        },
+        {
+          "id": "est-2",
+          "title": "Esther 2"
+        },
+        {
+          "id": "est-3",
+          "title": "Esther 3"
+        },
+        {
+          "id": "est-4",
+          "title": "Esther 4"
+        },
+        {
+          "id": "est-5",
+          "title": "Esther 5"
+        },
+        {
+          "id": "est-6",
+          "title": "Esther 6"
+        },
+        {
+          "id": "est-7",
+          "title": "Esther 7"
+        },
+        {
+          "id": "est-8",
+          "title": "Esther 8"
+        },
+        {
+          "id": "est-9",
+          "title": "Esther 9"
+        },
+        {
+          "id": "est-10",
+          "title": "Esther 10"
+        },
+        {
+          "id": "job-1",
+          "title": "Job 1"
+        },
+        {
+          "id": "job-2",
+          "title": "Job 2"
+        },
+        {
+          "id": "job-3",
+          "title": "Job 3"
+        },
+        {
+          "id": "job-4",
+          "title": "Job 4"
+        },
+        {
+          "id": "job-5",
+          "title": "Job 5"
+        },
+        {
+          "id": "job-6",
+          "title": "Job 6"
+        },
+        {
+          "id": "job-7",
+          "title": "Job 7"
+        },
+        {
+          "id": "job-8",
+          "title": "Job 8"
+        },
+        {
+          "id": "job-9",
+          "title": "Job 9"
+        },
+        {
+          "id": "job-10",
+          "title": "Job 10"
+        },
+        {
+          "id": "job-11",
+          "title": "Job 11"
+        },
+        {
+          "id": "job-12",
+          "title": "Job 12"
+        },
+        {
+          "id": "job-13",
+          "title": "Job 13"
+        },
+        {
+          "id": "job-14",
+          "title": "Job 14"
+        },
+        {
+          "id": "job-15",
+          "title": "Job 15"
+        },
+        {
+          "id": "job-16",
+          "title": "Job 16"
+        },
+        {
+          "id": "job-17",
+          "title": "Job 17"
+        },
+        {
+          "id": "job-18",
+          "title": "Job 18"
+        },
+        {
+          "id": "job-19",
+          "title": "Job 19"
+        },
+        {
+          "id": "job-20",
+          "title": "Job 20"
+        },
+        {
+          "id": "job-21",
+          "title": "Job 21"
+        },
+        {
+          "id": "job-22",
+          "title": "Job 22"
+        },
+        {
+          "id": "job-23",
+          "title": "Job 23"
+        },
+        {
+          "id": "job-24",
+          "title": "Job 24"
+        },
+        {
+          "id": "job-25",
+          "title": "Job 25"
+        },
+        {
+          "id": "job-26",
+          "title": "Job 26"
+        },
+        {
+          "id": "job-27",
+          "title": "Job 27"
+        },
+        {
+          "id": "job-28",
+          "title": "Job 28"
+        },
+        {
+          "id": "job-29",
+          "title": "Job 29"
+        },
+        {
+          "id": "job-30",
+          "title": "Job 30"
+        },
+        {
+          "id": "job-31",
+          "title": "Job 31"
+        },
+        {
+          "id": "job-32",
+          "title": "Job 32"
+        },
+        {
+          "id": "job-33",
+          "title": "Job 33"
+        },
+        {
+          "id": "job-34",
+          "title": "Job 34"
+        },
+        {
+          "id": "job-35",
+          "title": "Job 35"
+        },
+        {
+          "id": "job-36",
+          "title": "Job 36"
+        },
+        {
+          "id": "job-37",
+          "title": "Job 37"
+        },
+        {
+          "id": "job-38",
+          "title": "Job 38"
+        },
+        {
+          "id": "job-39",
+          "title": "Job 39"
+        },
+        {
+          "id": "job-40",
+          "title": "Job 40"
+        },
+        {
+          "id": "job-41",
+          "title": "Job 41"
+        },
+        {
+          "id": "job-42",
+          "title": "Job 42"
+        },
+        {
+          "id": "psa-1",
+          "title": "Psalm 1"
+        },
+        {
+          "id": "psa-2",
+          "title": "Psalm 2"
+        },
+        {
+          "id": "psa-3",
+          "title": "Psalm 3"
+        },
+        {
+          "id": "psa-4",
+          "title": "Psalm 4"
+        },
+        {
+          "id": "psa-5",
+          "title": "Psalm 5"
+        },
+        {
+          "id": "psa-6",
+          "title": "Psalm 6"
+        },
+        {
+          "id": "psa-7",
+          "title": "Psalm 7"
+        },
+        {
+          "id": "psa-8",
+          "title": "Psalm 8"
+        },
+        {
+          "id": "psa-9",
+          "title": "Psalm 9"
+        },
+        {
+          "id": "psa-10",
+          "title": "Psalm 10"
+        },
+        {
+          "id": "psa-11",
+          "title": "Psalm 11"
+        },
+        {
+          "id": "psa-12",
+          "title": "Psalm 12"
+        },
+        {
+          "id": "psa-13",
+          "title": "Psalm 13"
+        },
+        {
+          "id": "psa-14",
+          "title": "Psalm 14"
+        },
+        {
+          "id": "psa-15",
+          "title": "Psalm 15"
+        },
+        {
+          "id": "psa-16",
+          "title": "Psalm 16"
+        },
+        {
+          "id": "psa-17",
+          "title": "Psalm 17"
+        },
+        {
+          "id": "psa-18",
+          "title": "Psalm 18"
+        },
+        {
+          "id": "psa-19",
+          "title": "Psalm 19"
+        },
+        {
+          "id": "psa-20",
+          "title": "Psalm 20"
+        },
+        {
+          "id": "psa-21",
+          "title": "Psalm 21"
+        },
+        {
+          "id": "psa-22",
+          "title": "Psalm 22"
+        },
+        {
+          "id": "psa-23",
+          "title": "Psalm 23"
+        },
+        {
+          "id": "psa-24",
+          "title": "Psalm 24"
+        },
+        {
+          "id": "psa-25",
+          "title": "Psalm 25"
+        },
+        {
+          "id": "psa-26",
+          "title": "Psalm 26"
+        },
+        {
+          "id": "psa-27",
+          "title": "Psalm 27"
+        },
+        {
+          "id": "psa-28",
+          "title": "Psalm 28"
+        },
+        {
+          "id": "psa-29",
+          "title": "Psalm 29"
+        },
+        {
+          "id": "psa-30",
+          "title": "Psalm 30"
+        },
+        {
+          "id": "psa-31",
+          "title": "Psalm 31"
+        },
+        {
+          "id": "psa-32",
+          "title": "Psalm 32"
+        },
+        {
+          "id": "psa-33",
+          "title": "Psalm 33"
+        },
+        {
+          "id": "psa-34",
+          "title": "Psalm 34"
+        },
+        {
+          "id": "psa-35",
+          "title": "Psalm 35"
+        },
+        {
+          "id": "psa-36",
+          "title": "Psalm 36"
+        },
+        {
+          "id": "psa-37",
+          "title": "Psalm 37"
+        },
+        {
+          "id": "psa-38",
+          "title": "Psalm 38"
+        },
+        {
+          "id": "psa-39",
+          "title": "Psalm 39"
+        },
+        {
+          "id": "psa-40",
+          "title": "Psalm 40"
+        },
+        {
+          "id": "psa-41",
+          "title": "Psalm 41"
+        },
+        {
+          "id": "psa-42",
+          "title": "Psalm 42"
+        },
+        {
+          "id": "psa-43",
+          "title": "Psalm 43"
+        },
+        {
+          "id": "psa-44",
+          "title": "Psalm 44"
+        },
+        {
+          "id": "psa-45",
+          "title": "Psalm 45"
+        },
+        {
+          "id": "psa-46",
+          "title": "Psalm 46"
+        },
+        {
+          "id": "psa-47",
+          "title": "Psalm 47"
+        },
+        {
+          "id": "psa-48",
+          "title": "Psalm 48"
+        },
+        {
+          "id": "psa-49",
+          "title": "Psalm 49"
+        },
+        {
+          "id": "psa-50",
+          "title": "Psalm 50"
+        },
+        {
+          "id": "psa-51",
+          "title": "Psalm 51"
+        },
+        {
+          "id": "psa-52",
+          "title": "Psalm 52"
+        },
+        {
+          "id": "psa-53",
+          "title": "Psalm 53"
+        },
+        {
+          "id": "psa-54",
+          "title": "Psalm 54"
+        },
+        {
+          "id": "psa-55",
+          "title": "Psalm 55"
+        },
+        {
+          "id": "psa-56",
+          "title": "Psalm 56"
+        },
+        {
+          "id": "psa-57",
+          "title": "Psalm 57"
+        },
+        {
+          "id": "psa-58",
+          "title": "Psalm 58"
+        },
+        {
+          "id": "psa-59",
+          "title": "Psalm 59"
+        },
+        {
+          "id": "psa-60",
+          "title": "Psalm 60"
+        },
+        {
+          "id": "psa-61",
+          "title": "Psalm 61"
+        },
+        {
+          "id": "psa-62",
+          "title": "Psalm 62"
+        },
+        {
+          "id": "psa-63",
+          "title": "Psalm 63"
+        },
+        {
+          "id": "psa-64",
+          "title": "Psalm 64"
+        },
+        {
+          "id": "psa-65",
+          "title": "Psalm 65"
+        },
+        {
+          "id": "psa-66",
+          "title": "Psalm 66"
+        },
+        {
+          "id": "psa-67",
+          "title": "Psalm 67"
+        },
+        {
+          "id": "psa-68",
+          "title": "Psalm 68"
+        },
+        {
+          "id": "psa-69",
+          "title": "Psalm 69"
+        },
+        {
+          "id": "psa-70",
+          "title": "Psalm 70"
+        },
+        {
+          "id": "psa-71",
+          "title": "Psalm 71"
+        },
+        {
+          "id": "psa-72",
+          "title": "Psalm 72"
+        },
+        {
+          "id": "psa-73",
+          "title": "Psalm 73"
+        },
+        {
+          "id": "psa-74",
+          "title": "Psalm 74"
+        },
+        {
+          "id": "psa-75",
+          "title": "Psalm 75"
+        },
+        {
+          "id": "psa-76",
+          "title": "Psalm 76"
+        },
+        {
+          "id": "psa-77",
+          "title": "Psalm 77"
+        },
+        {
+          "id": "psa-78",
+          "title": "Psalm 78"
+        },
+        {
+          "id": "psa-79",
+          "title": "Psalm 79"
+        },
+        {
+          "id": "psa-80",
+          "title": "Psalm 80"
+        },
+        {
+          "id": "psa-81",
+          "title": "Psalm 81"
+        },
+        {
+          "id": "psa-82",
+          "title": "Psalm 82"
+        },
+        {
+          "id": "psa-83",
+          "title": "Psalm 83"
+        },
+        {
+          "id": "psa-84",
+          "title": "Psalm 84"
+        },
+        {
+          "id": "psa-85",
+          "title": "Psalm 85"
+        },
+        {
+          "id": "psa-86",
+          "title": "Psalm 86"
+        },
+        {
+          "id": "psa-87",
+          "title": "Psalm 87"
+        },
+        {
+          "id": "psa-88",
+          "title": "Psalm 88"
+        },
+        {
+          "id": "psa-89",
+          "title": "Psalm 89"
+        },
+        {
+          "id": "psa-90",
+          "title": "Psalm 90"
+        },
+        {
+          "id": "psa-91",
+          "title": "Psalm 91"
+        },
+        {
+          "id": "psa-92",
+          "title": "Psalm 92"
+        },
+        {
+          "id": "psa-93",
+          "title": "Psalm 93"
+        },
+        {
+          "id": "psa-94",
+          "title": "Psalm 94"
+        },
+        {
+          "id": "psa-95",
+          "title": "Psalm 95"
+        },
+        {
+          "id": "psa-96",
+          "title": "Psalm 96"
+        },
+        {
+          "id": "psa-97",
+          "title": "Psalm 97"
+        },
+        {
+          "id": "psa-98",
+          "title": "Psalm 98"
+        },
+        {
+          "id": "psa-99",
+          "title": "Psalm 99"
+        },
+        {
+          "id": "psa-100",
+          "title": "Psalm 100"
+        },
+        {
+          "id": "psa-101",
+          "title": "Psalm 101"
+        },
+        {
+          "id": "psa-102",
+          "title": "Psalm 102"
+        },
+        {
+          "id": "psa-103",
+          "title": "Psalm 103"
+        },
+        {
+          "id": "psa-104",
+          "title": "Psalm 104"
+        },
+        {
+          "id": "psa-105",
+          "title": "Psalm 105"
+        },
+        {
+          "id": "psa-106",
+          "title": "Psalm 106"
+        },
+        {
+          "id": "psa-107",
+          "title": "Psalm 107"
+        },
+        {
+          "id": "psa-108",
+          "title": "Psalm 108"
+        },
+        {
+          "id": "psa-109",
+          "title": "Psalm 109"
+        },
+        {
+          "id": "psa-110",
+          "title": "Psalm 110"
+        },
+        {
+          "id": "psa-111",
+          "title": "Psalm 111"
+        },
+        {
+          "id": "psa-112",
+          "title": "Psalm 112"
+        },
+        {
+          "id": "psa-113",
+          "title": "Psalm 113"
+        },
+        {
+          "id": "psa-114",
+          "title": "Psalm 114"
+        },
+        {
+          "id": "psa-115",
+          "title": "Psalm 115"
+        },
+        {
+          "id": "psa-116",
+          "title": "Psalm 116"
+        },
+        {
+          "id": "psa-117",
+          "title": "Psalm 117"
+        },
+        {
+          "id": "psa-118",
+          "title": "Psalm 118"
+        },
+        {
+          "id": "psa-119",
+          "title": "Psalm 119"
+        },
+        {
+          "id": "psa-120",
+          "title": "Psalm 120"
+        },
+        {
+          "id": "psa-121",
+          "title": "Psalm 121"
+        },
+        {
+          "id": "psa-122",
+          "title": "Psalm 122"
+        },
+        {
+          "id": "psa-123",
+          "title": "Psalm 123"
+        },
+        {
+          "id": "psa-124",
+          "title": "Psalm 124"
+        },
+        {
+          "id": "psa-125",
+          "title": "Psalm 125"
+        },
+        {
+          "id": "psa-126",
+          "title": "Psalm 126"
+        },
+        {
+          "id": "psa-127",
+          "title": "Psalm 127"
+        },
+        {
+          "id": "psa-128",
+          "title": "Psalm 128"
+        },
+        {
+          "id": "psa-129",
+          "title": "Psalm 129"
+        },
+        {
+          "id": "psa-130",
+          "title": "Psalm 130"
+        },
+        {
+          "id": "psa-131",
+          "title": "Psalm 131"
+        },
+        {
+          "id": "psa-132",
+          "title": "Psalm 132"
+        },
+        {
+          "id": "psa-133",
+          "title": "Psalm 133"
+        },
+        {
+          "id": "psa-134",
+          "title": "Psalm 134"
+        },
+        {
+          "id": "psa-135",
+          "title": "Psalm 135"
+        },
+        {
+          "id": "psa-136",
+          "title": "Psalm 136"
+        },
+        {
+          "id": "psa-137",
+          "title": "Psalm 137"
+        },
+        {
+          "id": "psa-138",
+          "title": "Psalm 138"
+        },
+        {
+          "id": "psa-139",
+          "title": "Psalm 139"
+        },
+        {
+          "id": "psa-140",
+          "title": "Psalm 140"
+        },
+        {
+          "id": "psa-141",
+          "title": "Psalm 141"
+        },
+        {
+          "id": "psa-142",
+          "title": "Psalm 142"
+        },
+        {
+          "id": "psa-143",
+          "title": "Psalm 143"
+        },
+        {
+          "id": "psa-144",
+          "title": "Psalm 144"
+        },
+        {
+          "id": "psa-145",
+          "title": "Psalm 145"
+        },
+        {
+          "id": "psa-146",
+          "title": "Psalm 146"
+        },
+        {
+          "id": "psa-147",
+          "title": "Psalm 147"
+        },
+        {
+          "id": "psa-148",
+          "title": "Psalm 148"
+        },
+        {
+          "id": "psa-149",
+          "title": "Psalm 149"
+        },
+        {
+          "id": "psa-150",
+          "title": "Psalm 150"
+        },
+        {
+          "id": "pro-1",
+          "title": "Proverbs 1"
+        },
+        {
+          "id": "pro-2",
+          "title": "Proverbs 2"
+        },
+        {
+          "id": "pro-3",
+          "title": "Proverbs 3"
+        },
+        {
+          "id": "pro-4",
+          "title": "Proverbs 4"
+        },
+        {
+          "id": "pro-5",
+          "title": "Proverbs 5"
+        },
+        {
+          "id": "pro-6",
+          "title": "Proverbs 6"
+        },
+        {
+          "id": "pro-7",
+          "title": "Proverbs 7"
+        },
+        {
+          "id": "pro-8",
+          "title": "Proverbs 8"
+        },
+        {
+          "id": "pro-9",
+          "title": "Proverbs 9"
+        },
+        {
+          "id": "pro-10",
+          "title": "Proverbs 10"
+        },
+        {
+          "id": "pro-11",
+          "title": "Proverbs 11"
+        },
+        {
+          "id": "pro-12",
+          "title": "Proverbs 12"
+        },
+        {
+          "id": "pro-13",
+          "title": "Proverbs 13"
+        },
+        {
+          "id": "pro-14",
+          "title": "Proverbs 14"
+        },
+        {
+          "id": "pro-15",
+          "title": "Proverbs 15"
+        },
+        {
+          "id": "pro-16",
+          "title": "Proverbs 16"
+        },
+        {
+          "id": "pro-17",
+          "title": "Proverbs 17"
+        },
+        {
+          "id": "pro-18",
+          "title": "Proverbs 18"
+        },
+        {
+          "id": "pro-19",
+          "title": "Proverbs 19"
+        },
+        {
+          "id": "pro-20",
+          "title": "Proverbs 20"
+        },
+        {
+          "id": "pro-21",
+          "title": "Proverbs 21"
+        },
+        {
+          "id": "pro-22",
+          "title": "Proverbs 22"
+        },
+        {
+          "id": "pro-23",
+          "title": "Proverbs 23"
+        },
+        {
+          "id": "pro-24",
+          "title": "Proverbs 24"
+        },
+        {
+          "id": "pro-25",
+          "title": "Proverbs 25"
+        },
+        {
+          "id": "pro-26",
+          "title": "Proverbs 26"
+        },
+        {
+          "id": "pro-27",
+          "title": "Proverbs 27"
+        },
+        {
+          "id": "pro-28",
+          "title": "Proverbs 28"
+        },
+        {
+          "id": "pro-29",
+          "title": "Proverbs 29"
+        },
+        {
+          "id": "pro-30",
+          "title": "Proverbs 30"
+        },
+        {
+          "id": "pro-31",
+          "title": "Proverbs 31"
+        },
+        {
+          "id": "ecc-1",
+          "title": "Ecclesiastes 1"
+        },
+        {
+          "id": "ecc-2",
+          "title": "Ecclesiastes 2"
+        },
+        {
+          "id": "ecc-3",
+          "title": "Ecclesiastes 3"
+        },
+        {
+          "id": "ecc-4",
+          "title": "Ecclesiastes 4"
+        },
+        {
+          "id": "ecc-5",
+          "title": "Ecclesiastes 5"
+        },
+        {
+          "id": "ecc-6",
+          "title": "Ecclesiastes 6"
+        },
+        {
+          "id": "ecc-7",
+          "title": "Ecclesiastes 7"
+        },
+        {
+          "id": "ecc-8",
+          "title": "Ecclesiastes 8"
+        },
+        {
+          "id": "ecc-9",
+          "title": "Ecclesiastes 9"
+        },
+        {
+          "id": "ecc-10",
+          "title": "Ecclesiastes 10"
+        },
+        {
+          "id": "ecc-11",
+          "title": "Ecclesiastes 11"
+        },
+        {
+          "id": "ecc-12",
+          "title": "Ecclesiastes 12"
+        },
+        {
+          "id": "sng-1",
+          "title": "Song of Solomon 1"
+        },
+        {
+          "id": "sng-2",
+          "title": "Song of Solomon 2"
+        },
+        {
+          "id": "sng-3",
+          "title": "Song of Solomon 3"
+        },
+        {
+          "id": "sng-4",
+          "title": "Song of Solomon 4"
+        },
+        {
+          "id": "sng-5",
+          "title": "Song of Solomon 5"
+        },
+        {
+          "id": "sng-6",
+          "title": "Song of Solomon 6"
+        },
+        {
+          "id": "sng-7",
+          "title": "Song of Solomon 7"
+        },
+        {
+          "id": "sng-8",
+          "title": "Song of Solomon 8"
+        },
+        {
+          "id": "isa-1",
+          "title": "Isaiah 1"
+        },
+        {
+          "id": "isa-2",
+          "title": "Isaiah 2"
+        },
+        {
+          "id": "isa-3",
+          "title": "Isaiah 3"
+        },
+        {
+          "id": "isa-4",
+          "title": "Isaiah 4"
+        },
+        {
+          "id": "isa-5",
+          "title": "Isaiah 5"
+        },
+        {
+          "id": "isa-6",
+          "title": "Isaiah 6"
+        },
+        {
+          "id": "isa-7",
+          "title": "Isaiah 7"
+        },
+        {
+          "id": "isa-8",
+          "title": "Isaiah 8"
+        },
+        {
+          "id": "isa-9",
+          "title": "Isaiah 9"
+        },
+        {
+          "id": "isa-10",
+          "title": "Isaiah 10"
+        },
+        {
+          "id": "isa-11",
+          "title": "Isaiah 11"
+        },
+        {
+          "id": "isa-12",
+          "title": "Isaiah 12"
+        },
+        {
+          "id": "isa-13",
+          "title": "Isaiah 13"
+        },
+        {
+          "id": "isa-14",
+          "title": "Isaiah 14"
+        },
+        {
+          "id": "isa-15",
+          "title": "Isaiah 15"
+        },
+        {
+          "id": "isa-16",
+          "title": "Isaiah 16"
+        },
+        {
+          "id": "isa-17",
+          "title": "Isaiah 17"
+        },
+        {
+          "id": "isa-18",
+          "title": "Isaiah 18"
+        },
+        {
+          "id": "isa-19",
+          "title": "Isaiah 19"
+        },
+        {
+          "id": "isa-20",
+          "title": "Isaiah 20"
+        },
+        {
+          "id": "isa-21",
+          "title": "Isaiah 21"
+        },
+        {
+          "id": "isa-22",
+          "title": "Isaiah 22"
+        },
+        {
+          "id": "isa-23",
+          "title": "Isaiah 23"
+        },
+        {
+          "id": "isa-24",
+          "title": "Isaiah 24"
+        },
+        {
+          "id": "isa-25",
+          "title": "Isaiah 25"
+        },
+        {
+          "id": "isa-26",
+          "title": "Isaiah 26"
+        },
+        {
+          "id": "isa-27",
+          "title": "Isaiah 27"
+        },
+        {
+          "id": "isa-28",
+          "title": "Isaiah 28"
+        },
+        {
+          "id": "isa-29",
+          "title": "Isaiah 29"
+        },
+        {
+          "id": "isa-30",
+          "title": "Isaiah 30"
+        },
+        {
+          "id": "isa-31",
+          "title": "Isaiah 31"
+        },
+        {
+          "id": "isa-32",
+          "title": "Isaiah 32"
+        },
+        {
+          "id": "isa-33",
+          "title": "Isaiah 33"
+        },
+        {
+          "id": "isa-34",
+          "title": "Isaiah 34"
+        },
+        {
+          "id": "isa-35",
+          "title": "Isaiah 35"
+        },
+        {
+          "id": "isa-36",
+          "title": "Isaiah 36"
+        },
+        {
+          "id": "isa-37",
+          "title": "Isaiah 37"
+        },
+        {
+          "id": "isa-38",
+          "title": "Isaiah 38"
+        },
+        {
+          "id": "isa-39",
+          "title": "Isaiah 39"
+        },
+        {
+          "id": "isa-40",
+          "title": "Isaiah 40"
+        },
+        {
+          "id": "isa-41",
+          "title": "Isaiah 41"
+        },
+        {
+          "id": "isa-42",
+          "title": "Isaiah 42"
+        },
+        {
+          "id": "isa-43",
+          "title": "Isaiah 43"
+        },
+        {
+          "id": "isa-44",
+          "title": "Isaiah 44"
+        },
+        {
+          "id": "isa-45",
+          "title": "Isaiah 45"
+        },
+        {
+          "id": "isa-46",
+          "title": "Isaiah 46"
+        },
+        {
+          "id": "isa-47",
+          "title": "Isaiah 47"
+        },
+        {
+          "id": "isa-48",
+          "title": "Isaiah 48"
+        },
+        {
+          "id": "isa-49",
+          "title": "Isaiah 49"
+        },
+        {
+          "id": "isa-50",
+          "title": "Isaiah 50"
+        },
+        {
+          "id": "isa-51",
+          "title": "Isaiah 51"
+        },
+        {
+          "id": "isa-52",
+          "title": "Isaiah 52"
+        },
+        {
+          "id": "isa-53",
+          "title": "Isaiah 53"
+        },
+        {
+          "id": "isa-54",
+          "title": "Isaiah 54"
+        },
+        {
+          "id": "isa-55",
+          "title": "Isaiah 55"
+        },
+        {
+          "id": "isa-56",
+          "title": "Isaiah 56"
+        },
+        {
+          "id": "isa-57",
+          "title": "Isaiah 57"
+        },
+        {
+          "id": "isa-58",
+          "title": "Isaiah 58"
+        },
+        {
+          "id": "isa-59",
+          "title": "Isaiah 59"
+        },
+        {
+          "id": "isa-60",
+          "title": "Isaiah 60"
+        },
+        {
+          "id": "isa-61",
+          "title": "Isaiah 61"
+        },
+        {
+          "id": "isa-62",
+          "title": "Isaiah 62"
+        },
+        {
+          "id": "isa-63",
+          "title": "Isaiah 63"
+        },
+        {
+          "id": "isa-64",
+          "title": "Isaiah 64"
+        },
+        {
+          "id": "isa-65",
+          "title": "Isaiah 65"
+        },
+        {
+          "id": "isa-66",
+          "title": "Isaiah 66"
+        },
+        {
+          "id": "jer-1",
+          "title": "Jeremiah 1"
+        },
+        {
+          "id": "jer-2",
+          "title": "Jeremiah 2"
+        },
+        {
+          "id": "jer-3",
+          "title": "Jeremiah 3"
+        },
+        {
+          "id": "jer-4",
+          "title": "Jeremiah 4"
+        },
+        {
+          "id": "jer-5",
+          "title": "Jeremiah 5"
+        },
+        {
+          "id": "jer-6",
+          "title": "Jeremiah 6"
+        },
+        {
+          "id": "jer-7",
+          "title": "Jeremiah 7"
+        },
+        {
+          "id": "jer-8",
+          "title": "Jeremiah 8"
+        },
+        {
+          "id": "jer-9",
+          "title": "Jeremiah 9"
+        },
+        {
+          "id": "jer-10",
+          "title": "Jeremiah 10"
+        },
+        {
+          "id": "jer-11",
+          "title": "Jeremiah 11"
+        },
+        {
+          "id": "jer-12",
+          "title": "Jeremiah 12"
+        },
+        {
+          "id": "jer-13",
+          "title": "Jeremiah 13"
+        },
+        {
+          "id": "jer-14",
+          "title": "Jeremiah 14"
+        },
+        {
+          "id": "jer-15",
+          "title": "Jeremiah 15"
+        },
+        {
+          "id": "jer-16",
+          "title": "Jeremiah 16"
+        },
+        {
+          "id": "jer-17",
+          "title": "Jeremiah 17"
+        },
+        {
+          "id": "jer-18",
+          "title": "Jeremiah 18"
+        },
+        {
+          "id": "jer-19",
+          "title": "Jeremiah 19"
+        },
+        {
+          "id": "jer-20",
+          "title": "Jeremiah 20"
+        },
+        {
+          "id": "jer-21",
+          "title": "Jeremiah 21"
+        },
+        {
+          "id": "jer-22",
+          "title": "Jeremiah 22"
+        },
+        {
+          "id": "jer-23",
+          "title": "Jeremiah 23"
+        },
+        {
+          "id": "jer-24",
+          "title": "Jeremiah 24"
+        },
+        {
+          "id": "jer-25",
+          "title": "Jeremiah 25"
+        },
+        {
+          "id": "jer-26",
+          "title": "Jeremiah 26"
+        },
+        {
+          "id": "jer-27",
+          "title": "Jeremiah 27"
+        },
+        {
+          "id": "jer-28",
+          "title": "Jeremiah 28"
+        },
+        {
+          "id": "jer-29",
+          "title": "Jeremiah 29"
+        },
+        {
+          "id": "jer-30",
+          "title": "Jeremiah 30"
+        },
+        {
+          "id": "jer-31",
+          "title": "Jeremiah 31"
+        },
+        {
+          "id": "jer-32",
+          "title": "Jeremiah 32"
+        },
+        {
+          "id": "jer-33",
+          "title": "Jeremiah 33"
+        },
+        {
+          "id": "jer-34",
+          "title": "Jeremiah 34"
+        },
+        {
+          "id": "jer-35",
+          "title": "Jeremiah 35"
+        },
+        {
+          "id": "jer-36",
+          "title": "Jeremiah 36"
+        },
+        {
+          "id": "jer-37",
+          "title": "Jeremiah 37"
+        },
+        {
+          "id": "jer-38",
+          "title": "Jeremiah 38"
+        },
+        {
+          "id": "jer-39",
+          "title": "Jeremiah 39"
+        },
+        {
+          "id": "jer-40",
+          "title": "Jeremiah 40"
+        },
+        {
+          "id": "jer-41",
+          "title": "Jeremiah 41"
+        },
+        {
+          "id": "jer-42",
+          "title": "Jeremiah 42"
+        },
+        {
+          "id": "jer-43",
+          "title": "Jeremiah 43"
+        },
+        {
+          "id": "jer-44",
+          "title": "Jeremiah 44"
+        },
+        {
+          "id": "jer-45",
+          "title": "Jeremiah 45"
+        },
+        {
+          "id": "jer-46",
+          "title": "Jeremiah 46"
+        },
+        {
+          "id": "jer-47",
+          "title": "Jeremiah 47"
+        },
+        {
+          "id": "jer-48",
+          "title": "Jeremiah 48"
+        },
+        {
+          "id": "jer-49",
+          "title": "Jeremiah 49"
+        },
+        {
+          "id": "jer-50",
+          "title": "Jeremiah 50"
+        },
+        {
+          "id": "jer-51",
+          "title": "Jeremiah 51"
+        },
+        {
+          "id": "jer-52",
+          "title": "Jeremiah 52"
+        },
+        {
+          "id": "lam-1",
+          "title": "Lamentations 1"
+        },
+        {
+          "id": "lam-2",
+          "title": "Lamentations 2"
+        },
+        {
+          "id": "lam-3",
+          "title": "Lamentations 3"
+        },
+        {
+          "id": "lam-4",
+          "title": "Lamentations 4"
+        },
+        {
+          "id": "lam-5",
+          "title": "Lamentations 5"
+        },
+        {
+          "id": "ezk-1",
+          "title": "Ezekiel 1"
+        },
+        {
+          "id": "ezk-2",
+          "title": "Ezekiel 2"
+        },
+        {
+          "id": "ezk-3",
+          "title": "Ezekiel 3"
+        },
+        {
+          "id": "ezk-4",
+          "title": "Ezekiel 4"
+        },
+        {
+          "id": "ezk-5",
+          "title": "Ezekiel 5"
+        },
+        {
+          "id": "ezk-6",
+          "title": "Ezekiel 6"
+        },
+        {
+          "id": "ezk-7",
+          "title": "Ezekiel 7"
+        },
+        {
+          "id": "ezk-8",
+          "title": "Ezekiel 8"
+        },
+        {
+          "id": "ezk-9",
+          "title": "Ezekiel 9"
+        },
+        {
+          "id": "ezk-10",
+          "title": "Ezekiel 10"
+        },
+        {
+          "id": "ezk-11",
+          "title": "Ezekiel 11"
+        },
+        {
+          "id": "ezk-12",
+          "title": "Ezekiel 12"
+        },
+        {
+          "id": "ezk-13",
+          "title": "Ezekiel 13"
+        },
+        {
+          "id": "ezk-14",
+          "title": "Ezekiel 14"
+        },
+        {
+          "id": "ezk-15",
+          "title": "Ezekiel 15"
+        },
+        {
+          "id": "ezk-16",
+          "title": "Ezekiel 16"
+        },
+        {
+          "id": "ezk-17",
+          "title": "Ezekiel 17"
+        },
+        {
+          "id": "ezk-18",
+          "title": "Ezekiel 18"
+        },
+        {
+          "id": "ezk-19",
+          "title": "Ezekiel 19"
+        },
+        {
+          "id": "ezk-20",
+          "title": "Ezekiel 20"
+        },
+        {
+          "id": "ezk-21",
+          "title": "Ezekiel 21"
+        },
+        {
+          "id": "ezk-22",
+          "title": "Ezekiel 22"
+        },
+        {
+          "id": "ezk-23",
+          "title": "Ezekiel 23"
+        },
+        {
+          "id": "ezk-24",
+          "title": "Ezekiel 24"
+        },
+        {
+          "id": "ezk-25",
+          "title": "Ezekiel 25"
+        },
+        {
+          "id": "ezk-26",
+          "title": "Ezekiel 26"
+        },
+        {
+          "id": "ezk-27",
+          "title": "Ezekiel 27"
+        },
+        {
+          "id": "ezk-28",
+          "title": "Ezekiel 28"
+        },
+        {
+          "id": "ezk-29",
+          "title": "Ezekiel 29"
+        },
+        {
+          "id": "ezk-30",
+          "title": "Ezekiel 30"
+        },
+        {
+          "id": "ezk-31",
+          "title": "Ezekiel 31"
+        },
+        {
+          "id": "ezk-32",
+          "title": "Ezekiel 32"
+        },
+        {
+          "id": "ezk-33",
+          "title": "Ezekiel 33"
+        },
+        {
+          "id": "ezk-34",
+          "title": "Ezekiel 34"
+        },
+        {
+          "id": "ezk-35",
+          "title": "Ezekiel 35"
+        },
+        {
+          "id": "ezk-36",
+          "title": "Ezekiel 36"
+        },
+        {
+          "id": "ezk-37",
+          "title": "Ezekiel 37"
+        },
+        {
+          "id": "ezk-38",
+          "title": "Ezekiel 38"
+        },
+        {
+          "id": "ezk-39",
+          "title": "Ezekiel 39"
+        },
+        {
+          "id": "ezk-40",
+          "title": "Ezekiel 40"
+        },
+        {
+          "id": "ezk-41",
+          "title": "Ezekiel 41"
+        },
+        {
+          "id": "ezk-42",
+          "title": "Ezekiel 42"
+        },
+        {
+          "id": "ezk-43",
+          "title": "Ezekiel 43"
+        },
+        {
+          "id": "ezk-44",
+          "title": "Ezekiel 44"
+        },
+        {
+          "id": "ezk-45",
+          "title": "Ezekiel 45"
+        },
+        {
+          "id": "ezk-46",
+          "title": "Ezekiel 46"
+        },
+        {
+          "id": "ezk-47",
+          "title": "Ezekiel 47"
+        },
+        {
+          "id": "ezk-48",
+          "title": "Ezekiel 48"
+        },
+        {
+          "id": "dan-1",
+          "title": "Daniel 1"
+        },
+        {
+          "id": "dan-2",
+          "title": "Daniel 2"
+        },
+        {
+          "id": "dan-3",
+          "title": "Daniel 3"
+        },
+        {
+          "id": "dan-4",
+          "title": "Daniel 4"
+        },
+        {
+          "id": "dan-5",
+          "title": "Daniel 5"
+        },
+        {
+          "id": "dan-6",
+          "title": "Daniel 6"
+        },
+        {
+          "id": "dan-7",
+          "title": "Daniel 7"
+        },
+        {
+          "id": "dan-8",
+          "title": "Daniel 8"
+        },
+        {
+          "id": "dan-9",
+          "title": "Daniel 9"
+        },
+        {
+          "id": "dan-10",
+          "title": "Daniel 10"
+        },
+        {
+          "id": "dan-11",
+          "title": "Daniel 11"
+        },
+        {
+          "id": "dan-12",
+          "title": "Daniel 12"
+        },
+        {
+          "id": "hos-1",
+          "title": "Hosea 1"
+        },
+        {
+          "id": "hos-2",
+          "title": "Hosea 2"
+        },
+        {
+          "id": "hos-3",
+          "title": "Hosea 3"
+        },
+        {
+          "id": "hos-4",
+          "title": "Hosea 4"
+        },
+        {
+          "id": "hos-5",
+          "title": "Hosea 5"
+        },
+        {
+          "id": "hos-6",
+          "title": "Hosea 6"
+        },
+        {
+          "id": "hos-7",
+          "title": "Hosea 7"
+        },
+        {
+          "id": "hos-8",
+          "title": "Hosea 8"
+        },
+        {
+          "id": "hos-9",
+          "title": "Hosea 9"
+        },
+        {
+          "id": "hos-10",
+          "title": "Hosea 10"
+        },
+        {
+          "id": "hos-11",
+          "title": "Hosea 11"
+        },
+        {
+          "id": "hos-12",
+          "title": "Hosea 12"
+        },
+        {
+          "id": "hos-13",
+          "title": "Hosea 13"
+        },
+        {
+          "id": "hos-14",
+          "title": "Hosea 14"
+        },
+        {
+          "id": "jol-1",
+          "title": "Joel 1"
+        },
+        {
+          "id": "jol-2",
+          "title": "Joel 2"
+        },
+        {
+          "id": "jol-3",
+          "title": "Joel 3"
+        },
+        {
+          "id": "amo-1",
+          "title": "Amos 1"
+        },
+        {
+          "id": "amo-2",
+          "title": "Amos 2"
+        },
+        {
+          "id": "amo-3",
+          "title": "Amos 3"
+        },
+        {
+          "id": "amo-4",
+          "title": "Amos 4"
+        },
+        {
+          "id": "amo-5",
+          "title": "Amos 5"
+        },
+        {
+          "id": "amo-6",
+          "title": "Amos 6"
+        },
+        {
+          "id": "amo-7",
+          "title": "Amos 7"
+        },
+        {
+          "id": "amo-8",
+          "title": "Amos 8"
+        },
+        {
+          "id": "amo-9",
+          "title": "Amos 9"
+        },
+        {
+          "id": "oba-1",
+          "title": "Obadiah 1"
+        },
+        {
+          "id": "jon-1",
+          "title": "Jonah 1"
+        },
+        {
+          "id": "jon-2",
+          "title": "Jonah 2"
+        },
+        {
+          "id": "jon-3",
+          "title": "Jonah 3"
+        },
+        {
+          "id": "jon-4",
+          "title": "Jonah 4"
+        },
+        {
+          "id": "mic-1",
+          "title": "Micah 1"
+        },
+        {
+          "id": "mic-2",
+          "title": "Micah 2"
+        },
+        {
+          "id": "mic-3",
+          "title": "Micah 3"
+        },
+        {
+          "id": "mic-4",
+          "title": "Micah 4"
+        },
+        {
+          "id": "mic-5",
+          "title": "Micah 5"
+        },
+        {
+          "id": "mic-6",
+          "title": "Micah 6"
+        },
+        {
+          "id": "mic-7",
+          "title": "Micah 7"
+        },
+        {
+          "id": "nam-1",
+          "title": "Nahum 1"
+        },
+        {
+          "id": "nam-2",
+          "title": "Nahum 2"
+        },
+        {
+          "id": "nam-3",
+          "title": "Nahum 3"
+        },
+        {
+          "id": "hab-1",
+          "title": "Habakkuk 1"
+        },
+        {
+          "id": "hab-2",
+          "title": "Habakkuk 2"
+        },
+        {
+          "id": "hab-3",
+          "title": "Habakkuk 3"
+        },
+        {
+          "id": "zep-1",
+          "title": "Zephaniah 1"
+        },
+        {
+          "id": "zep-2",
+          "title": "Zephaniah 2"
+        },
+        {
+          "id": "zep-3",
+          "title": "Zephaniah 3"
+        },
+        {
+          "id": "hag-1",
+          "title": "Haggai 1"
+        },
+        {
+          "id": "hag-2",
+          "title": "Haggai 2"
+        },
+        {
+          "id": "zec-1",
+          "title": "Zechariah 1"
+        },
+        {
+          "id": "zec-2",
+          "title": "Zechariah 2"
+        },
+        {
+          "id": "zec-3",
+          "title": "Zechariah 3"
+        },
+        {
+          "id": "zec-4",
+          "title": "Zechariah 4"
+        },
+        {
+          "id": "zec-5",
+          "title": "Zechariah 5"
+        },
+        {
+          "id": "zec-6",
+          "title": "Zechariah 6"
+        },
+        {
+          "id": "zec-7",
+          "title": "Zechariah 7"
+        },
+        {
+          "id": "zec-8",
+          "title": "Zechariah 8"
+        },
+        {
+          "id": "zec-9",
+          "title": "Zechariah 9"
+        },
+        {
+          "id": "zec-10",
+          "title": "Zechariah 10"
+        },
+        {
+          "id": "zec-11",
+          "title": "Zechariah 11"
+        },
+        {
+          "id": "zec-12",
+          "title": "Zechariah 12"
+        },
+        {
+          "id": "zec-13",
+          "title": "Zechariah 13"
+        },
+        {
+          "id": "zec-14",
+          "title": "Zechariah 14"
+        },
+        {
+          "id": "mal-1",
+          "title": "Malachi 1"
+        },
+        {
+          "id": "mal-2",
+          "title": "Malachi 2"
+        },
+        {
+          "id": "mal-3",
+          "title": "Malachi 3"
+        },
+        {
+          "id": "mal-4",
+          "title": "Malachi 4"
+        },
+        {
+          "id": "tob-1",
+          "title": "Tobit 1"
+        },
+        {
+          "id": "tob-2",
+          "title": "Tobit 2"
+        },
+        {
+          "id": "tob-3",
+          "title": "Tobit 3"
+        },
+        {
+          "id": "tob-4",
+          "title": "Tobit 4"
+        },
+        {
+          "id": "tob-5",
+          "title": "Tobit 5"
+        },
+        {
+          "id": "tob-6",
+          "title": "Tobit 6"
+        },
+        {
+          "id": "tob-7",
+          "title": "Tobit 7"
+        },
+        {
+          "id": "tob-8",
+          "title": "Tobit 8"
+        },
+        {
+          "id": "tob-9",
+          "title": "Tobit 9"
+        },
+        {
+          "id": "tob-10",
+          "title": "Tobit 10"
+        },
+        {
+          "id": "tob-11",
+          "title": "Tobit 11"
+        },
+        {
+          "id": "tob-12",
+          "title": "Tobit 12"
+        },
+        {
+          "id": "tob-13",
+          "title": "Tobit 13"
+        },
+        {
+          "id": "tob-14",
+          "title": "Tobit 14"
+        },
+        {
+          "id": "jdt-1",
+          "title": "Judith 1"
+        },
+        {
+          "id": "jdt-2",
+          "title": "Judith 2"
+        },
+        {
+          "id": "jdt-3",
+          "title": "Judith 3"
+        },
+        {
+          "id": "jdt-4",
+          "title": "Judith 4"
+        },
+        {
+          "id": "jdt-5",
+          "title": "Judith 5"
+        },
+        {
+          "id": "jdt-6",
+          "title": "Judith 6"
+        },
+        {
+          "id": "jdt-7",
+          "title": "Judith 7"
+        },
+        {
+          "id": "jdt-8",
+          "title": "Judith 8"
+        },
+        {
+          "id": "jdt-9",
+          "title": "Judith 9"
+        },
+        {
+          "id": "jdt-10",
+          "title": "Judith 10"
+        },
+        {
+          "id": "jdt-11",
+          "title": "Judith 11"
+        },
+        {
+          "id": "jdt-12",
+          "title": "Judith 12"
+        },
+        {
+          "id": "jdt-13",
+          "title": "Judith 13"
+        },
+        {
+          "id": "jdt-14",
+          "title": "Judith 14"
+        },
+        {
+          "id": "jdt-15",
+          "title": "Judith 15"
+        },
+        {
+          "id": "jdt-16",
+          "title": "Judith 16"
+        },
+        {
+          "id": "esg-1",
+          "title": "Greek Esther 1"
+        },
+        {
+          "id": "esg-2",
+          "title": "Greek Esther 2"
+        },
+        {
+          "id": "esg-3",
+          "title": "Greek Esther 3"
+        },
+        {
+          "id": "esg-4",
+          "title": "Greek Esther 4"
+        },
+        {
+          "id": "esg-5",
+          "title": "Greek Esther 5"
+        },
+        {
+          "id": "esg-6",
+          "title": "Greek Esther 6"
+        },
+        {
+          "id": "esg-7",
+          "title": "Greek Esther 7"
+        },
+        {
+          "id": "esg-8",
+          "title": "Greek Esther 8"
+        },
+        {
+          "id": "esg-9",
+          "title": "Greek Esther 9"
+        },
+        {
+          "id": "esg-10",
+          "title": "Greek Esther 10"
+        },
+        {
+          "id": "wis-1",
+          "title": "Wisdom 1"
+        },
+        {
+          "id": "wis-2",
+          "title": "Wisdom 2"
+        },
+        {
+          "id": "wis-3",
+          "title": "Wisdom 3"
+        },
+        {
+          "id": "wis-4",
+          "title": "Wisdom 4"
+        },
+        {
+          "id": "wis-5",
+          "title": "Wisdom 5"
+        },
+        {
+          "id": "wis-6",
+          "title": "Wisdom 6"
+        },
+        {
+          "id": "wis-7",
+          "title": "Wisdom 7"
+        },
+        {
+          "id": "wis-8",
+          "title": "Wisdom 8"
+        },
+        {
+          "id": "wis-9",
+          "title": "Wisdom 9"
+        },
+        {
+          "id": "wis-10",
+          "title": "Wisdom 10"
+        },
+        {
+          "id": "wis-11",
+          "title": "Wisdom 11"
+        },
+        {
+          "id": "wis-12",
+          "title": "Wisdom 12"
+        },
+        {
+          "id": "wis-13",
+          "title": "Wisdom 13"
+        },
+        {
+          "id": "wis-14",
+          "title": "Wisdom 14"
+        },
+        {
+          "id": "wis-15",
+          "title": "Wisdom 15"
+        },
+        {
+          "id": "wis-16",
+          "title": "Wisdom 16"
+        },
+        {
+          "id": "wis-17",
+          "title": "Wisdom 17"
+        },
+        {
+          "id": "wis-18",
+          "title": "Wisdom 18"
+        },
+        {
+          "id": "wis-19",
+          "title": "Wisdom 19"
+        },
+        {
+          "id": "sir-1",
+          "title": "Sirach 1"
+        },
+        {
+          "id": "sir-2",
+          "title": "Sirach 2"
+        },
+        {
+          "id": "sir-3",
+          "title": "Sirach 3"
+        },
+        {
+          "id": "sir-4",
+          "title": "Sirach 4"
+        },
+        {
+          "id": "sir-5",
+          "title": "Sirach 5"
+        },
+        {
+          "id": "sir-6",
+          "title": "Sirach 6"
+        },
+        {
+          "id": "sir-7",
+          "title": "Sirach 7"
+        },
+        {
+          "id": "sir-8",
+          "title": "Sirach 8"
+        },
+        {
+          "id": "sir-9",
+          "title": "Sirach 9"
+        },
+        {
+          "id": "sir-10",
+          "title": "Sirach 10"
+        },
+        {
+          "id": "sir-11",
+          "title": "Sirach 11"
+        },
+        {
+          "id": "sir-12",
+          "title": "Sirach 12"
+        },
+        {
+          "id": "sir-13",
+          "title": "Sirach 13"
+        },
+        {
+          "id": "sir-14",
+          "title": "Sirach 14"
+        },
+        {
+          "id": "sir-15",
+          "title": "Sirach 15"
+        },
+        {
+          "id": "sir-16",
+          "title": "Sirach 16"
+        },
+        {
+          "id": "sir-17",
+          "title": "Sirach 17"
+        },
+        {
+          "id": "sir-18",
+          "title": "Sirach 18"
+        },
+        {
+          "id": "sir-19",
+          "title": "Sirach 19"
+        },
+        {
+          "id": "sir-20",
+          "title": "Sirach 20"
+        },
+        {
+          "id": "sir-21",
+          "title": "Sirach 21"
+        },
+        {
+          "id": "sir-22",
+          "title": "Sirach 22"
+        },
+        {
+          "id": "sir-23",
+          "title": "Sirach 23"
+        },
+        {
+          "id": "sir-24",
+          "title": "Sirach 24"
+        },
+        {
+          "id": "sir-25",
+          "title": "Sirach 25"
+        },
+        {
+          "id": "sir-26",
+          "title": "Sirach 26"
+        },
+        {
+          "id": "sir-27",
+          "title": "Sirach 27"
+        },
+        {
+          "id": "sir-28",
+          "title": "Sirach 28"
+        },
+        {
+          "id": "sir-29",
+          "title": "Sirach 29"
+        },
+        {
+          "id": "sir-30",
+          "title": "Sirach 30"
+        },
+        {
+          "id": "sir-31",
+          "title": "Sirach 31"
+        },
+        {
+          "id": "sir-32",
+          "title": "Sirach 32"
+        },
+        {
+          "id": "sir-33",
+          "title": "Sirach 33"
+        },
+        {
+          "id": "sir-34",
+          "title": "Sirach 34"
+        },
+        {
+          "id": "sir-35",
+          "title": "Sirach 35"
+        },
+        {
+          "id": "sir-36",
+          "title": "Sirach 36"
+        },
+        {
+          "id": "sir-37",
+          "title": "Sirach 37"
+        },
+        {
+          "id": "sir-38",
+          "title": "Sirach 38"
+        },
+        {
+          "id": "sir-39",
+          "title": "Sirach 39"
+        },
+        {
+          "id": "sir-40",
+          "title": "Sirach 40"
+        },
+        {
+          "id": "sir-41",
+          "title": "Sirach 41"
+        },
+        {
+          "id": "sir-42",
+          "title": "Sirach 42"
+        },
+        {
+          "id": "sir-43",
+          "title": "Sirach 43"
+        },
+        {
+          "id": "sir-44",
+          "title": "Sirach 44"
+        },
+        {
+          "id": "sir-45",
+          "title": "Sirach 45"
+        },
+        {
+          "id": "sir-46",
+          "title": "Sirach 46"
+        },
+        {
+          "id": "sir-47",
+          "title": "Sirach 47"
+        },
+        {
+          "id": "sir-48",
+          "title": "Sirach 48"
+        },
+        {
+          "id": "sir-49",
+          "title": "Sirach 49"
+        },
+        {
+          "id": "sir-50",
+          "title": "Sirach 50"
+        },
+        {
+          "id": "sir-51",
+          "title": "Sirach 51"
+        },
+        {
+          "id": "bar-1",
+          "title": "Baruch 1"
+        },
+        {
+          "id": "bar-2",
+          "title": "Baruch 2"
+        },
+        {
+          "id": "bar-3",
+          "title": "Baruch 3"
+        },
+        {
+          "id": "bar-4",
+          "title": "Baruch 4"
+        },
+        {
+          "id": "bar-5",
+          "title": "Baruch 5"
+        },
+        {
+          "id": "bar-6",
+          "title": "Baruch 6"
+        },
+        {
+          "id": "1ma-1",
+          "title": "1 Maccabees 1"
+        },
+        {
+          "id": "1ma-2",
+          "title": "1 Maccabees 2"
+        },
+        {
+          "id": "1ma-3",
+          "title": "1 Maccabees 3"
+        },
+        {
+          "id": "1ma-4",
+          "title": "1 Maccabees 4"
+        },
+        {
+          "id": "1ma-5",
+          "title": "1 Maccabees 5"
+        },
+        {
+          "id": "1ma-6",
+          "title": "1 Maccabees 6"
+        },
+        {
+          "id": "1ma-7",
+          "title": "1 Maccabees 7"
+        },
+        {
+          "id": "1ma-8",
+          "title": "1 Maccabees 8"
+        },
+        {
+          "id": "1ma-9",
+          "title": "1 Maccabees 9"
+        },
+        {
+          "id": "1ma-10",
+          "title": "1 Maccabees 10"
+        },
+        {
+          "id": "1ma-11",
+          "title": "1 Maccabees 11"
+        },
+        {
+          "id": "1ma-12",
+          "title": "1 Maccabees 12"
+        },
+        {
+          "id": "1ma-13",
+          "title": "1 Maccabees 13"
+        },
+        {
+          "id": "1ma-14",
+          "title": "1 Maccabees 14"
+        },
+        {
+          "id": "1ma-15",
+          "title": "1 Maccabees 15"
+        },
+        {
+          "id": "1ma-16",
+          "title": "1 Maccabees 16"
+        },
+        {
+          "id": "2ma-1",
+          "title": "2 Maccabees 1"
+        },
+        {
+          "id": "2ma-2",
+          "title": "2 Maccabees 2"
+        },
+        {
+          "id": "2ma-3",
+          "title": "2 Maccabees 3"
+        },
+        {
+          "id": "2ma-4",
+          "title": "2 Maccabees 4"
+        },
+        {
+          "id": "2ma-5",
+          "title": "2 Maccabees 5"
+        },
+        {
+          "id": "2ma-6",
+          "title": "2 Maccabees 6"
+        },
+        {
+          "id": "2ma-7",
+          "title": "2 Maccabees 7"
+        },
+        {
+          "id": "2ma-8",
+          "title": "2 Maccabees 8"
+        },
+        {
+          "id": "2ma-9",
+          "title": "2 Maccabees 9"
+        },
+        {
+          "id": "2ma-10",
+          "title": "2 Maccabees 10"
+        },
+        {
+          "id": "2ma-11",
+          "title": "2 Maccabees 11"
+        },
+        {
+          "id": "2ma-12",
+          "title": "2 Maccabees 12"
+        },
+        {
+          "id": "2ma-13",
+          "title": "2 Maccabees 13"
+        },
+        {
+          "id": "2ma-14",
+          "title": "2 Maccabees 14"
+        },
+        {
+          "id": "2ma-15",
+          "title": "2 Maccabees 15"
+        },
+        {
+          "id": "1es-1",
+          "title": "1 Esdras 1"
+        },
+        {
+          "id": "1es-2",
+          "title": "1 Esdras 2"
+        },
+        {
+          "id": "1es-3",
+          "title": "1 Esdras 3"
+        },
+        {
+          "id": "1es-4",
+          "title": "1 Esdras 4"
+        },
+        {
+          "id": "1es-5",
+          "title": "1 Esdras 5"
+        },
+        {
+          "id": "1es-6",
+          "title": "1 Esdras 6"
+        },
+        {
+          "id": "1es-7",
+          "title": "1 Esdras 7"
+        },
+        {
+          "id": "1es-8",
+          "title": "1 Esdras 8"
+        },
+        {
+          "id": "1es-9",
+          "title": "1 Esdras 9"
+        },
+        {
+          "id": "man-1",
+          "title": "Prayer of Manasses 1"
+        },
+        {
+          "id": "ps2-1",
+          "title": "Psalm 151"
+        },
+        {
+          "id": "3ma-1",
+          "title": "3 Maccabees 1"
+        },
+        {
+          "id": "3ma-2",
+          "title": "3 Maccabees 2"
+        },
+        {
+          "id": "3ma-3",
+          "title": "3 Maccabees 3"
+        },
+        {
+          "id": "3ma-4",
+          "title": "3 Maccabees 4"
+        },
+        {
+          "id": "3ma-5",
+          "title": "3 Maccabees 5"
+        },
+        {
+          "id": "3ma-6",
+          "title": "3 Maccabees 6"
+        },
+        {
+          "id": "3ma-7",
+          "title": "3 Maccabees 7"
+        },
+        {
+          "id": "2es-1",
+          "title": "2 Esdras 1"
+        },
+        {
+          "id": "2es-2",
+          "title": "2 Esdras 2"
+        },
+        {
+          "id": "2es-3",
+          "title": "2 Esdras 3"
+        },
+        {
+          "id": "2es-4",
+          "title": "2 Esdras 4"
+        },
+        {
+          "id": "2es-5",
+          "title": "2 Esdras 5"
+        },
+        {
+          "id": "2es-6",
+          "title": "2 Esdras 6"
+        },
+        {
+          "id": "2es-7",
+          "title": "2 Esdras 7"
+        },
+        {
+          "id": "2es-8",
+          "title": "2 Esdras 8"
+        },
+        {
+          "id": "2es-9",
+          "title": "2 Esdras 9"
+        },
+        {
+          "id": "2es-10",
+          "title": "2 Esdras 10"
+        },
+        {
+          "id": "2es-11",
+          "title": "2 Esdras 11"
+        },
+        {
+          "id": "2es-12",
+          "title": "2 Esdras 12"
+        },
+        {
+          "id": "2es-13",
+          "title": "2 Esdras 13"
+        },
+        {
+          "id": "2es-14",
+          "title": "2 Esdras 14"
+        },
+        {
+          "id": "2es-15",
+          "title": "2 Esdras 15"
+        },
+        {
+          "id": "2es-16",
+          "title": "2 Esdras 16"
+        },
+        {
+          "id": "4ma-1",
+          "title": "4 Maccabees 1"
+        },
+        {
+          "id": "4ma-2",
+          "title": "4 Maccabees 2"
+        },
+        {
+          "id": "4ma-3",
+          "title": "4 Maccabees 3"
+        },
+        {
+          "id": "4ma-4",
+          "title": "4 Maccabees 4"
+        },
+        {
+          "id": "4ma-5",
+          "title": "4 Maccabees 5"
+        },
+        {
+          "id": "4ma-6",
+          "title": "4 Maccabees 6"
+        },
+        {
+          "id": "4ma-7",
+          "title": "4 Maccabees 7"
+        },
+        {
+          "id": "4ma-8",
+          "title": "4 Maccabees 8"
+        },
+        {
+          "id": "4ma-9",
+          "title": "4 Maccabees 9"
+        },
+        {
+          "id": "4ma-10",
+          "title": "4 Maccabees 10"
+        },
+        {
+          "id": "4ma-11",
+          "title": "4 Maccabees 11"
+        },
+        {
+          "id": "4ma-12",
+          "title": "4 Maccabees 12"
+        },
+        {
+          "id": "4ma-13",
+          "title": "4 Maccabees 13"
+        },
+        {
+          "id": "4ma-14",
+          "title": "4 Maccabees 14"
+        },
+        {
+          "id": "4ma-15",
+          "title": "4 Maccabees 15"
+        },
+        {
+          "id": "4ma-16",
+          "title": "4 Maccabees 16"
+        },
+        {
+          "id": "4ma-17",
+          "title": "4 Maccabees 17"
+        },
+        {
+          "id": "4ma-18",
+          "title": "4 Maccabees 18"
+        },
+        {
+          "id": "dag-1",
+          "title": "Daniel with Greek Portions 1"
+        },
+        {
+          "id": "dag-2",
+          "title": "Daniel with Greek Portions 2"
+        },
+        {
+          "id": "dag-3",
+          "title": "Daniel with Greek Portions 3"
+        },
+        {
+          "id": "dag-4",
+          "title": "Daniel with Greek Portions 4"
+        },
+        {
+          "id": "dag-5",
+          "title": "Daniel with Greek Portions 5"
+        },
+        {
+          "id": "dag-6",
+          "title": "Daniel with Greek Portions 6"
+        },
+        {
+          "id": "dag-7",
+          "title": "Daniel with Greek Portions 7"
+        },
+        {
+          "id": "dag-8",
+          "title": "Daniel with Greek Portions 8"
+        },
+        {
+          "id": "dag-9",
+          "title": "Daniel with Greek Portions 9"
+        },
+        {
+          "id": "dag-10",
+          "title": "Daniel with Greek Portions 10"
+        },
+        {
+          "id": "dag-11",
+          "title": "Daniel with Greek Portions 11"
+        },
+        {
+          "id": "dag-12",
+          "title": "Daniel with Greek Portions 12"
+        },
+        {
+          "id": "dag-13",
+          "title": "Daniel with Greek Portions 13"
+        },
+        {
+          "id": "dag-14",
+          "title": "Daniel with Greek Portions 14"
+        },
+        {
+          "id": "mat-1",
+          "title": "Matthew 1"
+        },
+        {
+          "id": "mat-2",
+          "title": "Matthew 2"
+        },
+        {
+          "id": "mat-3",
+          "title": "Matthew 3"
+        },
+        {
+          "id": "mat-4",
+          "title": "Matthew 4"
+        },
+        {
+          "id": "mat-5",
+          "title": "Matthew 5"
+        },
+        {
+          "id": "mat-6",
+          "title": "Matthew 6"
+        },
+        {
+          "id": "mat-7",
+          "title": "Matthew 7"
+        },
+        {
+          "id": "mat-8",
+          "title": "Matthew 8"
+        },
+        {
+          "id": "mat-9",
+          "title": "Matthew 9"
+        },
+        {
+          "id": "mat-10",
+          "title": "Matthew 10"
+        },
+        {
+          "id": "mat-11",
+          "title": "Matthew 11"
+        },
+        {
+          "id": "mat-12",
+          "title": "Matthew 12"
+        },
+        {
+          "id": "mat-13",
+          "title": "Matthew 13"
+        },
+        {
+          "id": "mat-14",
+          "title": "Matthew 14"
+        },
+        {
+          "id": "mat-15",
+          "title": "Matthew 15"
+        },
+        {
+          "id": "mat-16",
+          "title": "Matthew 16"
+        },
+        {
+          "id": "mat-17",
+          "title": "Matthew 17"
+        },
+        {
+          "id": "mat-18",
+          "title": "Matthew 18"
+        },
+        {
+          "id": "mat-19",
+          "title": "Matthew 19"
+        },
+        {
+          "id": "mat-20",
+          "title": "Matthew 20"
+        },
+        {
+          "id": "mat-21",
+          "title": "Matthew 21"
+        },
+        {
+          "id": "mat-22",
+          "title": "Matthew 22"
+        },
+        {
+          "id": "mat-23",
+          "title": "Matthew 23"
+        },
+        {
+          "id": "mat-24",
+          "title": "Matthew 24"
+        },
+        {
+          "id": "mat-25",
+          "title": "Matthew 25"
+        },
+        {
+          "id": "mat-26",
+          "title": "Matthew 26"
+        },
+        {
+          "id": "mat-27",
+          "title": "Matthew 27"
+        },
+        {
+          "id": "mat-28",
+          "title": "Matthew 28"
+        },
+        {
+          "id": "mrk-1",
+          "title": "Mark 1"
+        },
+        {
+          "id": "mrk-2",
+          "title": "Mark 2"
+        },
+        {
+          "id": "mrk-3",
+          "title": "Mark 3"
+        },
+        {
+          "id": "mrk-4",
+          "title": "Mark 4"
+        },
+        {
+          "id": "mrk-5",
+          "title": "Mark 5"
+        },
+        {
+          "id": "mrk-6",
+          "title": "Mark 6"
+        },
+        {
+          "id": "mrk-7",
+          "title": "Mark 7"
+        },
+        {
+          "id": "mrk-8",
+          "title": "Mark 8"
+        },
+        {
+          "id": "mrk-9",
+          "title": "Mark 9"
+        },
+        {
+          "id": "mrk-10",
+          "title": "Mark 10"
+        },
+        {
+          "id": "mrk-11",
+          "title": "Mark 11"
+        },
+        {
+          "id": "mrk-12",
+          "title": "Mark 12"
+        },
+        {
+          "id": "mrk-13",
+          "title": "Mark 13"
+        },
+        {
+          "id": "mrk-14",
+          "title": "Mark 14"
+        },
+        {
+          "id": "mrk-15",
+          "title": "Mark 15"
+        },
+        {
+          "id": "mrk-16",
+          "title": "Mark 16"
+        },
+        {
+          "id": "luk-1",
+          "title": "Luke 1"
+        },
+        {
+          "id": "luk-2",
+          "title": "Luke 2"
+        },
+        {
+          "id": "luk-3",
+          "title": "Luke 3"
+        },
+        {
+          "id": "luk-4",
+          "title": "Luke 4"
+        },
+        {
+          "id": "luk-5",
+          "title": "Luke 5"
+        },
+        {
+          "id": "luk-6",
+          "title": "Luke 6"
+        },
+        {
+          "id": "luk-7",
+          "title": "Luke 7"
+        },
+        {
+          "id": "luk-8",
+          "title": "Luke 8"
+        },
+        {
+          "id": "luk-9",
+          "title": "Luke 9"
+        },
+        {
+          "id": "luk-10",
+          "title": "Luke 10"
+        },
+        {
+          "id": "luk-11",
+          "title": "Luke 11"
+        },
+        {
+          "id": "luk-12",
+          "title": "Luke 12"
+        },
+        {
+          "id": "luk-13",
+          "title": "Luke 13"
+        },
+        {
+          "id": "luk-14",
+          "title": "Luke 14"
+        },
+        {
+          "id": "luk-15",
+          "title": "Luke 15"
+        },
+        {
+          "id": "luk-16",
+          "title": "Luke 16"
+        },
+        {
+          "id": "luk-17",
+          "title": "Luke 17"
+        },
+        {
+          "id": "luk-18",
+          "title": "Luke 18"
+        },
+        {
+          "id": "luk-19",
+          "title": "Luke 19"
+        },
+        {
+          "id": "luk-20",
+          "title": "Luke 20"
+        },
+        {
+          "id": "luk-21",
+          "title": "Luke 21"
+        },
+        {
+          "id": "luk-22",
+          "title": "Luke 22"
+        },
+        {
+          "id": "luk-23",
+          "title": "Luke 23"
+        },
+        {
+          "id": "luk-24",
+          "title": "Luke 24"
+        },
+        {
+          "id": "jhn-1",
+          "title": "John 1"
+        },
+        {
+          "id": "jhn-2",
+          "title": "John 2"
+        },
+        {
+          "id": "jhn-3",
+          "title": "John 3"
+        },
+        {
+          "id": "jhn-4",
+          "title": "John 4"
+        },
+        {
+          "id": "jhn-5",
+          "title": "John 5"
+        },
+        {
+          "id": "jhn-6",
+          "title": "John 6"
+        },
+        {
+          "id": "jhn-7",
+          "title": "John 7"
+        },
+        {
+          "id": "jhn-8",
+          "title": "John 8"
+        },
+        {
+          "id": "jhn-9",
+          "title": "John 9"
+        },
+        {
+          "id": "jhn-10",
+          "title": "John 10"
+        },
+        {
+          "id": "jhn-11",
+          "title": "John 11"
+        },
+        {
+          "id": "jhn-12",
+          "title": "John 12"
+        },
+        {
+          "id": "jhn-13",
+          "title": "John 13"
+        },
+        {
+          "id": "jhn-14",
+          "title": "John 14"
+        },
+        {
+          "id": "jhn-15",
+          "title": "John 15"
+        },
+        {
+          "id": "jhn-16",
+          "title": "John 16"
+        },
+        {
+          "id": "jhn-17",
+          "title": "John 17"
+        },
+        {
+          "id": "jhn-18",
+          "title": "John 18"
+        },
+        {
+          "id": "jhn-19",
+          "title": "John 19"
+        },
+        {
+          "id": "jhn-20",
+          "title": "John 20"
+        },
+        {
+          "id": "jhn-21",
+          "title": "John 21"
+        },
+        {
+          "id": "act-1",
+          "title": "Acts 1"
+        },
+        {
+          "id": "act-2",
+          "title": "Acts 2"
+        },
+        {
+          "id": "act-3",
+          "title": "Acts 3"
+        },
+        {
+          "id": "act-4",
+          "title": "Acts 4"
+        },
+        {
+          "id": "act-5",
+          "title": "Acts 5"
+        },
+        {
+          "id": "act-6",
+          "title": "Acts 6"
+        },
+        {
+          "id": "act-7",
+          "title": "Acts 7"
+        },
+        {
+          "id": "act-8",
+          "title": "Acts 8"
+        },
+        {
+          "id": "act-9",
+          "title": "Acts 9"
+        },
+        {
+          "id": "act-10",
+          "title": "Acts 10"
+        },
+        {
+          "id": "act-11",
+          "title": "Acts 11"
+        },
+        {
+          "id": "act-12",
+          "title": "Acts 12"
+        },
+        {
+          "id": "act-13",
+          "title": "Acts 13"
+        },
+        {
+          "id": "act-14",
+          "title": "Acts 14"
+        },
+        {
+          "id": "act-15",
+          "title": "Acts 15"
+        },
+        {
+          "id": "act-16",
+          "title": "Acts 16"
+        },
+        {
+          "id": "act-17",
+          "title": "Acts 17"
+        },
+        {
+          "id": "act-18",
+          "title": "Acts 18"
+        },
+        {
+          "id": "act-19",
+          "title": "Acts 19"
+        },
+        {
+          "id": "act-20",
+          "title": "Acts 20"
+        },
+        {
+          "id": "act-21",
+          "title": "Acts 21"
+        },
+        {
+          "id": "act-22",
+          "title": "Acts 22"
+        },
+        {
+          "id": "act-23",
+          "title": "Acts 23"
+        },
+        {
+          "id": "act-24",
+          "title": "Acts 24"
+        },
+        {
+          "id": "act-25",
+          "title": "Acts 25"
+        },
+        {
+          "id": "act-26",
+          "title": "Acts 26"
+        },
+        {
+          "id": "act-27",
+          "title": "Acts 27"
+        },
+        {
+          "id": "act-28",
+          "title": "Acts 28"
+        },
+        {
+          "id": "rom-1",
+          "title": "Romans 1"
+        },
+        {
+          "id": "rom-2",
+          "title": "Romans 2"
+        },
+        {
+          "id": "rom-3",
+          "title": "Romans 3"
+        },
+        {
+          "id": "rom-4",
+          "title": "Romans 4"
+        },
+        {
+          "id": "rom-5",
+          "title": "Romans 5"
+        },
+        {
+          "id": "rom-6",
+          "title": "Romans 6"
+        },
+        {
+          "id": "rom-7",
+          "title": "Romans 7"
+        },
+        {
+          "id": "rom-8",
+          "title": "Romans 8"
+        },
+        {
+          "id": "rom-9",
+          "title": "Romans 9"
+        },
+        {
+          "id": "rom-10",
+          "title": "Romans 10"
+        },
+        {
+          "id": "rom-11",
+          "title": "Romans 11"
+        },
+        {
+          "id": "rom-12",
+          "title": "Romans 12"
+        },
+        {
+          "id": "rom-13",
+          "title": "Romans 13"
+        },
+        {
+          "id": "rom-14",
+          "title": "Romans 14"
+        },
+        {
+          "id": "rom-15",
+          "title": "Romans 15"
+        },
+        {
+          "id": "rom-16",
+          "title": "Romans 16"
+        },
+        {
+          "id": "1co-1",
+          "title": "1 Corinthians 1"
+        },
+        {
+          "id": "1co-2",
+          "title": "1 Corinthians 2"
+        },
+        {
+          "id": "1co-3",
+          "title": "1 Corinthians 3"
+        },
+        {
+          "id": "1co-4",
+          "title": "1 Corinthians 4"
+        },
+        {
+          "id": "1co-5",
+          "title": "1 Corinthians 5"
+        },
+        {
+          "id": "1co-6",
+          "title": "1 Corinthians 6"
+        },
+        {
+          "id": "1co-7",
+          "title": "1 Corinthians 7"
+        },
+        {
+          "id": "1co-8",
+          "title": "1 Corinthians 8"
+        },
+        {
+          "id": "1co-9",
+          "title": "1 Corinthians 9"
+        },
+        {
+          "id": "1co-10",
+          "title": "1 Corinthians 10"
+        },
+        {
+          "id": "1co-11",
+          "title": "1 Corinthians 11"
+        },
+        {
+          "id": "1co-12",
+          "title": "1 Corinthians 12"
+        },
+        {
+          "id": "1co-13",
+          "title": "1 Corinthians 13"
+        },
+        {
+          "id": "1co-14",
+          "title": "1 Corinthians 14"
+        },
+        {
+          "id": "1co-15",
+          "title": "1 Corinthians 15"
+        },
+        {
+          "id": "1co-16",
+          "title": "1 Corinthians 16"
+        },
+        {
+          "id": "2co-1",
+          "title": "2 Corinthians 1"
+        },
+        {
+          "id": "2co-2",
+          "title": "2 Corinthians 2"
+        },
+        {
+          "id": "2co-3",
+          "title": "2 Corinthians 3"
+        },
+        {
+          "id": "2co-4",
+          "title": "2 Corinthians 4"
+        },
+        {
+          "id": "2co-5",
+          "title": "2 Corinthians 5"
+        },
+        {
+          "id": "2co-6",
+          "title": "2 Corinthians 6"
+        },
+        {
+          "id": "2co-7",
+          "title": "2 Corinthians 7"
+        },
+        {
+          "id": "2co-8",
+          "title": "2 Corinthians 8"
+        },
+        {
+          "id": "2co-9",
+          "title": "2 Corinthians 9"
+        },
+        {
+          "id": "2co-10",
+          "title": "2 Corinthians 10"
+        },
+        {
+          "id": "2co-11",
+          "title": "2 Corinthians 11"
+        },
+        {
+          "id": "2co-12",
+          "title": "2 Corinthians 12"
+        },
+        {
+          "id": "2co-13",
+          "title": "2 Corinthians 13"
+        },
+        {
+          "id": "gal-1",
+          "title": "Galatians 1"
+        },
+        {
+          "id": "gal-2",
+          "title": "Galatians 2"
+        },
+        {
+          "id": "gal-3",
+          "title": "Galatians 3"
+        },
+        {
+          "id": "gal-4",
+          "title": "Galatians 4"
+        },
+        {
+          "id": "gal-5",
+          "title": "Galatians 5"
+        },
+        {
+          "id": "gal-6",
+          "title": "Galatians 6"
+        },
+        {
+          "id": "eph-1",
+          "title": "Ephesians 1"
+        },
+        {
+          "id": "eph-2",
+          "title": "Ephesians 2"
+        },
+        {
+          "id": "eph-3",
+          "title": "Ephesians 3"
+        },
+        {
+          "id": "eph-4",
+          "title": "Ephesians 4"
+        },
+        {
+          "id": "eph-5",
+          "title": "Ephesians 5"
+        },
+        {
+          "id": "eph-6",
+          "title": "Ephesians 6"
+        },
+        {
+          "id": "php-1",
+          "title": "Philippians 1"
+        },
+        {
+          "id": "php-2",
+          "title": "Philippians 2"
+        },
+        {
+          "id": "php-3",
+          "title": "Philippians 3"
+        },
+        {
+          "id": "php-4",
+          "title": "Philippians 4"
+        },
+        {
+          "id": "col-1",
+          "title": "Colossians 1"
+        },
+        {
+          "id": "col-2",
+          "title": "Colossians 2"
+        },
+        {
+          "id": "col-3",
+          "title": "Colossians 3"
+        },
+        {
+          "id": "col-4",
+          "title": "Colossians 4"
+        },
+        {
+          "id": "1th-1",
+          "title": "1 Thessalonians 1"
+        },
+        {
+          "id": "1th-2",
+          "title": "1 Thessalonians 2"
+        },
+        {
+          "id": "1th-3",
+          "title": "1 Thessalonians 3"
+        },
+        {
+          "id": "1th-4",
+          "title": "1 Thessalonians 4"
+        },
+        {
+          "id": "1th-5",
+          "title": "1 Thessalonians 5"
+        },
+        {
+          "id": "2th-1",
+          "title": "2 Thessalonians 1"
+        },
+        {
+          "id": "2th-2",
+          "title": "2 Thessalonians 2"
+        },
+        {
+          "id": "2th-3",
+          "title": "2 Thessalonians 3"
+        },
+        {
+          "id": "1ti-1",
+          "title": "1 Timothy 1"
+        },
+        {
+          "id": "1ti-2",
+          "title": "1 Timothy 2"
+        },
+        {
+          "id": "1ti-3",
+          "title": "1 Timothy 3"
+        },
+        {
+          "id": "1ti-4",
+          "title": "1 Timothy 4"
+        },
+        {
+          "id": "1ti-5",
+          "title": "1 Timothy 5"
+        },
+        {
+          "id": "1ti-6",
+          "title": "1 Timothy 6"
+        },
+        {
+          "id": "2ti-1",
+          "title": "2 Timothy 1"
+        },
+        {
+          "id": "2ti-2",
+          "title": "2 Timothy 2"
+        },
+        {
+          "id": "2ti-3",
+          "title": "2 Timothy 3"
+        },
+        {
+          "id": "2ti-4",
+          "title": "2 Timothy 4"
+        },
+        {
+          "id": "tit-1",
+          "title": "Titus 1"
+        },
+        {
+          "id": "tit-2",
+          "title": "Titus 2"
+        },
+        {
+          "id": "tit-3",
+          "title": "Titus 3"
+        },
+        {
+          "id": "phm-1",
+          "title": "Philemon 1"
+        },
+        {
+          "id": "heb-1",
+          "title": "Hebrews 1"
+        },
+        {
+          "id": "heb-2",
+          "title": "Hebrews 2"
+        },
+        {
+          "id": "heb-3",
+          "title": "Hebrews 3"
+        },
+        {
+          "id": "heb-4",
+          "title": "Hebrews 4"
+        },
+        {
+          "id": "heb-5",
+          "title": "Hebrews 5"
+        },
+        {
+          "id": "heb-6",
+          "title": "Hebrews 6"
+        },
+        {
+          "id": "heb-7",
+          "title": "Hebrews 7"
+        },
+        {
+          "id": "heb-8",
+          "title": "Hebrews 8"
+        },
+        {
+          "id": "heb-9",
+          "title": "Hebrews 9"
+        },
+        {
+          "id": "heb-10",
+          "title": "Hebrews 10"
+        },
+        {
+          "id": "heb-11",
+          "title": "Hebrews 11"
+        },
+        {
+          "id": "heb-12",
+          "title": "Hebrews 12"
+        },
+        {
+          "id": "heb-13",
+          "title": "Hebrews 13"
+        },
+        {
+          "id": "jas-1",
+          "title": "James 1"
+        },
+        {
+          "id": "jas-2",
+          "title": "James 2"
+        },
+        {
+          "id": "jas-3",
+          "title": "James 3"
+        },
+        {
+          "id": "jas-4",
+          "title": "James 4"
+        },
+        {
+          "id": "jas-5",
+          "title": "James 5"
+        },
+        {
+          "id": "1pe-1",
+          "title": "1 Peter 1"
+        },
+        {
+          "id": "1pe-2",
+          "title": "1 Peter 2"
+        },
+        {
+          "id": "1pe-3",
+          "title": "1 Peter 3"
+        },
+        {
+          "id": "1pe-4",
+          "title": "1 Peter 4"
+        },
+        {
+          "id": "1pe-5",
+          "title": "1 Peter 5"
+        },
+        {
+          "id": "2pe-1",
+          "title": "2 Peter 1"
+        },
+        {
+          "id": "2pe-2",
+          "title": "2 Peter 2"
+        },
+        {
+          "id": "2pe-3",
+          "title": "2 Peter 3"
+        },
+        {
+          "id": "1jn-1",
+          "title": "1 John 1"
+        },
+        {
+          "id": "1jn-2",
+          "title": "1 John 2"
+        },
+        {
+          "id": "1jn-3",
+          "title": "1 John 3"
+        },
+        {
+          "id": "1jn-4",
+          "title": "1 John 4"
+        },
+        {
+          "id": "1jn-5",
+          "title": "1 John 5"
+        },
+        {
+          "id": "2jn-1",
+          "title": "2 John 1"
+        },
+        {
+          "id": "3jn-1",
+          "title": "3 John 1"
+        },
+        {
+          "id": "jud-1",
+          "title": "Jude 1"
+        },
+        {
+          "id": "rev-1",
+          "title": "Revelation 1"
+        },
+        {
+          "id": "rev-2",
+          "title": "Revelation 2"
+        },
+        {
+          "id": "rev-3",
+          "title": "Revelation 3"
+        },
+        {
+          "id": "rev-4",
+          "title": "Revelation 4"
+        },
+        {
+          "id": "rev-5",
+          "title": "Revelation 5"
+        },
+        {
+          "id": "rev-6",
+          "title": "Revelation 6"
+        },
+        {
+          "id": "rev-7",
+          "title": "Revelation 7"
+        },
+        {
+          "id": "rev-8",
+          "title": "Revelation 8"
+        },
+        {
+          "id": "rev-9",
+          "title": "Revelation 9"
+        },
+        {
+          "id": "rev-10",
+          "title": "Revelation 10"
+        },
+        {
+          "id": "rev-11",
+          "title": "Revelation 11"
+        },
+        {
+          "id": "rev-12",
+          "title": "Revelation 12"
+        },
+        {
+          "id": "rev-13",
+          "title": "Revelation 13"
+        },
+        {
+          "id": "rev-14",
+          "title": "Revelation 14"
+        },
+        {
+          "id": "rev-15",
+          "title": "Revelation 15"
+        },
+        {
+          "id": "rev-16",
+          "title": "Revelation 16"
+        },
+        {
+          "id": "rev-17",
+          "title": "Revelation 17"
+        },
+        {
+          "id": "rev-18",
+          "title": "Revelation 18"
+        },
+        {
+          "id": "rev-19",
+          "title": "Revelation 19"
+        },
+        {
+          "id": "rev-20",
+          "title": "Revelation 20"
+        },
+        {
+          "id": "rev-21",
+          "title": "Revelation 21"
+        },
+        {
+          "id": "rev-22",
+          "title": "Revelation 22"
+        }
+      ],
+      "chapters_read": 1402,
+      "edition": {
+        "edition_id": "ebible:engwebu@4ff9cfc75039",
+        "source": "eBible.org",
+        "source_url": "https://ebible.org/find/show.php?id=engwebu",
+        "source_revision": "4ff9cfc75039",
+        "source_released": "2026-11-24",
+        "source_file": "engwebu_readaloud.zip",
+        "source_sha256": "4ff9cfc75039542f3c96356beb21dedf3c5127ca142604b49e8b9f35eb22d52a",
+        "source_bytes": 2421662,
+        "transcription": [
+          "https://ebible.org/Scriptures/engwebu_readaloud.zip"
+        ],
+        "changes": [
+          "The publisher’s read-aloud text is packaged as EPUB with chapter navigation. The Scripture wording and punctuation are unchanged. The source omits verse numbers, introductions, and footnotes."
+        ],
+        "selection": null
+      },
+      "file": "works/world-english-bible.epub",
+      "bytes": 2409829,
+      "sha256": "af9d497d6361b69dbce6ff297ab85df5e494521df165ff8f038828b2429fc686",
+      "text_version": 1,
+      "cover": {
+        "file": "covers/world-english-bible.jpg",
+        "bytes": 29952,
+        "sha256": "b32c12f9f57cff7f386c5bce95dda848b39431d7b3f45cbd25c1c1e92a02922c",
+        "artwork": "An original sunrise landscape by TTSNative",
+        "artist_died": null,
+        "rights": "Dedicated to the public domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).",
+        "design": "Original TTSNative illustration (scripts/library/artwork/world-english-bible.svg)"
+      },
+      "cover_note": null,
+      "rights": {
+        "status": "public-domain-us",
+        "permits": {
+          "redistribution": true,
+          "modification": true,
+          "commercial": true,
+          "performance": true
+        },
+        "attribution_required": false,
+        "us_basis": "The translation team dedicated this text to the public domain.",
+        "scope": "Public domain by dedication. The publisher explicitly permits redistribution and public reading.",
+        "basis": "eBible.org publishes the World English Bible Updated as a public-domain translation.",
+        "licence": "Public-domain dedication by the World English Bible translation team",
+        "licence_url": "https://ebible.org/engwebu/copyright.htm",
+        "evidence": [
+          "https://ebible.org/engwebu/copyright.htm",
+          "https://worldenglish.bible/",
+          "copr.htm in the pinned eBible.org read-aloud archive, dated 2026-11-24"
+        ],
+        "verified_on": "2026-12-03",
+        "attribution": "World English Bible Updated Scripture text from eBible.org.",
+        "trademark_note": "World English Bible is eBible.org’s trademark and identifies the faithful Scripture text."
+      },
+      "featured": null,
+      "preset_version": null,
+      "download_url": "https://raw.githubusercontent.com/carsonmcrae/ttsnative/v2.6.0-books.1/apps/server/src/ltts/library/works/world-english-bible.epub",
+      "text_chars": 4921093
     }
   ]
 }

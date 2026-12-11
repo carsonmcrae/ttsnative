@@ -17,7 +17,9 @@ import { closeOnly, Dialog } from '@/components/ui/Dialog';
 import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Textarea } from '@/components/ui/Field';
+import { EDITOR_TAB_HINT, editorTabMode } from '@/lib/editorTab';
 import { keyedItems } from '@/lib/keyedItems';
+import { indentMarkdownTextarea } from '@/lib/markdownIndent';
 
 type MarkdownPreview = components['schemas']['MarkdownPreview'];
 type ReadingPreview = components['schemas']['MarkdownReadingPreview'];
@@ -80,14 +82,22 @@ function ReviewEditor({
   refresh,
   reset,
 }: Readonly<EditorProps>) {
+  const [tabMode] = useState(editorTabMode);
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-3">
-        <Field label="Markdown source">
-          {({ id }) => (
+        <Field label="Markdown source" hint={EDITOR_TAB_HINT}>
+          {({ id, describedBy }) => (
             <Textarea
               id={id}
+              aria-describedby={describedBy}
               value={text}
+              onBlur={tabMode.reset}
+              onKeyDown={(event) => {
+                const direction = tabMode.handle(event.nativeEvent);
+                if (direction)
+                  indentMarkdownTextarea(event.currentTarget, direction === 'outdent', onChange);
+              }}
               onChange={(event) => onChange(event.target.value)}
               disabled={saving}
               className="h-80 font-mono"
@@ -331,6 +341,9 @@ export function MarkdownReviewDialog({
     <Dialog
       open
       onOpenChange={closeOnly(saving ? () => undefined : close)}
+      onEscapeKeyDown={(event) => {
+        if (changed || event.target instanceof HTMLTextAreaElement) event.preventDefault();
+      }}
       title={title}
       description={description}
       size="xl"
