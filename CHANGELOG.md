@@ -116,6 +116,7 @@ All notable changes to this project are documented here. The format follows
 - TTSNative asks you to save an unsaved Writing Desk draft before closing or updating the Windows app.
 - Find automatic update backups in Backup & recovery with the version that created them.
 - Automatic update backup rotation keeps the three latest verified copies and preserves backups you make yourself.
+- Update the optional offline dictation engine. If you set it up before, use **Download offline dictation** to install the replacement runtime. TTSNative can reuse your verified English model.
 
 ### Technical
 
