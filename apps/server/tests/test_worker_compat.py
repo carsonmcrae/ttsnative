@@ -36,7 +36,7 @@ def compat() -> ModuleType:
 def test_the_runtime_is_loaded_by_full_path_before_anything_looks_for_it_by_name(
     compat: ModuleType, tmp_path: Path
 ) -> None:
-    for name in ("vcruntime140.dll", "msvcp140.dll", "msvcp140_1.dll"):  # no vcruntime140_1.dll in this folder
+    for name in ("vcruntime140.dll", "msvcp140.dll", "msvcp140_1.dll", "msvcp140_atomic_wait.dll"):
         (tmp_path / name).write_bytes(b"")
     asked: list[str] = []
 
@@ -46,8 +46,12 @@ def test_the_runtime_is_loaded_by_full_path_before_anything_looks_for_it_by_name
             raise OSError("not a valid Win32 application")
 
     loaded = compat.preload_vc_runtime(str(tmp_path), (lambda name: name == "vcruntime140.dll", load))
-    assert loaded == ["msvcp140.dll"]  # Python already had vcruntime140.dll, and msvcp140_1.dll wouldn't load
-    assert asked == [str(tmp_path / "msvcp140.dll"), str(tmp_path / "msvcp140_1.dll")]
+    assert loaded == ["msvcp140.dll", "msvcp140_atomic_wait.dll"]
+    assert asked == [
+        str(tmp_path / "msvcp140.dll"),
+        str(tmp_path / "msvcp140_1.dll"),
+        str(tmp_path / "msvcp140_atomic_wait.dll"),
+    ]
     assert compat.VC_RUNTIME_DIR_ENV == "LTTS_VC_RUNTIME_DIR"
 
 

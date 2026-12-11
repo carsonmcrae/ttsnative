@@ -26,7 +26,8 @@ from ltts.errors import EngineUnavailableError
 # PyTorch needs the Visual C++ runtime, which a Windows PC lacks until something installs Microsoft's
 # redistributable, and the worker's Python ships only part of it; the desktop app's runtime ships it whole.
 VC_RUNTIME_DLL = "msvcp140.dll"
-VC_RUNTIME_DLLS = ("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll")
+BASE_VC_RUNTIME_DLLS = ("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll")
+VC_RUNTIME_DLLS = (*BASE_VC_RUNTIME_DLLS, "msvcp140_atomic_wait.dll")
 VC_RUNTIME_DIR_ENV = "LTTS_VC_RUNTIME_DIR"
 WORKER_MODULE = "ltts_chatterbox_worker"
 _BOOTSTRAP = (

@@ -75,8 +75,8 @@ Runtime dependencies only (development tooling is not distributed). Model weight
 | @radix-ui/react-visually-hidden@1.2.13 | MIT |  |
 | @radix-ui/rect@1.1.3 | MIT |  |
 | @remix-run/route-pattern@0.22.1 | MIT |  |
-| @tanstack/query-core@5.108.3 | MIT |  |
-| @tanstack/react-query@5.108.3 | MIT |  |
+| @tanstack/query-core@5.108.4 | MIT |  |
+| @tanstack/react-query@5.108.4 | MIT |  |
 | @tauri-apps/api@2.12.5 | Apache-2.0 OR MIT |  |
 | @tiptap/core@3.35.0 | MIT |  |
 | @tiptap/extension-blockquote@3.35.0 | MIT |  |
@@ -109,7 +109,7 @@ Runtime dependencies only (development tooling is not distributed). Model weight
 | detect-node-es@1.1.0 | MIT |  |
 | get-nonce@1.0.1 | MIT |  |
 | linkifyjs@4.4.0 | MIT |  |
-| lucide-react@1.78.0 | ISC |  |
+| lucide-react@1.81.0 | ISC |  |
 | orderedmap@2.1.1 | MIT |  |
 | prosemirror-changeset@2.4.6 | MIT |  |
 | prosemirror-commands@1.7.2 | MIT |  |
@@ -128,7 +128,7 @@ Runtime dependencies only (development tooling is not distributed). Model weight
 | react-dom@19.3.1 | MIT |  |
 | react-remove-scroll-bar@2.3.8 | MIT |  |
 | react-remove-scroll@2.7.2 | MIT |  |
-| react-router@8.5.2 | MIT |  |
+| react-router@8.5.3 | MIT |  |
 | react-style-singleton@2.2.3 | MIT |  |
 | react@19.3.1 | MIT |  |
 | rope-sequence@1.3.4 | MIT |  |
@@ -158,7 +158,7 @@ Runtime dependencies only (development tooling is not distributed). Model weight
 | flatbuffers==25.12.19 | Apache Software License |  |
 | h11==0.16.0 | MIT License |  |
 | httpcore==1.0.9 | BSD-3-Clause |  |
-| httpx==0.28.1 | BSD License |  |
+| httpx==0.29.0 | BSD-3-Clause |  |
 | idna==3.20 | BSD-3-Clause |  |
 | joblib==1.6.0 | BSD-3-Clause |  |
 | kokoro-onnx==0.6.1 | MIT (upstream LICENSE; not in package metadata) |  |

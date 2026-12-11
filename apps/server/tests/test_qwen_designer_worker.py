@@ -251,7 +251,8 @@ def test_entry_point_keeps_protocol_handle_and_forces_offline_before_loading_mod
     redirect.assert_called_once_with(2, 1)
     assert os.environ["HF_HUB_OFFLINE"] == os.environ["TRANSFORMERS_OFFLINE"] == "1"
     assert os.environ["HF_HUB_DISABLE_TELEMETRY"] == "1"
-    assert load.call_count == (3 if load_dlls else 0)
+    expected = ["vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll", "msvcp140_atomic_wait.dll"] if load_dlls else []
+    assert [Path(call.args[0]).name for call in load.call_args_list] == expected
     assert json.loads(out.getvalue()) == {"id": 1, "ok": True, "device": "cuda"}
 
 
