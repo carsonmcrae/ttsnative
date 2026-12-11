@@ -293,7 +293,7 @@ def main():
     cli.add_argument("--modern", type=Path)
     cli.add_argument("--output", type=Path, required=True)
     cli.add_argument("--samples", type=Path)
-    cli.add_argument("--source-schema", type=int, choices=(16, 17, 20))
+    cli.add_argument("--source-schema", type=int, choices=(16, 17, 20, 25))
     args = cli.parse_args()
     require(os.name == "nt", "Run inside the dedicated Windows test guest")
     system = subprocess.check_output(

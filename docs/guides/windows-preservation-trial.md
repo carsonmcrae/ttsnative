@@ -14,13 +14,13 @@ source. Attach the verified source installer and the exact prepared candidate in
 read-only media. Record both hashes and the source installer version. After installation, record
 the source installer's `DisplayVersion` from Windows and retain its installation record.
 
-Stage Python 3.12, the two `scripts/desktop/preservation_*.py` files, and the repository's synthetic sample PDF, DOCX and EPUB under `samples`. Open the published Windows app and verify the local port in the app. Run the following inside the disposable guest from a fresh results folder. Substitute the correct port and the schema for the published source version. Avoid touching Library during the captures, and retain each failed trial separately.
+Stage Python 3.12, the two `scripts/desktop/preservation_*.py` files, and the repository's synthetic sample PDF, DOCX and EPUB under `samples`. Open the published Windows app and verify the local port in the app. Run the following inside the disposable guest from a fresh results folder. For the 2.6.0 trials use source schema 25 for published 2.5.0, 16 for 2.1.0, and 17 for 2.2.0. Avoid touching Library during the captures, and retain each failed trial separately.
 
 ```powershell
 $tool = 'D:\trial'
 $port = 8770
 $data = "$env:LOCALAPPDATA\com.ttsnative.desktop\data"
-python "$tool\preservation_fixture.py" seed --port $port --samples "$tool\samples" --source-schema 20 --output fixture.json
+python "$tool\preservation_fixture.py" seed --port $port --samples "$tool\samples" --source-schema 25 --output fixture.json
 python "$tool\preservation_fixture.py" exercise --port $port --fixture fixture.json --output before-open.json
 ```
 
