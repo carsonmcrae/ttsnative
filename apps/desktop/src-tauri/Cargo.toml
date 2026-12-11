@@ -27,10 +27,10 @@ test-hooks = []
 store = []
 
 [build-dependencies]
-tauri-build = { version = "=2.7.6", features = [] }
+tauri-build = { version = "=2.8.0", features = [] }
 
 [dependencies]
-tauri = { version = "=2.12.7", features = [] }
+tauri = { version = "=2.13.0", features = [] }
 tauri-plugin-opener = "=2.7.3"
 tauri-plugin-single-instance = "=2.5.5"
 # Without the default "zip" feature: updates are signed .exe installers, never zip archives.

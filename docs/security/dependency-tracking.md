@@ -33,28 +33,35 @@ and a review date. Qualify native Linux/BSD desktop builds separately.
 
 ## Desktop Rust lockfile
 
-The certified Windows x64 Direct and Store builds compiled none of these six crates. The Windows
+The previously certified Windows x64 Direct and Store builds compiled none of the six crates in the historical review. The Windows
 Cargo audit applies to the x64 Windows graph. The full lock also includes target-specific and
 inactive optional paths. Native Linux/BSD GTK and D-Bus dependencies still need platform-specific
 qualification. [Direct build](https://github.com/carsonmcrae/ttsnative/actions/runs/47035987919/job/144012385308) ·
 [Store build](https://github.com/carsonmcrae/ttsnative/actions/runs/47035987919/job/144012385245) ·
 [Windows Cargo audit](https://github.com/carsonmcrae/ttsnative/actions/runs/47035763480/job/144011421615)
 
-| Advisory and version                                                                                 | TTSNative dependency path and exposure                                                                                 | Owner, earliest eligibility, next review and resolution                                                                                                                                                                                                                                        |
-| ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [RUSTSEC-2024-0429](https://rustsec.org/advisories/RUSTSEC-2024-0429.html), `glib` 0.18.5            | Tauri, Wry and related GTK/WebKit crates. Native Linux/BSD runtime unsoundness.                                        | Maintainer and Tauri. Tauri 2.13.0 clears cooldown on **December 12 at 7:31 a.m.**, also the next review. Confirm all resolved `glib` versions are at least 0.20, run target builds and smoke checks. Tracked for Windows, blocking for a new native distribution using the affected GTK path. |
-| [RUSTSEC-2024-0370](https://rustsec.org/advisories/RUSTSEC-2024-0370.html), `proc-macro-error` 1.0.4 | GTK macro crates. Unmaintained Linux/BSD build-time tooling.                                                           | Maintainer and Tauri. Same December 12 eligibility and review. Confirm absence from the regenerated lock and qualify the relevant target build.                                                                                                                                                |
-| [RUSTSEC-2026-0371](https://rustsec.org/advisories/RUSTSEC-2026-0371.html), `zbus_names` 4.3.4       | `zbus` and `zbus_macros` 5.19 through opener and single-instance. Unmaintained Linux/BSD D-Bus dependency.             | Maintainer and Tauri plugins. Earliest after both compatible releases clear cooldown. Review **January 4, 2027**. Move both plugin paths to `zbus` 6, confirm old names package is absent, check opener and second-instance forwarding.                                                        |
-| [RUSTSEC-2026-0370](https://rustsec.org/advisories/RUSTSEC-2026-0370.html), `zvariant` 5.15.0        | The same plugin paths through `zbus`. Unmaintained Linux/BSD wire-format library.                                      | Maintainer and Tauri plugins. Same eligibility and January 4 review. Require both migrations and removal of the standalone wire crate.                                                                                                                                                         |
-| [RUSTSEC-2026-0372](https://rustsec.org/advisories/RUSTSEC-2026-0372.html), `zvariant_derive` 5.15.0 | `zvariant` on the same paths. Unmaintained Linux/BSD build-time derives.                                               | Maintainer and Tauri plugins. Same eligibility and January 4 review. Require both migrations and removal of the standalone derive crate.                                                                                                                                                       |
-| [RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543.html), `chrono` 0.4.45          | `tauri-utils` through `serde_with`. Unmaintained optional lockfile edge. The verified Windows builds omit the feature. | Maintainer and upstream Cargo or serde_with. Earliest after a compatible stable release and cooldown. Review December 12. Resolve when the optional crate is absent from the actual lock and the supported targets still build.                                                                |
+| Advisory and version                                                                                 | TTSNative dependency path and exposure                                                                                 | Owner, earliest eligibility, next review and resolution                                                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [RUSTSEC-2024-0429](https://rustsec.org/advisories/RUSTSEC-2024-0429.html), `glib` 0.18.5            | Tauri, Wry and related GTK/WebKit crates. Native Linux/BSD runtime unsoundness.                                        | The Tauri 2.13.0 lock resolves `glib` 0.22.11. Confirm the integrated scan and complete target builds and smoke checks before a new native distribution.                                                                                |
+| [RUSTSEC-2024-0370](https://rustsec.org/advisories/RUSTSEC-2024-0370.html), `proc-macro-error` 1.0.4 | GTK macro crates. Unmaintained Linux/BSD build-time tooling.                                                           | The Tauri 2.13.0 lock no longer includes `proc-macro-error`. Confirm the integrated scan and qualify the relevant target build.                                                                                                         |
+| [RUSTSEC-2026-0371](https://rustsec.org/advisories/RUSTSEC-2026-0371.html), `zbus_names` 4.3.4       | `zbus` and `zbus_macros` 5.19 through opener and single-instance. Unmaintained Linux/BSD D-Bus dependency.             | Maintainer and Tauri plugins. Earliest after both compatible releases clear cooldown. Review **January 4, 2027**. Move both plugin paths to `zbus` 6, confirm old names package is absent, check opener and second-instance forwarding. |
+| [RUSTSEC-2026-0370](https://rustsec.org/advisories/RUSTSEC-2026-0370.html), `zvariant` 5.15.0        | The same plugin paths through `zbus`. Unmaintained Linux/BSD wire-format library.                                      | Maintainer and Tauri plugins. Same eligibility and January 4 review. Require both migrations and removal of the standalone wire crate.                                                                                                  |
+| [RUSTSEC-2026-0372](https://rustsec.org/advisories/RUSTSEC-2026-0372.html), `zvariant_derive` 5.15.0 | `zvariant` on the same paths. Unmaintained Linux/BSD build-time derives.                                               | Maintainer and Tauri plugins. Same eligibility and January 4 review. Require both migrations and removal of the standalone derive crate.                                                                                                |
+| [RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543.html), `chrono` 0.4.45          | `tauri-utils` through `serde_with`. Unmaintained optional lockfile edge. The verified Windows builds omit the feature. | Maintainer and upstream Cargo or serde_with. Earliest after a compatible stable release and cooldown. Review December 12. Resolve when the optional crate is absent from the actual lock and the supported targets still build.         |
 
 The December 10 dependency rollup uses filelock 4.3.0 for both the server and Chatterbox.
-The affected npm parents allow minimatch 11.0.5, which is outside the affected
-11.0.6–11.0.9 range in [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w).
-The overrides apply only to those parents. Recheck after 11.0.10 clears cooldown
-on December 14 at 1:39 p.m. Central and remove the overrides once normal resolution
-retains an unaffected version.
+For the December 11 rollup, the maintainer approved early qualification for Tauri 2.13.0,
+`actions/setup-node` 7.2.0, and minimatch 11.0.12. The Tauri pin requires `tauri-build` 2.8.0
+and the matching Tauri family in Cargo.lock. The ordinary dependency age policy remains in place.
+
+The ESLint and TypeScript ESLint build-tool overrides resolve to minimatch 11.0.12. This fixes
+[GHSA-cf2h-pxjq-68xw](https://github.com/advisories/GHSA-cf2h-pxjq-68xw),
+[GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4),
+[GHSA-hqmv-qgp3-jx75](https://github.com/advisories/GHSA-hqmv-qgp3-jx75),
+[GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w), and the newer
+[upstream matcher-cache advisory](https://github.com/isaacs/minimatch/security/advisories/GHSA-49wm-jrhm-7jr8).
+Recheck after 11.0.12 clears cooldown on December 22 at 12:07 p.m. Central. Remove the scoped
+overrides when normal resolution retains an unaffected version on all three paths.
 
 The December 10 locked-Python gate also found `orjson` 3.12.0 through the worker's
 locked Gradio graph, marked `sys_platform == 'never'` in both exported Chatterbox
@@ -71,8 +78,7 @@ release was 3.13.0 at review. The maintainer owns the next review when an unaffe
 release or compatible upstream dependency change is available. Require a fresh audit
 of both extras and the Windows pack, plus normal runtime qualification.
 
-After cooldown, resolve the Tauri update with Cargo and capture the feature-aware graph for
-Windows, native Linux/BSD and macOS. Audit both the regenerated lock and the Windows target. Use
+The regenerated Tauri 2.13.0 lock clears the two GTK findings. The locked Windows x64 graph also excludes the four remaining D-Bus and Chrono entries. Keep Scorecard #28 open until the remaining paths are fixed and a successful scan of main confirms resolution. For release acceptance, audit both the lock and the Windows target. Use
 clean Direct and Store builds to verify WebView2 startup and recovery, opener routing, single-instance
 forwarding, shutdown, and the channel-appropriate updater path. Require native launch, GTK and
 session-bus checks before changing native Linux/BSD availability. The Tauri 2.13 upstream lock is
