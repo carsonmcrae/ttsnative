@@ -109,6 +109,7 @@ All notable changes to this project are documented here. The format follows
 - Retrying narration after an interrupted voice change now uses the full fine-tuned voice.
 - The app waits briefly for an unresponsive voice engine to exit before continuing.
 - Voice requests can finish when an optional voice engine prints unexpected output.
+- Windows installations include the Microsoft runtime library required to start Chatterbox and Voice Designer on a clean PC. Narration using these engines also works from the browser and paired phones when the Windows host has the engine installed.
 
 ### Security
 
@@ -175,6 +176,7 @@ All notable changes to this project are documented here. The format follows
 - Expand the website’s voice audition and offer on-device and online browser voices in one picker, with a compact scrolling menu and confirmation for online playback. Add blog search, date sorting, pagination, article artwork, and a proofreading guide. The homepage reader accepts pasted text with a character count and length limits.
 - Align the blog controls and identify the homepage recordings as Kokoro voices from the Windows app.
 - Correct the published 2.5.0 SQLite schema used to validate Windows upgrade evidence.
+- Update Windows Tauri, the server HTTP client and the web build and test dependencies. Match the Vitest and Testing Library versions so DOM assertions stay typed and verified. Patch build-only minimatch advisories and update the pinned Node setup action.
 
 ## [2.5.0] - 2026-12-01
 
