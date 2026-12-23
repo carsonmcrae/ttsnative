@@ -1,0 +1,137 @@
+# Build and attest the native wheels for the reviewed Pillow 13.0.0 backport.
+name: Pillow backport wheels
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['codex/2.6.0-security-backports']
+    paths:
+      - '.github/workflows/pillow-backport.yml'
+      - 'scripts/pillow-backport/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Wheel (${{ matrix.id }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: windows-x64
+            runner: windows-2025
+            architecture: AMD64
+            build: cp311-win_amd64
+          - id: linux-x64
+            runner: ubuntu-24.04
+            platform: linux
+            architecture: x86_64
+            build: cp311-manylinux_x86_64
+          - id: linux-arm64
+            runner: ubuntu-24.04-arm
+            platform: linux
+            architecture: aarch64
+            build: cp311-manylinux_aarch64
+          - id: macos-x64
+            runner: macos-26-intel
+            platform: macos
+            architecture: x86_64
+            build: cp311-macosx_x86_64
+            macos_target: '10.10'
+          - id: macos-arm64
+            runner: macos-15
+            platform: macos
+            architecture: arm64
+            build: cp311-macosx_arm64
+            macos_target: '11.0'
+    env:
+      CIBW_BUILD: ${{ matrix.build }}
+      CIBW_ARCHS: ${{ matrix.architecture }}
+      CIBW_TEST_EXTRAS: ''
+      CIBW_TEST_REQUIRES: ''
+      CIBW_TEST_COMMAND: 'python "{project}/ttsnative-backport-smoke.py"'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: python-pillow/Pillow
+          ref: 293218ad059d994baf1777d882911bed6a49704a # 13.0.0
+          path: pillow-source
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Prepare verified source and the upstream wheel builder
+        run: |
+          python scripts/pillow-backport/prepare.py apply pillow-source scripts/pillow-backport/smoke.py
+          python -m pip install --disable-pip-version-check -r pillow-source/.ci/requirements-cibw.txt
+      - name: Build and smoke-test native Unix wheel
+        if: runner.os != 'Windows'
+        working-directory: pillow-source
+        env:
+          CIBW_PLATFORM: ${{ matrix.platform }}
+          MACOSX_DEPLOYMENT_TARGET: ${{ matrix.macos_target }}
+        run: python -m cibuildwheel --output-dir wheelhouse
+      - name: Build and smoke-test native Windows wheel
+        if: runner.os == 'Windows'
+        working-directory: pillow-source
+        env:
+          CIBW_BEFORE_ALL: '{package}\winbuild\build\build_dep_all.cmd'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $nasm = Join-Path $env:RUNNER_TEMP 'nasm-2.16.03-win64.zip'
+          Invoke-WebRequest -Uri 'https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/win64/nasm-2.16.03-win64.zip' -OutFile $nasm
+          if ((Get-FileHash -LiteralPath $nasm).Hash -ne '3EE4782247BCB874378D02F7EAB4E294A84D3D15F3F6EE2DE2F47A46AA7226E6') {
+            throw 'NASM did not match the pinned upstream SHA-256'
+          }
+          Expand-Archive -LiteralPath $nasm -DestinationPath $env:RUNNER_TEMP
+          $env:Path = (Join-Path $env:RUNNER_TEMP 'nasm-2.16.03') + [IO.Path]::PathSeparator + $env:Path
+          python winbuild/build_prepare.py -v --no-imagequant --architecture=AMD64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $license = [IO.File]::OpenWrite((Resolve-Path -LiteralPath 'LICENSE').Path)
+          try {
+            $license.Seek(0, [IO.SeekOrigin]::End) | Out-Null
+            foreach ($file in Get-ChildItem -LiteralPath 'winbuild/build/license' -File) {
+              if ($file.BaseName -match '^(fribidi|libimagequant)') { continue }
+              $license.Write([Text.Encoding]::UTF8.GetBytes("`n===== $($file.BaseName) =====`n`n"))
+              $license.Write([IO.File]::ReadAllBytes($file.FullName))
+            }
+          } finally {
+            $license.Dispose()
+          }
+          cmd.exe /d /c 'call winbuild\build\build_env.cmd && python -m cibuildwheel --output-dir wheelhouse'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Record wheel provenance and checksums
+        run: python scripts/pillow-backport/prepare.py record pillow-source/ttsnative-backport-provenance.json pillow-source/wheelhouse
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pillow-backport-${{ matrix.id }}
+          path: pillow-source/wheelhouse/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
+
+  attest:
+    name: Attest the tested wheels
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: pillow-backport-*
+          path: wheels
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: wheels/**/*.whl
