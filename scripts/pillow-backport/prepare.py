@@ -21,7 +21,7 @@ FIX = "f1d7ae17507a9131ee5f7599dd045a6ef4d40e08"
 SOURCE = "src/_imagingmath.c"
 VERSION = "13.0.0+ttsnative.1"
 PATCH_SHA256 = "d0b302e442757867a2ddb4ce942f34c9e2017e21a43e782435e19f08ea2f991a"
-PATCHED_SOURCE_SHA256 = "f76036062f9ee3f82398cf50856a5653e9ed38671b2fd5b1e9df888c179ea8ec"
+PATCHED_SOURCE_SHA256 = "d697d3af7939a965bd9d1d8778b4e5a65d9393cbaa9b74f8146e1f6a3de7d1dc"
 SOURCE_DIGESTS = {
     BASE: "ec159e5f604c49120db05879aecb50bf18e69a9ec71e1d765fb2315cfe5712a9",
     PARENT: "6dcdc24a1f62a49b4002a09c25cfb50e4f04355a21f61c71439e8e274d2ee885",
@@ -61,8 +61,9 @@ def apply(source_dir: Path, smoke: Path) -> None:
     if digest(change) != PATCH_SHA256:
         raise ValueError("The computed upstream Pillow patch did not match the pinned digest")
     native.write_bytes(source)
-    subprocess.run(["git", "apply", "--check", "-"], cwd=source_dir, input=change, check=True)
-    subprocess.run(["git", "apply", "-"], cwd=source_dir, input=change, check=True)
+    git_apply = ["git", "-c", "core.autocrlf=false", "apply"]
+    subprocess.run([*git_apply, "--check", "-"], cwd=source_dir, input=change, check=True)
+    subprocess.run([*git_apply, "-"], cwd=source_dir, input=change, check=True)
     if digest(native.read_bytes()) != PATCHED_SOURCE_SHA256:
         raise ValueError("The patched Pillow source did not match the pinned digest")
     version_file = source_dir / "src/PIL/_version.py"
