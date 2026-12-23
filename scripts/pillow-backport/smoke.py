@@ -11,7 +11,7 @@ from io import BytesIO
 from PIL import Image, ImageMath, __version__
 
 assert __version__ == "13.0.0+ttsnative.1"
-for format_name in ("PNG", "JPEG"):
+for format_name in ("PNG", "JPEG", "AVIF"):
     with BytesIO() as buffer:
         Image.new("RGB", (16, 12), "blue").save(buffer, format=format_name)
         buffer.seek(0)

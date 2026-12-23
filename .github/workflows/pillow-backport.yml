@@ -22,7 +22,7 @@ jobs:
       matrix:
         include:
           - id: windows-x64
-            runner: windows-2025
+            runner: windows-2022 # VS 2022 v143 supports the dav1d version bundled by libavif.
             architecture: AMD64
             build: cp311-win_amd64
           - id: linux-x64
