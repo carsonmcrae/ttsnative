@@ -35,17 +35,26 @@ release is compatible, the worker lifts the pin (`override-dependencies` in
 would detach torch from the per-extra PyTorch index). `npm run security` audits both extras against
 OSV using the upstream versions for PyTorch's `+cpu` and `+cu126` builds.
 
-| Package           | Pinned by chatterbox    | Locked                    | Why                                                                                               |
-| ----------------- | ----------------------- | ------------------------- | ------------------------------------------------------------------------------------------------- |
-| diffusers         | 0.29.0                  | 0.38.0                    | Two high-severity `trust_remote_code` advisories (GHSA-98h9-4798-4q5v, GHSA-7wx4-6vff-v64p)       |
-| safetensors       | 0.5.3                   | 0.8.0                     | Required by diffusers 0.38                                                                        |
-| transformers      | 5.2.0                   | 5.11.0                    | Four high-severity advisories below (5.11 rather than 5.10.x, which crashed on torch 2.6)         |
-| torch, torchaudio | 2.6.0 (`+cu124`)        | 2.13.0, 2.11.0 (`+cu126`) | PyTorch 2.13.0 fixes the remaining advisory. TorchAudio 2.11 uses the stable PyTorch ABI.         |
-| Pillow            | No (diffusers needs it) | 13.0.0                    | Nine advisories in 12.3.0, fixed only in 13.0.0 ([below](#pillow-13-2026-10-20))                  |
-| virtualenv        | No (via s3tokenizer)    | 21.14.10                  | Four advisories in 21.14.5 and 21.14.7, fixed by 21.14.9 ([below](#virtualenv-211410-2026-10-21)) |
+| Package           | Pinned by chatterbox    | Locked                    | Why                                                                                                 |
+| ----------------- | ----------------------- | ------------------------- | --------------------------------------------------------------------------------------------------- |
+| diffusers         | 0.29.0                  | 0.42.1                    | Includes the security fixes in 0.38 and supports the Hugging Face Hub 2.x used by Transformers.     |
+| safetensors       | 0.5.3                   | 0.8.0                     | Required by the newer diffusers.                                                                    |
+| transformers      | 5.2.0                   | 5.25.1                    | Includes the fix for [GHSA-p9cj-vqc4-6qf6](https://github.com/advisories/GHSA-p9cj-vqc4-6qf6).      |
+| torch, torchaudio | 2.6.0 (`+cu124`)        | 2.13.0, 2.11.0 (`+cu126`) | PyTorch 2.13.0 fixes the remaining advisory. TorchAudio 2.11 uses the stable PyTorch ABI.           |
+| Pillow            | No (diffusers needs it) | 13.0.0+ttsnative.1        | Includes the upstream [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) fix. |
+| virtualenv        | No (via s3tokenizer)    | 21.14.10                  | Four advisories in 21.14.5 and 21.14.7, fixed by 21.14.9 ([below](#virtualenv-211410-2026-10-21))   |
 
 The cu126 build supports the same GPUs as cu124 did (sm_50 to sm_90, Maxwell through Hopper). Linux
 wheels now need glibc 2.28 or newer.
+
+The Pillow backport uses the public 13.0.0 source and the verified
+[upstream fix](https://github.com/python-pillow/Pillow/commit/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08).
+The Chatterbox lock pins the resulting CPython 3.11 wheels by URL and SHA-256. The audit records the
+Pillow advisory as fixed only when the lock's distribution hashes match the committed manifest.
+The audit still queries OSV for other advisories on Pillow 13.0.0. Replace the backport with the
+upstream wheel when the fixed public release is available, then remove the temporary index settings
+and backport-specific audit handling. Preserve the wheel distribution commit because existing
+installers can still resolve that worker lock during optional engine setup.
 
 Overrides reach people who already installed cloning through **Update available** in Settings →
 Engines & models: the install marker records the lock's SHA-256, and a changed lock is offered as an

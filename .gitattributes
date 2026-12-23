@@ -10,6 +10,7 @@
 *.epub binary
 *.woff2 binary
 *.zip binary
+*.whl binary
 *.mp4 binary
 *.webm binary
 uv.lock linguist-generated=true

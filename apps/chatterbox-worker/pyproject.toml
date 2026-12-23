@@ -39,24 +39,23 @@ conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
 # dependency tree) from this environment. It also pins diffusers==0.29.0, which has high-severity
 # trust_remote_code advisories (GHSA-98h9-4798-4q5v, GHSA-7wx4-6vff-v64p) fixed in 0.38.0, which in
 # turn needs safetensors>=0.8 (chatterbox pins 0.5.3). Chatterbox only imports diffusers' model layers
-# and safetensors' load_file, both unchanged in these versions (verified by test_inference.py).
-# transformers 5.2.0 has four high-severity advisories (GHSA-29pf-2h5f-8g72, GHSA-fgcw-684q-jj6r,
-# GHSA-xrqw-3rrv-vx5w, GHSA-x9r9-c232-4q39), all fixed by 5.10.1; 5.11.0 was taken because 5.10.x
-# crashed on torch 2.6 (unguarded torch.float8_e8m0fnu, a torch 2.7 dtype). Clone quality is checked
-# with an A/B speaker-similarity run whenever these overrides move.
+# and safetensors' load_file. Diffusers 0.42 is the first minor that accepts the Hugging Face Hub 2.x
+# required by Transformers 5.25.
+# transformers 5.25.0 fixes GHSA-p9cj-vqc4-6qf6 and retains the fixes for the advisories on
+# Chatterbox's original 5.2.0 pin. Clone quality is checked with an A/B speaker-similarity run
+# whenever these overrides move.
 # torch declares setuptools<82, but only torch.utils.cpp_extension (building C++ extensions at runtime)
 # uses it, which nothing here does; setuptools 83+ fixes GHSA-h35f-9h28-mq5c. Perth's one pkg_resources
 # call (setuptools 82 removed that package) is served by ltts_chatterbox_worker/compat.py.
-# Pillow comes in through diffusers, which imports it but decodes no images here; 12.3.0 has nine
-# advisories (GHSA-8g5g-8vmr-9782 critical, six high) fixed only in 13.0.0. gradio caps pillow<13, but
-# it is omitted from the inference-only requirements below; diffusers accepts any Pillow.
+# Diffusers imports Pillow, and the worker uses the 13.0.0 wheel with the reviewed upstream
+# GHSA-rr9w-vmjp-9cg9 backport. The explicit index below serves only the locked wheel version.
 # Triage of every advisory and the latest numbers: docs/security/supply-chain.md.
 override-dependencies = [
-  "diffusers>=0.38.0,<0.39",
+  "diffusers>=0.42.0,<0.43",
   "safetensors>=0.8.0,<0.9",
-  "transformers>=5.11.0,<5.12",
+  "transformers>=5.25.0,<5.26",
   "setuptools>=83,<85",
-  "pillow>=13.0.0,<14",
+  "pillow==13.0.0+ttsnative.1",
   "virtualenv>=21.14.9,<22",
 ]
 
@@ -87,6 +86,7 @@ requires-dist = [
 ]
 
 [tool.uv.sources]
+pillow = { index = "pillow-backport" }
 torch = [
   { index = "pytorch-cpu", extra = "cpu" },
   { index = "pytorch-cu126", extra = "cuda" },
@@ -107,3 +107,12 @@ explicit = true
 name = "pytorch-cu126"
 url = "https://download.pytorch.org/whl/cu126"
 explicit = true
+
+# This index pins reviewed security backport wheels at an immutable commit. It does not accept
+# GitHub credentials or resolve packages other than Pillow.
+[[tool.uv.index]]
+name = "pillow-backport"
+url = "https://raw.githubusercontent.com/carsonmcrae/ttsnative/253948a0fa244935932458b7732c18f3af87fd8e/vendor/pillow/index.html"
+format = "flat"
+explicit = true
+authenticate = "never"

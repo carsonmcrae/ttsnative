@@ -1,0 +1,29 @@
+{
+  "distributionCommit": "253948a0fa244935932458b7732c18f3af87fd8e",
+  "sourceCommit": "293218ad059d994baf1777d882911bed6a49704a",
+  "patchCommit": "f1d7ae17507a9131ee5f7599dd045a6ef4d40e08",
+  "builderCommit": "9a3b0bee7d3a6a2afa2567a02ceda35e464c0112",
+  "buildRun": "https://github.com/carsonmcrae/ttsnative/actions/runs/51237019933/attempts/1",
+  "wheels": [
+    {
+      "file": "pillow-13.0.0+ttsnative.1-cp311-cp311-win_amd64.whl",
+      "sha256": "93fe4fe42eb3041e02a0b7c15421f97540dae74c9a5bcd373f09dcf603cc58b6"
+    },
+    {
+      "file": "pillow-13.0.0+ttsnative.1-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "fd58e3198d000164a52f3efecce8d459e9ad94c2b5bf444be5da6ceb395245c4"
+    },
+    {
+      "file": "pillow-13.0.0+ttsnative.1-cp311-cp311-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+      "sha256": "25e160469017300ff2c65254675c0146d7e8cd9b82a16adde95c869b9a6511d9"
+    },
+    {
+      "file": "pillow-13.0.0+ttsnative.1-cp311-cp311-macosx_10_10_x86_64.whl",
+      "sha256": "5e1d49d390b25f889de6487857db31b92e15a11deea29c286d525ce0ccdc6f1b"
+    },
+    {
+      "file": "pillow-13.0.0+ttsnative.1-cp311-cp311-macosx_11_0_arm64.whl",
+      "sha256": "1d0ae0be6f3be0121e4aeaf375b52e1971f9a3c8d805001aaeb3b58545442192"
+    }
+  ]
+}
