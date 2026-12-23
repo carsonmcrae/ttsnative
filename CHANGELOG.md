@@ -118,6 +118,7 @@ All notable changes to this project are documented here. The format follows
 - Find automatic update backups in Backup & recovery with the version that created them.
 - Automatic update backup rotation keeps the three latest verified copies and preserves backups you make yourself.
 - Update the optional offline dictation engine. If you set it up before, use **Download offline dictation** to install the replacement runtime. TTSNative can reuse your verified English model.
+- The optional Chatterbox voice-cloning engine includes security fixes in its underlying libraries.
 
 ### Technical
 
@@ -177,6 +178,8 @@ All notable changes to this project are documented here. The format follows
 - Align the blog controls and identify the homepage recordings as Kokoro voices from the Windows app.
 - Correct the published 2.5.0 SQLite schema used to validate Windows upgrade evidence.
 - Update Windows Tauri, the server HTTP client and the web build and test dependencies. Match the Vitest and Testing Library versions so DOM assertions stay typed and verified. Patch build-only minimatch advisories and update the pinned Node setup action.
+- Update Chatterbox to Transformers 5.25.1 and Diffusers 0.42.1, and use attested CPython 3.11 wheels for the Pillow 13.0.0 backport.
+- In the optional Chatterbox worker, Transformers 5.25.1 addresses [GHSA-p9cj-vqc4-6qf6](https://github.com/advisories/GHSA-p9cj-vqc4-6qf6), which affects Transformers before 5.25.0. Pillow 13.0.0+ttsnative.1 backports the fix for [GHSA-rr9w-vmjp-9cg9](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9), which affects upstream Pillow through 13.0.0.
 
 ## [2.5.0] - 2026-12-01
 
