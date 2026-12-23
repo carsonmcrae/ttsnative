@@ -339,6 +339,7 @@ test('deletes a draft in another tab while its independent reading copy is playi
   await page.getByRole('button', { name: 'Open reading copy' }).click();
   await expect(page).toHaveURL(/\/read\/[0-9a-f]{32}$/);
   const reader = new URL(page.url()).pathname;
+  const manuscriptPath = `/api/manuscripts/${draft.split('/').at(-1)}`;
   const player = page.getByRole('region', { name: 'Audio player' });
   const downloadLink = await queueWavExport(page);
   await expect(downloadLink).toBeVisible({ timeout: 90_000 });
@@ -357,11 +358,17 @@ test('deletes a draft in another tab while its independent reading copy is playi
     expectNarrationAudio(await narration);
     const pause = player.getByRole('button', { name: 'Pause', exact: true });
     await expect(pause).toBeVisible();
-    await confirm.click();
-    await expect(desk.getByRole('button', { name: `Delete ${title}` })).toHaveCount(0);
-    expect((await page.request.get(`/api/manuscripts/${draft.split('/').at(-1)}`)).status()).toBe(
-      404,
+    const deletion = desk.waitForResponse(
+      (response) =>
+        response.request().method() === 'DELETE' &&
+        new URL(response.url()).pathname === manuscriptPath,
     );
+    await confirm.click();
+    expect((await deletion).status()).toBe(204);
+    await expect(
+      desk.getByRole('button', { name: `Delete ${title}`, includeHidden: true }),
+    ).toHaveCount(0);
+    expect((await page.request.get(manuscriptPath)).status()).toBe(404);
     await expect(page).toHaveURL(new RegExp(`${reader}$`));
     await expect(pause).toBeVisible();
     await pause.click();
