@@ -48,12 +48,27 @@ The clean and upgrade trials use the Direct installer from `v2.6.0-candidate.3` 
 
 ## After publishing
 
-- [ ] (required) **Direct app update.** Install the published, signed 2.5.0 to 2.6.0 in-app update.
-      Confirm the desktop reopens and the trial library and verified backup remain available.
-- [ ] (required) **Public Windows download.** Verify the public checksum, detached signature and
-      matching Direct installer, then install that public download in a separate disposable account.
-- [ ] **Website and release notes.** Verify the live home, install, older downloads, and 2.6.0
-      release-note pages.
+- [x] (required) **Direct app update.** — verified: 2026-12-23, on a disposable Windows 11 guest.
+      Published 2.5.0 found 2.6.0 through the stable updater. The app created and verified a Complete
+      schema-25 backup. A copy of the ZIP was saved before the signed update. The desktop reopened
+      as 2.6.0. With networking disconnected, the original document opened with its original text,
+      and the app verified the same archive's database and file checksums again.
+- [x] (required) **Public Windows download.** — verified: 2026-12-23, on the release workstation
+      and a separate clean, offline Windows 11 guest (build 26300). The 432,983,852-byte GitHub EXE
+      matched candidate.3 and the published SHA-256
+      `d65cb839bba1cac7039533ed88020851cfb34a5f66c3ae244c04af21b811c407`. The detached updater
+      signature, stable manifest, and production build attestations verified. The installer
+      registered 2.6.0, all 7,215 runtime files matched the certified inventory, six DOCX/EPUB
+      fixtures reopened after restart, and Kokoro produced a 148,204-byte WAV offline.
+      [GitHub release](https://github.com/carsonmcrae/ttsnative/releases/tag/v2.6.0) ·
+      [Production Release workflow](https://github.com/carsonmcrae/ttsnative/actions/runs/51405498449)
+- [x] **Website and release notes.** — verified: 2026-12-23, on the public site after the Pages
+      deployment from `669eb664a25ebe5b7b7af421198d45039ad8b289`. The canonical homepage, install
+      and download pages, and 2.6.0 notes returned HTTP 200. Downloads led with 2.6.0 and retained
+      2.5.0 and 2.4.0. The versioned Windows download, checksum, and signature links worked for all
+      three releases.
+      [Release notes](https://ttsnative.com/releases/2.6.0/) ·
+      [Pages deployment](https://github.com/carsonmcrae/ttsnative/actions/runs/51407512319)
 
 ## Blockers
 
