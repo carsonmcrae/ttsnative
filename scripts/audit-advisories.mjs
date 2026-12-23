@@ -16,6 +16,7 @@ import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { optionalInventory, pythonInventory, workerDir } from './lib/advisory-inventory.mjs';
 import { BootstrapError, printFailure, step, warn } from './lib/log.mjs';
 import { repoRoot, serverDir } from './lib/paths.mjs';
+import { unresolvedPythonAdvisories } from './lib/pillow-backport.mjs';
 import { runUv } from './lib/python-env.mjs';
 import { resolveUv } from './lib/uv.mjs';
 
@@ -350,7 +351,13 @@ async function main() {
   }
   for (const entry of packages) {
     if (entry.coverage) warn(entry.scope + ': ' + entry.coverage);
-    if (!entry.advisories?.length) continue;
+    const unresolved = unresolvedPythonAdvisories(entry);
+    if (entry.verifiedBackport && entry.advisories?.includes(entry.verifiedBackport.advisory)) {
+      step(
+        `${entry.scope} Pillow ${entry.version}: verified backport for ${entry.verifiedBackport.advisory}.`,
+      );
+    }
+    if (!unresolved.length) continue;
     const sourceMarker = entry.marker ? ' [' + entry.marker + ']' : '';
     warn(
       entry.scope +
@@ -360,7 +367,7 @@ async function main() {
         entry.version +
         sourceMarker +
         ': ' +
-        entry.advisories.join(', '),
+        unresolved.join(', '),
     );
   }
   for (const id of whisperCandidates) {
@@ -370,7 +377,9 @@ async function main() {
     );
   }
   const counts = npm.metadata.vulnerabilities;
-  const blockers = packages.filter((entry) => entry.gated && entry.advisories?.length);
+  const blockers = packages.filter(
+    (entry) => entry.gated && unresolvedPythonAdvisories(entry).length,
+  );
   if (blockers.length || (!weekly && counts.high + counts.critical > 0)) {
     throw new BootstrapError(
       'The production npm or locked Python advisory gate failed. Review the findings above.',

@@ -17,6 +17,7 @@ import {
   pythonPackage,
 } from './lib/advisory-inventory.mjs';
 import { queryInventory, readNpmReport, verifyNpmManifest } from './audit-advisories.mjs';
+import { unresolvedPythonAdvisories, verifyPillowBackport } from './lib/pillow-backport.mjs';
 
 const designerTorch = [
   'torch',
@@ -75,6 +76,43 @@ test('includes platform-specific Python variants without evaluating markers on t
   assert.throws(
     () => pythonInventory({ components: [{ name: 'test' }] }, 'Server Python'),
     /exact version/,
+  );
+});
+
+test('recognises only the exact Pillow wheel hashes and the repaired advisory', () => {
+  const file = 'pillow-13.0.0+ttsnative.1-cp311-cp311-win_amd64.whl';
+  const sha256 = 'a'.repeat(64);
+  const manifest = {
+    distributionCommit: 'b'.repeat(40),
+    sourceCommit: '293218ad059d994baf1777d882911bed6a49704a',
+    patchCommit: 'f1d7ae17507a9131ee5f7599dd045a6ef4d40e08',
+    wheels: [{ file, sha256 }],
+  };
+  const pin = {
+    type: 'distribution',
+    url: `https://raw.githubusercontent.com/carsonmcrae/ttsnative/${manifest.distributionCommit}/vendor/pillow/${encodeURIComponent(file)}`,
+    hashes: [{ alg: 'SHA-256', content: sha256 }],
+  };
+  const verifiedBackport = verifyPillowBackport([pin], manifest);
+  const advisories = ['GHSA-rr9w-vmjp-9cg9', 'OTHER-ADVISORY'];
+  assert.deepEqual(unresolvedPythonAdvisories({ advisories, verifiedBackport }), [
+    'OTHER-ADVISORY',
+  ]);
+  assert.deepEqual(unresolvedPythonAdvisories({ advisories }), advisories);
+  assert.throws(() => verifyPillowBackport([], manifest), /every pinned wheel/);
+  assert.throws(() => verifyPillowBackport([pin, pin], manifest), /artifact pin/);
+  assert.throws(
+    () =>
+      verifyPillowBackport(
+        [{ ...pin, url: pin.url.replace(manifest.distributionCommit, 'main') }],
+        manifest,
+      ),
+    /artifact pin/,
+  );
+  assert.throws(() => verifyPillowBackport([{ ...pin, hashes: [] }], manifest), /artifact pin/);
+  assert.throws(
+    () => verifyPillowBackport([pin], { ...manifest, patchCommit: manifest.sourceCommit }),
+    /provenance/,
   );
 });
 

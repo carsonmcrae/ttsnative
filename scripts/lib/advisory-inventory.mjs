@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { BootstrapError } from './log.mjs';
 import { readToolchain, repoRoot, serverDir } from './paths.mjs';
+import { pillowBackportVersion, verifyPillowBackport } from './pillow-backport.mjs';
 
 export const workerDir = path.join(repoRoot, 'apps', 'chatterbox-worker');
 const engineDir = path.join(serverDir, 'src', 'ltts', 'engines');
@@ -17,7 +18,8 @@ const engineDir = path.join(serverDir, 'src', 'ltts', 'engines');
 /** @typedef {{ package: { ecosystem: 'PyPI' | 'GIT', name: string }, version: string } | { commit: string }} OsvQuery */
 /**
  * @typedef {{ name: string, version: string, scope: string, gated: boolean,
- *   marker?: string, query?: OsvQuery, coverage?: string }} InventoryEntry
+ *   marker?: string, query?: OsvQuery, coverage?: string,
+ *   verifiedBackport?: ReturnType<typeof verifyPillowBackport> }} InventoryEntry
  */
 
 /** @param {string} file */
@@ -68,7 +70,8 @@ export function pythonInventory(bom, scope) {
   }
   return bom.components.map(
     (
-      /** @type {{name?: string, version?: string, properties?: {name: string, value: string}[]}} */ item,
+      /** @type {{ name?: string, version?: string, properties?: {name: string, value: string}[],
+       *   externalReferences?: Parameters<typeof verifyPillowBackport>[0] }} */ item,
     ) => {
       if (
         typeof item.name !== 'string' ||
@@ -81,7 +84,18 @@ export function pythonInventory(bom, scope) {
         );
       }
       const marker = item.properties?.find((property) => property.name === 'uv:package:marker');
-      return pythonPackage(item.name, item.version, scope, true, marker?.value);
+      const entry = pythonPackage(item.name, item.version, scope, true, marker?.value);
+      if (
+        (scope === 'Chatterbox / CPU' || scope === 'Chatterbox / CUDA') &&
+        pythonName(item.name) === 'pillow' &&
+        item.version === pillowBackportVersion
+      ) {
+        entry.verifiedBackport = verifyPillowBackport(
+          item.externalReferences ?? [],
+          readJson(path.join(repoRoot, 'vendor', 'pillow', 'backport.json')),
+        );
+      }
+      return entry;
     },
   );
 }
