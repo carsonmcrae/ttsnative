@@ -148,7 +148,9 @@ def install_error_handlers(app: FastAPI) -> None:
     async def _app_error(request: Request, exc: AppError) -> JSONResponse:
         headers = _failure_headers(exc.code, exc.status_code, exc.headers)
         if exc.status_code >= 500:
-            await _record_server_failure(request, headers["X-Error-ID"], f"http_{exc.status_code}")
+            diagnostics = {"engine_timeout", "chatterbox_cuda_load_timeout", "chatterbox_cuda_synthesize_timeout"}
+            code = exc.code if exc.code in diagnostics else f"http_{exc.status_code}"
+            await _record_server_failure(request, headers["X-Error-ID"], code)
         return JSONResponse(
             _body(exc.code, exc.message, exc.details),
             status_code=exc.status_code,

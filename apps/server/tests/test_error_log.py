@@ -29,6 +29,21 @@ NARRATION = {"id": "TTS-23456789abcdef01", "source": "runtime", "code": "playbac
 PRIVATE = r"Synthetic title, transcript, C:\Users\fixture-user\recording.wav, LAN=192.168.1.10 token=fake-secret"
 
 
+def test_gpu_timeout_reference_records_only_safe_phase(settings: Settings) -> None:
+    app = create_app(settings)
+
+    @app.get("/api/test-timeout")
+    def timeout() -> None:
+        raise EngineUnavailableError("Timed out", code="chatterbox_cuda_load_timeout", details={"path": PRIVATE})
+
+    with TestClient(app) as client:
+        response = client.get("/api/test-timeout")
+        log_file = settings.resolved_data_dir / "logs" / "error-references.log"
+        entry = log_file.read_text(encoding="utf-8")
+        assert f"id={response.headers['X-Error-ID']} source=server code=chatterbox_cuda_load_timeout" in entry
+        assert PRIVATE not in entry
+
+
 def test_shared_log_keeps_browser_and_server_references_across_app_restart(settings: Settings) -> None:
     settings = settings.model_copy(update={"build_version": "2.5.0-dev.19+private-branch.sha"})
     app = create_app(settings)

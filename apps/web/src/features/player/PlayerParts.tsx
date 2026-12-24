@@ -22,7 +22,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { ErrorReference } from '@/components/ui/ErrorReference';
 import { OptionList, Popover } from '@/components/ui/Menu';
 import { Slider } from '@/components/ui/Slider';
-import { reportError } from '@/lib/errorReports';
+import { playbackReport } from './controllerDependencies';
 import { formatClock } from '@/lib/format';
 import type { PlaybackController, PlayerError } from './controller';
 import { SHORTCUTS, SPEEDS } from './useShortcuts';
@@ -42,7 +42,7 @@ export function ErrorStrip({
       role="alert"
     >
       <span>{failure.message}</span>
-      <ErrorReference report={error?.report ?? reportError(failure, 'runtime', failure.code)} />
+      <ErrorReference report={playbackReport(failure)} />
       {SETTINGS_ERRORS.has(failure.code) ? (
         <Link
           to="/settings#engines"

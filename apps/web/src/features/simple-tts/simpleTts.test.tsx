@@ -102,6 +102,24 @@ it('moves between passages and queues only the selected start range for WAV expo
   expect(queued?.body).toBe(JSON.stringify({ text: sentence }));
 });
 
+it('keeps the last wrapped sentence together across the preview limit', () => {
+  const text = `All 60 pending change declarations are preserved. Desktop gains native safety checks and shares
+the updated Reader and Writing Desk with the host browser. Paired phones use supported Reader
+capabilities under existing LAN controls. The website gates unreleased feature claims and retains
+the published download policy. User guides, acceptance checklists and automation dispositions
+are recorded in the branch.`;
+  const last =
+    'User guides, acceptance checklists and automation dispositions are recorded in the branch.';
+  expect(speechChunks(text)).toEqual([
+    text.slice(0, text.indexOf('User guides')).replaceAll('\n', ' ').trim(),
+    last,
+  ]);
+  expect(textFromPosition(text, text.indexOf('recorded'), true)).toBe(
+    text.slice(text.indexOf('User guides')),
+  );
+  expect(speechChunks('First. Second.', true)).toEqual(['First.', 'Second.']);
+});
+
 it('fits long input into preview limits without dropping non-BMP characters or spoken words', () => {
   expect(speechChunks(' \n\t ')).toEqual([]);
   const text = 'First\n\n' + 'hello world '.repeat(29) + '📘'.repeat(880) + ' end';
@@ -398,7 +416,11 @@ it('clears pending playback when the draft is changed, then retries a failed req
   let shouldWait = true;
   const error = { error: { code: 'audio_failed', message: 'The local voice could not finish.' } };
   const preview = vi.fn((_url: URL, init: RequestInit) => {
-    if (!shouldWait) return json(error, 503);
+    if (!shouldWait)
+      return Response.json(error, {
+        status: 503,
+        headers: { 'X-Error-ID': 'TTS-0123456789abcdef' },
+      });
     return new Promise<Response>((_resolve, reject) => {
       init.signal?.addEventListener('abort', () => reject(new DOMException('', 'AbortError')));
     });
@@ -415,6 +437,7 @@ it('clears pending playback when the draft is changed, then retries a failed req
   shouldWait = false;
   await user.click(screen.getByRole('button', { name: 'Play' }));
   expect(await screen.findByText(error.error.message)).toBeVisible();
+  expect(screen.getByText('TTS-0123456789abcdef')).toBeVisible();
   preview.mockImplementation((_url, _init) => fakeAudio());
   await user.click(screen.getByRole('button', { name: 'Retry playback' }));
   expect(await screen.findByText('Reading aloud')).toBeVisible();

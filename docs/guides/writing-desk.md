@@ -42,7 +42,9 @@ After you save, the external backup status shows whether the saved revision has 
 
 In **Simple TTS**, place the cursor where you want to listen, then choose **Cursor** or **Current sentence** under **Start reading from**. The progress bar seeks within the current audio, and longer text offers a passage picker. **Save as WAV** queues the selected passage in **Exports** and retains its source text as a Library copy; listening alone does not save a copy.
 
-Simple TTS keeps whole sentences together where possible. A sentence over the voice preview limit still needs to be split; Simple TTS prefers a nearby clause break, then a word boundary. Synthesized passages can still have a brief gap while the next audio is prepared.
+Simple TTS treats single line breaks as spaces when finding sentences. Use a blank line between paragraphs. Chatterbox prepares one sentence at a time where possible. A sentence over the voice preview limit still needs to be split; Simple TTS prefers a nearby clause break, then a word boundary. Synthesized passages can still have a brief gap while the next audio is prepared.
+
+If Chatterbox times out on an NVIDIA GPU, choose **Retry playback** to try the GPU again. If the problem continues, share the error ID shown with the message and whether you were using Simple TTS or the Library. The matching entry in the host computer's local `error-references.log` distinguishes loading the GPU model from generating speech. You can keep your passage and recordings private.
 
 ## Dictate offline
 
