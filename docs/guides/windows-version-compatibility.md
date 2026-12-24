@@ -15,8 +15,9 @@ installation and all newer work available. [Windows recovery steps](data-safety.
 | [2.3.0](../releases/2.3.0.md) |            17 | Use a closed-folder copy from 2.3.0. The identical SQLite registry to 2.2.0 establishes the database schema, while arbitrary 2.3.0-to-2.2.0 library use remains unverified.                                | Voice Studio can make a matched voice using built-in voices while retaining the reference recording. Chatterbox offers improved setup recovery. The first public Store package was 2.3.0. Cast aliases, the PDF scan review and the Piper voices arrive in 2.4.0.                                                 |
 | [2.4.0](../releases/2.4.0.md) |            20 | Use a closed-folder copy from 2.4.0. The 2.5.0 installed trial and the published signed update both verified the forward path.                                                                             | Adds cast aliases, cached word timings, indexed search, scanned PDF recognition and review, and optional Kristin and Norman Piper voices. Retained original bytes, document edit history, comments and Writing Desk drafts are 2.5.0 features.                                                                    |
 | [2.5.0](../releases/2.5.0.md) |            25 | Adds database checkpoints and version 1 Essential and Complete portable ZIPs. Verify the archive and stage the restore in a separate folder. The ZIP manifest records the schema of the restored database. | Adds Writing Desk drafts and chapter revisions, edited documents and comments, retained originals for eligible new imports, and imported audio placements. Optional additions include Denis, NVIDIA Kokoro acceleration, Voice Designer and Harbor Narrator, offline English dictation, and local writing models. |
+| [2.6.0](../releases/2.6.0.md) |            28 | Direct updates verify a Complete portable backup. Keep external manuscript archives separately.                                                                                                            | Supports narration rules, paragraph indentation and imported-book language metadata. The 2.6.1 patch keeps schema 28.                                                                                                                                                                                             |
 
-All five releases import TXT, Markdown, text PDFs, DOCX, EPUB, HTML, FB2 (including zipped FB2) and
+All six releases import TXT, Markdown, text PDFs, DOCX, EPUB, HTML, FB2 (including zipped FB2) and
 compatible unprotected PalmDOC MOBI. Installing an earlier reader keeps its own format limitations.
 For example, scanned-PDF recognition starts in 2.4.0 and needs its optional text-recognition tool.
 Exported audio and original files can be opened independently where their format is supported.
@@ -65,9 +66,9 @@ other side files can only be recovered if the backup includes them.
 
 ## Development and future releases
 
-2.6.0 starts the managed recovery compatibility baseline. Its current development schema has
+2.6.0 starts the managed recovery compatibility baseline. Its published schema has
 migrations through 28 for narration rules and emphasis, paragraph indentation with edit history,
-and imported-book language metadata. The development Direct update dialog creates and verifies a
+and imported-book language metadata. The Direct update dialog creates and verifies a
 Complete portable backup before invoking the signed updater. Record the exact schema, file formats,
 backup protections and supported upgrade paths after installed candidate acceptance. The standalone
 coordinator has a separate development and acceptance track.

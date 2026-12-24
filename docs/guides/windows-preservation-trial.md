@@ -1,6 +1,6 @@
 # Installed Windows library-preservation trial
 
-The format-3 forward upgrade gate for 2.6.0 requires three direct Windows trials using the exact
+The format-3 forward upgrade gate for 2.6.1 requires three direct Windows trials using the exact
 prepared installer and its updater signature. Use the latest public GitHub installer, 2.1.0 and
 2.2.0 as separate upgrade sources. Keep the package bytes, Windows build, account, candidate build
 provenance and raw results in a private evidence directory per trial. Use synthetic documents and
@@ -14,13 +14,13 @@ source. Attach the verified source installer and the exact prepared candidate in
 read-only media. Record both hashes and the source installer version. After installation, record
 the source installer's `DisplayVersion` from Windows and retain its installation record.
 
-Stage Python 3.12, the two `scripts/desktop/preservation_*.py` files, and the repository's synthetic sample PDF, DOCX and EPUB under `samples`. Open the published Windows app and verify the local port in the app. Run the following inside the disposable guest from a fresh results folder. For the 2.6.0 trials use source schema 25 for published 2.5.0, 16 for 2.1.0, and 17 for 2.2.0. Avoid touching Library during the captures, and retain each failed trial separately.
+Stage Python 3.12, the two `scripts/desktop/preservation_*.py` files, and the repository's synthetic sample PDF, DOCX and EPUB under `samples`. Open the published Windows app and verify the local port in the app. Run the following inside the disposable guest from a fresh results folder. For the 2.6.1 trials use source schema 28 for published 2.6.0, 16 for 2.1.0, and 17 for 2.2.0. Avoid touching Library during the captures, and retain each failed trial separately.
 
 ```powershell
 $tool = 'D:\trial'
 $port = 8770
 $data = "$env:LOCALAPPDATA\com.ttsnative.desktop\data"
-python "$tool\preservation_fixture.py" seed --port $port --samples "$tool\samples" --source-schema 25 --output fixture.json
+python "$tool\preservation_fixture.py" seed --port $port --samples "$tool\samples" --source-schema 28 --output fixture.json
 python "$tool\preservation_fixture.py" exercise --port $port --fixture fixture.json --output before-open.json
 ```
 
