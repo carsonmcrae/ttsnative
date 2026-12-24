@@ -154,7 +154,7 @@ Runtime dependencies only (development tooling is not distributed). Model weight
 | defusedxml==0.7.1 | Python Software Foundation License |  |
 | dlinfo==2.0.0 | MIT |  |
 | espeakng-loader==0.2.4 | MIT wrapper bundling espeak-ng (GPL-3.0) | Ships the GPL-3.0 espeak-ng library; the Windows installer ships its licence and each release its source. |
-| fastapi==0.165.0 | MIT |  |
+| fastapi==0.165.2 | MIT |  |
 | flatbuffers==25.12.19 | Apache Software License |  |
 | h11==0.16.0 | MIT License |  |
 | httpcore==1.0.9 | BSD-3-Clause |  |
@@ -174,7 +174,7 @@ Runtime dependencies only (development tooling is not distributed). Model weight
 | psutil==7.2.2 | BSD-3-Clause |  |
 | pycparser==3.0 | BSD-3-Clause |  |
 | pydantic_core==2.50.5 | MIT |  |
-| pydantic-settings==2.16.3 | MIT |  |
+| pydantic-settings==2.16.4 | MIT |  |
 | pydantic==2.14.4 | MIT |  |
 | pypdfium2==5.15.2 | BSD-3-Clause, Apache-2.0, dependency licenses |  |
 | python-docx==1.2.0 | MIT License |  |
@@ -184,4 +184,4 @@ Runtime dependencies only (development tooling is not distributed). Model weight
 | starlette==1.10.0 | BSD-3-Clause |  |
 | typing_extensions==4.16.0 | PSF-2.0 |  |
 | typing-inspection==0.4.4 | MIT |  |
-| uvicorn==0.54.0 | BSD-3-Clause |  |
+| uvicorn==0.55.0 | BSD-3-Clause |  |
