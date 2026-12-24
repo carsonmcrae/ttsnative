@@ -149,6 +149,16 @@ test('requires the published 2.5.0 library to start at schema 25 in a 2.6.0 tria
   assert.match(verdict.detail, /nsis\.$/);
 });
 
+test('a 2.6.0 to 2.6.1 upgrade keeps schema 28 and rejects a fictitious migration', () => {
+  const patch = { from: '2.6.0', to: '2.6.1', sourceSchema: 28, targetSchema: 28 };
+  assert.equal(dataPreservationVerdict(input({}, 'nsis', patch)).ok, true);
+  for (const migrationPath of [[27, 28], [28, 28], [29], []]) {
+    const verdict = dataPreservationVerdict(input({ migrationPath }, 'nsis', patch));
+    assert.equal(verdict.ok, false);
+    assert.match(verdict.detail, /nsis\.$/);
+  }
+});
+
 test('requires the published EXE as the source for a direct preservation trial', () => {
   for (const changes of [
     { sourceAcquisition: 'microsoft-store' },

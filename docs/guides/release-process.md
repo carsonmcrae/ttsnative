@@ -309,8 +309,9 @@ data. Treat an unverified version pair as unknown.
 
 Use 2.6.0 as the baseline for persisted-data protection and future managed recovery compatibility.
 Preserve installed forward upgrades from supported source versions, including supported legacy
-upgrades. The 2.6.0 release retains the current format-3 installed trials from the latest published
-Direct package and 2.1.0 and 2.2.0. Those trials certify the current candidate's installed forward
+upgrades. The 2.6.1 release retains the current format-3 installed trials from the latest published
+Direct package and 2.1.0 and 2.2.0. For the 2.6.0 source, use schema 28 and record the single
+step `[28]` after verifying that the patch keeps the schema unchanged. The trials certify installed forward
 upgrades, isolated library recovery and failure handling. Qualify the standalone version-switching
 coordinator in a later release on its own installed evidence.
 

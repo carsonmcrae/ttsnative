@@ -4,6 +4,27 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). See [docs/guides/release-process.md](docs/guides/release-process.md).
 
+## [2.6.1] - 2026-12-24
+
+### Fixed
+
+- Keep the Windows app’s connection library current for app updates and opening local files.
+- Simple TTS keeps wrapped sentences together and reads shorter passages with Chatterbox. Playback and preview failures show the original error ID.
+- If Chatterbox times out on NVIDIA graphics, you can retry on the GPU without waiting for a second attempt on the CPU.
+- Keyboard users can reach the website's Skip to content link in WebKit even when Tab normally skips links.
+
+### Technical
+
+- Update Rustls to 0.23.48 and retain the same Ring provider as the current Tauri updater.
+- Update `tauri-plugin-window-state` to 2.5.1 for the upstream fix to restoring maximized windows after a display is disconnected.
+- Update the desktop shell to `windows-sys` 0.101.0 and use the byte-sized `DeleteFile` flag required by its Windows bindings.
+- Update the web app runtime, editor, and frontend tooling dependencies and regenerate the runtime license inventory.
+- Update the FastAPI, Uvicorn, Pydantic Settings, and HTTPX2 test client dependencies and regenerate the runtime license inventory.
+- Pin CodeQL initialization, analysis, and Scorecard SARIF upload to CodeQL Action 4.39.7, which fixes GHSA-r4rr-x8p7-qv2x.
+- Verify hashes for the complete Pillow backport wheel-builder dependency set on every CI runner.
+- Remove the duplicate Pillow wheel files and index from the current source tree. The existing lock still uses the checksummed distribution commit.
+- Record the public 2.6.0 Windows update, installer provenance, and website verification.
+
 ## [2.6.0] - 2026-12-10
 
 ### Added
@@ -781,6 +802,7 @@ fresh with `npm install && npm run dev`.
 Initial Gradio prototype (`kokoro_tts_ui.py`), tagged `v1.0.0` at commit `1452251`. See
 [docs/architecture/legacy-audit.md](docs/architecture/legacy-audit.md).
 
+[2.6.1]: https://github.com/carsonmcrae/ttsnative/compare/v2.6.0...v2.6.1
 [2.6.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.3.0...v2.4.0
