@@ -22,6 +22,7 @@ import { usePageTitle } from '@/components/ui/Layout';
 import { FailureBanner, RecoverableError } from '@/components/ui/RecoverableError';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import type { PlaybackController, PlayerState } from '@/features/player/controller';
+import { playbackReport } from '@/features/player/controllerDependencies';
 import { usePlayer } from '@/features/player/PlayerProvider';
 import { ClipPosition } from '@/features/player/PlayerParts';
 import { VoicePicker } from '@/features/player/VoicePicker';
@@ -304,7 +305,7 @@ export default function SimpleTtsPage() {
     if (state.document) void controller.play();
     else {
       setSelected(voiceId);
-      void start(selectedPassage(), voiceId);
+      void start(selectedPassage(), voiceId, voice?.engineId);
     }
   }
 
@@ -447,10 +448,7 @@ export default function SimpleTtsPage() {
           </Banner>
         ) : null}
         {audioError ? (
-          <RecoverableError
-            title="Couldn’t play audio"
-            report={reportError(audioError, 'runtime', 'playback_failed')}
-          >
+          <RecoverableError title="Couldn’t play audio" report={playbackReport(audioError)}>
             {audioError.message}
           </RecoverableError>
         ) : null}

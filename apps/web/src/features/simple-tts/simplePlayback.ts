@@ -6,6 +6,7 @@
  * Does NOT belong: Library documents, device navigation, or editor state.
  */
 import { describeError, prepareAudio } from '@/api/client';
+import { reportError } from '@/lib/errorReports';
 import { readNarrationVolume } from '@/features/mixer/narration';
 import { PlaybackController, type MediaLike } from '@/features/player/controller';
 
@@ -13,9 +14,18 @@ export const SIMPLE_TTS_CHAR_LIMIT = 6000;
 const PREVIEW_CHAR_LIMIT = 400;
 const sentences = new Intl.Segmenter('en', { granularity: 'sentence' });
 
+// Ignore soft wraps when finding sentences. Keep UTF-16 offsets aligned with the editor.
+function unwrap(text: string) {
+  return text.replaceAll(/\r\n|[\r\n]/gu, (line, index: number) =>
+    /[\r\n]/u.test(text.charAt(index - 1) + text.charAt(index + line.length))
+      ? line
+      : ' '.repeat(line.length),
+  );
+}
+
 export function textFromPosition(text: string, cursor = 0, fromSentence: boolean): string {
   if (!fromSentence) return text.slice(cursor);
-  return text.slice(sentences.segment(text).containing(cursor)?.index ?? cursor);
+  return text.slice(sentences.segment(unwrap(text)).containing(cursor)?.index ?? cursor);
 }
 
 function splitLongSentence(text: string): string[] {
@@ -42,12 +52,12 @@ function splitLongSentence(text: string): string[] {
   return chunks;
 }
 
-export function speechChunks(text: string): string[] {
+export function speechChunks(text: string, perSentence = false): string[] {
   // Batch whole sentences where possible. Only a sentence beyond the engine request limit splits.
   const chunks: string[] = [];
   let batch = '';
-  for (const { segment } of sentences.segment(text.trim())) {
-    if (Array.from(batch + segment).length > PREVIEW_CHAR_LIMIT) {
+  for (const { segment } of sentences.segment(unwrap(text.trim()))) {
+    if (perSentence || Array.from(batch + segment).length > PREVIEW_CHAR_LIMIT) {
       if (batch.trim()) chunks.push(batch.trim());
       batch = '';
     }
@@ -71,14 +81,19 @@ export function createSimplePlayback(media: MediaLike) {
           signal,
         }),
       saveProgress: () => {},
-      toError: (error) => ({ code: 'playback_error', message: describeError(error) }),
+      toError: (error) => ({
+        code: 'playback_error',
+        report: reportError(error, 'runtime', 'playback_failed'),
+        message: describeError(error),
+      }),
     },
     { voiceId: 'kokoro:af_heart', rate: 1, pace: 1 },
   );
 
-  function start(text: string, voiceId: string) {
+  function start(text: string, voiceId: string, engineId?: string) {
     controller.unload();
-    chunks = speechChunks(text);
+    // Keep generative Chatterbox requests short, like Library sentence playback.
+    chunks = speechChunks(text, engineId === 'chatterbox');
     if (!chunks.length) return Promise.resolve();
     void controller.setVoice(voiceId);
     controller.setVolume(readNarrationVolume() / 100);

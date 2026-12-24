@@ -195,7 +195,7 @@ function page(path, title, description, kind, body) {
     <!-- discovery:guide -->
   </head>
   <body>
-    <a class="skip" href="#main">Skip to content</a>
+    <a class="skip" href="#main" tabindex="0">Skip to content</a>
     <main id="main" class="wrap releases">
       <nav aria-label="Guide navigation">
         <a href="%BASE_URL%/">TTSNative</a>

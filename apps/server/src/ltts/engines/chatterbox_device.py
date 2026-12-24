@@ -13,6 +13,7 @@ from pathlib import Path
 
 from ltts.engines.base import DevicePreference, EnginePerformance
 from ltts.engines.device_preferences import load_device_preference, save_device_preference
+from ltts.engines.worker_client import WorkerProcessError
 from ltts.errors import EngineUnavailableError
 
 log = logging.getLogger("ltts.engines.chatterbox")
@@ -42,9 +43,16 @@ class ChatterboxDevice:
             return "cuda"
         return "cuda" if installed == "cuda" and self.preference != "cpu" and not self.failure else "cpu"
 
-    def cuda_failed(self, error_code: str) -> None:
-        self.failure = error_code
+    def cuda_failed(self, error_code: str, operation: str) -> None:
         self.inference = None
+        # The worker already exhausted its deadline. Retrying on CPU can hold the
+        # narration queue for another full load and synthesis and pins future calls to CPU.
+        if error_code == "engine_timeout":
+            raise WorkerProcessError(
+                "Chatterbox timed out on the NVIDIA GPU. Retry playback or check Engines & models.",
+                code=f"chatterbox_cuda_{operation}_timeout",
+            )
+        self.failure = error_code
         log.warning("chatterbox CUDA failed", extra={"failure_code": error_code})
 
     def info(self, installed: str | None, initialized: str | None) -> EnginePerformance:

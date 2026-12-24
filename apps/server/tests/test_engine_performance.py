@@ -124,6 +124,31 @@ def test_explicit_load_replaces_running_worker_and_refuses_ambiguous_device(
     assert engine._initialized_device() is None
 
 
+@pytest.mark.parametrize("phase", ["load", "synthesize"])
+def test_cuda_timeout_releases_queue_without_disabling_gpu(
+    engine: ChatterboxEngine, monkeypatch: pytest.MonkeyPatch, phase: str
+) -> None:
+    original = WorkerClient.call
+    calls = []
+
+    def timeout(worker: WorkerClient, op: str, seconds: float, **fields: Any) -> dict[str, Any]:
+        calls.append(op)
+        if op == phase:
+            raise WorkerProcessError("private passage", code="engine_timeout")
+        return original(worker, op, seconds, **fields)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(WorkerClient, "call", timeout)
+        with pytest.raises(WorkerProcessError, match="NVIDIA GPU") as caught:
+            engine.synthesize("Hello.", VoiceSpec("default"), 1.0)
+    assert calls == (["load"] if phase == "load" else ["load", "synthesize"])
+    assert caught.value.code == f"chatterbox_cuda_{phase}_timeout"
+    assert engine._worker is None
+    engine.synthesize("Retry.", VoiceSpec("default"), 1.0)
+    status = engine.info().performance
+    assert status and status.last_inference_device == "cuda" and not status.diagnostic_code
+
+
 def test_cpu_inference_failure_propagates_without_retry(
     engine: ChatterboxEngine, monkeypatch: pytest.MonkeyPatch
 ) -> None:

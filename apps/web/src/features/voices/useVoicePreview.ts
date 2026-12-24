@@ -8,11 +8,12 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, describeError, prepareAudio } from '@/api/client';
+import { reportError, type ErrorReport } from '@/lib/errorReports';
 
 export interface PreviewState {
   voiceId: string | null;
   status: 'idle' | 'loading' | 'playing';
-  error: { voiceId: string; message: string; code: string } | null;
+  error: { voiceId: string; message: string; code: string; report: ErrorReport } | null;
 }
 
 export function useVoicePreview() {
@@ -74,6 +75,7 @@ export function useVoicePreview() {
           status: 'idle',
           error: {
             voiceId,
+            report: reportError(error, 'runtime', 'playback_failed'),
             message: describeError(error),
             code: error instanceof ApiError ? error.code : 'preview_failed',
           },

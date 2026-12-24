@@ -333,7 +333,7 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
             except (OSError, WorkerError) as exc:
                 if device != "cuda" or option is not None:
                     raise
-                self._fallback("worker_start_failed" if isinstance(exc, OSError) else exc.code)
+                self._fallback("worker_start_failed" if isinstance(exc, OSError) else exc.code, "load")
                 return self._load("cpu")
 
     def _initialized_device(self) -> str | None:
@@ -362,9 +362,9 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
             return result
         return loaded
 
-    def _fallback(self, code: str) -> None:
-        self._device.cuda_failed(code)
+    def _fallback(self, code: str, operation: str) -> None:
         self.close()
+        self._device.cuda_failed(code, operation)
         self._device.target(self._installed_option())  # forced CUDA reports the failure instead of switching
 
     def warm_up(self) -> None:
@@ -389,7 +389,7 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
             except (WorkerProcessError, WorkerAcceleratorError) as exc:
                 if op != "synthesize" or device != "cuda" or self._training:
                     raise
-                self._fallback(exc.code)
+                self._fallback(exc.code, op)
                 return self._call(op, timeout_s, **fields)
             if op == "synthesize":
                 self._device.inference = device
