@@ -133,7 +133,7 @@ impl Target {
 
         // Mark this exact open directory for deletion. Holding the handle without delete sharing
         // prevents a rename or substitution between listing the contents and deleting the root.
-        let disposition = FILE_DISPOSITION_INFO { DeleteFile: true };
+        let disposition = FILE_DISPOSITION_INFO { DeleteFile: 1 };
         // The handle has DELETE access and disposition is the Windows struct for this information class.
         if unsafe {
             SetFileInformationByHandle(
