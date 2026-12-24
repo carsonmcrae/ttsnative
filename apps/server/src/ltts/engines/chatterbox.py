@@ -363,17 +363,8 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
         return loaded
 
     def _fallback(self, code: str, operation: str) -> None:
-        # The worker already exhausted its deadline. Retrying on CPU can hold the
-        # narration queue for another full load and synthesis and pins future calls to CPU.
-        if code == "engine_timeout":
-            self.close()
-            self._device.inference = None
-            raise WorkerProcessError(
-                "Chatterbox timed out on the NVIDIA GPU. Retry playback or check Engines & models.",
-                code=f"chatterbox_cuda_{operation}_timeout",
-            )
-        self._device.cuda_failed(code)
         self.close()
+        self._device.cuda_failed(code, operation)
         self._device.target(self._installed_option())  # forced CUDA reports the failure instead of switching
 
     def warm_up(self) -> None:
