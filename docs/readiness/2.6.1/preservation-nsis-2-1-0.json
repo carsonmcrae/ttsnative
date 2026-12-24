@@ -9,21 +9,7 @@
   "sourceAcquisition": "github-release",
   "sourcePackageSha256": "6ea0486883d580629769e144b80f42031b8670e40e0fdd42763710efb91ba898",
   "candidatePackageSha256": "e54b7929b4caca77e07a59a88ea40cb0c943920400b698d4d31db895d67e268d",
-  "migrationPath": [
-    16,
-    17,
-    18,
-    19,
-    20,
-    21,
-    22,
-    23,
-    24,
-    25,
-    26,
-    27,
-    28
-  ],
+  "migrationPath": [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28],
   "migrationObservation": "Observed source, upgraded and restored schema endpoints. Intermediate migration steps follow the candidate source transaction.",
   "comparisons": {
     "document-text": {

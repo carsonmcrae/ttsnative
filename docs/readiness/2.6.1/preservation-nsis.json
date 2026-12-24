@@ -9,9 +9,7 @@
   "sourceAcquisition": "github-release",
   "sourcePackageSha256": "d65cb839bba1cac7039533ed88020851cfb34a5f66c3ae244c04af21b811c407",
   "candidatePackageSha256": "e54b7929b4caca77e07a59a88ea40cb0c943920400b698d4d31db895d67e268d",
-  "migrationPath": [
-    28
-  ],
+  "migrationPath": [28],
   "migrationObservation": "2.6.0 and 2.6.1 both used schema 28. The interruption test exercised a separate archived 2.2.0 schema 17 library in this guest. The original schema 28 library was retained and tested independently.",
   "comparisons": {
     "document-text": {

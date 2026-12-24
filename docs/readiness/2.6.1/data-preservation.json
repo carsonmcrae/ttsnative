@@ -27,15 +27,15 @@
   "runs": {
     "nsis": {
       "file": "preservation-nsis.json",
-      "sha256": "f335a05d8ab2407a220968e99d129b7ea3e97f5d6220fbde1ae4bfac8b3261e5"
+      "sha256": "8069227586af7401d5988f50a39608afba9a80c1f06fdedb8ad968d3c035e979"
     },
     "nsis-2.1.0": {
       "file": "preservation-nsis-2-1-0.json",
-      "sha256": "552bb792d6b0b85942f452e9e42e70d8bc2448f2c7f416a85e0533ec25605a39"
+      "sha256": "7e6979f6247d5c3375c05d34bc7c753f344f3f25c0c5256918b8aa53e1804a11"
     },
     "nsis-2.2.0": {
       "file": "preservation-nsis-2-2-0.json",
-      "sha256": "b113dbf50d1f1895b794565d474fc4c58140108e4bc69c178d043fbd10d6bf86"
+      "sha256": "ccfc5eb1a1f24096774870fe7c3f281e5aa75423e7d109464e11a232a05a9452"
     }
   }
 }
