@@ -138,6 +138,7 @@ fn import_client() -> reqwest::Result<Client> {
     // The updater enables rustls-no-provider for the entire crate but only initializes its
     // provider during an update request. reqwest needs it even for this plain HTTP connection.
     if rustls::crypto::CryptoProvider::get_default().is_none() {
+        #[expect(deprecated, reason = "Keep the same provider as the current Tauri updater")]
         let _ = rustls::crypto::ring::default_provider().install_default();
     }
     Client::builder()
