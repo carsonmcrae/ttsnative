@@ -51,10 +51,13 @@ The Pillow backport uses the public 13.0.0 source and the verified
 [upstream fix](https://github.com/python-pillow/Pillow/commit/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08).
 The Chatterbox lock pins the resulting CPython 3.11 wheels by URL and SHA-256. The audit records the
 Pillow advisory as fixed only when the lock's distribution hashes match the committed manifest.
+The checksummed wheels and index are retained at the
+[immutable distribution commit](https://github.com/carsonmcrae/ttsnative/tree/253948a0fa244935932458b7732c18f3af87fd8e/vendor/pillow),
+an ancestor of `main`. Preserve that commit so existing installers can resolve their locked wheels
+during optional Chatterbox setup.
 The audit still queries OSV for other advisories on Pillow 13.0.0. Replace the backport with the
 upstream wheel when the fixed public release is available, then remove the temporary index settings
-and backport-specific audit handling. Preserve the wheel distribution commit because existing
-installers can still resolve that worker lock during optional engine setup.
+and backport-specific audit handling.
 
 Overrides reach people who already installed cloning through **Update available** in Settings →
 Engines & models: the install marker records the lock's SHA-256, and a changed lock is offered as an
