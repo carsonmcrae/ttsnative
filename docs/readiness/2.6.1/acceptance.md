@@ -32,12 +32,27 @@ The [preservation report](data-preservation.json) identifies the installers and 
 
 ## After publishing
 
-- [ ] (required) **Direct app update.** Update the public 2.6.0 installation through the
-      app, then verify that 2.6.1 reopens the fixture library.
-- [ ] (required) **Public Windows download.** Verify the download, checksum, signature
-      and updater manifest against the certified installer and perform a clean install.
-- [ ] **Website and release notes.** Verify the homepage, installation guide, release
-      notes and retained Windows downloads after Pages deploys.
+- [x] (required) **Direct app update.** — verified: 2026-12-24, in a disposable Windows 11
+      guest. The public 2.6.0 app found 2.6.1 through the stable updater. Install and restart
+      downloaded the signed update and reopened the app with the 2.6.1 release notes.
+      With the network disconnected, the original 61-byte document opened from search.
+      Its title, both sentences and the line break matched the pre-update view.
+- [x] (required) **Public Windows download.** — verified: 2026-12-24, on the release workstation
+      and a separate offline Windows 11 guest. The 432,795,190-byte public installer matched
+      candidate 1 with SHA-256
+      `e54b7929b4caca77e07a59a88ea40cb0c943920400b698d4d31db895d67e268d`.
+      The published checksums, updater signature, stable manifest and production attestations
+      for the installer, signature and manifest verified. A clean install matched all 7,217
+      runtime files, produced a nonempty Kokoro WAV offline and reopened six imported documents
+      after restart.
+      [GitHub release](https://github.com/carsonmcrae/ttsnative/releases/tag/v2.6.1) ·
+      [Release workflow](https://github.com/carsonmcrae/ttsnative/actions/runs/51697947068)
+- [x] **Website and release notes.** — verified: 2026-12-24, after Pages deployed
+      `dc491e695bf709a150104403bbec752d41e4bd85`. The homepage, installation guide,
+      downloads and release notes returned HTTP 200 and showed 2.6.1. Downloads retained
+      2.6.0 and 2.5.0. Installer, checksum and signature links for all three returned HTTP 200.
+      [Release notes](https://ttsnative.com/releases/2.6.1/) ·
+      [Pages deployment](https://github.com/carsonmcrae/ttsnative/actions/runs/51699304307)
 
 ## Blockers
 
