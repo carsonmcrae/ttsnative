@@ -1,0 +1,140 @@
+{
+  "method": "installed-upgrade",
+  "result": "passed",
+  "sourceVersion": "2.6.0",
+  "destinationVersion": "2.6.1",
+  "candidateCommit": "5d2c479f8547a4f7168b91602966273526893205",
+  "channel": "nsis",
+  "fixture": "TTSNative synthetic installed preservation fixture and modern editable document",
+  "sourceAcquisition": "github-release",
+  "sourcePackageSha256": "d65cb839bba1cac7039533ed88020851cfb34a5f66c3ae244c04af21b811c407",
+  "candidatePackageSha256": "e54b7929b4caca77e07a59a88ea40cb0c943920400b698d4d31db895d67e268d",
+  "migrationPath": [28],
+  "migrationObservation": "2.6.0 and 2.6.1 both used schema 28. The interruption test exercised a separate archived 2.2.0 schema 17 library in this guest. The original schema 28 library was retained and tested independently.",
+  "comparisons": {
+    "document-text": {
+      "before": "cacf7a649a14068a77890b51ea2fa4b493d10835d88ecf6d83fc9c62e55cd81a",
+      "after": "cacf7a649a14068a77890b51ea2fa4b493d10835d88ecf6d83fc9c62e55cd81a",
+      "restored": "cacf7a649a14068a77890b51ea2fa4b493d10835d88ecf6d83fc9c62e55cd81a",
+      "usable": true
+    },
+    "bookmarks-progress": {
+      "before": "e406ce24763bf3456a29bfc243a37d8bbedb04b21355331533878d52cee0ed22",
+      "after": "e406ce24763bf3456a29bfc243a37d8bbedb04b21355331533878d52cee0ed22",
+      "restored": "e406ce24763bf3456a29bfc243a37d8bbedb04b21355331533878d52cee0ed22",
+      "usable": true
+    },
+    "annotations-casts": {
+      "before": "28341819a87fab6d735dda06dfb6ecc560aaa737bae55ed35feca509b212deb1",
+      "after": "28341819a87fab6d735dda06dfb6ecc560aaa737bae55ed35feca509b212deb1",
+      "restored": "28341819a87fab6d735dda06dfb6ecc560aaa737bae55ed35feca509b212deb1",
+      "usable": true
+    },
+    "pronunciations": {
+      "before": "65a3d15bcc06836eaacf910cd31f7dba1cc4780c9b04c24efe1449e387b32d65",
+      "after": "65a3d15bcc06836eaacf910cd31f7dba1cc4780c9b04c24efe1449e387b32d65",
+      "restored": "65a3d15bcc06836eaacf910cd31f7dba1cc4780c9b04c24efe1449e387b32d65",
+      "usable": true
+    },
+    "shelf": {
+      "before": "aa4b4e4bd153f27bd864b70a6c7b717785a8b3368a12779c8367750f2fc5b5b4",
+      "after": "aa4b4e4bd153f27bd864b70a6c7b717785a8b3368a12779c8367750f2fc5b5b4",
+      "restored": "aa4b4e4bd153f27bd864b70a6c7b717785a8b3368a12779c8367750f2fc5b5b4",
+      "usable": true
+    },
+    "voice-profiles-recordings": {
+      "before": "1373689c455a0eb17541b8f2036944b03c1f446c18a9dc65f00f4cc120e08d19",
+      "after": "1373689c455a0eb17541b8f2036944b03c1f446c18a9dc65f00f4cc120e08d19",
+      "restored": "1373689c455a0eb17541b8f2036944b03c1f446c18a9dc65f00f4cc120e08d19",
+      "usable": true
+    },
+    "export-output": {
+      "before": "6b85a7f9992c2937f357d5803fefd46170035c6cd6c752c27346980fe882df10",
+      "after": "6b85a7f9992c2937f357d5803fefd46170035c6cd6c752c27346980fe882df10",
+      "restored": "6b85a7f9992c2937f357d5803fefd46170035c6cd6c752c27346980fe882df10",
+      "usable": true
+    },
+    "export-workspace": {
+      "before": "f27578f4576e909c337ed64ec7255dda7f3769bcacfbb3305a5bce7b317d88e7",
+      "after": "f27578f4576e909c337ed64ec7255dda7f3769bcacfbb3305a5bce7b317d88e7",
+      "restored": "f27578f4576e909c337ed64ec7255dda7f3769bcacfbb3305a5bce7b317d88e7",
+      "usable": true
+    },
+    "preferences-integrations": {
+      "before": "b350ea84eab40fde8d22bdf70c461d5912ab47d272cd704aa7b5f0fce799d83d",
+      "after": "b350ea84eab40fde8d22bdf70c461d5912ab47d272cd704aa7b5f0fce799d83d",
+      "restored": "b350ea84eab40fde8d22bdf70c461d5912ab47d272cd704aa7b5f0fce799d83d",
+      "usable": true
+    }
+  },
+  "checks": {
+    "publishedPackageInstalled": true,
+    "candidateUpdateApplied": true,
+    "applicationRestarted": true,
+    "referencesResolved": true,
+    "sqliteIntegrity": true,
+    "backupRestored": true,
+    "restoredLibraryOpened": true,
+    "migrationInterruptionRecovered": true,
+    "failedLaunchRecovered": true,
+    "insufficientSpaceHandled": true,
+    "editHistoryAndCommentsRestored": true,
+    "importedMediaRestored": true,
+    "portableRestoreVerified": true,
+    "installerRollbackVerified": true
+  },
+  "windows": "10.0.26300",
+  "resumedExport": {
+    "job": "23a550b5ff434f8a8e44509736e421bb",
+    "savedAtResume": 1,
+    "frames": 13899434,
+    "rate": 24000,
+    "pcmSha256": "bbca457638efd2aad6d8975f2e4814b8c6d0d9e51e03795a4cb4e1ca03eb503a",
+    "seconds": 213
+  },
+  "modernRecoveryComparisons": {
+    "document-text": "c9c1db4373c49f10fa896b8b4e76cd1f04ec166d4f729bef1c475d2b4c4ead34",
+    "bookmarks-progress": "e406ce24763bf3456a29bfc243a37d8bbedb04b21355331533878d52cee0ed22",
+    "annotations-casts": "5d0fabf74e6c0c067ffe7920b3db3efb2230d074933904b39236bf5aed4f8e36",
+    "pronunciations": "65a3d15bcc06836eaacf910cd31f7dba1cc4780c9b04c24efe1449e387b32d65",
+    "shelf": "aa4b4e4bd153f27bd864b70a6c7b717785a8b3368a12779c8367750f2fc5b5b4",
+    "voice-profiles-recordings": "1373689c455a0eb17541b8f2036944b03c1f446c18a9dc65f00f4cc120e08d19",
+    "export-output": "6b85a7f9992c2937f357d5803fefd46170035c6cd6c752c27346980fe882df10",
+    "export-workspace": "f27578f4576e909c337ed64ec7255dda7f3769bcacfbb3305a5bce7b317d88e7",
+    "preferences-integrations": "2f8c98d5ee4aa5f02f29f32030855cc4988f81f7cf013d71bffbaba62940ae4e",
+    "edit-history-comments": "fd160f3120ef93df9f94691127f10257346b93ef8f9ab201a1014f89e66ea2f0",
+    "imported-media": "d3f789f507aad3801a3e684d4cf0e52723c947a5cab28dbd04afdcd339dbe718"
+  },
+  "records": {
+    "upgrade": {
+      "file": "fresh-Direct260-serial.txt",
+      "sha256": "7a15c93252f453db2f5da2eff024e864fd10bf9c3150251f3c806f49bfec9d12",
+      "line": 63
+    },
+    "inventory": {
+      "file": "fresh-Direct260-serial.txt",
+      "sha256": "7a15c93252f453db2f5da2eff024e864fd10bf9c3150251f3c806f49bfec9d12",
+      "line": 97
+    },
+    "prepared": {
+      "file": "fresh-Direct260-serial.txt",
+      "sha256": "7a15c93252f453db2f5da2eff024e864fd10bf9c3150251f3c806f49bfec9d12",
+      "line": 94
+    },
+    "legacyRestore": {
+      "file": "fresh-Restore260-serial.txt",
+      "sha256": "76fbe666559f66ad54ddc413e0c3518950bfe7240e20cc91fb71f107f4ab6791",
+      "line": 3
+    },
+    "modernRestore": {
+      "file": "fresh-Restore260-serial.txt",
+      "sha256": "76fbe666559f66ad54ddc413e0c3518950bfe7240e20cc91fb71f107f4ab6791",
+      "line": 21
+    },
+    "faults": {
+      "file": "fresh-Fault260-serial.txt",
+      "sha256": "98906c31e0e512807dfc8934d0767142f1db3e9d5569fefb0ca199951e913deb",
+      "line": 43
+    }
+  }
+}

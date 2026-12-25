@@ -1,0 +1,41 @@
+{
+  "format": 3,
+  "candidateCommit": "5d2c479f8547a4f7168b91602966273526893205",
+  "targetSchema": 28,
+  "candidatePackages": {
+    "nsis": "e54b7929b4caca77e07a59a88ea40cb0c943920400b698d4d31db895d67e268d"
+  },
+  "channelBaselines": {
+    "nsis": {
+      "sourceVersion": "2.6.0",
+      "sha256": "d65cb839bba1cac7039533ed88020851cfb34a5f66c3ae244c04af21b811c407"
+    }
+  },
+  "artifactCertification": {
+    "tag": "v2.6.1-candidate.1",
+    "runId": 51671699321,
+    "runAttempt": 1,
+    "files": {
+      "nsis": "e54b7929b4caca77e07a59a88ea40cb0c943920400b698d4d31db895d67e268d",
+      "updaterSignature": "81f3540ac66e89d2eaa68dbe98c859735cc5865e4fc7830da45adfcf7c536aff",
+      "updaterManifest": "5cc98a6b9dd488bfd0aa166f9d923a319488053927d1e04a489c469b87b86e32",
+      "runtimeManifest": "7c5ce4827264e6c1207c28b97ea99f07d508145ca915276a75723add72e9a8a5",
+      "desktopSbom": "249c18d3c6f785ef96c8aeccfdf6e63f77e36fa6c28d044a12f7834807394fc4",
+      "storeSubmission": "de4254fec908dc73658d2e02dc355293dafdf6361028367fa56e0d61a3050ce7"
+    }
+  },
+  "runs": {
+    "nsis": {
+      "file": "preservation-nsis.json",
+      "sha256": "8069227586af7401d5988f50a39608afba9a80c1f06fdedb8ad968d3c035e979"
+    },
+    "nsis-2.1.0": {
+      "file": "preservation-nsis-2-1-0.json",
+      "sha256": "7e6979f6247d5c3375c05d34bc7c753f344f3f25c0c5256918b8aa53e1804a11"
+    },
+    "nsis-2.2.0": {
+      "file": "preservation-nsis-2-2-0.json",
+      "sha256": "ccfc5eb1a1f24096774870fe7c3f281e5aa75423e7d109464e11a232a05a9452"
+    }
+  }
+}
