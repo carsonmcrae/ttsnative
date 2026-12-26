@@ -281,7 +281,7 @@ def test_operation_catalog_uses_existing_validation_and_requires_native_access(
     assert response.status_code == 200
     assert response.json()["catalogVersion"] == 1
     operations = {item["name"]: item for item in response.json()["operations"]}
-    assert len(operations) == 214
+    assert len(operations) == 216
     assert operations["documents_page_cleanup"]["access"] == "read"
     assert operations["documents_update_page_cleanup"]["access"] == "change"
     assert operations["manuscripts_restore"]["access"] == "confirm"
@@ -299,7 +299,13 @@ def test_operation_catalog_uses_existing_validation_and_requires_native_access(
     assert operations["cast_section_characters"]["access"] == "read"
     assert operations["documents_edit_paragraph"]["inputSchema"]["required"] == ["path", "body"]
     assert operations["documents_export_text"]["transfer"] == "download"
-    for action in ("documents_restore_edit", "documents_export_text", "comments_delete", "engines_set_performance"):
+    for action in (
+        "documents_restore_edit",
+        "documents_export_text",
+        "comments_delete",
+        "engines_set_performance",
+        "chatterbox_set_idle",
+    ):
         assert operations[action]["access"] == "confirm"
     assert "disable_network" not in operations and "run_shell" not in operations
     assert all(len(name) <= 60 for name in operations)
@@ -316,7 +322,10 @@ def test_operation_catalog_uses_existing_validation_and_requires_native_access(
     model = paste["inputSchema"]["$defs"]["PasteTextRequest"]
     assert model["properties"]["text"]["maxLength"] == 2_000_000
     assert operations["documents_get"]["inputSchema"]["properties"]["path"]["required"] == ["document_id"]
-    assert all(operations[name]["access"] == "read" for name in ("documents_get", "storage_audio_imports"))
+    assert all(
+        operations[name]["access"] == "read"
+        for name in ("documents_get", "storage_audio_imports", "chatterbox_startup")
+    )
     assert all(
         operations[name]["transfer"] == "upload" for name in ("simple_tts_extract", "recovery_restore_uploaded_copy")
     )

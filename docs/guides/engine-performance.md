@@ -8,6 +8,20 @@ Kokoro’s optional runtime downloads 1,351,072,800 bytes from the official pack
 
 The CPU-only Chatterbox installation remains the universal option. On Windows and Linux, a detected NVIDIA adapter also makes the optional CUDA installation available for compatible cards. CUDA availability is confirmed when the worker loads. The Apple Silicon install option currently uses the CPU, and voice fine-tuning still requires the NVIDIA CUDA path.
 
+## Waiting for Chatterbox
+
+In Simple TTS, the Library player and voice previews, the timer shows how long you have
+waited for speech. A cold start verifies the model files and loads them on the selected
+device before generating speech. On slower drives that can take several minutes. If playback
+fails, retry from the player and include the error ID when reporting a repeated failure.
+
+On the host computer, open **Settings → Engines & models → Performance & hardware acceleration**.
+Under Chatterbox, **Keep Chatterbox loaded after use** offers the system default (normally ten
+minutes), 30 minutes or one hour. A longer interval avoids some repeated cold starts while
+keeping memory occupied. Closing the app or changing devices can still unload the model.
+File integrity checks always run before a cold load. A paired phone shows progress and uses
+the host's choice.
+
 ## Provider compatibility and qualification
 
 | Engine     | Backend                     | Platform scope                                                                                                                          | Qualification status                                                                                                                                     |

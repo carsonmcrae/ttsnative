@@ -9,6 +9,7 @@
       "target": "uploads",
       "steps": [
         "For a quick listen, open Simple TTS under Documents. Paste text or open a file, then search the voice picker, which includes imported voices and Voice Studio profiles. Unavailable voices appear disabled. Try a sample with Preview voice, or press Play to read your draft. The passage stays outside your Library.",
+        "When Chatterbox starts, the timer tracks your wait while the app checks model files and loads the voice engine. To reduce repeat starts, open Settings → Engines & models on the host computer and keep Chatterbox loaded for 30 minutes or an hour. This uses more memory between readings. If playback fails, retry and include the error ID if you report it.",
         "In Library, choose Upload documents or drag files onto the page. You can select several files together.",
         "On the host computer, add a single Markdown file to review and edit its source before saving. A single newline and a Markdown hard break start a new line. Blank lines start a new paragraph and pause longer. The original stays available for download even if you edit the library copy.",
         "After import, choose Edit Markdown source in the document’s Library menu to review the saved markup and make a revised copy.",

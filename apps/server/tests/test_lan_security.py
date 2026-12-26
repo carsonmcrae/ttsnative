@@ -42,6 +42,7 @@ from ltts.lan.trust import NetworkTrust
 # added to lan/policy.py; if it is, add it here too, deliberately.
 REACHABLE = {
     "POST /api/system/error-references",
+    "GET /api/engines/chatterbox/startup",
     "GET /api/health", "GET /api/system", "GET /api/engines", "GET /api/jobs", "GET /api/jobs/{job_id}",
     "GET /api/voices", "POST /api/voices/{voice_id}/preview", "GET /api/audio/{key}",
     "POST /api/simple-tts/open",

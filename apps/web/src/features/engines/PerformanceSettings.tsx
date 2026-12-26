@@ -5,6 +5,7 @@
  * Scope: Hardware summary, runtime state, CPU fallback details and user controls.
  * Does NOT belong: Configuring the OS or installing a GPU driver.
  */
+import { IdleSetting } from './Startup';
 import { Cpu, Gauge, MemoryStick, Monitor } from 'lucide-react';
 import { FailureBanner } from '@/components/ui/RecoverableError';
 import { describeError } from '@/api/client';
@@ -169,6 +170,9 @@ function ProcessingStatus({
           preference={state.preference}
           retry={Boolean(state.diagnosticCode)}
         />
+      ) : null}
+      {engine.id === 'chatterbox' && engine.status === 'ready' && onThisComputer() ? (
+        <IdleSetting />
       ) : null}
       {state.accelerator ? (
         <AcceleratorPanel accelerator={state.accelerator} engineReady={engine.status === 'ready'} />

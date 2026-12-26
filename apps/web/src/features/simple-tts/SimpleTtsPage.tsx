@@ -5,6 +5,7 @@
  * Scope: An editable page-local draft, ready voices, and basic playback controls.
  * Does NOT belong: The Library, saved reading sessions, or installing voices.
  */
+import { SpeechWait } from '@/features/engines/Startup';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AudioLines, Pause, Play, Square } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -15,19 +16,18 @@ import type { components } from '@/api/schema.gen';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select, Textarea } from '@/components/ui/Field';
 import { DictationButton, insertDictation } from '@/components/ui/DictationButton';
-import { Banner, StatusRegion } from '@/components/ui/Feedback';
+import { StatusRegion } from '@/components/ui/Feedback';
 import { FilePicker } from '@/components/ui/FilePicker';
 import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
 import { usePageTitle } from '@/components/ui/Layout';
-import { FailureBanner, RecoverableError } from '@/components/ui/RecoverableError';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import type { PlaybackController, PlayerState } from '@/features/player/controller';
-import { playbackReport } from '@/features/player/controllerDependencies';
+import { PlaybackProblem, VoiceAvailability } from './PlaybackFeedback';
 import { usePlayer } from '@/features/player/PlayerProvider';
 import { ClipPosition } from '@/features/player/PlayerParts';
 import { VoicePicker } from '@/features/player/VoicePicker';
 import { useVoicePreview, type PreviewState } from '@/features/voices/useVoicePreview';
-import { reportError } from '@/lib/errorReports';
 import { createSimplePlayback, SIMPLE_TTS_CHAR_LIMIT, textFromPosition } from './simplePlayback';
 
 const ACCEPT = '.txt,.md,.markdown,.pdf,.docx,.epub';
@@ -66,8 +66,6 @@ function useSimplePlayback(reader: PlaybackController, stopPreview: () => void) 
 function playbackStatus(state: PlayerState): string {
   if (state.autoplayBlocked) return 'Audio is ready. Select Resume to start.';
   switch (state.status) {
-    case 'loading':
-      return 'Preparing audio…';
     case 'playing':
       return 'Reading aloud';
     case 'paused':
@@ -212,12 +210,14 @@ function OpenPassage({
   bytes,
   error,
   onOpen,
+  retry,
 }: Readonly<{
   name: string;
   busy: boolean;
   bytes: number | undefined;
   error: unknown;
   onOpen: (file: File) => void;
+  retry: () => void;
 }>) {
   return (
     <>
@@ -239,7 +239,17 @@ function OpenPassage({
         <p className="w-full text-[13px] text-muted">TXT, Markdown, text-based PDF, DOCX or EPUB</p>
       </div>
       <LargeFileWarning bytes={bytes} />
-      {error ? <FailureBanner error={error} title="Couldn’t open this file" /> : null}
+      {error ? (
+        <FailureBanner
+          error={error}
+          title="Couldn’t open this file"
+          action={
+            <Button size="sm" onClick={retry}>
+              Retry
+            </Button>
+          }
+        />
+      ) : null}
     </>
   );
 }
@@ -280,7 +290,6 @@ export default function SimpleTtsPage() {
   const voiceId = voice?.id ?? '';
   const length = useMemo(() => Array.from(text.trim()).length, [text]);
   const tooLong = length > SIMPLE_TTS_CHAR_LIMIT;
-  const audioError = state.error ?? preview.state.error;
   function selectedPassage() {
     const cursor = field.current?.selectionStart;
     return startAt === 'beginning' ? text : textFromPosition(text, cursor, startAt === 'sentence');
@@ -330,6 +339,7 @@ export default function SimpleTtsPage() {
           busy={openFile.isPending}
           bytes={openFile.variables?.size}
           error={openFile.error}
+          retry={() => openFile.mutate(openFile.variables!)}
           onOpen={(file) => {
             controller.unload();
             openFile.mutate(file);
@@ -422,6 +432,9 @@ export default function SimpleTtsPage() {
           >
             {PREVIEW_LABEL[preview.state.status]}
           </Button>
+          {state.status === 'loading' || preview.state.status === 'loading' ? (
+            <SpeechWait engineId={voice?.engineId} />
+          ) : null}
           <PlaybackControls
             controller={controller}
             state={state}
@@ -430,28 +443,13 @@ export default function SimpleTtsPage() {
             passage={passage}
           />
         </div>
-        {catalog.isError ? (
-          <RecoverableError
-            title="Couldn’t load voices"
-            report={reportError(catalog.error, 'query')}
-          >
-            <Button size="sm" onClick={() => void catalog.refetch()}>
-              Retry
-            </Button>
-          </RecoverableError>
-        ) : null}
-        {catalog.isSuccess && !voice ? (
-          <Banner title="No voices are ready to read">
-            <Link to="/settings#engines" className="font-medium text-accent underline">
-              Open Engines &amp; models
-            </Link>
-          </Banner>
-        ) : null}
-        {audioError ? (
-          <RecoverableError title="Couldn’t play audio" report={playbackReport(audioError)}>
-            {audioError.message}
-          </RecoverableError>
-        ) : null}
+        <VoiceAvailability catalog={catalog} available={Boolean(voice)} />
+        <PlaybackProblem
+          state={state}
+          preview={preview.state}
+          play={play}
+          previewVoice={previewVoice}
+        />
         <SaveAudio
           ready={Boolean(voice) && length > 0 && !tooLong && !openFile.isPending}
           voiceId={voiceId}

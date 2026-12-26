@@ -48,6 +48,7 @@ from ltts.engines.chatterbox_env import (
     sync_environment,
     write_marker,
 )
+from ltts.engines.chatterbox_startup import WorkerStartup
 from ltts.engines.chatterbox_studio import DELIVERY, STUDIO_TIMEOUT_S, SYNTH_TIMEOUT_S, ChatterboxStudio
 from ltts.engines.cloned_speech import acceptable, plausibility, polish, sentence_style
 from ltts.engines.credits import CHATTERBOX
@@ -63,7 +64,6 @@ log = logging.getLogger("ltts.engines.chatterbox")
 ARTIFACT = "chatterbox-turbo"
 ENV_BYTES = {"cuda": 5_400 * MB, "cpu": 1_500 * MB}
 UPDATE_FREE_BYTES = 1_000 * MB  # an update only replaces the packages whose locked versions changed
-LOAD_TIMEOUT_S = 600.0
 ATTEMPTS = 3  # a clip that is implausibly short or long for its text is generated again, with another seed
 TAKE_STEP = 7_919  # seeds of successive takes are far apart, so retries of one take never repeat another
 NOT_INSTALLED = "Chatterbox isn't installed. Install it from Settings → Engines & models."
@@ -84,6 +84,8 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
         self._updating = False
         self._training = False
         self._device = ChatterboxDevice(settings.path() / "chatterbox-device")
+
+        self.startup = WorkerStartup(settings, self._lock, lambda: self._worker)
 
     @property
     def _venv(self) -> Path:
@@ -349,18 +351,8 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
         if self._worker is None:
             runtime_dir = prepare_vc_runtime(Path(sys.executable).parent, self._root)
             env = worker_environment(os.environ, runtime_dir)
-            self._worker = WorkerClient(self._worker_argv(), env, self._root, self._settings.clone_worker_idle_unload_s)
-        loaded = self._worker.loaded_for_call()
-        if not loaded:
-            self._store.require_intact(ARTIFACT)  # every weight file is hashed before the worker loads it
-            model_dir = str(self._store.directory(ARTIFACT))
-            result = self._worker.call("load", LOAD_TIMEOUT_S, modelDir=model_dir, device=device)
-            if result.get("device") != device:
-                raise WorkerError("Chatterbox did not initialize the selected device.", code="accelerator_unavailable")
-            self._worker.loaded = result
-            log.info("chatterbox loaded", extra={"device": device})
-            return result
-        return loaded
+            self._worker = WorkerClient(self._worker_argv(), env, self._root, self.startup.idle_seconds())
+        return self.startup.load(self._worker, self._store, ARTIFACT, device)
 
     def _fallback(self, code: str, operation: str) -> None:
         self.close()

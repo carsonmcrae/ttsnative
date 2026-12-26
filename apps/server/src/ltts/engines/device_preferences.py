@@ -12,15 +12,19 @@ from ltts.common import new_id
 from ltts.engines.base import DevicePreference
 
 
-def load_device_preference(path: Path) -> DevicePreference:
+def read_preference(path: Path) -> str:
     try:
-        saved = path.read_text(encoding="ascii").strip()
+        return path.read_text(encoding="ascii").strip()
     except (OSError, UnicodeError):
         return "auto"
+
+
+def load_device_preference(path: Path) -> DevicePreference:
+    saved = read_preference(path)
     return cast(DevicePreference, saved) if saved in get_args(DevicePreference) else "auto"
 
 
-def save_device_preference(path: Path, preference: DevicePreference) -> None:
+def save_device_preference(path: Path, preference: str) -> None:
     temporary = path.with_name(f"{path.name}.{new_id()}.tmp")
     try:
         temporary.write_text(preference, encoding="ascii")

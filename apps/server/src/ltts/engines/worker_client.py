@@ -60,7 +60,7 @@ class WorkerClient:
         self._argv = argv
         self._env = env
         self._cwd = cwd
-        self._idle_unload_s = idle_unload_s
+        self.idle_unload_s = idle_unload_s
         self._idle_check_s = idle_check_s
         self._proc: subprocess.Popen[str] | None = None
         self._replies: queue.Queue[dict[str, Any]] = queue.Queue()
@@ -189,7 +189,7 @@ class WorkerClient:
         while not self._closed.wait(self._idle_check_s):
             if self._lock.acquire(blocking=False):
                 try:
-                    if self.running and time.monotonic() - self._last_used > self._idle_unload_s:
+                    if self.running and time.monotonic() - self._last_used > self.idle_unload_s:
                         log.info("stopping idle voice engine worker to free memory")
                         self.stop()
                 finally:

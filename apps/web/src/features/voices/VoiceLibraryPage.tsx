@@ -8,14 +8,16 @@
  *   new one (BlendVoices); the full credits of every voice source, once (VoiceCredits).
  * Does NOT belong: Creating custom voices (Voice Studio).
  */
+import { SpeechWait } from '@/features/engines/Startup';
 import { AudioLines, Mic } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { reportError } from '@/lib/errorReports';
 import { describeError } from '@/api/client';
 import { usePreferences, useVoices } from '@/api/queries';
 import type { VoiceInfo } from '@/api/types';
-import { buttonClasses } from '@/components/ui/Button';
+import { Button, buttonClasses } from '@/components/ui/Button';
 import { Banner, EmptyState, Skeleton, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Textarea } from '@/components/ui/Field';
 import { PageHeader } from '@/components/ui/Layout';
@@ -58,7 +60,16 @@ function VoiceResults({
   }
   if (voices.isError) {
     return (
-      <Banner tone="error" title="Couldn't load voices">
+      <Banner
+        tone="error"
+        title="Couldn't load voices"
+        report={reportError(voices.error, 'query')}
+        action={
+          <Button size="sm" onClick={() => void voices.refetch()}>
+            Retry
+          </Button>
+        }
+      >
         {describeError(voices.error)}
       </Banner>
     );
@@ -184,6 +195,9 @@ function VoiceLibraryContent({
         </Field>
       </div>
 
+      {preview.state.status === 'loading' ? (
+        <SpeechWait engineId={all.find((v) => v.id === preview.state.voiceId)?.engineId} />
+      ) : null}
       <VoiceResults voices={voices} shown={shown.length}>
         <p className="mb-3 text-[13px] text-muted" aria-live="polite">
           Showing {shown.length} of {all.length} voices. Grades come from the model provider.

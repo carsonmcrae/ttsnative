@@ -58,6 +58,7 @@ export interface RequestOptions {
   body?: BodyInit;
   query?: Record<string, string | number | boolean | undefined>;
   signal?: AbortSignal;
+  timeoutMs?: number;
 }
 
 export function buildUrl(path: string, query?: RequestOptions['query']): string {
@@ -76,21 +77,38 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(options.json);
   }
+  // Bound the wait for headers even if the worker or the local connection stalls.
+  // Leave room for cold model loading, then synthesis. Never repeat a write here.
+  const deadline = new AbortController();
+  const timer = setTimeout(
+    () => deadline.abort(new DOMException('Request timed out', 'TimeoutError')),
+    options.timeoutMs ?? 15 * 60_000,
+  );
   let response: Response;
   try {
     response = await fetch(buildUrl(path, options.query), {
       method: options.method ?? 'GET',
       headers,
       body: body ?? null,
-      signal: options.signal ?? null,
+      signal: options.signal ? AbortSignal.any([options.signal, deadline.signal]) : deadline.signal,
       credentials: 'same-origin',
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
+    if (deadline.signal.aborted) {
+      const timeout = new ApiError(408, {
+        code: 'request_timeout',
+        message: 'The server took too long to respond. Check the result before trying again.',
+      });
+      reportError(timeout, 'http', 'request_timeout');
+      throw timeout;
+    }
     reportServerReachable(false);
     const failure = new ApiError(0, NETWORK_ERROR);
     reportError(failure, 'http', 'network_error');
     throw failure;
+  } finally {
+    clearTimeout(timer);
   }
   reportServerReachable(true);
   if (response.ok) {

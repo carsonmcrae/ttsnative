@@ -23,7 +23,7 @@ export function ErrorReference({ report }: Readonly<{ report?: ErrorReport | und
     rememberErrorReference(failure);
   }, [failure, fallback]);
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-x-3 text-sm">
+    <div data-error-id={failure.id} className="mt-2 flex flex-wrap items-center gap-x-3 text-sm">
       <span>
         Error ID <code>{failure.id}</code>
       </span>

@@ -46,6 +46,7 @@ _DIALOGUE_TAGS = "/dialogue"
 _ROUTES: dict[str, dict[str, tuple[str, ...]]] = {
     "/api": {
         "GET": (
+            "/engines/chatterbox/startup",
             "/health", "/system", "/engines", "/jobs", "/jobs/{id}", "/voices", "/audio/{audio}",
             "/voice-profiles", "/voice-profiles/blends", "/voice-profiles/consent", "/cast-presets",
             "/sound-effects/library", "/discovery/search",

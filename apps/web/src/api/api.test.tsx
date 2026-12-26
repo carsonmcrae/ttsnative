@@ -35,6 +35,19 @@ describe('api client edge cases', () => {
     });
   });
 
+  it('times out a stalled request without resubmitting it', async () => {
+    const fetch = vi.fn(
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init.signal!.addEventListener('abort', () => reject(init.signal!.reason));
+        }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const request = api('/api/x', { method: 'POST', timeoutMs: 10 });
+    await expect(request).rejects.toMatchObject({ status: 408, code: 'request_timeout' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('lets aborted requests through unchanged', async () => {
     const abort = new DOMException('stopped', 'AbortError');
     vi.stubGlobal(

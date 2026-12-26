@@ -34,6 +34,7 @@ const CODES: ReadonlySet<string> = new Set([
   'microphone_unsupported',
   'music_playback_failed',
   'network_error',
+  'request_timeout',
   'playback_error',
   'playback_failed',
   'recognition_failed',
