@@ -342,7 +342,7 @@ def test_startup_status_and_local_idle_choice(
         assert client.get(route).json() == {"idle": "default", "phase": "idle"}
         assert client.put(route, json={"idle": "forever"}).status_code == 422
         assert client.put(route, json={"idle": "30"}).json()["idle"] == "30"
-        assert ChatterboxEngine(settings, engine._store).idle_choice == "30"
+        assert ChatterboxEngine(settings, engine._store).startup.idle_choice == "30"
         original = WorkerClient.call
         phases = []
 

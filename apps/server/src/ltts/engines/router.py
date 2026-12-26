@@ -17,7 +17,8 @@ from pydantic import ConfigDict, Field
 from ltts.common import ENGINE_ID_SEGMENT, ApiModel
 from ltts.container import ServicesDep
 from ltts.engines.base import DevicePreference, EngineInfo, EnginePerformance, VoiceInfo
-from ltts.engines.chatterbox import ChatterboxEngine, IdleChoice, LoadPhase
+from ltts.engines.chatterbox import ChatterboxEngine
+from ltts.engines.chatterbox_startup import IdleChoice, LoadPhase
 from ltts.errors import ForbiddenError
 from ltts.jobs import JobOut
 from ltts.security import TEST_CLIENT
@@ -61,13 +62,13 @@ class ChatterboxStartup(ApiModel):
 @router.get("/engines/chatterbox/startup")
 def chatterbox_startup(services: ServicesDep) -> ChatterboxStartup:
     engine = cast(ChatterboxEngine, services.engines.get("chatterbox"))
-    return ChatterboxStartup(phase=engine.startup_phase, idle=engine.idle_choice)
+    return ChatterboxStartup(phase=engine.startup.phase, idle=engine.startup.idle_choice)
 
 
 @router.put("/engines/chatterbox/startup", dependencies=[Depends(_require_host)])
 def set_chatterbox_idle(body: IdleRequest, services: ServicesDep) -> ChatterboxStartup:
     engine = cast(ChatterboxEngine, services.engines.get("chatterbox"))
-    engine.set_idle(body.idle)
+    engine.startup.set_idle(body.idle)
     return chatterbox_startup(services)
 
 

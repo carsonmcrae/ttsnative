@@ -20,7 +20,7 @@ import sys
 import threading
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Literal, cast, override
+from typing import Any, override
 
 from ltts.audio import read_audio
 from ltts.common import MB, ensure_free_space, new_id
@@ -48,11 +48,11 @@ from ltts.engines.chatterbox_env import (
     sync_environment,
     write_marker,
 )
+from ltts.engines.chatterbox_startup import WorkerStartup
 from ltts.engines.chatterbox_studio import DELIVERY, STUDIO_TIMEOUT_S, SYNTH_TIMEOUT_S, ChatterboxStudio
 from ltts.engines.cloned_speech import acceptable, plausibility, polish, sentence_style
 from ltts.engines.credits import CHATTERBOX
 from ltts.engines.device_policy import install_blocker
-from ltts.engines.device_preferences import read_preference, save_device_preference
 from ltts.engines.worker_client import WorkerAcceleratorError, WorkerClient, WorkerError, WorkerProcessError
 from ltts.engines.worker_launch import prepare_vc_runtime, worker_argv, worker_environment
 from ltts.errors import ConflictError, EngineUnavailableError
@@ -64,16 +64,11 @@ log = logging.getLogger("ltts.engines.chatterbox")
 ARTIFACT = "chatterbox-turbo"
 ENV_BYTES = {"cuda": 5_400 * MB, "cpu": 1_500 * MB}
 UPDATE_FREE_BYTES = 1_000 * MB  # an update only replaces the packages whose locked versions changed
-LOAD_TIMEOUT_S = 600.0
 ATTEMPTS = 3  # a clip that is implausibly short or long for its text is generated again, with another seed
 TAKE_STEP = 7_919  # seeds of successive takes are far apart, so retries of one take never repeat another
 NOT_INSTALLED = "Chatterbox isn't installed. Install it from Settings → Engines & models."
 UPDATE_REQUIRED = "Update the Chatterbox runtime in Settings → Engines & models before using it."
 LOCK_MISSING = "The Chatterbox dependency lock is unavailable. Repair or reinstall TTSNative."
-
-
-IdleChoice = Literal["default", "30", "60"]
-LoadPhase = Literal["idle", "verifying", "loading", "ready"]
 
 
 class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
@@ -90,33 +85,7 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
         self._training = False
         self._device = ChatterboxDevice(settings.path() / "chatterbox-device")
 
-        self._phase: LoadPhase = "idle"
-        self._idle_path = settings.path() / "chatterbox-idle"
-        saved = read_preference(self._idle_path)
-        self.idle_choice: IdleChoice = cast(IdleChoice, saved) if saved in ("30", "60") else "default"
-
-    @property
-    def startup_phase(self) -> LoadPhase:
-        # The synthesis lock can be held for minutes. Status must never wait for it.
-        if self._phase != "idle":
-            return self._phase
-        return "ready" if self._initialized_device() else "idle"
-
-    def _idle_seconds(self) -> float:
-        if self.idle_choice == "default":
-            return self._settings.clone_worker_idle_unload_s
-        return int(self.idle_choice) * 60
-
-    def set_idle(self, choice: IdleChoice) -> None:
-        if not self._lock.acquire(blocking=False):
-            raise ConflictError("Try again when Chatterbox finishes working.", code="engine_busy")
-        try:
-            save_device_preference(self._idle_path, choice)
-            self.idle_choice = choice
-            if self._worker is not None:
-                self._worker.idle_unload_s = self._idle_seconds()
-        finally:
-            self._lock.release()
+        self.startup = WorkerStartup(settings, self._lock, lambda: self._worker)
 
     @property
     def _venv(self) -> Path:
@@ -382,23 +351,8 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
         if self._worker is None:
             runtime_dir = prepare_vc_runtime(Path(sys.executable).parent, self._root)
             env = worker_environment(os.environ, runtime_dir)
-            self._worker = WorkerClient(self._worker_argv(), env, self._root, self._idle_seconds())
-        loaded = self._worker.loaded_for_call()
-        if not loaded:
-            try:
-                self._phase = "verifying"
-                self._store.require_intact(ARTIFACT)
-                model_dir = str(self._store.directory(ARTIFACT))
-                self._phase = "loading"
-                result = self._worker.call("load", LOAD_TIMEOUT_S, modelDir=model_dir, device=device)
-            finally:
-                self._phase = "idle"
-            if result.get("device") != device:
-                raise WorkerError("Chatterbox did not initialize the selected device.", code="accelerator_unavailable")
-            self._worker.loaded = result
-            log.info("chatterbox loaded", extra={"device": device})
-            return result
-        return loaded
+            self._worker = WorkerClient(self._worker_argv(), env, self._root, self.startup.idle_seconds())
+        return self.startup.load(self._worker, self._store, ARTIFACT, device)
 
     def _fallback(self, code: str, operation: str) -> None:
         self.close()
