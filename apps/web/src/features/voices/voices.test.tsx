@@ -464,9 +464,15 @@ describe('Choosing the reading voice', () => {
 
 describe('Voice library states', () => {
   it('explains when voices cannot be loaded', async () => {
-    api({ 'GET /api/voices': json({ error: { code: 'down', message: 'Server busy.' } }, 503) });
+    const fetchVoices = vi
+      .fn()
+      .mockImplementation(() => json({ error: { code: 'down', message: 'Server busy.' } }, 503));
+    api({ 'GET /api/voices': fetchVoices });
     renderWithApp(<VoiceLibraryPage />);
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load voicesServer busy.");
+    fetchVoices.mockImplementation(() => json([]));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    await screen.findByText('No voices match these filters');
   });
 });
 

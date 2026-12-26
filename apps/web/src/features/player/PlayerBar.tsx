@@ -8,6 +8,7 @@
  *   announces errors to assistive technology.
  * Does NOT belong: Playback logic (controller.ts) or presentational pieces (PlayerParts.tsx).
  */
+import { SpeechWait } from '@/features/engines/Startup';
 import { Bookmark, BookmarkCheck, Download, Keyboard } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router';
@@ -127,6 +128,9 @@ export function PlayerBar() {
       </div>
       <div className="max-h-[calc(min(50dvh,20rem)-var(--dock-chrome)-1px)] [scrollbar-gutter:stable_both-edges] overflow-y-auto">
         <div style={{ zoom: dock.size / 100 }}>
+          {busy ? (
+            <SpeechWait engineId={voices.data?.find((v) => v.id === state.voiceId)?.engineId} />
+          ) : null}
           {status === 'error' ? (
             <ErrorStrip error={state.error} onRetry={() => void controller.play()} />
           ) : null}

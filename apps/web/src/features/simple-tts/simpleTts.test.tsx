@@ -370,7 +370,10 @@ it('replaces the draft only after a file has been opened and lets its text be ed
 it('keeps the current draft on open failure and guides longer passages to the Library', async () => {
   const { calls } = mockApi({
     ...base,
-    'POST /api/simple-tts/open': json({ error: { message: 'This PDF has no text layer.' } }, 422),
+    'POST /api/simple-tts/open': vi
+      .fn()
+      .mockReturnValueOnce(json({ error: { message: 'This PDF has no text layer.' } }, 422))
+      .mockReturnValue({ text: 'Recovered text' }),
   });
   const user = userEvent.setup();
   renderWithApp(<SimpleTtsPage />);
@@ -378,6 +381,8 @@ it('keeps the current draft on open failure and guides longer passages to the Li
   await user.upload(screen.getByLabelText('Open file'), new File(['scan'], 'scan.pdf'));
   expect(await screen.findByText('This PDF has no text layer.')).toBeVisible();
   expect(screen.getByLabelText('Text to read')).toHaveValue(PASSAGE);
+  await user.click(screen.getByRole('button', { name: 'Retry' }));
+  await screen.findByDisplayValue('Recovered text');
   setText('📘'.repeat(6_001));
   expect(screen.getByText(/passages longer than 6,000/)).toBeVisible();
   expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
@@ -411,7 +416,8 @@ it('clears pending playback when the draft is changed, then retries a failed req
   expect(await screen.findByText(error.error.message)).toBeVisible();
   expect(screen.getByText('TTS-0123456789abcdef')).toBeVisible();
   preview.mockImplementation((_url, _init) => fakeAudio());
-  await user.click(screen.getByRole('button', { name: 'Retry playback' }));
+  expect(screen.getByRole('button', { name: 'Retry playback' })).toBeEnabled();
+  await user.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByText('Reading aloud')).toBeVisible();
 });
 

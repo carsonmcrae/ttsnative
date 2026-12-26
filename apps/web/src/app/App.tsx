@@ -8,6 +8,7 @@
  *   remembering where it was. A page that fails shows PageError inside the shell.
  * Does NOT belong: Page implementations.
  */
+import { ActionFeedback } from './ActionFeedback';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { reportError } from '@/lib/errorReports';
 import { Compass } from 'lucide-react';
@@ -254,6 +255,7 @@ function Providers({ client, children }: Readonly<{ client: QueryClient; childre
   return (
     <QueryClientProvider client={client}>
       <InterfaceSoundEvents />
+      <ActionFeedback />
       <ToastProvider>
         <PlayerProvider>
           <SfxProvider>{children}</SfxProvider>

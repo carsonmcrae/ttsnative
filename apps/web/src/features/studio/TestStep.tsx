@@ -8,6 +8,7 @@
  *   profile card.
  * Does NOT belong: Creating the voice (the wizards).
  */
+import { SpeechWait } from '@/features/engines/Startup';
 import { Check, Play } from 'lucide-react';
 import { useState } from 'react';
 import { useEngines, useUpdateProfile } from '@/api/queries';
@@ -98,15 +99,19 @@ export function TestStep({ profile }: Readonly<{ profile: VoiceProfile }>) {
         className="font-serif"
       />
       <DeliveryPicker profile={profile} />
+      {preview.state.status === 'loading' ? <SpeechWait engineId={profile.engineId} /> : null}
       {preview.state.error ? <Banner tone="error">{preview.state.error.message}</Banner> : null}
       <div className="flex flex-wrap gap-2">
         <Button
           variant="primary"
           icon={<Play size={15} fill="currentColor" />}
-          loading={preview.state.status === 'loading'}
-          onClick={() => void preview.play(profile.voiceId, text)}
+          onClick={
+            preview.state.status === 'loading'
+              ? preview.stop
+              : () => void preview.play(profile.voiceId, text)
+          }
         >
-          {preview.state.status === 'loading' ? 'Generating…' : 'Generate sample'}
+          {preview.state.status === 'loading' ? 'Cancel sample' : 'Generate sample'}
         </Button>
         <Button
           icon={isDefault ? <Check size={15} /> : undefined}

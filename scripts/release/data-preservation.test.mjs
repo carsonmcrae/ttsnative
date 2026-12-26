@@ -159,6 +159,15 @@ test('a 2.6.0 to 2.6.1 upgrade keeps schema 28 and rejects a fictitious migratio
   }
 });
 
+test('2.7.0 recognizes the current Direct baseline without a migration', () => {
+  const upgrade = { from: '2.6.1', to: '2.7.0', sourceSchema: 28, targetSchema: 28 };
+  assert.equal(dataPreservationVerdict(input({}, 'nsis', upgrade)).ok, true);
+  assert.equal(
+    dataPreservationVerdict(input({ migrationPath: [28, 29] }, 'nsis', upgrade)).ok,
+    false,
+  );
+});
+
 test('requires the published EXE as the source for a direct preservation trial', () => {
   for (const changes of [
     { sourceAcquisition: 'microsoft-store' },

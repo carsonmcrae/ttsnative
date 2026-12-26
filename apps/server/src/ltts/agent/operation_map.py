@@ -225,6 +225,8 @@ OPERATIONS = (
     Operation("preferences_update_dialogue", "PUT", DIALOGUE_PREFERENCES_PATH, "confirm"),
     Operation("preferences_patch_dialogue", "PATCH", DIALOGUE_PREFERENCES_PATH, "confirm"),
     Operation("engines_list", "GET", "/api/engines", "read"),
+    Operation("chatterbox_startup", "GET", "/api/engines/chatterbox/startup", "read"),
+    Operation("chatterbox_set_idle", "PUT", "/api/engines/chatterbox/startup", "confirm"),
     Operation("engines_set_performance", "PUT", "/api/engines/{engine_id}/performance", "confirm"),
     Operation("engines_install", "POST", "/api/engines/{engine_id}/install", "confirm", network=True),
     Operation("engines_update", "POST", "/api/engines/{engine_id}/update", "confirm", network=True),
