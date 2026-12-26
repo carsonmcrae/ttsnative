@@ -281,7 +281,7 @@ def test_operation_catalog_uses_existing_validation_and_requires_native_access(
     assert response.status_code == 200
     assert response.json()["catalogVersion"] == 1
     operations = {item["name"]: item for item in response.json()["operations"]}
-    assert len(operations) == 214
+    assert len(operations) == 216
     assert operations["documents_page_cleanup"]["access"] == "read"
     assert operations["documents_update_page_cleanup"]["access"] == "change"
     assert operations["manuscripts_restore"]["access"] == "confirm"
@@ -301,6 +301,8 @@ def test_operation_catalog_uses_existing_validation_and_requires_native_access(
     assert operations["documents_export_text"]["transfer"] == "download"
     for action in ("documents_restore_edit", "documents_export_text", "comments_delete", "engines_set_performance"):
         assert operations[action]["access"] == "confirm"
+    assert operations["chatterbox_startup"]["access"] == "read"
+    assert operations["chatterbox_set_idle"]["access"] == "confirm"
     assert "disable_network" not in operations and "run_shell" not in operations
     assert all(len(name) <= 60 for name in operations)
     assert operations["storage_cleanup_item"]["access"] == "confirm"
