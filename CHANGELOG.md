@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). See [docs/guides/release-process.md](docs/guides/release-process.md).
 
+## [2.7.0] - 2026-12-26
+
+### Added
+
+- See when Chatterbox verifies files, loads the model and generates speech. A timer shows how long you have waited.
+- Keep Chatterbox loaded for 30 minutes or an hour between readings in Settings → Engines & models. The default remains ten minutes unless configured otherwise.
+
+### Fixed
+
+- Slow actions show a waiting indicator. Retry failed loads and Simple TTS file imports without reloading the app. If a change may already have been saved, check its result before trying again.
+
+### Technical
+
+- Keep full model integrity verification on every cold start. Only the host can change the idle interval.
+- Bound waits for server responses and preserve error IDs without automatically repeating writes.
+- Record the public 2.6.1 update, clean Windows installation, and website checks.
+
 ## [2.6.1] - 2026-12-24
 
 ### Fixed
@@ -802,6 +819,7 @@ fresh with `npm install && npm run dev`.
 Initial Gradio prototype (`kokoro_tts_ui.py`), tagged `v1.0.0` at commit `1452251`. See
 [docs/architecture/legacy-audit.md](docs/architecture/legacy-audit.md).
 
+[2.7.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.6.1...v2.7.0
 [2.6.1]: https://github.com/carsonmcrae/ttsnative/compare/v2.6.0...v2.6.1
 [2.6.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.4.0...v2.5.0
