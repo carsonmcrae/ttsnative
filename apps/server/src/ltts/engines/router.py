@@ -9,7 +9,7 @@ Does NOT belong: Voice-profile creation (``voices/router.py``).
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, cast
 
 from fastapi import APIRouter, Depends, Path, Request, Response
 from pydantic import ConfigDict, Field
@@ -17,6 +17,7 @@ from pydantic import ConfigDict, Field
 from ltts.common import ENGINE_ID_SEGMENT, ApiModel
 from ltts.container import ServicesDep
 from ltts.engines.base import DevicePreference, EngineInfo, EnginePerformance, VoiceInfo
+from ltts.engines.chatterbox import ChatterboxEngine, IdleChoice, LoadPhase
 from ltts.errors import ForbiddenError
 from ltts.jobs import JobOut
 from ltts.security import TEST_CLIENT
@@ -45,6 +46,29 @@ def _require_host(request: Request, services: ServicesDep) -> None:
     local = host == "localhost" or is_local(host) or (host == TEST_CLIENT and services.settings.env == "test")
     if not local or services.lan.serving(request.scope):
         raise ForbiddenError("Manage runtimes on the computer running TTSNative.", code="not_allowed_remotely")
+
+
+class IdleRequest(ApiModel):
+    model_config = ConfigDict(extra="forbid")
+    idle: IdleChoice
+
+
+class ChatterboxStartup(ApiModel):
+    phase: LoadPhase
+    idle: IdleChoice
+
+
+@router.get("/engines/chatterbox/startup")
+def chatterbox_startup(services: ServicesDep) -> ChatterboxStartup:
+    engine = cast(ChatterboxEngine, services.engines.get("chatterbox"))
+    return ChatterboxStartup(phase=engine.startup_phase, idle=engine.idle_choice)
+
+
+@router.put("/engines/chatterbox/startup", dependencies=[Depends(_require_host)])
+def set_chatterbox_idle(body: IdleRequest, services: ServicesDep) -> ChatterboxStartup:
+    engine = cast(ChatterboxEngine, services.engines.get("chatterbox"))
+    engine.set_idle(body.idle)
+    return chatterbox_startup(services)
 
 
 @router.get("/engines")

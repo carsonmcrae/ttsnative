@@ -5,7 +5,8 @@
  * Scope: Visible reference and opt-in GitHub issue draft.
  * Does NOT belong: Capturing request inputs or posting an issue automatically.
  */
-import { useMemo, type ReactNode } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
+import { useContext, useMemo, type ReactNode } from 'react';
 import { describeError } from '@/api/client';
 import { reportError, type ErrorReport } from '@/lib/errorReports';
 import { Button } from './Button';
@@ -29,12 +30,33 @@ export function FailureBanner({
   title = '',
   action,
 }: Readonly<{ error: unknown; title?: string; action?: ReactNode }>) {
+  const client = useContext(QueryClientContext);
+  // Reuse the exact active read. A failed write may have succeeded on the server.
+  const query = client
+    ?.getQueryCache()
+    .findAll({ type: 'active', predicate: (item) => item.state.error === error })[0];
   const failure = useMemo(
     () => (typeof error === 'object' && error !== null ? error : {}),
     [error],
   );
   return (
-    <RecoverableError report={reportError(failure, 'runtime')} title={title} action={action}>
+    <RecoverableError
+      report={reportError(failure, 'runtime')}
+      title={title}
+      action={
+        action ??
+        (query ? (
+          <Button
+            size="sm"
+            onClick={() =>
+              void client.refetchQueries({ queryKey: query.queryKey, exact: true, type: 'active' })
+            }
+          >
+            Retry
+          </Button>
+        ) : null)
+      }
+    >
       {describeError(failure)}
     </RecoverableError>
   );

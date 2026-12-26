@@ -330,3 +330,39 @@ def test_linux_drm_reports_pci_identity_and_known_memory(tmp_path: Path, monkeyp
     monkeypatch.setattr(hardware, "_linux_value", lambda _path: "cpu cores: 4")
     monkeypatch.setattr(hardware, "platform", SimpleNamespace(processor=lambda: "ARM", machine=lambda: "arm64"))
     assert hardware.detect_cpu.__wrapped__() == "ARM"
+
+
+def test_startup_status_and_local_idle_choice(
+    settings: Settings, engine: ChatterboxEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    route = "/api/engines/chatterbox/startup"
+    services = build_services(settings, engine_factory=lambda _settings, _store: [engine])
+    assert refused_remotely("PUT", route) and not refused_remotely("GET", route)
+    with TestClient(create_app(settings, services=services), headers={"X-LTTS-Client": "web"}) as client:
+        assert client.get(route).json() == {"idle": "default", "phase": "idle"}
+        assert client.put(route, json={"idle": "forever"}).status_code == 422
+        assert client.put(route, json={"idle": "30"}).json()["idle"] == "30"
+        assert ChatterboxEngine(settings, engine._store).idle_choice == "30"
+        original = WorkerClient.call
+        phases = []
+
+        def observe(worker: WorkerClient, *args: Any, **kwargs: Any) -> dict[str, Any]:
+            phases.append(client.get(route).json()["phase"])
+            return original(worker, *args, **kwargs)
+
+        def verifying(_artifact: str) -> None:
+            phases.append(client.get(route).json()["phase"])
+            assert client.put(route, json={"idle": "60"}).status_code == 409
+
+        monkeypatch.setattr(engine._store, "require_intact", verifying)
+        monkeypatch.setattr(WorkerClient, "call", observe)
+        engine._ensure_worker()
+        worker = engine._worker
+        assert worker is not None and worker.idle_unload_s == 1800
+        assert phases == ["verifying", "loading"]
+        assert client.put(route, json={"idle": "60"}).json() == {"idle": "60", "phase": "ready"}
+        assert worker.idle_unload_s == 3600
+        assert client.put(route, json={"idle": "default"}).is_success
+        assert worker.idle_unload_s == settings.clone_worker_idle_unload_s
+        engine.close()
+        assert client.get(route).json()["phase"] == "idle"

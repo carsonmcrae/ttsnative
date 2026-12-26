@@ -1417,6 +1417,24 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/engines/chatterbox/startup': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Chatterbox Startup */
+    get: operations['chatterbox_startup_api_engines_chatterbox_startup_get'];
+    /** Set Chatterbox Idle */
+    put: operations['set_chatterbox_idle_api_engines_chatterbox_startup_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/engines/kokoro/accelerator': {
     parameters: {
       query?: never;
@@ -4557,6 +4575,19 @@ export type components = {
       /** Voiceid */
       voiceId: string | null;
     };
+    /** ChatterboxStartup */
+    ChatterboxStartup: {
+      /**
+       * Idle
+       * @enum {string}
+       */
+      idle: 'default' | '30' | '60';
+      /**
+       * Phase
+       * @enum {string}
+       */
+      phase: 'idle' | 'verifying' | 'loading' | 'ready';
+    };
     /** CheckpointInfo */
     CheckpointInfo: {
       /** Compatible */
@@ -5490,6 +5521,14 @@ export type components = {
     HTTPValidationError: {
       /** Detail */
       detail?: components['schemas']['ValidationError'][];
+    };
+    /** IdleRequest */
+    IdleRequest: {
+      /**
+       * Idle
+       * @enum {string}
+       */
+      idle: 'default' | '30' | '60';
     };
     /** IgnoredRange */
     IgnoredRange: {
@@ -10885,6 +10924,59 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['JobOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  chatterbox_startup_api_engines_chatterbox_startup_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ChatterboxStartup'];
+        };
+      };
+    };
+  };
+  set_chatterbox_idle_api_engines_chatterbox_startup_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IdleRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ChatterboxStartup'];
         };
       };
       /** @description Validation Error */
