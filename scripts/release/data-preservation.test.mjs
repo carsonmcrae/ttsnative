@@ -8,7 +8,9 @@
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { readReleases } from '../lib/releases.mjs';
 import { dataPreservationVerdict } from './data-preservation.mjs';
 import { directSourceDigest, latestStorePackage } from './published-windows.mjs';
 
@@ -166,6 +168,28 @@ test('2.7.0 recognizes the current Direct baseline without a migration', () => {
     dataPreservationVerdict(input({ migrationPath: [28, 29] }, 'nsis', upgrade)).ok,
     false,
   );
+});
+
+test('the previous Direct release has a known starting schema before candidate preparation', () => {
+  const [current, baseline] = readReleases().releases;
+  assert.ok(current && baseline);
+  const report = new URL(
+    `../../docs/readiness/${baseline.version}/data-preservation.json`,
+    import.meta.url,
+  );
+  const schema = JSON.parse(readFileSync(report, 'utf8')).targetSchema;
+  assert.ok(Number.isSafeInteger(schema) && schema > 0);
+  const upgrade = {
+    from: baseline.version,
+    to: current.version,
+    sourceSchema: schema,
+    targetSchema: schema,
+  };
+  const result = dataPreservationVerdict(input({}, 'nsis', upgrade));
+  assert.ok(result.ok, `Check the published schema for ${baseline.version}: ${result.detail}`);
+  for (const migrationPath of [[schema - 1, schema], [schema, schema], []]) {
+    assert.equal(dataPreservationVerdict(input({ migrationPath }, 'nsis', upgrade)).ok, false);
+  }
 });
 
 test('requires the published EXE as the source for a direct preservation trial', () => {
