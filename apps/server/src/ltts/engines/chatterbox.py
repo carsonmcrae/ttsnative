@@ -133,7 +133,7 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
         return current is not None and self._runtime_present() and self._marker_data().get("lockSha256") != current
 
     def revision(self) -> str:
-        return f"{ARTIFACT}/worker-5"  # 2: seeds, retries, polish, styles; 3-5: room tone (steady, capped)
+        return f"{ARTIFACT}/worker-6"  # discard old cached renders that bypassed the reference-copy check
 
     def _options(self) -> list[InstallOption]:
         weights = self._store.artifact(ARTIFACT).total_bytes
@@ -393,26 +393,38 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
         styles = dict(voice.styles)
         style = styles.get(voice.style or sentence_style(text)) or styles.get("narration")
         seed = (int(hashlib.sha256(text.encode("utf-8")).hexdigest()[:8], 16) + TAKE_STEP * voice.take) % 2**31
-        best, best_ratio = self._attempt(text, voice, style, seed)
-        for attempt in range(1, ATTEMPTS):
-            if acceptable(best_ratio):
-                break
-            log.info("implausible clip, generating again", extra={"ratio": best_ratio, "attempt": attempt})
-            clip, ratio = self._attempt(text, voice, style, seed + attempt)
-            if _distance(ratio) < _distance(best_ratio):
+        best = None
+        best_ratio = 0.0
+        for attempt in range(ATTEMPTS):
+            rendered = self._attempt(text, voice, style, seed + attempt)
+            if rendered is None:
+                log.warning("Chatterbox discarded a reference copy", extra={"attempt": attempt + 1})
+                continue
+            clip, ratio = rendered
+            if acceptable(ratio):
+                return clip
+            log.info("implausible clip", extra={"ratio": ratio, "attempt": attempt + 1})
+            if best is None or _distance(ratio) < _distance(best_ratio):
                 best, best_ratio = clip, ratio
+        if best is None:
+            raise ConflictError(
+                "Chatterbox repeated part of the voice sample. Try another take or choose a different voice.",
+                code="chatterbox_reference_copy",
+            )
         return best
 
-    def _attempt(self, text: str, voice: VoiceSpec, style: Path | None, seed: int) -> tuple[AudioClip, float]:
+    def _attempt(self, text: str, voice: VoiceSpec, style: Path | None, seed: int) -> tuple[AudioClip, float] | None:
         """One polished clip and how plausible its length is for the text."""
         clip = self._generate(text, voice, style, seed)
+        if clip is None:
+            return None
         polished = AudioClip(polish(clip.samples, clip.sample_rate), clip.sample_rate)
         return polished, plausibility(polished.samples, polished.sample_rate, text)
 
-    def _generate(self, text: str, voice: VoiceSpec, style: Path | None, seed: int) -> AudioClip:
+    def _generate(self, text: str, voice: VoiceSpec, style: Path | None, seed: int) -> AudioClip | None:
         output = self._settings.path("tmp") / f"{new_id()}.wav"
         try:
-            self._call(
+            reply = self._call(
                 "synthesize",
                 SYNTH_TIMEOUT_S,
                 text=text,
@@ -424,6 +436,8 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
                 seed=seed,
                 **DELIVERY["steady" if voice.steady else voice.delivery],
             )
+            if reply.get("copiedSpeech"):
+                return None
             samples, rate = read_audio(output)
         finally:
             output.unlink(missing_ok=True)

@@ -206,7 +206,7 @@ function ShelfForm({ saved }: Readonly<{ saved: ShelfSettings | undefined }>) {
         label="API key"
         hint={
           hasKey
-            ? 'Saved, leave empty to keep it.'
+            ? 'Saved, leave empty to keep it. Enter a new key if you change the server address.'
             : "Create one in your Audiobookshelf server's settings."
         }
       >

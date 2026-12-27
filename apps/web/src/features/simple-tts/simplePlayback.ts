@@ -71,13 +71,14 @@ export function speechChunks(text: string, perSentence = false): string[] {
 
 export function createSimplePlayback(media: MediaLike) {
   let chunks: string[] = [];
+  const takes = new Map<number, number>();
   const controller = new PlaybackController(
     {
       media,
       fetchSegment: (_id, index, voiceId, pace, _prefetch, signal) =>
         prepareAudio('/api/voices/' + voiceId + '/preview', {
           method: 'POST',
-          json: { text: chunks[index], pace },
+          json: { text: chunks[index], pace, take: takes.get(index) },
           signal,
         }),
       saveProgress: () => {},
@@ -92,6 +93,7 @@ export function createSimplePlayback(media: MediaLike) {
 
   function start(text: string, voiceId: string, engineId?: string) {
     controller.unload();
+    takes.clear();
     // Keep generative Chatterbox requests short, like Library sentence playback.
     chunks = speechChunks(text, engineId === 'chatterbox');
     if (!chunks.length) return Promise.resolve();
@@ -110,5 +112,19 @@ export function createSimplePlayback(media: MediaLike) {
     );
   }
 
-  return { controller, start, passageAt: (index: number) => chunks[index] };
+  function retake() {
+    const { segmentIndex } = controller.getState();
+    takes.set(segmentIndex, ((takes.get(segmentIndex) ?? 0) % 999) + 1);
+    // Refresh synchronously drops this clip, including any in-flight request, and resets its position.
+    void controller.refreshAudio([segmentIndex]);
+    void controller.play();
+  }
+
+  return {
+    controller,
+    start,
+    retake,
+    takeAt: (index: number) => takes.get(index),
+    passageAt: (index: number) => chunks[index],
+  };
 }

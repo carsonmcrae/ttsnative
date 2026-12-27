@@ -65,3 +65,27 @@ export function VoiceAvailability({
     </>
   );
 }
+
+export function PassageTake({
+  engineId,
+  state,
+  take,
+  onRetake,
+}: Readonly<{
+  engineId: string | undefined;
+  state: PlayerState;
+  take: number | undefined;
+  onRetake: () => void;
+}>) {
+  return state.document && engineId === 'chatterbox' ? (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button size="sm" disabled={state.status === 'loading'} onClick={onRetake}>
+        Try another take
+      </Button>
+      <span className="text-xs text-muted" role="status">
+        Passage {state.segmentIndex + 1} · Take {(take ?? 0) + 1} · Playback only. Save as WAV
+        renders the text again.
+      </span>
+    </div>
+  ) : null;
+}

@@ -120,7 +120,10 @@ for line in sys.stdin:
     if op == "load":
         reply["device"] = request.get("device")
     if op == "synthesize" and request.get("output"):
-        speech(request["output"], request.get("text", ""))
+        if request.get("text") == "Prompt copy.":
+            reply["copiedSpeech"] = True
+        else:
+            speech(request["output"], request.get("text", ""))
     if op in ("measure", "build", "style", "audition"):
         reply.update(studio(op, request))
     if op and op.startswith("tune_"):

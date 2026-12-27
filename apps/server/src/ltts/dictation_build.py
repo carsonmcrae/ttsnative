@@ -97,6 +97,7 @@ def _extract_source(archive: Path, target: Path) -> Path:
             if (
                 name.parts[:1] != (_SOURCE_DIR,)
                 or ".." in name.parts
+                or ":" in member.name
                 or "\\" in member.name
                 or not (member.isdir() or member.isreg())
                 or name in seen

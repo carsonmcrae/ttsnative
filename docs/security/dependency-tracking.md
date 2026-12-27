@@ -31,6 +31,28 @@ boundary, and a successful upgrade that activates a disallowed runtime. An infor
 notice or a documented risk outside the verified Windows execution path can stay open with an owner
 and a review date. Qualify native Linux/BSD desktop builds separately.
 
+## December 27, 2026 follow-up
+
+The weekly advisory audit checked 344 package and runtime entries after the dependency refresh.
+The npm, server and CPU and CUDA Chatterbox lock checks passed. The separate Windows runtime
+reports still require follow-up. The TTSNative maintainer will review these again on January 4,
+2027 or when a compatible upstream fix appears.
+
+- Tauri 2.13.1 and tauri-utils 2.11.1 removed Chrono from the resolved desktop lock.
+  The three zbus-related packages below remain. Recheck alert #28 after a fresh main scan.
+- The [published Qwen wheel](https://pypi.org/project/qwen-tts/0.1.1/) still pins Transformers
+  4.57.3 and Accelerate 1.12.0. [Removing its demo dependencies](https://github.com/QwenLM/Qwen3-TTS/pull/402)
+  remains open. The optional Windows pack still reports Accelerate, Transformers, Pillow
+  and orjson advisories. Keep the existing fixed model inventory and local-only loading.
+- The bundled CPython 3.12.16 audit now reports PSF-2026-47, 48, 49, 50, 51, 53 and 55.
+  The app rejects control characters in Audiobookshelf addresses before making requests
+  and drive-qualified archive components before extracting the verified Whisper source.
+  These checks address specific input paths. The interpreter findings stay open pending
+  a verified patched distribution.
+- [CVE-2026-150756](https://osv.dev/vulnerability/CVE-2026-150756) reports a problem in
+  whisper-server through 1.9.6. The dictation integration runs the local CLI with verified
+  model files. Recheck the shared encoder when a newer release is available.
+
 ## Desktop Rust lockfile
 
 The previously certified Windows x64 Direct and Store builds compiled none of the six crates in the historical review. The Windows

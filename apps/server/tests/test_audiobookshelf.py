@@ -116,6 +116,26 @@ def test_settings_keep_the_key_secret(client: TestClient, shelf: FakeShelf) -> N
                                                                      "hasKey": False}  # fmt: skip
 
 
+def test_interrupted_server_change_cannot_reuse_the_old_key(
+    client: TestClient, shelf: FakeShelf, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert configure(client).is_success
+
+    def unavailable(store: SecretStore, name: str, value: str) -> None:
+        raise OSError("secret store unavailable")
+
+    new_url = "https://books.example.org"
+    with monkeypatch.context() as patch:
+        patch.setattr(SecretStore, "set", unavailable)
+        with pytest.raises(OSError, match="secret store unavailable"):
+            configure(client, url=new_url, apiKey="replacement-key")
+    assert client.post("/api/integrations/audiobookshelf/test").json()["error"]["code"] == "audiobookshelf_not_set_up"
+    assert not shelf.requests
+    assert configure(client, url=new_url, apiKey="replacement-key").is_success
+    assert client.post("/api/integrations/audiobookshelf/test").is_success
+    assert shelf.requests[-1].headers["authorization"] == "Bearer replacement-key"
+
+
 def test_a_connection_can_be_tested_before_it_is_saved(client: TestClient, shelf: FakeShelf) -> None:
     trial = {"url": "http://192.168.1.21:13378/", "apiKey": KEY}
     found = client.post("/api/integrations/audiobookshelf/test", json=trial).json()
@@ -126,7 +146,15 @@ def test_a_connection_can_be_tested_before_it_is_saved(client: TestClient, shelf
     assert no_key.json()["error"]["code"] == "audiobookshelf_not_set_up"
     configure(client)
     other = client.post("/api/integrations/audiobookshelf/test", json={"url": "http://192.168.1.22:13378"})
-    assert other.status_code == 200 and shelf.requests[-1].headers["authorization"] == f"Bearer {KEY}"
+    assert other.json()["error"]["code"] == "new_key_required"
+    assert len(shelf.requests) == 1
+    assert configure(client, url="http://other.example", apiKey=None).json()["error"]["code"] == "new_key_required"
+    assert configure(client, apiKey=" " * 8).json()["error"]["code"] == "invalid_key"
+    assert client.get("/api/integrations/audiobookshelf").json()["url"] == "http://192.168.1.20:13378"
+    same = client.post("/api/integrations/audiobookshelf/test", json={"url": "http://192.168.1.20:13378/"})
+    assert same.status_code == 200 and shelf.requests[-1].headers["authorization"] == f"Bearer {KEY}"
+    for address in ("https://[bad", "http://host:99999", "http://bad\x00host", "http://host?key=x"):
+        assert configure(client, url=address).json()["error"]["code"] == "invalid_url"
     bad = client.post("/api/integrations/audiobookshelf/test", json={"url": "ftp://server/"})
     assert bad.json()["error"]["code"] == "invalid_url"
 

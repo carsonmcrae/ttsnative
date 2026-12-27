@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { PlaybackController } from '@/features/player/controller';
 import { stubDictation } from '@/test/dictation';
 import { json, mockApi, PlayerSpy, preferences, renderWithApp, voice } from '@/test/render';
+import { mediaElement, playbackEnd } from '@/test/simpleMedia';
 import SimpleTtsPage from './SimpleTtsPage';
 import { createSimplePlayback, speechChunks, textFromPosition } from './simplePlayback';
 
@@ -59,12 +60,6 @@ it('keeps existing text and appends final local dictation', async () => {
   positionAfterDictation?.(2);
   expect(field.selectionStart).toBe(2);
 });
-
-function mediaElement() {
-  const media = vi.mocked(HTMLMediaElement.prototype.play).mock.contexts.at(-1);
-  expect(media).toBeInstanceOf(HTMLAudioElement);
-  return media as HTMLAudioElement;
-}
 
 it('moves between passages and queues only the selected start range for WAV export', async () => {
   const preview = `/api/voices/${preferences.defaultVoiceId}/preview`;
@@ -308,18 +303,7 @@ it('plays the selected voice, pauses, resumes, advances and finishes without tou
   expect(screen.getByText('Paused')).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Resume' }));
   await screen.findByText('Reading aloud');
-  const audio = mediaElement();
-  const ended = vi.spyOn(audio, 'ended', 'get').mockReturnValue(false);
-  vi.mocked(HTMLMediaElement.prototype.play).mockImplementation(function (this: HTMLMediaElement) {
-    if (this === audio) ended.mockReturnValue(false);
-    return Promise.resolve();
-  });
-  // jsdom dispatches the event without updating the media element’s playback state.
-  const finishClip = () =>
-    act(() => {
-      ended.mockReturnValue(true);
-      audio.dispatchEvent(new Event('ended'));
-    });
+  const finishClip = playbackEnd();
   finishClip();
   await screen.findByText('Reading aloud');
   finishClip();
