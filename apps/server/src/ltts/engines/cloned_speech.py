@@ -13,6 +13,7 @@ Does NOT belong: Generating speech (the engine and its worker) or choosing a voi
 
 from __future__ import annotations
 
+import math
 import re
 
 import numpy as np
@@ -120,6 +121,11 @@ def plausibility(samples: Float32Array, sample_rate: int, text: str) -> float:
     """
     expected = max(count_syllables(text) / SYLLABLES_PER_S, 0.6)
     return round(len(samples) / sample_rate / expected, 3)
+
+
+def duration_distance(ratio: float) -> float:
+    """How far a clip's length is from typical for its text, either way (0 is typical)."""
+    return abs(math.log(max(ratio, 1e-3)))
 
 
 def acceptable(ratio: float) -> bool:

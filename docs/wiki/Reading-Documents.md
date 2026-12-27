@@ -194,20 +194,8 @@ Speech is generated on the computer running TTSNative. Your draft and opened fil
 the Library, and leaving the page clears the draft. Generated audio can stay in the local cache.
 To keep a document and your place in it, add it from **Library**.
 
-### Try another Chatterbox take
-
-If Chatterbox skips words or repeats part of a voice sample, keep the text as written.
-A replay normally uses the same seed, even after clearing cached audio. The app checks
-for distinctive sequences copied from the voice sample and can try up to three seeds.
-It cannot detect every spoken error.
-
-- In **Simple TTS**, choose **Try another take** to replay just the current passage with a
-  new seed. Other passages keep their takes until you stop or change the draft. These choices
-  apply to playback only. **Save as WAV** creates a Library copy and renders the text again.
-- In the **Library** player with a Chatterbox voice, choose **Try another take**. Generate
-  alternatives, then **Listen** and **Keep this take** for the one you prefer. The choice
-  stays with the sentence and applies to future exports. For an individual voice override,
-  select the sentence and open **Voice & effect**. Choose **Back to the first take** to reset it.
+When Chatterbox repeats or misses words, [try another take](Voice-Studio#try-another-chatterbox-take)
+for just that passage. Use the Library to keep your choice for export.
 
 ## Getting around
 

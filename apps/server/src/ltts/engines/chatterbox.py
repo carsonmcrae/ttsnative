@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import hashlib
 import logging
-import math
 import os
 import shutil
 import sys
@@ -50,7 +49,7 @@ from ltts.engines.chatterbox_env import (
 )
 from ltts.engines.chatterbox_startup import WorkerStartup
 from ltts.engines.chatterbox_studio import DELIVERY, STUDIO_TIMEOUT_S, SYNTH_TIMEOUT_S, ChatterboxStudio
-from ltts.engines.cloned_speech import acceptable, plausibility, polish, sentence_style
+from ltts.engines.cloned_speech import acceptable, duration_distance, plausibility, polish, sentence_style
 from ltts.engines.credits import CHATTERBOX
 from ltts.engines.device_policy import install_blocker
 from ltts.engines.worker_client import WorkerAcceleratorError, WorkerClient, WorkerError, WorkerProcessError
@@ -404,7 +403,7 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
             if acceptable(ratio):
                 return clip
             log.info("implausible clip", extra={"ratio": ratio, "attempt": attempt + 1})
-            if best is None or _distance(ratio) < _distance(best_ratio):
+            if best is None or duration_distance(ratio) < duration_distance(best_ratio):
                 best, best_ratio = clip, ratio
         if best is None:
             raise ConflictError(
@@ -489,11 +488,6 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
                         self.close()
             finally:
                 self._training = False
-
-
-def _distance(ratio: float) -> float:
-    """How far a clip's length is from typical for its text, either way (0 is typical)."""
-    return abs(math.log(max(ratio, 1e-3)))
 
 
 def _require_uv() -> str:

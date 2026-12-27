@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Reject direct speech-token copies from Chatterbox Turbo's conditioning clip.
+"""Purpose: Reject direct speech-token copies from Chatterbox Turbo's conditioning clip.
 
-Check the small T3 output before waveform generation. This is a conservative
-copy detector, not a transcript comparison. Never log or persist prompt tokens.
+Scope: Check the T3 output before waveform generation. Never log or persist prompt tokens.
+Does NOT belong: Transcript comparison or choosing a new sampling seed.
 """
 
 from __future__ import annotations

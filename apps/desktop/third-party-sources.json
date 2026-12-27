@@ -33,12 +33,12 @@
     },
     {
       "component": "phonemizer",
-      "version": "3.4.0",
+      "version": "3.6.0",
       "licence": "GPL-3.0-or-later",
-      "url": "https://files.pythonhosted.org/packages/bc/7d/5a96ddb130552f6365a090b5fd12ace803a95a858e3f67258f2ad13dc51f/phonemizer-3.4.0.tar.gz",
-      "sha256": "e13231980c50bc671ec0466379ba027260ad9d61929952d8ae9665b3d0f251eb",
-      "size": 93535,
-      "for": "phonemizer 3.4.0",
+      "url": "https://files.pythonhosted.org/packages/77/f8/6965b81854d1a5e4a0cb77a7b9df2ec97e2609e6c5d4e4c001232bc28635/phonemizer-3.6.0.tar.gz",
+      "sha256": "9808c897773a23def58d89e1a3ac3506f56e8d04ee806d3ee80214880e2c9261",
+      "size": 109008,
+      "for": "phonemizer 3.6.0",
       "why": "The phonemizer package in python/Lib/site-packages."
     },
     {
@@ -133,32 +133,32 @@
     },
     {
       "component": "lxml",
-      "version": "6.1.3",
+      "version": "6.2.1",
       "licence": "BSD-3-Clause",
-      "url": "https://files.pythonhosted.org/packages/23/ad/28ecd7cb894d172f3c9c80a075eeeb2017ac62e3632cee05a5f9493547eb/lxml-6.1.3.tar.gz",
-      "sha256": "45222d94ddd511536f3b2f7d9deae3b2339b4ce0f075f1ca25703b07cad9dd21",
-      "size": 4211198,
-      "for": "lxml 6.1.3",
+      "url": "https://files.pythonhosted.org/packages/7c/b6/bf9f4746ced527642368ca56a9afe7f8c640fbf672c0f3d64d90f3d4a11f/lxml-6.2.1.tar.gz",
+      "sha256": "6cb01e7459e7a99d0e446ef323ec4e2c50549407d606756d1ed5f3e0dc82b8c6",
+      "size": 4483231,
+      "for": "lxml 6.2.1",
       "why": "Its etree and objectify modules statically link GNU libiconv; their source allows relinking them."
     },
     {
       "component": "GNU libiconv (winlibs)",
-      "version": "1.17 (tag libiconv-1.17-1, commit 880a1fa8b5581e37e136a7b051947d3ea39097b6)",
+      "version": "1.19 (commit accac417318a3eef7402685a268cab8037e62ba1)",
       "licence": "LGPL-2.1-or-later",
-      "url": "https://github.com/winlibs/libiconv/archive/880a1fa8b5581e37e136a7b051947d3ea39097b6.tar.gz",
-      "sha256": "89dd45d7f074ddae04dcd25cc4ceace3432c04b72dc36a6508854aac713f3eb6",
-      "size": 5313881,
-      "for": "lxml 6.1.3",
+      "url": "https://github.com/winlibs/libiconv/archive/accac417318a3eef7402685a268cab8037e62ba1.tar.gz",
+      "sha256": "431cc47e65488b929bdeb3688b773209eeb9dfd39584b4eb21fb39172398b839",
+      "size": 5812337,
+      "for": "lxml 6.2.1",
       "why": "The iconv source compiled into lxml's Windows modules."
     },
     {
       "component": "libxml2-win-binaries (build scripts)",
-      "version": "release 2026.05.17 (commit 4e8ae01f61145dc823ce2ae1d79f06241b7b46de)",
-      "licence": "No licence file (build scripts only)",
-      "url": "https://github.com/lxml/libxml2-win-binaries/archive/4e8ae01f61145dc823ce2ae1d79f06241b7b46de.tar.gz",
-      "sha256": "cd155987f5269d04acb549d8664b50b1ea0bf3580e1ab709587a03e4bda4396e",
-      "size": 4262,
-      "for": "lxml 6.1.3",
+      "version": "release 2026.11.23 (commit 09829d8af2e63fff6891c7b9e1627fa53cb921b7)",
+      "licence": "BSD-3-Clause",
+      "url": "https://github.com/lxml/libxml2-win-binaries/archive/09829d8af2e63fff6891c7b9e1627fa53cb921b7.tar.gz",
+      "sha256": "82fe2fc6cce8dce19047bd18734eac75dbf5fcd9aca05021777225e721668f27",
+      "size": 6446,
+      "for": "lxml 6.2.1",
       "why": "build.ps1, the workflow and the libiconv patch used to build that iconv."
     }
   ]

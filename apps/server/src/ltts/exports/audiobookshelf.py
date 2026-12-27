@@ -17,8 +17,8 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import Any
 from threading import RLock
+from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
