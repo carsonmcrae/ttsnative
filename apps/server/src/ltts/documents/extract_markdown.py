@@ -22,7 +22,7 @@ from ltts.documents.markdown_indents import preserve_indents
 from ltts.documents.structures import Block, BlockKind, ExtractedSection, Extraction, ExtractionLimits
 
 
-def _inline_blocks(token: Token, heading_level: int | None) -> list[Block]:
+def _inline_lines(token: Token, heading_level: int | None) -> list[InlineText]:
     lines = [InlineText()]
     bold = italic = 0
     for child in token.children or []:
@@ -36,6 +36,11 @@ def _inline_blocks(token: Token, heading_level: int | None) -> list[Block]:
             lines[-1].add(" ", (bool(bold), bool(italic)))
         elif child.type in {"softbreak", "hardbreak"}:
             lines.append(InlineText())
+    return lines
+
+
+def _inline_blocks(token: Token, heading_level: int | None) -> list[Block]:
+    lines = _inline_lines(token, heading_level)
     readable = [result for result in (line.finish() for line in lines) if result[0]]
     kind: BlockKind = "heading" if heading_level else "paragraph"
     return [

@@ -23,7 +23,7 @@ from ltts.common import VOICE_ID_PATTERN, ApiModel
 from ltts.container import ServicesDep
 from ltts.documents.narration_rules import PACE_TRIGGERS, NarrationRule, RuleEffects
 from ltts.documents.router import DocumentId
-from ltts.documents.styling import SegmentPlan
+from ltts.documents.styling import MAX_TAKE, SegmentPlan
 from ltts.errors import ConflictError, NotFoundError
 from ltts.synthesis.cache import CachedAudio, consuming_audio
 from ltts.synthesis.scheduler import PRIORITY_PLAYBACK, PRIORITY_PREFETCH, PRIORITY_PREVIEW
@@ -54,6 +54,7 @@ RequestLeases = Annotated[ExitStack, Depends(request_leases)]
 
 
 class PreviewRequest(ApiModel):
+    take: int = Field(default=0, ge=0, le=MAX_TAKE, strict=True)
     text: str | None = Field(default=None, max_length=MAX_PREVIEW_CHARS)
     pace: float = Field(default=1.0, ge=0.5, le=2.0)
 
@@ -123,7 +124,7 @@ async def preview_voice(
 ) -> Response:
     try:
         audio = await services.synthesis.render(
-            voice_id,
+            SegmentPlan(voice_id, take=body.take),
             body.text or _PREVIEW_BY_ENGINE.get(voice_id.partition(":")[0], PREVIEW_TEXT),
             "sentence",
             body.pace,

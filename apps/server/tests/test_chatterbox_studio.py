@@ -182,3 +182,24 @@ def test_fine_tuning_runs_epoch_by_epoch_over_the_worker(
     finally:
         gpu.close()
     gpu.stop_tuning()  # nothing to stop once the worker is gone
+
+
+def test_prompt_copies_never_reach_the_cache(engine: ChatterboxEngine, tmp_path: Path) -> None:
+    voice = VoiceSpec("profile:q", reference_path=tmp_path / "ref.wav")
+    with pytest.raises(ConflictError, match="Try another take"):
+        engine.synthesize("Prompt copy.", voice, 1.0)
+    assert engine._worker is not None
+    requests = engine._worker.call("history", 5)["requests"]
+    seeds = {r["seed"] for r in requests if r["op"] == "synthesize"}
+    assert len(seeds) == 3
+    assert all(not Path(r["output"]).exists() for r in requests if "output" in r)
+
+
+def test_best_complete_retry_survives_a_rejected_copy(
+    engine: ChatterboxEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    short = AudioClip(np.ones(120, dtype=np.float32), 24_000)
+    longer = AudioClip(np.ones(600, dtype=np.float32), 24_000)
+    attempts = iter([(short, 0.05), None, (longer, 0.3)])
+    monkeypatch.setattr(engine, "_attempt", lambda *_args: next(attempts))
+    assert engine.synthesize("An unusually long sentence.", VoiceSpec("default"), 1.0) is longer

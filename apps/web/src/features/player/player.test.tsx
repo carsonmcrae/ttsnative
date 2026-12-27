@@ -22,6 +22,7 @@ import {
   renderWithApp,
   voice,
 } from '@/test/render';
+import { SentenceTakes } from './SentenceTakes';
 import { PlayerBar } from './PlayerBar';
 import { ErrorStrip } from './PlayerParts';
 
@@ -295,4 +296,59 @@ describe('ErrorStrip', () => {
     );
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
+});
+
+it('compares and keeps a fresh Chatterbox take from the dock', async () => {
+  const doc = documentDetail();
+  const { calls } = api(doc, {
+    'GET /api/voices': [voice({ engineId: 'chatterbox' })],
+    ['GET /api/documents/' + doc.id + '/styles']: { segments: [] },
+    ['POST /api/documents/' + doc.id + '/segments/']: {
+      take: 1,
+      audioUrl: '/api/audio/other',
+      durationS: 2,
+    },
+    ['PUT /api/documents/' + doc.id + '/styles']: { segments: [{ index: 0, take: 1 }] },
+  });
+  const { user, player } = await openPlayer(doc);
+  await user.click(await within(player).findByRole('button', { name: 'Try another take' }));
+  const dialog = await screen.findByRole('dialog', { name: /Compare takes/ });
+  await user.click(await within(dialog).findByRole('button', { name: 'Try another take' }));
+  await user.click(await within(dialog).findByRole('button', { name: 'Keep this take' }));
+  await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  const saved = calls.find((c) => c.method === 'PUT' && c.path.endsWith('/styles'));
+  expect(JSON.parse(String(saved?.body))).toEqual({ indexes: [0], take: 1 });
+});
+
+it('recovers a failed take lookup without losing the original selection', async () => {
+  const user = userEvent.setup();
+  const { calls } = mockApi({
+    'GET /api/preferences': preferences,
+    'GET /api/documents/test/styles': vi
+      .fn()
+      .mockReturnValueOnce(failure())
+      .mockReturnValue({ segments: [{ index: 3, take: 999 }] }),
+    'POST /api/documents/test/segments/3/takes': {
+      take: 1,
+      audioUrl: '/api/audio/retry',
+      durationS: 1,
+    },
+  });
+  renderWithApp(<SentenceTakes documentId="test" index={3} voiceId="custom:mine" />);
+  const ask = { name: 'Try another take' };
+  await user.click(screen.getByRole('button', ask));
+  const dialog = within(await screen.findByRole('dialog'));
+  await user.click(await dialog.findByRole('button', { name: 'Retry' }));
+  await user.click(await dialog.findByRole('button', ask));
+  await dialog.findByText('Take 2');
+  const play = vi
+    .spyOn(HTMLMediaElement.prototype, 'play')
+    .mockRejectedValueOnce(new Error('Offline'));
+  try {
+    await user.click(dialog.getByRole('button', { name: 'Listen' }));
+    expect(await dialog.findByText(/preview couldn’t play/)).toBeVisible();
+  } finally {
+    play.mockRestore();
+  }
+  expect(JSON.parse(String(calls.find((c) => c.path.endsWith('/takes'))?.body)).take).toBe(1);
 });

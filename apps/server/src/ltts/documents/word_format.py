@@ -26,6 +26,16 @@ def _list_style(style: str) -> str:
     return ""
 
 
+def _indentation(paragraph: Paragraph, line: InlineText) -> Indentation | None:
+    first_line = paragraph.paragraph_format.first_line_indent
+    indentation: Indentation | None
+    if first_line is not None and first_line >= 0:
+        indentation = "indent" if first_line > 0 else "no-indent"
+    else:
+        indentation = "indent" if line.has_indent() else None
+    return indentation
+
+
 def formatting(paragraph: Paragraph) -> ParagraphFormat | None:
     style = (paragraph.style.name if paragraph.style is not None else "") or ""
     listing = _list_style(style)
@@ -34,12 +44,7 @@ def formatting(paragraph: Paragraph) -> ParagraphFormat | None:
         for run in (item,) if isinstance(item, DocxRun) else item.runs:
             line.add(run.text, (bool(run.bold), bool(run.italic)))
     text, spans = line.finish()
-    first_line = paragraph.paragraph_format.first_line_indent
-    indentation: Indentation | None = (
-        ("indent" if first_line > 0 else "no-indent")
-        if first_line is not None and first_line >= 0
-        else ("indent" if line.has_indent() else None)
-    )
+    indentation = _indentation(paragraph, line)
     if spans or listing or indentation:
         return ParagraphFormat(text=text, spans=spans, listing=listing, indentation=indentation)
     return None

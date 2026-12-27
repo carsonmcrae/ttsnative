@@ -335,6 +335,8 @@ def test_candidate_takes_need_a_voice_that_varies(
     assert kept.headers["x-audio-url"] == second["audioUrl"]  # the kept take plays (from the cache)
     nxt = client.post(url, json={"voiceId": "chatterbox:alpha"}).json()
     assert nxt["take"] == 5
+    client.put(f"/api/documents/{doc_id}/styles", json={"indexes": [6], "take": 999})
+    assert client.post(url, json={"voiceId": "chatterbox:alpha"}).json()["take"] == 1
     client.put(f"/api/documents/{doc_id}/styles", json={"indexes": [6], "take": None})  # back to the first take
     assert client.get(f"/api/documents/{doc_id}/styles").json()["segments"] == []
     monkeypatch.setattr(styling_router, "_making_take", SimpleNamespace(locked=lambda: True))  # one at a time
@@ -358,3 +360,15 @@ def test_old_sentence_styling_moves_into_annotations(tmp_path: Path) -> None:
         cast = conn.execute("SELECT dialogue_voice_id, split_dialogue FROM document_cast").fetchone()
     assert rows == [(0, "effect", "radio"), (0, "voice", "kokoro:alpha")]
     assert cast == ("chatterbox:alpha", 1)
+
+
+def test_preview_take_has_a_separate_repeatable_cache_entry(client: TestClient, engines: dict[str, FakeEngine]) -> None:
+    path = "/api/voices/chatterbox:alpha/preview"
+    body = {"text": "Keep the same case."}
+    first = client.post(path, json=body)
+    second = client.post(path, json={**body, "take": 1})
+    assert second.headers["x-audio-url"] != first.headers["x-audio-url"]
+    assert engines["chatterbox"].specs[-1].take == 1
+    assert client.post(path, json=body).headers["x-audio-url"] == first.headers["x-audio-url"]
+    for invalid in (-1, 1000, True, 1.5):
+        assert client.post(path, json={**body, "take": invalid}).status_code == 422

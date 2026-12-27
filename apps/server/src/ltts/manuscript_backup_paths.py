@@ -26,22 +26,23 @@ _KF_FLAG_DONT_VERIFY = 0x4000
 _RPC_E_CHANGED_MODE = -2147417850
 _NAME_SURROGATE = 0x20000000
 _DESKTOP_ID = "com.ttsnative.desktop"
+_NO_DOCUMENTS = "Windows Documents is unavailable."
 
 
 def _windows_documents() -> Path:
     windows = getattr(ctypes, "windll", None)
     if windows is None:
-        raise OSError("Windows Documents is unavailable.")
+        raise OSError(_NO_DOCUMENTS)
     # Any request or background worker thread may ask the shell for the current user's folder.
     com_status = windows.ole32.CoInitializeEx(None, 0)
     if com_status < 0 and com_status != _RPC_E_CHANGED_MODE:
-        raise OSError("Windows Documents is unavailable.")
+        raise OSError(_NO_DOCUMENTS)
     folder_id = (ctypes.c_ubyte * 16).from_buffer_copy(_DOCUMENTS_ID.bytes_le)
     folder = ctypes.c_wchar_p()
     try:
         result = windows.shell32.SHGetKnownFolderPath(folder_id, _KF_FLAG_DONT_VERIFY, None, ctypes.byref(folder))
         if result < 0 or not folder.value:
-            raise OSError("Windows Documents is unavailable.")
+            raise OSError(_NO_DOCUMENTS)
         return Path(folder.value)
     finally:
         windows.ole32.CoTaskMemFree(folder)
@@ -162,7 +163,8 @@ def _show_posix_directory(path: Path) -> None:
     if executable is None:
         raise ConflictError("Open the folder from your file manager.", code="manuscript_backup_open")
     try:
-        subprocess.run(  # noqa: S603 - a local file manager, one validated absolute path
+        # A local file manager and one validated absolute path.
+        subprocess.run(  # noqa: S603
             [executable, str(path)],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,

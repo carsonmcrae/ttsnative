@@ -28,7 +28,9 @@ def _layout(parts: Iterable[tuple[int, str, str]]) -> tuple[str, list[int]]:
     paragraph, boundary = None, ""
     for index, text, end in parts:
         if paragraph is not None:
-            separator = "\n" if boundary == "line" else (" " if paragraph == index else "\n\n")
+            separator = " " if paragraph == index else "\n\n"
+            if boundary == "line":
+                separator = "\n"
             chunks.append(separator)
             size += len(separator)
         offsets.append(size)

@@ -228,7 +228,7 @@ async def make_take(
                 "or change its effect or style instead.",
                 code="take_not_supported",
             )
-        take = plan.take + 1 if body.take is None else body.take
+        take = plan.take % MAX_TAKE + 1 if body.take is None else body.take
         candidate = dataclasses.replace(plan, take=take)
         audio = await services.synthesis.render(
             candidate, text, boundary, body.pace, PRIORITY_PLAYBACK, request.is_disconnected

@@ -33,7 +33,8 @@ export function BookDownloadDialog({
     (total, work) => total + (removing ? work.downloadedBytes : work.fileBytes),
     0,
   );
-  const label = removing ? `Remove ${count === 1 ? 'download' : 'downloads'}` : 'Download again';
+  const noun = count === 1 ? 'download' : 'downloads';
+  const label = removing ? 'Remove ' + noun : 'Download again';
   const failure = remove.error ?? open.error;
   const confirm = () =>
     run(

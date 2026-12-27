@@ -82,7 +82,7 @@ FILE_POST_PATHS = frozenset(
 )
 _FILE_POST = re.compile(r"/api/voice-sessions/[0-9a-f]{32}/import")
 _FILE_PUT = re.compile(
-    r"/api/(?:documents/[0-9a-f]{32}/cover|media/[0-9a-f]{32}/audio|voice-sessions/[0-9a-f]{32}/takes/[0-9]+)"
+    r"/api/(?:documents/[0-9a-f]{32}/cover|media/[0-9a-f]{32}/audio|voice-sessions/[0-9a-f]{32}/takes/\d+)", re.ASCII
 )
 _AGENT_ACTION = "/api/agent/v1/actions/"
 _PARAM = re.compile(r"\{[a-z][a-z0-9_]*\}")
@@ -210,6 +210,14 @@ def _trusted_share(scope: Scope, headers: dict[bytes, bytes]) -> bool:
     )
 
 
+async def _deny_request(problem: Problem, scope: Scope, receive: Receive, send: Send) -> None:
+    if problem[0] == 401 and _sharing(scope):
+        redirect = RedirectResponse(f"{SHARE_PATH}?reason=pair", status_code=303)
+        await redirect(scope, receive, _with_headers(send, SHARE_PATH))
+    else:
+        await _reject(send, *problem)
+
+
 class SecurityMiddleware:
     def __init__(self, app: ASGIApp, settings: Settings, lan: LanService | None = None):
         self.app = app
@@ -232,11 +240,7 @@ class SecurityMiddleware:
         headers = {k.lower(): v for k, v in scope.get("headers", [])}
         problem = self._check(scope, headers)
         if problem:
-            if problem[0] == 401 and _sharing(scope):
-                redirect = RedirectResponse(f"{SHARE_PATH}?reason=pair", status_code=303)
-                await redirect(scope, receive, _with_headers(send, SHARE_PATH))
-            else:
-                await _reject(send, *problem)
+            await _deny_request(problem, scope, receive, send)
             return
         state = scope.setdefault("state", {})
         unpaired = "lan_device" in state and state["lan_device"] is None
@@ -244,14 +248,7 @@ class SecurityMiddleware:
         path = scope["path"].removesuffix("/")
         if scope["method"] == "POST" and path == f"/api{CLIENT_REFERENCE_ROUTE}":
             max_body = MAX_REFERENCE_BODY
-            if _content_length(headers) > max_body:
-                await _reject(send, 413, "payload_too_large", f"Error references may be at most {max_body} bytes.")
-                return
-            device = state.get("lan_device")
-            if not self.error_reference_budget.allow(device.id if device is not None else "main"):
-                await _reject(
-                    send, 429, "error_reference_busy", "The local error log is busy.", retry_after=int(COSTLY_WINDOW_S)
-                )
+            if not await self._allow_reference(scope, headers, send):
                 return
         elif unpaired or path == PAIR_PATH:
             max_body = UNPAIRED_MAX_BODY
@@ -264,6 +261,20 @@ class SecurityMiddleware:
         else:
             max_body = self.settings.max_upload_bytes + 64 * 1024
         await self.app(scope, _limited(receive, max_body, state), wrapped)
+
+    async def _allow_reference(self, scope: Scope, headers: dict[bytes, bytes], send: Send) -> bool:
+        if _content_length(headers) > MAX_REFERENCE_BODY:
+            await _reject(
+                send, 413, "payload_too_large", f"Error references may be at most {MAX_REFERENCE_BODY} bytes."
+            )
+            return False
+        device = scope["state"].get("lan_device")
+        if self.error_reference_budget.allow(device.id if device is not None else "main"):
+            return True
+        await _reject(
+            send, 429, "error_reference_busy", "The local error log is busy.", retry_after=int(COSTLY_WINDOW_S)
+        )
+        return False
 
     def _login_cookie(self, scope: Scope) -> bytes | None:
         """Turn a valid ``?token=`` on a network client's first visit into an HttpOnly cookie."""

@@ -359,7 +359,7 @@ export function MarkdownReviewDialog({
         />
       }
     >
-      {!existing ? <LargeFileWarning bytes={source.file.size} /> : null}
+      {existing ? null : <LargeFileWarning bytes={source.file.size} />}
       <ReviewBody name={name} review={review} />
     </Dialog>
   );

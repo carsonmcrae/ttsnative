@@ -53,10 +53,10 @@ export function useAppearanceValue(key: string): string | null {
         if (event.key === key || event.key === null) onChange();
       };
       changed.addEventListener(key, onChange);
-      window.addEventListener('storage', sync);
+      globalThis.addEventListener('storage', sync);
       return () => {
         changed.removeEventListener(key, onChange);
-        window.removeEventListener('storage', sync);
+        globalThis.removeEventListener('storage', sync);
       };
     };
     return { subscribe, snapshot: () => readAppearanceValue(key) };

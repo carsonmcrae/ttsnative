@@ -15,14 +15,16 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from pathlib import Path
+from threading import RLock
 from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
 from pydantic import Field
 
-from ltts.common import ApiModel
+from ltts.common import ApiModel, unsafe_endpoint_characters
 from ltts.db import Database
 from ltts.errors import AppError, ConflictError
 from ltts.secrets import SecretStore
@@ -65,14 +67,36 @@ class AbsLibrary(ApiModel):
 
 
 def _base(url: str) -> str:
-    parts = urlsplit(url.strip())
-    if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password:
+    address = url.strip()
+    try:
+        parts = urlsplit(address)
+        valid = (
+            parts.scheme in ("http", "https")
+            and parts.hostname
+            and parts.port != 0
+            and parts.username is None
+            and not unsafe_endpoint_characters(address)
+        )
+    except ValueError:
+        valid = False
+    if not valid:
         raise ConflictError("Enter the server's address, such as http://192.168.1.20:13378.", code="invalid_url")
-    return f"{parts.scheme}://{parts.netloc}{parts.path.rstrip('/')}"
+    return address.rstrip("/")
+
+
+def _destination(update: AbsSettingsIn, current: AbsSettingsOut) -> str:
+    url = _base(update.url)
+    if update.api_key is not None:
+        if not re.fullmatch(r"[!-~]{8,}", update.api_key.strip()):
+            raise ConflictError("Enter a valid Audiobookshelf API key.", code="invalid_key")
+    elif current.has_key and url != current.url:
+        raise ConflictError("Enter an API key for the new Audiobookshelf address.", code="new_key_required")
+    return url
 
 
 class Audiobookshelf:
     def __init__(self, db: Database, secrets: SecretStore, transport: httpx.BaseTransport | None = None):
+        self._lock = RLock()
         self._db = db
         self._secrets = secrets
         self._transport = transport  # tests replace the network
@@ -86,31 +110,43 @@ class Audiobookshelf:
         return AbsSettingsOut(configured=True, has_key=self._secrets.has(SECRET_NAME), **config)
 
     def save(self, update: AbsSettingsIn) -> AbsSettingsOut:
-        config = {"url": _base(update.url), "library_id": update.library_id, "folder_id": update.folder_id}
-        if update.api_key:
-            self._secrets.set(SECRET_NAME, update.api_key.strip())
+        with self._lock:
+            return self._save(update, self.settings())
+
+    def _save(self, update: AbsSettingsIn, current: AbsSettingsOut) -> AbsSettingsOut:
+        config = {
+            "url": _destination(update, current),
+            "library_id": update.library_id,
+            "folder_id": update.folder_id,
+        }
         with self._db.connect() as conn:
             conn.execute(
                 "INSERT INTO integrations (name, config_json) VALUES (?, ?) "
                 "ON CONFLICT(name) DO UPDATE SET config_json = excluded.config_json",
                 (NAME, json.dumps(config)),
             )
+            # Never pair a changed server with the previous key, even if a write is interrupted.
+            if current.has_key and current.url != config["url"]:
+                self._secrets.delete(SECRET_NAME)
+        if update.api_key:
+            self._secrets.set(SECRET_NAME, update.api_key.strip())
         return self.settings()
 
     def forget(self) -> None:
-        self._secrets.delete(SECRET_NAME)
-        with self._db.connect() as conn:
+        with self._lock, self._db.connect() as conn:
+            self._secrets.delete(SECRET_NAME)
             conn.execute("DELETE FROM integrations WHERE name = ?", (NAME,))
 
     def _client(self, trial: AbsSettingsIn | None = None) -> tuple[httpx.Client, str]:
-        """A client for the saved settings, or for ``trial`` (unsaved; an empty key means the saved one)."""
-        current = self.settings()
-        url = _base(trial.url) if trial else current.url
-        key = (trial.api_key.strip() if trial and trial.api_key else None) or self._secrets.get(SECRET_NAME)
+        """A client for the saved settings, or for ``trial`` (unsaved; the saved key is scoped to its address)."""
+        with self._lock:
+            current = self.settings()
+            url = _destination(trial, current) if trial else current.url
+            key = (trial.api_key.strip() if trial and trial.api_key else None) or self._secrets.get(SECRET_NAME)
         if not (trial or current.configured) or not url or not key:
             raise ConflictError("Set up Audiobookshelf in Settings first.", code="audiobookshelf_not_set_up")
         client = httpx.Client(
-            base_url=url,
+            base_url=_base(url),
             headers={"Authorization": f"Bearer {key}"},
             timeout=TIMEOUT,
             follow_redirects=False,
@@ -145,9 +181,10 @@ class Audiobookshelf:
             )
 
     def upload(self, files: list[Path], title: str, author: str | None) -> None:
-        self.ready()
-        current = self.settings()
-        client, url = self._client()
+        with self._lock:
+            self.ready()
+            current = self.settings()
+            client, url = self._client()
         fields = {"title": title, "author": author or "", "library": current.library_id, "folder": current.folder_id}
         handles = [path.open("rb") for path in files]
         try:

@@ -58,6 +58,6 @@ test('archives keep distinct, descriptive names', () => {
   const names = sources.map(archiveName);
   assert.equal(new Set(names).size, names.length);
   assert.ok(names.includes('espeak-ng-1.52.0.tar.gz'));
-  assert.ok(names.includes('phonemizer-3.4.0.tar.gz'));
+  assert.ok(names.includes('phonemizer-3.6.0.tar.gz'));
   assert.ok(names.includes('libsndfile-1.2.2.tar.gz'));
 });

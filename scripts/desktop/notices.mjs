@@ -38,7 +38,7 @@ const NATIVE = {
   'espeakng-loader': String.raw`espeak-ng 1.52.0, Copyright (C) 2005-2013 Jonathan Duddington, 2013-2017 Reece H. Dunn and the eSpeak NG contributors; GPL-3.0-or-later (licenses\GPL-3.0.txt), with sonic (Apache-2.0) compiled in; its NetBSD getopt (BSD-2-Clause) and Unicode data notices are in licenses\espeak-ng\. The source offer above covers the library, its build scripts and espeak-ng-data.`,
   phonemizer:
     'Copyright 2015-2021 Mathieu Bernard; GPL-3.0-or-later. Shipped as Python source with its licence, and in the source offer above.',
-  lxml: String.raw`etree and objectify (.pyd) statically include libxml2 and libxslt (MIT), zlib, and GNU libiconv 1.17 (Copyright (C) Free Software Foundation, Inc.; LGPL-2.1-or-later: licenses\LGPL-2.1.txt); see lxml-*.dist-info\licenses\LICENSES.txt. The source offer above has lxml's source, the libiconv source and the libxml2-win-binaries build scripts, so you can rebuild those modules with a modified libiconv.`,
+  lxml: String.raw`etree and objectify (.pyd) statically include libxml2 and libxslt (MIT), zlib, and GNU libiconv 1.19 (Copyright (C) Free Software Foundation, Inc.; LGPL-2.1-or-later: licenses\LGPL-2.1.txt); see lxml-*.dist-info\licenses\LICENSES.txt. The source offer above has lxml's source, the libiconv source and the libxml2-win-binaries build scripts, so you can rebuild those modules with a modified libiconv.`,
   pypdfium2:
     'Includes PDFium and its libraries (BUILD_LICENSES in pypdfium2-*.dist-info). Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved. This software is based in part on the work of the Independent JPEG Group.',
   numpy: String.raw`Includes OpenBLAS and libgfortran (GPL with the GCC Runtime Library Exception); see numpy-*.dist-info\licenses.`,
@@ -197,7 +197,7 @@ listed below, each under its own licence. Licence texts are in the "licenses" fo
 in python\LICENSE.txt, in each Python package's .dist-info folder, and further down in this file.
 
 SOURCE CODE OFFER (GPL and LGPL components)
-This installer includes espeak-ng 1.52.0 and phonemizer 3.4.0 (GNU General Public License, version 3 or
+This installer includes espeak-ng 1.52.0 and phonemizer 3.6.0 (GNU General Public License, version 3 or
 later: licenses\GPL-3.0.txt), and libsndfile 1.2.2 with LAME 3.100 and mpg123 1.32.9, and GNU libiconv
 1.17 (GNU Lesser General Public License, version 2.1, or any later version where the library allows it:
 licenses\LGPL-2.1.txt). Their complete corresponding source code, with the scripts used to build the

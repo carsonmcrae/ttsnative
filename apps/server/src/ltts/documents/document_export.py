@@ -78,6 +78,14 @@ class Chapter:
             yield from tail
 
 
+def _comments(conn: sqlite3.Connection, document: str, revision: int | None) -> list[sqlite3.Row]:
+    if revision is not None and revision != version(conn, document):
+        raise ConflictError("Comments can be included with the current Word document only.", code="comment_version")
+    return conn.execute(
+        "SELECT * FROM document_comments WHERE document_id=? ORDER BY created_at,id", (document,)
+    ).fetchall()
+
+
 def snapshot(
     db: Database, document: str, revision: int | None, *, include_comments: bool = False
 ) -> tuple[str, list[Chapter]]:
@@ -90,15 +98,7 @@ def snapshot(
             raise NotFoundError("That document version does not exist.", code="version_missing")
         source = conn.execute("SELECT formatting FROM document_sources WHERE document_id=?", (document,)).fetchone()
         formats = {int(k): ParagraphFormat(**v) for k, v in json.loads(source[0] if source else "{}").items()}
-        if include_comments and revision is not None and revision != version(conn, document):
-            raise ConflictError("Comments can be included with the current Word document only.", code="comment_version")
-        notes = (
-            conn.execute(
-                "SELECT * FROM document_comments WHERE document_id=? ORDER BY created_at,id", (document,)
-            ).fetchall()
-            if include_comments
-            else []
-        )
+        notes = _comments(conn, document, revision) if include_comments else []
         blocks = paragraphs(conn, document)
         sections = json.loads(doc["sections_json"])
         for row in conn.execute(
@@ -107,11 +107,10 @@ def snapshot(
             (document, revision),
         ):
             key = (row["section_idx"], row["paragraph_idx"])
-            indents = (
-                tuple(json.loads(row["before_indents"]))
-                if row["before_indents"] is not None
-                else (blocks[key].indents if key in blocks else ())
-            )
+            if row["before_indents"] is None:
+                indents = blocks[key].indents if key in blocks else ()
+            else:
+                indents = tuple(json.loads(row["before_indents"]))
             blocks[key] = ParagraphText(row["kind"], row["before_text"], indents)
             section = sections[row["section_idx"]]
             if row["kind"] == "heading" and section["title"] == heading_title(row["after_text"]):

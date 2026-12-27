@@ -23,7 +23,12 @@ function unwrap(text: string) {
   );
 }
 
-export function textFromPosition(text: string, cursor = 0, fromSentence: boolean): string {
+export function textFromPosition(
+  text: string,
+  position: number | undefined,
+  fromSentence: boolean,
+): string {
+  const cursor = position ?? 0;
   if (!fromSentence) return text.slice(cursor);
   return text.slice(sentences.segment(unwrap(text)).containing(cursor)?.index ?? cursor);
 }
@@ -44,7 +49,8 @@ function splitLongSentence(text: string): string[] {
             i >= window.length * 0.55 && /[,;:–—]/u.test(char) && /\s/u.test(window[i + 1] ?? next),
         )
       : -1;
-    const end = clause >= 0 ? clause + 1 : lastSpace > 0 ? lastSpace : window.length;
+    const limit = lastSpace > 0 ? lastSpace : window.length;
+    const end = clause >= 0 ? clause + 1 : limit;
     const chunk = window.slice(0, end).join('').trim();
     if (chunk) chunks.push(chunk);
     offset += end;
@@ -71,13 +77,14 @@ export function speechChunks(text: string, perSentence = false): string[] {
 
 export function createSimplePlayback(media: MediaLike) {
   let chunks: string[] = [];
+  const takes = new Map<number, number>();
   const controller = new PlaybackController(
     {
       media,
       fetchSegment: (_id, index, voiceId, pace, _prefetch, signal) =>
         prepareAudio('/api/voices/' + voiceId + '/preview', {
           method: 'POST',
-          json: { text: chunks[index], pace },
+          json: { text: chunks[index], pace, take: takes.get(index) },
           signal,
         }),
       saveProgress: () => {},
@@ -92,6 +99,7 @@ export function createSimplePlayback(media: MediaLike) {
 
   function start(text: string, voiceId: string, engineId?: string) {
     controller.unload();
+    takes.clear();
     // Keep generative Chatterbox requests short, like Library sentence playback.
     chunks = speechChunks(text, engineId === 'chatterbox');
     if (!chunks.length) return Promise.resolve();
@@ -110,5 +118,19 @@ export function createSimplePlayback(media: MediaLike) {
     );
   }
 
-  return { controller, start, passageAt: (index: number) => chunks[index] };
+  function retake() {
+    const { segmentIndex } = controller.getState();
+    takes.set(segmentIndex, ((takes.get(segmentIndex) ?? 0) % 999) + 1);
+    // Refresh synchronously drops this clip, including any in-flight request, and resets its position.
+    void controller.refreshAudio([segmentIndex]);
+    void controller.play();
+  }
+
+  return {
+    controller,
+    start,
+    retake,
+    takeAt: (index: number) => takes.get(index),
+    passageAt: (index: number) => chunks[index],
+  };
 }

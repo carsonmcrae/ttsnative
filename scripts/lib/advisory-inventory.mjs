@@ -34,7 +34,7 @@ function pythonName(name) {
 
 /** @param {string} file */
 function wheelPin(file) {
-  return /^([A-Za-z0-9_]+)-([A-Za-z0-9_.+!]+)-(?:[^-]+-)?[^-]+-[^-]+-[^-]+\.whl$/.exec(file);
+  return /^(\w+)-([A-Za-z0-9_.+!]+)-(?:[^-]+-)?[^-]+-[^-]+-[^-]+\.whl$/.exec(file);
 }
 
 /**

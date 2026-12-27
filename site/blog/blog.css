@@ -169,6 +169,7 @@
 }
 
 #post-results {
+  display: block;
   min-block-size: 1.6em;
 }
 

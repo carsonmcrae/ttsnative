@@ -191,19 +191,18 @@ export function CaptureStep({
               Stop recording
             </Button>
           </>
-        ) : largeFile || importProgress !== undefined ? (
+        ) : null}
+        {!active && (largeFile || importProgress !== undefined) ? (
           <LargeRecordingImport
             file={largeFile}
             progress={importProgress ?? 0}
             onImport={(file) => void importFile(file)}
             onCancel={cancelImport}
           />
-        ) : (
+        ) : null}
+        {active || largeFile || importProgress !== undefined ? null : (
           <>
-            <p className="text-center text-sm text-muted">
-              Use a quiet room, keep the mic about a hand’s width away, and read at your normal
-              pace.
-            </p>
+            <RecordingAdvice />
             <div className="flex flex-wrap justify-center gap-2">
               <Button
                 variant="primary"
@@ -246,6 +245,13 @@ export function CaptureStep({
   );
 }
 
+function RecordingAdvice() {
+  return (
+    <p className="text-center text-sm text-muted">
+      Use a quiet room, keep the mic about a hand’s width away, and read at your normal pace.
+    </p>
+  );
+}
 function LargeRecordingImport({
   file,
   progress,

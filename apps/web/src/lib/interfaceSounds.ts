@@ -31,19 +31,15 @@ interface InterfaceSoundSettings {
 const DEFAULTS: InterfaceSoundSettings = { mode: 'off', volume: 40 };
 
 function isMode(value: unknown): value is InterfaceSoundMode {
-  return INTERFACE_SOUND_MODES.some((mode) => mode === value);
+  return (INTERFACE_SOUND_MODES as readonly unknown[]).includes(value);
 }
 
 export function decodeInterfaceSoundSettings(value: unknown): InterfaceSoundSettings {
   if (!value || typeof value !== 'object') return DEFAULTS;
-  const mode =
-    'mode' in value
-      ? isMode(value.mode)
-        ? value.mode
-        : 'off'
-      : 'enabled' in value && value.enabled === true
-        ? 'full'
-        : 'off';
+  let mode: InterfaceSoundMode = 'off';
+  if ('mode' in value) {
+    if (isMode(value.mode)) mode = value.mode;
+  } else if ('enabled' in value && value.enabled === true) mode = 'full';
   return {
     mode,
     volume:

@@ -36,9 +36,10 @@ _SAMPLE = [{"role": "user", "content": "Write one short sentence about a lightho
 
 
 async def _stop_on_disconnect(request: Request, stopped: Event) -> None:
-    while (await request.receive())["type"] != "http.disconnect":
-        pass
-    stopped.set()
+    while True:
+        if (await request.receive())["type"] == "http.disconnect":
+            stopped.set()
+            return
 
 
 async def verify_custom_model(
@@ -115,8 +116,8 @@ async def stream_custom_turn(
             events.put_nowait({"type": "error", "code": "assistant_custom_canceled", "message": "Writing stopped."})
         except AppError as err:
             events.put_nowait({"type": "error", "code": err.code, "message": err.message})
-        except Exception as err:  # noqa: BLE001 - the stream must end with a safe event after an unexpected failure.
-            log.error("Custom writing failed type=%s\n%s", type(err).__name__, safe_traceback(err))
+        except Exception as err:  # End the stream with a safe event, never a raw provider error.
+            log.exception("Custom writing failed type=%s\n%s", type(err).__name__, safe_traceback(err), exc_info=False)
             events.put_nowait(
                 {"type": "error", "code": "assistant_unavailable", "message": "The writing request could not finish."}
             )

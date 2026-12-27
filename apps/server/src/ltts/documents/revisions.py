@@ -100,6 +100,13 @@ def _require_idle_export(conn: sqlite3.Connection, document: str) -> None:
         raise ConflictError("Pause the active audiobook export before editing its text.", code="edit_during_export")
 
 
+def _check_size(count: int, limit: int | None, chars: int) -> None:
+    if count < 1:
+        raise ConflictError("Keep at least one sentence in each section.", code="empty_section")
+    if limit is not None and chars > limit:
+        raise ConflictError("This edit exceeds the document text limit.", code="text_limit")
+
+
 def _apply(
     conn: sqlite3.Connection,
     loc: Location,
@@ -133,11 +140,8 @@ def _apply(
     delta = len(new) - len(old)
     section = sections[loc.section]
     count = section["segment_count"] + delta
-    if count < 1:
-        raise ConflictError("Keep at least one sentence in each section.", code="empty_section")
     chars = sum(len(s.text) + 1 for s in new) - sum(len(r["text"]) + 1 for r in old)
-    if limit is not None and doc["char_count"] + chars > limit:
-        raise ConflictError("This edit exceeds the document text limit.", code="text_limit")
+    _check_size(count, limit, doc["char_count"] + chars)
     end = section["start_segment"] + section["segment_count"]
     if new:
         new[-1].boundary = "section" if start + len(old) == end else "paragraph"

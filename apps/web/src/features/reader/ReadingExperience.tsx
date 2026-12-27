@@ -125,6 +125,10 @@ function NarratorRecommendation({
   );
 }
 
+function currentOrStandard(report: ReadingPreset | null | undefined) {
+  return report ? currentExperience(report) : 'standard';
+}
+
 export function ReadingExperience({
   documentId,
   bundledWorkId,
@@ -153,7 +157,7 @@ export function ReadingExperience({
   const immersiveReady =
     offered.some((c) => IMMERSIVE_PARTS.has(c.name)) && offered.every((c) => c.available);
   const busy = pendingMode !== undefined;
-  const active = report ? currentExperience(report) : 'standard';
+  const active = currentOrStandard(report);
   const summary = report ? LABELS[active] : sectionDetails.section.title;
   const known = new Map<string, VoiceInfo>((voices.data ?? []).map((voice) => [voice.id, voice]));
   const label = (voiceId: string) => {

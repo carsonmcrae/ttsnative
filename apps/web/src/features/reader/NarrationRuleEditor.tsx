@@ -108,12 +108,12 @@ function PreviewClips({
               disabled={!voiceId || preview.isPending || (kind === 'rule' && unsupportedPace)}
               onClick={() => hear(kind)}
             >
-              {playing ? 'Stop preview' : kind === 'ordinary' ? 'Preview ordinary' : 'Preview rule'}
+              {playing ? 'Stop preview' : previewLabel(kind)}
             </Button>
           );
         })}
       </div>
-      {!voiceId ? <p className="text-muted">Choose a reading voice to preview.</p> : null}
+      {voiceId ? null : <p className="text-muted">Choose a reading voice to preview.</p>}
       {unsupportedPace ? (
         <p className="text-muted">
           Your current voice uses its ordinary pace. Choose a voice with pace control to hear this
@@ -124,6 +124,10 @@ function PreviewClips({
       {player.failed ? <Banner tone="error">The preview could not play. Try again.</Banner> : null}
     </div>
   );
+}
+
+function previewLabel(kind: string) {
+  return kind === 'ordinary' ? 'Preview ordinary' : 'Preview rule';
 }
 
 export function RulePreview(props: Readonly<RulePreviewProps & { rule: NarrationRule }>) {
@@ -147,6 +151,19 @@ interface EditorProps {
   onCloseAutoFocus: (event: Event) => void;
 }
 
+function validAmount(input: string, amount: number, scaled: number, pace: boolean) {
+  return (
+    input !== '' &&
+    amount >= (pace ? 0.5 : 0) &&
+    amount <= (pace ? 2 : 10) &&
+    Math.abs(scaled - Math.round(scaled)) < 0.000001
+  );
+}
+function amountError(pace: boolean) {
+  return pace
+    ? 'Enter a pace from 0.5 to 2 in steps of 0.05.'
+    : 'Enter a duration from 0 to 10 seconds with up to three decimal places.';
+}
 export function NarrationRuleEditor({
   initial,
   creating,
@@ -163,11 +180,7 @@ export function NarrationRuleEditor({
   const pace = usesPace(trigger);
   const amount = Number(input);
   const scaled = amount * (pace ? 20 : 1000);
-  const valid =
-    input !== '' &&
-    amount >= (pace ? 0.5 : 0) &&
-    amount <= (pace ? 2 : 10) &&
-    Math.abs(scaled - Math.round(scaled)) < 0.000001;
+  const valid = validAmount(input, amount, scaled, pace);
   const rule: NarrationRule = {
     trigger,
     enabled: initial.enabled,
@@ -230,13 +243,7 @@ export function NarrationRuleEditor({
               ? 'Changes the pace of the sentence on voices that support pace.'
               : 'Adds silence after the boundary. Enter 0 for no extra pause.'
           }
-          error={
-            valid
-              ? undefined
-              : pace
-                ? 'Enter a pace from 0.5 to 2 in steps of 0.05.'
-                : 'Enter a duration from 0 to 10 seconds with up to three decimal places.'
-          }
+          error={valid ? undefined : amountError(pace)}
         >
           {({ id, describedBy, invalid }) => (
             <Input

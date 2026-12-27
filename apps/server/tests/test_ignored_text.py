@@ -22,7 +22,7 @@ from ltts.config import Settings
 from ltts.container import Services, build_services
 from ltts.db import Database
 from ltts.documents.ignored_text import IgnoredTextStore
-from ltts.documents.ignored_text_edits import _translate, move_ignored_ranges
+from ltts.documents.ignored_text_edits import _layout, _translate, move_ignored_ranges
 from ltts.documents.structures import Segment
 from ltts.errors import ConflictError
 from ltts.lan.policy import open_to_unpaired, refused_remotely
@@ -30,6 +30,14 @@ from ltts.recovery_portable import DATABASE
 from test_document_edits import _book
 
 VOICE = "kokoro:alpha"
+
+
+def test_ignored_offsets_respect_verse_lines_sentences_and_paragraphs() -> None:
+    text, starts = _layout(
+        [(0, "One", "line"), (0, "Two.", "sentence"), (0, "Again.", "paragraph"), (1, "End", "section")]
+    )
+    assert text == "One\nTwo. Again.\n\nEnd"
+    assert starts == [0, 4, 9, 17]
 
 
 def _offset(text: str, index: int) -> int:

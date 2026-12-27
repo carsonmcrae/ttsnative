@@ -83,7 +83,11 @@ describe('Audiobookshelf settings', () => {
     expect(await screen.findByText('Audiobookshelf saved')).toBeInTheDocument();
     expect(saves()).toEqual([{ url: 'http://192.168.1.20:13378', apiKey: KEY, libraryId: 'talks', folderId: 'f3' }]); // prettier-ignore
     expect(key).toHaveValue('');
-    expect(within(section).getByText('Saved, leave empty to keep it.')).toBeInTheDocument();
+    expect(
+      within(section).getByText(
+        'Saved, leave empty to keep it. Enter a new key if you change the server address.',
+      ),
+    ).toBeInTheDocument();
     expect(within(section).getByText('Set up')).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(KEY);
     expect(section).toHaveTextContent('Uploads go only to this server');
@@ -100,7 +104,11 @@ describe('Audiobookshelf settings', () => {
       'http://shelf.local',
     );
     expect(within(section).getByLabelText('API key')).toHaveValue('');
-    expect(within(section).getByText('Saved, leave empty to keep it.')).toBeInTheDocument();
+    expect(
+      within(section).getByText(
+        'Saved, leave empty to keep it. Enter a new key if you change the server address.',
+      ),
+    ).toBeInTheDocument();
     expect(within(section).getByText(/A library and folder are saved/)).toBeInTheDocument();
     const address = within(section).getByLabelText('Server address');
     await user.clear(address);

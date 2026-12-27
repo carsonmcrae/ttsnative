@@ -29,6 +29,9 @@ const CRT = [
 ];
 const OPENMP = 'vcomp140.dll';
 const VERSION = '14.52.37029.0';
+// Keep downgrade and tampering fixtures newer when the bundled runtime is refreshed.
+const [major, minor] = VERSION.split('.');
+const NEXT_RELEASE = [major, Number(minor) + 1, 0, 0].join('.');
 const SIGNER = 'CN=Microsoft Corporation, O=Microsoft Corporation, C=US';
 
 /** @param {import('node:test').TestContext} t */
@@ -128,7 +131,7 @@ test('the manifest records each final signed x64 DLL from the selected toolset',
   const manifest = path.join(root, 'runtime-manifest.json');
   writeFileSync(manifest, JSON.stringify({ cppRuntime: { files: shipped } }));
   assert.doesNotThrow(() => verifyBundledCppRuntime(root));
-  dll(python, OPENMP, { version: '14.53.0.0' });
+  dll(python, OPENMP, { version: NEXT_RELEASE });
   assert.throws(() => verifyBundledCppRuntime(root), /packaged.+vcomp140/i);
 });
 
@@ -155,7 +158,7 @@ test('staging refuses a downgrade and checks the final files again for signature
   const source = path.join(root, 'source');
   const python = path.join(root, 'python');
   const files = [...CRT, OPENMP].map((name) => dll(source, name));
-  const existing = dll(python, 'vcruntime140.dll', { version: '14.60.0.0' });
+  const existing = dll(python, 'vcruntime140.dll', { version: NEXT_RELEASE });
   const newer = readFileSync(existing);
   assert.throws(() => copyCppRuntime(python, files, inspect), /has a newer vcruntime140\.dll/);
   assert.deepEqual(readFileSync(existing), newer);

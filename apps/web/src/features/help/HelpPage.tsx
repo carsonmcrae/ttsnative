@@ -169,23 +169,23 @@ function HelpDetail({ articleId }: Readonly<{ articleId: string }>) {
 
 export default function HelpPage() {
   const { articleId } = useParams();
-  const content = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     content.current?.focus({ preventScroll: true });
     content.current?.scrollIntoView({ block: 'start' });
   }, [articleId]);
   return (
-    <div
+    <section
       ref={content}
-      role="region"
+
       aria-label="Help content"
       tabIndex={-1}
-      className="mx-auto max-w-5xl px-4 py-6 sm:px-8 sm:py-10"
+      className="mx-auto max-w-5xl min-w-0 px-4 py-6 sm:px-8 sm:py-10"
     >
       {articleId ? <HelpDetail articleId={articleId} /> : <HelpIndex />}
       <p className="mt-8 border-t border-line pt-4 text-xs text-muted">
         Help for TTSNative {baseVersion(appVersion())} · Revision {HELP_REVISION}
       </p>
-    </div>
+    </section>
   );
 }

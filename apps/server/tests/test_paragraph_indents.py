@@ -45,6 +45,16 @@ def _restore(client: TestClient, book: str, **fields: object) -> None:
     assert response.status_code == 200, response.text
 
 
+def test_historical_export_uses_the_indents_of_that_revision(client: TestClient) -> None:
+    book = _book(client, "A short chapter.")
+    _save(client, book, 0, "A short chapter.", indentation="indent")
+    _save(client, book, 0, "A short chapter.", indentation="no-indent")
+    url = book + "/document-export?format=html&version="
+    assert '<p style="text-indent:1.5em">A short chapter.</p>' in client.get(url + "1").text
+    assert '<p style="text-indent:0">A short chapter.</p>' in client.get(url + "2").text
+    assert "<p>A short chapter.</p>" in client.get(url + "0").text
+
+
 def test_manual_overrides_persist_and_keep_exact_audio_and_navigation(
     client: TestClient, engines: dict[str, FakeEngine]
 ) -> None:

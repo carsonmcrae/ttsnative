@@ -98,6 +98,25 @@ function SnapshotList({
   );
 }
 
+function ArchiveStatus({
+  file,
+  archive,
+  error,
+}: Readonly<{ file: File | undefined; archive: File | undefined; error: unknown }>) {
+  return (
+    <>
+      {' '}
+      {file ? <p className="wrap-anywhere text-muted">{file.name}</p> : null}
+      {file && !archive ? (
+        <Banner tone="error" report={false}>
+          Choose a manuscript backup ZIP.
+        </Banner>
+      ) : null}
+      {error ? <Banner tone="error">{describeError(error)}</Banner> : null}
+    </>
+  );
+}
+
 export function ManuscriptRecovery({
   directory,
   busy,
@@ -158,13 +177,7 @@ export function ManuscriptRecovery({
           Inspect manuscript ZIP
         </Button>
       </div>
-      {file ? <p className="wrap-anywhere text-muted">{file.name}</p> : null}
-      {file && !archive ? (
-        <Banner tone="error" report={false}>
-          Choose a manuscript backup ZIP.
-        </Banner>
-      ) : null}
-      {inspection.error ? <Banner tone="error">{describeError(inspection.error)}</Banner> : null}
+      <ArchiveStatus file={file} archive={archive} error={inspection.error} />
       {showHistory && directory ? (
         <SnapshotList
           directory={directory}

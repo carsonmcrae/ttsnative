@@ -22,7 +22,7 @@ import sys
 from collections import OrderedDict
 from typing import Any
 
-from ltts_chatterbox_worker import studio, tuning
+from ltts_chatterbox_worker import prompt_guard, studio, tuning
 from ltts_chatterbox_worker.compat import VC_RUNTIME_DIR_ENV, install_pkg_resources_shim, preload_vc_runtime
 from ltts_chatterbox_worker.diagnostics import failure_details
 
@@ -109,9 +109,13 @@ class Worker:
         self._use_voice(request)
         seed = request.get("seed")
         with self._adapter(request):
-            samples = studio.generate(
-                self._loaded(), request["text"], studio.sampling(request), None if seed is None else int(seed)
-            )
+            model = self._loaded()
+            if self.voice:
+                model = prompt_guard.checked_model(model)
+            try:
+                samples = studio.generate(model, request["text"], studio.sampling(request), None if seed is None else int(seed))
+            except prompt_guard.CopiedSpeechError:
+                return {"copiedSpeech": True}
         sf.write(request["output"], samples, self.model.sr, subtype="FLOAT")
         return {"output": request["output"], "sampleRate": self.model.sr}
 

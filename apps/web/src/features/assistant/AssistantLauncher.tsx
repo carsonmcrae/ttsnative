@@ -231,7 +231,8 @@ export function AssistantLauncher() {
             busy={save.isPending}
             onReady={(selectedModel, revision) => startWriting(selectedModel, false, revision)}
           />
-        ) : runtime.data && optionalSetup ? (
+        ) : null}
+        {runtime.data && optionalSetup && provider !== 'custom' ? (
           <AssistantSetup
             setup={runtime.data}
             refresh={refresh}

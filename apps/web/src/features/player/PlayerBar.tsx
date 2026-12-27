@@ -30,6 +30,7 @@ import {
   Transport,
 } from './PlayerParts';
 import { usePlayer } from './PlayerProvider';
+import { SentenceTakes } from './SentenceTakes';
 import { SleepMenu } from './SleepMenu';
 import { useShortcuts } from './useShortcuts';
 import { VoicePicker } from './VoicePicker';
@@ -167,6 +168,14 @@ export function PlayerBar() {
               </div>
             </div>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted tabular-nums">
+              {voices.data?.find((v) => v.id === state.voiceId)?.engineId === 'chatterbox' ? (
+                <SentenceTakes
+                  key={[document.id, state.segmentIndex, state.voiceId].join(':')}
+                  documentId={document.id}
+                  index={state.segmentIndex}
+                  voiceId={state.voiceId}
+                />
+              ) : null}
               {count === 1 && state.duration > 0 ? (
                 <ClipPosition
                   currentTime={state.currentTime}

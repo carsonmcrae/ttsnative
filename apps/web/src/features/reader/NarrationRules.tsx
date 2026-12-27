@@ -134,7 +134,7 @@ export function NarrationRules({
   const save = useSaveNarrationRules(documentId, onChanged, (latestRevision) =>
     setDialogRevision((revision) => (revision === undefined ? undefined : latestRevision)),
   );
-  const rules = query.data ? query.data.rules : [];
+  const rules = query.data?.rules ?? [];
   const unused = TRIGGERS.filter((trigger) => rules.every((rule) => rule.trigger !== trigger));
   const newTrigger = unused[0];
   const show = (next: RuleDialog, button: HTMLButtonElement) => {

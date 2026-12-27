@@ -273,7 +273,7 @@ def chatterbox(settings: Settings) -> ChatterboxEngine:
 
 
 def test_chatterbox_identity_and_worker_command(chatterbox: ChatterboxEngine) -> None:
-    assert chatterbox.revision() == "chatterbox-turbo/worker-5"
+    assert chatterbox.revision() == "chatterbox-turbo/worker-6"
     python, isolated, inline, bootstrap, source = chatterbox._worker_argv()
     assert (python, isolated, inline) == (str(chatterbox._python), "-I", "-c")
     # The worker runs from the app's own copy of its source, named each time: a Store update moves the app.

@@ -111,11 +111,10 @@ export function ImportVoiceButton() {
     setProblem(null);
     setFile(null);
     preview.reset();
-    if (!chosen.name.toLowerCase().endsWith('.ttsvoice')) setProblem('Choose a .ttsvoice file.');
-    else {
+    if (chosen.name.toLowerCase().endsWith('.ttsvoice')) {
       setFile(chosen);
       preview.mutate(chosen);
-    }
+    } else setProblem('Choose a .ttsvoice file.');
   };
   const submit = (chosen: File) =>
     importer.mutate({ file: chosen, name: name.trim() }, { onSuccess: close });

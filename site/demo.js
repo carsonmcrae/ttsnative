@@ -252,7 +252,7 @@
       }
       if (
         !voice.localService &&
-        !window.confirm('Send this text to your browser’s speech provider for online playback?')
+        !globalThis.confirm('Send this text to your browser’s speech provider for online playback?')
       ) {
         status.textContent = 'Online playback canceled.';
         return;

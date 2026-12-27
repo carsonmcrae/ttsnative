@@ -10,7 +10,7 @@
  */
 import { Check, Play, RotateCcw, Shuffle, Square } from 'lucide-react';
 import { FailureBanner } from '@/components/ui/RecoverableError';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ApiError, describeError } from '@/api/client';
 import { useMakeTake, useStyleSentences } from '@/api/stylingQueries';
 import type { SentenceTake } from '@/api/types';
@@ -36,14 +36,17 @@ export function TakePicker({
   const player = useClipPlayer();
   const [takes, setTakes] = useState<SentenceTake[]>([]);
   const kept = currentTake ?? 0;
-  const latest = takes.at(-1)?.take ?? kept;
+  const latest = useRef(kept);
   const notSupported = make.error instanceof ApiError && make.error.code === 'take_not_supported';
 
-  const tryAnother = () =>
+  const tryAnother = () => {
+    // Even a rejected render must advance the seed. Do not retain an unbounded preview list.
+    latest.current = (latest.current % 999) + 1;
     make.mutate(
-      { voiceId, take: latest + 1 },
-      { onSuccess: (take) => setTakes((previous) => [...previous, take]) },
+      { voiceId, take: latest.current },
+      { onSuccess: (take) => setTakes((previous) => [...previous.slice(-4), take]) },
     );
+  };
   const keep = (take: number) =>
     save.mutate({ indexes: [index], take: take === 0 ? null : take }, { onSuccess: onChanged });
 
@@ -97,6 +100,11 @@ export function TakePicker({
             Back to the first take
           </Button>
         </div>
+      ) : null}
+      {player.failed ? (
+        <Banner tone="error">
+          This preview couldn’t play. Select Listen to retry or try another take.
+        </Banner>
       ) : null}
       {make.isError &&
         (notSupported ? (

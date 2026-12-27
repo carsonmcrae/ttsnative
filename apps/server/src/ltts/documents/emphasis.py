@@ -94,11 +94,9 @@ def _logical_text(segments: Iterable[Segment]) -> tuple[str, list[EmphasisSpan]]
     previous: Segment | None = None
     for segment in segments:
         if previous is not None:
-            separator = (
-                "\n"
-                if previous.boundary == "line"
-                else (" " if previous.paragraph_index == segment.paragraph_index else "\n\n")
-            )
+            separator = " " if previous.paragraph_index == segment.paragraph_index else "\n\n"
+            if previous.boundary == "line":
+                separator = "\n"
             chunks.append(separator)
             offset += len(separator)
         chunks.append(segment.text)

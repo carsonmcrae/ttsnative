@@ -134,12 +134,14 @@ def _paragraphs(
     width = _typical_width(pages)
     paragraphs: list[_Paragraph] = []
     buffer, start_page, start_position = "", 0, 0
+    following = iter(stream)
+    next(following, None)
     for i, (page, line) in enumerate(stream):
+        nxt = next(following, None)
         if not buffer:
             buffer, start_page, start_position = line, page, i
         else:
             buffer = _joined(buffer, line)
-        nxt = stream[i + 1] if i + 1 < len(stream) else None
         if i in inside_heading:
             continue
         isolated = i == start_position and i in positions and i not in headings

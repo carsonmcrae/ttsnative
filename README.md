@@ -16,17 +16,22 @@
 
 # TTSNative
 
-TTSNative is a free, MIT-licensed document reader for Windows 11. It reads PDFs, EPUBs, Word documents,
-Markdown and plain text aloud on your own computer. Follow the highlighted sentence, pick up where
-you stopped, or export an audiobook. The app generates speech with installed voices and requires no
-TTSNative account or subscription. The website also has a quick reader for pasted text.
-[Compare the browser reader, Windows app, and source setup](https://ttsnative.com/features/#choose).
+**TTSNative is a free, open-source book editor, offline text-to-speech reader and audiobook
+creator.** Write a novel in chapters, edit a manuscript in Visual or Markdown mode, listen for
+awkward phrasing, then export the book as an EPUB or narrate it as a chaptered M4B audiobook.
+You can also read existing PDFs, Word documents and ebooks aloud with synchronized highlighting.
 
-**Which version has what.** The badge above names the newest published release, which you can
-[download for Windows 11](https://ttsnative.com/install/). The Windows installer first came with
-[2.1.0](docs/releases/2.1.0.md) and sound effects with [2.2.0](docs/releases/2.2.0.md). This page
-describes the code on `main`, which a source install runs, so it can be ahead of the newest release.
-Each version's [release notes](docs/releases/) say exactly what it has.
+[Install on Windows 11](https://ttsnative.com/install/) or [run from source](#quick-start) on
+Windows, macOS or Linux. The installed app runs locally with Kokoro and optional Chatterbox voices.
+Writing and narration need no account or subscription. The [quick browser reader](https://ttsnative.com/#try)
+is for pasted text. [Compare the editions](https://ttsnative.com/features/#choose).
+
+[Write and edit a book](#book-writing-and-manuscript-editing) · [Reading and narration](#features) ·
+[File formats](#supported-formats) · [Privacy](#privacy) · [Developer setup](#development)
+
+The [latest public release](https://github.com/carsonmcrae/ttsnative/releases/latest) is the
+reference for installed features. This README covers the source tree, which can include changes
+awaiting release. See the [version history](docs/releases/) for details.
 
 <p align="center">
   <a href="https://github.com/carsonmcrae/ttsnative/actions/workflows/ci.yml"><img src="https://github.com/carsonmcrae/ttsnative/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
@@ -45,8 +50,28 @@ Each version's [release notes](docs/releases/) say exactly what it has.
 
 ![The reader narrating a document with the current sentence highlighted](docs/images/reader-light.png)
 
+## Book writing and manuscript editing
+
+1. **Draft and organize chapters.** Start in [Writing desk](docs/guides/writing-desk.md).
+   Add a title and author, write in the visual editor or edit Markdown directly. Open
+   [Book Composer](docs/guides/writing-desk.md#work-in-book-composer) to reorder chapters in
+   the outline, write in focus mode or find and replace across the manuscript. Replacements
+   also affect matching Markdown syntax.
+2. **Revise by ear.** Use **Save and listen** to proofread the current chapter with a local
+   voice. Compare earlier drafts in **Version history** and restore a revision without losing
+   the newer text. Set up [automatic manuscript backups](docs/guides/data-safety.md#automatic-manuscript-protection)
+   to keep a second copy outside the app.
+3. **Prepare an ebook or a review copy.** Download the manuscript as Word (DOCX), Markdown,
+   EPUB, HTML or plain text. [Check which formatting each format keeps](docs/guides/manuscript-format-fidelity.md).
+4. **Produce an audiobook.** Choose **Open reading copy** to put a snapshot of the saved revision
+   in the Library. Assign character voices, adjust pronunciations and pauses, then export M4B,
+   MP3 or WAV. Further manuscript edits leave that reading copy unchanged. Create a new copy
+   when the next draft is ready.
+
 ## Features
 
+- **[Simple TTS](docs/guides/writing-desk.md#listen-with-simple-tts)** — paste a passage to listen without adding it to the Library.
+  [Version 2.7.0](docs/releases/2.7.0.md) shows Chatterbox startup stages and lets you keep the model loaded longer between readings.
 - **Reader** — PDF, DOCX, EPUB, MOBI, FB2, HTML, Markdown, TXT, a web page by its address or pasted text
   (with optional speech marks such as `{pause 2s}`). Sentence-by-sentence read-along, chapter and page
   navigation, resume where you left off, keyboard shortcuts and lock-screen media controls.
@@ -122,7 +147,7 @@ a library with an earlier app.
 ```bash
 git clone https://github.com/carsonmcrae/ttsnative.git
 cd ttsnative
-npm install
+npm ci
 npm run dev
 ```
 
@@ -131,7 +156,7 @@ otherwise downloads a checksum-verified copy. uv installs Python 3.12 and the lo
 Kokoro voice model (~340 MB, SHA-256 verified). Later starts take a few seconds. Your browser opens at
 `http://127.0.0.1:5173`. Press **Ctrl+C** to stop.
 
-Nothing is installed system-wide. To remove everything, delete the folder. To use an earlier
+Before removing a source checkout, [back up your library and manuscripts](docs/guides/data-safety.md) outside the folder. To use an earlier
 official tag, follow the [separate source checkout steps](docs/wiki/Installation.md#run-an-earlier-release-from-source).
 
 ## Requirements
@@ -211,13 +236,16 @@ watermark.
 
 ## Privacy
 
-No telemetry, analytics or accounts (ONNX Runtime's default telemetry is switched off). Documents,
-recordings and generated audio stay in the `data/` folder (in the Windows app,
-`%LOCALAPPDATA%\com.ttsnative.desktop\data`). The only network requests are the downloads
-you start (setup, optional engines and books) from GitHub, PyPI, npm and Hugging Face, using pinned URLs with
-checksums (like any download, those hosts see your IP address), a web page you choose to import, an
-export you choose to send to your own Audiobookshelf server and, in the Windows app, a check of GitHub
-Releases for a new official version at most twice a day (you can turn it off). After that the app works fully offline. See [SECURITY.md](SECURITY.md) and the
+The installed app keeps manuscripts, recordings and generated audio on your computer. Its
+default data folder is `data/` for source installs and `%LOCALAPPDATA%\com.ttsnative.desktop\data`
+for Windows installs. It does not collect usage analytics. Once the voices are installed,
+you can write, edit, read aloud and export offline.
+
+Network activity includes setup and model downloads, optional web imports, paired devices,
+Audiobookshelf uploads and update checks. Windows checks GitHub Releases up to twice a day
+unless you turn that off. If you connect a hosted writing assistant, the provider receives
+the context and text you share. The website's browser reader uses your browser's speech
+service, which can be online. See [SECURITY.md](SECURITY.md) and the
 [threat model](docs/security/threat-model.md).
 
 ## Screenshots

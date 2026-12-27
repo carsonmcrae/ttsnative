@@ -380,7 +380,8 @@ function describeScreen(
   chapter: string | undefined,
   external: ExternalAccess,
 ) {
-  return external ? null : 'Current screen: ' + screen.screen + (chapter ? ' · ' + chapter : '');
+  if (external) return null;
+  return 'Current screen: ' + screen.screen + (chapter ? ' · ' + chapter : '');
 }
 
 function latestWritingReply(

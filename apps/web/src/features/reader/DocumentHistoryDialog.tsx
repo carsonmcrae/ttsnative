@@ -145,7 +145,7 @@ function HistoryEntries({
               {edit.indentationChanged ? (
                 <p className="text-sm">Paragraph indentation changed.</p>
               ) : null}
-              {edit.before !== edit.after ? <ChangeText edit={edit} /> : null}
+              {edit.before === edit.after ? null : <ChangeText edit={edit} />}
               {edit.action === 'edit' ? (
                 <Button
                   className="justify-self-start"

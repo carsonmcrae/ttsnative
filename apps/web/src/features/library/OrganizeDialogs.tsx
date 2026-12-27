@@ -349,6 +349,7 @@ function DeleteDialog({ documents, onClose }: Readonly<DialogProps>) {
   const warning = single
     ? `“${first?.title}” and its reading progress will be permanently removed from your library.`
     : `${subject} and their reading progress will be permanently removed from your library.`;
+  const removalSubject = single ? 'this book' : pluralize(books.length, 'book');
   const retained = books.reduce((total, doc) => total + (doc.retainedSourceBytes ?? 0), 0);
   const confirm = () =>
     run(async (doc) => {
@@ -359,11 +360,7 @@ function DeleteDialog({ documents, onClose }: Readonly<DialogProps>) {
     <ConfirmDialog
       open
       onOpenChange={close}
-      title={
-        onlyBooks
-          ? `Remove ${single ? 'this book' : pluralize(books.length, 'book')} from your library?`
-          : `Delete ${subject}?`
-      }
+      title={onlyBooks ? `Remove ${removalSubject} from your library?` : `Delete ${subject}?`}
       description={
         <div className="space-y-2">
           <p>

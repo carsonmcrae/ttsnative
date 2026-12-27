@@ -115,7 +115,7 @@ export function BackupRecovery() {
     return <p className="text-sm text-muted">Manage backups on the computer running TTSNative.</p>;
   return (
     <div className="grid min-w-0 gap-5 text-sm">
-      {!beforeUpdate ? <ManuscriptProtection /> : null}
+      {beforeUpdate ? null : <ManuscriptProtection />}
       <PortableBackups key={String(beforeUpdate)} beforeUpdate={beforeUpdate} />
       {beforeUpdate ? <ManuscriptProtection /> : null}
       <DevicePreferenceBackups />

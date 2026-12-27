@@ -236,6 +236,20 @@ function appendChatChunk(pending: string, chunk: string) {
   return combined;
 }
 
+function consumeChatLines(
+  lines: string[],
+  update: (event: Extract<ChatEvent, { type: 'token' | 'working' }>) => void,
+) {
+  for (const line of lines) {
+    const event = JSON.parse(line) as ChatEvent;
+    if (event.type === 'result') return normalizeReply(event.reply);
+    if (event.type === 'error') throw new ApiError(400, event);
+    if (event.type === 'heartbeat') continue;
+    update(event);
+  }
+  return undefined;
+}
+
 export async function streamAssistant(
   body: AssistantTurn,
   signal: AbortSignal,
@@ -254,13 +268,8 @@ export async function streamAssistant(
       if (boundary === -1) continue;
       const lines = pending.slice(0, boundary).split('\n');
       pending = pending.slice(boundary + 1);
-      for (const line of lines) {
-        const event = JSON.parse(line) as ChatEvent;
-        if (event.type === 'result') return normalizeReply(event.reply);
-        if (event.type === 'error') throw new ApiError(400, event);
-        if (event.type === 'heartbeat') continue;
-        update(event);
-      }
+      const result = consumeChatLines(lines, update);
+      if (result) return result;
     }
   } finally {
     await reader.cancel().catch(() => undefined);

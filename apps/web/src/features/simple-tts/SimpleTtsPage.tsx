@@ -23,7 +23,7 @@ import { usePageTitle } from '@/components/ui/Layout';
 import { FailureBanner } from '@/components/ui/RecoverableError';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import type { PlaybackController, PlayerState } from '@/features/player/controller';
-import { PlaybackProblem, VoiceAvailability } from './PlaybackFeedback';
+import { PassageTake, PlaybackProblem, VoiceAvailability } from './PlaybackFeedback';
 import { usePlayer } from '@/features/player/PlayerProvider';
 import { ClipPosition } from '@/features/player/PlayerParts';
 import { VoicePicker } from '@/features/player/VoicePicker';
@@ -43,7 +43,9 @@ function pauseReaders(reader: PlaybackController, simple: PlaybackController) {
 }
 
 function useSimplePlayback(reader: PlaybackController, stopPreview: () => void) {
-  const [{ controller, start, passageAt }] = useState(() => createSimplePlayback(new Audio()));
+  const [{ controller, start, retake, takeAt, passageAt }] = useState(() =>
+    createSimplePlayback(new Audio()),
+  );
   const state = useSyncExternalStore(
     (listener) => controller.subscribe(listener),
     () => controller.getState(),
@@ -60,7 +62,14 @@ function useSimplePlayback(reader: PlaybackController, stopPreview: () => void) 
       controller.unload();
     };
   }, [controller, reader, stopPreview]);
-  return { controller, state, start, passage: passageAt(state.segmentIndex) };
+  return {
+    controller,
+    state,
+    start,
+    retake,
+    take: takeAt(state.segmentIndex),
+    passage: passageAt(state.segmentIndex),
+  };
 }
 
 function playbackStatus(state: PlayerState): string {
@@ -280,7 +289,10 @@ export default function SimpleTtsPage() {
   const [startAt, setStartAt] = useState('beginning');
   const { controller: reader, state: readerState } = usePlayer();
   const preview = useVoicePreview();
-  const { controller, state, start, passage } = useSimplePlayback(reader, preview.stop);
+  const { controller, state, start, retake, take, passage } = useSimplePlayback(
+    reader,
+    preview.stop,
+  );
   const catalog = useVoices();
   const voices = catalog.data ?? [];
   const voice =
@@ -441,6 +453,16 @@ export default function SimpleTtsPage() {
             ready={Boolean(voice) && length > 0 && !tooLong && !openFile.isPending}
             onPlay={play}
             passage={passage}
+          />
+          <PassageTake
+            engineId={voice?.engineId}
+            state={state}
+            take={take}
+            onRetake={() => {
+              preview.stop();
+              pauseReaders(reader, controller);
+              retake();
+            }}
           />
         </div>
         <VoiceAvailability catalog={catalog} available={Boolean(voice)} />

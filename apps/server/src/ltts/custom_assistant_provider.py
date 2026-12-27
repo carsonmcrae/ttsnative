@@ -22,7 +22,7 @@ import httpx
 from anyio import CancelScope
 from pydantic import ConfigDict, Field, SecretStr, field_validator
 
-from ltts.common import ApiModel, new_id
+from ltts.common import ApiModel, new_id, unsafe_endpoint_characters
 from ltts.errors import AppError, ConflictError, EngineUnavailableError
 from ltts.local_model import LocalModel, LocalRuntime, ModelCanceledError, ModelReply, ModelRequest
 from ltts.secrets import SecretStore
@@ -34,7 +34,6 @@ _MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 _MAX_REPLY = 8_000
 _MAX_TOKENS = 2_048
 _CANCEL_POLL_SECONDS = 0.05
-_INVALID_URL = re.compile(r"[\s\x00-\x1f\x7f\\?#]")
 _KEY = re.compile(r"[!-~]*")
 
 
@@ -52,7 +51,7 @@ def _base_url(value: str) -> str:
         url = httpx.URL(raw)
     except (httpx.InvalidURL, ValueError):
         raise ValueError("Enter a valid Chat Completions API base URL.") from None
-    if _INVALID_URL.search(raw) or not url.host or "@" in netloc:
+    if unsafe_endpoint_characters(raw) or not url.host or "@" in netloc:
         raise ValueError("Enter a base URL without credentials, a query, or a fragment.")
     if url.scheme == "http" and url.host == "localhost":
         url = url.copy_with(host="127.0.0.1")
@@ -266,7 +265,10 @@ def _check_provider_error(data: dict[str, Any]) -> None:
 
 
 async def _read_object(response: httpx.Response, request: ModelRequest) -> dict[str, Any]:
-    return _decode(b"".join([chunk async for chunk in _chunks(response, request)]))
+    body = bytearray()
+    async for chunk in _chunks(response, request):
+        body.extend(chunk)
+    return _decode(bytes(body))
 
 
 def _content(choice: dict[str, Any], part: str) -> str:

@@ -26,6 +26,7 @@ from ltts.errors import ConflictError, ForbiddenError
 from ltts.local_model import LocalProviderName
 
 _KEY = "user"
+_DELETE_PREFERENCE = "DELETE FROM preferences WHERE key=?"
 _DIALOGUE = "dialogue"
 _LOCAL_ASSISTANT = "local-assistant"
 _CUSTOM_ASSISTANT_SELECTION = "local-assistant-custom-selection"
@@ -210,7 +211,7 @@ class PreferenceStore:
         self, conn: sqlite3.Connection, config: LocalAssistantConfig, custom_revision: str | None
     ) -> None:
         if config.selected_provider != "custom":
-            conn.execute("DELETE FROM preferences WHERE key=?", (_CUSTOM_ASSISTANT_SELECTION,))
+            conn.execute(_DELETE_PREFERENCE, (_CUSTOM_ASSISTANT_SELECTION,))
             self._save_value(conn, _LOCAL_ASSISTANT, config)
             return
         if custom_revision is not None and config.selected_model is not None:
@@ -232,7 +233,7 @@ class PreferenceStore:
             conn.execute(BEGIN_IMMEDIATE)
             self._store_assistant_config(conn, config, custom_revision)
             if not config.remember_chat:
-                conn.execute("DELETE FROM preferences WHERE key=?", (_LOCAL_ASSISTANT_CHAT,))
+                conn.execute(_DELETE_PREFERENCE, (_LOCAL_ASSISTANT_CHAT,))
 
     def assistant_verifications(self) -> AssistantVerifications:
         return AssistantVerifications.model_validate(self._read(_LOCAL_ASSISTANT_VERIFICATION))
@@ -264,7 +265,7 @@ class PreferenceStore:
             if config.remember_chat and chat.turns:
                 self._save_value(conn, _LOCAL_ASSISTANT_CHAT, chat)
                 return chat
-            conn.execute("DELETE FROM preferences WHERE key=?", (_LOCAL_ASSISTANT_CHAT,))
+            conn.execute(_DELETE_PREFERENCE, (_LOCAL_ASSISTANT_CHAT,))
             return SavedAssistantChat()
 
     def dialogue_words(self) -> tuple[str, ...]:

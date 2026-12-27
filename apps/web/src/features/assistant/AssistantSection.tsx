@@ -41,13 +41,13 @@ export function AssistantSection() {
                   checked={preferences.enabled}
                   onCheckedChange={(enabled) => update.mutate({ enabled })}
                 />
-                {preferences.selectedProvider !== 'custom' ? (
+                {preferences.selectedProvider === 'custom' ? null : (
                   <Switch
                     label="Allow verified app actions"
                     checked={preferences.allowAppActions}
                     onCheckedChange={(allowAppActions) => update.mutate({ allowAppActions })}
                   />
-                ) : null}
+                )}
               </>
             ) : (
               <p className="text-sm text-muted">

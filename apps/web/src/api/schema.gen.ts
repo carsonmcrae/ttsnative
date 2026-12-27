@@ -6448,6 +6448,11 @@ export type components = {
        * @default 1
        */
       pace: number;
+      /**
+       * Take
+       * @default 0
+       */
+      take: number;
       /** Text */
       text?: string | null;
     };

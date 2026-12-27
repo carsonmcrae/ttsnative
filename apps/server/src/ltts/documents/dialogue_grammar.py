@@ -298,8 +298,8 @@ _ACTIONS = {
     for form in (*_forms(lemma)[:2], _ACTION_IRREGULAR.get(lemma, lemma))
 }
 _POSSESSIVE = {"his": "he", "her": "she", "their": "they"}
-# A failed conjunction check must not restart from each character of the same whitespace run.
-_ACTION_CLAUSE = re.compile(r"[,;]\s*|(?<!\s)\s+(?:and|but|while|as|then)\s+", re.IGNORECASE)
+# Collapse whitespace once so the conjunction search needs only fixed-width separators.
+_ACTION_CLAUSE = re.compile(r"[,;] ?| (?:and|but|while|as|then) ", re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -327,7 +327,7 @@ def action_beats(text: str, aliases: Mapping[str, str]) -> tuple[ActionCue, ...]
     """Recognize a standalone action and check adjoining clauses for another named actor."""
     if not text.endswith((".", "!", "?", "…")):
         return ()
-    clauses = _ACTION_CLAUSE.split(text)
+    clauses = _ACTION_CLAUSE.split(re.sub(r"\s+", " ", text))
     if (first := _action_cue(clauses[0], aliases)) is None:
         return ()
     return (first, *(cue for clause in clauses[1:] if (cue := _action_cue(clause, aliases)) is not None))

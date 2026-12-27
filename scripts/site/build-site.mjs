@@ -386,11 +386,8 @@ async function main() {
     return stat.isFile() ? [{ file, size: stat.size }] : [];
   });
   checkPublicAssets(publicAssets);
-  const offered = installer
-    ? `Windows installer ${installer.version}`
-    : github
-      ? 'no current Windows installer'
-      : 'Windows links to public downloads';
+  const fallback = github ? 'no current Windows installer' : 'Windows links to public downloads';
+  const offered = installer ? `Windows installer ${installer.version}` : fallback;
   console.log(
     `Site built in ${path.relative(repoRoot, out) || out} for ${base} (${releases.length} releases, ${offered})`,
   );

@@ -194,6 +194,9 @@ Speech is generated on the computer running TTSNative. Your draft and opened fil
 the Library, and leaving the page clears the draft. Generated audio can stay in the local cache.
 To keep a document and your place in it, add it from **Library**.
 
+When Chatterbox repeats or misses words, [try another take](Voice-Studio#try-another-chatterbox-take)
+for just that passage. Use the Library to keep your choice for export.
+
 ## Getting around
 
 - **Contents.** On wide screens, the list of sections sits beside the text. On narrower screens, use

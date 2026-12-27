@@ -24,7 +24,7 @@ export async function decodeFilePrefix(
   const pcm = new Float32Array(Math.floor(seconds * context.sampleRate));
   let length = 0;
   let url: string | undefined;
-  let idle = 0;
+  let idle: ReturnType<typeof globalThis.setTimeout> | undefined;
   let node: AudioWorkletNode | ScriptProcessorNode | undefined;
   let finished = false;
   const events = new AbortController();
@@ -53,8 +53,8 @@ export async function decodeFilePrefix(
         if (length === pcm.length) stop();
       };
       const watch = () => {
-        window.clearTimeout(idle);
-        idle = window.setTimeout(
+        globalThis.clearTimeout(idle);
+        idle = globalThis.setTimeout(
           () =>
             reject(
               new FileClipError(
@@ -134,7 +134,7 @@ export async function decodeFilePrefix(
   } finally {
     finished = true;
     events.abort();
-    window.clearTimeout(idle);
+    globalThis.clearTimeout(idle);
     audio.pause();
     audio.removeAttribute('src');
     audio.load();

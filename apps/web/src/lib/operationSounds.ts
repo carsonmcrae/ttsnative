@@ -34,8 +34,10 @@ export function operationCallback<Result>(outcome: Outcome, action?: () => Resul
 }
 
 export function announceBatch(completed: number, requested: number, success: Success): void {
-  if (requested > 0)
-    announceOperation(completed === requested ? success : completed === 0 ? 'failed' : 'partial');
+  if (requested > 0) {
+    const incomplete = completed === 0 ? 'failed' : 'partial';
+    announceOperation(completed === requested ? success : incomplete);
+  }
 }
 
 /** Stop on the first refusal; retries work only on the unfinished items. */

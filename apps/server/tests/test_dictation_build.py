@@ -44,7 +44,13 @@ def pin(path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.parametrize(
     "name",
-    ["../outside", f"{_SOURCE_DIR}/../outside", f"{_SOURCE_DIR}/escape\\file", f"{_SOURCE_DIR}/input"],
+    [
+        f"{_SOURCE_DIR}/C:relative",
+        "../outside",
+        f"{_SOURCE_DIR}/../outside",
+        f"{_SOURCE_DIR}/escape\\file",
+        f"{_SOURCE_DIR}/input",
+    ],
 )
 def test_rejects_unexpected_paths_and_duplicates(
     tmp_path: Path,
