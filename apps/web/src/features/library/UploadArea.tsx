@@ -12,6 +12,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Link, useNavigate } from 'react-router';
 import { ApiError, describeError } from '@/api/client';
 import { usePasteText, useUploadDocument } from '@/api/queries';
+import { ErrorReference } from '@/components/ui/ErrorReference';
+import { reportError, type ErrorReport } from '@/lib/errorReports';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
@@ -42,7 +44,9 @@ export function precheck(file: File): string | null {
   return null;
 }
 
-type Outcome = { filename: string; documentId: string } | { filename: string; error: string };
+type Outcome =
+  | { filename: string; documentId: string }
+  | { filename: string; error: string; report?: ErrorReport };
 type UploadState =
   | { kind: 'uploading'; filename: string; bytes: number; number: number; total: number }
   | { kind: 'finished'; outcomes: Outcome[]; total: number };
@@ -63,7 +67,11 @@ async function uploadOne(
   } catch (error_) {
     const message = describeError(error_);
     return {
-      outcome: { filename, error: single ? message : `${filename}: ${message}` },
+      outcome: {
+        filename,
+        report: reportError(error_, 'mutation'),
+        error: single ? message : `${filename}: ${message}`,
+      },
       stop: error_ instanceof ApiError && STOP_IMPORT.has(error_.code),
     };
   }
@@ -407,6 +415,7 @@ export function UploadStatus({
   return (
     <Banner
       tone={added === total ? 'success' : 'error'}
+      report={total === 1 ? errors[0]!.report : false}
       title={
         total === 1 ? "That document couldn't be added" : `Added ${added} of ${total} documents`
       }
@@ -429,7 +438,10 @@ export function UploadStatus({
                     {outcome.filename}
                   </Link>
                 ) : (
-                  outcome.error
+                  <>
+                    {outcome.error}
+                    <ErrorReference report={outcome.report} />
+                  </>
                 )}
               </li>
             ))}

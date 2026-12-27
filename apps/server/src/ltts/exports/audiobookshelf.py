@@ -24,7 +24,7 @@ from urllib.parse import urlsplit
 import httpx
 from pydantic import Field
 
-from ltts.common import ApiModel
+from ltts.common import ApiModel, unsafe_endpoint_characters
 from ltts.db import Database
 from ltts.errors import AppError, ConflictError
 from ltts.secrets import SecretStore
@@ -75,7 +75,7 @@ def _base(url: str) -> str:
             and parts.hostname
             and parts.port != 0
             and parts.username is None
-            and not re.search(r"\s|[\x00-\x1f\x7f\\?#]", address)
+            and not unsafe_endpoint_characters(address)
         )
     except ValueError:
         valid = False

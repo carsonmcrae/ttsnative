@@ -182,6 +182,14 @@ function clearIdleTimer(current: CueSession): void {
   current.idleTimer = null;
 }
 
+async function park(current: CueSession) {
+  try {
+    await current.context.suspend();
+  } catch {
+    if (session === current) stopInterfaceCues();
+  }
+}
+
 function scheduleIdle(current: CueSession): void {
   if (current.playing || current.idleTimer !== null) return;
   current.idleTimer = setTimeout(() => {
@@ -191,14 +199,7 @@ function scheduleIdle(current: CueSession): void {
       return;
     }
     // The app can wake a context it parked itself. It leaves external interruptions alone.
-    const failed = () => {
-      if (session === current) stopInterfaceCues();
-    };
-    try {
-      current.parked = current.context.suspend().then(undefined, failed);
-    } catch {
-      failed();
-    }
+    current.parked = park(current);
   }, IDLE_MS);
 }
 
@@ -334,16 +335,16 @@ function wake(current: CueSession): Promise<boolean> {
   };
   const deadline = setTimeout(() => settle(false), WAKE_DEADLINE_MS);
   current.waking = { settled, cancel: () => settle(false) };
-  try {
-    const resume = () => (session === current ? current.context.resume() : undefined);
-    const running = parked ? parked.then(resume) : current.context.resume();
-    void running.then(
-      () => settle(true),
-      () => settle(false),
-    );
-  } catch {
-    settle(false);
+  async function resume() {
+    try {
+      if (parked) await parked;
+      if (session === current) await current.context.resume();
+      settle(true);
+    } catch {
+      settle(false);
+    }
   }
+  void resume();
   return settled;
 }
 

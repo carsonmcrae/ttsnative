@@ -210,6 +210,14 @@ def _trusted_share(scope: Scope, headers: dict[bytes, bytes]) -> bool:
     )
 
 
+async def _deny_request(problem: Problem, scope: Scope, receive: Receive, send: Send) -> None:
+    if problem[0] == 401 and _sharing(scope):
+        redirect = RedirectResponse(f"{SHARE_PATH}?reason=pair", status_code=303)
+        await redirect(scope, receive, _with_headers(send, SHARE_PATH))
+    else:
+        await _reject(send, *problem)
+
+
 class SecurityMiddleware:
     def __init__(self, app: ASGIApp, settings: Settings, lan: LanService | None = None):
         self.app = app
@@ -232,11 +240,7 @@ class SecurityMiddleware:
         headers = {k.lower(): v for k, v in scope.get("headers", [])}
         problem = self._check(scope, headers)
         if problem:
-            if problem[0] == 401 and _sharing(scope):
-                redirect = RedirectResponse(f"{SHARE_PATH}?reason=pair", status_code=303)
-                await redirect(scope, receive, _with_headers(send, SHARE_PATH))
-            else:
-                await _reject(send, *problem)
+            await _deny_request(problem, scope, receive, send)
             return
         state = scope.setdefault("state", {})
         unpaired = "lan_device" in state and state["lan_device"] is None

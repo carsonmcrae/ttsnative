@@ -304,75 +304,75 @@ function ImmersiveControls({
             >
               <span className={mode.toolbarVisible ? 'sr-only' : undefined}>Reading controls</span>
             </Button>
-            <fieldset
+            <div
               id={id}
               hidden={!mode.controlsOpen}
-
-              aria-label="Reader actions"
               className="absolute right-0 z-10 mt-2 max-h-[60dvh] w-[min(22rem,calc(100vw-2rem))] min-w-0 overflow-y-auto overscroll-contain rounded-[var(--radius-lg)] border border-line bg-surface p-2 shadow-raised"
             >
-              {mode.toolbarVisible ? null : (
-                <div className="mb-1 border-b border-line pb-1">
-                  <div className="flex items-center gap-px">
-                    <BrandHomeLink iconOnly onClick={openHome} />
-                    <PrimaryControls {...actions} />
+              <fieldset aria-label="Reader actions" className="min-w-0">
+                {mode.toolbarVisible ? null : (
+                  <div className="mb-1 border-b border-line pb-1">
+                    <div className="flex items-center gap-px">
+                      <BrandHomeLink iconOnly onClick={openHome} />
+                      <PrimaryControls {...actions} />
+                    </div>
+                    <ReadingProgress progress={actions.progress} />
                   </div>
-                  <ReadingProgress progress={actions.progress} />
-                </div>
-              )}
-              <ReadingZoom zoom={mode.zoom} />
-              <div className="grid gap-0.5">
-                <Button
-                  variant="ghost"
-                  className="min-h-11 justify-start px-2"
-                  icon={<Search size={17} aria-hidden="true" />}
-                  onClick={onSearch}
-                >
-                  Find in book
-                </Button>
-                <Button
-                  variant="ghost"
-                  className="min-h-11 justify-start px-2"
-                  icon={<AudioLines size={17} aria-hidden="true" />}
-                  onClick={() => mode.setPlayerOpen(!mode.playerOpen)}
-                >
-                  {mode.playerOpen ? 'Hide audio player' : 'Show audio player'}
-                </Button>
-                <Button
-                  variant="ghost"
-                  className="min-h-11 justify-start px-2"
-                  icon={<PanelTop size={17} aria-hidden="true" />}
-                  onClick={mode.toggleToolbar}
-                >
-                  {mode.toolbarVisible ? 'Hide reading toolbar' : 'Show reading toolbar'}
-                </Button>
-                {fullscreen.supported ? (
+                )}
+                <ReadingZoom zoom={mode.zoom} />
+                <div className="grid gap-0.5">
                   <Button
                     variant="ghost"
                     className="min-h-11 justify-start px-2"
-                    icon={<Maximize2 size={17} aria-hidden="true" />}
-                    onClick={() => void fullscreen.toggle()}
+                    icon={<Search size={17} aria-hidden="true" />}
+                    onClick={onSearch}
                   >
-                    {fullscreen.active ? 'Exit fullscreen' : 'Enter fullscreen'}
+                    Find in book
                   </Button>
-                ) : null}
-                {fullscreen.failure ? (
-                  <FailureBanner
-                    title="Fullscreen is unavailable in this window."
-                    error={fullscreen.failure.error}
-                  />
-                ) : null}
-                <Button
-                  variant="ghost"
-                  className="min-h-11 justify-start px-2"
-                  icon={<Minimize2 size={17} aria-hidden="true" />}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => void closeMode()}
-                >
-                  Exit immersive reading mode
-                </Button>
-              </div>
-            </fieldset>
+                  <Button
+                    variant="ghost"
+                    className="min-h-11 justify-start px-2"
+                    icon={<AudioLines size={17} aria-hidden="true" />}
+                    onClick={() => mode.setPlayerOpen(!mode.playerOpen)}
+                  >
+                    {mode.playerOpen ? 'Hide audio player' : 'Show audio player'}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="min-h-11 justify-start px-2"
+                    icon={<PanelTop size={17} aria-hidden="true" />}
+                    onClick={mode.toggleToolbar}
+                  >
+                    {mode.toolbarVisible ? 'Hide reading toolbar' : 'Show reading toolbar'}
+                  </Button>
+                  {fullscreen.supported ? (
+                    <Button
+                      variant="ghost"
+                      className="min-h-11 justify-start px-2"
+                      icon={<Maximize2 size={17} aria-hidden="true" />}
+                      onClick={() => void fullscreen.toggle()}
+                    >
+                      {fullscreen.active ? 'Exit fullscreen' : 'Enter fullscreen'}
+                    </Button>
+                  ) : null}
+                  {fullscreen.failure ? (
+                    <FailureBanner
+                      title="Fullscreen is unavailable in this window."
+                      error={fullscreen.failure.error}
+                    />
+                  ) : null}
+                  <Button
+                    variant="ghost"
+                    className="min-h-11 justify-start px-2"
+                    icon={<Minimize2 size={17} aria-hidden="true" />}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => void closeMode()}
+                  >
+                    Exit immersive reading mode
+                  </Button>
+                </div>
+              </fieldset>
+            </div>
           </div>
         </div>
         {mode.toolbarVisible ? <ReadingProgress progress={actions.progress} /> : null}

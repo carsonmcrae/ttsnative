@@ -14,7 +14,8 @@ from markdown_it import MarkdownIt
 from markdown_it.rules_core import StateCore
 
 INDENT_SPACE = "\u2003"
-_PREFIX = re.compile(r"[ \t]*(?:(?:>|[-+*](?=[ \t])|\d{1,9}[.)](?=[ \t]))[ \t]*)*")
+_MARKER = r">|(?:[-+*]|\d{1,9}[.)])(?=[ \t])"
+_PREFIX = re.compile(rf"[ \t]*(?:(?:{_MARKER})[ \t]*)*")
 
 
 def _preserve_indents(state: StateCore) -> None:

@@ -40,15 +40,13 @@ const stable = (/** @type {string} */ version, /** @type {string} */ published_a
  */
 function fakeFetch(releases, headStatus = 200) {
   return /** @type {typeof fetch} */ (
-    async (url, init) =>
-      init?.method === 'HEAD'
-        ? new Response(null, {
-            status:
-              typeof headStatus === 'number'
-                ? headStatus
-                : headStatus(url instanceof Request ? url.url : url.toString()),
-          })
-        : new Response(JSON.stringify(releases), { status: 200 })
+    async (url, init) => {
+      if (init?.method !== 'HEAD') return new Response(JSON.stringify(releases), { status: 200 });
+      const address = url instanceof Request ? url.url : url.toString();
+      return new Response(null, {
+        status: typeof headStatus === 'number' ? headStatus : headStatus(address),
+      });
+    }
   );
 }
 

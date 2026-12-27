@@ -40,6 +40,11 @@ VOICE_ID_PATTERN = rf"^{VOICE_ID_SEGMENT}$"
 NO_CONSOLE_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 
 
+def unsafe_endpoint_characters(address: str) -> bool:
+    """Reject whitespace, controls, backslashes, queries and fragments before URL parsing."""
+    return any(c.isspace() or ord(c) < 32 or c in "\x7f\\?#" for c in address)
+
+
 class ApiModel(BaseModel):
     """Base for request/response bodies: snake_case in Python, camelCase on the wire."""
 

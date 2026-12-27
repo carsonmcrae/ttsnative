@@ -155,6 +155,24 @@ describe('Adding documents', () => {
     await waitFor(() => expect(calls.some(uploadRequest)).toBe(true));
   });
 
+  it('connects the upload error to the original server report', async () => {
+    mockApi({
+      ...base,
+      'GET /api/documents': [],
+      'POST /api/documents/upload': () => {
+        const failure = json({ error: { code: 'scanned_pdf', message: 'No text layer.' } }, 422);
+        failure.headers.set('X-Error-ID', 'TTS-abcdef1234567890');
+        return failure;
+      },
+    });
+    const { user } = renderLibrary();
+    const [input] = await screen.findAllByTestId('file-input');
+    await user.upload(input as HTMLInputElement, pdf('scan.pdf'));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('No text layer.');
+    expect(alert).toHaveTextContent('TTS-abcdef1234567890');
+  });
+
   it('imports a picker selection in order, continues past bad files, and links to the documents', async () => {
     const { calls } = mockApi({
       ...base,
@@ -179,7 +197,7 @@ describe('Adding documents', () => {
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'first.pdf',
       expect.stringContaining("“unsupported.bin” isn't a supported format."),
-      'scan.pdf: This PDF has no text layer.',
+      expect.stringMatching(/^scan\.pdf: This PDF has no text layer\.Error ID/),
       'last.pdf',
     ]);
     expect(calls.filter(uploadRequest).map((call) => call.query.get('filename'))).toEqual([
