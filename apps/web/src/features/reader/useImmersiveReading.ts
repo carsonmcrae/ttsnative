@@ -120,7 +120,7 @@ export function useImmersiveMode(textRoot: RefObject<HTMLDivElement | null>) {
     )
       return;
     if (document.fullscreenElement) {
-      // WebView2 can deliver Escape to the page without handling it in the host window.
+      // WebView2 can deliver Escape to the page without handling it in the host globalThis.
       void fullscreen.exit().then((exited) => {
         if (!exited) setControlsOpen(true);
       });
@@ -140,8 +140,8 @@ export function useImmersiveMode(textRoot: RefObject<HTMLDivElement | null>) {
   useEffect(() => {
     if (!active) return;
     const onKey = (event: KeyboardEvent) => escape(event);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    globalThis.addEventListener('keydown', onKey);
+    return () => globalThis.removeEventListener('keydown', onKey);
   }, [active]);
 
   const zoomIndex = ZOOM_LEVELS.indexOf(zoom);

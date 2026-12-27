@@ -34,7 +34,7 @@ _MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 _MAX_REPLY = 8_000
 _MAX_TOKENS = 2_048
 _CANCEL_POLL_SECONDS = 0.05
-_INVALID_URL = re.compile(r"[\s\x00-\x1f\x7f\\?#]")
+_INVALID_URL = re.compile(r"\s|[\x00-\x1f\x7f\\?#]")
 _KEY = re.compile(r"[!-~]*")
 
 
@@ -266,7 +266,10 @@ def _check_provider_error(data: dict[str, Any]) -> None:
 
 
 async def _read_object(response: httpx.Response, request: ModelRequest) -> dict[str, Any]:
-    return _decode(b"".join([chunk async for chunk in _chunks(response, request)]))
+    body = bytearray()
+    async for chunk in _chunks(response, request):
+        body.extend(chunk)
+    return _decode(bytes(body))
 
 
 def _content(choice: dict[str, Any], part: str) -> str:

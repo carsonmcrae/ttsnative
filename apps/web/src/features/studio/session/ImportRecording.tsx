@@ -26,14 +26,13 @@ export function ImportRecording({ session }: Readonly<{ session: VoiceSession }>
   const choose = (file: File) => {
     setProblem(null);
     importer.reset();
-    if (!IMPORT_TYPES.test(file.name)) setProblem('Import a WAV, FLAC or OGG file.');
-    else {
+    if (IMPORT_TYPES.test(file.name)) {
       const before = session.takes.length;
       importer.mutate(
         { sessionId: session.id, file },
         { onSuccess: (updated) => setAdded(updated.takes.length - before) },
       );
-    }
+    } else setProblem('Import a WAV, FLAC or OGG file.');
   };
   return (
     <div className="flex flex-col gap-2 border-t border-line pt-4">

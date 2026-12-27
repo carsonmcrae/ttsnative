@@ -99,9 +99,7 @@ export function ManuscriptFindDialog({
           </Button>
           {current ? (
             <section className="grid gap-2" aria-label="Search results">
-              <p role="status" className="text-sm text-muted">
-                {resultLabel}
-              </p>
+              <output className="block text-sm text-muted">{resultLabel}</output>
               <ul className="grid max-h-60 gap-1 overflow-y-auto">
                 {results.map(({ chapter, selection, count: matches, excerpt }) => (
                   <li key={chapter.id}>

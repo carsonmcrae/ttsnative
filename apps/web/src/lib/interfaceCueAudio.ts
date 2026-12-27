@@ -195,7 +195,7 @@ function scheduleIdle(current: CueSession): void {
       if (session === current) stopInterfaceCues();
     };
     try {
-      current.parked = current.context.suspend().catch(failed);
+      current.parked = current.context.suspend().then(undefined, failed);
     } catch {
       failed();
     }
@@ -337,7 +337,10 @@ function wake(current: CueSession): Promise<boolean> {
   try {
     const resume = () => (session === current ? current.context.resume() : undefined);
     const running = parked ? parked.then(resume) : current.context.resume();
-    void running.then(() => settle(true)).catch(() => settle(false));
+    void running.then(
+      () => settle(true),
+      () => settle(false),
+    );
   } catch {
     settle(false);
   }

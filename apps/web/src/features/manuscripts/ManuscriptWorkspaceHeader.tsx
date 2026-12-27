@@ -109,7 +109,7 @@ export function ManuscriptWorkspaceHeader({
         hidden={!expanded}
         className="composer-tools flex w-full flex-wrap items-start justify-between gap-x-4 gap-y-1"
       >
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Composer workspace">
+        <fieldset className="flex min-w-0 flex-wrap gap-1" aria-label="Composer workspace">
           <Button size="sm" variant="ghost" icon={<Search size={15} />} onClick={onFind}>
             Find and replace
           </Button>
@@ -141,7 +141,7 @@ export function ManuscriptWorkspaceHeader({
           >
             Focus mode
           </Button>
-        </div>
+        </fieldset>
       </div>
       <ComposerNarration
         saved={editor.saved}

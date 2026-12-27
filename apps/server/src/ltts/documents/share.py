@@ -86,6 +86,15 @@ async def _file_header(chunks: AsyncIterator[bytes], marker: bytes) -> tuple[str
     return filename, body
 
 
+async def _validate_trailer(chunks: AsyncIterator[bytes], trailer: bytes) -> None:
+    async for chunk in chunks:
+        if len(trailer) + len(chunk) > 2:
+            raise _InvalidShareError
+        trailer += chunk
+    if trailer not in {b"", b"\r\n"}:
+        raise _InvalidShareError
+
+
 async def _file_body(chunks: AsyncIterator[bytes], marker: bytes, buffer: bytes) -> AsyncIterator[bytes]:
     delimiter = b"\r\n" + marker
     matchable = re.compile(re.escape(delimiter) + rb"(--|\r\n)")
@@ -96,13 +105,7 @@ async def _file_body(chunks: AsyncIterator[bytes], marker: bytes, buffer: bytes)
             if match[1] != b"--":
                 raise _InvalidShareError  # More than one part.
             yield buffer[: match.start()]
-            trailer = buffer[match.end() :]
-            async for chunk in chunks:
-                if len(trailer) + len(chunk) > 2:
-                    raise _InvalidShareError
-                trailer += chunk
-            if trailer not in {b"", b"\r\n"}:
-                raise _InvalidShareError
+            await _validate_trailer(chunks, buffer[match.end() :])
             return
         if len(buffer) > keep:
             yield buffer[:-keep]

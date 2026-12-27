@@ -173,7 +173,7 @@ function BrowserDictation({
           'no-speech',
           'not-allowed',
           'service-not-allowed',
-        ].some((code) => code === reason);
+        ].includes(reason ?? '');
         fail(
           'recognition_failed',
           'Dictation stopped. Check microphone permissions and your language pack.',

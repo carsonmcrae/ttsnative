@@ -69,6 +69,13 @@ it('tests a custom endpoint before enabling it for writing and keeps its key out
   fireEvent.change(modelId, { target: { value: model } });
   fireEvent.change(key, { target: { value: 'example-token' } });
   const test = panel.getByRole('button', { name: 'Test connection' });
+  modelId.removeAttribute('name');
+  await user.click(test);
+  await panel.findByText('Enter an API base URL and model ID.');
+  expect(calls.some((call) => call.path === CUSTOM && call.method === 'PUT')).toBe(false);
+  expect(key).toHaveValue('');
+  modelId.setAttribute('name', 'model');
+  fireEvent.change(key, { target: { value: 'example-token' } });
   await user.click(test);
   await panel.findByText('Model responded.');
   expect(key).toHaveValue('');

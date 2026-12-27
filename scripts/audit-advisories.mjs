@@ -104,7 +104,7 @@ export async function queryInventory(inventory, batch) {
     if (!entry.query) return { ...entry, advisories: null };
     const match = keys.get(lookupKey(entry));
     if (!match) throw new BootstrapError('Missing OSV lookup for ' + entry.name);
-    return { ...entry, advisories: [...match.ids].sort() };
+    return { ...entry, advisories: [...match.ids].sort((a, b) => a.localeCompare(b)) };
   });
 }
 
@@ -231,9 +231,10 @@ function verifyNpmLock() {
   const lock = runNpm(['ls', '--package-lock-only', '--all', '--json', '--offline']);
   const graph = !lock.error && lock.stdout ? JSON.parse(lock.stdout) : null;
   if (lock.status !== 0 || !graph?.dependencies || graph.problems?.length) {
-    throw new BootstrapError('npm could not verify the dependency lock against the workspace.', [
-      ...(graph?.problems ?? [lock.stderr]).slice(0, 8),
-    ]);
+    throw new BootstrapError(
+      'npm could not verify the dependency lock against the workspace.',
+      (graph?.problems ?? [lock.stderr]).slice(0, 8),
+    );
   }
 }
 

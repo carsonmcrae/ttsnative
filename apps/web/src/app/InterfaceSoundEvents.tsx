@@ -52,7 +52,7 @@ export function interfaceInteraction(
     return;
   }
 
-  const control = target.closest(CONTROLS);
+  const control = target.closest<HTMLElement>(CONTROLS);
   if (!control || unavailable(control)) return;
   if (control.matches('[role="switch"], [role="checkbox"], [role="radio"], [aria-pressed]'))
     return 'toggle';
@@ -60,7 +60,7 @@ export function interfaceInteraction(
     return 'menu';
   if (control.matches('[aria-current="page"]')) return;
   if (control.matches('a[href], [role="link"], [role="tab"]')) return 'navigation';
-  const explicit = control.getAttribute('data-interface-sound');
+  const explicit = control.dataset.interfaceSound;
   if (explicit && INTERACTION_CUES.has(explicit)) return explicit as InteractionCue;
   return 'action';
 }
@@ -113,10 +113,10 @@ export function InterfaceSoundEvents() {
       if (document.hidden) stopInterfaceCues();
     };
     document.addEventListener('visibilitychange', stopWhenHidden);
-    window.addEventListener('pagehide', stopInterfaceCues);
+    globalThis.addEventListener('pagehide', stopInterfaceCues);
     return () => {
       document.removeEventListener('visibilitychange', stopWhenHidden);
-      window.removeEventListener('pagehide', stopInterfaceCues);
+      globalThis.removeEventListener('pagehide', stopInterfaceCues);
       stopInterfaceCues();
     };
   }, []);
@@ -128,7 +128,7 @@ export function InterfaceSoundEvents() {
   }, [audible]);
   useEffect(() => {
     if (!audible) return;
-    let queued: number | undefined;
+    let queued: ReturnType<typeof globalThis.setTimeout> | undefined;
     let sequence = 0;
     const play = (event: Event) => {
       const { type, target } = event;
@@ -144,19 +144,21 @@ export function InterfaceSoundEvents() {
         if (operation) void prepareInterfaceCues({ outcomesOnly: true });
         return;
       }
-      const before = window.location.href;
+      const before = globalThis.location.href;
       const destination =
         type === 'click' ? target.closest<HTMLAnchorElement>('a[href]')?.href : undefined;
       const id = ++sequence;
       const ready = prepareInterfaceCues();
-      window.clearTimeout(queued);
+      const playWhenReady = (armed: boolean) => {
+        if (armed && id === sequence) playInterfaceSound(cue);
+      };
+      globalThis.clearTimeout(queued);
       // A new task runs after native and React handlers, even for a trusted click. Preparing audio
       // in the gesture keeps browsers with strict autoplay rules able to play an accepted cue.
-      queued = window.setTimeout(() => {
-        if (!acceptedInterfaceInteraction(event, destination, before, window.location.href)) return;
-        void ready.then((armed) => {
-          if (armed && id === sequence) playInterfaceSound(cue);
-        });
+      queued = globalThis.setTimeout(() => {
+        if (!acceptedInterfaceInteraction(event, destination, before, globalThis.location.href))
+          return;
+        void ready.then(playWhenReady);
       }, 0);
     };
     const interactions = ['click', 'change', 'submit', 'drop'] as const;
@@ -164,7 +166,7 @@ export function InterfaceSoundEvents() {
     return () => {
       for (const event of interactions) document.removeEventListener(event, play, true);
       sequence += 1;
-      window.clearTimeout(queued);
+      globalThis.clearTimeout(queued);
     };
   }, [audible, mode]);
   return null;

@@ -171,7 +171,7 @@ export function ManuscriptProtection() {
                 })
               }
             />
-            Back up saved manuscripts automatically
+            <span>Back up saved manuscripts automatically</span>
           </label>
           <BackupFolder
             result={result}

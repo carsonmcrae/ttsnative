@@ -41,12 +41,13 @@ function Reconnecting() {
   const [round, setRound] = useState<Round>({ failures: 0, wait: waitAfter(0), error: null });
   useEffect(() => {
     let cancelled = false;
+    const failed = (error: unknown) => {
+      if (cancelled || !(error instanceof ApiError && error.status === 0)) return;
+      setRound((current) => failedAgain(current, error));
+    };
     const timer = setTimeout(() => {
       // Any answer (even a refusal) means the server is back; this component then goes away.
-      void api('/api/health').catch((error: unknown) => {
-        if (cancelled || !(error instanceof ApiError && error.status === 0)) return;
-        setRound((current) => failedAgain(current, error));
-      });
+      void api('/api/health').catch(failed);
     }, round.wait);
     return () => {
       cancelled = true;

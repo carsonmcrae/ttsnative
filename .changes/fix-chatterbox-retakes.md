@@ -15,7 +15,9 @@ docs: changed
 
 - Chatterbox retries speech that directly copies a distinctive stretch of the voice sample.
 - Audiobookshelf asks for a new key when the server address changes.
+- Screen readers can identify grouped editing and playback controls and hear updates while a sentence loads.
 
 ## Technical
 
+- Check historical paragraph indentation and ignored narration offsets across line breaks.
 - Separate preview takes in the audio cache, bound the list of recent alternatives and refresh eligible web, server, Chatterbox and desktop dependencies.

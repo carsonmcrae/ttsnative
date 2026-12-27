@@ -212,11 +212,10 @@ class IgnoredTextStore:
                    ORDER BY a.kind='skip' DESC LIMIT 1""",
                 (document_id, index, text, manual_skip),
             ).fetchone()
-        if row is None:
-            return ()
-        if row["kind"] == "skip":
-            return ((0, len(text)),)
-        return decode_ranges(row["value"])
+        ranges: Ranges = ()
+        if row is not None:
+            ranges = ((0, len(text)),) if row["kind"] == "skip" else decode_ranges(row["value"])
+        return ranges
 
     def export_snapshot(self, document_id: str) -> tuple[dict[int, Ranges], set[int]]:
         """Read explicit and derived skips with their actual exclusions from one SQLite snapshot."""

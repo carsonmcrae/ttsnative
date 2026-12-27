@@ -87,14 +87,14 @@ export default function ManuscriptEditor({ initial }: Readonly<{ initial: Manusc
         onFind={() => setFindOpen(true)}
       />
       <ManuscriptDraftFeedback editor={editor} />
-      {!expanded ? (
+      {expanded ? null : (
         <ManuscriptMetadata
           draft={draft}
           disabled={editor.editsPaused}
           onChange={setDraft}
           className="rounded-[var(--radius-lg)] border border-line bg-surface p-4 sm:grid-cols-2 sm:p-5"
         />
-      ) : null}
+      )}
       <div
         className={cn(
           'grid min-w-0 gap-4',

@@ -9,27 +9,12 @@
 const CHUNK_BYTES = 128 * 1024;
 const JSON_WHITESPACE = new Set([' ', '\t', '\n', '\r']);
 
-export async function readImportJson(
-  file: Blob,
-  maxContentChars: number,
-  messages: { unreadable: string; tooComplex: string },
-): Promise<unknown> {
-  const decoder = new TextDecoder();
-  const chunks: string[] = [];
-  let chars = 0;
+function jsonCompactor() {
   let quoted = false;
   let escaped = false;
   let pendingSpace = false;
 
-  for (let offset = 0; offset < file.size; offset += CHUNK_BYTES) {
-    const end = Math.min(offset + CHUNK_BYTES, file.size);
-    const bytes = await file
-      .slice(offset, end)
-      .arrayBuffer()
-      .catch(() => {
-        throw new Error(messages.unreadable);
-      });
-    const text = decoder.decode(bytes, { stream: end < file.size });
+  return (text: string, chars: number) => {
     let chunk = '';
     for (const char of text) {
       if (!quoted && JSON_WHITESPACE.has(char)) {
@@ -45,6 +30,31 @@ export async function readImportJson(
       else if (quoted && char === '\\') escaped = true;
       else if (char === '"') quoted = !quoted;
     }
+
+    return chunk;
+  };
+}
+
+export async function readImportJson(
+  file: Blob,
+  maxContentChars: number,
+  messages: { unreadable: string; tooComplex: string },
+): Promise<unknown> {
+  const decoder = new TextDecoder();
+  const chunks: string[] = [];
+  let chars = 0;
+  const compact = jsonCompactor();
+
+  for (let offset = 0; offset < file.size; offset += CHUNK_BYTES) {
+    const end = Math.min(offset + CHUNK_BYTES, file.size);
+    const bytes = await file
+      .slice(offset, end)
+      .arrayBuffer()
+      .catch(() => {
+        throw new Error(messages.unreadable);
+      });
+    const text = decoder.decode(bytes, { stream: end < file.size });
+    const chunk = compact(text, chars);
     chars += chunk.length;
     if (chars > maxContentChars) throw new Error(messages.tooComplex);
     if (chunk) chunks.push(chunk);

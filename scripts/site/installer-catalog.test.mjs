@@ -43,7 +43,10 @@ function fakeFetch(releases, headStatus = 200) {
     async (url, init) =>
       init?.method === 'HEAD'
         ? new Response(null, {
-            status: typeof headStatus === 'number' ? headStatus : headStatus(String(url)),
+            status:
+              typeof headStatus === 'number'
+                ? headStatus
+                : headStatus(url instanceof Request ? url.url : url.toString()),
           })
         : new Response(JSON.stringify(releases), { status: 200 })
   );
@@ -179,7 +182,7 @@ test('paginates release metadata and makes only HEAD requests to exact installer
   /** @type {string[]} */
   const checked = [];
   const { published, installer, installers } = await githubReleases(async (input, options) => {
-    const url = String(input);
+    const url = input instanceof Request ? input.url : input.toString();
     if (url === endpoint + '1') {
       return Response.json([latest, first], {
         headers: {

@@ -82,10 +82,10 @@ export function PassageTake({
       <Button size="sm" disabled={state.status === 'loading'} onClick={onRetake}>
         Try another take
       </Button>
-      <span className="text-xs text-muted" role="status">
+      <output className="text-xs text-muted">
         Passage {state.segmentIndex + 1} · Take {(take ?? 0) + 1} · Playback only. Save as WAV
         renders the text again.
-      </span>
+      </output>
     </div>
   ) : null;
 }

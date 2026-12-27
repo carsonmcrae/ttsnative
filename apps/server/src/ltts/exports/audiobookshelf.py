@@ -75,7 +75,7 @@ def _base(url: str) -> str:
             and parts.hostname
             and parts.port != 0
             and parts.username is None
-            and not re.search(r"[\s\x00-\x1f\x7f\\?#]", address)
+            and not re.search(r"\s|[\x00-\x1f\x7f\\?#]", address)
         )
     except ValueError:
         valid = False

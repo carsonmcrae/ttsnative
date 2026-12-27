@@ -5,12 +5,17 @@
  * Scope: Endpoint, model and optional API key, connection test, activation and removal.
  * Does NOT belong: Direct calls from the browser to an inference provider.
  */
-import { type FormEvent, useRef, useState } from 'react';
+import { type SubmitEvent, useRef, useState } from 'react';
 import { describeError } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { Banner, StatusRegion } from '@/components/ui/Feedback';
 import { Field, Input } from '@/components/ui/Field';
 import { type AssistantModelCheck, useCustomModelConnection } from './queries';
+
+function formText(data: FormData, name: string) {
+  const value = data.get(name);
+  return typeof value === 'string' ? value.trim() : '';
+}
 
 export function AssistantCustomModelSetup({
   busy,
@@ -31,22 +36,26 @@ export function AssistantCustomModelSetup({
       ? { baseUrl: saved.baseUrl, model: saved.model }
       : null;
 
-  async function checkConnection(event: FormEvent<HTMLFormElement>) {
+  async function checkConnection(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const baseUrl = String(data.get('baseUrl')).trim();
-    const model = String(data.get('model')).trim();
+    const baseUrl = formText(data, 'baseUrl');
+    const model = formText(data, 'model');
     const keyInput = secret.current!;
     const apiKey = keyInput.value.trim();
     keyInput.value = '';
     setCheck(null);
     setKeyCleared(false);
+    if (!baseUrl || !model) {
+      setError(new Error('Enter an API base URL and model ID.'));
+      return;
+    }
     setError(null);
     setPending(true);
     try {
       setCheck(await test({ baseUrl, model, customRevision, ...(apiKey ? { apiKey } : {}) }));
-    } catch (failure) {
-      setError(failure);
+    } catch (error_) {
+      setError(error_);
     } finally {
       setPending(false);
     }
@@ -60,8 +69,8 @@ export function AssistantCustomModelSetup({
       setCheck(null);
       setKeyCleared(false);
       setFormVersion((version) => version + 1);
-    } catch (failure) {
-      setError(failure);
+    } catch (error_) {
+      setError(error_);
     } finally {
       setPending(false);
     }
@@ -75,8 +84,8 @@ export function AssistantCustomModelSetup({
       await save({ ...target, apiKey: '', customRevision });
       setCheck(null);
       setKeyCleared(true);
-    } catch (failure) {
-      setError(failure);
+    } catch (error_) {
+      setError(error_);
     } finally {
       setPending(false);
     }

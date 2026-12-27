@@ -134,6 +134,11 @@ function NoMatches({ filters, onClear }: Readonly<{ filters: Filters; onClear: (
   );
 }
 
+function documentCount(shown: number, documents: number, total: number) {
+  if (shown < documents) return `${shown} of ${documents}`;
+  if (documents !== total) return `${documents} of ${total}`;
+  return pluralize(total, 'document');
+}
 export function LibraryList({
   documents,
   view,
@@ -181,12 +186,7 @@ export function LibraryList({
   const nothingMatches = documents.length > 0 && shown.length === 0; // searched or filtered away
   const tools = total > 1;
   const title = viewTitle(view, folders, collections);
-  let count = pluralize(total, 'document');
-  if (shown.length < documents.length) {
-    count = `${shown.length} of ${documents.length}`;
-  } else if (documents.length !== total) {
-    count = `${documents.length} of ${total}`;
-  }
+  const count = documentCount(shown.length, documents.length, total);
   const stopSelecting = () => {
     setSelecting(false);
     setSelected(new Set());

@@ -67,11 +67,11 @@ export function ImmersiveHeader({
 }>) {
   if (!mode.active) return null;
   const { activeIndex, state } = playback;
+  const passageProgress = state.duration > 0 ? state.currentTime / state.duration : 0;
   const listened =
     activeIndex === null
       ? (doc.progress?.percent ?? 0)
-      : ((activeIndex + (state.duration > 0 ? state.currentTime / state.duration : 0)) * 100) /
-        Math.max(doc.segmentCount, 1);
+      : ((activeIndex + passageProgress) * 100) / Math.max(doc.segmentCount, 1);
 
   const jump = (section: SectionOut) => onJump(section.startSegment, section.index);
   return (
@@ -116,7 +116,7 @@ function PrimaryControls({
 }: Readonly<Omit<ReaderActions, 'progress'>>) {
   return (
     <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-px sm:gap-2">
-      <div className="flex items-center gap-px" role="group" aria-label="Narration and chapters">
+      <fieldset className="flex min-w-0 items-center gap-px" aria-label="Narration and chapters">
         <IconButton
           label="Previous section"
           icon={<ChevronLeft size={20} aria-hidden="true" />}
@@ -141,8 +141,8 @@ function PrimaryControls({
           disabled={!onNext}
           onClick={onNext}
         />
-      </div>
-      <div className="flex items-center gap-px" role="group" aria-label="Book tools">
+      </fieldset>
+      <fieldset className="flex min-w-0 items-center gap-px" aria-label="Book tools">
         <IconButton
           label="Contents"
           icon={<ListTree size={19} aria-hidden="true" />}
@@ -155,7 +155,7 @@ function PrimaryControls({
           className="size-[44px]"
           onClick={onPreferences}
         />
-      </div>
+      </fieldset>
     </div>
   );
 }
@@ -183,11 +183,10 @@ function ReadingProgress({ progress }: Readonly<Pick<ReaderActions, 'progress'>>
 function ReadingZoom({ zoom }: Readonly<Pick<Mode, 'zoom'>>) {
   const level = useId();
   return (
-    <div
-      role="group"
+    <fieldset
       aria-label="Reading zoom"
       aria-describedby={level}
-      className="mb-1 flex items-center gap-px border-b border-line px-1 pb-1"
+      className="mb-1 flex min-w-0 items-center gap-px border-b border-line px-1 pb-1"
     >
       <span className="min-w-0 flex-1 text-sm font-medium">Reading zoom</span>
       <IconButton
@@ -215,7 +214,7 @@ function ReadingZoom({ zoom }: Readonly<Pick<Mode, 'zoom'>>) {
         disabled={zoom.higher === undefined}
         onClick={() => zoom.resizePage(zoom.higher)}
       />
-    </div>
+    </fieldset>
   );
 }
 
@@ -305,14 +304,14 @@ function ImmersiveControls({
             >
               <span className={mode.toolbarVisible ? 'sr-only' : undefined}>Reading controls</span>
             </Button>
-            <div
+            <fieldset
               id={id}
               hidden={!mode.controlsOpen}
-              role="group"
+
               aria-label="Reader actions"
-              className="absolute right-0 z-10 mt-2 max-h-[60dvh] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-[var(--radius-lg)] border border-line bg-surface p-2 shadow-raised"
+              className="absolute right-0 z-10 mt-2 max-h-[60dvh] w-[min(22rem,calc(100vw-2rem))] min-w-0 overflow-y-auto overscroll-contain rounded-[var(--radius-lg)] border border-line bg-surface p-2 shadow-raised"
             >
-              {!mode.toolbarVisible ? (
+              {mode.toolbarVisible ? null : (
                 <div className="mb-1 border-b border-line pb-1">
                   <div className="flex items-center gap-px">
                     <BrandHomeLink iconOnly onClick={openHome} />
@@ -320,7 +319,7 @@ function ImmersiveControls({
                   </div>
                   <ReadingProgress progress={actions.progress} />
                 </div>
-              ) : null}
+              )}
               <ReadingZoom zoom={mode.zoom} />
               <div className="grid gap-0.5">
                 <Button
@@ -373,7 +372,7 @@ function ImmersiveControls({
                   Exit immersive reading mode
                 </Button>
               </div>
-            </div>
+            </fieldset>
           </div>
         </div>
         {mode.toolbarVisible ? <ReadingProgress progress={actions.progress} /> : null}

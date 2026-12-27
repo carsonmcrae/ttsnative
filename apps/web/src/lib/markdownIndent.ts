@@ -18,13 +18,16 @@ function lineStart(text: string, offset: number) {
   return text.slice(0, offset).lastIndexOf('\n') + 1;
 }
 
-const MARKDOWN_PREFIX = /^[ \t]*(?:>[ \t]*)*(?:(?:#{1,6}|[-+*]|\d{1,9}[.)])[ \t]+)?/;
-const MARKDOWN_DELIMITER = /^[ \t]*(?:`{3,}|~{3,}|(?:={1,}|(?:[-*_][ \t]*){3,})[ \t]*$)/;
+const QUOTE_PREFIX = /^[ \t]*(?:>[ \t]*)*/;
+const BLOCK_PREFIX = /^(?:#{1,6}|[-+*]|\d{1,9}[.)])[ \t]+/;
+const FENCE = /^(?:\x60{3,}|~{3,})/;
+const RULE = /^(?:[-*_][ \t]*){3,}$/;
 
 function writableStart(text: string, start: number, lineEnd: number) {
   const line = text.slice(start, lineEnd);
-  if (MARKDOWN_DELIMITER.test(line)) return undefined;
-  return lineEnd - line.replace(MARKDOWN_PREFIX, '').length;
+  const content = line.replace(/^[ \t]+/, '');
+  if (FENCE.test(content) || /^=+[ \t]*$/.test(content) || RULE.test(content)) return undefined;
+  return lineEnd - line.replace(QUOTE_PREFIX, '').replace(BLOCK_PREFIX, '').length;
 }
 
 function changeLine(
@@ -42,22 +45,22 @@ function changeLine(
     : undefined;
 }
 
+function singleIndent(text: string, start: number, firstLine: number, outdent: boolean) {
+  const nextBreak = text.indexOf('\n', start);
+  const prose = writableStart(text, firstLine, nextBreak === -1 ? text.length : nextBreak);
+  if (prose === undefined) return [];
+  if (!outdent) {
+    const offset = Math.max(start, prose);
+    return [{ start: offset, end: offset, replacement: PROSE_INDENT }];
+  }
+  const offset = start > 0 && text[start - 1] === PROSE_INDENT ? start - 1 : prose;
+  return text[offset] === PROSE_INDENT ? [{ start: offset, end: offset + 1, replacement: '' }] : [];
+}
+
 function indentationChanges(text: string, start: number, end: number, outdent: boolean) {
   const firstLine = lineStart(text, start);
   const lastLine = lineStart(text, Math.max(start, end - 1));
-  if (firstLine === lastLine) {
-    const nextBreak = text.indexOf('\n', start);
-    const prose = writableStart(text, firstLine, nextBreak === -1 ? text.length : nextBreak);
-    if (prose === undefined) return [];
-    if (!outdent) {
-      const offset = Math.max(start, prose);
-      return [{ start: offset, end: offset, replacement: PROSE_INDENT }];
-    }
-    const offset = start > 0 && text[start - 1] === PROSE_INDENT ? start - 1 : prose;
-    return text[offset] === PROSE_INDENT
-      ? [{ start: offset, end: offset + 1, replacement: '' }]
-      : [];
-  }
+  if (firstLine === lastLine) return singleIndent(text, start, firstLine, outdent);
   const changes: TextChange[] = [];
   for (let offset = firstLine; offset <= lastLine;) {
     const nextBreak = text.indexOf('\n', offset);

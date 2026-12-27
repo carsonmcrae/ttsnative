@@ -145,10 +145,9 @@ export function ComposerNarration({
 
   return (
     <div className="flex flex-col gap-1">
-      <div
-        className="flex flex-wrap items-center gap-2"
+      <fieldset
+        className="flex min-w-0 flex-wrap items-center gap-2"
         aria-label="Narration preview"
-        role="group"
       >
         {listeningVoices?.some(({ available }) => available) ? (
           <Field label="Listening voice">
@@ -210,7 +209,7 @@ export function ComposerNarration({
             Open preview in Reader
           </Link>
         ) : null}
-      </div>
+      </fieldset>
       <StatusRegion className="text-xs text-muted">
         {preview ? 'Preview uses saved version ' + preview.revision.toLocaleString() + '.' : null}
         {stale ? ' Your latest changes are newer than this preview.' : null}

@@ -23,7 +23,12 @@ function unwrap(text: string) {
   );
 }
 
-export function textFromPosition(text: string, cursor = 0, fromSentence: boolean): string {
+export function textFromPosition(
+  text: string,
+  position: number | undefined,
+  fromSentence: boolean,
+): string {
+  const cursor = position ?? 0;
   if (!fromSentence) return text.slice(cursor);
   return text.slice(sentences.segment(unwrap(text)).containing(cursor)?.index ?? cursor);
 }
@@ -44,7 +49,8 @@ function splitLongSentence(text: string): string[] {
             i >= window.length * 0.55 && /[,;:–—]/u.test(char) && /\s/u.test(window[i + 1] ?? next),
         )
       : -1;
-    const end = clause >= 0 ? clause + 1 : lastSpace > 0 ? lastSpace : window.length;
+    const limit = lastSpace > 0 ? lastSpace : window.length;
+    const end = clause >= 0 ? clause + 1 : limit;
     const chunk = window.slice(0, end).join('').trim();
     if (chunk) chunks.push(chunk);
     offset += end;

@@ -371,7 +371,7 @@ function publishedInstaller(release) {
  * @param {number} page
  */
 function nextReleasePage(response, page) {
-  const link = /<([^>]+)>\s*;\s*rel="next"/.exec(response.headers.get('link') ?? '')?.[1];
+  const link = /<([^<>]+)>\s*;\s*rel="next"/.exec(response.headers.get('link') ?? '')?.[1];
   if (!link) return null;
   const url = new URL(link);
   const value = url.searchParams.get('page') ?? '';
@@ -422,8 +422,8 @@ async function publishedReleases(request) {
  * @returns {Promise<{ published: Set<string>, installer: Installer | null, installers: Installer[] }>}
  */
 export async function githubReleases(request = fetch) {
-  const published = [...(await publishedReleases(request))].sort(([a], [b]) =>
-    compareVersions(b, a),
+  const published = [...(await publishedReleases(request))].sort(([first], [second]) =>
+    compareVersions(second, first),
   );
   /** @type {Installer[]} */
   const installers = [];

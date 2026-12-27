@@ -464,9 +464,9 @@ export function DocumentText({
       {blocks.map((block) => {
         const indented =
           block.indentation == null ? indentParagraphs : block.indentation === 'indent';
-        const content = block.groups.map((group, index) => (
+        const content = block.groups.map((group) => (
           <SentenceGroup
-            key={index}
+            key={group.segments[0]!.index}
             group={group}
             presentation={presentation}
             activeIndex={group === activeGroup ? activeIndex : null}

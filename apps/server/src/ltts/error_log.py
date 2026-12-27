@@ -27,7 +27,7 @@ CLIENT_REFERENCE_ROUTE = "/system/error-references"
 MAX_REFERENCE_BODY = 512
 _LOCK = Lock()
 _MAX_SIZE = 128 * 1024
-_VERSION = re.compile(r"[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}(?:-dev\.[0-9]{1,8})?(?=$|[-+])")
+_VERSION = re.compile(r"\d{1,6}\.\d{1,6}\.\d{1,6}(?:-dev\.\d{1,8})?(?=$|[-+])", re.ASCII)
 _CLIENT_CODES = frozenset({
     "audio_asset_load", "audiobookshelf_upload_failed", "install_failed", "invalid_response",
     "local_language_unavailable", "local_unsupported", "microphone_busy", "microphone_denied",
@@ -50,7 +50,7 @@ class ClientErrorReference(BaseModel):
     @field_validator("code")
     @classmethod
     def _safe_code(cls, value: str) -> str:
-        if value in _CLIENT_CODES or re.fullmatch(r"http_[1-5][0-9]{2}", value):
+        if value in _CLIENT_CODES or re.fullmatch(r"http_[1-5]\d{2}", value, re.ASCII):
             return value
         raise ValueError("Unknown error reference code")
 

@@ -39,7 +39,8 @@ export function BookAppearanceSettings({
           text={layout}
           setText={(change) => onChange({ ...layout, ...change })}
         />
-      ) : onDefaultsChange ? (
+      ) : null}
+      {!layout && onDefaultsChange ? (
         <ReadingAppearanceFields text={defaults} setText={onDefaultsChange} deviceDefaults />
       ) : null}
     </div>

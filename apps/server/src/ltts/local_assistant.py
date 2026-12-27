@@ -67,6 +67,7 @@ from ltts.storage_router import local_peer
 
 _MAX_CONTEXT_CHARS = 24_000
 _GENERATING = threading.Lock()
+_ID_PATTERN = r"^[0-9a-f]{32}$"
 _ASSISTANT_BUSY = "The local assistant is already working on a request. Wait for it to finish."
 log = logging.getLogger("ltts.local_assistant")
 
@@ -100,9 +101,9 @@ class LocalAssistantChat(ApiModel):
 
 class LocalAssistantTurn(LocalAssistantChat):
     provider: str = Field(default="ollama", max_length=32)
-    custom_revision: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    custom_revision: str | None = Field(default=None, pattern=_ID_PATTERN)
     confirm_custom_data: Literal[True] | None = None
-    conversation_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    conversation_id: str = Field(pattern=_ID_PATTERN)
     context: AssistantContext | None = None
     use_app_tools: bool = False
 
@@ -119,7 +120,7 @@ class LocalAssistantCheck(ApiModel):
 
 
 class SaveLocalAssistantConfig(LocalAssistantConfig):
-    custom_revision: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    custom_revision: str | None = Field(default=None, pattern=_ID_PATTERN)
 
 
 def _provider(name: str) -> LocalModelProvider:

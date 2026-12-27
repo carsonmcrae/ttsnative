@@ -47,6 +47,12 @@ function surroundingMarks(doc: ProseMirrorNode, position: number) {
   return nodeBefore?.marks.filter((mark) => mark.isInSet(after)) ?? [];
 }
 
+function caretPosition(doc: ProseMirrorNode, from: number, start: number, outdent: boolean) {
+  if (!outdent) return from;
+  const previous = from > start && doc.textBetween(from - 1, from) === PROSE_INDENT;
+  return previous ? from - 1 : start;
+}
+
 export function indentVisualChapter(editor: Editor, outdent: boolean) {
   if (editor.isActive('listItem')) {
     const nested = outdent
@@ -59,9 +65,8 @@ export function indentVisualChapter(editor: Editor, outdent: boolean) {
   if (!$from.parent.isTextblock || !$to.parent.isTextblock) return;
   const start = lineStart($from);
   const sameLine = start === lineStart($to);
-  const previous = from > start && state.doc.textBetween(from - 1, from) === PROSE_INDENT;
   const positions = sameLine
-    ? [outdent ? (previous ? from - 1 : start) : from]
+    ? [caretPosition(state.doc, from, start, outdent)]
     : selectedLines(state.doc, from, to);
   const transaction = closeHistory(state.tr);
   for (const position of positions.toReversed()) {

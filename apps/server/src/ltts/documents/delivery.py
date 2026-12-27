@@ -300,16 +300,16 @@ def _action_quote(quote: _Quote, cues: tuple[ActionCue, ...]) -> _Quote:
     if quote.speaker is not None or quote.conflict:
         return quote
     named = {alias_key(cue.speaker): cue.speaker for cue in cues}
-    if len(named) != 1:
-        return replace(quote, ambiguous_action=True)
     reflexives = tuple(sorted({cue.pronoun for cue in cues if cue.pronoun is not None}))
     pronoun = quote.match.tag.pronoun if quote.match is not None else None
-    if pronoun is not None and reflexives != (pronoun,):
-        return replace(quote, ambiguous_action=True)
-    return replace(
-        quote, speaker=next(iter(named.values())), context="pronoun" if pronoun else "nearby_action",
-        reflexives=reflexives,
-    )  # fmt: skip
+    if len(named) != 1 or (pronoun is not None and reflexives != (pronoun,)):
+        updated: _Quote = replace(quote, ambiguous_action=True)
+    else:
+        updated = replace(
+            quote, speaker=next(iter(named.values())), context="pronoun" if pronoun else "nearby_action",
+            reflexives=reflexives,
+        )  # fmt: skip
+    return updated
 
 
 def _paragraph(

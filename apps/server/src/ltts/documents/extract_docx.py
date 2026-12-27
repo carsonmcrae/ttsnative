@@ -50,44 +50,50 @@ class _Item:
     formatting: ParagraphFormat | None = None
 
 
+def _paragraph_items(element: Paragraph, furniture: PageTextKind | None) -> Iterator[_Item]:
+    text = clean_inline(page_paragraph_text(element) if furniture else element.text)
+    if text:
+        level = _heading_level(element) if furniture is None else None
+        fmt = formatting(element)
+        yield _Item(
+            Block(
+                "heading" if level else "paragraph",
+                text,
+                furniture,
+                emphasis=fmt.spans if fmt and fmt.text == text else [],
+                indentation=fmt.indentation if fmt and not level else None,
+            ),
+            _starts_section(level),
+            fmt,
+        )
+
+
+def _table_items(element: Table, table_id: int, furniture: PageTextKind | None) -> Iterator[_Item]:
+    for row in element.rows:
+        cells = [
+            clean_inline(
+                "\n".join(page_paragraph_text(paragraph) for paragraph in cell.paragraphs) if furniture else cell.text
+            )
+            for cell in row.cells
+        ]
+        visible = list(dict.fromkeys(cell for cell in cells if cell))
+        if visible:
+            text = "; ".join(visible)
+            yield _Item(
+                Block("paragraph", text, furniture),
+                formatting=ParagraphFormat(text, table=table_id, cells=cells),
+            )
+
+
 def _items(
     source: Iterable[Paragraph | Table], table_ids: Iterator[int], furniture: PageTextKind | None = None
 ) -> Iterator[_Item]:
     for element in source:
         if isinstance(element, Paragraph):
-            text = clean_inline(page_paragraph_text(element) if furniture else element.text)
-            if text:
-                level = _heading_level(element) if furniture is None else None
-                fmt = formatting(element)
-                yield _Item(
-                    Block(
-                        "heading" if level else "paragraph",
-                        text,
-                        furniture,
-                        emphasis=fmt.spans if fmt and fmt.text == text else [],
-                        indentation=fmt.indentation if fmt and not level else None,
-                    ),
-                    _starts_section(level),
-                    fmt,
-                )
+            yield from _paragraph_items(element, furniture)
         else:
             table_id = next(table_ids)
-            for row in element.rows:
-                cells = [
-                    clean_inline(
-                        "\n".join(page_paragraph_text(paragraph) for paragraph in cell.paragraphs)
-                        if furniture
-                        else cell.text
-                    )
-                    for cell in row.cells
-                ]
-                visible = list(dict.fromkeys(cell for cell in cells if cell))
-                if visible:
-                    text = "; ".join(visible)
-                    yield _Item(
-                        Block("paragraph", text, furniture),
-                        formatting=ParagraphFormat(text, table=table_id, cells=cells),
-                    )
+            yield from _table_items(element, table_id, furniture)
 
 
 def _reading_items(document: DocxDocument) -> Iterator[_Item]:

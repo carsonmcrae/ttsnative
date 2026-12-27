@@ -41,8 +41,9 @@ const CARD_STYLE = { animation: 'ltts-fade-in 160ms ease-out' };
 
 /** Errors are alerts. Other toasts use a polite status with room for a separate description. */
 function ToastCard({ item, onDismiss }: Readonly<{ item: ToastItem; onDismiss: () => void }>) {
+  const role = item.tone === 'error' ? 'alert' : 'status';
   return (
-    <div role={item.tone === 'error' ? 'alert' : 'status'} className={CARD} style={CARD_STYLE}>
+    <div role={role} className={CARD} style={CARD_STYLE}>
       <span className="mt-0.5">{ICONS[item.tone]}</span>
       <div className="min-w-0 flex-1 text-sm wrap-anywhere">
         <p className="font-medium">{item.title}</p>
@@ -72,8 +73,10 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
     (tone, title, description, cue) => {
       const id = nextId.current++;
       setItems((current) => [...current.slice(-3), { id, tone, title, description }]);
-      if (tone !== 'info')
-        announceOperation(tone === 'error' ? 'failed' : cue === 'trash' ? 'deleted' : 'completed');
+      if (tone !== 'info') {
+        const outcome = cue === 'trash' ? 'deleted' : 'completed';
+        announceOperation(tone === 'error' ? 'failed' : outcome);
+      }
       if (tone !== 'error') globalThis.setTimeout(() => dismiss(id), AUTO_DISMISS_MS);
     },
     [dismiss],

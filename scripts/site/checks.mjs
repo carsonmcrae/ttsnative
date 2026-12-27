@@ -263,7 +263,11 @@ export function checkPublicAssets(entries) {
 /** @param {string[]} sources @param {string} folder @param {string} extensions */
 export function referencedMedia(sources, folder, extensions) {
   const ref = new RegExp(
-    '(?:["\\s:/])' + folder + '/([\\w.-]+\\.(?:' + extensions + '))(?=[?#"\\s]|$)',
+    String.raw`(?:["\s:/])` +
+      folder +
+      String.raw`/([\w.-]+\.(?:` +
+      extensions +
+      String.raw`))(?=[?#"\s]|$)`,
     'g',
   );
   return new Set(

@@ -70,7 +70,7 @@ function useSelectedSentences(root: RefObject<HTMLElement | null>): Selected | n
 
 const TOOL_GAP = 8;
 
-function positionTools(toolbar: HTMLDivElement, reader: HTMLElement, text: HTMLElement) {
+function positionTools(toolbar: HTMLFieldSetElement, reader: HTMLElement, text: HTMLElement) {
   const selection = document.getSelection();
   const range = selection?.rangeCount ? selection.getRangeAt(0) : undefined;
   if (!range || typeof range.getBoundingClientRect !== 'function') return;
@@ -114,7 +114,7 @@ function SelectionTools({
   root: RefObject<HTMLElement | null>;
   children: ReactNode;
 }>) {
-  const tools = useRef<HTMLDivElement>(null);
+  const tools = useRef<HTMLFieldSetElement>(null);
   useLayoutEffect(() => {
     const toolbar = tools.current;
     const reader = toolbar?.closest('main');
@@ -149,14 +149,14 @@ function SelectionTools({
     };
   }, [root, selection]);
   return (
-    <div
+    <fieldset
       ref={tools}
-      role="group"
+
       aria-label="Text selection tools"
-      className="fixed z-40 flex w-max -translate-x-1/2 flex-wrap content-start justify-center gap-2 overflow-y-auto overscroll-contain"
+      className="fixed z-40 flex w-max min-w-0 -translate-x-1/2 flex-wrap content-start justify-center gap-2 overflow-y-auto overscroll-contain"
     >
       {children}
-    </div>
+    </fieldset>
   );
 }
 

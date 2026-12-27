@@ -26,7 +26,7 @@ function Choices({
   onChanged,
 }: Readonly<Target & { onChanged: () => void }>) {
   const styles = useDocumentStyles(documentId);
-  if (styles.isPending) return <p role="status">Loading sentence…</p>;
+  if (styles.isPending) return <output>Loading sentence…</output>;
   if (styles.isError)
     return <RetryFailure error={styles.error} retry={() => void styles.refetch()} />;
   return (

@@ -258,6 +258,9 @@ function DictationControls({
   );
 }
 
+function dictationAudio(samples: Float32Array, sampleRate: number) {
+  return encodeWav(resampleLinear(samples, sampleRate, 16_000).slice(0, 960_000), 16_000);
+}
 function useNativeDictation(onText: DictationProps['onText']) {
   const recording = useRef<Capture | null>(null);
   const receive = useRef(onText);
@@ -314,10 +317,7 @@ function useNativeDictation(onText: DictationProps['onText']) {
         guide('No speech was heard. Open Microphone settings and test your input.');
         return;
       }
-      const body = encodeWav(
-        resampleLinear(clip.samples, clip.sampleRate, 16_000).slice(0, 960_000),
-        16_000,
-      );
+      const body = dictationAudio(clip.samples, clip.sampleRate);
       const result = await api<{ text: string }>(PATH + '/transcribe', {
         method: 'POST',
         body,
@@ -363,6 +363,18 @@ function useNativeDictation(onText: DictationProps['onText']) {
     return false;
   }
 
+  function handleStartFailure(error_: unknown) {
+    if (error_ instanceof MicrophoneError || error_ instanceof DOMException) {
+      const problem = explainMicrophoneError(error_);
+      setPermission(problem.code === 'denied' ? 'Blocked' : 'Could not check');
+      const message = microphoneTroubleshooting(problem, input);
+      if (problem.code === 'unknown') fail(error_, 'microphone_unknown', message);
+      else guide(message);
+      return;
+    }
+    fail(error_, 'microphone_start', failureMessage(error_));
+  }
+
   async function start(testOnly = false) {
     const capture: Capture = { recorder: new PcmRecorder(), stop: new AbortController() };
     recording.current = capture;
@@ -404,15 +416,7 @@ function useNativeDictation(onText: DictationProps['onText']) {
     } catch (error_) {
       if (recording.current !== capture) return;
       cancel();
-      if (error_ instanceof MicrophoneError || error_ instanceof DOMException) {
-        const problem = explainMicrophoneError(error_);
-        setPermission(problem.code === 'denied' ? 'Blocked' : 'Could not check');
-        const message = microphoneTroubleshooting(problem, input);
-        if (problem.code === 'unknown') fail(error_, 'microphone_unknown', message);
-        else guide(message);
-        return;
-      }
-      fail(error_, 'microphone_start', failureMessage(error_));
+      handleStartFailure(error_);
     }
   }
 

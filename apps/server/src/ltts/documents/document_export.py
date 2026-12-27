@@ -107,11 +107,10 @@ def snapshot(
             (document, revision),
         ):
             key = (row["section_idx"], row["paragraph_idx"])
-            indents = (
-                tuple(json.loads(row["before_indents"]))
-                if row["before_indents"] is not None
-                else (blocks[key].indents if key in blocks else ())
-            )
+            if row["before_indents"] is None:
+                indents = blocks[key].indents if key in blocks else ()
+            else:
+                indents = tuple(json.loads(row["before_indents"]))
             blocks[key] = ParagraphText(row["kind"], row["before_text"], indents)
             section = sections[row["section_idx"]]
             if row["kind"] == "heading" and section["title"] == heading_title(row["after_text"]):

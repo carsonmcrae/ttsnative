@@ -14,7 +14,5 @@ export function appVersion(): string {
 
 /** The shareable build ID omits the development branch name and other private metadata. */
 export function diagnosticVersion(version: string): string {
-  return (
-    /^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}(?:-dev\.[0-9]{1,8})?(?=$|[-+])/.exec(version)?.[0] ?? 'dev'
-  );
+  return /^\d{1,6}\.\d{1,6}\.\d{1,6}(?:-dev\.\d{1,8})?(?=$|[-+])/.exec(version)?.[0] ?? 'dev';
 }

@@ -57,7 +57,7 @@ function publicCode(source: Source, code: string): string {
   return source === 'http' &&
     typeof code === 'string' &&
     code.length === 8 &&
-    /^http_[1-5][0-9]{2}$/.test(code)
+    /^http_[1-5]\d{2}$/.test(code)
     ? code
     : 'unexpected';
 }
