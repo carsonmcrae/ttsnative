@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). See [docs/guides/release-process.md](docs/guides/release-process.md).
 
+## [2.8.0] - 2026-12-27
+
+### Added
+
+- Try another Chatterbox take for the current passage in Simple TTS or compare and keep takes in the Library player.
+
+### Fixed
+
+- Chatterbox retries speech that directly copies a distinctive stretch of the voice sample.
+- Upload failures keep the original error ID, including for individual files in a batch.
+- Audiobookshelf asks for a new key when the server address changes.
+- Screen readers can identify grouped editing and playback controls and hear updates while a sentence loads.
+
+### Technical
+
+- Check historical paragraph indentation and ignored narration offsets across line breaks.
+- Separate preview takes in the audio cache, bound the list of recent alternatives and refresh eligible web, server, Chatterbox and desktop dependencies.
+- Record the public 2.7.0 update, clean Windows installation, and website checks.
+
 ## [2.7.0] - 2026-12-26
 
 ### Added
@@ -819,6 +838,7 @@ fresh with `npm install && npm run dev`.
 Initial Gradio prototype (`kokoro_tts_ui.py`), tagged `v1.0.0` at commit `1452251`. See
 [docs/architecture/legacy-audit.md](docs/architecture/legacy-audit.md).
 
+[2.8.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.6.1...v2.7.0
 [2.6.1]: https://github.com/carsonmcrae/ttsnative/compare/v2.6.0...v2.6.1
 [2.6.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.5.0...v2.6.0
