@@ -22,6 +22,7 @@ All notable changes to this project are documented here. The format follows
 - Check historical paragraph indentation and ignored narration offsets across line breaks.
 - Separate preview takes in the audio cache, bound the list of recent alternatives and refresh eligible web, server, Chatterbox and desktop dependencies.
 - Record the public 2.7.0 update, clean Windows installation, and website checks.
+- Validate schema 28 for the published 2.7.0 installer and check the previous Direct schema before building a candidate.
 
 ## [2.7.0] - 2026-12-26
 
