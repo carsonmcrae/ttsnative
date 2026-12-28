@@ -8,7 +8,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
-import { expectNarrationAudio, isSegmentAudio } from './helpers';
+import { expectNarrationAudio, isSegmentAudio, placeEditorCaret } from './helpers';
 
 async function startManuscript(page: Page, title: string) {
   await page.getByRole('button', { name: 'New manuscript' }).click();
@@ -86,10 +86,7 @@ test('indents with Tab in both editors and keeps the prose after reopening @cros
   expect(await paragraphs.first().textContent()).toBe(`\u2003${prose}`);
 
   await chapter.focus();
-  await paragraphs.nth(1).evaluate((paragraph) => {
-    const text = paragraph.firstChild!;
-    document.getSelection()?.setBaseAndExtent(text, 9, text, 9);
-  });
+  await placeEditorCaret(paragraphs.nth(1), 9);
   await page.keyboard.press('Tab');
   await expect(chapter).toBeFocused();
   expect(await paragraphs.nth(1).textContent()).toBe(reply.slice(0, 9) + '\u2003' + reply.slice(9));
@@ -101,9 +98,7 @@ test('indents with Tab in both editors and keeps the prose after reopening @cros
   expect(await paragraphs.nth(1).textContent()).toBe(reply);
 
   // Home is a platform-dependent visual movement command. Set the intended paragraph boundary.
-  await paragraphs.nth(1).evaluate((paragraph) => {
-    document.getSelection()?.collapse(paragraph.firstChild!, 0);
-  });
+  await placeEditorCaret(paragraphs.nth(1), 0);
   await expect.poll(() => chapter.evaluate(() => window.getSelection()?.anchorOffset)).toBe(0);
   await page.keyboard.press('Tab');
   expect(await paragraphs.nth(1).textContent()).toBe(`\u2003${reply}`);

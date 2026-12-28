@@ -2,17 +2,45 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Shared steps for end-to-end tests.
- * Scope: Adding documents (paste or upload of fixtures), starting playback, waiting for the spoken
+ * Scope: Placing editor carets, adding documents, starting playback, waiting for the spoken
  *   sentence to advance (proof that real audio played to its end), reading API JSON, and listing
  *   serious or critical axe (WCAG 2.2 AA) violations.
  * Does NOT belong: Assertions specific to one scenario.
  */
 import AxeBuilder from '@axe-core/playwright';
-import type { Page, Response } from '@playwright/test';
+import type { Locator, Page, Response } from '@playwright/test';
 import { expect } from '@playwright/test';
 import path from 'node:path';
 
 const FIXTURES = path.join(process.cwd(), 'tests', 'fixtures', 'documents');
+
+/** Wait for the browser to notify the editor of the new caret before sending a key.
+ * A DOM selection read can already look correct while WebKit still has selectionchange queued. */
+export async function placeEditorCaret(paragraph: Locator, offset: number): Promise<void> {
+  await paragraph.evaluate((element, position) => {
+    const text = element.firstChild;
+    const selection = document.getSelection();
+    if (!(text instanceof Text) || !selection) throw new Error('Expected an editable text node.');
+    return new Promise<void>((resolve) => {
+      function changed(event: Event) {
+        const active = document.getSelection();
+        if (
+          !event.isTrusted ||
+          !active?.isCollapsed ||
+          active.anchorNode !== text ||
+          active.anchorOffset !== position
+        )
+          return;
+        document.removeEventListener('selectionchange', changed);
+        resolve();
+      }
+      document.addEventListener('selectionchange', changed);
+      // Also generate a real change if focus already left the caret at this exact position.
+      selection.removeAllRanges();
+      selection.collapse(text, position);
+    });
+  }, offset);
+}
 
 export async function pasteText(page: Page, text: string, title?: string): Promise<void> {
   await page.goto('/library');
