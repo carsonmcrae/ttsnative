@@ -90,8 +90,10 @@ async function pcmDurationMs(page: Page, response: APIResponse) {
       const wav = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
       const audio = await context.decodeAudioData(wav.buffer);
       const samples = audio.getChannelData(0);
+      let soundEnd = samples.length;
+      while (soundEnd > 0 && samples[soundEnd - 1] === 0) soundEnd--;
       return {
-        duration: (audio.length * 1000) / audio.sampleRate,
+        trailingSilenceMs: ((samples.length - soundEnd) * 1000) / audio.sampleRate,
         voiced: samples.some((sample) => Math.abs(sample) > 0.01),
         quietTail: samples.slice(-240).every((sample) => Math.abs(sample) < 0.001),
       };
@@ -122,8 +124,10 @@ async function measurePauses(
     const natural = reference[index]!;
     expect(natural.voiced && baseline.voiced).toBe(true);
     expect(natural.quietTail).toBe(true);
-    const pauseMs = natural.duration - baseline.duration;
-    // The independent Kokoro renders can differ by a few decoded samples.
+    // Kokoro can trim a different amount of speech on independent renders.
+    // For this clean voice, measure the actual appended digital silence in each WAV.
+    expect(baseline.trailingSilenceMs, verse[index]!.text).toBeLessThanOrEqual(5);
+    const pauseMs = natural.trailingSilenceMs - baseline.trailingSilenceMs;
     expect(Math.abs(pauseMs - verse[index]!.pauseMs), verse[index]!.text).toBeLessThanOrEqual(5);
     measured.push({ ...verse[index], measuredMs: Math.round(pauseMs) });
   }
