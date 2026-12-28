@@ -14,6 +14,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import unicodedata
 from collections.abc import Iterator
 from pathlib import Path
 from uuid import UUID
@@ -102,6 +103,23 @@ def _checked_path(path: Path) -> None:
             raise _invalid_path()
 
 
+def _install_root(settings: Settings) -> Path:
+    if not settings.agent_launcher:
+        return REPO_ROOT
+    directory = Path(settings.agent_launcher).resolve().parent
+    if sys.platform == "darwin":
+        # The executable lives in Contents/MacOS, but upgrading replaces the whole bundle.
+        return next((folder for folder in directory.parents if folder.suffix.casefold() == ".app"), directory)
+    return directory
+
+
+def _comparison_path(path: Path) -> Path:
+    # A case variant or a different Unicode spelling can refer to the same folder on macOS.
+    if sys.platform == "darwin":
+        return Path(unicodedata.normalize("NFD", str(path)).casefold())
+    return path
+
+
 def _managed_roots(settings: Settings) -> Iterator[Path]:
     data = settings.resolved_data_dir
     yield data.parent if settings.agent_kind == "desktop" else data
@@ -110,9 +128,7 @@ def _managed_roots(settings: Settings) -> Iterator[Path]:
     for folder in (settings.error_log_dir, settings.bundled_models_dir, settings.agent_discovery_dir):
         if folder is not None:
             yield folder.resolve()
-    # The desktop launches this server with the path of its installed executable.
-    # paths.rs places bundled resources alongside it. Source runs use the checkout.
-    yield Path(settings.agent_launcher).resolve().parent if settings.agent_launcher else REPO_ROOT
+    yield _install_root(settings)
     if sys.platform == "win32":
         local = os.environ.get("LOCALAPPDATA")
         roaming = os.environ.get("APPDATA")
@@ -129,8 +145,9 @@ def safe_directory(path: Path, settings: Settings, *, create: bool = False) -> P
         raise _invalid_path()
     _checked_path(path)
     root = path.resolve()
-    for protected in _managed_roots(settings):
-        if protected.is_relative_to(root) or root.is_relative_to(protected):
+    candidate = _comparison_path(root)
+    for protected in map(_comparison_path, _managed_roots(settings)):
+        if protected.is_relative_to(candidate) or candidate.is_relative_to(protected):
             raise _invalid_path()
     return safe_subdirectory(root, create=create)
 

@@ -1,14 +1,16 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Purpose: Open the Windows filesystem folder picker for manuscript backups.
+"""Purpose: Open the host filesystem folder picker for manuscript backups.
 
-Scope: Shell dialog and COM resource lifetimes on a dedicated request thread.
+Scope: Windows COM dialog and the macOS system folder prompt on a dedicated request thread.
 Does NOT belong: Persisting settings or authorizing host filesystem paths.
 """
 
 from __future__ import annotations
 
 import ctypes
+import os
+import subprocess
 import sys
 from threading import Lock
 from typing import Any
@@ -17,6 +19,14 @@ from uuid import UUID
 from ltts.errors import ConflictError
 
 _DIALOG_LOCK = Lock()
+_OSASCRIPT = "/usr/bin/osascript"
+# Use Standard Additions directly. No shell, Finder automation, path or user input goes into the script.
+_MAC_PICKER = """try
+    set destination to choose folder with prompt "Choose a folder for TTSNative manuscript backups"
+    return POSIX path of destination
+on error number -128
+    return "cancelled"
+end try"""
 _CANCELLED = -2147023673  # HRESULT_FROM_WIN32(ERROR_CANCELLED)
 _OPEN_DIALOG = UUID("dc1c5a9c-e88a-4dde-a5a1-60f82a20aef7")
 _OPEN_DIALOG_INTERFACE = UUID("d57c7288-d4ad-4768-be02-9d969532d960")
@@ -29,6 +39,8 @@ _GET_DISPLAY_NAME = 5
 
 
 def can_choose_directory() -> bool:
+    if sys.platform == "darwin":
+        return os.access(_OSASCRIPT, os.X_OK)
     return sys.platform == "win32" and hasattr(ctypes, "windll")
 
 
@@ -38,7 +50,7 @@ def choose_directory() -> str | None:
     if not _DIALOG_LOCK.acquire(blocking=False):
         raise ConflictError("A backup folder picker is already open.", code="manuscript_backup_picker_busy")
     try:
-        return _windows_picker()
+        return _mac_picker() if sys.platform == "darwin" else _windows_picker()
     finally:
         _DIALOG_LOCK.release()
 
@@ -47,6 +59,29 @@ def _unavailable() -> ConflictError:
     return ConflictError(
         "The folder picker is unavailable. Enter the folder path instead.", code="manuscript_backup_picker"
     )
+
+
+def _mac_picker() -> str | None:
+    try:
+        result = subprocess.run(  # noqa: S603 - only the fixed macOS utility and fixed prompt above
+            [_OSASCRIPT, "-e", _MAC_PICKER],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            check=True,
+            timeout=120,
+        )
+        response = result.stdout.decode("utf-8").removesuffix("\n")
+    except (OSError, subprocess.SubprocessError, UnicodeDecodeError):
+        # A child error or undecodable selection can include private folder names.
+        raise _unavailable() from None
+    if response == "cancelled":
+        return None
+    # Reject paths that the single-line form or its whitespace trimming would silently change.
+    directory = response.rstrip("/")
+    if not directory.startswith("/") or any(char in directory for char in "\0\r\n") or directory != directory.strip():
+        raise _unavailable()
+    return directory
 
 
 def _check(result: int) -> None:

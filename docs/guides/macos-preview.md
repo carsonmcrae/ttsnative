@@ -31,6 +31,27 @@ verify your external manuscript copies. See [data safety](data-safety.md). This 
 no new manuscript or backup format. Cross-platform restoration of absolute paths and external
 folder permissions still needs verification. Keep the original library intact.
 
+## Choose an external manuscript backup folder
+
+In **Settings → Backup & recovery → Manuscript protection**, select **Choose folder**. The Mac
+shows a system folder dialog. Pick a location outside the app bundle and the preview data folder.
+Check the path, then select **Save backup folder**. Cancel leaves the location unchanged. The host
+browser uses the same control. A phone cannot choose a folder or see the host path.
+
+If an earlier preview stored copies inside the app bundle, copy those archives to an external
+folder before replacing the app. The preview now rejects the entire bundle as a backup destination.
+Changing the location leaves existing archives where they are.
+
+This developer build uses the Mac’s built-in `/usr/bin/osascript` utility for the prompt. If the
+utility is unavailable, the dialog times out after two minutes, or macOS denies permission, enter
+the full path directly and confirm that TTSNative can write there. A selection saves no permanent
+sandbox permission. A future App Store build needs a sandbox-compatible picker and persistent
+access through security-scoped bookmarks.
+
+Test with a disposable manuscript. Cancel once, select a new folder, save it and run **Back up
+manuscripts now**. Reopen TTSNative, confirm the destination is still selected and recover a copy
+from **Show folder backups**. Keep the original manuscript and archives intact.
+
 ## What to check
 
 - Start offline after building. Read a short passage in Simple TTS, import a local book from
