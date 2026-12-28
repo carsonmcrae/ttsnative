@@ -25,6 +25,9 @@ tasks.register("compilePhone", JavaCompile) {
     classpath = files(platform)
     destinationDirectory = new File(out,"classes")
     options.encoding = 'UTF-8'
+    // This standalone SDK task has no Java plugin to set these conventions.
+    sourceCompatibility = "17"
+    targetCompatibility = "17"
     options.release = 17
 }
 tasks.register("dexPhone", Exec) {

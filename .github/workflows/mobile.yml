@@ -18,6 +18,7 @@ jobs:
   phone:
     name: Phone (${{ matrix.platform }})
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     permissions:
       contents: read
       security-events: write
