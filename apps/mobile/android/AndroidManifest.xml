@@ -4,6 +4,8 @@
     <application android:label="TTSNative" android:icon="@drawable/icon" android:allowBackup="false" android:fullBackupContent="@xml/full_backup_content"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <service android:name="com.ttsnative.reader.PdfTextService" android:exported="false"
+            android:isolatedProcess="true" android:process=":pdf" android:stopWithTask="true" />
         <activity android:name="com.ttsnative.reader.ReaderActivity" android:exported="true" android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>

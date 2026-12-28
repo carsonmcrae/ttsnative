@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url';
 import type { Reply, Request } from '../src/native';
 declare global {
   interface Window {
-    sent: Request[];
+    sent: (Request & { channel?: string })[];
   }
 }
 const android = 'https://reader.invalid/';
@@ -42,6 +42,14 @@ test.beforeEach(async ({ page, browserName }) => {
       const message: Request = JSON.parse(raw);
       window.sent.push(message);
       if (message.action === 'init') {
+        if (!isApple) {
+          const { channel } = JSON.parse(raw);
+          if (!/^[0-9a-f]{32}$/.test(channel)) throw Error('Missing Android channel');
+          window.readerReply = (reply) => {
+            const data = channel + ':' + JSON.stringify(reply);
+            window.dispatchEvent(new MessageEvent('message', { data }));
+          };
+        }
         window.readerReply?.({ event: 'voices', voices: [{ id: 'local', name: 'Local English' }] });
         window.readerReply?.({
           event: 'store',
@@ -136,8 +144,26 @@ test('A payment request never unlocks Pro. A verified restore enables local book
   await button(page, 'Confirm removal').click();
   await expect(page.getByText(/Save a reading/)).toBeVisible();
 });
+test('Unrelated page messages cannot replace the draft', async ({ page }) => {
+  const draft = page.getByRole('textbox', { name: 'Text', exact: true });
+  await draft.fill('Keep this draft');
+  await page.evaluate(() => {
+    const channel = window.sent.find((msg) => msg.action === 'init')?.channel;
+    const file = JSON.stringify({ event: 'file', name: 'elsewhere.txt', text: 'Different draft' });
+    function post(data: unknown, origin = '') {
+      window.dispatchEvent(new MessageEvent('message', { data, origin }));
+    }
+    post(file);
+    post('previous:' + file);
+    post(channel + ':' + file, 'https://elsewhere.invalid');
+    post(channel + ':invalid');
+    post(channel + ':null');
+    post({ event: 'file' });
+  });
+  await expect(draft).toHaveValue('Keep this draft');
+});
 test('Bad files can be retried without rendering imported markup', async ({ page }) => {
-  const pick = button(page, 'Open TXT, Markdown or reader copy');
+  const pick = button(page, 'Open TXT, Markdown, PDF or reader copy');
   await pick.click();
   await notify(page, { event: 'file', name: 'bad.json', text: '{}' });
   await expect(page.getByRole('alert')).toContainText('UTF-8');
@@ -146,6 +172,133 @@ test('Bad files can be retried without rendering imported markup', async ({ page
   await expect(page.locator('article')).toHaveText('<img src=x> Hello world');
   await expect(page.locator('img')).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+async function selectedFile(page: Page) {
+  const request = (await sent(page)).at(-1);
+  if (request?.action !== 'import' || !request.importId) throw Error('Missing import attempt');
+  const importId = request.importId;
+  await notify(page, { event: 'importing', importId });
+  await expect(page.getByText('Reading file on this device…')).toBeVisible();
+  return importId;
+}
+
+test('Light keeps the draft after a PDF rejection, retries, then keeps page numbers across scans and blanks', async ({
+  page,
+}) => {
+  const text = page.getByRole('textbox', { name: 'Text', exact: true });
+  const pick = button(page, 'Open TXT, Markdown, PDF or reader copy');
+  const retry = button(page, 'Choose another file');
+  await text.fill('Keep this draft.');
+  await pick.click();
+  for (const [code, hint] of [
+    ['PDF_NO_TEXT', 'No pages were imported'],
+    ['PDF_INVALID', 'fresh copy'],
+    ['PDF_PROTECTED', 'protected'],
+    ['PDF_UNAVAILABLE', 'Android 15'],
+    ['PDF_TIMEOUT', 'too long'],
+    ['FILE_LIMIT', '500 pages'],
+  ] as const) {
+    const importId = await selectedFile(page);
+    await expect(pick).toBeDisabled();
+    await expect(text).not.toBeEditable();
+    await notify(page, { event: 'error', code, importId });
+    await expect(page.getByRole('alert')).toContainText(hint);
+    await expect(text).toHaveValue('Keep this draft.');
+    await expect(text).toBeEditable();
+    await retry.click();
+  }
+  const importId = await selectedFile(page);
+  await notify(page, {
+    event: 'file',
+    importId,
+    name: '',
+    pdf: true,
+    text: 'First page.\n\n<img src=x> Last page.',
+    pageOffsets: [-1, 0, -1, 13, -1],
+  });
+  await expect(page.getByText(/temporary PDF text copy/)).toBeVisible();
+  await expect(page.locator('article')).toHaveText('First page.');
+  await expect(page.getByText(/Page 2 of 5/)).toBeVisible();
+  await expect(page.getByText('Skipped 3 pages without readable text.')).toBeVisible();
+  await button(page, 'Next passage').click();
+  await expect(page.locator('article')).toHaveText('<img src=x> Last page.');
+  await expect(page.getByText(/Page 4 of 5/)).toBeVisible();
+  await button(page, 'Export reader copy').click();
+  const exportCopy = (await sent(page)).at(-1);
+  if (exportCopy?.action !== 'share') throw Error('Missing PDF reader copy');
+  expect(JSON.parse(exportCopy.text)).toEqual({
+    format: 'ttsnative-reader/1',
+    title: 'First page.',
+    text: 'First page.\n\n<img src=x> Last page.',
+    cursor: 13,
+    marks: [],
+  });
+  await notify(page, { event: 'shared' });
+  await button(page, 'Previous passage').click();
+  await expect(page.getByText(/Page 2 of 5/)).toBeVisible();
+  await expect(page.locator('img')).toHaveCount(0);
+  await button(page, 'Library').click();
+  await expect(page.getByText(/Save a reading/)).toBeVisible();
+});
+
+test('a late PDF callback cannot replace a newer reading copy or end its loading state', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await button(page, 'Open TXT, Markdown, PDF or reader copy').click();
+  const first = await selectedFile(page);
+  await page.clock.fastForward(61_000);
+  await button(page, 'Choose another file').click();
+  const second = await selectedFile(page);
+  expect(first).not.toBe(second);
+  await notify(page, {
+    event: 'file',
+    importId: first,
+    name: '',
+    pdf: true,
+    pageOffsets: [0],
+    text: 'Stale text.',
+  });
+  await expect(page.getByText('Reading file on this device…')).toBeVisible();
+  await notify(page, {
+    event: 'file',
+    importId: second,
+    name: '',
+    pdf: true,
+    pageOffsets: [0],
+    text: 'New text.',
+  });
+  await notify(page, { event: 'error', code: 'PDF_INVALID', importId: first });
+  await expect(page.locator('article')).toHaveText('New text.');
+  await expect(page.getByText(/Page 1 of 1/)).toBeVisible();
+  await expect(page.getByText(/Skipped/)).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('a scan or a malformed PDF page map keeps the draft and lets the reader choose again', async ({
+  page,
+}) => {
+  const draft = page.getByRole('textbox', { name: 'Text', exact: true });
+  await draft.fill('My draft');
+  await button(page, 'Open TXT, Markdown, PDF or reader copy').click();
+  await notify(page, { event: 'error', code: 'PDF_NO_TEXT', importId: await selectedFile(page) });
+  await expect(page.getByRole('alert')).toContainText('Use OCR on scans');
+  await expect(draft).toHaveValue('My draft');
+  for (const pageOffsets of [[-1, -1], [0, 0], [1], [0, 6], [0, 99]]) {
+    await button(page, 'Choose another file').click();
+    const importId = await selectedFile(page);
+    await notify(page, {
+      event: 'file',
+      importId,
+      name: '',
+      pdf: true,
+      pageOffsets,
+      text: 'Wrong map',
+    });
+    await expect(page.getByRole('alert')).toContainText('Try a shorter text copy');
+    await expect(draft).toHaveValue('My draft');
+  }
 });
 
 test('A stalled voice times out, stops and can be restarted', async ({ page }) => {
@@ -163,7 +316,7 @@ test('A stalled voice times out, stops and can be restarted', async ({ page }) =
 test('A foreground refresh cannot dismiss a file operation or sell an unsupported plan', async ({
   page,
 }) => {
-  const open = button(page, 'Open TXT, Markdown or reader copy');
+  const open = button(page, 'Open TXT, Markdown, PDF or reader copy');
   await open.click();
   await notify(page, { event: 'foreground' });
   await notify(page, {

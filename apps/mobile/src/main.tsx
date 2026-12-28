@@ -89,6 +89,19 @@ function ExportCopy({ state }: Props) {
     </button>
   );
 }
+function ReadingProgress({ state: { pdf, index, rows } }: Props) {
+  return (
+    <small>
+      {pdf && 'Page ' + pdf.page + ' of ' + pdf.total + ' · '}Passage {index + 1} of {rows.length}
+      {pdf && pdf.skipped > 0 && (
+        <>
+          <br />
+          <span>Skipped {pluralize(pdf.skipped, 'page')} without readable text.</span>
+        </>
+      )}
+    </small>
+  );
+}
 function Speak({ state }: Props) {
   const {
     mode,
@@ -128,6 +141,7 @@ function Speak({ state }: Props) {
           <label>
             Title
             <input
+              readOnly={d.importing}
               value={title}
               maxLength={100}
               placeholder="Optional"
@@ -137,6 +151,7 @@ function Speak({ state }: Props) {
           <label>
             Text
             <textarea
+              readOnly={d.importing}
               value={text}
               maxLength={maxText}
               placeholder="Paste a passage to hear it aloud…"
@@ -150,15 +165,17 @@ function Speak({ state }: Props) {
             onClick={() => d.request({ action: 'import' }, 'Opening files…')}
             disabled={!!d.busy}
           >
-            Open TXT, Markdown or reader copy
+            Open TXT, Markdown, PDF or reader copy
           </button>
+          <small>
+            PDFs need readable text. Pages without text are skipped. Up to 4 MB and 500 pages.
+            Android requires version 15 or later.
+          </small>
         </>
       ) : (
         <>
           <div className="line">
-            <small>
-              Passage {index + 1} of {rows.length}
-            </small>
+            <ReadingProgress state={state} />
             <button onClick={() => setLarge((v) => !v)}>
               {large ? 'Smaller text' : 'Larger text'}
             </button>
@@ -178,14 +195,14 @@ function Speak({ state }: Props) {
       <div className="transport">
         <button
           aria-label="Previous passage"
-          disabled={!index}
+          disabled={!index || d.importing}
           onClick={() => playAt(index - 1, d.playing)}
         >
           <SkipBack />
         </button>
         <button
           className="primary"
-          disabled={!current}
+          disabled={!current || d.importing}
           onClick={() => (d.playing ? stop() : playAt(index, true))}
         >
           {d.playing ? (
@@ -202,7 +219,7 @@ function Speak({ state }: Props) {
         </button>
         <button
           aria-label="Next passage"
-          disabled={index + 1 >= rows.length}
+          disabled={index + 1 >= rows.length || d.importing}
           onClick={() => playAt(index + 1, d.playing)}
         >
           <SkipForward />
@@ -285,10 +302,11 @@ function App() {
             onClick={() => {
               d.stop();
               d.setError('');
-              d.request({ action: 'init' }, 'Checking device…');
+              if (d.retryFile) d.request({ action: 'import' }, 'Opening files…');
+              else d.request({ action: 'init' }, 'Checking device…');
             }}
           >
-            Check device
+            {d.retryFile ? 'Choose another file' : 'Check device'}
           </button>
         </aside>
       )}
@@ -300,7 +318,7 @@ function App() {
           <button
             key={label}
             aria-current={tab === label ? 'page' : undefined}
-            disabled={saving}
+            disabled={saving || d.importing}
             onClick={() => show(label)}
           >
             <Icon aria-hidden="true" />

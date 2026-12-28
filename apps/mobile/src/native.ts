@@ -17,14 +17,23 @@ export type Store = {
 export type Request =
   | { action: 'speak'; id: number; text: string; voice: string; rate: number }
   | { action: 'purchase'; plan: Plan }
-  | { action: 'stop' | 'init' | 'restore' | 'manage' | 'refresh' | 'import' }
+  | { action: 'stop' | 'init' | 'restore' | 'manage' | 'refresh' }
+  | { action: 'import'; importId?: number }
   | { action: 'share'; text: string };
 export type Reply =
   | { event: 'voices'; voices: Voice[] }
   | { event: 'started' | 'done' | 'interrupted'; id: number }
-  | { event: 'error'; code: string; id?: number }
+  | { event: 'error'; code: string; id?: number; importId?: number }
   | { event: 'store'; store: Store; completed?: 'restore' | 'manage' | 'purchase' }
-  | { event: 'file'; name: string; text: string }
+  | { event: 'importing'; importId?: number }
+  | {
+      event: 'file';
+      name: string;
+      text: string;
+      pdf?: boolean;
+      pageOffsets?: number[];
+      importId?: number;
+    }
   | { event: 'cancelled' | 'background' | 'foreground' | 'shared' };
 declare global {
   interface Window {
@@ -33,8 +42,39 @@ declare global {
     ReaderDevice?: { send: (msg: string) => void };
   }
 }
+// Each bundled document accepts replies only for its own initialization. Android posts
+// string data to the exact reader origin. iOS supplies an argument to the named callback.
+const channel = window.ReaderDevice
+  ? Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+      byte.toString(16).padStart(2, '0'),
+    ).join('')
+  : undefined;
+
+export function listen(receive: (reply: Reply) => void) {
+  if (!channel) {
+    window.readerReply = receive;
+    return () => {
+      delete window.readerReply;
+    };
+  }
+  const prefix = channel + ':';
+  function message({ data, origin }: MessageEvent<unknown>) {
+    if (origin && origin !== 'null' && origin !== location.origin) return;
+    if (typeof data !== 'string' || !data.startsWith(prefix)) return;
+    let value: Reply;
+    try {
+      value = JSON.parse(data.slice(prefix.length));
+    } catch {
+      return;
+    }
+    if (typeof value?.event === 'string') receive(value);
+  }
+  window.addEventListener('message', message);
+  return () => window.removeEventListener('message', message);
+}
+
 export function send(request: Request) {
-  const payload = JSON.stringify(request);
+  const payload = JSON.stringify(request.action === 'init' ? { ...request, channel } : request);
   if (window.ReaderDevice) window.ReaderDevice.send(payload);
   else if (window.webkit?.messageHandlers?.reader)
     window.webkit.messageHandlers.reader.postMessage(payload);

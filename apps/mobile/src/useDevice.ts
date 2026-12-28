@@ -7,13 +7,23 @@
  */
 
 import { useState, useEffect, useRef, useEffectEvent } from 'react';
-import { send, type Request, type Reply, type Store, type Voice } from './native';
+import { listen, send, type Request, type Reply, type Store, type Voice } from './native';
 import { boundedRate } from './reader';
 
 const hints: Record<string, string> = {
   VOICE: 'Install an offline system voice and try again.',
   DEVICE: 'Open this reader inside the TTSNative phone app.',
-  FILE: 'Choose a UTF-8 text file, Markdown, or a TTSNative reader copy.',
+  FILE: 'Choose UTF-8 text, Markdown, a text PDF or a TTSNative reader copy.',
+  FILE_LIMIT:
+    'Choose a file up to 4 MB. PDFs need at most 500 pages and 500,000 characters. Try a smaller excerpt.',
+  PDF_INVALID: 'This PDF could not be read. Check it opens in a PDF reader and try a fresh copy.',
+  PDF_NO_TEXT:
+    'This PDF has no readable text. Use OCR on scans, then try again. No pages were imported.',
+  PDF_PROTECTED:
+    'This PDF is protected. Choose a readable, unrestricted copy you have permission to use.',
+  PDF_UNAVAILABLE:
+    'PDF reading requires Android 15 or later with current system components. Check for Google Play system updates or open a text copy.',
+  PDF_TIMEOUT: 'Reading took too long. Try a smaller document or a local text copy.',
   BUSY: 'The store is still updating. Try again in a moment.',
   BILLING: 'Check your store connection, then restore purchases.',
   PENDING: 'Your purchase is pending. Check again when the store confirms it.',
@@ -23,26 +33,17 @@ const hints: Record<string, string> = {
 function stale(reply: Reply, active: number) {
   return 'id' in reply && reply.id !== undefined && reply.id !== active;
 }
-export function useDevice(onDone: () => void, onFile: (name: string, text: string) => void) {
-  const [voices, setVoices] = useState<Voice[]>([]);
-  const [voice, setVoice] = useState('');
-  const [rate, setRate] = useState(1);
-  const [store, setStore] = useState<Store>({ active: false, prices: {} });
+function useRequests() {
   const [busy, setBusy] = useState('');
-  const [error, setError] = useState('');
-  const [playing, setPlaying] = useState(false);
-  const [starting, setStarting] = useState(false);
-  const pending = useRef<Request['action'] | null>(null);
-  const active = useRef(0);
-  const timeout = useRef(0);
-  const playingTimeout = useRef(0);
-  function stop() {
-    active.current++;
-    window.clearTimeout(playingTimeout.current);
-    setPlaying(false);
-    setStarting(false);
-    send({ action: 'stop' });
+  const [{ error, retryFile }, setProblem] = useState({ error: '', retryFile: false });
+  const [importing, setImporting] = useState(false);
+  function setError(message: string, file = false) {
+    setProblem({ error: message, retryFile: file });
   }
+  const pending = useRef<Request['action'] | null>(null);
+  const importId = useRef(0);
+  const timeout = useRef(0);
+  useEffect(() => () => window.clearTimeout(timeout.current), []);
   function request(req: Request, desc: string) {
     if (pending.current) return;
     pending.current = req.action;
@@ -50,9 +51,61 @@ export function useDevice(onDone: () => void, onFile: (name: string, text: strin
     setError('');
     timeout.current = window.setTimeout(() => {
       complete();
-      setError(hints.WAIT!);
+      setError(hints.WAIT!, req.action === 'import');
     }, 60000);
-    send(req);
+    if (req.action === 'import') {
+      setImporting(true);
+      importId.current++;
+      send({ ...req, importId: importId.current });
+    } else send(req);
+  }
+  function complete() {
+    pending.current = null;
+    setImporting(false);
+    window.clearTimeout(timeout.current);
+    setBusy('');
+  }
+  // A provider can finish after the timeout, including during a subsequent import.
+  function staleFile(reply: Reply) {
+    return (
+      'importId' in reply &&
+      reply.importId !== undefined &&
+      (pending.current !== 'import' || reply.importId !== importId.current)
+    );
+  }
+  return {
+    error,
+    retryFile,
+    importing,
+    setError,
+    busy,
+    setBusy,
+    pending,
+    complete,
+    request,
+    staleFile,
+  };
+}
+export function useDevice(
+  onDone: () => void,
+  onFile: (reply: Extract<Reply, { event: 'file' }>) => void,
+) {
+  const [voices, setVoices] = useState<Voice[]>([]);
+  const [voice, setVoice] = useState('');
+  const [rate, setRate] = useState(1);
+  const [store, setStore] = useState<Store>({ active: false, prices: {} });
+  const operation = useRequests();
+  const { pending, complete, setError, request } = operation;
+  const [playing, setPlaying] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const active = useRef(0);
+  const playingTimeout = useRef(0);
+  function stop() {
+    active.current++;
+    window.clearTimeout(playingTimeout.current);
+    setPlaying(false);
+    setStarting(false);
+    send({ action: 'stop' });
   }
   function speak(text: string) {
     if (!voices.length) {
@@ -72,19 +125,15 @@ export function useDevice(onDone: () => void, onFile: (name: string, text: strin
     }, 12000);
     send({ action: 'speak', voice, rate: boundedRate(rate), id, text });
   }
-  function complete() {
-    pending.current = null;
-    window.clearTimeout(timeout.current);
-    setBusy('');
-  }
   function refreshStore(reply: Extract<Reply, { event: 'store' }>) {
     setStore(reply.store);
     if (reply.completed === pending.current) complete();
   }
   function fail(reply: Extract<Reply, { event: 'error' }>) {
+    const file = reply.id === undefined && pending.current === 'import';
     if (reply.id !== undefined) stop();
     else complete();
-    setError((hints[reply.code] ?? hints.PLAY!) + ' (' + reply.code + ')');
+    setError((hints[reply.code] ?? hints.PLAY!) + ' (' + reply.code + ')', file);
   }
   function foundVoices(options: Voice[]) {
     setVoices(options);
@@ -93,7 +142,7 @@ export function useDevice(onDone: () => void, onFile: (name: string, text: strin
     if (!options.some((v) => v.id === voice)) setVoice('');
   }
   const receive = useEffectEvent((reply: Reply) => {
-    if (stale(reply, active.current)) return;
+    if (stale(reply, active.current) || operation.staleFile(reply)) return;
     switch (reply.event) {
       case 'voices':
         foundVoices(reply.voices);
@@ -124,9 +173,12 @@ export function useDevice(onDone: () => void, onFile: (name: string, text: strin
       case 'foreground':
         send({ action: 'refresh' });
         break;
+      case 'importing':
+        if (pending.current === 'import') operation.setBusy('Reading file on this device…');
+        break;
       case 'file':
         complete();
-        onFile(reply.name, reply.text);
+        onFile(reply);
         break;
       default:
         complete();
@@ -134,12 +186,11 @@ export function useDevice(onDone: () => void, onFile: (name: string, text: strin
   });
   const initialize = useEffectEvent(() => request({ action: 'init' }, 'Finding local voices…'));
   useEffect(() => {
-    window.readerReply = (msg) => receive(msg);
+    const unsubscribe = listen((msg) => receive(msg));
     const initial = window.setTimeout(() => initialize(), 0);
     return () => {
       window.clearTimeout(initial);
-      delete window.readerReply;
-      window.clearTimeout(timeout.current);
+      unsubscribe();
       window.clearTimeout(playingTimeout.current);
       send({ action: 'stop' });
     };
@@ -151,12 +202,14 @@ export function useDevice(onDone: () => void, onFile: (name: string, text: strin
     voices,
     rate,
     setRate,
-    error,
+    error: operation.error,
+    importing: operation.importing,
+    retryFile: operation.retryFile,
     setError,
     playing,
     stop,
     speak,
     request,
-    busy: busy || (starting ? 'Starting device speech…' : ''),
+    busy: operation.busy || (starting ? 'Starting device speech…' : ''),
   };
 }

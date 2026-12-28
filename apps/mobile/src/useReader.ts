@@ -6,13 +6,30 @@
  * Does NOT belong: Presentation or native payment decisions.
  */
 import { useState, useMemo, useEffect, useRef, useEffectEvent } from 'react';
-import { passages, locate, newBook, copyFromFile, type Book } from './reader';
+import {
+  passages,
+  locate,
+  newBook,
+  copyFromFile,
+  pdfPages,
+  currentPage,
+  type Book,
+} from './reader';
 import { putBook, removeBook, allBooks } from './library';
+import type { Reply } from './native';
 import { useDevice } from './useDevice';
 type Tab = 'Speak' | 'Library' | 'Settings';
+type ReadingFile = Extract<Reply, { event: 'file' }>;
+function readingCopy({ name, text, pdf, pageOffsets }: ReadingFile) {
+  if (pdf) return { entry: newBook(text, ''), pages: pdfPages(text, pageOffsets ?? []) };
+  const entry = name.toLowerCase().endsWith('.json') ? copyFromFile(text) : newBook(text, name);
+  return { entry, pages: undefined };
+}
+
 export function useReader() {
   const [tab, setTab] = useState<Tab>('Speak');
   const [text, setText] = useState('');
+  const [pdf, setPdf] = useState<ReturnType<typeof pdfPages>>();
   const [title, setTitle] = useState('');
   const [index, setIndex] = useState(0);
   const [query, setQuery] = useState('');
@@ -37,17 +54,24 @@ export function useReader() {
     d.setError('');
     if (tab === 'Library') void refresh();
   }
-  function loadFile(name: string, raw: string) {
+  function loadFile(reply: ReadingFile) {
     try {
-      const entry = name.toLowerCase().endsWith('.json') ? copyFromFile(raw) : newBook(raw, name);
-      open(entry, false);
+      const { entry, pages } = readingCopy(reply);
+      open(entry, false, pages);
+      if (pages) setNotice('Opened a temporary PDF text copy. Check reading order before saving.');
     } catch {
-      d.setError('Couldn’t open this file. Try UTF-8 TXT, Markdown or a valid reader copy.');
+      d.setError(
+        reply.pdf
+          ? 'Couldn’t open this PDF text. Try a shorter text copy.'
+          : 'Couldn’t open this file. Try UTF-8 TXT, Markdown or a valid reader copy.',
+        true,
+      );
     }
   }
-  function open(item: Book, saved = true) {
+  function open(item: Book, saved = true, pages?: ReturnType<typeof pdfPages>) {
     show('Speak');
     setMinutes(0);
+    setPdf(pages);
     setText(item.text);
     setTitle(item.title);
     setBook(item);
@@ -61,6 +85,7 @@ export function useReader() {
   }
   function reset() {
     setBook(undefined);
+    setPdf(undefined);
     setText('');
     setTitle('');
     setIndex(0);
@@ -117,7 +142,7 @@ export function useReader() {
     void save({ ...book, cursor, marks }, 'Bookmarks updated.');
   }
   const marked = book?.marks.includes(current?.offset ?? -1);
-  const ready = !!current && !saving;
+  const ready = !!current && !saving && !d.importing;
   return {
     tab,
     text,
@@ -137,6 +162,7 @@ export function useReader() {
     setLarge,
     rows,
     current,
+    pdf: currentPage(pdf, current?.offset ?? 0),
     d,
     pro,
     stop,
