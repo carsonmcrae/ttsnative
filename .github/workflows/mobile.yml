@@ -75,7 +75,7 @@ jobs:
           java_dir=com/ttsnative/reader
           javac --release 17 -proc:none -encoding UTF-8 -d .tools/access "$play/src/$java_dir/PlayAccess.java" "$play/test/$java_dir/PlayAccessTest.java"
           java -ea -cp .tools/access com.ttsnative.reader.PlayAccessTest
-          gradle -p "$play" resolvePlayLibraries assembleRelease bundleRelease
+          gradle -p "$play" resolvePlayLibraries assembleRelease bundleRelease lintRelease
           apk=".tools/android-play/outputs/apk/release/TTSNativePlay-release-unsigned.apk"
           bundle=".tools/android-play/outputs/bundle/release/TTSNativePlay-release.aab"
           tool="$ANDROID_HOME/build-tools/36.0.0/aapt2"

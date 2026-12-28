@@ -25,7 +25,7 @@ Use JDK 17 or 21, Gradle 9.9.3, Android SDK platform 36 and Build Tools 36.0.0. 
 npm run mobile:build
 npm run mobile:test
 npm run security
-gradle -p apps/mobile/android-play resolvePlayLibraries assembleRelease bundleRelease
+gradle -p apps/mobile/android-play resolvePlayLibraries assembleRelease bundleRelease lintRelease
 ```
 
 Find the unsigned bundle under `.tools/android-play/outputs/bundle/release/`.
