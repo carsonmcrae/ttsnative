@@ -8,18 +8,21 @@
 
 import { test, expect, type Page } from '@playwright/test';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import type { Reply, Request } from '../src/native';
 declare global {
   interface Window {
     sent: Request[];
   }
 }
-const home = 'https://reader.invalid/';
+const android = 'https://reader.invalid/';
 const notify = (page: Page, msg: Reply) => page.evaluate((r) => window.readerReply?.(r), msg);
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const sent = (page: Page) => page.evaluate(() => window.sent);
 test.beforeEach(async ({ page, browserName }) => {
   const unexpected: string[] = [];
+  const apple = browserName === 'webkit';
+  const home = apple ? pathToFileURL(path.resolve('apps/mobile/dist') + path.sep).href : android;
   page.on('pageerror', (error) => unexpected.push(error.message));
   await page.route('**/*', async (route) => {
     const name = route.request().url().slice(home.length);
@@ -30,7 +33,8 @@ test.beforeEach(async ({ page, browserName }) => {
       unexpected.push(route.request().url());
       return route.abort();
     }
-    await route.fulfill({ path: path.resolve('apps/mobile/dist', name) });
+    if (apple) await route.continue();
+    else await route.fulfill({ path: path.resolve('apps/mobile/dist', name) });
   });
   await page.addInitScript((isApple) => {
     window.sent = [];
@@ -47,7 +51,7 @@ test.beforeEach(async ({ page, browserName }) => {
     }
     if (isApple) window.webkit = { messageHandlers: { reader: { postMessage: receive } } };
     else window.ReaderDevice = { send: receive };
-  }, browserName === 'webkit');
+  }, apple);
   await page.goto(home + 'index.html');
   await expect(page.getByRole('heading', { name: 'Simple TTS' })).toBeVisible();
   await expect(page.getByLabel('Device voice').locator('option')).toHaveCount(2);
