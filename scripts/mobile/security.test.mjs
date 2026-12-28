@@ -26,10 +26,10 @@ test('phone clients use SDK frameworks only', () => {
 });
 
 test('Xcode must load exactly the local reader package', () => {
-  const local = 'XCLocalSwiftPackageReference; relativePath = ".";';
+  const local = 'XCLocalSwiftPackageReference; relativePath = "MobileReader";';
   checkProject(local);
   for (const other of [
-    local.replace('"."', '"../other"'),
+    local.replace('"MobileReader"', '"../other"'),
     local + 'XCRemoteSwiftPackageReference',
     local + local,
     '',

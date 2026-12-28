@@ -70,6 +70,7 @@ jobs:
           done
       - if: matrix.platform == 'iPhone'
         run: |
+          swift package --package-path apps/mobile/ios/MobileReader dump-package > /dev/null
           xcodebuild -project apps/mobile/ios/TTSNative.xcodeproj -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile -scheme TTSNative -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath .tools/ios \
             MARKETING_VERSION="$(node -p 'require("./package.json").version')" \

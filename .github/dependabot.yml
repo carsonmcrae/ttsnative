@@ -53,7 +53,7 @@ updates:
       # Dependabot's security update for it can only fail. Revisit when Tauri moves its Linux stack.
       - dependency-name: glib
   - package-ecosystem: swift
-    directory: /apps/mobile/ios
+    directory: /apps/mobile/ios/MobileReader
     schedule:
       interval: weekly
     cooldown:

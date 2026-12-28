@@ -32,7 +32,7 @@ export function checkProject(project) {
   const references = project.match(/XC\w*SwiftPackageReference/g) ?? [];
   if (
     references.length !== 1 ||
-    !/XCLocalSwiftPackageReference\s*;\s*relativePath\s*=\s*"\."\s*;/.test(project) ||
+    !/XCLocalSwiftPackageReference\s*;\s*relativePath\s*=\s*"MobileReader"\s*;/.test(project) ||
     /repositoryURL|XCRemoteSwiftPackageReference|XCSwiftPackageProductDependency[^}]*\bplugin:|https?:/.test(
       project,
     )
@@ -47,7 +47,7 @@ export function auditMobile() {
   const source = (key) => readFileSync(path.join(folder, key), 'utf8');
   checkProject(source('ios/TTSNative.xcodeproj/project.pbxproj'));
   checkNativeSources(
-    source('ios/Package.swift'),
+    source('ios/MobileReader/Package.swift'),
     source('android/build.gradle'),
     source('android/settings.gradle'),
   );

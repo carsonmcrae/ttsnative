@@ -19,7 +19,7 @@ test('features reach all clients or explain why a port is pending', () => {
   assert.deepEqual(problems(text.replace('New', 'Fixed'), []), []);
   assert.equal(problems(text, []).length, 3);
   assert.match(problems(text.replace('ios: changed', 'ios: limited: TODO'), paths).join(), /ios/);
-  const apple = ['apps/web/src/page.tsx', 'apps/mobile/ios/Reader.swift'];
+  const apple = ['apps/web/src/page.tsx', 'apps/mobile/ios/MobileReader/Reader.swift'];
   assert.match(problems(text, apple).join(), /android/);
   assert.deepEqual(
     problems(
