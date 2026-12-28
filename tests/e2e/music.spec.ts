@@ -4,8 +4,8 @@
  * Purpose: Background music in a real browser, under real Kokoro narration, with the bundled tracks.
  * Scope: Music stays off until it is turned on; while narrating, one track plays straight through
  *   several sentences (no restart at each one), stops when the narration pauses and carries on when
- *   it plays; after a reload it is off again with the chosen track kept, and narrating again doesn't
- *   bring it back; and for every bundled track, previewed from the music library and walked through
+ *   it plays. A reload remembers the switch without starting audio. For each bundled track,
+ *   previewed from the music library and walked through
  *   chunk by chunk, every join the player schedules (the loop point included) starts on the frame
  *   the last chunk ended, has no step in what is heard, and lines the two chunks' copies of the music
  *   up, in Chromium and Firefox (whose decoders trim different amounts from a chunk's start).
@@ -38,6 +38,15 @@ async function musicPanel(page: Page) {
     .filter({ visible: true })
     .click();
   return page.getByRole('dialog', { name: 'Audio mixer' });
+}
+
+async function requireWebAudio(page: Page, browserName: string) {
+  const hasWebAudio = await page.evaluate(() => typeof globalThis.AudioContext === 'function');
+  test.skip(
+    browserName === 'webkit' && !hasWebAudio,
+    `Playwright WebKit on ${process.platform} does not expose AudioContext`,
+  );
+  expect(hasWebAudio).toBe(true);
 }
 
 test.describe('background music', () => {
@@ -75,7 +84,7 @@ test.describe('background music', () => {
     expect(await music.started()).toBe(3);
     expect((await music.newest()).chunks).toBe(1);
   });
-  test('plays one track through the narration, follows pause and play, and is off after a reload', async ({
+  test('plays one track through the narration, follows pause and play, and waits for Play after a reload', async ({
     page,
   }) => {
     const music = await watchMusic(page);
@@ -108,12 +117,76 @@ test.describe('background music', () => {
 
     await page.reload();
     const again = await musicPanel(page);
-    await expect(again.getByRole('switch', { name: 'Background music' })).not.toBeChecked();
+    await expect(again.getByRole('switch', { name: 'Background music' })).toBeChecked();
     await expect(again.getByText(LIBRARY.tracks[0]?.title ?? '')).toBeVisible();
-    // Narrating again after the reload leaves the music off.
+    expect(await music.started()).toBe(0);
     await page.keyboard.press('Escape');
     await play(page);
-    await waitForActiveSegment(page, 5);
+    await expect.poll(music.tracks).toBe(1);
+  });
+
+  test('remembers the idle mixer choice through Library navigation and restarts @cross-browser', async ({
+    page,
+    browserName,
+  }) => {
+    const title = `Quiet chapter (${browserName})`;
+    await pasteText(page, 'The keeper locked the door.', title);
+    await pasteText(page, 'A storm was on its way.', 'The next chapter');
+    const panel = await musicPanel(page);
+    const toggle = panel.getByRole('switch', { name: 'Background music' });
+    await expect(toggle).not.toBeChecked();
+    await toggle.click();
+    await page.keyboard.press('Escape');
+    await page.getByRole('link', { name: 'Library', exact: true }).first().click();
+    await page.getByRole('link', { name: title, exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+    await musicPanel(page);
+    await expect(toggle).toBeChecked();
+    await page.reload();
+    await musicPanel(page);
+    await expect(toggle).toBeChecked();
+    await toggle.click();
+    await page.reload();
+    await musicPanel(page);
+    await expect(toggle).not.toBeChecked();
+  });
+
+  test('keeps the music switch between chapters and remembers switching off @cross-browser', async ({
+    page,
+    browserName,
+  }) => {
+    await requireWebAudio(page, browserName);
+    const music = await watchMusic(page);
+    await pasteText(page, 'The tide came in.', 'First chapter');
+    const panel = await musicPanel(page);
+    const toggle = panel.getByRole('switch', { name: 'Background music' });
+    await expect(toggle).not.toBeChecked();
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    expect(await music.started()).toBe(0);
+
+    await pasteText(
+      page,
+      'The gulls went quiet. A lamp was lit. The keeper climbed the stairs. The night was long.',
+      'Second chapter',
+    );
+    await musicPanel(page);
+    await expect(toggle).toBeChecked();
+    expect(await music.started()).toBe(0);
+    await page.keyboard.press('Escape');
+    await play(page);
+    await expect.poll(music.tracks).toBe(1);
+    await musicPanel(page);
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    await expect.poll(music.tracks).toBe(0);
+
+    await page.reload();
+    await musicPanel(page);
+    await expect(toggle).not.toBeChecked();
+    await page.keyboard.press('Escape');
+    await play(page);
+    await waitForActiveSegment(page, 2);
     expect(await music.started()).toBe(0);
   });
 
@@ -121,12 +194,7 @@ test.describe('background music', () => {
     page,
     browserName,
   }) => {
-    const hasWebAudio = await page.evaluate(() => typeof globalThis.AudioContext === 'function');
-    test.skip(
-      browserName === 'webkit' && !hasWebAudio,
-      `Playwright WebKit on ${process.platform} does not expose AudioContext`,
-    );
-    expect(hasWebAudio).toBe(true);
+    await requireWebAudio(page, browserName);
     test.setTimeout(5 * 60_000);
     const music = await watchMusic(page);
     await pasteText(page, 'A short page to open the player.', 'Music joins');

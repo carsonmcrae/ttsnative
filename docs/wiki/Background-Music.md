@@ -13,7 +13,7 @@ bar.
 - **Narration**: how loud the voice is, from 0 to 100 %. It starts at 100 % and is remembered on this
   device. On iPhone and iPad the narration follows the device's own volume buttons instead, and the
   mixer says so.
-- **Background music**: on or off for this narration, its volume, and the track.
+- **Background music**: on or off, its volume, and the track.
 
 ## Turn music on
 
@@ -25,9 +25,15 @@ The music fades in. It plays while the narration plays, fades out when you pause
 the same place when you press play again. Moving to another sentence or section, changing the voice,
 the speed or the pace, and a sleep timer don't interrupt it.
 
-**Music is off again for every new narration.** Opening a different document, reaching the end of the
-document, or closing and reopening TTSNative turns it off. Turn it on again whenever you want it.
-TTSNative remembers which track you chose and how loud you like it, but never turns it on by itself.
+**From 2.9.0, the player remembers the switch on this device.** Music starts off. Turn it on
+once to hear it when you play another chapter or document in the Library. Pausing or finishing
+a chapter stops the music. Reopening the app stays quiet until you play. Turn the switch off to
+keep it off. In 2.8.0 and earlier, turn music on again for each new narration.
+
+The setting belongs to the app or browser profile at this address. A different browser or paired
+phone has its own switch. Clearing site data resets it, and a browser that blocks storage may
+forget it when you close the page. A backup can carry the track and level without turning music
+on. Music can fill gaps between sentences, but your Bluetooth speaker still controls when it sleeps.
 
 ## Choose a track
 
@@ -114,8 +120,10 @@ Exports contain the narration only. Music isn't added to exported files.
 
 ## If something goes wrong
 
-- **"Couldn't play …"**: that track couldn't be loaded. The narration carries on; choose another
-  track or turn music on again.
+- **"Couldn't play …"** means a track couldn't load. Narration carries on. If the selected
+  track failed, music switches off. Pick a different track if needed, then turn music back on.
+- **"The browser blocked music"** means the player needs another tap. Pause and press **Play**
+  or try the preview again. The player keeps your switch setting.
 - **"Background music isn't available in this browser."**: the browser can't play music this way.
   Narration still works. Use a current version of Chrome, Edge, Firefox or Safari.
 - **The music is too loud or too quiet**: adjust the music's volume in the audio mixer, not the

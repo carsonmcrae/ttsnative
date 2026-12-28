@@ -19,9 +19,13 @@ import {
 import type { ContextLike } from '@/lib/audio/webAudio';
 import { MusicEngine } from './engine';
 import { TRACKS, trackSource } from './library';
-import { readMusicChoice, saveMusicChoice } from './preferences';
-import type { PlayerSource } from '@/features/player/follow';
-import type { MusicState } from './session';
+import {
+  readMusicChoice,
+  readMusicEnabled,
+  saveMusicChoice,
+  saveMusicEnabled,
+} from './preferences';
+import type { MusicState, SessionDeps } from './session';
 import { MusicSession } from './session';
 
 interface MusicContextValue {
@@ -52,7 +56,7 @@ async function fetchTrack(url: string): Promise<ArrayBuffer> {
 export function MusicProvider({
   player,
   children,
-}: Readonly<{ player: PlayerSource; children: ReactNode }>) {
+}: Readonly<{ player: SessionDeps['player']; children: ReactNode }>) {
   const [music] = useState(
     () =>
       new MusicSession({
@@ -65,6 +69,7 @@ export function MusicProvider({
           read: () => readMusicChoice(TRACKS.map((track) => track.id)),
           save: saveMusicChoice,
         },
+        enabled: { read: readMusicEnabled, save: saveMusicEnabled },
       }),
   );
   const state = useSyncExternalStore(

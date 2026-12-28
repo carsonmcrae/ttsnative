@@ -122,7 +122,7 @@ function useMediaSession(controller: PlaybackController, state: PlayerState): vo
   useEffect(() => {
     if (!('mediaSession' in navigator)) return undefined;
     const handlers: [MediaSessionAction, () => void][] = [
-      ['play', () => void controller.play()],
+      ['play', () => void controller.play('gesture')],
       ['pause', () => controller.pause()],
       ['previoustrack', () => void controller.previous()],
       ['nexttrack', () => void controller.next()],

@@ -67,6 +67,27 @@ function start(
 }
 
 describe('PlaybackController and its audio element', () => {
+  it('unlocks companions only in an explicit Play gesture, before resuming prepared audio', async () => {
+    const { controller, audio } = start();
+    const unlock = vi.fn();
+    const unsubscribe = controller.onPlayRequest(unlock);
+    await controller.load(BOOK, 0, true);
+    audio.finishSentence();
+    await vi.waitFor(() => expect(controller.getState().status).toBe('playing'));
+    controller.pause();
+    await controller.play();
+    expect(unlock).not.toHaveBeenCalled();
+    controller.pause();
+    audio.play.mockClear();
+    const resume = controller.toggle();
+    expect(unlock).toHaveBeenCalledBefore(audio.play);
+    await resume;
+    unsubscribe();
+    controller.pause();
+    await controller.play('gesture');
+    expect(unlock).toHaveBeenCalledTimes(1);
+  });
+
   it('clamps time seeks to the prepared clip and ignores nonfinite seeks', async () => {
     const { controller, audio } = start();
     await controller.load(BOOK, 0, false);

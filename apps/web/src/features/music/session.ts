@@ -2,45 +2,45 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Decide when background music plays, following the narration player from outside.
- * Scope: Holds the music state of this narration session (on/off, track, volume, preview, loading,
- *   error). A session is one document in the player: music is off whenever a different document (or
- *   none) is loaded and when the narration ends, and only an explicit choice turns it on. The chosen
- *   track plays while the narration plays or fetches its next sentence and pauses with it; previews
- *   last up to 20 seconds; each change gets its own fade. Track and volume are saved, "on" never.
+ * Scope: Keep the listener's switch across books, pause and finish in sync with narration, and
+ *   give assigned music priority over bundled tracks. Previews last up to 20 seconds.
  * Does NOT belong: Web Audio (engine.ts), the narration state machine (controller.ts) or UI.
  */
-import type { PlayerState } from '@/features/player/controller';
+import type { PlaybackController, PlayerState } from '@/features/player/controller';
 import type { PlayerSource } from '@/features/player/follow';
 import { followPlayer } from '@/features/player/follow';
-import type { EngineEvents, MusicTarget } from './engine';
+import type { EngineEvents, MusicFailure, MusicTarget } from './engine';
 import type { MusicTrack } from './library';
 import { clampVolume } from '@/lib/deviceSettings';
 import type { MusicChoice } from './preferences';
 
 export interface MusicEngineLike {
+  unlock(): void;
   play(target: MusicTarget | null, fade: number): void;
   setVolume(volume: number): void;
   dispose(): void;
 }
 
 export interface MusicState {
-  /** Music is on for this narration. */
+  /** The device's music switch, independent of whether the player is speaking. */
   enabled: boolean;
+  saveFailed: boolean;
   trackId: string;
   assignedTitle?: string | null;
   /** 0–100 %. */
   volume: number;
   previewId: string | null;
   loadingId: string | null;
-  error: { trackId: string; message: string } | null;
+  error: { trackId: string; message: string; blocked?: boolean } | null;
 }
 
 export interface SessionDeps {
-  player: PlayerSource;
+  player: PlayerSource & Pick<PlaybackController, 'onPlayRequest'>;
   tracks: readonly MusicTrack[];
   source: (track: MusicTrack) => Pick<MusicTarget, 'chunks' | 'edgeFrames'>;
   createEngine: (events: EngineEvents) => MusicEngineLike;
   choice: { read: () => MusicChoice; save: (choice: MusicChoice) => void };
+  enabled: { read: () => boolean; save: (enabled: boolean) => boolean };
 }
 
 /** Seconds each kind of change takes: gentle, but quick to get out of the way of a pause. */
@@ -63,6 +63,7 @@ export class MusicSession {
   private readonly listeners = new Set<(state: MusicState) => void>();
   private readonly engine: MusicEngineLike;
   private documentId: string | null;
+  private resolvedDocument: string | null = null;
   private lastStatus: PlayerState['status'];
   /** The track last handed to the engine (null: silence), so repeated player updates cost nothing. */
   private heard: string | null = null;
@@ -70,7 +71,14 @@ export class MusicSession {
 
   constructor(private readonly deps: SessionDeps) {
     const choice = deps.choice.read();
-    this.state = { enabled: false, ...choice, previewId: null, loadingId: null, error: null };
+    this.state = {
+      ...choice,
+      enabled: deps.tracks.length > 0 && deps.enabled.read(),
+      saveFailed: false,
+      previewId: null,
+      loadingId: null,
+      error: null,
+    };
     const player = deps.player.getState();
     this.documentId = player.document?.id ?? null;
     this.lastStatus = player.status;
@@ -83,13 +91,19 @@ export class MusicSession {
 
   /** Follow the narration player; the returned function silences the music and lets go of it. */
   attach(): () => void {
+    const stopUnlock = this.deps.player.onPlayRequest(() => {
+      if (this.state.error?.blocked) this.set({ error: null });
+      const { enabled, trackId, assignedTitle } = this.state;
+      if (enabled && !assignedTitle && this.track(trackId)) this.engine.unlock();
+    });
     return followPlayer(
       this.deps.player,
       (player) => this.follow(player),
       () => {
+        stopUnlock();
         clearTimeout(this.previewTimer);
         this.heard = null;
-        this.set({ enabled: false, previewId: null });
+        this.set({ previewId: null });
         this.engine.dispose();
       },
     );
@@ -106,12 +120,15 @@ export class MusicSession {
 
   setEnabled(enabled: boolean): void {
     if (enabled === this.state.enabled) return;
-    this.set({ enabled, error: null });
+    this.set({ enabled, saveFailed: !this.deps.enabled.save(enabled), error: null });
     this.sync(enabled ? FADES.on : FADES.off);
   }
 
-  setAssignedTitle(title: string | null): void {
-    if ((this.state.assignedTitle ?? null) === title) return;
+  /** A pending lookup must not briefly play the bundled track under an assigned recording. */
+  setAssignment(documentId: string | null, title: string | null): void {
+    if (this.resolvedDocument === documentId && (this.state.assignedTitle ?? null) === title)
+      return;
+    this.resolvedDocument = documentId;
     this.set({ assignedTitle: title });
     this.sync(FADES.change);
   }
@@ -148,10 +165,9 @@ export class MusicSession {
     const ended = player.status === 'ended' && this.lastStatus !== 'ended';
     this.lastStatus = player.status;
     if (documentId !== this.documentId || ended) {
-      // Another document (or none) is a new narration, and a finished one is over: either way the
-      // music goes off and waits to be turned on again.
       this.documentId = documentId;
-      if (this.state.enabled) this.set({ enabled: false });
+      clearTimeout(this.previewTimer);
+      if (this.state.previewId) this.set({ previewId: null });
       this.sync(ended ? FADES.end : FADES.off);
     } else {
       // The player reports a pause only when the listener (or a sleep timer, or an error) stops
@@ -161,10 +177,15 @@ export class MusicSession {
   }
 
   private target(): MusicTarget | null {
+    if (this.state.error?.blocked) return null;
     const { previewId, enabled, trackId } = this.state;
     const id =
       previewId ??
-      (enabled && !this.state.assignedTitle && narrating(this.deps.player.getState())
+      (enabled &&
+      this.documentId &&
+      this.documentId === this.resolvedDocument &&
+      !this.state.assignedTitle &&
+      narrating(this.deps.player.getState())
         ? trackId
         : null);
     const track = id === null ? undefined : this.track(id);
@@ -179,7 +200,15 @@ export class MusicSession {
     this.engine.play(target, fade);
   }
 
-  private fail(trackId: string, reason: 'unavailable' | 'failed'): void {
+  private fail(trackId: string, reason: MusicFailure): void {
+    clearTimeout(this.previewTimer);
+    if (reason === 'blocked') {
+      const message =
+        'The browser blocked music. Pause and press Play to retry, or try the preview again.';
+      this.set({ error: { trackId, message, blocked: true }, previewId: null });
+      this.sync(0);
+      return;
+    }
     const title = this.track(trackId)?.title ?? 'this track';
     const message =
       reason === 'unavailable'
@@ -187,8 +216,10 @@ export class MusicSession {
         : `Couldn’t play “${title}”. The narration carries on.`;
     // A failed preview gives way to the chosen track; a failed chosen track turns music off.
     const keepOn = reason === 'failed' && trackId !== this.state.trackId && this.state.enabled;
-    clearTimeout(this.previewTimer);
-    this.set({ error: { trackId, message }, previewId: null, enabled: keepOn });
+    // When the switch goes off, don't quietly turn a failed track back on after a restart.
+    const saveFailed =
+      this.state.enabled === keepOn ? this.state.saveFailed : !this.deps.enabled.save(false);
+    this.set({ error: { trackId, message }, previewId: null, enabled: keepOn, saveFailed });
     this.sync(FADES.off);
   }
 

@@ -3,7 +3,7 @@
 /**
  * Purpose: The audio mixer in the player: one button that opens every sound level in one place.
  * Scope: Narration volume (saved on this device; disabled with an explanation where the device sets
- *   it), the background-music channel (on/off for this narration, volume, track, library) and the
+ *   it), the background-music channel (device switch, volume, track, library) and the
  *   sound-effects channel (on/off, volume). The button says and shows what is on.
  * Does NOT belong: Applying levels (PlaybackController.setVolume, the music session) or the library
  *   dialog's contents (MusicLibrary).

@@ -31,6 +31,7 @@ type Listener = (state: PlayerState) => void;
 export class PlaybackController {
   private state: PlayerState;
   private readonly listeners = new Set<Listener>();
+  private readonly playRequests = new Set<() => void>();
   private readonly cache = new Map<number, CacheEntry>();
   private generation = 0;
   // Pause cancels a play attempt while allowing any pending sentence to finish preparing.
@@ -77,6 +78,12 @@ export class PlaybackController {
     return () => this.listeners.delete(listener);
   }
 
+  /** Give companion audio the Play gesture before an async media.play() can consume it. */
+  onPlayRequest(listener: () => void): () => void {
+    this.playRequests.add(listener);
+    return () => this.playRequests.delete(listener);
+  }
+
   getState(): PlayerState {
     return this.state;
   }
@@ -97,9 +104,10 @@ export class PlaybackController {
     return this.goTo(startIndex, autoplay);
   }
 
-  async play(): Promise<void> {
+  async play(intent: 'gesture' | 'automatic' = 'automatic'): Promise<void> {
     const { document, status, segmentIndex } = this.state;
     if (!document) return;
+    if (intent === 'gesture') for (const listener of this.playRequests) listener();
     if (status === 'ended') {
       await this.goTo(0, true);
       return;
@@ -124,7 +132,7 @@ export class PlaybackController {
       this.pause();
       return Promise.resolve();
     }
-    return this.play();
+    return this.play('gesture');
   }
 
   next(): Promise<void> {

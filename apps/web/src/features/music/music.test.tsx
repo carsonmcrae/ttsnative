@@ -163,7 +163,7 @@ describe('Background music in the audio mixer', () => {
     const panel = await openMusic();
     const toggle = within(panel).getByRole('switch', { name: 'Background music' });
     expect(toggle).not.toBeChecked();
-    expect(within(panel).getByText(/off again for the next one/)).toBeInTheDocument();
+    expect(toggle).toHaveAccessibleDescription(/This device remembers the switch across books/);
     expect(contexts).toHaveLength(0);
     const narration = { play: media.play.mock.calls.length, pause: media.pause.mock.calls.length };
 
@@ -300,6 +300,8 @@ describe('Background music in the audio mixer', () => {
       'Couldn’t play “Harbour Lights”. The narration carries on.',
     );
     expect(within(panel).getByRole('switch', { name: 'Background music' })).not.toBeChecked();
+    expect(within(panel).getByText(/Music is off. Turn it on to retry/)).toBeVisible();
+    expect(localStorage.getItem('ltts.musicEnabled')).toBeNull();
     expect(within(player).getByRole('button', { name: 'Pause' })).toBeInTheDocument();
   });
 
@@ -328,6 +330,31 @@ describe('Background music in the audio mixer', () => {
     expect(diagnostics).not.toContain('Quiet Study');
   });
 
+  it('retains permission after autoplay is blocked and retries from the next Play gesture', async () => {
+    localStorage.setItem('ltts.musicEnabled', 'true');
+    const allowed = AudioContext;
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        constructor() {
+          throw new DOMException('Gesture needed', 'NotAllowedError');
+        }
+      },
+    );
+    music();
+    const { user, press, openMusic, waitForPlaying } = await openReader();
+    await press('Play');
+    const panel = await openMusic();
+    expect(within(panel).getByRole('switch', { name: 'Background music' })).toBeChecked();
+    expect(within(panel).getByRole('alert')).toHaveTextContent(/Pause and press Play to retry/);
+    expect(localStorage.getItem('ltts.musicEnabled')).toBe('true');
+    await user.keyboard('{Escape}');
+    vi.stubGlobal('AudioContext', allowed);
+    await press('Pause');
+    await press('Play');
+    await waitForPlaying(1);
+  });
+
   it('says so in a browser without Web Audio', async () => {
     vi.stubGlobal('AudioContext', undefined);
     music();
@@ -339,19 +366,54 @@ describe('Background music in the audio mixer', () => {
     );
   });
 
-  it('remembers the track and volume but starts the next session without music', async () => {
+  it('restores the switch, track and volume but starts audio only when the listener plays', async () => {
     localStorage.setItem('ltts.music', JSON.stringify({ trackId: 'forest', volume: 30 }));
     music();
     const first = await openReader();
     await first.toggleMusic();
     first.unmount();
-    const panel = await (await openReader()).openMusic();
-    expect(within(panel).getByRole('switch', { name: 'Background music' })).not.toBeChecked();
+    const next = await openReader();
+    const panel = await next.openMusic();
+    expect(within(panel).getByRole('switch', { name: 'Background music' })).toBeChecked();
     expect(within(panel).getByText('Forest Rain')).toBeInTheDocument();
     expect(within(panel).getByRole('slider', { name: 'Music volume' })).toHaveAttribute(
       'aria-valuenow',
       '30',
     );
+    expect(contexts).toHaveLength(0);
+    await next.user.keyboard('{Escape}');
+    await next.press('Play');
+    await next.waitForPlaying(1);
+    await next.press('Pause');
+    const context = contexts[0]!;
+    context.state = 'suspended';
+    next.media.play.mockClear();
+    await next.press('Play');
+    expect(context.resume).toHaveBeenCalledBefore(next.media.play);
+    await next.waitForPlaying(1);
+    await next.toggleMusic();
+    next.unmount();
+    const off = await openReader();
+    await off.press('Play');
+    const mixer = await off.openMusic();
+    expect(within(mixer).getByRole('switch', { name: 'Background music' })).not.toBeChecked();
+    expect(contexts).toHaveLength(1);
+  });
+
+  it('warns about blocked storage and still applies the switch in memory', async () => {
+    music();
+    const { user, toggleMusic, press, waitForPlaying } = await openReader();
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Blocked', 'SecurityError');
+    });
+    const panel = await toggleMusic();
+    const toggle = within(panel).getByRole('switch', { name: 'Background music' });
+    expect(toggle).toBeChecked();
+    expect(toggle).toHaveAccessibleDescription(/Couldn’t save this change/);
+    await user.keyboard('{Escape}');
+    await press('Play');
+    await waitForPlaying(1);
+    expect(localStorage.getItem('ltts.musicEnabled')).toBeNull();
   });
 
   it('offers no music channel when the build has no tracks', async () => {

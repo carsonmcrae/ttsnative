@@ -10,7 +10,7 @@ is left. The decision itself is
 | ------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `features/music/engine.ts`                  | Web Audio player: a track as chunks on one timeline, crossfaded joins, fades, pause, cleanup. |
 | `features/music/session.ts`                 | When music plays: follows the narration player; owns on/off, track, volume, preview.          |
-| `features/music/preferences.ts`             | Track and volume per device (`ltts.music`); "on" is never stored.                             |
+| `features/music/preferences.ts`             | Local track and level (`ltts.music`) and separate opt-in (`ltts.musicEnabled`).               |
 | `features/music/library.ts`, `library.json` | The catalogue: chunks, length, category, source, licence and its evidence, edits, SHA-256.    |
 | `features/music/MusicProvider.tsx`          | One session per app, mounted inside the narration `PlayerProvider`.                           |
 | `features/music/MusicChannel.tsx`           | The mixer's music channel: switch, volume, track, **Browse**.                                 |
@@ -39,9 +39,11 @@ subscribes to `PlaybackController`'s state and never touches the narration eleme
   its end; the controller ignores that one (`media.ended` is set), so the player never reports
   "paused" between sentences. No timer is involved: the distinction comes from the element's own
   `ended` flag, not from how quickly the next sentence starts.
-- **A narration session** is one document in the player. Loading a different document (or none),
-  reaching the end (`ended`), or reloading or restarting the app turns music off. Pausing, resuming,
-  seeking and replaying from a sentence of the same document keep it.
+- **The switch** defaults to off. From 2.9.0 an explicit opt-in survives a new document, the end
+  of narration and a reload on the same origin. Only the mixer switch can opt in. A failed
+  selected track switches it off again.
+  Closing or finishing a document stops the track. A saved choice alone cannot start playback.
+  Keep the switch out of device backups so restoring a track or level cannot opt in to music.
 
 Fades: on 1.5 s, off 1.2 s, pause 0.4 s, resume 1 s, track change 2 s (crossfade), end 2.5 s,
 preview 0.6 s. The music volume is one gain node after every track, ramped over 80 ms.
@@ -56,7 +58,7 @@ One button in the player opens every level. Each channel is a `VolumeControl`:
   element's volume and reading it back, and then disables the slider with an explanation. Routing the
   narration through Web Audio to work around it was rejected (ADR-18: a suspended context would
   silence the narration).
-- **Background music**: its switch (off for every narration), volume, track and library.
+- **Background music**: its switch (off by default), volume, track and library.
 
 ### Contract for sound effects (`feat/sound-effects`, ADR-22)
 

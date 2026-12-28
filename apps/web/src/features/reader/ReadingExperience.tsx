@@ -51,7 +51,7 @@ const name = (text: string): ReactNode => <span className="whitespace-nowrap">{t
 
 const trackOf = (music: PresetMusic) => TRACKS.find((track) => track.id === music.trackId);
 
-/** Choose the recommended track and level on this device; music stays off until the reader turns it on. */
+/** Choose the recommended track and level without changing this device's music switch. */
 function acceptTrack(session: MusicSession, music: PresetMusic): void {
   if (!trackOf(music)) return;
   session.selectTrack(music.trackId);
@@ -92,7 +92,8 @@ function MusicRecommendation({ music }: Readonly<{ music: PresetMusic }>) {
           <RecommendedTrack music={music} />
         </div>
         <p className="text-xs text-subtle">
-          {music.note ? `${music.note} ` : ''}Music stays off until you turn it on in the player.
+          {music.note ? `${music.note} ` : ''}Use the audio mixer to turn background music on or
+          off.
         </p>
       </dd>
     </div>

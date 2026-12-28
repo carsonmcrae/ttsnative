@@ -16,6 +16,26 @@ beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
 afterEach(() => vi.useRealTimers());
 
 describe('MusicEngine lifecycle', () => {
+  it('unlocks without starting sound, fetching a track or disturbing a running one', async () => {
+    const { engine, context, fetchTrack, onError } = setup();
+    engine.unlock();
+    expect(fetchTrack).not.toHaveBeenCalled();
+    expect(context().sources).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(5000);
+    context().resume.mockRejectedValueOnce(new DOMException('Gesture blocked', 'NotAllowedError'));
+    engine.unlock();
+    await flush();
+    expect(onError).not.toHaveBeenCalled();
+    engine.unlock();
+    expect(context().state).toBe('running');
+    engine.play(A, 1);
+    engine.unlock();
+    await flush();
+    engine.unlock();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(context().suspend).toHaveBeenCalledTimes(1);
+  });
+
   it('has nothing to stop before anything played', async () => {
     const { engine, contexts } = setup();
     engine.play(null, 1);
@@ -198,6 +218,8 @@ describe('MusicEngine lifecycle', () => {
     const { engine, onError } = setup(() => {
       throw new ReferenceError('AudioContext is not defined');
     });
+    engine.unlock();
+    expect(onError).not.toHaveBeenCalled();
     engine.play(A, 1);
     expect(onError).toHaveBeenCalledWith('a', 'unavailable');
   });
@@ -236,6 +258,20 @@ describe('MusicEngine lifecycle', () => {
     engine.dispose();
     await flush();
     expect(context().close).toHaveBeenCalled();
+  });
+
+  it('reports a blocked resume only for the still-suspended current track', async () => {
+    const { engine, context, onError } = setup();
+    engine.unlock();
+    context().state = 'suspended';
+    context().resume.mockRejectedValue(new DOMException('No gesture', 'NotAllowedError'));
+    engine.play(A, 1);
+    await flush();
+    expect(onError).toHaveBeenCalledWith('a', 'blocked');
+    engine.play(B, 1);
+    context().state = 'running';
+    await flush();
+    expect(onError).toHaveBeenCalledTimes(1);
   });
 
   it('shares one download between requests for the same chunk', async () => {

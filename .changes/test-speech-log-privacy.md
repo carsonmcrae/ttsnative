@@ -6,12 +6,13 @@ phone: changed
 website: pending-release
 docs: changed
 macos: changed
-ios: limited: the standalone reader uses installed device voices and system volume
-android: limited: the standalone reader uses installed device voices and system volume
+ios: limited: the standalone reader uses installed device voices and system volume without the Library music mixer
+android: limited: the standalone reader uses installed device voices and system volume without the Library music mixer
 ---
 
 ## New
 
+- Turn background music on or off once and the Library remembers your choice on this device.
 - Adjust narration volume directly in Simple TTS and keep the same setting when you return to the Library.
 
 ## Improved

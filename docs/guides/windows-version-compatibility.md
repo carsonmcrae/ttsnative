@@ -27,6 +27,8 @@ Exported audio and original files can be opened independently where their format
 The [format guide](../../README.md#supported-formats) describes the reader's current limits.
 
 The planned 2.9.0 speech changes keep the existing library, voice and manuscript formats.
+The player stores the background music switch separately on this device. Older versions ignore it
+and still read the track and volume. Device backups leave the switch alone.
 The Simple TTS slider shares the existing device volume setting. The newer engine and speech
 levels use fresh generated audio, so the first playback may take longer. An earlier version
 uses its own synthesis behavior and can sound different for the same saved take. Existing
