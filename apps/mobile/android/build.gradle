@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carson McRae
+/**
+ * Purpose: Assemble an offline Android preview using the installed platform SDK.
+ * Scope: Compile Java, bundle the shared client, align the APK and leave signing to the developer.
+ * Does NOT belong: Provisioning signing identities or publishing artifacts.
+ */
+
+import groovy.json.JsonSlurper
+
+def android = file(System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: "missing-sdk")
+def platform = new File(android, "platforms/android-36/android.jar")
+def tools = new File(android, "build-tools/36.0.0")
+def release = new JsonSlurper().parse(file("../../../package.json")).version
+def buildNumber = System.getenv("GITHUB_RUN_NUMBER") ?: "1"
+def tool = { name -> new File(tools, name + (File.separator == '\\' ? (name == 'd8' ? '.bat' : '.exe') : '')) }
+def out = layout.buildDirectory.get().asFile
+
+tasks.register("compilePhone", JavaCompile) {
+    source = fileTree("src") { include "**/*.java" }
+    classpath = files(platform)
+    destinationDirectory = new File(out,"classes")
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+tasks.register("dexPhone", Exec) {
+    dependsOn "compilePhone"
+    doFirst {
+        new File(out,"dex").mkdirs()
+        commandLine([tool('d8'), "--lib", platform, "--min-api", "30", "--output", new File(out,"dex")] +
+            fileTree(new File(out,'classes')).matching { include '**/*.class' }.files.sort())
+    }
+}
+tasks.register("prepareIcon", Copy) {
+    from "../../../brand/png/ttsnative-app-icon-192.png"
+    into new File(out,"res/drawable-xxxhdpi")
+    rename { "icon.png" }
+}
+tasks.register("phoneResources", Exec) {
+    dependsOn "prepareIcon"
+    commandLine tool("aapt2"), "compile", "--dir", new File(out,"res"), "-o", new File(out,"res.zip")
+}
+tasks.register("linkPhone", Exec) {
+    dependsOn "phoneResources"
+    doFirst {
+        if (!file("../dist/reader.js").isFile()) throw new GradleException("Build the mobile reader first")
+    }
+    commandLine tool("aapt2"), "link", "-o", new File(out,"base.apk"), "-I", platform,
+        "--manifest", file("AndroidManifest.xml"), "-A", file("../dist"),
+        "--version-name", release, "--version-code", buildNumber, new File(out,"res.zip")
+}
+tasks.register("bundlePhone", Zip) {
+    dependsOn "linkPhone", "dexPhone"
+    archiveFileName = "unsigned.apk"
+    destinationDirectory = out
+    from { zipTree(new File(out,"base.apk")) }
+    from new File(out,"dex")
+}
+tasks.register("assemble", Exec) {
+    dependsOn "bundlePhone"
+    commandLine tool("zipalign"), "-f", "4", new File(out,"unsigned.apk"), new File(out,"TTSNative.apk")
+}

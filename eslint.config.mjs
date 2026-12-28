@@ -57,7 +57,7 @@ export default defineConfig(
     },
   },
   {
-    files: ['apps/web/src/**/*.{ts,tsx}'],
+    files: ['apps/{web,mobile}/src/**/*.{ts,tsx}'],
     plugins: {
       // Type-only cast: the plugin's own typings nest `configs.flat`, which ESLint's Plugin type
       // does not allow; the runtime object is a valid plugin.
@@ -86,7 +86,7 @@ export default defineConfig(
   {
     // React components: JSX conditionals count toward cyclomatic complexity and Prettier wraps
     // JSX generously, so components get a slightly higher, still enforced, ceiling than logic.
-    files: ['apps/web/src/**/*.tsx'],
+    files: ['apps/{web,mobile}/src/**/*.tsx'],
     rules: {
       complexity: ['error', { max: 20 }],
       'max-lines-per-function': ['error', { max: 200, skipBlankLines: true, skipComments: true }],
@@ -98,7 +98,7 @@ export default defineConfig(
     languageOptions: { globals: { ...globals.browser } },
   },
   {
-    files: ['apps/web/src/**/*.test.{ts,tsx}', 'apps/web/src/test/**', 'tests/**'],
+    files: ['apps/{web,mobile}/src/**/*.test.{ts,tsx}', 'apps/web/src/test/**', 'tests/**'],
     rules: { 'max-lines-per-function': 'off', '@typescript-eslint/no-floating-promises': 'off' },
   },
   {

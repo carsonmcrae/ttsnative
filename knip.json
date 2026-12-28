@@ -11,6 +11,7 @@
         "apps/desktop/splash/splash.js",
         "scripts/release/*.mjs",
         "scripts/desktop/*.mjs",
+        "scripts/mobile/*.mjs",
         "scripts/**/*.test.mjs"
       ],
       "ignoreDependencies": ["vite", "@tauri-apps/cli"]
@@ -18,6 +19,9 @@
     "apps/web": {
       "ignore": ["src/api/schema.gen.ts"],
       "entry": ["public/audio/capture-worklet.js", "public/sw.js"]
+    },
+    "apps/mobile": {
+      "entry": ["src/main.tsx", "tests/*.spec.ts"]
     }
   },
   "ignoreUnresolved": ["../../.tools/server-requirements.txt"]

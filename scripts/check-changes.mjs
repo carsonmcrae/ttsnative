@@ -9,6 +9,7 @@
  *   CHANGELOG. A prepared version can add readiness evidence without altering the build inputs.
  * Does NOT belong: Version consistency across files (check-version.mjs).
  */
+import { deliveryProblems } from './mobile/delivery.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
@@ -70,7 +71,17 @@ function checkOrdinaryPr(base, diff) {
   // it changes, so the declaration can't be ticked and ignored.
   const declared = diff
     .filter(({ status, file }) => status !== 'D' && isChangeFile(file))
-    .map(({ file }) => parseChange(file, readFileSync(path.join(repoRoot, file), 'utf8')));
+    .map(({ file }) => {
+      const text = readFileSync(path.join(repoRoot, file), 'utf8');
+      problems.push(
+        ...deliveryProblems(
+          file,
+          text,
+          diff.filter((change) => change.status !== 'D').map((change) => change.file),
+        ),
+      );
+      return parseChange(file, text);
+    });
   problems.push(
     ...declarationProblems(
       declared,

@@ -1,0 +1,50 @@
+// @ts-check
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carson McRae
+/**
+ * Purpose: Audit the platform-only phone modules as part of the advisory gate.
+ * Scope: Keep the build free of untracked native libraries and external package sources.
+ * Does NOT belong: Approving new dependencies or suppressing advisory reports.
+ */
+
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { repoRoot } from '../lib/paths.mjs';
+import { BootstrapError } from '../lib/log.mjs';
+
+/** @param {string} apple @param {string} android @param {string} settings */
+export function checkNativeSources(apple, android, settings) {
+  if (
+    !/dependencies:\s*\[\s*\]/.test(apple) ||
+    /\.package\s*\(|\.binaryTarget\s*\(|\.plugin\s*\(|https?:/.test(apple)
+  )
+    throw new BootstrapError('Swift libraries require locked inventory and advisory coverage.');
+  if (
+    !settings.includes('RepositoriesMode.FAIL_ON_PROJECT_REPOS') ||
+    /\b(?:dependencies|plugins|buildscript|repositories|flatDir|classpath\s+['"]|apply\s+from)\b|https?:/.test(
+      android + '\n' + settings,
+    )
+  )
+    throw new BootstrapError('Android packages require Maven advisory coverage.');
+}
+export function auditMobile() {
+  const folder = path.join(repoRoot, 'apps', 'mobile');
+  /** @param {string} key */
+  const source = (key) => readFileSync(path.join(folder, key), 'utf8');
+  checkNativeSources(
+    source('ios/Package.swift'),
+    source('android/build.gradle'),
+    source('android/settings.gradle'),
+  );
+  for (const dir of ['ios', 'android']) {
+    const files = readdirSync(path.join(folder, dir), { recursive: true, encoding: 'utf8' });
+    if (
+      files.some(
+        (name) =>
+          !/(^|[\\/])(build|\.build|\.gradle)[\\/]/.test(name) &&
+          /\.(?:aar|jar|framework|xcframework|dylib|so)$|Package\.resolved$/i.test(name),
+      )
+    )
+      throw new BootstrapError('Untracked native binary or package lock in the phone project.');
+  }
+}

@@ -80,3 +80,20 @@ CI holds these to account:
 Write only what the pull request really changes, and only claim a fix you verified.
 
 See [docs/guides/release-process.md](../docs/guides/release-process.md) for the whole release flow.
+
+## Native previews
+
+A pull request with a **New** entry also declares `macos`, `ios` and `android`. Use `changed`
+for an implementation in that client or portable code it consumes. Use `limited: <why>`
+for an omitted feature or narrower behavior. State which tier gets the feature in the guide.
+The phone browser field above still describes the existing home network interface.
+
+```yaml
+macos: changed
+ios: changed
+android: limited: requires a local voice installer supported only on Apple devices
+```
+
+All three native builds must stay buildable on the same revision. Feature declarations
+are checked against implementation paths in pull requests. Test behavior in each client
+before claiming parity. See [on-device phone previews](../docs/guides/mobile.md).

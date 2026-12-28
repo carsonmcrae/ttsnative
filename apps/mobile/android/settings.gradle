@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carson McRae
+/**
+ * Purpose: Declare the local Android SDK build.
+ * Scope: Forbid external package sources for this platform-only module.
+ * Does NOT belong: Downloading Android SDKs.
+ */
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+}
+rootProject.name = 'TTSNative'
