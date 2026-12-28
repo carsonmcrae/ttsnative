@@ -12,11 +12,12 @@
  */
 import { FolderOpen, History, RefreshCw, ScrollText, Sparkles } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { ErrorReference } from '@/components/ui/ErrorReference';
 import { Badge, StatusRegion } from '@/components/ui/Feedback';
 import { WebLink } from '@/components/ui/WebLink';
-import { desktop } from '@/lib/desktop';
+import { desktop, isMacPreview } from '@/lib/desktop';
 import { reportError } from '@/lib/errorReports';
 import {
   RELEASES_URL,
@@ -57,6 +58,22 @@ function status(updates: Updates): string {
 function DesktopControls() {
   const updates = useUpdates();
   const [open, setOpen] = useState(false);
+  if (isMacPreview()) {
+    return (
+      <div className="flex flex-col gap-3">
+        <p>
+          macOS preview. Automatic updates and in-app data erasure are unavailable. Back up your
+          library before replacing this build.
+        </p>
+        <Link className="underline" to="/settings#backup-recovery">
+          Backup &amp; recovery
+        </Link>
+        <Button variant="ghost" onClick={() => void desktop.openFolder('logs')}>
+          Open log folder
+        </Button>
+      </div>
+    );
+  }
   const store = fromStore(updates);
   const failed = !store && !updates.checking && updates.result?.status === 'failed';
   return (
@@ -137,7 +154,7 @@ function DesktopControls() {
 export function AboutUpdates({ version }: Readonly<{ version: string }>) {
   const updates = useUpdates();
   const [history, setHistory] = useState<string | false>(false);
-  const development = isDevelopmentBuild(version);
+  const development = isMacPreview() || isDevelopmentBuild(version);
   const current = notesFor(baseVersion(version));
   const available = updates.available
     ? parseReleaseMarkdown(

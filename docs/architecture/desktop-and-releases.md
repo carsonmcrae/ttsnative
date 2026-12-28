@@ -235,9 +235,9 @@ none` and its entries (see `.changes/README.md`). Separate files never conflict,
 
 - **No Authenticode signature yet**: SmartScreen will warn until a certificate is in place and the
   installer earns reputation.
-- **Windows 11 x64 only.** The shell, runtime builder and installer are separate modules
-  (`apps/desktop`, `scripts/desktop`), so macOS (`.app`/`.dmg`) and Linux (AppImage) builds can be added
-  later; none is advertised.
+- **Windows 11 x64 distribution only.** The [Apple Silicon developer preview](../guides/macos-preview.md)
+  uses the same Tauri shell, reader and server. It has its own local identifier and no public
+  channel. Linux packaging remains future work.
 - **No beta channel.** Pre-release tags aren't built by the release workflow; the updater follows stable
   releases only.
 - **Transitive Rust crates** aren't held to the 14-day cool-down (Cargo has no such setting); direct

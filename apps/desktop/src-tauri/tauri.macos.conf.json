@@ -1,0 +1,13 @@
+{
+  "identifier": "com.ttsnative.desktop.macpreview",
+  "bundle": {
+    "targets": ["app"],
+    "resources": [],
+    "createUpdaterArtifacts": false,
+    "macOS": {
+      "minimumSystemVersion": "14.0",
+      "signingIdentity": "-"
+    }
+  },
+  "plugins": { "updater": null }
+}

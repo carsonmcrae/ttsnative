@@ -37,6 +37,7 @@
     "release:amend": "node scripts/release/amend.mjs",
     "release:gate": "node scripts/release/gate.mjs",
     "desktop:build": "node scripts/desktop/build.mjs",
+    "desktop:mac": "node scripts/desktop/mac-build.mjs",
     "desktop:runtime": "node scripts/desktop/build-runtime.mjs",
     "desktop:store": "node scripts/desktop/build.mjs --store",
     "desktop:smoke-test": "node scripts/desktop/smoke-test.mjs",

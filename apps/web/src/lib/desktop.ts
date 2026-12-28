@@ -51,6 +51,11 @@ export interface OpenDocumentsResult {
   overflowed: boolean;
 }
 
+/** Only the macOS preview supplies native window chrome and disables both Windows channels. */
+export function isMacPreview(): boolean {
+  return (globalThis as { __TTSNATIVE_MAC_PREVIEW__?: boolean }).__TTSNATIVE_MAC_PREVIEW__ === true;
+}
+
 export function isDesktop(): boolean {
   return (globalThis as { __TTSNATIVE_DESKTOP__?: boolean }).__TTSNATIVE_DESKTOP__ === true;
 }

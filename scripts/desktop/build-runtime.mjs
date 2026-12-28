@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Assemble the runtime the Windows desktop app bundles: everything the core reader needs, so
+ * Purpose: Assemble the runtime the desktop apps bundle: everything the core reader needs, so
  *   users install no developer tools.
  * Scope: Into apps/desktop/runtime/: Python (the exact version in apps/desktop/runtime.json, installed
  *   by the checksum-pinned uv, which verifies it) with the server's locked, hash-checked packages and
  *   the `ltts` package, byte-compiled; the Visual C++ runtime, checked against every DLL the runtime
  *   loads (cpp-runtime.mjs); the web UI; the voice-cloning worker's project (installed on request);
  *   the pinned uv; and the Kokoro model, SHA-256 verified (cached in .tools/desktop-cache).
- *   Usage: `node scripts/desktop/build-runtime.mjs` after `npm run build` (Windows only).
+ *   Usage: `node scripts/desktop/build-runtime.mjs` after `npm run build` (Windows or Apple Silicon preview).
  * Does NOT belong: Building the installer (build.mjs) or the desktop shell (apps/desktop/src-tauri).
  */
 import { spawnSync } from 'node:child_process';
@@ -31,6 +31,8 @@ import { readToolchain, repoRoot, serverDir, toolsDir, webDir } from '../lib/pat
 import { resolveUv } from '../lib/uv.mjs';
 import { bundleCppRuntime, checkRuntimeDlls } from './cpp-runtime.mjs';
 
+const mac = process.platform === 'darwin';
+const uvName = mac ? 'uv' : 'uv.exe';
 const desktopDir = path.join(repoRoot, 'apps', 'desktop');
 const out = path.join(desktopDir, 'runtime');
 const cache = path.join(toolsDir, 'desktop-cache');
@@ -61,7 +63,7 @@ async function pinnedUv() {
   delete process.env.LTTS_UV_PATH;
   process.env.LTTS_UV_PINNED_ONLY = '1';
   const uv = await resolveUv();
-  const expected = path.join(toolsDir, 'uv', readToolchain().uv.version, 'uv.exe');
+  const expected = path.join(toolsDir, 'uv', readToolchain().uv.version, uvName);
   if (path.resolve(uv) !== expected)
     throw new BootstrapError(`Expected the pinned uv at ${expected}.`);
   return uv;
@@ -80,12 +82,14 @@ function installPython(uv) {
   run(uv, ['python', 'install', manifest.python, '--no-bin', '--no-registry'], {
     UV_PYTHON_INSTALL_DIR: pythons,
   });
+  const platform = mac ? 'macos-aarch64' : 'windows-x86_64';
   const folder = readdirSync(pythons).find((name) =>
-    name.startsWith(`cpython-${manifest.python}-windows-x86_64`),
+    name.startsWith(`cpython-${manifest.python}-${platform}`),
   );
   if (!folder) throw new BootstrapError(`uv did not install Python ${manifest.python}.`);
   const target = path.join(out, 'python');
-  cpSync(path.join(pythons, folder), target, { recursive: true });
+  cpSync(path.join(pythons, folder), target, { recursive: true, verbatimSymlinks: mac });
+  if (mac) return path.join(target, 'bin', 'python3.12');
   // The server runs under its own name, so Task Manager shows "ttsnative-backend" rather than Python.
   copyFileSync(path.join(target, 'python.exe'), path.join(target, 'ttsnative-backend.exe'));
   return path.join(target, 'python.exe');
@@ -118,7 +122,11 @@ function installServer(uv, python) {
   // The app never installs packages into its own runtime, so the pip that ships with Python goes.
   run(uv, ['pip', 'uninstall', '--python', python, '--break-system-packages', 'pip']);
   // Unused parts of the standard library, and the console scripts packages added, are left out.
-  for (const part of manifest.removeFromPython) {
+  const library = mac ? 'lib/python3.12' : 'Lib';
+  const prune = mac
+    ? ['lib/python3.12/site-packages/ltts/library/works']
+    : manifest.removeFromPython;
+  for (const part of prune) {
     rmSync(path.join(out, 'python', part), { recursive: true, force: true });
   }
   step('Byte-compiling (nothing is written into the install folder at run time)…');
@@ -133,7 +141,7 @@ function installServer(uv, python) {
     '0',
     '--invalidation-mode',
     'unchecked-hash',
-    path.join(out, 'python', 'Lib'),
+    path.join(out, 'python', library),
   ]);
 }
 
@@ -166,7 +174,7 @@ function copyApps(uv) {
     cpSync(path.join(worker, item), path.join(out, 'worker', item), { recursive: true });
   }
   mkdirSync(path.join(out, 'uv'), { recursive: true });
-  copyFileSync(uv, path.join(out, 'uv', 'uv.exe'));
+  copyFileSync(uv, path.join(out, 'uv', uvName));
   copyFileSync(path.join(repoRoot, 'LICENSE'), path.join(out, 'LICENSE.txt'));
 }
 
@@ -179,19 +187,26 @@ function folderBytes(folder) {
 }
 
 async function main() {
-  if (process.platform !== 'win32') {
-    throw new BootstrapError('The desktop runtime is built on Windows (x64).');
+  if (
+    process.platform !== 'win32' &&
+    !(mac && process.arch === 'arm64' && process.argv.includes('--mac-preview'))
+  ) {
+    throw new BootstrapError(
+      'The desktop runtime needs Windows or the Apple Silicon preview build.',
+    );
   }
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   const uv = await pinnedUv();
   const python = installPython(uv);
   installServer(uv, python);
-  const cppRuntime = bundleCppRuntime(path.dirname(python));
+  const cppRuntime = mac ? undefined : bundleCppRuntime(path.dirname(python));
   installModels(python);
   copyApps(uv);
-  step('Every DLL the runtime loads ships with it or with Windows…');
-  checkRuntimeDlls(out);
+  if (!mac) {
+    step('Every DLL the runtime loads ships with it or with Windows…');
+    checkRuntimeDlls(out);
+  }
   writeFileSync(
     path.join(out, 'README.txt'),
     [
@@ -210,7 +225,7 @@ async function main() {
 /**
  * What went into the runtime, for the release's records (the packages themselves are in the server SBOM).
  * @param {string} uv
- * @param {ReturnType<typeof bundleCppRuntime>} cppRuntime
+ * @param {ReturnType<typeof bundleCppRuntime> | undefined} cppRuntime
  */
 function provenance(uv, cppRuntime) {
   const sha256 = (/** @type {string} */ file) =>

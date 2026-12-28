@@ -21,7 +21,9 @@ import { repoRoot } from '../lib/paths.mjs';
 
 const REPO = 'carsonmcrae/ttsnative';
 const runtime = path.join(repoRoot, 'apps', 'desktop', 'runtime');
-const site = path.join(runtime, 'python', 'Lib', 'site-packages');
+const mac = process.platform === 'darwin' && process.argv.includes('--mac-preview');
+const library = mac ? 'lib/python3.12' : 'Lib';
+const site = path.join(runtime, 'python', library, 'site-packages');
 const vendored = path.join(repoRoot, 'apps', 'desktop', 'licenses');
 const LICENCE_FILE = /^(LICEN[CS]E|COPYING|NOTICE|COPYRIGHT)/i;
 /** Packages that carry no licence file and need a note instead of a vendored text. */
@@ -92,7 +94,7 @@ function pythonPackages() {
       .map((f) => `licenses\\python-packages\\${f}`);
     const notes = [
       NOTES[/** @type {keyof typeof NOTES} */ (key)],
-      NATIVE[/** @type {keyof typeof NATIVE} */ (key)],
+      mac ? undefined : NATIVE[/** @type {keyof typeof NATIVE} */ (key)],
     ];
     if (!files.length && !extra.length && !notes[0]) {
       problems.push(`${name} ${version} has no licence file or reviewed text`);
@@ -115,7 +117,7 @@ function rustCrates() {
         '--format-version',
         '1',
         '--filter-platform',
-        'x86_64-pc-windows-msvc',
+        mac ? 'aarch64-apple-darwin' : 'x86_64-pc-windows-msvc',
       ],
       {
         cwd: path.join(repoRoot, 'apps', 'desktop', 'src-tauri'),
@@ -159,7 +161,10 @@ export function verifyBundledNotices(/** @type {string} */ stagedRuntime) {
   /** @type {readonly (readonly [string, string])[]} */
   const sourceCredits = [
     ['web/music/CREDITS.md', 'apps/web/public/music/CREDITS.md'],
-    ['python/Lib/site-packages/ltts/library/CREDITS.md', 'apps/server/src/ltts/library/CREDITS.md'],
+    [
+      `python/${library}/site-packages/ltts/library/CREDITS.md`,
+      'apps/server/src/ltts/library/CREDITS.md',
+    ],
   ];
   for (const [filename, source] of sourceCredits) {
     const expected = readFileSync(path.join(repoRoot, source), 'utf8');
@@ -178,6 +183,21 @@ function main() {
     process.exit(1);
   }
   const rust = rustCrates();
+  if (mac) {
+    const preview = [
+      'TTSNative macOS developer preview. Internal builds only.',
+      'MIT License (LICENSE.txt). Component license texts are under licenses/ and the package directories.',
+      'Kokoro 82M v1.0 (Apache-2.0). See licenses/kokoro/README.txt and licenses/Apache-2.0.txt.',
+      'CPython and its bundled libraries: python/ and licenses/python/. uv: licenses/uv/.',
+      'Web assets: web/THIRD-PARTY-LICENSES.md, web/FONT-LICENSES.txt and web/music/CREDITS.md.',
+      'Explore catalog credits: python/lib/python3.12/site-packages/ltts/library/CREDITS.md.',
+      ...python.lines.map((line) => line.replaceAll('\\', '/')),
+      ...rust.list,
+      ...rust.blocks,
+    ];
+    writeFileSync(path.join(runtime, 'THIRD-PARTY-NOTICES.txt'), preview.join('\n'));
+    return;
+  }
   const release = `https://github.com/${REPO}/releases/download/v${version}`;
   const where = version.includes('-dev.')
     ? `This is a development build; the archive is published only with official releases
