@@ -123,6 +123,10 @@ test('seeks within a single short Library sentence while playing and paused', as
   const slider = player.getByRole('slider', { name: 'Position in audio' });
   await expect(slider).toBeVisible();
   await expect.poll(async () => (await read()).time).toBeGreaterThan(0.1);
+  // The media clock can advance before the rendered slider receives its first timeupdate.
+  await expect
+    .poll(async () => Number(await slider.getAttribute('aria-valuenow')))
+    .toBeGreaterThan(0);
   const started = await read();
   expect(started.muted).toBe(true);
   expect(started.duration).toBeLessThan(10);
