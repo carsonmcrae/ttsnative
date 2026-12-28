@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
     <application android:label="TTSNative" android:icon="@drawable/icon" android:allowBackup="false" android:fullBackupContent="@xml/full_backup_content"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <service android:name="com.ttsnative.reader.PlaybackService" android:exported="false"
+            android:foregroundServiceType="mediaPlayback" android:stopWithTask="true" />
         <service android:name="com.ttsnative.reader.PdfTextService" android:exported="false"
             android:isolatedProcess="true" android:process=":pdf" android:stopWithTask="true" />
         <activity android:name="com.ttsnative.reader.ReaderActivity" android:exported="true" android:windowSoftInputMode="adjustResize"

@@ -8,20 +8,12 @@
 
 import { useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import {
-  BookOpen,
-  Volume2,
-  Settings,
-  Play,
-  Pause,
-  SkipBack,
-  SkipForward,
-  Bookmark,
-} from 'lucide-react';
+import { BookOpen, Volume2, Settings, Bookmark } from 'lucide-react';
 import { formatDuration, pluralize } from '../../web/src/lib/format';
 import { maxText, portable, newBook } from './reader';
 import { useReader } from './useReader';
 import { Plans, Controls } from './Options';
+import { PlaybackControls } from './PlaybackControls';
 import { BookNavigation } from './BookNavigation';
 import './style.css';
 
@@ -179,39 +171,7 @@ function Speak({ state }: Props) {
         </>
       )}
       <Controls device={d} />
-      <div className="transport">
-        <button
-          aria-label="Previous passage"
-          disabled={!index || d.importing}
-          onClick={() => playAt(index - 1, d.playing)}
-        >
-          <SkipBack />
-        </button>
-        <button
-          className="primary"
-          disabled={!current || d.importing}
-          onClick={() => (d.playing ? stop() : playAt(index, true))}
-        >
-          {d.playing ? (
-            <>
-              <Pause />
-              Pause
-            </>
-          ) : (
-            <>
-              <Play />
-              Read aloud
-            </>
-          )}
-        </button>
-        <button
-          aria-label="Next passage"
-          disabled={index + 1 >= rows.length || d.importing}
-          onClick={() => playAt(index + 1, d.playing)}
-        >
-          <SkipForward />
-        </button>
-      </div>
+      <PlaybackControls state={state} />
       <small>
         {pluralize(rows.length, 'passage')} · {formatDuration(text.length / (15 * d.rate))}{' '}
         estimated

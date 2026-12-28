@@ -29,8 +29,9 @@ public final class ReaderActivity extends Activity {
     private static final int OPEN = 11, SAVE = 12;
     private File copy;
     private JSONObject pendingResult;
-    private boolean ready;
+    private boolean ready, visible;
     private String replyChannel;
+    private JSONObject hiddenPlayback;
     private int importId;
 
     @Override public void onCreate(Bundle state) {
@@ -106,8 +107,22 @@ public final class ReaderActivity extends Activity {
                         case "refresh": case "restore": case "purchase": case "manage":
                             store.request(request.getString("action"), request.optString("plan"));
                             break;
-                        case "speak": narrator.read(request); break;
-                        case "stop": narrator.stop(); break;
+                        case "queue":
+                            narrator.stop();
+                            PlaybackLink.begin(ReaderActivity.this, request, visible);
+                            break;
+                        case "transport": case "timer":
+                            PlaybackLink.request(ReaderActivity.this, request);
+                            break;
+                        case "speak":
+                            PlaybackLink.stop(ReaderActivity.this);
+                            if (visible) narrator.read(request);
+                            else reply(event("interrupted").put("id", request.getInt("id")));
+                            break;
+                        case "stop":
+                            PlaybackLink.stop(ReaderActivity.this);
+                            narrator.stop();
+                            break;
                         case "import":
                             importId = request.getInt("importId");
                             Intent open = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
@@ -219,18 +234,29 @@ public final class ReaderActivity extends Activity {
         });
     }
 
+    void playbackReply(JSONObject value) {
+        if (visible) reply(value);
+        else hiddenPlayback = value;
+    }
+
     @Override protected void onPause() {
-        narrator.stop();
+        visible = false;
+        if (!PlaybackLink.running(this)) narrator.stop();
         if (ready) reply(event("background"));
         super.onPause();
     }
 
     @Override protected void onResume() {
         super.onResume();
+        visible = true;
         if (ready) reply(event("foreground"));
+        if (PlaybackLink.running(this)) PlaybackLink.foreground(this);
+        else if (hiddenPlayback != null) reply(hiddenPlayback);
+        hiddenPlayback = null;
     }
 
     @Override protected void onDestroy() {
+        PlaybackLink.stop(this);
         store.close();
         narrator.close();
         files.shutdownNow();

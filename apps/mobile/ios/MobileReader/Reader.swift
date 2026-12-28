@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Run the bundled mobile reader with the iPhone speech engine.
- * Scope: Local content only, foreground playback, document selection and sharing.
+ * Scope: Local content, foreground speech or native queues, document selection and sharing.
  * Does NOT belong: Remote navigation, desktop service access or in-app purchase validation.
  */
 
@@ -17,6 +17,9 @@ public final class Reader: UIViewController, WKScriptMessageHandler, WKNavigatio
     private var web: WKWebView!
     private let speech = AVSpeechSynthesizer()
     private var playing: (AVSpeechUtterance, Int)?
+    private var narration: BackgroundNarrator?
+    private var background = false
+    private var pendingTerminal: [String: Any]?
     private let documents = PhoneDocuments()
     private var importId = 0
     private lazy var plans = Plans(reader: self)
@@ -62,6 +65,9 @@ public final class Reader: UIViewController, WKScriptMessageHandler, WKNavigatio
             reply(["event":"voices","voices":voices])
             plans.start()
         case "speak": read(data)
+        case "queue": enqueue(data)
+        case "transport": narration?.transport(data)
+        case "timer": narration?.timer(data)
         case "stop": stop()
         case "import":
             guard let id = data["importId"] as? Int else { return }
@@ -77,17 +83,60 @@ public final class Reader: UIViewController, WKScriptMessageHandler, WKNavigatio
         }
     }
 
-    func stop() {
+    private func enqueue(_ data: [String: Any]) {
+        guard let id = NarrationQueue.requestId(data) else { return }
+        stop()
+        guard let queue = NarrationQueue(data) else {
+            reply(["event": "error", "id": id, "code": "PLAY"])
+            return
+        }
+        let player = BackgroundNarrator(queue, reader: self)
+        narration = player
+        player.start()
+    }
+
+    // WebKit can be suspended for hours. Keep at most one terminal message, never a
+    // backlog of expired positions. A replacement or explicit Stop discards it.
+    func publish(_ result: [String: Any], from source: BackgroundNarrator, terminal: Bool) {
+        guard narration === source else { return }
+        if terminal { narration = nil }
+        if !background { reply(result) }
+        else if terminal { pendingTerminal = result }
+    }
+
+    private func stopForegroundSpeech() {
         playing = nil
         speech.stopSpeaking(at: .immediate)
     }
 
-    public func suspendPlayback() {
-        stop()
-        reply(["event":"background"])
+    func stop() {
+        narration?.stop()
+        narration = nil
+        pendingTerminal = nil
+        stopForegroundSpeech()
     }
 
-    public func refreshAccess() { reply(["event":"foreground"]) }
+    public func suspendPlayback() {
+        background = true
+        stopForegroundSpeech()
+        reply(["event": "background"])
+    }
+
+    public func refreshAccess() {
+        background = false
+        reply(["event": "foreground"])
+        if let pendingTerminal {
+            self.pendingTerminal = nil
+            reply(pendingTerminal)
+        } else {
+            narration?.reconcile()
+        }
+    }
+
+    public func disconnect() {
+        stop()
+        web?.configuration.userContentController.removeScriptMessageHandler(forName: "reader")
+    }
 
     private func read(_ data: [String:Any]) {
         guard let id = data["id"] as? Int, let text = data["text"] as? String,

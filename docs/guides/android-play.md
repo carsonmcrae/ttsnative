@@ -64,7 +64,9 @@ Regular CI must resolve the existing locks without rewriting them.
 
 Only the platform client contacts Google Play. No document text is passed to the billing SDK.
 The embedded reader is limited to its packaged assets and network loads are blocked. The
-store variant's merged manifest requests billing, internet and network state permissions
+three builds use the Android foreground service and media playback permissions for optional
+[background narration](mobile.md#listen-with-the-screen-locked). The playback service is private.
+The store variant's merged manifest also requests billing, internet and network state permissions
 and an application-scoped non-exported receiver permission. It requests no location permission.
 All Android variants disable automatic backups and explicitly exclude private data from Android
 12+ cloud backups and device transfers. Use **Export reader copy** before changing devices.

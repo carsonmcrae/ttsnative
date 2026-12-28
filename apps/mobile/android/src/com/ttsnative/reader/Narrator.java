@@ -17,34 +17,44 @@ final class Narrator {
     private final ReaderActivity host;
     private TextToSpeech engine;
     private final Map<String,Voice> voices = new LinkedHashMap<>();
-    private int generation;
+    private int generation, serial, replyId;
+    private String active;
 
     Narrator(ReaderActivity host) { this.host = host; }
+
+    static List<Voice> localVoices(TextToSpeech engine) {
+        Set<Voice> available = engine.getVoices();
+        List<Voice> ordered = new ArrayList<>();
+        if (available == null) throw new IllegalStateException();
+        for (Voice voice : available) {
+            if (!voice.isNetworkConnectionRequired()
+                    && !voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))
+                ordered.add(voice);
+        }
+        ordered.sort(Comparator.comparing((Voice v) -> !v.getLocale().getLanguage().equals(Locale.getDefault().getLanguage()))
+                .thenComparing(Voice::getName));
+        return ordered;
+    }
 
     void start() {
         close();
         final int token = generation;
         engine = new TextToSpeech(host, status -> host.runOnUiThread(() -> {
             if (token != generation) return;
-            if (status != TextToSpeech.SUCCESS || engine.getVoices() == null) {
+            if (status != TextToSpeech.SUCCESS || engine == null) {
                 host.error("VOICE");
                 return;
             }
             engine.setOnUtteranceProgressListener(new Listener());
             JSONArray options = new JSONArray();
-            List<Voice> ordered = new ArrayList<>(engine.getVoices());
-            ordered.sort(Comparator.comparing((Voice v) -> !v.getLocale().getLanguage().equals(Locale.getDefault().getLanguage()))
-                    .thenComparing(Voice::getName));
             try {
-                for (Voice v : ordered) {
-                    if (v.isNetworkConnectionRequired()
-                            || v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;
+                for (Voice v : localVoices(engine)) {
                     voices.put(v.getName(),v);
                     options.put(new JSONObject().put("id",v.getName())
                             .put("name",v.getLocale().getDisplayName()+" · "+v.getName()));
                 }
                 host.reply(ReaderActivity.event("voices").put("voices",options));
-            } catch (JSONException e) { host.error("VOICE"); }
+            } catch (JSONException | RuntimeException e) { host.error("VOICE"); }
         }));
     }
 
@@ -54,29 +64,42 @@ final class Narrator {
         Voice voice = key.isEmpty() && !voices.isEmpty() ? voices.values().iterator().next() : voices.get(key);
         String text = request.getString("text");
         double rate = request.getDouble("rate");
-        if (engine == null || voice == null || text.isEmpty() || text.length() > 650
-                || !(rate >= 0.5 && rate <= 2)
-                || engine.setVoice(voice) != TextToSpeech.SUCCESS
-                || engine.setSpeechRate((float) rate) != TextToSpeech.SUCCESS
-                || engine.speak(text,TextToSpeech.QUEUE_FLUSH,new Bundle(),Integer.toString(id)) != TextToSpeech.SUCCESS) {
-            host.reply(ReaderActivity.event("error").put("id",id).put("code","PLAY"));
-        }
+        active = Integer.toString(++serial);
+        replyId = id;
+        try {
+            if (engine != null && voice != null && !text.isEmpty() && text.length() <= 650
+                    && rate >= 0.5 && rate <= 2 && engine.setVoice(voice) == TextToSpeech.SUCCESS
+                    && voice.equals(engine.getVoice()) && engine.setSpeechRate((float) rate) == TextToSpeech.SUCCESS
+                    && engine.speak(text,TextToSpeech.QUEUE_FLUSH,new Bundle(),active) == TextToSpeech.SUCCESS)
+                return;
+        } catch (RuntimeException unavailable) { /* The selected engine may have been removed. */ }
+        active = null;
+        host.reply(ReaderActivity.event("error").put("id",id).put("code","PLAY"));
     }
 
-    void stop() { if (engine != null) engine.stop(); }
+    void stop() {
+        active = null;
+        if (engine != null) PlaybackService.safely(engine::stop);
+    }
+
     void close() {
         generation++;
         stop();
-        if (engine != null) engine.shutdown();
+        if (engine != null) PlaybackService.safely(engine::shutdown);
         engine = null;
         voices.clear();
     }
 
     private final class Listener extends UtteranceProgressListener {
-        void signal(String event,String id) {
-            try {
-                host.reply(ReaderActivity.event(event).put("id",Integer.parseInt(id)).put("code","PLAY"));
-            } catch (JSONException | NumberFormatException ignored) { host.error("PLAY"); }
+        void signal(String event, String token) {
+            host.runOnUiThread(() -> {
+                // A foreground stop can deliver a late callback after a queue took over.
+                if (active == null || !active.equals(token)) return;
+                if (!"started".equals(event)) active = null;
+                try {
+                    host.reply(ReaderActivity.event(event).put("id",replyId).put("code","PLAY"));
+                } catch (JSONException impossible) { throw new IllegalStateException(impossible); }
+            });
         }
         @Override public void onStart(String id) { signal("started",id); }
         @Override public void onDone(String id) { signal("done",id); }

@@ -14,7 +14,19 @@ export type Store = {
   issue?: 'PENDING' | 'BILLING' | 'PRICE' | 'VERIFY' | 'ACK' | 'SUSPENDED';
   prices: Partial<Record<Plan, string>>;
 };
+export type Transport = 'pause' | 'resume' | 'next' | 'previous';
 export type Request =
+  | {
+      action: 'queue';
+      id: number;
+      passages: string[];
+      index: number;
+      rate: number;
+      voice: string;
+      sleepMs: number;
+    }
+  | { action: 'transport'; id: number; command: Transport }
+  | { action: 'timer'; id: number; sleepMs: number }
   | { action: 'speak'; id: number; text: string; voice: string; rate: number }
   | { action: 'purchase'; plan: Plan }
   | { action: 'stop' | 'init' | 'restore' | 'manage' | 'refresh' }
@@ -22,8 +34,9 @@ export type Request =
   | { action: 'share'; text: string };
 export type Reply =
   | { event: 'voices'; voices: Voice[] }
-  | { event: 'started' | 'done' | 'interrupted'; id: number }
-  | { event: 'error'; code: string; id?: number; importId?: number }
+  | { event: 'started' | 'done' | 'interrupted' | 'slept'; id: number; index?: number }
+  | { event: 'position'; id: number; index: number; paused: boolean }
+  | { event: 'error'; code: string; id?: number; index?: number; importId?: number }
   | { event: 'store'; store: Store; completed?: 'restore' | 'manage' | 'purchase' }
   | { event: 'importing'; importId?: number }
   | {

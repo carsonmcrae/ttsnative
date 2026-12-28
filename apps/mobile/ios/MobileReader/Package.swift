@@ -14,5 +14,7 @@ let package = Package(
     platforms: [.iOS(.v16)],
     products: [.library(name: "MobileReader", targets: ["MobileReader"])],
     dependencies: [],
-    targets: [.target(name:"MobileReader", path:".", sources:["Reader.swift","Plans.swift","PhoneDocuments.swift"])]
+    targets: [.target(name:"MobileReader", path:".", sources:[
+        "Reader.swift", "Plans.swift", "PhoneDocuments.swift", "NarrationQueue.swift", "BackgroundNarrator.swift"
+    ])]
 )

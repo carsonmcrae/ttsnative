@@ -9,6 +9,7 @@ These are separate libraries. There is no synchronization service.
 | Capability                                                                      | Light    | Pro      |
 | ------------------------------------------------------------------------------- | -------- | -------- |
 | Paste and read text, change speed, choose installed voices                      | Included | Included |
+| Use lock-screen controls and continue reading in the background                 | Included | Included |
 | Open UTF-8 text, Markdown or a reader copy, jump between passages, enlarge text | Included | Included |
 | Open text PDFs locally on iPhone and Android 15 or later                        | Included | Included |
 | Export drafts, open, export or remove a previously saved book                   | Included | Included |
@@ -21,9 +22,9 @@ The iPhone preview uses StoreKit 2. The standard Android preview exposes only Li
 The [Google Play build](android-play.md) is separate from both offline packages. It supports
 monthly and annual subscriptions after store configuration. Web tests simulate both tiers.
 
-Speech uses the system synthesizer in the foreground. Pause restarts the passage on resume.
+Speech uses the system synthesizer. By default, it stops when you switch apps or lock the screen.
 Install the voice first and test in airplane mode. Android requests voices advertised as
-local. Check your selected engine's privacy settings. Switching apps stops narration.
+local. Check your selected engine's privacy settings.
 No app-hosted server, cloud library, analytics, microphone or desktop model download is needed.
 A document provider, share destination or system backup can use the network at the user's direction.
 Subscriptions use the platform store. Store purchases do not cross between vendors.
@@ -32,6 +33,27 @@ The desktop has more import formats, a full manuscript editor, Kokoro, voice clo
 audiobook export, automatic external backups and managed recovery. These need dedicated
 phone implementations and device testing. No phone preview makes a desktop library compatible
 by copying its files.
+
+## Listen with the screen locked
+
+In **Speak**, switch on **Background playback** before tapping **Read aloud**. It starts
+off each time the app launches. Use the phone's media controls to pause, resume or skip
+passages. Tap **Stop playback** in the reader to end the session. Changing the voice or speed also stops it. Toggling the
+mode while listening restarts the current passage. The system player receives the app name and passage
+numbers. Book titles, filenames and passage text stay out of the media display.
+
+A phone call or disconnecting headphones pauses narration. Resume when you are ready.
+After a pause, speech restarts at the most recent word boundary reported by the voice,
+or at the start of the passage if the voice did not supply one. An untimed paused session
+expires after ten minutes. A Pro sleep timer continues to count down while paused or locked.
+A saved book resumes at passage precision when you reopen it.
+
+The native queue is held in memory and handles up to 20,000 passages within the normal
+text limit. For longer books, turn off **Background playback** or open a smaller excerpt.
+Closing the app or the operating system reclaiming it can stop speech. Open the reader
+again to check your position. Save or export text before leaving a draft unattended.
+Android uses a foreground media playback service with a notification. The offline
+packages still have no internet permission.
 
 ## Read a PDF on the phone
 
@@ -111,6 +133,13 @@ Light still offers passage controls and the position slider.
    `adb install` for Light or `adb install -t` for the separate test-only package.
    The latter has its own storage and requires both the test application ID and Android test-only
    flag. It cannot sell a subscription or transfer Pro access to the standard app.
+
+The Mobile workflow exercises the Android and iOS speech queues with generated passages.
+It checks Android playback permissions, the private media service and the iPhone background
+audio declaration. Before distribution, run both editions on physical phones. Lock during
+startup, skip while paused, unplug headphones, interrupt with a call, let a timer expire
+while locked, reopen a saved book and verify the notification clears after stopping.
+Confirm the media display never shows the document or its filename.
 
 The Mobile workflow runs PDF page boundary checks on the JVM and reads generated sample PDFs
 with PDFKit on a Mac. It compiles both previews, checks their embedded reader and runs CodeQL.
