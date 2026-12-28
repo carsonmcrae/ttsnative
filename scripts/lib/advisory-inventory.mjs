@@ -15,7 +15,7 @@ import { pillowBackportVersion, verifyPillowBackport } from './pillow-backport.m
 export const workerDir = path.join(repoRoot, 'apps', 'chatterbox-worker');
 const engineDir = path.join(serverDir, 'src', 'ltts', 'engines');
 
-/** @typedef {{ package: { ecosystem: 'PyPI' | 'GIT', name: string }, version: string } | { commit: string }} OsvQuery */
+/** @typedef {{ package: { ecosystem: 'PyPI' | 'GIT' | 'Maven', name: string }, version: string } | { commit: string }} OsvQuery */
 /**
  * @typedef {{ name: string, version: string, scope: string, gated: boolean,
  *   marker?: string, query?: OsvQuery, coverage?: string,

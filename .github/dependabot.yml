@@ -59,7 +59,7 @@ updates:
     cooldown:
       default-days: 14
   - package-ecosystem: gradle
-    directory: /apps/mobile/android
+    directories: ['/apps/mobile/android', '/apps/mobile/android-play']
     schedule:
       interval: weekly
     cooldown:

@@ -70,12 +70,33 @@ test("the project's own ecosystems and files pass", () => {
       'apps/mobile/ios/MobileReader/Package.swift',
       'apps/mobile/ios/MobileReader/Reader.swift',
       'apps/mobile/android/src/com/ttsnative/reader/Narrator.java',
+      'apps/mobile/android/offline/com/ttsnative/reader/PhoneStore.java',
       'apps/mobile/android/build.gradle',
+      'apps/mobile/android-play/src/com/ttsnative/reader/PhoneStore.java',
+      'apps/mobile/android-play/test/com/ttsnative/reader/PlayAccessTest.java',
+      'apps/mobile/android-play/build.gradle',
+      'apps/mobile/android-play/settings.gradle',
+      'apps/mobile/android-play/gradle.lockfile',
       'scripts/check-changes.mjs',
       'site/demo.js',
       'docs/guides/composer-notes.md',
       'apps/web/public/music/golden.webm',
     ]),
     [],
+  );
+});
+
+test('mobile scope excludes extra Gradle projects, unreviewed sources and bundled archives', () => {
+  const unexpected = [
+    'apps/mobile/android-play/subproject/build.gradle',
+    'apps/mobile/android-play/src/other/PhoneStore.java',
+    'apps/mobile/android-play/test/com/ttsnative/reader/OtherTest.java',
+    'apps/mobile/android/offline/com/ttsnative/reader/Other.java',
+    'apps/mobile/android/gradle.lockfile',
+    'apps/mobile/android-play/libs/sdk.aar',
+  ];
+  assert.deepEqual(
+    unsupportedFiles(unexpected).map(({ file }) => file),
+    unexpected,
   );
 });

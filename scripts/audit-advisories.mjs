@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Audit the dependencies and pinned runtimes used to build or distribute TTSNative.
- * Scope: npm's production gate, all platform variants in the Python locks, and advisory reports
+ * Scope: npm's production gate, the Python and Android Play locks, and advisory reports
  * for the separately pinned Voice Designer and native runtimes. A weekly run adds npm build tools.
  * Does NOT belong: Dependency updates or accepting risk on behalf of the maintainer.
  */
@@ -16,7 +16,7 @@ import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { optionalInventory, pythonInventory, workerDir } from './lib/advisory-inventory.mjs';
 import { BootstrapError, printFailure, step, warn } from './lib/log.mjs';
 import { repoRoot, serverDir } from './lib/paths.mjs';
-import { unresolvedPythonAdvisories } from './lib/pillow-backport.mjs';
+import { unresolvedAdvisories } from './lib/pillow-backport.mjs';
 import { runUv } from './lib/python-env.mjs';
 import { auditMobile } from './mobile/security.mjs';
 import { resolveUv } from './lib/uv.mjs';
@@ -277,14 +277,19 @@ function writeEvidence(file, evidence) {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 
+/** @param {InventoryEntry & {advisories: string[] | null}} entry */
+export function blocksRelease(entry) {
+  return entry.gated && (entry.advisories === null || unresolvedAdvisories(entry).length > 0);
+}
+
 async function main() {
   const { values } = parseArgs({
     options: { weekly: { type: 'boolean' }, evidence: { type: 'string' } },
   });
-  auditMobile();
   const weekly = values.weekly === true;
   const generatedAt = new Date().toISOString();
   writeEvidence(values.evidence, { generatedAt, status: 'incomplete' });
+  const mobilePackages = auditMobile();
   const { registeredCoverage, packages: optionalPackages } = optionalInventory();
   const uv = await resolveUv({ allowDownload: false });
   const exportArgs = [
@@ -310,9 +315,9 @@ async function main() {
       throw new BootstrapError(scope + ' lock export failed.', [result.stderr]);
     return pythonInventory(JSON.parse(result.stdout), scope);
   });
-  inventory.push(...optionalPackages);
+  inventory.push(...mobilePackages, ...optionalPackages);
 
-  step('Querying npm, Python locks, optional runtime manifests, and pinned native runtimes…');
+  step('Querying npm, Python and Play locks, optional manifests, and pinned runtimes…');
   const npm = auditNpm(weekly);
   const [packages, whisperCandidates] = await Promise.all([
     queryInventory(inventory, (queries) =>
@@ -354,7 +359,7 @@ async function main() {
   }
   for (const entry of packages) {
     if (entry.coverage) warn(entry.scope + ': ' + entry.coverage);
-    const unresolved = unresolvedPythonAdvisories(entry);
+    const unresolved = unresolvedAdvisories(entry);
     if (entry.verifiedBackport && entry.advisories?.includes(entry.verifiedBackport.advisory)) {
       step(
         `${entry.scope} Pillow ${entry.version}: verified backport for ${entry.verifiedBackport.advisory}.`,
@@ -380,12 +385,9 @@ async function main() {
     );
   }
   const counts = npm.metadata.vulnerabilities;
-  const blockers = packages.filter(
-    (entry) => entry.gated && unresolvedPythonAdvisories(entry).length,
-  );
-  if (blockers.length || (!weekly && counts.high + counts.critical > 0)) {
+  if (packages.some(blocksRelease) || (!weekly && counts.high + counts.critical > 0)) {
     throw new BootstrapError(
-      'The production npm or locked Python advisory gate failed. Review the findings above.',
+      'The npm, Python or Android Play advisory gate failed. Review the findings above.',
     );
   }
   step(

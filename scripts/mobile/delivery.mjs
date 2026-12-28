@@ -24,7 +24,11 @@ export function deliveryProblems(file, text, paths) {
     const supports =
       platform === 'macos'
         ? /^apps\/(?:desktop|web|server|chatterbox-worker)\//
-        : new RegExp('^apps/(?:mobile/(?:src/|index\\.html$|' + platform + '/)|web/src/lib/)');
+        : new RegExp(
+            '^apps/(?:mobile/(?:src/|index\\.html$|' +
+              (platform === 'android' ? 'android(?:-play)?' : 'ios') +
+              '/)|web/src/lib/)',
+          );
     if (!paths.some((path) => supports.test(path)))
       problems.push(
         file +

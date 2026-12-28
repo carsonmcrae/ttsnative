@@ -17,7 +17,8 @@ These are separate libraries. There is no synchronization service.
 One free listing per store keeps existing books in the same app when access changes.
 The two phone targets run the same reader. Pro controls require a current entitlement.
 The iPhone preview uses StoreKit 2. The standard Android preview exposes only Light. A separate test-only app can exercise Pro offline.
-There is no way to buy access in the Android preview. Web tests can simulate both tiers.
+The [Google Play build](android-play.md) is separate from both offline packages. It supports
+monthly and annual subscriptions after store configuration. Web tests simulate both tiers.
 
 Speech uses the system synthesizer in the foreground. Pause restarts the passage on resume.
 Install the voice first and test in airplane mode. Android requests voices advertised as
@@ -77,10 +78,8 @@ A green workflow does not publish a build or prove device parity.
   products `com.ttsnative.reader.pro.monthly` and `com.ttsnative.reader.pro.annual`.
   Choose prices and territories there. Verify localized prices, restore, pending transactions,
   upgrades, cancellation, expiry, refunds and grace periods with StoreKit testing and sandbox accounts.
-- Before enabling Android Pro, review and pin Google Play Billing and its transitive inventory,
-  configure monthly and annual base plans, verify store purchases, acknowledge completed purchases,
-  handle pending purchases and test restoration and revocation. Prepare an Android App Bundle
-  and use internal testing. An offline-only entitlement design limits independent fraud checks.
+- Complete the [Play configuration and test plan](android-play.md#configure-internal-testing)
+  on a licensed internal test account before enabling Android purchases for users.
 - Supply store artwork, privacy policy, subscription terms and disclosures, signing identities,
   accessibility review and licenses. Run real device tests for voice availability, interruptions,
   airplane mode, restart, upgrade, full storage, large books, export and restore. Use synthetic

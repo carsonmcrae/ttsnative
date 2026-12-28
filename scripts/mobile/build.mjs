@@ -32,6 +32,27 @@ await build({
 });
 copyFileSync(path.join(root, 'index.html'), path.join(root, 'dist/index.html'));
 
+// The offline APKs and Play bundle must exclude the same data from automatic
+// transfers. Android 11 and 12+ read different XML formats for this policy.
+const policy = path.join(repoRoot, '.tools/android-policy/xml');
+mkdirSync(policy, { recursive: true });
+const privateDomains = ['root', 'file', 'database', 'sharedpref'];
+const excludes = [...privateDomains, ...privateDomains.map((name) => 'device_' + name), 'external']
+  .map((name) => '<exclude domain="' + name + '" path="." />')
+  .join('\n');
+writeFileSync(
+  path.join(policy, 'full_backup_content.xml'),
+  '<full-backup-content>' + excludes + '</full-backup-content>\n',
+);
+writeFileSync(
+  path.join(policy, 'data_extraction_rules.xml'),
+  '<data-extraction-rules><cloud-backup>' +
+    excludes +
+    '</cloud-backup><device-transfer>' +
+    excludes +
+    '</device-transfer></data-extraction-rules>\n',
+);
+
 const generated = path.join(root, 'ios/Generated');
 const catalog = path.join(generated, 'Assets.xcassets');
 const icon = path.join(catalog, 'AppIcon.appiconset');

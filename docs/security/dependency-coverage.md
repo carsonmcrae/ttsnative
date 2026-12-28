@@ -1,7 +1,7 @@
 # Dependency and release coverage
 
-`npm run security` queries the production npm dependency graph, all package versions in the
-server and Chatterbox locks, the Voice Designer and Kokoro CUDA manifests, and native runtime pins.
+`npm run security` queries the production npm dependency graph, the server, Chatterbox and Android
+Play locks, the Android application plugin, the Voice Designer and Kokoro CUDA manifests, and native runtime pins.
 CI preserves the target markers and package scopes in a downloadable JSON report. The release
 freshly audits the locked and optional inventories before assembling the public assets. The audit
 reads the npm and Python locks without installing their dependencies.
@@ -12,6 +12,23 @@ versions match the artifacts the installer uses. npm is queried online even if a
 requests offline operation. Missing inventory, malformed responses and advisory feed failures exit
 with an error. When an evidence file is requested, it starts as `incomplete` and becomes
 `complete` only after all queries return validated results.
+
+## Android Play
+
+The [Play lock](../../apps/mobile/android-play/gradle.lockfile) records every resolved release
+compile and runtime package version. A library can resolve to different versions on each classpath.
+The audit submits each version to OSV under its Maven group and artifact and includes the Android
+Gradle plugin itself. An advisory in this scope fails the gate. Build tools pulled in by the plugin
+are outside those application classpaths.
+
+When updating the [Play build](../../apps/mobile/android-play/build.gradle), run
+`gradle -p apps/mobile/android-play resolvePlayLibraries --write-locks`. Review the diff, including
+transitive packages, [licences](license-inventory.md#android-play) and merged permissions. Then run
+`gradle -p apps/mobile/android-play resolvePlayLibraries` without the write flag to verify strict
+resolution and `npm run security` to check advisories. The mobile workflow builds the release bundle.
+The offline Android previews and the iPhone package retain separate platform-only dependency checks.
+
+## Component coverage
 
 | Component                         | Coverage and platform                                                                                                                                                                                                                               | Cadence                                                                             | Publication requirement                                                                                                           |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |

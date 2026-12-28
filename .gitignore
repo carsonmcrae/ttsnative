@@ -52,6 +52,7 @@ Thumbs.db
 .claude/worktrees/
 .claude/settings.local.json
 
+apps/mobile/android-play/.gradle/
 apps/mobile/android/build/
 apps/mobile/android/.gradle/
 apps/mobile/ios/.build/

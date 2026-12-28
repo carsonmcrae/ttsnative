@@ -4,10 +4,8 @@
 /**
  * Purpose: Recognise files that bring in a language, runtime or package manager this project has no
  *   security tooling for.
- * Scope: The project's own ecosystems are npm, Python through uv, Rust through Cargo and GitHub
- *   Actions; each has Dependabot updates, an audit and a code scanner. Anything else (PHP, Ruby, Go,
- *   the JVM, .NET, other JavaScript or Python package managers, container images and so on) is
- *   reported with its name, so it can't arrive in a pull request before its tooling does.
+ * Scope: The project uses npm, uv, Cargo and GitHub Actions. Its phone builds also cover
+ *   specific Swift and Gradle projects. Other ecosystems require matching security tooling.
  * Does NOT belong: Listing the files (repo-files.mjs) or reporting them (check-ecosystems.mjs).
  */
 
@@ -19,7 +17,7 @@ const UNSUPPORTED = [
   {
     name: 'Java, Kotlin or Scala (JVM)',
     pattern:
-      /(^|\/)(pom\.xml|gradlew|(build|settings)\.gradle(\.kts)?)$|\.(java|kt|kts|scala|jar)$/,
+      /(^|\/)(pom\.xml|gradlew|gradle\.lockfile|(build|settings)\.gradle(\.kts)?)$|\.(java|kt|kts|scala|jar|aar)$/,
   },
   {
     name: '.NET',
@@ -51,12 +49,15 @@ const UNSUPPORTED = [
  */
 export function unsupportedFiles(files) {
   return files.flatMap((file) => {
-    // Platform-only clients are built and scanned by mobile.yml. Other JVM/Swift projects
-    // and all external package sources still have to add their own audit coverage.
+    // Mobile CI scans the native clients. Only the Play project has a Maven audit.
     if (
-      /^apps\/mobile\/(?:ios\/(?:App|MobileReader\/(?:Reader|Plans|Package))\.swift|android\/(?:build\.gradle|settings\.gradle|src\/com\/ttsnative\/reader\/\w+\.java))$/.test(
+      /^apps\/mobile\/ios\/(?:App|MobileReader\/(?:Reader|Plans|Package))\.swift$/.test(file) ||
+      /^apps\/mobile\/android(?:-play)?\/(?:(?:build|settings)\.gradle|src\/com\/ttsnative\/reader\/\w+\.java)$/.test(
         file,
-      )
+      ) ||
+      file === 'apps/mobile/android/offline/com/ttsnative/reader/PhoneStore.java' ||
+      file === 'apps/mobile/android-play/test/com/ttsnative/reader/PlayAccessTest.java' ||
+      file === 'apps/mobile/android-play/gradle.lockfile'
     )
       return [];
     const match = UNSUPPORTED.find(({ pattern }) => pattern.test(file));

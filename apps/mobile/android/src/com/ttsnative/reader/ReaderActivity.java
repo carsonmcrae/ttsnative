@@ -24,6 +24,7 @@ public final class ReaderActivity extends Activity {
     static final String HOME = "https://reader.invalid/index.html";
     private WebView web;
     private Narrator narrator;
+    private PhoneStore store;
     private final ExecutorService files = Executors.newSingleThreadExecutor();
     private static final int OPEN = 11, SAVE = 12;
     private File copy;
@@ -36,12 +37,14 @@ public final class ReaderActivity extends Activity {
         if (name != null && name.matches("reader-[0-9]+[.]tmp")) copy = new File(getCacheDir(),name);
         web = new WebView(this);
         narrator = new Narrator(this);
+        store = new PhoneStore(this);
         web.setOnApplyWindowInsetsListener((view, insets) -> {
             android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
             return insets;
         });
         WebSettings s = web.getSettings();
+        s.setBlockNetworkLoads(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setDomStorageEnabled(true);
@@ -89,14 +92,15 @@ public final class ReaderActivity extends Activity {
                         case "init":
                             ready = true;
                             narrator.start();
-                            refresh();
+                            store.request("refresh", "");
                             if (pendingResult != null) {
                                 reply(pendingResult);
                                 pendingResult = null;
                             }
                             break;
-                        case "refresh": refresh(); break;
-                        case "restore": case "purchase": case "manage": error("BILLING"); break;
+                        case "refresh": case "restore": case "purchase": case "manage":
+                            store.request(request.getString("action"), request.optString("plan"));
+                            break;
                         case "speak": narrator.read(request); break;
                         case "stop": narrator.stop(); break;
                         case "import":
@@ -113,14 +117,6 @@ public final class ReaderActivity extends Activity {
                 } catch (JSONException | android.content.ActivityNotFoundException e) { error("FILE"); }
             });
         }
-    }
-
-    private void refresh() throws JSONException {
-        // Only the separately packaged test-only install can exercise Pro without a store.
-        boolean preview = "com.ttsnative.reader.testpro".equals(getPackageName())
-                && (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_TEST_ONLY) != 0;
-        reply(event("store").put("store", new JSONObject().put("active",preview)
-                .put("supportsPurchases",false).put("prices",new JSONObject())));
     }
 
     // Keep text out of Android's saved-state parcel. A picker can outlive its Activity.
@@ -243,6 +239,7 @@ public final class ReaderActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        store.close();
         narrator.close();
         files.shutdownNow();
         web.removeJavascriptInterface("ReaderDevice");
