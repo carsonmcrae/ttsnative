@@ -109,14 +109,14 @@ def _install_root(settings: Settings) -> Path:
     directory = Path(settings.agent_launcher).resolve().parent
     if sys.platform == "darwin":
         # The executable lives in Contents/MacOS, but upgrading replaces the whole bundle.
-        return next((folder for folder in directory.parents if folder.suffix.casefold() == ".app"), directory)
+        directory = next((folder for folder in directory.parents if folder.suffix.casefold() == ".app"), directory)
     return directory
 
 
 def _comparison_path(path: Path) -> Path:
     # A case variant or a different Unicode spelling can refer to the same folder on macOS.
     if sys.platform == "darwin":
-        return Path(unicodedata.normalize("NFD", str(path)).casefold())
+        path = Path(unicodedata.normalize("NFD", str(path)).casefold())
     return path
 
 

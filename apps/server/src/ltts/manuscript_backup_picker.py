@@ -39,9 +39,11 @@ _GET_DISPLAY_NAME = 5
 
 
 def can_choose_directory() -> bool:
-    if sys.platform == "darwin":
-        return os.access(_OSASCRIPT, os.X_OK)
-    return sys.platform == "win32" and hasattr(ctypes, "windll")
+    return (
+        os.access(_OSASCRIPT, os.X_OK)
+        if sys.platform == "darwin"
+        else sys.platform == "win32" and hasattr(ctypes, "windll")
+    )
 
 
 def choose_directory() -> str | None:
