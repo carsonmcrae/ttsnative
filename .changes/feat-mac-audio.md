@@ -3,6 +3,9 @@ bump: minor
 desktop: limited: Windows already has a native folder picker
 browser: changed
 phone: limited: only the computer running TTSNative can choose a backup destination
+macos: changed
+ios: limited: the iPhone app has no desktop manuscript backups or access to the host filesystem
+android: limited: the Android app has no desktop manuscript backups or access to the host filesystem
 website: unchanged
 docs: changed
 ---

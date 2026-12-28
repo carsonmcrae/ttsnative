@@ -36,7 +36,8 @@ folder permissions still needs verification. Keep the original library intact.
 In **Settings → Backup & recovery → Manuscript protection**, select **Choose folder**. The Mac
 shows a system folder dialog. Pick a location outside the app bundle and the preview data folder.
 Check the path, then select **Save backup folder**. Cancel leaves the location unchanged. The host
-browser uses the same control. A phone cannot choose a folder or see the host path.
+browser uses the same control. A paired phone cannot choose a folder or see the host path.
+Neither tier of the on-device iPhone or Android app manages desktop manuscript backups.
 
 If an earlier preview stored copies inside the app bundle, copy those archives to an external
 folder before replacing the app. The preview now rejects the entire bundle as a backup destination.
@@ -75,8 +76,9 @@ accessibility or App Store compliance.
 
 The preview uses native macOS window controls. The Windows updater, Windows data eraser,
 Explorer file registration, automatic rollback and CUDA are unavailable here. Use in-app
-import and a local rebuild during development. Finder file associations, Mac-native backup
-folder access, optional model support, permissions and microphone handling need Mac testing.
+import and a local rebuild during development. The preview can save a chosen backup path. Verify
+that a sandboxed build can reopen that folder after restart before relying on automatic backups.
+Finder file associations, optional model support, permissions and microphone handling need Mac testing.
 
 1. Replace on-demand executable installation with bundled, reviewed helpers for the Store.
    Audit CPython, model workers and every native library. Review redistribution and source
