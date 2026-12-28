@@ -171,6 +171,13 @@ struct DesktopInfo {
 #[tauri::command]
 fn desktop_info(app: AppHandle) -> DesktopInfo {
     let state = app.state::<AppState>();
+    // Only the main reader can make this call. Record its first successful handshake independently
+    // of server health, so a blank webview and a failed backend are distinguishable in local logs.
+    #[cfg(target_os = "macos")]
+    {
+        static CONNECTED: std::sync::Once = std::sync::Once::new();
+        CONNECTED.call_once(|| backend::note(&state.paths, "macOS reader connected"));
+    }
     let version = &app.package_info().version;
     let saved = state.prefs.get();
     DesktopInfo {

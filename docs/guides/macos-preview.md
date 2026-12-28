@@ -44,9 +44,9 @@ folder permissions still needs verification. Keep the original library intact.
   Mac model when reporting failures. Remove personal text and paths from any shared log excerpt.
 
 Every branch push and pull request runs the Mac preview workflow. It builds the shared app,
-launches the native executable on a clean hosted runner, checks local speech, exports a synthetic
-document, compares every served web asset and route against the current build, then restarts
-and checks persistence. The smoke test refuses an existing preview library. It checks the
+launches the native executable on a clean hosted runner, checks that the mounted web reader can
+call the native bridge, checks local speech and exports a synthetic document. It compares every
+served web asset and route against the current build, then restarts and checks persistence. The smoke test refuses an existing preview library. It checks the
 local server behind the window. It cannot certify audible quality, native window interaction,
 accessibility or App Store compliance.
 

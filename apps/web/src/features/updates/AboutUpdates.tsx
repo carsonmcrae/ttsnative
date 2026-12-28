@@ -55,6 +55,34 @@ function status(updates: Updates): string {
   return info?.autoCheck === false ? 'Automatic update checks are off.' : 'Not checked yet.';
 }
 
+function DesktopFolders() {
+  return (
+    <>
+      <Button
+        variant="ghost"
+        icon={<FolderOpen size={15} />}
+        onClick={() => void desktop.openFolder('data')}
+      >
+        Open data folder
+      </Button>
+      <Button
+        variant="ghost"
+        icon={<FolderOpen size={15} />}
+        onClick={() => void desktop.openFolder('logs')}
+      >
+        Open log folder
+      </Button>
+      <Button
+        variant="ghost"
+        icon={<ScrollText size={15} />}
+        onClick={() => void desktop.openFolder('notices')}
+      >
+        Third-party notices
+      </Button>
+    </>
+  );
+}
+
 function DesktopControls() {
   const updates = useUpdates();
   const [open, setOpen] = useState(false);
@@ -68,9 +96,9 @@ function DesktopControls() {
         <Link className="underline" to="/settings#backup-recovery">
           Backup &amp; recovery
         </Link>
-        <Button variant="ghost" onClick={() => void desktop.openFolder('logs')}>
-          Open log folder
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <DesktopFolders />
+        </div>
       </div>
     );
   }
@@ -98,27 +126,7 @@ function DesktopControls() {
             Update to {updates.available.version}
           </Button>
         ) : null}
-        <Button
-          variant="ghost"
-          icon={<FolderOpen size={15} />}
-          onClick={() => void desktop.openFolder('data')}
-        >
-          Open data folder
-        </Button>
-        <Button
-          variant="ghost"
-          icon={<FolderOpen size={15} />}
-          onClick={() => void desktop.openFolder('logs')}
-        >
-          Open log folder
-        </Button>
-        <Button
-          variant="ghost"
-          icon={<ScrollText size={15} />}
-          onClick={() => void desktop.openFolder('notices')}
-        >
-          Third-party notices
-        </Button>
+        <DesktopFolders />
         <DeleteMyData store={store} />
       </div>
       {store ? null : (

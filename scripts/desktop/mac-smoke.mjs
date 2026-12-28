@@ -108,7 +108,16 @@ export async function smokeMac(bundle, version) {
   }
   const executable = path.join(bundle, 'Contents', 'MacOS', 'TTSNative');
   try {
-    const documentId = await launch(executable, () => journey(origin, version));
+    const documentId = await launch(executable, async () => {
+      // A responsive HTTP server alone would also pass behind a blank or stalled WKWebView.
+      const log = path.join(data, 'logs', 'desktop.log');
+      const end = Date.now() + 30_000;
+      const connected = () =>
+        existsSync(log) && readFileSync(log, 'utf8').includes('macOS reader connected');
+      while (Date.now() < end && !connected()) await sleep(500);
+      check(connected(), 'the mounted Mac reader reached the native desktop bridge');
+      return journey(origin, version);
+    });
     await launch(executable, async () => {
       const response = await fetch(origin + '/api/documents');
       check(

@@ -91,6 +91,8 @@ it('labels Mac preview builds and hides Windows-only updates and erasure', async
     'href',
     '/settings#backup-recovery',
   );
+  await user.click(screen.getByRole('button', { name: 'Third-party notices' }));
+  expect(bridge.invoke).toHaveBeenCalledWith('open_folder', { which: 'notices' });
   await user.click(screen.getByRole('button', { name: 'Open log folder' }));
   expect(bridge.invoke).toHaveBeenCalledWith('open_folder', { which: 'logs' });
 });
