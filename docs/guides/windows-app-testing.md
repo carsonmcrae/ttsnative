@@ -76,7 +76,14 @@ candidate's Desktop workflow artifact, in this order:
    history one version at a time: the list of versions with the installed one marked, Older and Newer,
    each version's date and notes; What's new; Check for updates; Open data/log folder; Third-party
    notices opens the notices file. Then turn the network off: reading still works and Check for updates
-   explains that it couldn't connect.
+   explains that it couldn't connect after the retry limit. Match the error ID to the manifest
+   entry in `logs/desktop.log`. The log should show the failure category and attempt without
+   including a URL. On a disposable Direct installation with an update available, briefly
+   interrupt the download. The dialog should announce another attempt and restart progress.
+   Restore connectivity and confirm the signed update completes without repeated consent.
+   For each read, allow up to four attempts with delays of one, three and eight seconds.
+   Invalid signatures, a changed version, backup failures and installer errors must stop the
+   operation. Only the user can start another installation. Store builds use Store updates.
 7. **Close:** close the window; in Task Manager neither TTSNative nor ttsnative-backend remains, and no
    msedgewebview2 process belongs to TTSNative after a few seconds. Repeat three times.
 8. **Reopen and persistence:** everything from steps 3–5 is still there: documents and their positions,

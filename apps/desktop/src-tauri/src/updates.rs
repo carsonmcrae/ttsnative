@@ -13,7 +13,7 @@
 use serde::Serialize;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager};
-use tauri_plugin_updater::UpdaterExt;
+mod transport;
 
 use crate::prefs::{self, FoundUpdate, Prefs};
 use crate::AppState;
@@ -54,13 +54,21 @@ enum Fetched {
 #[serde(rename_all = "camelCase", tag = "event")]
 pub enum InstallEvent {
     Backup,
-    Downloading { downloaded: u64, total: Option<u64> },
+    Retrying {
+        attempt: usize,
+        attempts: usize,
+        download: bool,
+    },
+    Downloading {
+        downloaded: u64,
+        total: Option<u64>,
+    },
     Verifying,
     Installing,
 }
 
 #[tauri::command]
-pub async fn update_check(app: AppHandle, manual: bool) -> CheckResult {
+pub async fn update_check(app: AppHandle, manual: bool, reference: String) -> CheckResult {
     if cfg!(feature = "store") {
         return CheckResult::Store;
     }
@@ -78,7 +86,7 @@ pub async fn update_check(app: AppHandle, manual: bool) -> CheckResult {
             return remembered(&app, &saved, now);
         }
     }
-    match fetch(&app).await {
+    match fetch(&app, &reference).await {
         Ok(Fetched::NoRelease) => CheckResult::NoRelease,
         Ok(fetched) => {
             let found = match &fetched {
@@ -116,35 +124,42 @@ pub fn update_set_auto(app: AppHandle, enabled: bool) {
 }
 
 #[tauri::command]
-pub async fn update_install(app: AppHandle, version: String, on_event: Channel<InstallEvent>) -> Result<(), String> {
+pub async fn update_install(
+    app: AppHandle,
+    version: String,
+    reference: String,
+    on_event: Channel<InstallEvent>,
+) -> Result<(), String> {
     if cfg!(feature = "store") {
         return Err(FROM_STORE.to_string());
     }
     let attempt = crate::update_admission::InstallAttempt::begin()?;
-    let updater = app.updater().map_err(|error| error.to_string())?;
-    let update = updater
-        .check()
+    let update = manifest(&app, &reference, Some(&on_event))
         .await
-        .map_err(|error| explain(&app, UNREACHABLE, &error))?
+        .map_err(|_| UNREACHABLE.to_string())?
         .ok_or_else(|| "TTSNative is already up to date.".to_string())?;
     if update.version != version {
         return Err("The available version changed. Check for updates again before installing.".into());
     }
-    let progress = on_event.clone();
-    let verifying = on_event.clone();
-    let mut downloaded = 0_u64;
-    let bytes = update
-        .download(
-            move |chunk, total| {
-                downloaded += chunk as u64;
-                let _ = progress.send(InstallEvent::Downloading { downloaded, total });
-            },
-            move || {
-                let _ = verifying.send(InstallEvent::Verifying);
-            },
-        )
-        .await
-        .map_err(|error| explain(&app, NOT_VERIFIED, &error))?;
+    let bytes = transport::read(
+        || {
+            let progress = &on_event;
+            let mut downloaded = 0_u64;
+            update.download(
+                move |chunk, total| {
+                    downloaded += chunk as u64;
+                    let _ = progress.send(InstallEvent::Downloading { downloaded, total });
+                },
+                move || {
+                    let _ = progress.send(InstallEvent::Verifying);
+                },
+            )
+        },
+        |detail| log_read(&app, &reference, "download", &detail),
+        |attempt, attempts| retry_event(&on_event, attempt, attempts, true),
+    )
+    .await
+    .map_err(|_| NOT_VERIFIED.to_string())?;
     if crate::update_admission::DRAFT_DIRTY.load(std::sync::atomic::Ordering::Acquire) {
         return Err(crate::update_admission::SAVE_DRAFT.into());
     }
@@ -164,9 +179,10 @@ pub async fn update_install(app: AppHandle, version: String, on_event: Channel<I
                 }
                 let _ = on_event.send(InstallEvent::Installing);
                 crate::backend::note(&server.paths, &format!("installing update {}", update.version));
-                update
-                    .install(bytes)
-                    .map_err(|error| explain(&backup_app, NOT_STARTED, &error))
+                update.install(bytes).map_err(|_| {
+                    log_read(&backup_app, &reference, "installer", "launch failed");
+                    NOT_STARTED.to_string()
+                })
             },
         )
         .and_then(|result| result)
@@ -182,22 +198,52 @@ pub async fn update_install(app: AppHandle, version: String, on_event: Channel<I
     Ok(())
 }
 
-async fn fetch(app: &AppHandle) -> Result<Fetched, String> {
-    let updater = app.updater().map_err(|error| error.to_string())?;
-    match updater.check().await {
+fn log_read(app: &AppHandle, reference: &str, stage: &str, detail: &str) {
+    let reference = transport::reference(reference);
+    crate::backend::note(
+        &app.state::<AppState>().paths,
+        &format!("update {reference} stage={stage} {detail}"),
+    );
+}
+
+fn retry_event(channel: &Channel<InstallEvent>, attempt: usize, attempts: usize, download: bool) {
+    let _ = channel.send(InstallEvent::Retrying {
+        attempt,
+        attempts,
+        download,
+    });
+}
+
+async fn manifest(
+    app: &AppHandle,
+    reference: &str,
+    channel: Option<&Channel<InstallEvent>>,
+) -> tauri_plugin_updater::Result<Option<tauri_plugin_updater::Update>> {
+    let updater =
+        transport::updater(app).inspect_err(|_| log_read(app, reference, "manifest", "configuration failed"))?;
+    transport::read(
+        || updater.check(),
+        |detail| log_read(app, reference, "manifest", &detail),
+        |attempt, attempts| {
+            if let Some(channel) = channel {
+                retry_event(channel, attempt, attempts, false);
+            }
+        },
+    )
+    .await
+}
+
+async fn fetch(app: &AppHandle, reference: &str) -> Result<Fetched, String> {
+    match manifest(app, reference, None).await {
         Ok(Some(update)) => Ok(Fetched::Update(FoundUpdate {
             version: update.version.clone(),
             date: update.date.map(|date| date.date().to_string()),
             notes: update.body.clone(),
         })),
         Ok(None) => Ok(Fetched::UpToDate),
-        // The address answered without a release manifest (a 404 until the first release ships one);
-        // a connection failure is reported as such by the updater and lands below.
-        Err(tauri_plugin_updater::Error::ReleaseNotFound) => {
-            crate::backend::note(&app.state::<AppState>().paths, "no published update manifest yet");
-            Ok(Fetched::NoRelease)
-        }
-        Err(error) => Err(explain(app, UNREACHABLE, &error)),
+        // Tauri groups non-success HTTP statuses, including a missing manifest, here.
+        Err(tauri_plugin_updater::Error::ReleaseNotFound) => Ok(Fetched::NoRelease),
+        Err(_) => Err(UNREACHABLE.to_string()),
     }
 }
 
@@ -225,12 +271,6 @@ const NOT_VERIFIED: &str = "The update couldn't be downloaded and verified, so n
 const NOT_STARTED: &str = "The update couldn't be started, so TTSNative kept the current version.";
 const UNREACHABLE: &str = "TTSNative couldn't check for updates. Check your internet connection, or download the \
      latest version from ttsnative.com.";
-
-/// The plain explanation for people; the technical reason goes to `logs/desktop.log` for bug reports.
-fn explain(app: &AppHandle, message: &str, error: &dyn std::fmt::Display) -> String {
-    crate::backend::note(&app.state::<AppState>().paths, &format!("{message} ({error})"));
-    message.to_string()
-}
 
 #[cfg(test)]
 mod tests {

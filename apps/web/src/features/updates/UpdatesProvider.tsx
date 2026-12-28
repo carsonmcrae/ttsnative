@@ -25,16 +25,18 @@ import { api } from '@/api/client';
 import type { components } from '@/api/schema.gen';
 import type { CheckResult, DesktopInfo, FoundUpdate } from '@/lib/desktop';
 import { desktop, isDesktop } from '@/lib/desktop';
+import { createErrorReport, reportError, type ErrorReport } from '@/lib/errorReports';
 
 const RECHECK_MS = 6 * 60 * 60 * 1000;
 
 export type InstallState =
   | { phase: 'idle' }
   | { phase: 'backup' }
+  | { phase: 'retrying'; attempt: number; attempts: number; download: boolean }
   | { phase: 'downloading'; percent: number | null }
   | { phase: 'verifying' }
   | { phase: 'installing' }
-  | { phase: 'failed'; step: 'backup' | 'installer'; message: string };
+  | { phase: 'failed'; step: 'backup' | 'installer'; message: string; report: ErrorReport };
 
 export interface Updates {
   desktop: boolean;
@@ -87,9 +89,12 @@ export function UpdatesProvider({ children }: Readonly<{ children: ReactNode }>)
   const installing = useRef(false);
 
   const check = useCallback(async (manual: boolean) => {
+    const reference = createErrorReport().id;
     setChecking(true);
     try {
-      const found = await desktop.check(manual);
+      const found = await desktop.check(manual, reference);
+      if (found.status === 'failed')
+        reportError(found, 'runtime', 'update_check_failed', reference);
       setResult(found);
       if (manual) setDismissed(false);
     } catch (error) {
@@ -129,6 +134,7 @@ export function UpdatesProvider({ children }: Readonly<{ children: ReactNode }>)
       },
       installNow: async (version = available?.version) => {
         if (installing.current || !version) return;
+        const reference = createErrorReport().id;
         installing.current = true;
         let step: 'backup' | 'installer' = 'backup';
         try {
@@ -147,8 +153,15 @@ export function UpdatesProvider({ children }: Readonly<{ children: ReactNode }>)
           void cache.invalidateQueries({ queryKey: ['storage'] });
           step = 'installer';
           setInstall({ phase: 'downloading', percent: null });
-          await desktop.install(version, (event) => {
-            if (event.event === 'downloading') {
+          await desktop.install(version, reference, (event) => {
+            if (event.event === 'retrying') {
+              setInstall({
+                phase: 'retrying',
+                attempt: event.attempt,
+                attempts: event.attempts,
+                download: event.download,
+              });
+            } else if (event.event === 'downloading') {
               const percent = event.total
                 ? Math.round((100 * event.downloaded) / event.total)
                 : null;
@@ -160,7 +173,8 @@ export function UpdatesProvider({ children }: Readonly<{ children: ReactNode }>)
             }
           });
         } catch (error) {
-          setInstall({ phase: 'failed', step, message: message(error) });
+          const report = reportError(error, 'runtime', 'install_failed', reference);
+          setInstall({ phase: 'failed', step, message: message(error), report });
         } finally {
           installing.current = false;
         }

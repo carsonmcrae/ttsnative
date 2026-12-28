@@ -106,7 +106,7 @@ describe('the desktop bridge', () => {
 
   it('calls only the commands the app allows, with their arguments', async () => {
     await desktop.info();
-    await desktop.check(true);
+    await desktop.check(true, 'TTS-0123456789abcdef');
     await desktop.snooze('2.1.0');
     await desktop.setAutoCheck(false);
     await desktop.openFolder('logs');
@@ -117,7 +117,7 @@ describe('the desktop bridge', () => {
     const documentProgress = vi.fn();
     await desktop.importOpenDocuments(documentProgress);
     const events: unknown[] = [];
-    await desktop.install('2.1.0', (event) => events.push(event));
+    await desktop.install('2.1.0', 'TTS-0123456789abcdef', (event) => events.push(event));
     expect(tauri.invoke.mock.calls.map((call: unknown[]) => call[0])).toEqual([
       'desktop_info',
       'update_check',
