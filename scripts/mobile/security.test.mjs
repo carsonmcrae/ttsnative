@@ -9,7 +9,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { auditMobile, checkNativeSources } from './security.mjs';
+import { auditMobile, checkNativeSources, checkProject } from './security.mjs';
 test('phone clients use SDK frameworks only', () => {
   auditMobile();
   const base = 'dependencies: []';
@@ -23,4 +23,17 @@ test('phone clients use SDK frameworks only', () => {
     /Android/,
   );
   assert.throws(() => checkNativeSources(base, '', ''), /Android/);
+});
+
+test('Xcode must load exactly the local reader package', () => {
+  const local = 'XCLocalSwiftPackageReference; relativePath = ".";';
+  checkProject(local);
+  for (const other of [
+    local.replace('"."', '"../other"'),
+    local + 'XCRemoteSwiftPackageReference',
+    local + local,
+    '',
+  ]) {
+    assert.throws(() => checkProject(other), /local Swift/);
+  }
 });

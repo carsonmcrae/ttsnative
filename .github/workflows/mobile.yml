@@ -51,15 +51,22 @@ jobs:
           gradle --no-daemon --offline -p apps/mobile/android assemble
           mkdir -p .tools/mobile
           cp apps/mobile/android/build/TTSNative.apk .tools/mobile/TTSNative-unsigned.apk
-          unzip -p .tools/mobile/TTSNative-unsigned.apk assets/reader.js | cmp - apps/mobile/dist/reader.js
+          apk=.tools/mobile/TTSNative-unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c 4 "$apk"
+          unzip -lv "$apk" resources.arsc | grep -E 'Stored.*resources[.]arsc$'
+          for asset in index.html reader.js reader.css; do
+            unzip -p "$apk" "assets/$asset" | cmp - "apps/mobile/dist/$asset"
+          done
       - if: matrix.platform == 'iPhone'
         run: |
-          xcodebuild -project apps/mobile/ios/TTSNative.xcodeproj -scheme TTSNative -configuration Debug \
+          xcodebuild -project apps/mobile/ios/TTSNative.xcodeproj -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile -scheme TTSNative -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath .tools/ios \
             MARKETING_VERSION="$(node -p 'require("./package.json").version')" \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" CODE_SIGNING_ALLOWED=NO build
           app=.tools/ios/Build/Products/Debug-iphonesimulator/TTSNative.app
-          cmp apps/mobile/dist/reader.js "$app/dist/reader.js"
+          for asset in index.html reader.js reader.css; do
+            cmp "apps/mobile/dist/$asset" "$app/dist/$asset"
+          done
           mkdir -p .tools/mobile
           ditto -c -k --keepParent "$app" .tools/mobile/TTSNative-simulator.zip
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7

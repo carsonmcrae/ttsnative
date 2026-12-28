@@ -99,7 +99,9 @@ test('A payment request never unlocks Pro. A verified restore enables local book
   await expect(page.getByText('Light', { exact: true })).toBeVisible();
   await button(page, 'Restore purchases').click();
   expect((await sent(page)).at(-1)).toEqual({ action: 'restore' });
-  await notify(page, { event: 'store', store: { active: true, prices: {} } });
+  await notify(page, { event: 'store', store: { active: false, prices: {} } });
+  await expect(button(page, 'Restore purchases')).toBeDisabled();
+  await notify(page, { event: 'store', completed: 'restore', store: { active: true, prices: {} } });
   await button(page, 'Speak').click();
   await page.getByLabel('Title', { exact: true }).fill('City');
   await page.getByLabel('Text', { exact: true }).fill('First. Second.');
@@ -139,5 +141,58 @@ test('Bad files can be retried without rendering imported markup', async ({ page
   await notify(page, { event: 'file', name: 'chapter.txt', text: '<img src=x> Hello world' });
   await expect(page.locator('article')).toHaveText('<img src=x> Hello world');
   await expect(page.locator('img')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('A stalled voice times out, stops and can be restarted', async ({ page }) => {
+  await page.clock.install();
+  await page.getByLabel('Text', { exact: true }).fill('Try this voice again.');
+  await button(page, 'Read aloud').click();
+  await expect(page.getByText('Starting device speech…')).toBeVisible();
+  await page.clock.fastForward(13000);
+  await expect(page.getByRole('alert')).toContainText('Speech stopped');
+  expect((await sent(page)).at(-1)).toEqual({ action: 'stop' });
+  await button(page, 'Read aloud').click();
+  await notify(page, { event: 'background' });
+  await expect(button(page, 'Read aloud')).toBeVisible();
+});
+test('A foreground refresh cannot dismiss a file operation or sell an unsupported plan', async ({
+  page,
+}) => {
+  const open = button(page, 'Open TXT, Markdown or reader copy');
+  await open.click();
+  await notify(page, { event: 'foreground' });
+  await notify(page, {
+    event: 'store',
+    store: { active: false, supportsPurchases: false, prices: {} },
+  });
+  await expect(open).toBeDisabled();
+  await notify(page, { event: 'cancelled' });
+  await expect(open).toBeEnabled();
+  await button(page, 'Settings').click();
+  await expect(button(page, 'Restore purchases')).toHaveCount(0);
+  await expect(page.getByText(/Plans are unavailable/)).toBeVisible();
+});
+
+test('A full library leaves the draft available for export and a safe retry', async ({ page }) => {
+  await notify(page, { event: 'store', store: { active: true, prices: {} } });
+  await page.getByLabel('Text', { exact: true }).fill('Save my passage.');
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function () {
+      IDBObjectStore.prototype.put = original;
+      throw new DOMException('Out of storage', 'QuotaExceededError');
+    };
+  });
+  await button(page, 'Save to library').click();
+  await expect(page.getByRole('alert')).toContainText('Could not save');
+  await expect(button(page, 'Bookmark passage')).toHaveCount(0);
+  await button(page, 'Export reader copy').click();
+  const message = (await sent(page)).at(-1);
+  if (message?.action !== 'share') throw Error('Expected a reader copy');
+  expect(JSON.parse(message.text).text).toEqual('Save my passage.');
+  await notify(page, { event: 'shared' });
+  await button(page, 'Save to library').click();
+  await expect(button(page, 'Bookmark passage')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
 });

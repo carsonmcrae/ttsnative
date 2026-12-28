@@ -27,10 +27,25 @@ export function checkNativeSources(apple, android, settings) {
   )
     throw new BootstrapError('Android packages require Maven advisory coverage.');
 }
+/** @param {string} project */
+export function checkProject(project) {
+  const references = project.match(/XC\w*SwiftPackageReference/g) ?? [];
+  if (
+    references.length !== 1 ||
+    !/XCLocalSwiftPackageReference\s*;\s*relativePath\s*=\s*"\."\s*;/.test(project) ||
+    /repositoryURL|XCRemoteSwiftPackageReference|XCSwiftPackageProductDependency[^}]*\bplugin:|https?:/.test(
+      project,
+    )
+  ) {
+    throw new BootstrapError('The iPhone target can only load its reviewed local Swift package.');
+  }
+}
+
 export function auditMobile() {
   const folder = path.join(repoRoot, 'apps', 'mobile');
   /** @param {string} key */
   const source = (key) => readFileSync(path.join(folder, key), 'utf8');
+  checkProject(source('ios/TTSNative.xcodeproj/project.pbxproj'));
   checkNativeSources(
     source('ios/Package.swift'),
     source('android/build.gradle'),

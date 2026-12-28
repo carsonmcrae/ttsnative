@@ -61,7 +61,10 @@ export function Plans({ device: d }: { device: Device }) {
         sleep timer. Your existing books stay readable and exportable if you stop subscribing.
       </p>
       {d.store.active ? (
-        <button onClick={() => d.request({ action: 'manage' }, 'Opening subscriptions…')}>
+        <button
+          disabled={!!d.busy}
+          onClick={() => d.request({ action: 'manage' }, 'Opening subscriptions…')}
+        >
           Manage subscription
         </button>
       ) : (
@@ -90,12 +93,14 @@ export function Plans({ device: d }: { device: Device }) {
           )}
         </>
       )}
-      <button
-        disabled={!!d.busy}
-        onClick={() => d.request({ action: 'restore' }, 'Restoring purchases…')}
-      >
-        Restore purchases
-      </button>
+      {d.store.supportsPurchases !== false && (
+        <button
+          disabled={!!d.busy}
+          onClick={() => d.request({ action: 'restore' }, 'Restoring purchases…')}
+        >
+          Restore purchases
+        </button>
+      )}
       <h2>Privacy and storage</h2>
       <p>
         Use a trusted device speech engine. The app requests local voices and sends no text to

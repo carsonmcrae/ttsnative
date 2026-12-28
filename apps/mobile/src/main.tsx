@@ -18,7 +18,7 @@ import {
   Bookmark,
 } from 'lucide-react';
 import { formatDuration, pluralize } from '../../web/src/lib/format';
-import { maxText, portable } from './reader';
+import { maxText, portable, newBook } from './reader';
 import { useReader } from './useReader';
 import { Plans, Controls } from './Options';
 import './style.css';
@@ -68,6 +68,25 @@ function BookTools({ state }: Props) {
           </button>
         ))}
     </>
+  );
+}
+function ExportCopy({ state }: Props) {
+  const { d, book, current, title, text, saving } = state;
+  if (!current) return null;
+  const cursor = current.offset;
+  function share() {
+    d.stop();
+    try {
+      const item = book ?? newBook(text, title);
+      d.request({ action: 'share', text: portable({ ...item, cursor }) }, 'Preparing copy…');
+    } catch {
+      d.setError('Remove invalid characters before exporting.');
+    }
+  }
+  return (
+    <button disabled={saving || !!d.busy} onClick={share}>
+      Export reader copy
+    </button>
   );
 }
 function Speak({ state }: Props) {
@@ -207,19 +226,7 @@ function Speak({ state }: Props) {
       <button disabled={!ready} onClick={keep}>
         {pro ? 'Save to library' : 'Save to library · Pro'}
       </button>
-      {mode === 'read' && book && (
-        <button
-          disabled={!!d.busy}
-          onClick={() =>
-            d.request(
-              { action: 'share', text: portable({ ...book, cursor: current!.offset }) },
-              'Preparing copy…',
-            )
-          }
-        >
-          Export reader copy
-        </button>
-      )}
+      <ExportCopy state={state} />
       {pro && mode === 'read' && <BookTools state={state} />}
     </section>
   );
@@ -274,7 +281,9 @@ function App() {
         <aside role="alert">
           {d.error}
           <button
+            disabled={!!d.busy}
             onClick={() => {
+              d.stop();
               d.setError('');
               d.request({ action: 'init' }, 'Checking device…');
             }}

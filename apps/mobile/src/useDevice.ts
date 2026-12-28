@@ -14,6 +14,7 @@ const hints: Record<string, string> = {
   VOICE: 'Install an offline system voice and try again.',
   DEVICE: 'Open this reader inside the TTSNative phone app.',
   FILE: 'Choose a UTF-8 text file, Markdown, or a TTSNative reader copy.',
+  BUSY: 'The store is still updating. Try again in a moment.',
   BILLING: 'Check your store connection, then restore purchases.',
   PENDING: 'Your purchase is pending. Check again when the store confirms it.',
   PLAY: 'Speech stopped. Check your device voice and play again.',
@@ -30,6 +31,8 @@ export function useDevice(onDone: () => void, onFile: (name: string, text: strin
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [playing, setPlaying] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const pending = useRef<Request['action'] | null>(null);
   const active = useRef(0);
   const timeout = useRef(0);
   const playingTimeout = useRef(0);
@@ -37,14 +40,16 @@ export function useDevice(onDone: () => void, onFile: (name: string, text: strin
     active.current++;
     window.clearTimeout(playingTimeout.current);
     setPlaying(false);
+    setStarting(false);
     send({ action: 'stop' });
   }
   function request(req: Request, desc: string) {
-    window.clearTimeout(timeout.current);
+    if (pending.current) return;
+    pending.current = req.action;
     setBusy(desc);
     setError('');
     timeout.current = window.setTimeout(() => {
-      setBusy('');
+      complete();
       setError(hints.WAIT!);
     }, 60000);
     send(req);
@@ -56,6 +61,7 @@ export function useDevice(onDone: () => void, onFile: (name: string, text: strin
     }
     stop();
     setPlaying(true);
+    setStarting(true);
     setError('');
     const id = active.current;
     playingTimeout.current = window.setTimeout(() => {
@@ -67,26 +73,39 @@ export function useDevice(onDone: () => void, onFile: (name: string, text: strin
     send({ action: 'speak', voice, rate: boundedRate(rate), id, text });
   }
   function complete() {
+    pending.current = null;
     window.clearTimeout(timeout.current);
     setBusy('');
+  }
+  function refreshStore(reply: Extract<Reply, { event: 'store' }>) {
+    setStore(reply.store);
+    if (reply.completed === pending.current) complete();
+  }
+  function fail(reply: Extract<Reply, { event: 'error' }>) {
+    if (reply.id !== undefined) stop();
+    else complete();
+    setError((hints[reply.code] ?? hints.PLAY!) + ' (' + reply.code + ')');
+  }
+  function foundVoices(options: Voice[]) {
+    setVoices(options);
+    if (pending.current === 'init') complete();
+    if (!options.length) setError(hints.VOICE!);
+    if (!options.some((v) => v.id === voice)) setVoice('');
   }
   const receive = useEffectEvent((reply: Reply) => {
     if (stale(reply, active.current)) return;
     switch (reply.event) {
       case 'voices':
-        setVoices(reply.voices);
-        if (!reply.voices.length) setError(hints.VOICE!);
+        foundVoices(reply.voices);
         break;
       case 'store':
-        setStore(reply.store);
-        complete();
+        refreshStore(reply);
         break;
       case 'error':
-        if (reply.id !== undefined) stop();
-        complete();
-        setError((hints[reply.code] ?? hints.PLAY!) + ' (' + reply.code + ')');
+        fail(reply);
         break;
       case 'started':
+        setStarting(false);
         window.clearTimeout(playingTimeout.current);
         playingTimeout.current = window.setTimeout(() => {
           stop();
@@ -113,12 +132,10 @@ export function useDevice(onDone: () => void, onFile: (name: string, text: strin
         complete();
     }
   });
+  const initialize = useEffectEvent(() => request({ action: 'init' }, 'Finding local voices…'));
   useEffect(() => {
     window.readerReply = (msg) => receive(msg);
-    const initial = window.setTimeout(
-      () => request({ action: 'init' }, 'Finding local voices…'),
-      0,
-    );
+    const initial = window.setTimeout(() => initialize(), 0);
     return () => {
       window.clearTimeout(initial);
       delete window.readerReply;
@@ -140,6 +157,6 @@ export function useDevice(onDone: () => void, onFile: (name: string, text: strin
     stop,
     speak,
     request,
-    busy,
+    busy: busy || (starting ? 'Starting device speech…' : ''),
   };
 }

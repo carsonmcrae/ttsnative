@@ -26,11 +26,14 @@ public final class ReaderActivity extends Activity {
     private Narrator narrator;
     private final ExecutorService files = Executors.newSingleThreadExecutor();
     private static final int OPEN = 11, SAVE = 12;
-    private String copy;
+    private File copy;
+    private JSONObject pendingResult;
     private boolean ready;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        String name = state == null ? null : state.getString("pendingExport");
+        if (name != null && name.matches("reader-[0-9]+[.]tmp")) copy = new File(getCacheDir(),name);
         web = new WebView(this);
         narrator = new Narrator(this);
         web.setOnApplyWindowInsetsListener((view, insets) -> {
@@ -87,6 +90,10 @@ public final class ReaderActivity extends Activity {
                             ready = true;
                             narrator.start();
                             refresh();
+                            if (pendingResult != null) {
+                                reply(pendingResult);
+                                pendingResult = null;
+                            }
                             break;
                         case "refresh": refresh(); break;
                         case "restore": case "purchase": case "manage": error("BILLING"); break;
@@ -99,10 +106,7 @@ public final class ReaderActivity extends Activity {
                             startActivityForResult(open, OPEN);
                             break;
                         case "share":
-                            copy = request.getString("text");
-                            startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
-                                    .setType("application/json").addCategory(Intent.CATEGORY_OPENABLE)
-                                    .putExtra(Intent.EXTRA_TITLE, "TTSNative-reader.json"), SAVE);
+                            chooseDestination(request.getString("text"));
                             break;
                         default: break;
                     }
@@ -112,27 +116,70 @@ public final class ReaderActivity extends Activity {
     }
 
     private void refresh() throws JSONException {
-        reply(event("store").put("store", new JSONObject().put("active",false).put("prices",new JSONObject())));
+        reply(event("store").put("store", new JSONObject().put("active",false).put("supportsPurchases",false).put("prices",new JSONObject())));
+    }
+
+    // Keep text out of Android's saved-state parcel. A picker can outlive its Activity.
+    @Override protected void onSaveInstanceState(Bundle state) {
+        if (copy != null) state.putString("pendingExport",copy.getName());
+        super.onSaveInstanceState(state);
+    }
+
+    private void chooseDestination(String text) {
+        if (copy != null) { error("FILE"); return; }
+        files.execute(() -> {
+            File temp = null;
+            try {
+                byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+                if (bytes.length > 4000000) throw new IOException();
+                temp = File.createTempFile("reader-", ".tmp", getCacheDir());
+                java.nio.file.Files.write(temp.toPath(),bytes);
+                File prepared = temp;
+                runOnUiThread(() -> openDestination(prepared));
+            } catch (IOException | RuntimeException failure) {
+                discardTemporary(temp);
+                error("FILE");
+            }
+        });
+    }
+
+    private void openDestination(File prepared) {
+        if (isDestroyed() || isFinishing()) { discardTemporary(prepared); return; }
+        copy = prepared;
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    .setType("application/json").addCategory(Intent.CATEGORY_OPENABLE)
+                    .putExtra(Intent.EXTRA_TITLE, "TTSNative-reader.json"), SAVE);
+        } catch (android.content.ActivityNotFoundException failure) {
+            copy = null;
+            discardTemporary(prepared);
+            error("FILE");
+        }
+    }
+
+    private static void discardTemporary(File file) {
+        if (file != null && !file.delete() && file.exists()) file.deleteOnExit();
     }
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code,result,data);
         if (code != OPEN && code != SAVE) return;
-        String export = copy;
+        File export = copy;
         copy = null;
         if (result != RESULT_OK || data == null || data.getData() == null) {
+            discardTemporary(export);
             reply(event("cancelled"));
             return;
         }
         final Uri uri = data.getData();
-        if (!"content".equals(uri.getScheme())) { error("FILE"); return; }
+        if (!"content".equals(uri.getScheme())) { discardTemporary(export); error("FILE"); return; }
         files.execute(() -> {
             try {
                 if (code == SAVE) {
-                    if (export == null) throw new IOException();
+                    if (export == null || !export.isFile()) throw new IOException();
                     try (OutputStream out = getContentResolver().openOutputStream(uri,"wt")) {
                         if (out == null) throw new IOException();
-                        out.write(export.getBytes(StandardCharsets.UTF_8));
+                        java.nio.file.Files.copy(export.toPath(),out);
                     }
                     reply(event("shared"));
                 } else {
@@ -142,6 +189,7 @@ public final class ReaderActivity extends Activity {
                     reply(event("file").put("name",name).put("text",text));
                 }
             } catch (IOException | JSONException | RuntimeException failure) { error("FILE"); }
+            finally { discardTemporary(export); }
         });
     }
 
@@ -171,6 +219,7 @@ public final class ReaderActivity extends Activity {
 
     void reply(JSONObject value) {
         runOnUiThread(() -> {
+            if (!ready) { pendingResult = value; return; }
             if (!isDestroyed() && HOME.equals(web.getUrl())) {
                 String json = JSONObject.quote(value.toString());
                 web.evaluateJavascript("window.readerReply?.(JSON.parse(" + json + "))", null);

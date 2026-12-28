@@ -51,6 +51,8 @@ tasks.register("linkPhone", Exec) {
 }
 tasks.register("bundlePhone", Zip) {
     dependsOn "linkPhone", "dexPhone"
+    // Android 11 and later require resources.arsc to stay uncompressed and aligned.
+    entryCompression = ZipEntryCompression.STORED
     archiveFileName = "unsigned.apk"
     destinationDirectory = out
     from { zipTree(new File(out,"base.apk")) }

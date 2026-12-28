@@ -32,7 +32,7 @@ final class Plans {
         perform("refresh",plan:nil)
     }
 
-    private func publish() async {
+    private func publish(completed: String? = nil) async {
         var active = false
         for await result in Transaction.currentEntitlements {
             guard case .verified(let item) = result, ids.values.contains(item.productID),
@@ -41,11 +41,16 @@ final class Plans {
         }
         let prices = ids.compactMapValues { id in products.first { $0.id == id }?.displayPrice }
         let store: [String:Any] = ["active":active,"prices":prices]
-        reader?.reply(["event":"store","store":store])
+        var response: [String:Any] = ["event":"store","store":store]
+        if let completed { response["completed"] = completed }
+        reader?.reply(response)
     }
 
     func perform(_ action:String, plan:String?) {
-        guard !requesting else { return }
+        guard !requesting else {
+            if action != "refresh" { reader?.reply(["event":"error","code":"BUSY"]) }
+            return
+        }
         requesting = true
         Task {
             defer { requesting = false }
@@ -60,7 +65,7 @@ final class Plans {
                     await publish()
                     products = try await Product.products(for:Array(ids.values)).filter { $0.type == .autoRenewable }
                 }
-                await publish()
+                await publish(completed: action == "refresh" ? nil : action)
             } catch {
                 await publish()
                 if action != "refresh" { reader?.reply(["event":"error","code":"BILLING"]) }

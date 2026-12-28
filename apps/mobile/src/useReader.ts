@@ -188,6 +188,7 @@ function useShelf(
   }
   async function save(item: Book, message: string) {
     const ticket = ++generation.current;
+    if (message) setError('');
     setSaving(true);
     try {
       const commit = writes.current.then(() => putBook(item));

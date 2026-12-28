@@ -10,7 +10,7 @@ These are separate libraries. There is no synchronization service.
 | ------------------------------------------------------------------------------- | -------- | -------- |
 | Paste and read text, change speed, choose installed voices                      | Included | Included |
 | Open UTF-8 text, Markdown or a reader copy, jump between passages, enlarge text | Included | Included |
-| Open, export or remove a previously saved book                                  | Included | Included |
+| Export drafts, open, export or remove a previously saved book                   | Included | Included |
 | Save to library, resume at the saved passage, add bookmarks                     | —        | Included |
 | Find passages, navigate Markdown headings, set a sleep timer                    | —        | Included |
 
@@ -52,7 +52,10 @@ history, formatting, recordings or metadata. Keep the original document and desk
 2. Run `node --test "scripts/mobile/*.test.mjs"` and `npm run mobile:test` with the project's
    Chromium and WebKit versions installed. These tests simulate phone messages and purchases.
 3. On macOS open `apps/mobile/ios/TTSNative.xcodeproj` in Xcode, select the TTSNative scheme
-   and run on an iPhone simulator with iOS 16 or later. The target embeds the local dist folder.
+   and run on an iPhone simulator with iOS 16 or later. The Debug scheme points to
+   [a local StoreKit configuration](../../apps/mobile/ios/Preview.storekit). Its sample prices
+   are only for Xcode testing. Confirm the test environment before initiating a transaction.
+   The build generates the icon catalog and version settings from the repository.
 4. For Android use JDK 17, Gradle and the installed Android SDK platform 36 with Build Tools
    36.0.0. Set ANDROID_HOME and run `gradle --offline -p apps/mobile/android assemble`.
    Sign the resulting TTSNative.apk with an isolated development key for test devices running

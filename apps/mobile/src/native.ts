@@ -8,7 +8,11 @@
 
 export type Voice = { id: string; name: string };
 type Plan = 'monthly' | 'annual';
-export type Store = { active: boolean; prices: Partial<Record<Plan, string>> };
+export type Store = {
+  active: boolean;
+  supportsPurchases?: boolean;
+  prices: Partial<Record<Plan, string>>;
+};
 export type Request =
   | { action: 'speak'; id: number; text: string; voice: string; rate: number }
   | { action: 'purchase'; plan: Plan }
@@ -18,7 +22,7 @@ export type Reply =
   | { event: 'voices'; voices: Voice[] }
   | { event: 'started' | 'done' | 'interrupted'; id: number }
   | { event: 'error'; code: string; id?: number }
-  | { event: 'store'; store: Store }
+  | { event: 'store'; store: Store; completed?: 'restore' | 'manage' | 'purchase' }
   | { event: 'file'; name: string; text: string }
   | { event: 'cancelled' | 'background' | 'foreground' | 'shared' };
 declare global {
