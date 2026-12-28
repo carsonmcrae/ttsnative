@@ -101,6 +101,92 @@ test('Light reads in order, handles stale completions and recovers after errors'
   await expect(button(page, 'Read aloud')).toBeVisible();
   expect((await sent(page)).some((r) => r.action === 'purchase')).toBe(false);
 });
+test('Pro can reach the last match, chapter and bookmark in a long reader copy', async ({
+  page,
+}) => {
+  const text = Array.from(
+    { length: 61 },
+    (_, n) => '# Scene ' + (n + 1) + '\nLantern ' + (n + 1) + '.',
+  ).join('\n');
+  const marks = Array.from(text.matchAll(/Lantern/g), ({ index }) => index).reverse();
+  await page.getByRole('button', { name: /Open TXT.*reader copy/ }).click();
+  await notify(page, {
+    event: 'file',
+    name: 'test.json',
+    text: JSON.stringify({
+      format: 'ttsnative-reader/1',
+      title: 'On stage',
+      text,
+      cursor: 0,
+      marks,
+    }),
+  });
+  const passage = page.locator('article');
+  await expect(passage).toHaveText('# Scene 1');
+  const browse = page.getByRole('region', { name: 'Browse book' });
+  await expect(browse).toHaveCount(0);
+  await notify(page, { event: 'store', store: { active: true, prices: {} } });
+  const status = browse.getByRole('status');
+  await expect(status).toHaveText('Chapters 1–20 of 61');
+  await expect(button(page, 'Previous chapter')).toBeDisabled();
+  await expect(button(page, 'Previous page')).toBeDisabled();
+  await button(page, 'Next page').click();
+  await expect(status).toHaveText('Chapters 21–40 of 61');
+  await button(page, 'Previous page').click();
+  await expect(status).toHaveText('Chapters 1–20 of 61');
+  const number = page.getByLabel('Results page');
+  async function lastPage() {
+    await number.fill('4');
+    await button(page, 'Go to page').click();
+    await expect(button(page, 'Next page')).toBeDisabled();
+    await expect(browse.getByRole('listitem')).toHaveCount(1);
+  }
+  await lastPage();
+  await browse.getByRole('button', { name: /Scene 61/ }).click();
+  await expect(passage).toBeFocused();
+  await expect(passage).toHaveText('# Scene 61');
+  await expect(button(page, 'Next chapter')).toBeDisabled();
+  await button(page, 'Bookmarks').click();
+  await expect(status).toHaveText('Bookmarks 1–20 of 61');
+  await lastPage();
+  await browse.getByRole('button', { name: /Lantern 61/ }).click();
+  await expect(passage).toHaveText('Lantern 61.');
+  const search = page.getByLabel('Find in book');
+  await search.fill('LANTERN');
+  await expect(status).toHaveText('Matches 1–20 of 61');
+  await lastPage();
+  await expect(status).toHaveText('Matches 61–61 of 61');
+  await search.fill('missing');
+  await expect(status).toHaveText('No matching passages.');
+  await expect(number).toHaveCount(0);
+  await button(page, 'Chapters').click();
+  await expect(search).toHaveValue('');
+  await expect(status).toHaveText('Chapters 1–20 of 61');
+  await notify(page, { event: 'store', store: { active: false, prices: {} } });
+  await expect(browse).toHaveCount(0);
+  await expect(passage).toHaveText('Lantern 61.');
+});
+
+test('chapter skips keep active narration and manual matches pause at the chosen passage', async ({
+  page,
+}) => {
+  await notify(page, { event: 'store', store: { active: true, prices: {} } });
+  await page
+    .getByLabel('Text', { exact: true })
+    .fill('# One. A beginning\nFirst.\n## Two\nSecond.');
+  await button(page, 'Read aloud').click();
+  await button(page, 'Next chapter').click();
+  await expect(page.locator('article')).toHaveText('## Two');
+  expect((await sent(page)).at(-1)).toMatchObject({ action: 'speak', text: '## Two' });
+  await button(page, 'Previous chapter').click();
+  expect((await sent(page)).at(-1)).toMatchObject({ action: 'speak', text: '# One.' });
+  await page.getByLabel('Find in book').fill('second');
+  await page.getByRole('button', { name: /Passage 5.*Second/ }).click();
+  await expect(page.locator('article')).toHaveText('Second.');
+  await expect(button(page, 'Read aloud')).toBeVisible();
+  expect((await sent(page)).at(-1)).toEqual({ action: 'stop' });
+});
+
 test('A payment request never unlocks Pro. A verified restore enables local books and exports survive expiry', async ({
   page,
 }) => {
