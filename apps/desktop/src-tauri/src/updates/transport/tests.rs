@@ -39,21 +39,17 @@ fn only_transient_responses_are_retried() {
 
 #[test]
 fn a_failed_request_can_recover_without_repeating_the_install() {
-    let _ = rustls::crypto::ring::default_provider().install_default();
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let endpoint = format!("http://{}/test?private", listener.local_addr().unwrap());
-    let client = reqwest::Client::builder()
-        .no_proxy()
-        .timeout(Duration::from_secs(2))
-        .build()
-        .unwrap();
+    // Reuse the app’s loopback client for its TLS provider and proxy bypass.
+    let client = crate::open_document::import_client().unwrap();
     let mut log = Vec::new();
     let mut events = Vec::new();
     let mut attempts = 0;
     let result = tauri::async_runtime::block_on(read(
         || {
             attempts += 1;
-            let request = client.get(&endpoint);
+            let request = client.get(&endpoint).timeout(Duration::from_secs(2));
             let first = attempts == 1;
             async move {
                 if first {
