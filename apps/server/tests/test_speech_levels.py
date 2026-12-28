@@ -26,7 +26,7 @@ from ltts.synthesis.render import PIECE_GAP_S, Piece, RenderJob, render
 from ltts.synthesis.speech_levels import level_speech
 
 RATE = 24_000
-LIMIT = 10 ** (-1 / 20)
+LIMIT = 10 ** (-3.1 / 20)
 
 
 def _tone(db: float = -23, rate: int = RATE) -> np.ndarray:

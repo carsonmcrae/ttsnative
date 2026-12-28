@@ -19,6 +19,7 @@ from ltts.errors import SynthesisError
 TARGET_RMS = 10 ** (-18 / 20)
 MAX_GAIN = 10 ** (6 / 20)
 PEAK = 10 ** (-1 / 20)
+BOOST_PEAK = 10 ** (-3.1 / 20)  # Keep 3 dB of mix headroom plus a margin for PCM conversion.
 FLOOR = 10 ** (-45 / 20)
 
 
@@ -51,7 +52,7 @@ def _scale(samples: Float32Array, gain: float) -> Float32Array:
 
 
 def level_speech(samples: Float32Array, rate: int) -> Float32Array:
-    """Lift a quiet voice by at most 6 dB, leaving 1 dB of sample peak headroom."""
+    """Lift quiet speech by at most 6 dB while reserving headroom for the mix."""
     if not samples.size:
         return samples
     magnitude = np.abs(samples)
@@ -61,14 +62,15 @@ def level_speech(samples: Float32Array, rate: int) -> Float32Array:
 
     frame = max(rate // 100, 2)
     wanted = _speech_gain(samples, frame)
-    safe = PEAK / max(peak, FLOOR)
+    ceiling = PEAK if wanted == 1.0 else BOOST_PEAK
+    safe = ceiling / max(peak, FLOOR)
     if wanted == 1.0 or wanted <= safe:
         return _scale(samples, min(wanted, safe))
 
     # A few hard consonants can already reach the ceiling. Limit the sustained gain
     # so at most 5% of the audible frames need local peak protection. Include the tail.
     peaks = np.maximum.reduceat(magnitude, np.arange(0, samples.size, frame)).astype(np.float64)
-    limits = PEAK / np.maximum(peaks, FLOOR)
+    limits = ceiling / np.maximum(peaks, FLOOR)
     rare = int(np.count_nonzero(peaks >= FLOOR)) // 20
     gain = min(wanted, float(np.partition(limits, rare)[rare]))
     if gain <= safe:

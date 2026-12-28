@@ -188,7 +188,9 @@ In the old API run the lowercase request returned a successful 4.87-second WAV. 
 Whisper base.en transcription substituted the morning and apples from the reference.
 The capitalized version was correct. The updated API produced the requested sentence for
 both forms (3.00 and 3.05 seconds). Cached and freshly generated results for the capitalized
-version matched byte for byte within each build. A separate request sharing only the
+version matched byte for byte within each build. On the updated build, all five takes of
+the lowercase sentence transcribed correctly. After clearing the test cache and restarting
+the worker, the first take was byte-identical. A separate request sharing only the
 first word worked on both. This is a regression example, not a claim that a particular
 capitalization always fails. Model output can differ across devices and recognition can
 mishear a word. We did not perform a listening evaluation.
