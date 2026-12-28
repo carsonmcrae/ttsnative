@@ -7,6 +7,7 @@
  */
 
 import { useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { BookOpen, Volume2, Settings, Bookmark } from 'lucide-react';
 import { formatDuration, pluralize } from '../../web/src/lib/format';
@@ -199,11 +200,11 @@ function Speak({ state }: Props) {
             current={index}
             marks={book?.marks}
             jump={(target, continueReading) => {
-              playAt(target, continueReading && d.playing);
-              requestAnimationFrame(() => {
-                passage.current?.focus({ preventScroll: true });
-                passage.current?.scrollIntoView({ block: 'start' });
-              });
+              // Commit the passage before focusing it. A frame callback could steal focus
+              // back from a reader who has already moved on to the search field.
+              flushSync(() => playAt(target, continueReading && d.playing));
+              passage.current?.focus({ preventScroll: true });
+              passage.current?.scrollIntoView({ block: 'start' });
             }}
           />
         </>
