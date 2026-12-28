@@ -180,4 +180,4 @@ Runtime dependencies only (development tooling is not distributed). Model weight
 | starlette==1.10.0 | BSD-3-Clause |  |
 | typing_extensions==4.16.0 | PSF-2.0 |  |
 | typing-inspection==0.4.5 | MIT |  |
-| uvicorn==0.56.0 | BSD-3-Clause |  |
+| uvicorn==0.57.0 | BSD-3-Clause |  |
