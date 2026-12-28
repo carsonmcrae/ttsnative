@@ -31,7 +31,9 @@ impl Paths {
     }
 
     pub fn uv(&self) -> PathBuf {
-        self.runtime.join("uv").join(if cfg!(windows) { "uv.exe" } else { "uv" })
+        self.runtime
+            .join("uv")
+            .join(if cfg!(windows) { "uv.exe" } else { "uv" })
     }
 
     pub fn resolve(app: &AppHandle) -> tauri::Result<Self> {

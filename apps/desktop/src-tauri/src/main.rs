@@ -126,6 +126,10 @@ fn receive_launch(app: &AppHandle, args: Vec<String>) {
         receive_agent_read(app, args.into_iter());
         return;
     }
+    receive_documents(app, files);
+}
+
+fn receive_documents(app: &AppHandle, files: impl Iterator<Item = std::path::PathBuf>) {
     focus_main(app);
     let pending = app.state::<PendingDocument>();
     if !pending.enqueue(files) {
@@ -447,6 +451,10 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("TTSNative could not start its window");
     app.run(|app, event| {
+        #[cfg(target_os = "macos")]
+        if let RunEvent::Opened { ref urls, .. } = event {
+            receive_documents(app, urls.iter().filter_map(open_document_queue::finder_document));
+        }
         #[cfg(target_os = "macos")]
         if let RunEvent::ExitRequested { ref api, .. } = event {
             if update_admission::DRAFT_DIRTY.load(std::sync::atomic::Ordering::Acquire) {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
-//! Purpose: Deliver documents selected with Windows Open with in arrival order.
+//! Purpose: Deliver documents selected with Windows Open with or Finder in arrival order.
 //! Scope: Bound the native queue and stream each file to the bundled loopback importer.
 //! Does NOT belong: Browser-supplied paths, validating document contents, or choosing the reader route.
 

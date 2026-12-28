@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
-//! Purpose: Preserve native Windows file-open requests in arrival order.
+//! Purpose: Preserve native file-open requests in arrival order.
 //! Scope: Accept only supported local path arguments and keep a bounded queue.
 //! Does NOT belong: Opening files, uploading their contents, or navigating the webview.
 
@@ -69,9 +69,39 @@ pub fn arguments<T: AsRef<OsStr>>(args: impl Iterator<Item = T>) -> impl Iterato
     })
 }
 
+/// Finder passes URLs directly to the native application. A page can never submit a file path.
+#[cfg(target_os = "macos")]
+pub fn finder_document(url: &tauri::Url) -> Option<PathBuf> {
+    if url.scheme() != "file" || url.host().is_some() || url.query().is_some() || url.fragment().is_some() {
+        return None;
+    }
+    let path = url.to_file_path().ok()?;
+    let extension = path.extension()?.to_str()?.to_ascii_lowercase();
+    (path.is_absolute() && FORMATS.contains(&extension.as_str())).then_some(path)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn finder_accepts_only_local_documents_and_decodes_once() {
+        let convert = |raw: &str| finder_document(&tauri::Url::parse(raw).unwrap());
+        assert_eq!(
+            convert("file:///Users/guest/One%20%2520Book.EPUB"),
+            Some(PathBuf::from("/Users/guest/One %20Book.EPUB"))
+        );
+        for invalid in [
+            "https://example.org/book.txt",
+            "file://server/share/book.txt",
+            "file:///Users/guest/book.txt?other",
+            "file:///Users/guest/book.txt#page",
+            "file:///Users/guest/file.app",
+        ] {
+            assert!(convert(invalid).is_none());
+        }
+    }
 
     #[test]
     #[cfg(windows)]

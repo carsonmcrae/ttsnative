@@ -34,7 +34,8 @@ folder permissions still needs verification. Keep the original library intact.
 ## What to check
 
 - Start offline after building. Read a short passage in Simple TTS, import a local book from
-  Library, try playback and regenerate a sentence. Export MP3 and check it in another player.
+  Library or Finder’s Open With menu, try playback and regenerate a sentence. Export MP3
+  and check it in another player.
 - In Writing Desk, edit and save a disposable manuscript, quit, reopen it and verify revisions.
   Check both window close and Command-Q with unsaved work. Confirm a backup restores elsewhere.
 - Exercise microphone consent, voice creation, optional engines, cancellation, errors and retry
