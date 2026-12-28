@@ -8,6 +8,7 @@
  */
 
 import { build } from 'vite';
+import { format, resolveConfig } from 'prettier';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../lib/paths.mjs';
@@ -36,14 +37,17 @@ const catalog = path.join(generated, 'Assets.xcassets');
 const icon = path.join(catalog, 'AppIcon.appiconset');
 mkdirSync(icon, { recursive: true });
 const info = { author: 'xcode', version: 1 };
-writeFileSync(path.join(catalog, 'Contents.json'), JSON.stringify({ info }));
-writeFileSync(
-  path.join(icon, 'Contents.json'),
-  JSON.stringify({
-    info,
-    images: [{ filename: 'icon.png', idiom: 'universal', platform: 'ios', size: '1024x1024' }],
-  }),
-);
+const style = await resolveConfig(path.join(repoRoot, 'package.json'));
+/** @param {string} folder @param {object} asset */
+async function writeCatalog(folder, asset) {
+  const filename = path.join(folder, 'Contents.json');
+  writeFileSync(filename, await format(JSON.stringify(asset), { ...style, filepath: filename }));
+}
+await writeCatalog(catalog, { info });
+await writeCatalog(icon, {
+  info,
+  images: [{ filename: 'icon.png', idiom: 'universal', platform: 'ios', size: '1024x1024' }],
+});
 copyFileSync(
   path.join(repoRoot, 'brand/png/ttsnative-app-icon-1024.png'),
   path.join(icon, 'icon.png'),
