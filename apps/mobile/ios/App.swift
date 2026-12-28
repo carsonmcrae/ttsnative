@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Launch the private iOS reader in a single foreground scene.
+ * Purpose: Launch the private iOS reader in a single scene.
  * Scope: Window creation and the reader’s lifecycle.
  * Does NOT belong: Installing models or launching server processes.
  */
@@ -31,6 +31,7 @@ final class Session: UIResponder, UIWindowSceneDelegate {
         window = root
     }
 
+    func sceneDidDisconnect(_ scene: UIScene) { reader.disconnect() }
     func sceneDidEnterBackground(_ scene: UIScene) { reader.suspendPlayback() }
     func sceneWillEnterForeground(_ scene: UIScene) { reader.refreshAccess() }
 }

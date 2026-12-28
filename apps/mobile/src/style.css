@@ -170,6 +170,52 @@ select {
 .transport {
   flex-wrap: wrap;
 }
+.transport button:not(.primary) {
+  min-width: 46px;
+  padding-inline: 10px;
+}
+@media (max-width: 360px) {
+  .transport {
+    gap: 6px;
+  }
+  .transport .primary {
+    padding-inline: 6px;
+    gap: 6px;
+  }
+}
+.background {
+  display: grid;
+  gap: 5px;
+}
+.background [role='switch'] {
+  justify-content: flex-start;
+  text-align: start;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+}
+.background [role='switch'] span {
+  flex: 0 0 42px;
+  background: var(--muted);
+  padding: 3px;
+  border-radius: 20px;
+  margin-inline-start: auto;
+}
+.background [role='switch'] span::after {
+  content: '';
+  display: block;
+  background: var(--paper);
+  height: 18px;
+  width: 18px;
+  border-radius: 50%;
+}
+.background [aria-checked='true'] span {
+  background: var(--accent);
+}
+.background [aria-checked='true'] span::after {
+  background: #fff;
+  margin-inline-start: auto;
+}
 article {
   font:
     1.32rem/1.65 Georgia,

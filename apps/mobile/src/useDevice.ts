@@ -8,7 +8,7 @@
 
 import { useState, useEffect, useRef, useEffectEvent } from 'react';
 import { listen, send, type Request, type Reply, type Store, type Voice } from './native';
-import { boundedRate } from './reader';
+import { useNarration, type PlaybackEvents } from './useNarration';
 
 const hints: Record<string, string> = {
   VOICE: 'Install an offline system voice and try again.',
@@ -30,9 +30,6 @@ const hints: Record<string, string> = {
   PLAY: 'Speech stopped. Check your device voice and play again.',
   WAIT: 'This is taking longer than expected. Check the result before trying again.',
 };
-function stale(reply: Reply, active: number) {
-  return 'id' in reply && reply.id !== undefined && reply.id !== active;
-}
 function useRequests() {
   const [busy, setBusy] = useState('');
   const [{ error, retryFile }, setProblem] = useState({ error: '', retryFile: false });
@@ -87,7 +84,7 @@ function useRequests() {
   };
 }
 export function useDevice(
-  onDone: () => void,
+  events: PlaybackEvents,
   onFile: (reply: Extract<Reply, { event: 'file' }>) => void,
 ) {
   const [voices, setVoices] = useState<Voice[]>([]);
@@ -96,42 +93,14 @@ export function useDevice(
   const [store, setStore] = useState<Store>({ active: false, prices: {} });
   const operation = useRequests();
   const { pending, complete, setError, request } = operation;
-  const [playing, setPlaying] = useState(false);
-  const [starting, setStarting] = useState(false);
-  const active = useRef(0);
-  const playingTimeout = useRef(0);
-  function stop() {
-    active.current++;
-    window.clearTimeout(playingTimeout.current);
-    setPlaying(false);
-    setStarting(false);
-    send({ action: 'stop' });
-  }
-  function speak(text: string) {
-    if (!voices.length) {
-      setError(hints.VOICE!);
-      return;
-    }
-    stop();
-    setPlaying(true);
-    setStarting(true);
-    setError('');
-    const id = active.current;
-    playingTimeout.current = window.setTimeout(() => {
-      if (id === active.current) {
-        stop();
-        setError(hints.PLAY!);
-      }
-    }, 12000);
-    send({ action: 'speak', voice, rate: boundedRate(rate), id, text });
-  }
+  const speech = useNarration(events, { voice, rate, available: voices.length > 0 }, setError);
   function refreshStore(reply: Extract<Reply, { event: 'store' }>) {
     setStore(reply.store);
     if (reply.completed === pending.current) complete();
   }
   function fail(reply: Extract<Reply, { event: 'error' }>) {
     const file = reply.id === undefined && pending.current === 'import';
-    if (reply.id !== undefined) stop();
+    if (reply.id !== undefined) speech.stop();
     else complete();
     setError((hints[reply.code] ?? hints.PLAY!) + ' (' + reply.code + ')', file);
   }
@@ -142,7 +111,7 @@ export function useDevice(
     if (!options.some((v) => v.id === voice)) setVoice('');
   }
   const receive = useEffectEvent((reply: Reply) => {
-    if (stale(reply, active.current) || operation.staleFile(reply)) return;
+    if (speech.receive(reply) || operation.staleFile(reply)) return;
     switch (reply.event) {
       case 'voices':
         foundVoices(reply.voices);
@@ -152,23 +121,6 @@ export function useDevice(
         break;
       case 'error':
         fail(reply);
-        break;
-      case 'started':
-        setStarting(false);
-        window.clearTimeout(playingTimeout.current);
-        playingTimeout.current = window.setTimeout(() => {
-          stop();
-          setError(hints.PLAY!);
-        }, 240000);
-        break;
-      case 'done':
-        window.clearTimeout(playingTimeout.current);
-        active.current++;
-        onDone();
-        break;
-      case 'interrupted':
-      case 'background':
-        stop();
         break;
       case 'foreground':
         send({ action: 'refresh' });
@@ -191,8 +143,6 @@ export function useDevice(
     return () => {
       window.clearTimeout(initial);
       unsubscribe();
-      window.clearTimeout(playingTimeout.current);
-      send({ action: 'stop' });
     };
   }, []);
   return {
@@ -206,10 +156,8 @@ export function useDevice(
     importing: operation.importing,
     retryFile: operation.retryFile,
     setError,
-    playing,
-    stop,
-    speak,
+    ...speech,
     request,
-    busy: operation.busy || (starting ? 'Starting device speech…' : ''),
+    busy: operation.busy || (speech.starting ? 'Starting device speech…' : ''),
   };
 }

@@ -26,6 +26,26 @@ function readingCopy({ name, text, pdf, pageOffsets }: ReadingFile) {
   return { entry, pages: undefined };
 }
 
+function loadFile(
+  reply: ReadingFile,
+  open: (book: Book, saved: boolean, pages?: ReturnType<typeof pdfPages>) => void,
+  setNotice: (s: string) => void,
+  setError: (msg: string, retry: boolean) => void,
+) {
+  try {
+    const { entry, pages } = readingCopy(reply);
+    open(entry, false, pages);
+    if (pages) setNotice('Opened a temporary PDF text copy. Check reading order before saving.');
+  } catch {
+    setError(
+      reply.pdf
+        ? 'Couldn’t open this PDF text. Try a shorter text copy.'
+        : 'Couldn’t open this file. Try UTF-8 TXT, Markdown or a valid reader copy.',
+      true,
+    );
+  }
+}
+
 export function useReader() {
   const [tab, setTab] = useState<Tab>('Speak');
   const [text, setText] = useState('');
@@ -38,10 +58,12 @@ export function useReader() {
   const [large, setLarge] = useState(false);
   const rows = useMemo(() => passages(text), [text]);
   const current = rows[index];
-  const d = useDevice(next, loadFile);
+  const d = useDevice({ move: followPosition, finished: next, slept: timerExpired }, (reply) =>
+    loadFile(reply, open, setNotice, d.setError),
+  );
   const shelf = useShelf(d.setError, setNotice, reset);
   const { book, setBook, books, save, saving, refresh, setConfirm } = shelf;
-  const timer = useTimer(d.stop, setNotice);
+  const timer = useTimer(d, setNotice);
   const { setMinutes } = timer;
   const pro = d.store.active;
   const stop = d.stop;
@@ -53,20 +75,6 @@ export function useReader() {
     setConfirm('');
     d.setError('');
     if (tab === 'Library') void refresh();
-  }
-  function loadFile(reply: ReadingFile) {
-    try {
-      const { entry, pages } = readingCopy(reply);
-      open(entry, false, pages);
-      if (pages) setNotice('Opened a temporary PDF text copy. Check reading order before saving.');
-    } catch {
-      d.setError(
-        reply.pdf
-          ? 'Couldn’t open this PDF text. Try a shorter text copy.'
-          : 'Couldn’t open this file. Try UTF-8 TXT, Markdown or a valid reader copy.',
-        true,
-      );
-    }
   }
   function open(item: Book, saved = true, pages?: ReturnType<typeof pdfPages>) {
     show('Speak');
@@ -92,21 +100,33 @@ export function useReader() {
     setMode('draft');
     setMinutes(0);
   }
+  function timerExpired() {
+    setMinutes(0);
+    setNotice('Sleep timer finished.');
+  }
+  function followPosition(position: number) {
+    if (position === index) return;
+    setIndex(position);
+    const row = rows[position];
+    if (row && book && pro && books.some((b) => b.id === book.id))
+      void save({ ...book, cursor: row.offset }, '');
+  }
   function playAt(position: number, play: boolean) {
     const row = rows[position];
     if (!row) {
       stop();
       return;
     }
-    stop();
-    setIndex(position);
+    setNotice('');
+    followPosition(position);
     setMode('read');
-    if (play) d.speak(row.words);
-    if (book && pro && books.some((b) => b.id === book.id))
-      void save({ ...book, cursor: row.offset }, '');
+    if (play) d.speak(rows, position, timer.remaining());
+    else stop();
   }
-  function next() {
-    if (index + 1 >= rows.length) {
+  function next(queued: boolean) {
+    if (queued || index + 1 >= rows.length) {
+      if (queued) followPosition(rows.length - 1);
+      setMinutes(0);
       stop();
       setNotice('Finished reading.');
       return;
@@ -177,19 +197,29 @@ export function useReader() {
   };
 }
 
-function useTimer(stop: () => void, setNotice: (s: string) => void) {
-  const [minutes, setMinutes] = useState(0);
-  const endTimer = useEffectEvent(stop);
+function useTimer(d: ReturnType<typeof useDevice>, setNotice: (s: string) => void) {
+  const [selection, setSelection] = useState({ minutes: 0, deadline: 0 });
+  function setMinutes(minutes: number) {
+    const sleepMs = minutes * 60_000;
+    setSelection({ minutes, deadline: sleepMs ? Date.now() + sleepMs : 0 });
+    d.timer(sleepMs);
+  }
+  const endTimer = useEffectEvent(() => {
+    d.stop();
+    setMinutes(0);
+    setNotice('Sleep timer finished.');
+  });
+  // A native queue owns the deadline while the WebView is suspended. Changing
+  // passage keeps the original deadline, even if the previous queue was paused.
   useEffect(() => {
-    if (!minutes) return;
-    const timer = window.setTimeout(() => {
-      endTimer();
-      setMinutes(0);
-      setNotice('Sleep timer finished.');
-    }, minutes * 60000);
-    return () => window.clearTimeout(timer);
-  }, [minutes, setNotice]);
-  return { minutes, setMinutes };
+    if (!selection.deadline || d.queued) return;
+    const timeout = window.setTimeout(endTimer, Math.max(0, selection.deadline - Date.now()));
+    return () => window.clearTimeout(timeout);
+  }, [selection, d.queued]);
+  function remaining() {
+    return selection.deadline ? Math.max(1, selection.deadline - Date.now()) : 0;
+  }
+  return { minutes: selection.minutes, setMinutes, remaining };
 }
 function useShelf(
   setError: (s: string) => void,
@@ -226,7 +256,7 @@ function useShelf(
       if (ticket === generation.current) {
         setBook(item);
         setBooks((old) => [item, ...old.filter((b) => b.id !== item.id)]);
-        setNotice(message);
+        if (message) setNotice(message);
       }
     } catch {
       setError('Could not save. Keep this book open and retry or export a copy.');

@@ -47,12 +47,21 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: manual
-      - name: Check PDF boundaries on the JVM
+      - name: Check PDF and playback boundaries on the JVM
         if: matrix.platform == 'Android'
         run: |
           javac --release 17 -proc:none -d .tools/pdf-tests \
             apps/mobile/android/src/com/ttsnative/reader/PdfPages.java apps/mobile/tests/PdfPagesTest.java
           java -cp .tools/pdf-tests com.ttsnative.reader.PdfPagesTest
+          javac --release 17 -proc:none -d .tools/speech-tests \
+            apps/mobile/android/src/com/ttsnative/reader/SpeechQueue.java apps/mobile/tests/SpeechQueueTest.java
+          java -ea -cp .tools/speech-tests com.ttsnative.reader.SpeechQueueTest
+      - name: Check native narration boundaries and transitions
+        if: matrix.platform == 'iPhone'
+        run: |
+          swiftc -parse-as-library apps/mobile/ios/MobileReader/NarrationQueue.swift \
+            apps/mobile/tests/NarrationQueueTest.swift -o "$RUNNER_TEMP/narration-queue-tests"
+          "$RUNNER_TEMP/narration-queue-tests"
       - name: Read generated PDFs with Apple PDFKit
         if: matrix.platform == 'iPhone'
         run: |
@@ -70,6 +79,8 @@ jobs:
             "$tools/zipalign" -c 4 "$apk"
             "$tools/aapt2" dump xmltree "$apk" --file AndroidManifest.xml > .tools/mobile-manifest
             node scripts/mobile/check-pdf-service.mjs .tools/mobile-manifest
+            "$tools/aapt2" dump permissions "$apk" > .tools/offline-permissions
+            node scripts/mobile/verify-permissions.mjs .tools/offline-permissions "$edition" .tools/mobile-manifest
             unzip -lv "$apk" resources.arsc | grep -E 'Stored.*resources[.]arsc$'
             "$tools/aapt2" dump badging "$apk" > .tools/badging
             if [[ "$edition" == test-pro ]]; then
@@ -94,11 +105,9 @@ jobs:
           bundle=".tools/android-play/outputs/bundle/release/TTSNativePlay-release.aab"
           tool="$ANDROID_HOME/build-tools/36.0.0/aapt2"
           "$tool" dump permissions "$apk" > .tools/play-permissions
-          node scripts/mobile/verify-permissions.mjs .tools/play-permissions
-          for edition in light test-pro; do
-            "$tool" dump permissions ".tools/mobile/TTSNative-$edition-unsigned.apk" > .tools/offline-permissions
-            if grep -F 'uses-permission' .tools/offline-permissions; then exit 1; fi
-          done
+          "$tool" dump xmltree "$apk" --file AndroidManifest.xml > .tools/play-manifest
+          node scripts/mobile/check-pdf-service.mjs .tools/play-manifest
+          node scripts/mobile/verify-permissions.mjs .tools/play-permissions play .tools/play-manifest
           for asset in index.html reader.js reader.css; do
             unzip -p "$bundle" "base/assets/$asset" | cmp - "apps/mobile/dist/$asset"
           done
@@ -111,6 +120,7 @@ jobs:
             MARKETING_VERSION="$(node -p 'require("./package.json").version')" \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" CODE_SIGNING_ALLOWED=NO build
           app=.tools/ios/Build/Products/Debug-iphonesimulator/TTSNative.app
+          test "$(plutil -extract UIBackgroundModes json -o - "$app/Info.plist")" = '["audio"]'
           for asset in index.html reader.js reader.css; do
             cmp "apps/mobile/dist/$asset" "$app/dist/$asset"
           done
