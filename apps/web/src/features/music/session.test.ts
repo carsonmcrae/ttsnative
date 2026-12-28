@@ -2,10 +2,8 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Tests for when background music plays, against a fake narration player and engine.
- * Scope: Off by default for every narration; explicit on/off with fades; following pause, resume,
- *   sentence changes, seeking, speed and voice changes without restarting; a new document or the
- *   end of the narration turning music off; track choice and volume saved without "on"; previews;
- *   load failures and missing Web Audio; detaching.
+ * Scope: Remembering explicit choices, following playback across books and sentences, keeping
+ *   previews separate, waiting for assignments and handling device or track failures.
  * Does NOT belong: Web Audio (engine.test.ts) or the controls (music.test.tsx).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -53,6 +51,14 @@ class FakePlayer {
     volume: 1,
   };
   private readonly listeners = new Set<(state: PlayerState) => void>();
+  readonly gestures = new Set<() => void>();
+  onPlayRequest(listener: () => void) {
+    this.gestures.add(listener);
+    return () => this.gestures.delete(listener);
+  }
+  requestPlay() {
+    for (const listener of this.gestures) listener();
+  }
   getState = () => this.state;
   subscribe = (listener: (state: PlayerState) => void) => {
     this.listeners.add(listener);
@@ -67,15 +73,19 @@ class FakePlayer {
 function setup({
   tracks = [track('rain', 'Rain'), track('dusk', 'Dusk')],
   saved = { trackId: 'dusk', volume: 25 },
+  enabled = false,
+  pending = false,
 } = {}) {
   const player = new FakePlayer();
   const engine = {
+    unlock: vi.fn(),
     play: vi.fn<(target: MusicTarget | null, fade: number) => void>(),
     setVolume: vi.fn(),
     dispose: vi.fn(),
   };
   let events: EngineEvents = { onLoading: () => undefined, onError: () => undefined };
   const save = vi.fn<(choice: MusicChoice) => void>();
+  const saveEnabled = vi.fn((_value: boolean) => true);
   const music = new MusicSession({
     player,
     tracks,
@@ -85,10 +95,12 @@ function setup({
       return engine;
     },
     choice: { read: () => saved, save },
+    enabled: { read: () => enabled, save: saveEnabled },
   });
   const detach = music.attach();
+  if (!pending) player.subscribe(({ document }) => music.setAssignment(document?.id ?? null, null));
   const lastPlay = () => engine.play.mock.calls.at(-1);
-  return { player, engine, music, save, detach, lastPlay, events: () => events };
+  return { player, engine, music, save, saveEnabled, detach, lastPlay, events: () => events };
 }
 
 const bed = (id: string): MusicTarget => ({
@@ -106,6 +118,7 @@ describe('MusicSession', () => {
     const { music, engine, player } = setup();
     expect(music.getState()).toEqual({
       enabled: false,
+      saveFailed: false,
       trackId: 'dusk',
       volume: 25,
       previewId: null,
@@ -157,18 +170,19 @@ describe('MusicSession', () => {
     expect(lastPlay()).toEqual([null, FADES.pause]);
   });
 
-  it('turns off for a different document, or when none is loaded', () => {
-    const { music, player, lastPlay } = setup();
+  it('keeps the switch across documents and unload, but waits for Play before resuming', () => {
+    const { music, player, lastPlay, saveEnabled } = setup();
     player.set({ document: doc('one'), status: 'playing' });
     music.setEnabled(true);
     player.set({ document: doc('two'), status: 'paused' });
-    expect(music.getState().enabled).toBe(false);
+    expect(music.getState().enabled).toBe(true);
     expect(lastPlay()).toEqual([null, FADES.off]);
     player.set({ status: 'playing' });
-    expect(lastPlay()).toEqual([null, FADES.off]);
-    music.setEnabled(true);
+    expect(lastPlay()).toEqual([bed('dusk'), FADES.resume]);
     player.set({ document: null, status: 'idle' });
-    expect(music.getState().enabled).toBe(false);
+    expect(lastPlay()).toEqual([null, FADES.off]);
+    expect(music.getState().enabled).toBe(true);
+    expect(saveEnabled.mock.calls).toEqual([[true]]);
   });
 
   it('keeps music for the same document loaded again (playing from another sentence)', () => {
@@ -179,15 +193,53 @@ describe('MusicSession', () => {
     expect(music.getState().enabled).toBe(true);
   });
 
-  it('turns off when the narration ends, and a replay starts without music', () => {
+  it('fades away at the end and starts again on replay', () => {
     const { music, player, lastPlay } = setup();
     player.set({ document: doc('one'), status: 'playing' });
     music.setEnabled(true);
     player.set({ status: 'ended' });
-    expect(music.getState().enabled).toBe(false);
+    expect(music.getState().enabled).toBe(true);
     expect(lastPlay()).toEqual([null, FADES.end]);
     player.set({ status: 'loading', segmentIndex: 0 });
-    expect(music.getState().enabled).toBe(false);
+    expect(lastPlay()).toEqual([bed('dusk'), FADES.resume]);
+  });
+
+  it('waits for the current book assignment and drops any retired preview', () => {
+    const { player, engine, music, lastPlay } = setup({ enabled: true, pending: true });
+    player.set({ document: doc('one'), status: 'loading' });
+    music.setAssignment('old', null);
+    player.set({ status: 'playing' });
+    expect(engine.play).not.toHaveBeenCalled();
+    music.setAssignment('one', 'Chapter recording');
+    player.requestPlay();
+    expect(engine.unlock).not.toHaveBeenCalled();
+    expect(engine.play).not.toHaveBeenCalled();
+    music.preview('rain');
+    player.set({ document: doc('two'), status: 'loading' });
+    expect(music.getState().previewId).toBeNull();
+    expect(lastPlay()).toEqual([null, FADES.off]);
+    music.setAssignment('two', null);
+    expect(lastPlay()).toEqual([bed('dusk'), FADES.change]);
+  });
+
+  it('retains opt-in across a StrictMode detach and reattach, and an explicit off stays off', () => {
+    const { player, engine, music, saveEnabled, detach } = setup({ enabled: true });
+    detach();
+    expect(player.gestures.size).toBe(0);
+    music.attach();
+    player.set({ document: doc('one'), status: 'paused' });
+    player.requestPlay();
+    expect(engine.unlock).toHaveBeenCalledTimes(1);
+    expect(engine.play).not.toHaveBeenCalled();
+    music.setEnabled(false);
+    music.setVolume(30);
+    music.selectTrack('rain');
+    player.set({ document: doc('two'), status: 'paused' });
+    player.requestPlay();
+    player.set({ status: 'playing' });
+    expect(engine.unlock).toHaveBeenCalledTimes(1);
+    expect(engine.play).not.toHaveBeenCalled();
+    expect(saveEnabled.mock.calls).toEqual([[false]]);
   });
 
   it('can be turned on after the end, before replaying', () => {
@@ -259,10 +311,11 @@ describe('MusicSession', () => {
   });
 
   it('turns off and explains when the chosen track fails', () => {
-    const { music, player, events, lastPlay } = setup();
+    const { music, player, events, lastPlay, saveEnabled } = setup();
     player.set({ document: doc('one'), status: 'playing' });
     music.setEnabled(true);
     events().onError('dusk', 'failed');
+    expect(saveEnabled.mock.calls).toEqual([[true], [false]]);
     expect(music.getState()).toMatchObject({
       enabled: false,
       error: { trackId: 'dusk', message: 'Couldn’t play “Dusk”. The narration carries on.' },
@@ -309,7 +362,7 @@ describe('MusicSession', () => {
     music.preview('rain');
     detach();
     expect(engine.dispose).toHaveBeenCalled();
-    expect(music.getState()).toMatchObject({ enabled: false, previewId: null });
+    expect(music.getState()).toMatchObject({ enabled: true, previewId: null });
     player.set({ status: 'paused' });
     vi.advanceTimersByTime(PREVIEW_SECONDS * 1000);
     expect(engine.play).toHaveBeenCalledTimes(2);

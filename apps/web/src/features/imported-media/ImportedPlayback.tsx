@@ -21,10 +21,19 @@ interface ChannelProps {
 }
 
 function Stream({ item, volume, playing, documentId }: Readonly<ChannelProps>) {
+  const { controller } = usePlayer();
   const element = useRef<HTMLAudioElement>(null);
   const graph = useRef<{ context: AudioContext; gain: GainNode } | null>(null);
   const [failed, setFailed] = useState(false);
   const url = audioUrl(item, documentId);
+  useEffect(
+    () =>
+      controller.onPlayRequest(() => {
+        const context = graph.current?.context;
+        if (context?.state === 'suspended') void context.resume().catch(() => undefined);
+      }),
+    [controller],
+  );
   // An AudioContext gain keeps the imported item's level independent of a phone's hardware volume.
   useEffect(() => {
     if (!item.available) return;
@@ -106,10 +115,11 @@ export function ImportedPlayback({
   const section = controller.sectionAt(player.segmentIndex)?.index;
   const assigned = useAssignedMedia(documentId, section);
   const title = assigned.music?.name ?? null;
+  const resolved = assigned.isLoading ? null : (documentId ?? null);
   useLayoutEffect(() => {
-    music.setAssignedTitle(title);
-  }, [music, title]);
-  useLayoutEffect(() => () => music.setAssignedTitle(null), [music]);
+    music.setAssignment(resolved, title);
+  }, [music, resolved, title]);
+  useLayoutEffect(() => () => music.setAssignment(null, null), [music]);
   if (!documentId) return null;
   const playing = player.status === 'playing' || player.status === 'loading';
   return (

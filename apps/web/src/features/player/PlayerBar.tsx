@@ -133,7 +133,7 @@ export function PlayerBar() {
             <SpeechWait engineId={voices.data?.find((v) => v.id === state.voiceId)?.engineId} />
           ) : null}
           {status === 'error' ? (
-            <ErrorStrip error={state.error} onRetry={() => void controller.play()} />
+            <ErrorStrip error={state.error} onRetry={() => void controller.play('gesture')} />
           ) : null}
           <div className="@container mx-auto max-w-6xl px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-5">
             <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 @min-[56rem]:gap-4">

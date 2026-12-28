@@ -124,8 +124,8 @@ Three independent layers, each with its own switch and volume:
   apply path skips them (counted "experimental"), and `default_sound` prefers a credible sound; a reader can
   still add an experimental sound by hand, where the library marks it. No sound was downloaded.
 - **Mix safety.** Every bundled sound is mastered at or below −19 dBFS loud (95th-percentile RMS over
-  100 ms) with peaks at or below −4.5 dBFS, which is the narration's own level: twelve Kokoro clips
-  measure −19.1 to −21.7 dBFS loud and −7.3 to −10.3 dBFS peak (reference −20.5). What a reader hears
+  100 ms) with peaks at or below −4.5 dBFS, which matches the original narration reference. Twelve raw Kokoro clips
+  measure −19.1 to −21.7 dBFS loud and −7.3 to −10.3 dBFS peak (reference −20.5). The speech lift introduced for 2.9.0 keeps this conservative reference for effect limits. Boosted speech retains at least 3 dB of sample peak headroom. What a reader hears
   is the file times the effects volume (default 40 %), the intensity (0.8, 1, 1.15), the sound's own
   gain (0.3 to 0.8) and the effect's volume (up to 150 %), and the engine caps that product at 1: an
   effect never plays above its mastered level. So by default (Balanced) the loudest sound sits 9.9 dB

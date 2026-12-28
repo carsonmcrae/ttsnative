@@ -20,6 +20,8 @@ import json
 import os
 import sys
 from collections import OrderedDict
+from copy import copy
+from pathlib import Path
 from typing import Any
 
 from ltts_chatterbox_worker import prompt_guard, studio, tuning
@@ -34,7 +36,21 @@ os.environ["TOKENIZERS_PARALLELISM"] = "false"
 install_pkg_resources_shim()
 # Before anything imports PyTorch: it needs the Visual C++ runtime, which the desktop app ships and names.
 VC_RUNTIME_LOADED = preload_vc_runtime(os.environ.get(VC_RUNTIME_DIR_ENV))
-LOADED_VOICES = 8  # studio voices (with their styles) kept ready, so switching per sentence is instant
+LOADED_VOICES = 8  # prepared voices (with their styles) kept ready for sentence switches
+VoiceKey = tuple[str, tuple[tuple[str, int, int, int, int], ...]]
+
+
+def _voice_key(source: str, path: str, style: str | None) -> VoiceKey | None:
+    """Keep rebuilt files and distinct voice/style pairs from sharing stale conditioning."""
+    stamps = []
+    for item in (path, style) if style else (path,):
+        try:
+            info = Path(item).stat()
+        except OSError:
+            # Never serve an earlier copy when an input has disappeared or is inaccessible.
+            return None
+        stamps.append((item, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns))
+    return source, tuple(stamps)
 
 
 class Worker:
@@ -42,8 +58,7 @@ class Worker:
         self.model: Any = None
         self.device = "cpu"
         self.default_conds: Any = None
-        self.voice: str | None = None  # which file the model's conditionals came from
-        self.loaded: OrderedDict[str, Any] = OrderedDict()  # recently used studio conditionings
+        self.loaded: OrderedDict[VoiceKey, Any] = OrderedDict()
         self.adapters = tuning.Adapters()  # the fine-tuned adapter merged into the model, if any
         self.tuning: tuning.Tuning | None = None
 
@@ -64,6 +79,7 @@ class Worker:
 
         self.model = ChatterboxTurboTTS.from_local(request["modelDir"], self.device)
         self.default_conds = self.model.conds
+        self.loaded.clear()  # conditionings belong to the loaded model and device
         self.adapters, self.tuning = tuning.Adapters(), None
         return {"device": self.device, "torch": torch.__version__, "sampleRate": self.model.sr}
 
@@ -72,28 +88,31 @@ class Worker:
             raise RuntimeError("model not loaded")
         return self.model
 
-    def _use_voice(self, request: dict[str, Any]) -> None:
-        """Point the model at the requested voice; each file is prepared once until another is used."""
-        model = self._loaded()
+    def _render_model(self, request: dict[str, Any]) -> Any:
+        """Share the weights, never the active voice setting, across renders."""
+        model = copy(self._loaded())
         conditioning, reference = request.get("conditioning"), request.get("reference")
-        if conditioning:
-            style = request.get("style")
-            voice = f"conditioning:{conditioning}|{style or ''}"
-            if voice != self.voice:
-                if voice not in self.loaded:
-                    self.loaded[voice] = studio.load_conditioning(conditioning, self.device, style)
-                    while len(self.loaded) > LOADED_VOICES:
-                        self.loaded.popitem(last=False)
-                self.loaded.move_to_end(voice)
-                model.conds = self.loaded[voice]
-        elif reference:
-            voice = f"reference:{reference}"
-            if voice != self.voice:
-                model.prepare_conditionals(reference)
-        else:
-            voice = None
+        if not conditioning and not reference:
             model.conds = self.default_conds
-        self.voice = voice
+            return model
+
+        path = conditioning or reference
+        style = request.get("style") if conditioning else None
+        source = "studio" if conditioning else "reference"
+        key = _voice_key(source, path, style)
+        if key is not None and key in self.loaded:
+            model.conds = self.loaded[key]
+            self.loaded.move_to_end(key)
+        else:
+            if conditioning:
+                model.conds = studio.load_conditioning(path, self.device, style)
+            else:
+                model.prepare_conditionals(path)
+            if key is not None and key == _voice_key(source, path, style):
+                self.loaded[key] = model.conds
+                while len(self.loaded) > LOADED_VOICES:
+                    self.loaded.popitem(last=False)
+        return prompt_guard.checked_model(model)
 
     def _adapter(self, request: dict[str, Any]) -> contextlib.AbstractContextManager[None]:
         """Apply the request's fine-tuned adapter (only a built voice has one), or none."""
@@ -106,14 +125,13 @@ class Worker:
     def synthesize(self, request: dict[str, Any]) -> dict[str, Any]:
         import soundfile as sf
 
-        self._use_voice(request)
+        model = self._render_model(request)
         seed = request.get("seed")
         with self._adapter(request):
-            model = self._loaded()
-            if self.voice:
-                model = prompt_guard.checked_model(model)
             try:
-                samples = studio.generate(model, request["text"], studio.sampling(request), None if seed is None else int(seed))
+                samples = studio.generate(
+                    model, request["text"], studio.sampling(request), None if seed is None else int(seed)
+                )
             except prompt_guard.CopiedSpeechError:
                 return {"copiedSpeech": True}
         sf.write(request["output"], samples, self.model.sr, subtype="FLOAT")
@@ -125,18 +143,17 @@ class Worker:
     def build(self, request: dict[str, Any]) -> dict[str, Any]:
         model = self._loaded()
         studio.build(model, request["prompt"], request["output"], request.get("speakerEmb"), request.get("xvector"))
+        self.loaded.clear()
         return {"output": request["output"]}
 
     def style(self, request: dict[str, Any]) -> dict[str, Any]:
         seconds = studio.build_style(self._loaded(), request["prompts"], request["output"])
         self.loaded.clear()  # a rebuilt style file must be read again
-        self.voice = None
         return {"output": request["output"], "seconds": seconds}
 
     def audition(self, request: dict[str, Any]) -> dict[str, Any]:
         with self._adapter(request):
-            self.voice = None  # audition replaces the model's conditionals, even if rendering later fails
-            scores = studio.audition(self._loaded(), request)
+            scores = studio.audition(prompt_guard.checked_model(self._loaded()), request)
         return {"scores": scores, "sampleRate": self.model.sr}
 
     def tune_start(self, request: dict[str, Any]) -> dict[str, Any]:
@@ -172,7 +189,7 @@ def main() -> None:
     os.dup2(2, 1)
     sys.stdout = sys.stderr
     if VC_RUNTIME_LOADED:
-        print(f"visual c++ runtime loaded from the app: {', '.join(VC_RUNTIME_LOADED)}", file=sys.stderr)
+        sys.stderr.write(f"visual c++ runtime loaded from the app: {', '.join(VC_RUNTIME_LOADED)}\n")
     worker = Worker()
     handlers = {
         "load": worker.load,

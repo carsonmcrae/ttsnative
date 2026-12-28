@@ -3,7 +3,7 @@
 /**
  * Purpose: The audio mixer in the player: one button that opens every sound level in one place.
  * Scope: Narration volume (saved on this device; disabled with an explanation where the device sets
- *   it), the background-music channel (on/off for this narration, volume, track, library) and the
+ *   it), the background-music channel (device switch, volume, track, library) and the
  *   sound-effects channel (on/off, volume). The button says and shows what is on.
  * Does NOT belong: Applying levels (PlaybackController.setVolume, the music session) or the library
  *   dialog's contents (MusicLibrary).
@@ -21,10 +21,7 @@ import { usePlayer } from '@/features/player/PlayerProvider';
 import { SfxChannel } from '@/features/sfx/SfxChannel';
 import { useSfx } from '@/features/sfx/SfxProvider';
 import { cn } from '@/lib/cn';
-import { narrationVolumeAdjustable, saveNarrationVolume } from './narration';
-import { VolumeControl } from './VolumeControl';
-
-const DEVICE_SETS_LEVEL = 'This device sets the narration level with its own volume buttons.';
+import { NarrationChannel } from './NarrationChannel';
 
 /** The button's name says what is on, so a screen reader hears it without opening the mixer. */
 function mixerLabel(musicTitle: string | undefined, effectsOn: boolean): string {
@@ -37,13 +34,12 @@ function mixerLabel(musicTitle: string | undefined, effectsOn: boolean): string 
 }
 
 export function MixerMenu() {
-  const { controller, state: player } = usePlayer();
+  const { state: player } = usePlayer();
   const music = useMusic().state;
   const effects = useSfx().state;
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
-  const [adjustable] = useState(narrationVolumeAdjustable);
   const playing = music.enabled ? TRACKS.find((track) => track.id === music.trackId) : undefined;
   return (
     <>
@@ -73,16 +69,7 @@ export function MixerMenu() {
       >
         <div className="flex flex-col gap-3.5 p-2">
           <p className="text-xs font-semibold tracking-wide text-subtle uppercase">Audio mixer</p>
-          <VolumeControl
-            name="Narration"
-            label="Narration volume"
-            value={Math.round(player.volume * 100)}
-            onChange={(value) => {
-              controller.setVolume(value / 100);
-              saveNarrationVolume(value);
-            }}
-            unavailable={adjustable ? undefined : DEVICE_SETS_LEVEL}
-          />
+          <NarrationChannel />
           <MusicChannel
             onBrowse={() => {
               setOpen(false);

@@ -353,11 +353,11 @@ when a choice changes the stack, a trust boundary, data storage or the setup exp
   - **One audio mixer.** A single button in the player holds every level: narration (the audio
     element's `volume`; fixed by iPhones, which the mixer says) and background music, with room for
     further channels such as sound effects (ADR-22).
-  - **Opt-in per narration.** A narration session is one document in the player: it begins when a
-    different document (or none) is loaded, and ends when the document finishes, is closed or
-    deleted, or the page reloads. Music is off at the start of every session. Pausing, seeking,
-    changing voice, speed or pace, and a sleep timer keep the session. The chosen track and both
-    volumes are remembered on this device (localStorage, like the reading text); "on" never is.
+  - **Opt-in on this device.** Through 2.8.0 music reset at each document boundary. From 2.9.0
+    the mixer remembers an explicit opt-in on this origin so readers can play successive chapters
+    without reaching for the mixer each time. Ending a narration stops its track. Loading the app,
+    selecting a track or restoring a backup cannot grant permission or start background playback.
+    Track and volume keep their existing storage format. The separate switch defaults to off.
   - **Bundled, checked tracks.** A small library ships with the web build under `/music/` as Opus in
     WebM (decodable by Chromium, Firefox and Safari), loudness-matched below the narration, prepared
     to loop and cut into chunks of about 20 seconds that each carry 20 ms of their neighbours. `library.json` records each track's source, creator and licence; only CC0 or
@@ -569,7 +569,7 @@ when a choice changes the stack, a trust boundary, data storage or the setup exp
     library's sound ids). The text is never changed to carry any of this. Applying a preset is the
     reader's explicit choice, component by component; it writes into the same tables the reader's own
     choices use (`document_characters`, `segment_annotations`), is recorded (`document_presets`) so
-    "back to the preset" works, and never turns on music or effects, which stay opt-in per narration
+    "back to the preset" works, and leaves the music and effects switches alone
     (ADR-18, ADR-22). Components for features not merged yet ship as validated fixtures and are not
     offered in the interface until those features exist.
 - **Alternatives:**

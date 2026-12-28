@@ -227,9 +227,20 @@ last step or on the voice card; audio made with the previous delivery is cleared
 ### Try another Chatterbox take
 
 If Chatterbox skips words or repeats part of a voice sample, keep the text as written.
-A replay normally uses the same seed, even after clearing cached audio. The app checks
-for distinctive sequences copied from the voice sample and can try up to three seeds.
-It cannot detect every spoken error.
+Replaying a sentence normally uses the same starting point for generation, even after you
+clear the audio cache. Changing a capital letter can change the reading, but you can leave
+your text alone and use **Try another take** instead.
+
+Starting with 2.9.0, Chatterbox uses a later part of a suitable recording to guide delivery.
+This helps when the recording and your sentence start with the same words. It keeps the original
+voice and recording intact. A short or mostly silent sample may have too little speech to spare.
+The app checks for distinctive copies and near matches against the full prompt. If it finds one,
+it tries again automatically, up to three attempts in all. A retry can use the same speaker
+without the selected style for that sentence. This check cannot catch every spoken error.
+
+If a passage still sounds wrong, note whether the opening words match the sample and whether
+another take helps. Include the app version and an error ID if one appears. You can describe
+the problem without sharing the recording or your manuscript.
 
 - In **Simple TTS**, choose **Try another take** to replay just the current passage with a
   new seed. Other passages keep their takes until you stop or change the draft. These choices

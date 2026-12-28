@@ -22,6 +22,7 @@ import { LargeFileWarning } from '@/components/ui/LargeFileWarning';
 import { usePageTitle } from '@/components/ui/Layout';
 import { FailureBanner } from '@/components/ui/RecoverableError';
 import { onThisComputer } from '@/features/lan/LanIndicator';
+import { NarrationChannel } from '@/features/mixer/NarrationChannel';
 import type { PlaybackController, PlayerState } from '@/features/player/controller';
 import { PassageTake, PlaybackProblem, VoiceAvailability } from './PlaybackFeedback';
 import { usePlayer } from '@/features/player/PlayerProvider';
@@ -42,7 +43,7 @@ function pauseReaders(reader: PlaybackController, simple: PlaybackController) {
   simple.pause(false);
 }
 
-function useSimplePlayback(reader: PlaybackController, stopPreview: () => void) {
+function useSimplePlayback(reader: PlaybackController, stopPreview: () => void, volume: number) {
   const [{ controller, start, retake, takeAt, passageAt }] = useState(() =>
     createSimplePlayback(new Audio()),
   );
@@ -50,6 +51,9 @@ function useSimplePlayback(reader: PlaybackController, stopPreview: () => void) 
     (listener) => controller.subscribe(listener),
     () => controller.getState(),
   );
+  useEffect(() => {
+    controller.setVolume(volume);
+  }, [controller, volume]);
   useEffect(() => {
     const unsubscribe = reader.subscribe(({ status }) => {
       if (isPlaying(status)) {
@@ -114,7 +118,7 @@ function PlaybackControls({
 }>) {
   const playing = state.status === 'playing';
   return (
-    <div className="flex flex-wrap items-center gap-2.5">
+    <div className="flex w-full min-w-0 flex-wrap items-center gap-2.5">
       <Button
         variant="primary"
         className="max-sm:h-11"
@@ -137,6 +141,9 @@ function PlaybackControls({
       <StatusRegion className="basis-full text-sm text-muted sm:basis-auto">
         {playbackStatus(state)}
       </StatusRegion>
+      <div className="w-full min-w-0 sm:ml-auto sm:w-56">
+        <NarrationChannel />
+      </div>
       {state.document && state.duration > 0 ? (
         <div className="grid w-full gap-1">
           <p className="line-clamp-2 text-sm text-muted">
@@ -288,10 +295,11 @@ export default function SimpleTtsPage() {
   const [selected, setSelected] = useState('');
   const [startAt, setStartAt] = useState('beginning');
   const { controller: reader, state: readerState } = usePlayer();
-  const preview = useVoicePreview();
+  const preview = useVoicePreview(readerState.volume);
   const { controller, state, start, retake, take, passage } = useSimplePlayback(
     reader,
     preview.stop,
+    readerState.volume,
   );
   const catalog = useVoices();
   const voices = catalog.data ?? [];

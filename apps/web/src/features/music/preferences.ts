@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Remember the chosen background track and music volume on this device.
- * Scope: Reads and writes them as a device setting (per device, like the theme: speakers and
- *   headphones differ), falling back to the first track and 10 % when nothing valid is saved. Whether
- *   music is on is deliberately never stored: every narration starts without music.
+ * Purpose: Remember the background music switch, chosen track and volume on this device.
+ * Scope: Default to off, the first track and 10 %. Only the track and volume travel in a backup.
  * Does NOT belong: Applying the choice (session.ts) or the controls (MusicChannel).
  */
 import { clampVolume, readDeviceSetting, saveDeviceSetting } from '@/lib/deviceSettings';
@@ -17,6 +15,23 @@ export interface MusicChoice {
 
 const DEFAULT_MUSIC_VOLUME = 10;
 const STORAGE_KEY = 'ltts.music';
+// Keep opt-in independent of track selection, presets and restored device preferences.
+const ENABLED_KEY = 'ltts.musicEnabled';
+
+export function readMusicEnabled(): boolean {
+  return readDeviceSetting(ENABLED_KEY) === true;
+}
+
+/** Removing the opt-in can still succeed when the browser's storage quota is full. */
+export function saveMusicEnabled(enabled: boolean): boolean {
+  try {
+    if (enabled) localStorage.setItem(ENABLED_KEY, 'true');
+    else localStorage.removeItem(ENABLED_KEY);
+    return localStorage.getItem(ENABLED_KEY) === (enabled ? 'true' : null);
+  } catch {
+    return false;
+  }
+}
 
 /** The saved choice, keeping only a track that still exists and a usable volume. */
 export function readMusicChoice(trackIds: readonly string[]): MusicChoice {

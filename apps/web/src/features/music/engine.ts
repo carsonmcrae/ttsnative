@@ -36,11 +36,13 @@ export interface MusicTarget {
   resume: boolean;
 }
 
+export type MusicFailure = 'unavailable' | 'failed' | 'blocked';
+
 export interface EngineEvents {
   /** A track is being fetched and decoded (null: nothing is). */
   onLoading: (id: string | null) => void;
   /** A track couldn't be played; `unavailable` when this browser has no Web Audio. */
-  onError: (id: string, reason: 'unavailable' | 'failed') => void;
+  onError: (id: string, reason: MusicFailure) => void;
 }
 
 export interface EngineDeps extends EngineEvents {
@@ -122,6 +124,13 @@ export class MusicEngine {
     setMasterVolume(this.context, this.master, volume, VOLUME_RAMP_SECONDS);
   }
 
+  /** Unlock Web Audio in the Play gesture without fetching, scheduling or starting a track. */
+  unlock(): void {
+    const context = this.ensureContext();
+    if (context && context.state !== 'running') context.resume().catch(() => undefined);
+    if (!this.current && !this.pendingId) this.scheduleIdle();
+  }
+
   /** Make `target` the only track heard (null: none), fading or crossfading over `fade` seconds. */
   play(target: MusicTarget | null, fade: number): void {
     this.generation += 1;
@@ -135,7 +144,13 @@ export class MusicEngine {
     const context = this.ensureContext(target.id);
     if (!context) return;
     clearTimeout(this.idleTimer);
-    if (context.state !== 'running') context.resume().catch(() => undefined);
+    const generation = this.generation;
+    if (context.state !== 'running') {
+      void context.resume().catch(() => {
+        if (this.generation === generation && context.state !== 'running')
+          this.deps.onError(target.id, 'blocked');
+      });
+    }
     const resumeAt = target.resume && this.paused?.id === target.id ? this.paused.position : 0;
     const at = chunkAt(target, resumeAt);
     const url = (target.chunks[at.index] as MusicChunkRef).url;
@@ -144,7 +159,6 @@ export class MusicEngine {
       this.start(context, target, buffer, at, fade);
       return;
     }
-    const generation = this.generation;
     this.setPending(target.id);
     this.load(context, url).then(
       (loaded) => {
@@ -183,7 +197,7 @@ export class MusicEngine {
     this.deps.onLoading(id);
   }
 
-  private ensureContext(id: string): ContextLike | null {
+  private ensureContext(id?: string): ContextLike | null {
     if (this.context) return this.context;
     try {
       const context = this.deps.createContext();
@@ -191,8 +205,11 @@ export class MusicEngine {
       this.context = context;
       this.master = master;
       return context;
-    } catch {
-      this.deps.onError(id, 'unavailable');
+    } catch (error) {
+      if (id !== undefined) {
+        const blocked = error instanceof DOMException && error.name === 'NotAllowedError';
+        this.deps.onError(id, blocked ? 'blocked' : 'unavailable');
+      }
       return null;
     }
   }

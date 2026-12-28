@@ -132,7 +132,7 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
         return current is not None and self._runtime_present() and self._marker_data().get("lockSha256") != current
 
     def revision(self) -> str:
-        return f"{ARTIFACT}/worker-6"  # discard old cached renders that bypassed the reference-copy check
+        return f"{ARTIFACT}/worker-7"  # rebuild speech made with the full reference opening
 
     def _options(self) -> list[InstallOption]:
         weights = self._store.artifact(ARTIFACT).total_bytes
@@ -397,6 +397,7 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
         for attempt in range(ATTEMPTS):
             rendered = self._attempt(text, voice, style, seed + attempt)
             if rendered is None:
+                style = None  # Retry without the style prompt, keeping the speaker and adapter.
                 log.warning("Chatterbox discarded a reference copy", extra={"attempt": attempt + 1})
                 continue
             clip, ratio = rendered

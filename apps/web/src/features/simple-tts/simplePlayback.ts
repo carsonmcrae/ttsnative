@@ -7,7 +7,6 @@
  */
 import { describeError, prepareAudio } from '@/api/client';
 import { reportError } from '@/lib/errorReports';
-import { readNarrationVolume } from '@/features/mixer/narration';
 import { PlaybackController, type MediaLike } from '@/features/player/controller';
 
 export const SIMPLE_TTS_CHAR_LIMIT = 6000;
@@ -104,7 +103,6 @@ export function createSimplePlayback(media: MediaLike) {
     chunks = speechChunks(text, engineId === 'chatterbox');
     if (!chunks.length) return Promise.resolve();
     void controller.setVoice(voiceId);
-    controller.setVolume(readNarrationVolume() / 100);
     return controller.load(
       {
         id: 'simple-tts',

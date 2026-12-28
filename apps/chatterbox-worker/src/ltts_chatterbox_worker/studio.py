@@ -18,6 +18,9 @@ server owns those).
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from copy import copy
 from pathlib import Path
 from typing import Any
 
@@ -244,14 +247,35 @@ def load_conditioning(path: str, device: str, style: str | None = None) -> Any:
     return Conditionals(t3, gen).to(device)
 
 
+@contextmanager
+def _render_seed(model: Any, seed: int | None) -> Iterator[None]:
+    """Seed only this take, leaving a paused fine-tuning session's random stream intact."""
+    if seed is None:
+        yield
+        return
+    import torch
+
+    device = torch.device(model.device)
+    devices = [] if device.type == "cpu" else [device]
+    with torch.random.fork_rng(devices=devices, device_type=device.type):
+        torch.random.default_generator.manual_seed(seed)
+        if devices:
+            torch.get_device_module(device.type).manual_seed(seed)
+        yield
+
+
 def generate(model: Any, text: str, settings: dict[str, Any], seed: int | None = None) -> np.ndarray:
     """Speech for ``text``; inference mode keeps memory from growing across calls, a seed makes it repeatable."""
     import torch
 
-    if seed is not None:
-        torch.manual_seed(seed)
-    with torch.inference_mode():
-        wav = model.generate(text.translate(_QUOTES).strip() or ".", **settings)
+    with torch.inference_mode(), _render_seed(model, seed):
+        # T3 memoizes speech embeddings and S3Gen rewrites the reference dict
+        # during dtype conversion. Neither may change a cached voice or preview.
+        render = copy(model)
+        render.conds = copy(model.conds)
+        render.conds.t3 = copy(model.conds.t3)
+        render.conds.gen = dict(model.conds.gen)
+        wav = render.generate(text.translate(_QUOTES).strip() or ".", **settings)
     return np.asarray(wav.squeeze(0).detach().cpu().numpy(), dtype=np.float32)
 
 

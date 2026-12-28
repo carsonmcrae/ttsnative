@@ -24,8 +24,10 @@ import pytest
 import soundfile as sf
 from fastapi.testclient import TestClient
 
+from ltts.audio import Float32Array
 from ltts.sfx import catalogue
 from ltts.sfx.store import MAX_VOLUME
+from ltts.synthesis.speech_levels import level_speech
 from test_inference import real  # noqa: F401 - the module-scoped Kokoro client, skipped without the model
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -91,7 +93,19 @@ def test_at_the_loudest_settings_no_sound_rises_above_the_narration() -> None:
 
 
 @pytest.mark.inference
-def test_the_narration_reference_still_matches_kokoro(real: TestClient) -> None:  # noqa: F811 - the fixture
+def test_the_narration_reference_still_matches_kokoro(
+    real: TestClient,  # noqa: F811 - the fixture
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Preserve the pre-levelling reference that sets the effect limits. Capture
+    # this very render so independent synthesis cannot change the comparison.
+    raw: list[tuple[float, float]] = []
+
+    def measure(samples: Float32Array, rate: int) -> Float32Array:
+        raw.append(levels(samples, rate))
+        return level_speech(samples, rate)
+
+    monkeypatch.setattr("ltts.synthesis.render.level_speech", measure)
     doc = real.post(
         "/api/documents/text",
         json={
@@ -102,6 +116,9 @@ def test_the_narration_reference_still_matches_kokoro(real: TestClient) -> None:
     response = real.get(f"/api/documents/{doc['id']}/segments/0/audio", params={"voice": "kokoro:af_heart"})
     assert response.status_code == 200, response.text
     samples, rate = sf.read(io.BytesIO(response.content), dtype="float32")
-    loud, peak = levels(samples, rate)
+    [(loud, peak)] = raw
     assert abs(loud - NARRATION_LOUD_DBFS) <= 3, loud
     assert peak <= -3, peak
+    delivered, delivered_peak = levels(samples, rate)
+    assert 3 <= delivered - loud <= 6.25, (delivered, loud)
+    assert delivered_peak <= -3, delivered_peak

@@ -180,7 +180,9 @@ describe('Reading experience', () => {
       within(chooser).getByText('Gymnopédie No. 1 is recommended at 10%.'),
     ).toBeInTheDocument();
     expect(
-      within(chooser).getByText('Light piano. Music stays off until you turn it on in the player.'),
+      within(chooser).getByText(
+        'Light piano. Use the audio mixer to turn background music on or off.',
+      ),
     ).toBeInTheDocument();
     expect(within(chooser).getByText('Entire book')).toBeVisible();
     await user.click(within(chooser).getByRole('button', { name: 'Use this voice' }));
@@ -257,7 +259,7 @@ describe('Reading experience', () => {
       within(chooser).getByText("The recommended track isn't in this version's music library."),
     ).toBeInTheDocument();
     expect(
-      within(chooser).getByText('Music stays off until you turn it on in the player.'),
+      within(chooser).getByText('Use the audio mixer to turn background music on or off.'),
     ).toBeInTheDocument();
     expect(within(chooser).queryByRole('button', { name: 'Use this track' })).toBeNull();
     await user.click(within(chooser).getByRole('radio', { name: /Immersive/ }));

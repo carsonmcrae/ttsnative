@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: The background-music channel of the audio mixer.
- * Scope: Turn music on or off for this narration, see what it is doing, set its volume (separate
+ * Scope: Turn music on or off on this device, see what it is doing, set its volume (separate
  *   from the narration's), see the chosen track and open the library, and read why a track couldn't
  *   play. Renders nothing in a build without tracks.
  * Does NOT belong: The mixer panel (MixerMenu), the library (MusicLibrary) or when music plays
@@ -22,8 +22,12 @@ import { useMusic } from './MusicProvider';
 import type { MusicState } from './session';
 
 function statusText(state: MusicState, narrating: boolean, title: string): string {
-  if (!state.enabled)
-    return 'Off. Turn it on to play it under this narration; it is off again for the next one.';
+  if (state.error?.blocked) return 'Waiting for permission to play music.';
+  if (!state.enabled) {
+    return state.error
+      ? 'Music is off. Turn it on to retry or choose another track.'
+      : 'Off. Turn it on to play music under the narration.';
+  }
   if (state.loadingId === state.trackId) return `Loading “${title}”…`;
   return narrating ? 'Playing under the narration.' : 'Starts when the narration plays.';
 }
@@ -52,7 +56,12 @@ export function MusicChannel({ onBrowse }: Readonly<{ onBrowse: () => void }>) {
         }
       />
       <p id={statusId} className="text-[13px] leading-snug text-muted">
-        {statusText(state, narrating, state.assignedTitle ?? track.title)}
+        <span>{statusText(state, narrating, state.assignedTitle ?? track.title)}</span>{' '}
+        <span role="status">
+          {state.saveFailed
+            ? 'Couldn’t save this change. It applies for now. Check the switch after reopening the app.'
+            : 'This device remembers the switch across books and app restarts.'}
+        </span>
       </p>
       <div className="flex items-center gap-3 rounded-[var(--radius-md)] border border-line px-3 py-2">
         <div className="min-w-0 flex-1">

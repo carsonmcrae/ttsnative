@@ -46,7 +46,7 @@ function Controls() {
     <>
       <p>{state.assignedTitle}</p>
       <button onClick={() => void controller.load(doc, 0, false)}>Load</button>
-      <button onClick={() => void controller.play()}>Play</button>
+      <button onClick={() => void controller.play('gesture')}>Play</button>
       <button onClick={() => controller.pause()}>Pause</button>
       <button onClick={() => channel.setEnabled(!state.enabled)}>Toggle music</button>
       <button
@@ -115,6 +115,37 @@ async function openControls() {
   await screen.findByText('My tune');
   return { view, press };
 }
+
+it('waits for a pending assignment and unlocks only its stream when resuming', async () => {
+  localStorage.setItem('ltts.musicEnabled', 'true');
+  const { streams, contexts } = devices();
+  let resolve!: (value: unknown) => void;
+  const pending = new Promise((done) => {
+    resolve = done;
+  });
+  const { calls } = mockReaderApi(doc, {
+    [`GET /api/documents/${doc.id}/media`]: () => pending,
+  });
+  const user = userEvent.setup();
+  renderWithApp(<Controls />);
+  const play = screen.getByRole('button', { name: 'Play' });
+  await user.click(screen.getByRole('button', { name: 'Load' }));
+  expect(contexts).toHaveLength(0);
+  await user.click(play);
+  expect(calls.some((call) => call.path.startsWith('/music/'))).toBe(false);
+  resolve([{ sectionIndex: null, media: music }]);
+  await screen.findByText('My tune');
+  await waitFor(() => expect(streams[0]?.paused).toBe(false));
+  expect(calls.some((call) => call.path.startsWith('/music/'))).toBe(false);
+  await user.click(screen.getByRole('button', { name: 'Pause' }));
+  const stream = contexts.at(-1)!;
+  stream.state = 'suspended';
+  stream.resume.mockRejectedValueOnce(new DOMException('Blocked', 'NotAllowedError'));
+  await user.click(play);
+  expect(stream.state).toBe('running');
+  expect(streams[0]?.paused).toBe(false);
+  expect(localStorage.getItem('ltts.musicEnabled')).toBe('true');
+});
 
 it('reports rejected playback and discards a delayed rejection after its source is retired', async () => {
   const { streams } = devices(true);

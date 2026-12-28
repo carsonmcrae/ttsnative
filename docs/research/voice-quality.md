@@ -166,3 +166,48 @@ A/B on 12 new sentences × 2 seeds, same voice, style prompts and seed:
 3. **More data for fine-tuning (S).** Imported recordings can't be fine-tuned on yet because they
    have no text. A local transcript (the same Whisper model) would let longer sessions train on
    everything they recorded.
+
+## Matching openings in cloned speech
+
+On December 28, 2026, we reproduced the [reported sample repetition](https://github.com/carsonmcrae/ttsnative/discussions/78#discussioncomment-20841648)
+on an RTX 3080 with Chatterbox Turbo 0.1.7, PyTorch 2.13.0 and CUDA 12.6. All voice
+material came from locally synthesized English Kokoro speech. No reporter audio was available.
+
+### Reproduction with the Simple TTS preview API
+
+1. On 2.8.0, generate a reference with `kokoro:af_heart` saying “If you have time this
+   morning, could you please pick up some fresh apples at the market? We have a dozen
+   hungry guests coming over for tea.” Keep this exact reference for the comparison.
+2. Import the WAV as a quick clone in an empty test library. Request take zero of
+   “if you have time this week, come and visit the new baby.” Repeat with a capital I.
+3. Compare against a fresh profile from the same WAV on the updated build. Repeat the
+   first take from cache, after clearing the test cache and with an alternate take.
+   Check both the intended ending and the absence of the unrelated words from the sample.
+
+In the old API run the lowercase request returned a successful 4.87-second WAV. Local
+Whisper base.en transcription substituted the morning and apples from the reference.
+The capitalized version was correct. The updated API produced the requested sentence for
+both forms (3.00 and 3.05 seconds). Cached and freshly generated results for the capitalized
+version matched byte for byte within each build. On the updated build, all five takes of
+the lowercase sentence transcribed correctly. After clearing the test cache and restarting
+the worker, the first take was byte-identical. A separate request sharing only the
+first word worked on both. This is a regression example, not a claim that a particular
+capitalization always fails. Model output can differ across devices and recognition can
+mishear a word. We did not perform a listening evaluation.
+
+### Why the old check missed it
+
+The server seeds generation from the exact text and take before Turbo normalizes the
+first letter. Changing case can select a different reading even when the model receives the
+same normalized text. Clearing the cache reuses that seed. The speech decoder also receives
+audio tokens from the reference. With a shared opening it can continue the reference instead
+of the requested sentence. A plausible duration and a lack of verbatim 12-token matches do
+not establish that a sentence was read correctly.
+
+In a direct comparison with the same reference, seed and requested text, omitting the
+opening of the decoder prompt removed the unrelated apples phrase while retaining
+speaker conditioning. Removing the whole prompt was unsafe. A separate 3.5-second
+control line became 29.74 seconds of unrelated speech. Keep a continuous later section
+of suitable prompts, preserve the acoustic reference and speaker embeddings, and check
+the generated tokens against the full original prompt. Short or sparse prompts may
+require the full context. Keep **Try another take** available for residual reading errors.

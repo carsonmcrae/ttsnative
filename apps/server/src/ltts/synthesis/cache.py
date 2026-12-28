@@ -32,7 +32,7 @@ from ltts.db import Database
 from ltts.errors import ConflictError, InsufficientStorageError
 from ltts.storage_files import linked, regular
 
-PIPELINE_VERSION = 1
+PIPELINE_VERSION = 2  # Speech levels changed for preview, playback and resumable export clips.
 
 
 @dataclass(frozen=True, slots=True)

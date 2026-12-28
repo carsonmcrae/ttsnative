@@ -19,6 +19,7 @@ import logging
 import sys
 import threading
 from collections.abc import Sequence
+from uuid import UUID
 
 import httpx
 import numpy as np
@@ -27,6 +28,7 @@ import soundfile as sf
 from fastapi.testclient import TestClient
 
 from conftest import FakeEngine
+from ltts import errors
 from ltts.config import Settings
 from ltts.logging_setup import KeyValueFormatter
 from ltts.speech_api import router as speech_router
@@ -214,23 +216,33 @@ def emitted(records: Sequence[logging.LogRecord]) -> str:
 def assert_kept_out(records: Sequence[logging.LogRecord], *secrets: str) -> None:
     logged = emitted(records)
     for secret in secrets:
-        assert secret not in logged, f"{secret!r} reached the log"
+        if secret in logged:
+            # A rewritten pytest assertion would print both the token and the captured log.
+            raise AssertionError("Private speech data reached the log")
 
 
 # DEBUG captures every logger (more than the app's development mode, which quiets HTTP libraries); INFO is production.
 @pytest.mark.parametrize("level", [logging.DEBUG, logging.INFO], ids=["debug", "info"])
 def test_logs_never_hold_the_token_or_the_text(
-    client: TestClient, caplog: pytest.LogCaptureFixture, level: int
+    client: TestClient, caplog: pytest.LogCaptureFixture, level: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # A random public error ID can contain 4321 by chance. Keep checking every byte of the emitted log.
+    public_id = UUID(int=1, version=4)
+    monkeypatch.setattr(errors, "uuid4", lambda: public_id)
     caplog.set_level(level)
     token = switch_on(client)
     secret = "My bank PIN is 4321."
-    assert speak(program(client), token, input=secret).status_code == 200
-    assert speak(program(client), token + "x", input=secret).status_code == 401
-    assert speak(program(client), token, input=secret, speed="fast").status_code == 422
-    logged = emitted(caplog.records)
-    assert "speech api request served" in logged and "chars=20" in logged
+    success = speak(program(client), token, input=secret)
+    denied = speak(program(client), token + "x", input=secret)
+    invalid = speak(program(client), token, input=secret, speed="fast")
+    assert success.status_code == 200
+    assert denied.status_code == 401
+    assert invalid.status_code == 422
+    reference = f"TTS-{public_id.hex[:16]}"
+    assert invalid.headers["X-Error-ID"] == reference
     assert_kept_out(caplog.records, token, "4321", "PIN")
+    logged = emitted(caplog.records)
+    assert all(marker in logged for marker in ("speech api request served", "chars=20", reference))
 
 
 def leaked_record(where: str, secret: str) -> logging.LogRecord:
@@ -258,6 +270,12 @@ def test_the_log_check_fails_when_a_secret_is_logged(where: str) -> None:
         assert_kept_out([leaked_record(where, "ttsn_a-leaked-token")], "ttsn_a-leaked-token")
 
 
+def test_the_log_check_catches_a_number_inside_arbitrary_metadata_without_printing_it() -> None:
+    record = logging.makeLogRecord({"msg": "request failed", "diagnostics": {"notes": ["prefix4321suffix"]}})
+    with pytest.raises(AssertionError, match=r"^Private speech data reached the log$"):
+        assert_kept_out([record], "4321")
+
+
 def test_the_log_check_catches_a_token_the_server_logs(
     client: TestClient, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -269,8 +287,9 @@ def test_the_log_check_catches_a_token_the_server_logs(
 
     monkeypatch.setattr(speech_router, "bearer", careless_bearer)
     token = switch_on(client)
-    assert speak(program(client), token, input="Hello.").status_code == 200
-    with pytest.raises(AssertionError, match="reached the log"):
+    response = speak(program(client), token, input="Hello.")
+    assert response.status_code == 200
+    with pytest.raises(AssertionError, match=r"^Private speech data reached the log$"):
         assert_kept_out(caplog.records, token)
 
 

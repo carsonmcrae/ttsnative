@@ -63,9 +63,8 @@ function probeState(): Probe {
   return (globalThis as unknown as { musicProbe: Probe }).musicProbe;
 }
 
-function probeVoice(fade: AudioNode | undefined): number {
+function probeVoice(fade: AudioNode): number {
   const probe = probeState();
-  if (!fade) return -1;
   if (!probe.voices.has(fade)) probe.voices.set(fade, probe.voices.size);
   return probe.voices.get(fade) ?? -1;
 }
@@ -101,9 +100,13 @@ function probeWatchSource(source: AudioBufferSourceNode): void {
   }) as AudioBufferSourceNode['connect'];
   const start = source.start.bind(source);
   source.start = (...args: Parameters<AudioBufferSourceNode['start']>) => {
+    // Each music chunk feeds a join gain and then its track fade. A cue feeds
+    // the destination directly after its gain, and an effect feeds a compressor.
+    const fade = join && probe.fades.get(join);
+    if (!fade || !probe.gains.has(fade)) return start(...args);
     const [when = 0, offset = 0, duration = Number.NaN] = args;
     const played: Played = {
-      voice: probeVoice(join ? probe.fades.get(join) : undefined),
+      voice: probeVoice(fade),
       node: source,
       buffer: source.buffer,
       when,

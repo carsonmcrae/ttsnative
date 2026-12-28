@@ -92,7 +92,7 @@ export function useReaderPosition(doc: DocumentDetail, requestedSentence: number
     (index: number) => {
       const { document, segmentIndex, status } = controller.getState();
       if (document?.id === playerDoc.id && index === segmentIndex && status !== 'playing')
-        void controller.play();
+        void controller.play('gesture');
       else void controller.load(playerDoc, index, true);
     },
     [controller, playerDoc],

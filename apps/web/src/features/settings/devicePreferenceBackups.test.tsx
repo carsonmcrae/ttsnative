@@ -105,6 +105,22 @@ it('collects only supported preference values and retains the storage encoding o
   ]);
 });
 
+it('moves the track and volume without transferring or overwriting a device’s music opt-in', async () => {
+  const track = JSON.stringify({ trackId: 'rain', volume: 12 });
+  localStorage.setItem('ltts.music', track);
+  localStorage.setItem('ltts.musicEnabled', 'true');
+  const backup = collectDevicePreferences();
+  expect(backup.text).not.toContain('musicEnabled');
+  localStorage.clear();
+  const source = new Blob([backup.text]);
+  restoreDevicePreferences(await previewDevicePreferences(source));
+  expect(localStorage.getItem('ltts.music')).toBe(track);
+  expect(localStorage.getItem('ltts.musicEnabled')).toBeNull();
+  localStorage.setItem('ltts.musicEnabled', 'true');
+  restoreDevicePreferences(await previewDevicePreferences(file({ music: { volume: 22 } })));
+  expect(localStorage.getItem('ltts.musicEnabled')).toBe('true');
+});
+
 it.each([
   [true, 'full'],
   [false, 'off'],
@@ -140,6 +156,8 @@ it.each([
     'unsupported',
   ],
   ['nested unknown property', contents({ music: { volume: 55, token: 'private' } }), 'unsupported'],
+  ['music opt-in', contents({ musicEnabled: true }), 'unsupported'],
+  ['nested music opt-in', contents({ music: { enabled: true } }), 'unsupported'],
   ['nested invalid data', contents({ readingText: { size: 'unknown' } }), 'unsupported'],
   ['invalid interface volume', contents({ interfaceSounds: { volume: -5 } }), 'unsupported'],
   ['unknown custom theme accent', contents({ customTheme: { accent: '#ffffff' } }), 'unsupported'],
