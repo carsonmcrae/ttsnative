@@ -34,8 +34,27 @@ All installed trials below used candidate 2.
 
 ## After publishing
 
-- [ ] (required) **Signed update from Direct 2.7.0.**
-- [ ] (required) **Public Windows download.**
-- [ ] **Website and release notes.**
+- [x] (required) **Signed update from Direct 2.7.0.** — verified: 2026-12-27, on Windows
+      11 with the official 2.7.0 installation. The offline check showed an error ID. After
+      reconnecting, the app offered 2.8.0. Two attempts showed error IDs and the desktop log
+      recorded request errors. **Try again** downloaded the update. The app ran the Complete
+      backup step, installed the signed update and reopened with the 2.8.0 release notes.
+      About reported 2.8.0 for both app and server. Offline again, search opened the original
+      62-byte test document with its title, both sentences and line break intact.
+- [x] (required) **Public Windows download.** — verified: 2026-12-27, on the release
+      workstation and a separate offline Windows 11 build 26300 guest. The 432,099,672-byte
+      installer matched candidate 2 with SHA-256
+      `8c01eb2188b856d1391610a13b99a706c4091c1af4eebaa7f74960544ac5ca58`.
+      The published checksums, updater manifest and signature verified. All 7,233 runtime
+      files matched the inventory. Automated offline synthesis produced a 148,204-byte
+      WAV and all six imports reopened after restart.
+      [GitHub release](https://github.com/carsonmcrae/ttsnative/releases/tag/v2.8.0) ·
+      [Release workflow](https://github.com/carsonmcrae/ttsnative/actions/runs/52212130943)
+- [x] **Website and release notes.** — verified: 2026-12-27, after Pages deployed
+      `dad2f403f9790905ff348affb38e91022951a5ee`. The homepage, installation guide,
+      downloads and release notes served 2.8.0. Features described Chatterbox retakes.
+      Installer, checksum and signature links returned HTTP 200 for 2.8.0, 2.7.0 and 2.6.1.
+      [Release notes](https://ttsnative.com/releases/2.8.0/) ·
+      [Pages deployment](https://github.com/carsonmcrae/ttsnative/actions/runs/52213368644)
 
 ## Blockers
