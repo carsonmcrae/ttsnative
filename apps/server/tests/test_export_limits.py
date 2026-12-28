@@ -30,6 +30,7 @@ from conftest import FakeEngine, wait_job
 from export_support import document, hook, paused_export, request, until
 from lan_support import FakeListener, paired
 from ltts import jobs as jobs_module
+from ltts.audio import Float32Array
 from ltts.common import MB
 from ltts.container import Services
 from ltts.errors import BusyError
@@ -292,21 +293,40 @@ def test_startup_tidies_what_a_crash_left_and_keeps_resumable_work(
 def test_startup_leaves_running_and_recently_stopped_exports_alone(
     client: TestClient,
     services: Services,
-    engines: dict[str, FakeEngine],
     caplog: pytest.LogCaptureFixture,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     doc_id, paused = paused_export(client, services, monkeypatch, after=2)  # stopped just now: not stale
     root = services.settings.resolved_data_dir / "exports"
     (root / "notes.txt").write_text("not an export's folder", encoding="utf-8")
+    # A synthesis call is not a disk checkpoint. Hold the worker immediately after the
+    # first atomic save, even if the request or cleanup takes longer than a polling interval.
+    saved = threading.Event()
     release = threading.Event()
-    hook(engines["kokoro"], lambda n, _t: release.wait(5) if n == 2 else None)
-    running = client.post("/api/exports", json=request(doc_id, pace=1.3)).json()
-    until(lambda: client.get(f"/api/exports/{running['id']}").json()["savedSentences"] == 1)
-    with caplog.at_level(logging.WARNING, logger="ltts.exports"):
-        assert services.exports.clean_orphans() == 0
-    assert not [record for record in caplog.records if record.name == "ltts.exports"]  # nothing stale to note
-    assert (root / "notes.txt").is_file() and services.exports.folder(running["id"]).is_dir()
-    assert len(list((services.exports.folder(paused) / "parts").glob("*.flac"))) == 2  # kept for a resume
-    release.set()
-    assert wait_job(client, running["id"])["status"] == "succeeded"
+    save = ExportWorkspace.save
+
+    def hold_first(workspace: ExportWorkspace, index: int, key: str, samples: Float32Array, rate: int) -> None:
+        save(workspace, index, key, samples, rate)
+        if not saved.is_set():
+            saved.set()
+            if not release.wait(10):
+                raise TimeoutError("Cleanup did not release the running export")
+
+    monkeypatch.setattr(ExportWorkspace, "save", hold_first)
+    try:
+        running = client.post("/api/exports", json=request(doc_id, pace=1.3)).json()
+        job_id = running["id"]
+        assert saved.wait(5), "The running export never saved its first sentence"
+        assert services.jobs.get(job_id).status == JobStatus.RUNNING
+        assert client.get(f"/api/exports/{job_id}").json()["savedSentences"] == 1
+        active = services.exports.folder(job_id) / "parts"
+        parts = list(active.glob("*.flac"))
+        assert len(parts) == 1
+        with caplog.at_level(logging.WARNING, logger="ltts.exports"):
+            assert services.exports.clean_orphans() == 0
+        assert not [record for record in caplog.records if record.name == "ltts.exports"]
+        assert (root / "notes.txt").is_file() and list(active.glob("*.flac")) == parts
+        assert len(list((services.exports.folder(paused) / "parts").glob("*.flac"))) == 2
+    finally:
+        release.set()
+    assert wait_job(client, job_id)["status"] == "succeeded"
