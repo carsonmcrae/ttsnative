@@ -16,9 +16,11 @@ the account’s Windows Documents folder, including when Windows redirects Docum
 become eligible on first launch after upgrading. The host needs to be running to finish pending work.
 
 In **Settings → Backup & recovery → Manuscript protection**, open the current folder, use **Choose
-folder** where Windows can show a folder picker, or enter the path of a different folder or drive.
-Select **Save backup folder** to apply the new path. **Use default folder** returns to the Documents
-location. Turn automatic backups off or on with the checkbox. **Back up manuscripts now** retries
+folder** on Windows or on a Mac running the [developer preview](macos-preview.md) or source build,
+or enter the full path of a different folder or drive. The dialog opens on the host computer.
+Cancel keeps the current location. Select **Save backup folder** to apply the new path.
+**Use default folder** returns to the Documents location. Turn automatic backups off or on with
+the checkbox. **Back up manuscripts now** retries
 unavailable backups and makes a manual backup of saved drafts. Existing
 archives stay in their original folder when you change the destination or turn off automatic
 protection. Application uninstall, repair, rollback and **Delete my data** leave those archives in place.

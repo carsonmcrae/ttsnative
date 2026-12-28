@@ -31,6 +31,28 @@ verify your external manuscript copies. See [data safety](data-safety.md). This 
 no new manuscript or backup format. Cross-platform restoration of absolute paths and external
 folder permissions still needs verification. Keep the original library intact.
 
+## Choose an external manuscript backup folder
+
+In **Settings → Backup & recovery → Manuscript protection**, select **Choose folder**. The Mac
+shows a system folder dialog. Pick a location outside the app bundle and the preview data folder.
+Check the path, then select **Save backup folder**. Cancel leaves the location unchanged. The host
+browser uses the same control. A paired phone cannot choose a folder or see the host path.
+Neither tier of the on-device iPhone or Android app manages desktop manuscript backups.
+
+If an earlier preview stored copies inside the app bundle, copy those archives to an external
+folder before replacing the app. The preview now rejects the entire bundle as a backup destination.
+Changing the location leaves existing archives where they are.
+
+This developer build uses the Mac’s built-in `/usr/bin/osascript` utility for the prompt. If the
+utility is unavailable, the dialog times out after two minutes, or macOS denies permission, enter
+the full path directly and confirm that TTSNative can write there. A selection saves no permanent
+sandbox permission. A future App Store build needs a sandbox-compatible picker and persistent
+access through security-scoped bookmarks.
+
+Test with a disposable manuscript. Cancel once, select a new folder, save it and run **Back up
+manuscripts now**. Reopen TTSNative, confirm the destination is still selected and recover a copy
+from **Show folder backups**. Keep the original manuscript and archives intact.
+
 ## What to check
 
 - Start offline after building. Read a short passage in Simple TTS, import a local book from
@@ -54,8 +76,9 @@ accessibility or App Store compliance.
 
 The preview uses native macOS window controls. The Windows updater, Windows data eraser,
 Explorer file registration, automatic rollback and CUDA are unavailable here. Use in-app
-import and a local rebuild during development. Finder file associations, Mac-native backup
-folder access, optional model support, permissions and microphone handling need Mac testing.
+import and a local rebuild during development. The preview can save a chosen backup path. Verify
+that a sandboxed build can reopen that folder after restart before relying on automatic backups.
+Finder file associations, optional model support, permissions and microphone handling need Mac testing.
 
 1. Replace on-demand executable installation with bundled, reviewed helpers for the Store.
    Audit CPython, model workers and every native library. Review redistribution and source
