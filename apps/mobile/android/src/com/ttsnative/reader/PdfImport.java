@@ -10,6 +10,7 @@ package com.ttsnative.reader;
 
 import android.content.*;
 import android.os.*;
+import android.os.ext.SdkExtensions;
 import android.system.ErrnoException;
 import java.io.*;
 import java.nio.ByteBuffer;
@@ -40,7 +41,8 @@ final class PdfImport implements ServiceConnection {
     }
 
     static PdfPages.Document extract(Context context, byte[] bytes) throws PdfPages.Failure {
-        if (Build.VERSION.SDK_INT < 35) throw new PdfPages.Failure(PdfPages.UNAVAILABLE);
+        if (Build.VERSION.SDK_INT < 35 || SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) < 13)
+            throw new PdfPages.Failure(PdfPages.UNAVAILABLE);
         try (ParcelFileDescriptor source = snapshot(context, bytes);
              SharedMemory output = SharedMemory.create("text", PdfPages.MAX_BUFFER)) {
             PdfImport request = new PdfImport(source, output);

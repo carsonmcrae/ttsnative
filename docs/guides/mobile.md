@@ -42,8 +42,9 @@ The system text extractor can rearrange columns and omit material stored only in
 No PDF layout, links, embedded media, forms or annotations are carried into the copy.
 Your source PDF stays untouched.
 
-- Use iOS 16 or later, or Android 15 or later. Android 11 through 14 can open a UTF-8 text
-  export instead. The PDF text API first appears on Android 15.
+- Use iOS 16 or later, or Android 15 or later with S SDK extension 13 or newer. If PDF reading
+  is unavailable on Android 15 or later, check for a Google Play system update. On Android 11
+  through 14 or devices without the required components, open a UTF-8 text export instead.
 - A file can contain up to 4,000,000 bytes. A PDF can have up to 500 pages and 500,000
   UTF-16 units of text, including separators. Export a shorter range if the file exceeds a limit.
 - Blank pages, picture covers and other pages without readable text are skipped. The reader shows

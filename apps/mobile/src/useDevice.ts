@@ -22,7 +22,7 @@ const hints: Record<string, string> = {
   PDF_PROTECTED:
     'This PDF is protected. Choose a readable, unrestricted copy you have permission to use.',
   PDF_UNAVAILABLE:
-    'PDF reading requires Android 15 or later and an available system PDF reader. Try a text copy instead.',
+    'PDF reading requires Android 15 or later with current system components. Check for Google Play system updates or open a text copy.',
   PDF_TIMEOUT: 'Reading took too long. Try a smaller document or a local text copy.',
   BUSY: 'The store is still updating. Try again in a moment.',
   BILLING: 'Check your store connection, then restore purchases.',

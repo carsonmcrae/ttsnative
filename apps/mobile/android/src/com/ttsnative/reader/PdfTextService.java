@@ -13,6 +13,7 @@ import android.content.Intent;
 import android.graphics.pdf.PdfRenderer;
 import android.graphics.pdf.content.PdfPageTextContent;
 import android.os.*;
+import android.os.ext.SdkExtensions;
 import android.system.ErrnoException;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -36,6 +37,8 @@ public final class PdfTextService extends Service {
     }
 
     private int read(Bundle files) {
+        if (Build.VERSION.SDK_INT < 35) return PdfPages.UNAVAILABLE;
+        if (SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) < 13) return PdfPages.UNAVAILABLE;
         try (ParcelFileDescriptor source = files.getParcelable("source", ParcelFileDescriptor.class);
              SharedMemory target = files.getParcelable("output", SharedMemory.class)) {
             if (source == null || target == null || source.getStatSize() <= 0

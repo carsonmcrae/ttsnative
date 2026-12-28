@@ -89,6 +89,19 @@ function ExportCopy({ state }: Props) {
     </button>
   );
 }
+function ReadingProgress({ state: { pdf, index, rows } }: Props) {
+  return (
+    <small>
+      {pdf && 'Page ' + pdf.page + ' of ' + pdf.total + ' · '}Passage {index + 1} of {rows.length}
+      {pdf && pdf.skipped > 0 && (
+        <>
+          <br />
+          <span>Skipped {pluralize(pdf.skipped, 'page')} without readable text.</span>
+        </>
+      )}
+    </small>
+  );
+}
 function Speak({ state }: Props) {
   const {
     mode,
@@ -105,7 +118,6 @@ function Speak({ state }: Props) {
     setLarge,
     large,
     current,
-    pdf,
     playAt,
     stop,
     setMode,
@@ -163,17 +175,11 @@ function Speak({ state }: Props) {
       ) : (
         <>
           <div className="line">
-            <small>
-              {pdf && 'Page ' + pdf.page + ' of ' + pdf.total + ' · '}Passage {index + 1} of{' '}
-              {rows.length}
-            </small>
+            <ReadingProgress state={state} />
             <button onClick={() => setLarge((v) => !v)}>
               {large ? 'Smaller text' : 'Larger text'}
             </button>
           </div>
-          {pdf && pdf.skipped > 0 && (
-            <small>Skipped {pluralize(pdf.skipped, 'page')} without readable text.</small>
-          )}
           <article className={large ? 'large' : ''}>{current?.words}</article>
           <input
             type="range"
