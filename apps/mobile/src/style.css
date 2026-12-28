@@ -1,0 +1,222 @@
+/* SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Carson McRae
+ * Purpose: A phone reader with large controls and a clear reading position.
+ * Scope: Native safe areas, dynamic layouts and system contrast.
+ * Does NOT belong: Desktop panels or browser navigation.
+ */
+:root {
+  font:
+    105%/1.5 system-ui,
+    sans-serif;
+  color-scheme: light dark;
+  color: #191c39;
+  background: #f6f7fc;
+  --paper: white;
+  --ink: #191c39;
+  --muted: #525875;
+  --accent: #4838cf;
+  --outline: #c9cce1;
+  --soft: #e9e7ff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color: #f0f1fc;
+    background: #101224;
+    --ink: #f0f1fc;
+    --paper: #191c35;
+    --muted: #c6c9dc;
+    --accent: #6854ef;
+    --outline: #565b78;
+    --soft: #333159;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+main {
+  max-width: 45rem;
+  margin: auto;
+  padding: calc(14px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right))
+    calc(120px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
+  overflow-wrap: anywhere;
+}
+header,
+nav,
+.line,
+.transport,
+button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header {
+  padding: 5px 0 11px;
+  border-bottom: 1px solid var(--outline);
+}
+header > svg {
+  padding: 6px;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: white;
+}
+header > span {
+  margin-left: auto;
+  background: var(--soft);
+  font-size: 0.88rem;
+  border-radius: 20px;
+  padding: 4px 14px;
+  font-weight: 600;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: 1.65rem;
+  letter-spacing: -0.025em;
+}
+h2 {
+  font-size: 1.2rem;
+}
+.line {
+  justify-content: space-between;
+}
+small,
+p {
+  color: var(--muted);
+}
+section,
+.entry {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+input,
+textarea,
+select,
+button {
+  border: 1px solid var(--outline);
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  min-height: 48px;
+}
+button {
+  cursor: pointer;
+  font-weight: 580;
+  justify-content: center;
+  line-height: 1.25;
+  font-size: 0.94rem;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+button:active:not(:disabled),
+nav [aria-current] {
+  background: var(--soft);
+}
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--muted);
+  outline-offset: 2px;
+}
+input,
+textarea,
+select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  accent-color: var(--accent);
+}
+textarea {
+  height: clamp(150px, 22vh, 320px);
+  resize: vertical;
+}
+label {
+  font-weight: 600;
+  font-size: 0.94rem;
+  min-width: 0;
+}
+input,
+textarea,
+select {
+  font-weight: 400;
+  font-size: 1rem;
+}
+.controls {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(7rem, 1fr);
+  gap: 10px;
+}
+.primary,
+.primary:active:not(:disabled) {
+  color: #fff;
+  background: var(--accent);
+  border-color: transparent;
+  min-height: 54px;
+  flex: 1;
+}
+.transport {
+  flex-wrap: wrap;
+}
+article {
+  font:
+    1.32rem/1.65 Georgia,
+    serif;
+  border-left: 4px solid var(--accent);
+  padding: 10px 14px;
+  white-space: pre-wrap;
+  min-height: 8rem;
+}
+.large {
+  font-size: 1.7rem;
+}
+aside,
+output:not(:empty),
+.entry {
+  padding: 16px;
+  border: 1px solid var(--outline);
+  border-radius: 15px;
+  background: var(--paper);
+}
+output {
+  display: block;
+  font-size: 0.9rem;
+  margin: 12px 0;
+}
+aside {
+  background: var(--soft);
+}
+aside button {
+  margin-top: 12px;
+}
+nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  justify-content: space-around;
+  padding: 9px 12px calc(9px + env(safe-area-inset-bottom));
+  background: var(--paper);
+  border-top: 1px solid var(--outline);
+}
+nav button {
+  font-size: 0.83rem;
+  flex: 1;
+  max-width: 11rem;
+  flex-direction: column;
+  padding: 7px 0;
+  gap: 4px;
+  border-color: transparent;
+}

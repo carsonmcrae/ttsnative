@@ -52,6 +52,18 @@ updates:
       # target). RustSec's glib notice needs glib 0.20, which Tauri 2's GTK stack doesn't take yet, so
       # Dependabot's security update for it can only fail. Revisit when Tauri moves its Linux stack.
       - dependency-name: glib
+  - package-ecosystem: swift
+    directory: /apps/mobile/ios/MobileReader
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+  - package-ecosystem: gradle
+    directory: /apps/mobile/android
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
   - package-ecosystem: github-actions
     directories: ['/', '/.github/actions/*']
     schedule:

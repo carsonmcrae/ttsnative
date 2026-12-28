@@ -16,7 +16,7 @@ import { color, ok } from './lib/log.mjs';
 import { repoRoot } from './lib/paths.mjs';
 import { repoFiles } from './lib/repo-files.mjs';
 
-const CHECKED = /^(apps|scripts|tests|integrations)\/.*\.(ts|tsx|mjs|py|css)$/;
+const CHECKED = /^(apps|scripts|tests|integrations)\/.*\.(ts|tsx|mjs|py|swift|java|gradle|css)$/;
 const EXEMPT = [/schema\.gen\.ts$/, /vite-env\.d\.ts$/, /^tests\/fixtures\//];
 const LICENCE_LINES = ['SPDX-License-Identifier: MIT', 'Copyright (c) 2026 Carson McRae'];
 const FIELDS = ['Purpose:', 'Scope:', 'Does NOT belong:'];

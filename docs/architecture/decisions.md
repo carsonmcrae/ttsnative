@@ -676,3 +676,18 @@ when a choice changes the stack, a trust boundary, data storage or the setup exp
   and is checked against it by the inference tests; a model update rewrites it. Recordings pitched
   below about 86 Hz or above about 204 Hz get the nearest voice rather than their own pitch. A matched
   voice counts toward the blend limit. Details: [Voice Studio](../wiki/Voice-Studio.md#matched-voice).
+
+## ADR-28 On-device readers use platform speech and one bundled interface
+
+- **Decision.** Keep native phone speech, file pickers and platform entitlements behind a
+  typed local bridge. Share the React reader, offline data format and release revision.
+  The existing LAN reader still uses the computer and the original authentication policy.
+- **Rationale.** Phones should read without a computer, an app server or the desktop model
+  footprint. A single free install with monthly and annual Pro options keeps books accessible
+  as access changes. Existing books can always be read and exported.
+- **Consequences.** Restrict Swift and Java builds to the mobile project. The Swift package
+  and offline Gradle build use installed platform SDKs. Dependabot checks both manifests.
+  The mobile workflow performs native CodeQL analysis. The repository audit blocks external
+  native dependencies pending locked inventory and advisory coverage. New features document
+  availability on each client and build on each platform. Store publication remains separate.
+  See [phone build and testing](../guides/mobile.md).

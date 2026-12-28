@@ -17,7 +17,7 @@ import { repoFiles } from './lib/repo-files.mjs';
 
 const REVIEW = 400;
 const LIMIT = 500;
-const CHECKED = /\.(ts|tsx|mjs|js|py|css|md|ya?ml)$/;
+const CHECKED = /\.(ts|tsx|mjs|js|py|swift|java|gradle|css|md|ya?ml)$/;
 const EXEMPT = [
   /(^|\/)package-lock\.json$/,
   /uv\.lock$/,

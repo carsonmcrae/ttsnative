@@ -2,7 +2,7 @@
   "threshold": 0,
   "minLines": 5,
   "minTokens": 50,
-  "format": ["typescript", "tsx", "javascript", "python", "css", "yaml", "markup"],
+  "format": ["typescript", "tsx", "javascript", "java", "swift", "python", "css", "yaml", "markup"],
   "gitignore": true,
   "ignore": [
     "**/node_modules/**",

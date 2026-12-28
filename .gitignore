@@ -51,3 +51,12 @@ Thumbs.db
 # Claude Code: session worktrees and personal settings stay local (the shared .claude/settings.json is tracked).
 .claude/worktrees/
 .claude/settings.local.json
+
+apps/mobile/android/build/
+apps/mobile/android/.gradle/
+apps/mobile/ios/.build/
+xcuserdata/
+*.keystore
+*.jks
+*.mobileprovision
+*.p12

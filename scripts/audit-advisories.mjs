@@ -18,6 +18,7 @@ import { BootstrapError, printFailure, step, warn } from './lib/log.mjs';
 import { repoRoot, serverDir } from './lib/paths.mjs';
 import { unresolvedPythonAdvisories } from './lib/pillow-backport.mjs';
 import { runUv } from './lib/python-env.mjs';
+import { auditMobile } from './mobile/security.mjs';
 import { resolveUv } from './lib/uv.mjs';
 
 const osvBatchUrl = 'https://api.osv.dev/v1/querybatch';
@@ -280,6 +281,7 @@ async function main() {
   const { values } = parseArgs({
     options: { weekly: { type: 'boolean' }, evidence: { type: 'string' } },
   });
+  auditMobile();
   const weekly = values.weekly === true;
   const generatedAt = new Date().toISOString();
   writeEvidence(values.evidence, { generatedAt, status: 'incomplete' });

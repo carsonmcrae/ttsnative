@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carson McRae
+/**
+ * Purpose: Test the bundled app without sending a document off device.
+ * Scope: Native callbacks, entitlement changes, local persistence, error recovery and export.
+ * Does NOT belong: Claiming a physical device or store transaction was tested.
+ */
+
+import { test, expect, type Page } from '@playwright/test';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import type { Reply, Request } from '../src/native';
+declare global {
+  interface Window {
+    sent: Request[];
+  }
+}
+const android = 'https://reader.invalid/';
+const notify = (page: Page, msg: Reply) => page.evaluate((r) => window.readerReply?.(r), msg);
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const sent = (page: Page) => page.evaluate(() => window.sent);
+test.beforeEach(async ({ page, browserName }) => {
+  const unexpected: string[] = [];
+  const apple = browserName === 'webkit';
+  const home = apple ? pathToFileURL(path.resolve('apps/mobile/dist') + path.sep).href : android;
+  page.on('pageerror', (error) => unexpected.push(error.message));
+  await page.route('**/*', async (route) => {
+    const name = route.request().url().slice(home.length);
+    if (
+      !route.request().url().startsWith(home) ||
+      !['index.html', 'reader.css', 'reader.js'].includes(name)
+    ) {
+      unexpected.push(route.request().url());
+      return route.abort();
+    }
+    if (apple) await route.continue();
+    else await route.fulfill({ path: path.resolve('apps/mobile/dist', name) });
+  });
+  await page.addInitScript((isApple) => {
+    window.sent = [];
+    function receive(raw: string) {
+      const message: Request = JSON.parse(raw);
+      window.sent.push(message);
+      if (message.action === 'init') {
+        window.readerReply?.({ event: 'voices', voices: [{ id: 'local', name: 'Local English' }] });
+        window.readerReply?.({
+          event: 'store',
+          store: { active: false, prices: { monthly: '$3', annual: '$20' } },
+        });
+      }
+    }
+    if (isApple) window.webkit = { messageHandlers: { reader: { postMessage: receive } } };
+    else window.ReaderDevice = { send: receive };
+  }, apple);
+  await page.goto(home + 'index.html');
+  await expect(page.getByRole('heading', { name: 'Simple TTS' })).toBeVisible();
+  await expect(page.getByLabel('Device voice').locator('option')).toHaveCount(2);
+  await page.exposeFunction('unexpectedRequests', () => unexpected);
+});
+test.afterEach(async ({ page }) => {
+  expect(
+    await page.evaluate(() =>
+      (window as unknown as { unexpectedRequests: () => Promise<string[]> }).unexpectedRequests(),
+    ),
+  ).toEqual([]);
+});
+test('Light reads in order, handles stale completions and recovers after errors', async ({
+  page,
+}) => {
+  await page.getByLabel('Text', { exact: true }).fill('First sentence. Second sentence!');
+  await page.getByLabel('Device voice').selectOption('local');
+  await page.getByLabel('Speed').selectOption('1.5');
+  await button(page, 'Read aloud').click();
+  const request = (await sent(page)).at(-1);
+  expect(request).toMatchObject({
+    action: 'speak',
+    voice: 'local',
+    rate: 1.5,
+    text: 'First sentence.',
+  });
+  if (request?.action !== 'speak') throw Error('Missing speech request');
+  await notify(page, { event: 'started', id: request.id });
+  await notify(page, { event: 'done', id: request.id });
+  await expect(page.locator('article')).toHaveText('Second sentence!');
+  const second = (await sent(page)).at(-1);
+  if (second?.action !== 'speak') throw Error('Missing second request');
+  await notify(page, { event: 'done', id: request.id });
+  await expect(button(page, 'Pause')).toBeVisible();
+  await notify(page, { event: 'error', id: second.id, code: 'PLAY' });
+  await expect(page.getByRole('alert')).toContainText('PLAY');
+  await button(page, 'Read aloud').click();
+  await button(page, 'Pause').click();
+  await expect(button(page, 'Read aloud')).toBeVisible();
+  expect((await sent(page)).some((r) => r.action === 'purchase')).toBe(false);
+});
+test('A payment request never unlocks Pro. A verified restore enables local books and exports survive expiry', async ({
+  page,
+}) => {
+  await button(page, 'Settings').click();
+  await page.getByRole('button', { name: /Monthly/ }).click();
+  expect((await sent(page)).at(-1)).toEqual({ action: 'purchase', plan: 'monthly' });
+  await notify(page, { event: 'cancelled' });
+  await expect(page.getByText('Light', { exact: true })).toBeVisible();
+  await button(page, 'Restore purchases').click();
+  expect((await sent(page)).at(-1)).toEqual({ action: 'restore' });
+  await notify(page, { event: 'store', store: { active: false, prices: {} } });
+  await expect(button(page, 'Restore purchases')).toBeDisabled();
+  await notify(page, { event: 'store', completed: 'restore', store: { active: true, prices: {} } });
+  await button(page, 'Speak').click();
+  await page.getByLabel('Title', { exact: true }).fill('City');
+  await page.getByLabel('Text', { exact: true }).fill('First. Second.');
+  await button(page, 'Save to library').click();
+  await expect(page.getByText('Saved to this device.')).toBeVisible();
+  await button(page, 'Next passage').click();
+  await button(page, 'Bookmark passage').click();
+  await expect(button(page, 'Remove bookmark')).toBeVisible();
+  await page.reload();
+  await button(page, 'Library').click();
+  await page.getByRole('button', { name: /City/ }).click();
+  await expect(page.locator('article')).toHaveText('Second.');
+  await button(page, 'Export reader copy').click();
+  const copy = (await sent(page)).at(-1);
+  if (copy?.action !== 'share') throw Error('Missing export');
+  expect(JSON.parse(copy.text)).toEqual({
+    format: 'ttsnative-reader/1',
+    title: 'City',
+    text: 'First. Second.',
+    cursor: 7,
+    marks: [7],
+  });
+  await notify(page, { event: 'shared' });
+  await button(page, 'Library').click();
+  await button(page, 'Remove').click();
+  await button(page, 'Cancel').click();
+  await button(page, 'Remove').click();
+  await button(page, 'Confirm removal').click();
+  await expect(page.getByText(/Save a reading/)).toBeVisible();
+});
+test('Bad files can be retried without rendering imported markup', async ({ page }) => {
+  const pick = button(page, 'Open TXT, Markdown or reader copy');
+  await pick.click();
+  await notify(page, { event: 'file', name: 'bad.json', text: '{}' });
+  await expect(page.getByRole('alert')).toContainText('UTF-8');
+  await pick.click();
+  await notify(page, { event: 'file', name: 'chapter.txt', text: '<img src=x> Hello world' });
+  await expect(page.locator('article')).toHaveText('<img src=x> Hello world');
+  await expect(page.locator('img')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('A stalled voice times out, stops and can be restarted', async ({ page }) => {
+  await page.clock.install();
+  await page.getByLabel('Text', { exact: true }).fill('Try this voice again.');
+  await button(page, 'Read aloud').click();
+  await expect(page.getByText('Starting device speech…')).toBeVisible();
+  await page.clock.fastForward(13000);
+  await expect(page.getByRole('alert')).toContainText('Speech stopped');
+  expect((await sent(page)).at(-1)).toEqual({ action: 'stop' });
+  await button(page, 'Read aloud').click();
+  await notify(page, { event: 'background' });
+  await expect(button(page, 'Read aloud')).toBeVisible();
+});
+test('A foreground refresh cannot dismiss a file operation or sell an unsupported plan', async ({
+  page,
+}) => {
+  const open = button(page, 'Open TXT, Markdown or reader copy');
+  await open.click();
+  await notify(page, { event: 'foreground' });
+  await notify(page, {
+    event: 'store',
+    store: { active: false, supportsPurchases: false, prices: {} },
+  });
+  await expect(open).toBeDisabled();
+  await notify(page, { event: 'cancelled' });
+  await expect(open).toBeEnabled();
+  await button(page, 'Settings').click();
+  await expect(button(page, 'Restore purchases')).toHaveCount(0);
+  await expect(page.getByText(/Plans are unavailable/)).toBeVisible();
+});
+
+test('A full library leaves the draft available for export and a safe retry', async ({ page }) => {
+  await notify(page, { event: 'store', store: { active: true, prices: {} } });
+  await page.getByLabel('Text', { exact: true }).fill('Save my passage.');
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function () {
+      IDBObjectStore.prototype.put = original;
+      throw new DOMException('Out of storage', 'QuotaExceededError');
+    };
+  });
+  await button(page, 'Save to library').click();
+  await expect(page.getByRole('alert')).toContainText('Could not save');
+  await expect(button(page, 'Bookmark passage')).toHaveCount(0);
+  await button(page, 'Export reader copy').click();
+  const message = (await sent(page)).at(-1);
+  if (message?.action !== 'share') throw Error('Expected a reader copy');
+  expect(JSON.parse(message.text).text).toEqual('Save my passage.');
+  await notify(page, { event: 'shared' });
+  await button(page, 'Save to library').click();
+  await expect(button(page, 'Bookmark passage')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('The separate Pro test package shows no billing controls', async ({ page }) => {
+  await notify(page, {
+    event: 'store',
+    store: { active: true, supportsPurchases: false, prices: {} },
+  });
+  await expect(page.getByText('Pro test', { exact: true })).toBeVisible();
+  await button(page, 'Settings').click();
+  await expect(page.getByText(/no charge/)).toBeVisible();
+  await expect(button(page, 'Manage subscription')).toHaveCount(0);
+  await expect(button(page, 'Restore purchases')).toHaveCount(0);
+  await button(page, 'Speak').click();
+  await page.getByLabel('Text', { exact: true }).fill('A book to try.');
+  await button(page, 'Save to library').click();
+  await expect(button(page, 'Bookmark passage')).toBeEnabled();
+});

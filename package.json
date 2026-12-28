@@ -13,7 +13,8 @@
   "license": "MIT",
   "type": "module",
   "workspaces": [
-    "apps/web"
+    "apps/web",
+    "apps/mobile"
   ],
   "engines": {
     "node": ">=22.22",
@@ -36,6 +37,8 @@
     "release:prepare": "node scripts/release/prepare.mjs",
     "release:amend": "node scripts/release/amend.mjs",
     "release:gate": "node scripts/release/gate.mjs",
+    "mobile:test": "playwright test --config=apps/mobile/playwright.config.ts",
+    "mobile:build": "tsc -p apps/mobile && node scripts/mobile/build.mjs",
     "desktop:build": "node scripts/desktop/build.mjs",
     "desktop:mac": "node scripts/desktop/mac-build.mjs",
     "desktop:runtime": "node scripts/desktop/build-runtime.mjs",

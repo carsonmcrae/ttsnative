@@ -51,6 +51,14 @@ const UNSUPPORTED = [
  */
 export function unsupportedFiles(files) {
   return files.flatMap((file) => {
+    // Platform-only clients are built and scanned by mobile.yml. Other JVM/Swift projects
+    // and all external package sources still have to add their own audit coverage.
+    if (
+      /^apps\/mobile\/(?:ios\/(?:App|MobileReader\/(?:Reader|Plans|Package))\.swift|android\/(?:build\.gradle|settings\.gradle|src\/com\/ttsnative\/reader\/\w+\.java))$/.test(
+        file,
+      )
+    )
+      return [];
     const match = UNSUPPORTED.find(({ pattern }) => pattern.test(file));
     return match ? [{ file, name: match.name }] : [];
   });

@@ -1,0 +1,65 @@
+{
+  "identifier": "4A79E357-3983-4E4E-9BEA-6BDD99C73E53",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA"
+  },
+  "subscriptionGroups": [
+    {
+      "id": "100000010",
+      "localizations": [],
+      "name": "Pro testing",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "100000000",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Bookmarks, resume, library search and sleep timer.",
+              "displayName": "Pro monthly (Test)",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.ttsnative.reader.pro.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Pro monthly",
+          "subscriptionGroupID": "100000010",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "9.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "100000001",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Bookmarks, resume, library search and sleep timer.",
+              "displayName": "Pro annual (Test)",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.ttsnative.reader.pro.annual",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Pro annual",
+          "subscriptionGroupID": "100000010",
+          "type": "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}
