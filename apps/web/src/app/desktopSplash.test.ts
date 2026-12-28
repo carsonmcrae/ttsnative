@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Verify how the Windows startup page handles stalled or failed server launches.
+ * Purpose: Verify how the desktop startup page handles stalled or failed server launches.
  * Scope: Bounded native calls, usable recovery controls, and a redacted GitHub draft.
  * Does NOT belong: Running Tauri or starting its server.
  */
@@ -30,12 +30,13 @@ const nativeFailure = {
 
 type Respond = (command: string) => unknown;
 
-function startSplash(respond?: Respond) {
+function startSplash(respond?: Respond, mac = false) {
   const invoke = vi.fn(async (command: string, _args: unknown) => respond?.(command));
   const log = vi.fn();
   const fetch = vi.fn(() => Promise.reject(new Error('GitHub is offline')));
   runInNewContext(script, {
     window: {
+      __TTSNATIVE_MAC_PREVIEW__: mac,
       __TAURI__: respond
         ? { core: { invoke }, window: { getCurrentWindow: () => ({}) } }
         : undefined,
@@ -99,6 +100,30 @@ afterEach(() => {
   vi.clearAllTimers();
   vi.useRealTimers();
   document.body.innerHTML = '';
+});
+
+it('keeps Mac startup guidance and diagnostics local to the preview', async () => {
+  let checking = true;
+  startSplash((command) => {
+    if (command === 'backend_status') return checking ? { state: 'starting' } : nativeFailure;
+    if (command === 'app_quit') throw new Error('No response');
+  }, true);
+  await vi.advanceTimersByTimeAsync(21_000);
+  expect(screen.getByText(/your Mac checks/)).toBeVisible();
+  expect(document.querySelector('.titlebar')).toBeNull();
+  checking = false;
+  await vi.advanceTimersByTimeAsync(500);
+  const { report, retry, quit } = recovery();
+  expect(retry).toBeEnabled();
+  expect(screen.getByText(/rebuild the macOS preview/)).toBeVisible();
+  expect(new URL(report.href).searchParams.get('diagnostics')).toBe(
+    'Error ID: ' +
+      nativeFailure.errorId +
+      '\nArea: macOS preview startup\nCode: backend_start_failed',
+  );
+  fireEvent.click(quit);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(screen.getByText('Use Command-Q to quit TTSNative.')).toBeVisible();
 });
 
 it('keeps the native error reference while adding a redacted version when it becomes available', async () => {

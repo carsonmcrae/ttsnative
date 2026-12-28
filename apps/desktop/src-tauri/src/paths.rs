@@ -20,6 +20,22 @@ pub struct Paths {
 }
 
 impl Paths {
+    /// Preserve the Python prefix used by the relocatable CPython distribution.
+    pub fn backend(&self) -> PathBuf {
+        let name = if cfg!(target_os = "macos") {
+            "bin/python3.12"
+        } else {
+            "ttsnative-backend.exe"
+        };
+        self.runtime.join("python").join(name)
+    }
+
+    pub fn uv(&self) -> PathBuf {
+        self.runtime
+            .join("uv")
+            .join(if cfg!(windows) { "uv.exe" } else { "uv" })
+    }
+
     pub fn resolve(app: &AppHandle) -> tauri::Result<Self> {
         Ok(Self {
             runtime: runtime_dir(app)?,

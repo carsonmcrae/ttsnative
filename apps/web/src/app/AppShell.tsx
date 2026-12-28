@@ -29,7 +29,7 @@ import type { EngineInfo } from '@/api/types';
 import { BrandHomeLink } from '@/components/ui/BrandHomeLink';
 import { cn } from '@/lib/cn';
 import { readDeviceSetting, saveDeviceSetting } from '@/lib/deviceSettings';
-import { isDesktop } from '@/lib/desktop';
+import { isDesktop, isMacPreview } from '@/lib/desktop';
 import { AssistantLauncher } from '@/features/assistant/AssistantLauncher';
 import { GlobalSearch, SearchTrigger, useGlobalSearch } from '@/features/discovery/GlobalSearch';
 import { GuideSpotlight } from '@/features/help/GuideSpotlight';
@@ -225,7 +225,7 @@ function Shell() {
           >
             Skip to content
           </a>
-          <DesktopTitleBar nativeWindow={isDesktop()} />
+          <DesktopTitleBar nativeWindow={isDesktop() && !isMacPreview()} />
           <div className="flex min-h-0 flex-1">
             <Sidebar onSearch={openSearch} />
             <div className="flex min-w-0 flex-1 flex-col">

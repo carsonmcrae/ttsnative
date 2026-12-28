@@ -215,10 +215,14 @@ impl Backend {
     }
 
     fn spawn_and_wait(&self, paths: &Paths) -> Result<u16, StartError> {
-        let python = paths.runtime.join("python").join("ttsnative-backend.exe");
+        let python = paths.backend();
         if !python.is_file() {
             return Err(StartError::new(
-                "Some of TTSNative's files are missing. Reinstall TTSNative from ttsnative.com; your documents and voices are kept.",
+                if cfg!(target_os = "macos") {
+                    "Rebuild the Mac preview with npm run desktop:mac. Your documents and voices are kept."
+                } else {
+                    "Some of TTSNative's files are missing. Reinstall TTSNative from ttsnative.com; your documents and voices are kept."
+                },
                 Some(format!("Not found: {}", python.display())),
             ));
         }
@@ -404,7 +408,7 @@ fn configure_environment(command: &mut Command, paths: &Paths, version: &str, po
         .env("LTTS_ERROR_LOG_DIR", paths.logs())
         .env("LTTS_BUNDLED_MODELS_DIR", paths.runtime.join("models"))
         .env("LTTS_BUNDLED_BOOKS", "false")
-        .env("LTTS_UV_BIN", paths.runtime.join("uv").join("uv.exe"))
+        .env("LTTS_UV_BIN", paths.uv())
         .env("LTTS_WORKER_PROJECT_DIR", paths.runtime.join("worker"))
         .env("LTTS_UV_PYTHON_DIR", paths.tools().join("python"))
         // uv writes its interpreter probe into this cache, then its downloaded Python imports it.

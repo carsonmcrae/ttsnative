@@ -13,6 +13,10 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+// The Mac preview cannot register or use the Windows updater, even in an unintended build.
+#[cfg(all(target_os = "macos", not(feature = "store")))]
+compile_error!("Build the macOS preview with npm run desktop:mac (requires the store feature).");
+
 mod backend;
 mod erase;
 mod open_document;
@@ -122,6 +126,10 @@ fn receive_launch(app: &AppHandle, args: Vec<String>) {
         receive_agent_read(app, args.into_iter());
         return;
     }
+    receive_documents(app, files);
+}
+
+fn receive_documents(app: &AppHandle, files: impl Iterator<Item = std::path::PathBuf>) {
     focus_main(app);
     let pending = app.state::<PendingDocument>();
     if !pending.enqueue(files) {
@@ -163,6 +171,13 @@ struct DesktopInfo {
 #[tauri::command]
 fn desktop_info(app: AppHandle) -> DesktopInfo {
     let state = app.state::<AppState>();
+    // Only the main reader can make this call. Record its first successful handshake independently
+    // of server health, so a blank webview and a failed backend are distinguishable in local logs.
+    #[cfg(target_os = "macos")]
+    {
+        static CONNECTED: std::sync::Once = std::sync::Once::new();
+        CONNECTED.call_once(|| backend::note(&state.paths, "macOS reader connected"));
+    }
     let version = &app.package_info().version;
     let saved = state.prefs.get();
     DesktopInfo {
@@ -350,13 +365,17 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
     let builder = builder.additional_browser_args(&browser_args(std::env::args()));
     builder
         .title("TTSNative")
-        .decorations(false)
+        .decorations(cfg!(target_os = "macos"))
         .inner_size(1280.0, 860.0)
         .min_inner_size(420.0, 560.0)
         .center()
         // The web UI handles dropped documents and recordings itself.
         .disable_drag_drop_handler()
-        .initialization_script("window.__TTSNATIVE_DESKTOP__ = true;")
+        .initialization_script(if cfg!(target_os = "macos") {
+            "window.__TTSNATIVE_DESKTOP__ = true; window.__TTSNATIVE_MAC_PREVIEW__ = true;"
+        } else {
+            "window.__TTSNATIVE_DESKTOP__ = true;"
+        })
         .on_navigation(move |url| allow_navigation(&navigation, url))
         .on_new_window(move |url, _features| {
             open_outside(&popups, &url);
@@ -376,13 +395,15 @@ fn main() {
     let builder = tauri::Builder::default()
         .manage(pending_document)
         .manage(erase::EraseOnExit::default())
-        .on_window_event(|_, event| {
+        .on_window_event(|_window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if update_admission::INSTALL_ACTIVE.load(std::sync::atomic::Ordering::Acquire) {
                     api.prevent_close();
                 } else if update_admission::DRAFT_DIRTY.load(std::sync::atomic::Ordering::Acquire) {
                     api.prevent_close();
                     update_admission::explain_dirty_draft();
+                    #[cfg(target_os = "macos")]
+                    let _ = _window.set_title(update_admission::SAVE_DRAFT);
                 }
             }
         })
@@ -437,6 +458,20 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("TTSNative could not start its window");
     app.run(|app, event| {
+        #[cfg(target_os = "macos")]
+        if let RunEvent::Opened { ref urls, .. } = event {
+            receive_documents(app, urls.iter().filter_map(open_document_queue::finder_document));
+        }
+        #[cfg(target_os = "macos")]
+        if let RunEvent::ExitRequested { ref api, .. } = event {
+            if update_admission::DRAFT_DIRTY.load(std::sync::atomic::Ordering::Acquire) {
+                api.prevent_exit();
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.set_focus();
+                    let _ = window.set_title(update_admission::SAVE_DRAFT);
+                }
+            }
+        }
         if let RunEvent::Exit = event {
             app.state::<AppState>().backend.shutdown();
             // Tauri still holds the single-instance lock through this exit callback.

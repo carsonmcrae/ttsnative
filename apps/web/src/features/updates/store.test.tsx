@@ -79,6 +79,24 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('labels Mac preview builds and hides Windows-only updates and erasure', async () => {
+  vi.stubGlobal('__TTSNATIVE_MAC_PREVIEW__', true);
+  const user = app(STORE);
+  expect(await screen.findByText(/macOS preview/)).toBeVisible();
+  expect(screen.getByText('Development build')).toBeVisible();
+  expect(screen.queryByText(/Microsoft Store/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Delete my data…' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Check for updates' })).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Backup & recovery' })).toHaveAttribute(
+    'href',
+    '/settings#backup-recovery',
+  );
+  await user.click(screen.getByRole('button', { name: 'Third-party notices' }));
+  expect(bridge.invoke).toHaveBeenCalledWith('open_folder', { which: 'notices' });
+  await user.click(screen.getByRole('button', { name: 'Open log folder' }));
+  expect(bridge.invoke).toHaveBeenCalledWith('open_folder', { which: 'logs' });
+});
+
 describe('a Microsoft Store copy', () => {
   it('leaves updates to the Store', async () => {
     app(STORE);

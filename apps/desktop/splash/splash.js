@@ -6,6 +6,7 @@
  *   failed (shows the reason, a redacted bug draft, and the recovery actions).
  * Does NOT belong: Starting the server (src-tauri/src/backend.rs).
  */
+const mac = window.__TTSNATIVE_MAC_PREVIEW__ === true;
 const invoke = window.__TAURI__?.core?.invoke;
 const appWindow = window.__TAURI__?.window?.getCurrentWindow();
 
@@ -52,7 +53,8 @@ function updateDraft() {
     template: 'bug_report.yml',
     title: 'Application error ' + id,
     what: reference + '\n\nSteps to reproduce:\n\nExpected behavior:\n\nWhat happened:\n',
-    diagnostics: reference + '\nArea: Windows startup\nCode: ' + code,
+    diagnostics:
+      reference + '\nArea: ' + (mac ? 'macOS preview' : 'Windows') + ' startup\nCode: ' + code,
   });
   if (appVersion) draft.set('version', appVersion);
   element('report').search = draft.toString();
@@ -127,8 +129,9 @@ async function poll(started) {
     return;
   }
   if (Date.now() - started > SLOW_AFTER_MS) {
-    element('status').textContent =
-      'Still starting… The first start after installing can take a minute while Windows checks the new files.';
+    element('status').textContent = mac
+      ? 'Still starting… The first launch can take a minute while your Mac checks the new files.'
+      : 'Still starting… The first start after installing can take a minute while Windows checks the new files.';
   }
   setTimeout(() => void poll(started), POLL_INTERVAL_MS);
 }
@@ -182,11 +185,22 @@ element('logs').addEventListener('click', () => {
   void recoveryAction('open_folder', { which: 'logs' }, "TTSNative couldn't open the log folder.");
 });
 element('quit').addEventListener('click', () => {
-  void recoveryAction('app_quit', undefined, 'Use Alt+F4 to quit TTSNative.');
+  void recoveryAction(
+    'app_quit',
+    undefined,
+    mac ? 'Use Command-Q to quit TTSNative.' : 'Use Alt+F4 to quit TTSNative.',
+  );
 });
 element('minimize-window').addEventListener('click', () => void appWindow?.minimize());
 element('maximize-window').addEventListener('click', () => void appWindow?.toggleMaximize());
 element('close-window').addEventListener('click', () => void appWindow?.close());
+
+if (mac) {
+  // The Mac has native window controls even while the server starts.
+  document.querySelector('.titlebar')?.remove();
+  element('reinstall').textContent =
+    'If this keeps happening, rebuild the macOS preview with npm run desktop:mac. Review logs before sharing them.';
+}
 
 void poll(Date.now());
 void loadVersion();

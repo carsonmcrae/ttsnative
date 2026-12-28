@@ -1,0 +1,23 @@
+{
+  "identifier": "com.ttsnative.desktop.macpreview",
+  "bundle": {
+    "targets": ["app"],
+    "resources": [],
+    "createUpdaterArtifacts": false,
+    "macOS": {
+      "minimumSystemVersion": "14.0",
+      "signingIdentity": "-"
+    },
+    "fileAssociations": [
+      {
+        "name": "TTSNative document",
+        "ext": ["pdf", "docx", "epub", "txt", "md", "mobi", "fb2"],
+        "role": "Viewer",
+        "rank": "Alternate"
+      }
+    ]
+  },
+  "plugins": {
+    "updater": null
+  }
+}

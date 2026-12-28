@@ -1,0 +1,45 @@
+# Purpose: Build the shared reader as a local Apple Silicon developer preview on every app change.
+# Scope: Locked Rust tests, a real app launch, local speech, MP3 export, restart and web asset parity.
+# Does NOT belong: Signing credentials, artifact distribution or App Store submission.
+name: Mac desktop preview
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      LTTS_UV_PINNED_ONLY: '1'
+      UV_LINK_MODE: copy
+      CARGO_INCREMENTAL: '0'
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/node-deps
+      - uses: ./.github/actions/rust
+        with:
+          cache-name: mac-preview
+      - name: Check the preview build safeguards
+        run: node --test scripts/desktop/mac-build.test.mjs
+      - name: Test the desktop shell without the Windows updater
+        working-directory: apps/desktop/src-tauri
+        run: cargo test --locked --features store
+      - name: Package and launch the desktop app
+        run: npm run desktop:mac -- --smoke
+        env:
+          PREVIEW_RUNNER: ${{ runner.environment }}
