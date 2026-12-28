@@ -112,7 +112,10 @@ describe('in the desktop app', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual(['Bookmarks.', 'Notes.', 'Search.']);
-    expect(tauri.invoke).toHaveBeenCalledWith('update_check', { manual: false });
+    expect(tauri.invoke).toHaveBeenCalledWith('update_check', {
+      manual: false,
+      reference: expect.stringMatching(/^TTS-[0-9a-f]{16}$/),
+    });
     await user.click(within(notice).getByRole('button', { name: 'Remind me later' }));
     expect(tauri.invoke).toHaveBeenCalledWith('update_snooze', { version: '2.1.0' });
     expect(screen.queryByRole('region', { name: 'Update available' })).not.toBeInTheDocument();
@@ -169,7 +172,10 @@ describe('in the desktop app', () => {
         : INFO,
     );
     await user.click(screen.getByRole('button', { name: 'Check for updates' }));
-    expect(tauri.invoke).toHaveBeenCalledWith('update_check', { manual: true });
+    expect(tauri.invoke).toHaveBeenCalledWith('update_check', {
+      manual: true,
+      reference: expect.stringMatching(/^TTS-[0-9a-f]{16}$/),
+    });
     await user.click(await screen.findByRole('button', { name: 'Update to 2.1.0' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('This version has no release notes yet.')).toBeInTheDocument();
@@ -200,6 +206,15 @@ describe('in the desktop app', () => {
     renderDesktop();
     expect(await screen.findByText(new RegExp(text))).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Update available' })).not.toBeInTheDocument();
+  });
+
+  it('shows the same error ID that identifies the failed manifest request in the native log', async () => {
+    desktopCommands({ update_check: { status: 'failed', message: 'Update service unavailable.' } });
+    renderDesktop();
+    await screen.findByText('Update service unavailable.');
+    const check = tauri.invoke.mock.calls.find(([command]) => command === 'update_check');
+    const { reference } = check?.[1] as { reference: string };
+    expect(screen.getByText(reference)).toBeVisible();
   });
 
   it('reports a check that throws, and keeps working when the app info is unavailable', async () => {

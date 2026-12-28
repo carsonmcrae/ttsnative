@@ -32,6 +32,14 @@ function WebsiteLink() {
 
 function Progress({ install }: Readonly<{ install: InstallState }>) {
   if (install.phase === 'idle' || install.phase === 'failed') return null;
+  if (install.phase === 'retrying') {
+    return (
+      <StatusRegion className="text-sm">
+        {install.download ? 'Restarting the update download' : 'Retrying the update check'}… Attempt{' '}
+        {install.attempt} of {install.attempts}.
+      </StatusRegion>
+    );
+  }
   if (install.phase === 'backup') {
     return (
       <StatusRegion className="text-sm">Creating and verifying a Complete backup…</StatusRegion>
@@ -97,6 +105,7 @@ export function UpdateDialog({
         {install.phase === 'failed' ? (
           <Banner
             tone="error"
+            report={install.report}
             title={
               install.step === 'backup'
                 ? 'The library backup could not be verified'

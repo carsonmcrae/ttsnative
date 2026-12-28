@@ -181,6 +181,16 @@ it('shows verification and installation, and explains a failed update', async ()
   await waitFor(() =>
     expect(tauri.invoke).toHaveBeenCalledWith('update_install', expect.anything()),
   );
+  act(() => progress({ event: 'retrying', attempt: 2, attempts: 4, download: false }));
+  expect(within(dialog).getByText(/Retrying the update check… Attempt 2 of 4/)).toBeVisible();
+  act(() => progress({ event: 'downloading', downloaded: 75, total: 100 }));
+  expect(within(dialog).getByText(/Downloading the update… 75%/)).toBeVisible();
+  act(() => progress({ event: 'retrying', attempt: 3, attempts: 4, download: true }));
+  expect(within(dialog).getByText(/Restarting the update download… Attempt 3 of 4/)).toBeVisible();
+  expect(within(dialog).queryByText(/75%/)).not.toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: 'Not now' })).toBeDisabled();
+  act(() => progress({ event: 'downloading', downloaded: 4, total: 100 }));
+  expect(within(dialog).getByText(/Downloading the update… 4%/)).toBeVisible();
   act(() => progress({ event: 'verifying' }));
   expect(within(dialog).getByText('Checking the update’s signature…')).toBeVisible();
   act(() => progress({ event: 'installing' }));
@@ -189,6 +199,11 @@ it('shows verification and installation, and explains a failed update', async ()
   const alert = await within(dialog).findByRole('alert');
   expect(alert).toHaveTextContent('The update wasn’t installed');
   expect(alert).toHaveTextContent('The signature did not match.');
+  const installs = tauri.invoke.mock.calls.filter(([command]) => command === 'update_install');
+  expect(installs).toHaveLength(1);
+  const { reference } = installs[0]?.[1] as { reference: string };
+  expect(reference).toMatch(/^TTS-[0-9a-f]{16}$/);
+  expect(alert).toHaveTextContent(reference);
   expect(within(alert).getByRole('link', { name: /ttsnative\.com/ })).toHaveAttribute(
     'href',
     'https://ttsnative.com/#download',
