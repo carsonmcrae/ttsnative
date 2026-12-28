@@ -19,13 +19,23 @@ The [advisory tracking register](dependency-tracking.md) records remaining findi
 | Pinned model artifacts with SHA-256 and host allow-list                                                                                                                                                                                                          | `apps/server/src/ltts/modelstore/manifest.json`         |
 | Production npm advisory gate, target-aware Python lock auditing, and optional pack and native inventory reports                                                                                                                                                  | `npm run security`, CI and release verification         |
 | Secret scanning (gitleaks), CodeQL (JS/TS + Python), dependency review on PRs (fails on high severity, covers both Python lockfiles)                                                                                                                             | `.github/workflows`                                     |
-| Dependabot release cool-downs (14 days for npm, the server and the Cargo crates, 30 for the Chatterbox worker, 7 for GitHub Actions) and grouped updates                                                                                                         | `.github/dependabot.yml`                                |
+| Dependabot waits 14 days for version updates, or 30 for npm majors and the Chatterbox worker. [Security updates](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#cooldown) bypass this wait.               | `.github/dependabot.yml`                                |
 | No language, runtime or package manager without its tooling: a file that brings in PHP, Ruby, Go, the JVM, .NET, a second JavaScript or Python package manager or a container image fails CI until its Dependabot entry, audit and scanner coverage come with it | `scripts/check-ecosystems.mjs`                          |
 | License inventory that fails on unreviewed copyleft or unknown licences                                                                                                                                                                                          | `npm run licenses`                                      |
 | GitHub Actions pinned to commit SHAs                                                                                                                                                                                                                             | `.github/workflows`                                     |
 | Windows app: Tauri crates pinned exactly (each at least 14 days old when chosen), `Cargo.lock` committed, Rust toolchain pinned                                                                                                                                  | `apps/desktop/src-tauri`                                |
 | Windows app runtime: Python from python-build-standalone installed by the pinned uv (verified), server packages hash-checked from the lock, Kokoro by the model store; recorded in `desktop-runtime-manifest.json`                                               | `scripts/desktop/build-runtime.mjs`                     |
 | Release artifacts: SBOMs (web, server, Chatterbox CPU and CUDA, Voice Designer, desktop shell), `SHA256SUMS.txt`, build provenance, update signature verified against the app's key                                                                              | `.github/workflows/release.yml`                         |
+
+### Pages action exception on December 28, 2026
+
+The maintainer approved an early update for [upload-pages-artifact 5.0.1](https://github.com/actions/upload-pages-artifact/releases/tag/v5.0.1)
+in [#204](https://github.com/carsonmcrae/ttsnative/pull/204). The release was 11 days old and
+would normally qualify on December 31. The Pages workflow pins the verified tag commit
+`184611a949513b20f61dfa428290541c8711cfdf`. The composite action pins
+[upload-artifact 7.0.1](https://github.com/actions/upload-artifact/releases/tag/v7.0.1) by full
+commit as well. This exception covers only that Pages action release. Future routine Actions
+updates follow the same 14-day minimum as other development dependencies.
 
 ## Known advisories in the optional Chatterbox environment
 

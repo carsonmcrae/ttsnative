@@ -1,5 +1,5 @@
 # Purpose: Automated dependency update proposals with a supply-chain cool-down.
-# Scope: npm (root workspace), the server and worker uv projects, and GitHub Actions.
+# Scope: npm workspaces, uv, Cargo, Swift, Gradle and GitHub Actions.
 # Does NOT belong: Auto-merging — every update is reviewed and tested (docs/security/supply-chain.md).
 version: 2
 updates:
@@ -69,7 +69,7 @@ updates:
     schedule:
       interval: weekly
     cooldown:
-      default-days: 7
+      default-days: 14
     groups:
       actions:
         patterns: ['*']
