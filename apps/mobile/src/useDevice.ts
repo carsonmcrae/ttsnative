@@ -7,7 +7,7 @@
  */
 
 import { useState, useEffect, useRef, useEffectEvent } from 'react';
-import { send, type Request, type Reply, type Store, type Voice } from './native';
+import { listen, send, type Request, type Reply, type Store, type Voice } from './native';
 import { boundedRate } from './reader';
 
 const hints: Record<string, string> = {
@@ -186,11 +186,11 @@ export function useDevice(
   });
   const initialize = useEffectEvent(() => request({ action: 'init' }, 'Finding local voices…'));
   useEffect(() => {
-    window.readerReply = (msg) => receive(msg);
+    const unsubscribe = listen((msg) => receive(msg));
     const initial = window.setTimeout(() => initialize(), 0);
     return () => {
       window.clearTimeout(initial);
-      delete window.readerReply;
+      unsubscribe();
       window.clearTimeout(playingTimeout.current);
       send({ action: 'stop' });
     };

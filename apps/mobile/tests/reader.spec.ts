@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url';
 import type { Reply, Request } from '../src/native';
 declare global {
   interface Window {
-    sent: Request[];
+    sent: (Request & { channel?: string })[];
   }
 }
 const android = 'https://reader.invalid/';
@@ -42,6 +42,14 @@ test.beforeEach(async ({ page, browserName }) => {
       const message: Request = JSON.parse(raw);
       window.sent.push(message);
       if (message.action === 'init') {
+        if (!isApple) {
+          const { channel } = JSON.parse(raw);
+          if (!/^[0-9a-f]{32}$/.test(channel)) throw Error('Missing Android channel');
+          window.readerReply = (reply) => {
+            const data = channel + ':' + JSON.stringify(reply);
+            window.dispatchEvent(new MessageEvent('message', { data }));
+          };
+        }
         window.readerReply?.({ event: 'voices', voices: [{ id: 'local', name: 'Local English' }] });
         window.readerReply?.({
           event: 'store',
@@ -135,6 +143,24 @@ test('A payment request never unlocks Pro. A verified restore enables local book
   await button(page, 'Remove').click();
   await button(page, 'Confirm removal').click();
   await expect(page.getByText(/Save a reading/)).toBeVisible();
+});
+test('Unrelated page messages cannot replace the draft', async ({ page }) => {
+  const draft = page.getByRole('textbox', { name: 'Text', exact: true });
+  await draft.fill('Keep this draft');
+  await page.evaluate(() => {
+    const channel = window.sent.find((msg) => msg.action === 'init')?.channel;
+    const file = JSON.stringify({ event: 'file', name: 'elsewhere.txt', text: 'Different draft' });
+    function post(data: unknown, origin = '') {
+      window.dispatchEvent(new MessageEvent('message', { data, origin }));
+    }
+    post(file);
+    post('previous:' + file);
+    post(channel + ':' + file, 'https://elsewhere.invalid');
+    post(channel + ':invalid');
+    post(channel + ':null');
+    post({ event: 'file' });
+  });
+  await expect(draft).toHaveValue('Keep this draft');
 });
 test('Bad files can be retried without rendering imported markup', async ({ page }) => {
   const pick = button(page, 'Open TXT, Markdown, PDF or reader copy');

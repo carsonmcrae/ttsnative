@@ -30,6 +30,7 @@ public final class ReaderActivity extends Activity {
     private File copy;
     private JSONObject pendingResult;
     private boolean ready;
+    private String replyChannel;
     private int importId;
 
     @Override public void onCreate(Bundle state) {
@@ -91,6 +92,9 @@ public final class ReaderActivity extends Activity {
                     JSONObject request = new JSONObject(raw);
                     switch (request.getString("action")) {
                         case "init":
+                            String channel = request.getString("channel");
+                            if (!channel.matches("[0-9a-f]{32}")) return;
+                            replyChannel = channel;
                             ready = true;
                             narrator.start();
                             store.request("refresh", "");
@@ -208,8 +212,9 @@ public final class ReaderActivity extends Activity {
         runOnUiThread(() -> {
             if (!ready) { pendingResult = value; return; }
             if (!isDestroyed() && HOME.equals(web.getUrl())) {
-                String json = JSONObject.quote(value.toString());
-                web.evaluateJavascript("window.readerReply?.(JSON.parse(" + json + "))", null);
+                // Document contents are data. Never splice the payload into executable source.
+                web.postWebMessage(new WebMessage(replyChannel + ":" + value.toString()),
+                    Uri.parse("https://reader.invalid"));
             }
         });
     }

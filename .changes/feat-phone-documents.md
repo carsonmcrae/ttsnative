@@ -12,4 +12,4 @@ android: changed
 
 ## Technical
 
-- Add local, bounded PDF text extraction to both internal phone previews using iOS PDFKit and the Android 15 or later isolated system PDF renderer. Keep original page numbers, report pages skipped for missing text and let readers retry a failed import without changing the draft.
+- Add local, bounded PDF text extraction to both internal phone previews using iOS PDFKit and the Android 15 or later isolated system PDF renderer. Keep original page numbers, report pages skipped for missing text and let readers retry a failed import without changing the draft. Pass Android import results as data to the bundled reader without embedding document text in JavaScript.

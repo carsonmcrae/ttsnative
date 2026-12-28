@@ -40,7 +40,8 @@ selectable text. Light and Pro open a temporary plain-text copy. Moving to the n
 continues through the pages in order. Check columns, footnotes and headings before saving.
 The system text extractor can rearrange columns and omit material stored only in pictures.
 No PDF layout, links, embedded media, forms or annotations are carried into the copy.
-Your source PDF stays untouched.
+Your source PDF stays untouched. Android sends imported text as data to the bundled reader
+through a channel specific to that page. Text that looks like HTML or JavaScript stays plain text.
 
 - Use iOS 16 or later, or Android 15 or later with S SDK extension 13 or newer. If PDF reading
   is unavailable on Android 15 or later, check for a Google Play system update. On Android 11
