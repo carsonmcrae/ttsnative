@@ -30,6 +30,7 @@ public final class ReaderActivity extends Activity {
     private File copy;
     private JSONObject pendingResult;
     private boolean ready;
+    private int importId;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -104,9 +105,10 @@ public final class ReaderActivity extends Activity {
                         case "speak": narrator.read(request); break;
                         case "stop": narrator.stop(); break;
                         case "import":
+                            importId = request.getInt("importId");
                             Intent open = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
                                 .addCategory(Intent.CATEGORY_OPENABLE)
-                                .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"text/*","application/json"});
+                                .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"text/*","application/json","application/pdf"});
                             startActivityForResult(open, OPEN);
                             break;
                         case "share":
@@ -164,8 +166,8 @@ public final class ReaderActivity extends Activity {
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code,result,data);
         if (code != OPEN && code != SAVE) return;
-        File export = copy;
-        copy = null;
+        File export = code == SAVE ? copy : null;
+        if (code == SAVE) copy = null;
         if (result != RESULT_OK || data == null || data.getData() == null) {
             discardTemporary(export);
             reply(event("cancelled"));
@@ -173,38 +175,23 @@ public final class ReaderActivity extends Activity {
         }
         final Uri uri = data.getData();
         if (!"content".equals(uri.getScheme())) { discardTemporary(export); error("FILE"); return; }
+        if (code == OPEN) {
+            int attempt = importId;
+            reply(event("importing"));
+            files.execute(() -> reply(DocumentImport.read(this, uri, attempt)));
+            return;
+        }
         files.execute(() -> {
             try {
-                if (code == SAVE) {
-                    if (export == null || !export.isFile()) throw new IOException();
-                    try (OutputStream out = getContentResolver().openOutputStream(uri,"wt")) {
-                        if (out == null) throw new IOException();
-                        java.nio.file.Files.copy(export.toPath(),out);
-                    }
-                    reply(event("shared"));
-                } else {
-                    String text = readLocal(uri);
-                    String name = "application/json".equals(getContentResolver().getType(uri))
-                        || text.startsWith("{\"format\":\"ttsnative-reader/1\"") ? "Reader.json" : "";
-                    reply(event("file").put("name",name).put("text",text));
+                if (export == null || !export.isFile()) throw new IOException();
+                try (OutputStream out = getContentResolver().openOutputStream(uri,"wt")) {
+                    if (out == null) throw new IOException();
+                    java.nio.file.Files.copy(export.toPath(),out);
                 }
-            } catch (IOException | JSONException | RuntimeException failure) { error("FILE"); }
+                reply(event("shared"));
+            } catch (IOException | RuntimeException failure) { error("FILE"); }
             finally { discardTemporary(export); }
         });
-    }
-
-    private String readLocal(Uri uri) throws IOException {
-        try (InputStream stream = getContentResolver().openInputStream(uri)) {
-            if (stream == null) throw new IOException();
-            byte[] buffer = new byte[8192];
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            int n;
-            while ((n = stream.read(buffer)) != -1) {
-                if (out.size() + n > 4000000) throw new IOException();
-                out.write(buffer,0,n);
-            }
-            return StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(out.toByteArray())).toString();
-        }
     }
 
     static JSONObject event(String name) {

@@ -47,6 +47,18 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: manual
+      - name: Check PDF boundaries on the JVM
+        if: matrix.platform == 'Android'
+        run: |
+          javac --release 17 -proc:none -d .tools/pdf-tests \
+            apps/mobile/android/src/com/ttsnative/reader/PdfPages.java apps/mobile/tests/PdfPagesTest.java
+          java -cp .tools/pdf-tests com.ttsnative.reader.PdfPagesTest
+      - name: Read generated PDFs with Apple PDFKit
+        if: matrix.platform == 'iPhone'
+        run: |
+          swiftc -parse-as-library apps/mobile/ios/MobileReader/PhoneDocuments.swift \
+            apps/mobile/tests/PhoneDocumentsTest.swift -o "$RUNNER_TEMP/phone-document-tests"
+          "$RUNNER_TEMP/phone-document-tests"
       - if: matrix.platform == 'Android'
         run: |
           mkdir -p .tools/mobile
@@ -56,6 +68,8 @@ jobs:
             apk=".tools/mobile/TTSNative-$edition-unsigned.apk"
             cp "apps/mobile/android/build/$edition/TTSNative.apk" "$apk"
             "$tools/zipalign" -c 4 "$apk"
+            "$tools/aapt2" dump xmltree "$apk" --file AndroidManifest.xml > .tools/mobile-manifest
+            node scripts/mobile/check-pdf-service.mjs .tools/mobile-manifest
             unzip -lv "$apk" resources.arsc | grep -E 'Stored.*resources[.]arsc$'
             "$tools/aapt2" dump badging "$apk" > .tools/badging
             if [[ "$edition" == test-pro ]]; then

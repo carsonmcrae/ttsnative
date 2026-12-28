@@ -17,6 +17,8 @@ public final class Reader: UIViewController, WKScriptMessageHandler, WKNavigatio
     private var web: WKWebView!
     private let speech = AVSpeechSynthesizer()
     private var playing: (AVSpeechUtterance, Int)?
+    private let documents = PhoneDocuments()
+    private var importId = 0
     private lazy var plans = Plans(reader: self)
     private let page = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "dist")!
 
@@ -62,7 +64,10 @@ public final class Reader: UIViewController, WKScriptMessageHandler, WKNavigatio
         case "speak": read(data)
         case "stop": stop()
         case "import":
-            let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.plainText,.json,UTType(filenameExtension:"md") ?? .text], asCopy: true)
+            guard let id = data["importId"] as? Int else { return }
+            importId = id
+            let picker = UIDocumentPickerViewController(forOpeningContentTypes:
+                [.plainText, .json, .pdf, UTType(filenameExtension:"md") ?? .text], asCopy: false)
             picker.delegate = self
             present(picker, animated: true)
         case "share": share(data["text"] as? String)
@@ -115,14 +120,22 @@ public final class Reader: UIViewController, WKScriptMessageHandler, WKNavigatio
     public func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { reply(["event":"cancelled"]) }
 
     public func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        do {
-            guard let file = urls.first else { throw CocoaError(.fileReadUnknown) }
-            let stream = try FileHandle(forReadingFrom: file)
-            defer { try? stream.close() }
-            guard let bytes = try stream.read(upToCount: 4000001), bytes.count <= 4000000,
-                  let text = String(data:bytes, encoding:.utf8) else { throw CocoaError(.fileReadCorruptFile) }
-            reply(["event":"file","name":file.lastPathComponent,"text":text])
-        } catch { reply(["event":"error","code":"FILE"]) }
+        let id = importId
+        guard let file = urls.first else {
+            reply(["event":"error", "code":"FILE", "importId":id])
+            return
+        }
+        reply(["event":"importing", "importId":id])
+        Task {
+            do {
+                let result = try await documents.open(file)
+                reply(["event":"file", "importId":id, "name":result.name, "text":result.text,
+                       "pdf":result.pdf, "pageOffsets":result.pageOffsets])
+            } catch {
+                let code = (error as? PhoneDocuments.Problem)?.rawValue ?? "FILE"
+                reply(["event":"error", "code":code, "importId":id])
+            }
+        }
     }
 
     private func share(_ raw: String?) {

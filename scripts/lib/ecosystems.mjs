@@ -42,6 +42,14 @@ const UNSUPPORTED = [
   },
 ];
 
+// The phone workflow compiles these exact sources under the native CodeQL jobs. No additional
+// Swift package, JVM project or binary dependency is accepted through the document tests.
+const pdfSources = new Set([
+  'apps/mobile/ios/MobileReader/PhoneDocuments.swift',
+  'apps/mobile/tests/PhoneDocumentsTest.swift',
+  'apps/mobile/tests/PdfPagesTest.java',
+]);
+
 /**
  * The files that bring in an ecosystem the project has no security tooling for, with its name.
  * @param {string[]} files repository-relative paths with forward slashes
@@ -60,6 +68,7 @@ export function unsupportedFiles(files) {
       file === 'apps/mobile/android-play/gradle.lockfile'
     )
       return [];
+    if (pdfSources.has(file)) return [];
     const match = UNSUPPORTED.find(({ pattern }) => pattern.test(file));
     return match ? [{ file, name: match.name }] : [];
   });

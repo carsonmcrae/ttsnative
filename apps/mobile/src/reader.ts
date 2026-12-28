@@ -49,6 +49,37 @@ export function locate(rows: Passage[], offset: number) {
   }
   return Math.max(0, low - 1);
 }
+// The native extractors return UTF-16 offsets and -1 for pages without text. Keep that
+// information separate from the saved plain-text reader format.
+export function pdfPages(text: string, offsets: number[]) {
+  if (!Array.isArray(offsets) || offsets.length > 500) throw Error('Invalid PDF page count');
+  let previous = -1;
+  let skipped = 0;
+  for (const offset of offsets) {
+    if (offset === -1) {
+      skipped++;
+      continue;
+    }
+    if (
+      !Number.isInteger(offset) ||
+      offset <= previous ||
+      offset >= text.length ||
+      (previous === -1 ? offset !== 0 : text.slice(offset - 2, offset) !== '\n\n')
+    )
+      throw Error('Invalid PDF page position');
+    previous = offset;
+  }
+  if (previous === -1) throw Error('Empty PDF');
+  return { offsets, skipped };
+}
+export function currentPage(pdf: ReturnType<typeof pdfPages> | undefined, cursor: number) {
+  if (!pdf) return;
+  const { offsets, skipped } = pdf;
+  for (let i = offsets.length - 1; i >= 0; i--) {
+    const offset = offsets[i]!;
+    if (offset >= 0 && offset <= cursor) return { page: i + 1, total: offsets.length, skipped };
+  }
+}
 export function newBook(text: string, title: string): Book {
   if (!text.trim() || text.length > maxText || text.includes('\0'))
     throw Error('Use a text or Markdown file up to 500,000 characters.');

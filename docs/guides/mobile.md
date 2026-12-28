@@ -10,6 +10,7 @@ These are separate libraries. There is no synchronization service.
 | ------------------------------------------------------------------------------- | -------- | -------- |
 | Paste and read text, change speed, choose installed voices                      | Included | Included |
 | Open UTF-8 text, Markdown or a reader copy, jump between passages, enlarge text | Included | Included |
+| Open text PDFs locally on iPhone and Android 15 or later                        | Included | Included |
 | Export drafts, open, export or remove a previously saved book                   | Included | Included |
 | Save to library, resume at the saved passage, add bookmarks                     | —        | Included |
 | Find passages, navigate Markdown headings, set a sleep timer                    | —        | Included |
@@ -31,6 +32,36 @@ The desktop has more import formats, a full manuscript editor, Kokoro, voice clo
 audiobook export, automatic external backups and managed recovery. These need dedicated
 phone implementations and device testing. No phone preview makes a desktop library compatible
 by copying its files.
+
+## Read a PDF on the phone
+
+In **Speak**, choose **Open TXT, Markdown, PDF or reader copy**. Pick a local PDF with
+selectable text. Light and Pro open a temporary plain-text copy. Moving to the next passage
+continues through the pages in order. Check columns, footnotes and headings before saving.
+The system text extractor can rearrange columns and omit material stored only in pictures.
+No PDF layout, links, embedded media, forms or annotations are carried into the copy.
+Your source PDF stays untouched.
+
+- Use iOS 16 or later, or Android 15 or later. Android 11 through 14 can open a UTF-8 text
+  export instead. The PDF text API first appears on Android 15.
+- A file can contain up to 4,000,000 bytes. A PDF can have up to 500 pages and 500,000
+  UTF-16 units of text, including separators. Export a shorter range if the file exceeds a limit.
+- Blank pages, picture covers and other pages without readable text are skipped. The reader shows
+  how many were skipped and keeps the original page numbers as you move between passages. For
+  example, a blank third page takes you from page 2 to page 4. These page labels apply only to the
+  temporary reading copy. Saved books and exported copies retain text and reading positions.
+- A scan with no readable text cannot be opened. To include text stored only in pictures, use OCR
+  before importing. A page read failure or a limit error rejects the whole file.
+  If a PDF requires a password or blocks extraction, use an unrestricted copy you are allowed to read.
+- An error leaves the current draft in place. Choose **Choose another file** to retry.
+  A delayed result from a timed-out attempt cannot replace a later import.
+
+Extraction runs locally with [Apple PDFKit](https://developer.apple.com/documentation/pdfkit/pdfdocument)
+or [Android PdfRenderer](<https://developer.android.com/reference/android/graphics/pdf/PdfRenderer.Page#getTextContents()>).
+The app requests access only to the selected document. iOS releases its security-scoped access
+after the bounded read. Android gives a fresh isolated service a read-only snapshot and a fixed-size
+buffer for text and page positions. No broad storage permission, retained access grant, OCR service or PDF upload is required.
+An operating system file provider may download the source if you choose a cloud location.
 
 ## Protect a book
 
@@ -66,7 +97,12 @@ history, formatting, recordings or metadata. Keep the original document and desk
    The latter has its own storage and requires both the test application ID and Android test-only
    flag. It cannot sell a subscription or transfer Pro access to the standard app.
 
-The Mobile workflow compiles both previews, checks their embedded reader and runs CodeQL.
+The Mobile workflow runs PDF page boundary checks on the JVM and reads generated sample PDFs
+with PDFKit on a Mac. It compiles both previews, checks their embedded reader and runs CodeQL.
+Before distribution test an actual device picker offline with a multipage text PDF, a mixed
+text and scan file, a scan with no text, a protected file, a truncated file and a file over the limit.
+Check original page numbers, the skipped count, cancellation, retry, draft preservation, reading
+order, speech and relaunch with and without Pro.
 Keep shared behavior in `apps/mobile/src` and isolate platform APIs in the two native targets.
 Use shared, portable web utilities for desktop and mobile. See [feature declarations](../../.changes/README.md#native-previews).
 A green workflow does not publish a build or prove device parity.

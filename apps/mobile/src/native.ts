@@ -17,14 +17,23 @@ export type Store = {
 export type Request =
   | { action: 'speak'; id: number; text: string; voice: string; rate: number }
   | { action: 'purchase'; plan: Plan }
-  | { action: 'stop' | 'init' | 'restore' | 'manage' | 'refresh' | 'import' }
+  | { action: 'stop' | 'init' | 'restore' | 'manage' | 'refresh' }
+  | { action: 'import'; importId?: number }
   | { action: 'share'; text: string };
 export type Reply =
   | { event: 'voices'; voices: Voice[] }
   | { event: 'started' | 'done' | 'interrupted'; id: number }
-  | { event: 'error'; code: string; id?: number }
+  | { event: 'error'; code: string; id?: number; importId?: number }
   | { event: 'store'; store: Store; completed?: 'restore' | 'manage' | 'purchase' }
-  | { event: 'file'; name: string; text: string }
+  | { event: 'importing'; importId?: number }
+  | {
+      event: 'file';
+      name: string;
+      text: string;
+      pdf?: boolean;
+      pageOffsets?: number[];
+      importId?: number;
+    }
   | { event: 'cancelled' | 'background' | 'foreground' | 'shared' };
 declare global {
   interface Window {
