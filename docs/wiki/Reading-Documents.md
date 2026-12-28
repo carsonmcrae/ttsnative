@@ -183,19 +183,15 @@ without blank lines is read one paragraph per line. Pasted text is stored only o
 
 ## Simple TTS
 
-Open **Simple TTS** under **Documents**, or tap **TTS** on a paired phone. Paste up to 6,000
-characters or open a short plain text (TXT), Markdown, text-based PDF, Word (DOCX) or EPUB file.
-You can edit the text on the page before you play it. Search the same catalog as **Voices**,
-including voices you imported or created in Voice Studio. Unavailable choices appear disabled.
-Select **Preview voice** to hear a short sample without changing your draft.
-Use **Play**, **Pause** or **Stop** to control playback.
+Open **Simple TTS** under **Documents**, or tap **TTS** on a paired phone. Paste up to 6,000 characters or open a short TXT, Markdown, text-based PDF, Word (DOCX) or EPUB file. Edit the text before you play it.
 
-Speech is generated on the computer running TTSNative. Your draft and opened file stay outside
-the Library, and leaving the page clears the draft. Generated audio can stay in the local cache.
-To keep a document and your place in it, add it from **Library**.
+Search **Voices**, including imported and Voice Studio voices. Unavailable choices appear disabled. **Preview voice** plays a sample without changing your draft. Use **Play**, **Pause** or **Stop** to control playback.
 
-When Chatterbox repeats or misses words, [try another take](Voice-Studio#try-another-chatterbox-take)
-for just that passage. Use the Library to keep your choice for export.
+Starting with 2.9.0, **Narration** shares the Library mixer’s volume on this device. If the slider is unavailable, use your device’s volume buttons. The slider only changes playback. Quiet voices get a gentle lift in new playback and exports. Music, effects and previously exported files keep their levels.
+
+The computer running TTSNative generates speech and can cache the audio locally. Your draft and file stay outside the Library. Leaving the page clears the draft. Add a document from **Library** to keep it and your reading position.
+
+If Chatterbox repeats or misses words, [try another take](Voice-Studio#try-another-chatterbox-take) for that passage. Use the Library to keep your choice for export.
 
 ## Getting around
 

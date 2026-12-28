@@ -120,7 +120,7 @@ for line in sys.stdin:
     if op == "load":
         reply["device"] = request.get("device")
     if op == "synthesize" and request.get("output"):
-        if request.get("text") == "Prompt copy.":
+        if request.get("text") == "Prompt copy." or (request.get("text") == "Style copy." and request.get("style")):
             reply["copiedSpeech"] = True
         else:
             speech(request["output"], request.get("text", ""))

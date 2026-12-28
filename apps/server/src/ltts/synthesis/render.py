@@ -6,10 +6,9 @@ Scope: A render job holds one or more pieces. Each piece is the spoken text, the
 that voice's spec with the sentence's speaking style, take and steadiness applied. A sentence that
 mixes narration and quoted speech has a piece per voice, joined with a short gap.
 
-The cache key covers everything that changes the sound. A plain single-voice sentence keeps exactly
-the key it always had, and an extra (effect, style, take, steadiness, pause) is part of the key only
-when it applies, so existing cached audio stays valid. Rendering resamples pieces to one rate,
-applies the effect, then fades the clip and adds its pause.
+The cache key covers the audio pipeline revision and every choice that changes the sound.
+Rendering resamples pieces to one rate, adjusts quiet voices, applies the effect, then fades
+the clip and adds its pause.
 Does NOT belong: Planning (``documents/styling.py``), scheduling or caching (``service.py``).
 """
 
@@ -28,6 +27,7 @@ from ltts.engines.registry import ResolvedVoice
 from ltts.errors import SynthesisError
 from ltts.room_tone import room_tone
 from ltts.synthesis.cache import cache_key
+from ltts.synthesis.speech_levels import level_speech
 
 TAKE_ENGINES = frozenset({"chatterbox"})  # engines whose output varies with the seed, so a new take differs
 PIECE_GAP_S = 0.12
@@ -121,7 +121,7 @@ def render(job: RenderJob) -> AudioClip:
     for position, clip in enumerate(clips):
         if position:  # the gap between narration and quoted speech keeps the last piece's background
             joined.append(room_tone(joined[-1], rate, PIECE_GAP_S))
-        joined.append(resample(clip.samples, clip.sample_rate, rate))
+        joined.append(level_speech(resample(clip.samples, clip.sample_rate, rate), rate))
     samples = np.concatenate(joined).astype(np.float32)
     raw = apply_effect(job.effect, samples, rate) if job.effect else samples
     words = clips[0].word_times if len(clips) == 1 and not job.effect else ()

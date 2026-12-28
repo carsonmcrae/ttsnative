@@ -61,6 +61,49 @@ test('pastes and reads with a chosen voice, then opens and edits a file outside 
   await expect(editor).toHaveValue('');
 });
 
+test('Simple TTS changes the current voice level without restarting playback @cross-browser', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('ltts.narrationVolume') === null) {
+      localStorage.setItem('ltts.narrationVolume', '32');
+    }
+    const original = HTMLMediaElement.prototype.play;
+    const watch = { media: null as HTMLMediaElement | null, plays: 0 };
+    Reflect.set(window, 'simpleVolume', watch);
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      watch.media = this;
+      watch.plays++;
+      this.muted = true;
+      return original.call(this);
+    };
+  });
+  await page.goto('/simple-tts');
+  const slider = page.getByRole('slider', { name: 'Narration volume' });
+  await expect(slider).toHaveAttribute('aria-valuenow', '32');
+  await page
+    .getByLabel('Text to read')
+    .fill(
+      'Through the open window we can hear the rain on the garden path and the quiet ticking of the clock in the hall.',
+    );
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  const reading = () =>
+    page.evaluate(() => {
+      const { media, plays } = Reflect.get(window, 'simpleVolume') as {
+        media: HTMLMediaElement | null;
+        plays: number;
+      };
+      return [plays, media?.volume, media?.paused];
+    });
+  await expect.poll(reading).toEqual([1, 0.32, false]);
+  await slider.press('End');
+  await expect.poll(reading).toEqual([1, 1, false]);
+  await slider.press('Home');
+  await expect.poll(reading).toEqual([1, 0, false]);
+  await page.reload();
+  await expect(slider).toHaveAttribute('aria-valuenow', '0');
+});
+
 test('fits the phone and plays a short passage @mobile', async ({ page }) => {
   await page.goto('/library');
   await page.getByRole('link', { name: 'TTS', exact: true }).click();

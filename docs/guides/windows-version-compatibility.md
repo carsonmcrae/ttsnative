@@ -26,6 +26,12 @@ For example, scanned-PDF recognition starts in 2.4.0 and needs its optional text
 Exported audio and original files can be opened independently where their format is supported.
 The [format guide](../../README.md#supported-formats) describes the reader's current limits.
 
+The planned 2.9.0 speech changes keep the existing library, voice and manuscript formats.
+The Simple TTS slider shares the existing device volume setting. The newer engine and speech
+levels use fresh generated audio, so the first playback may take longer. An earlier version
+uses its own synthesis behavior and can sound different for the same saved take. Existing
+exports, original voice samples and external manuscript backups stay intact.
+
 These releases include Kokoro and offer optional Chatterbox Turbo. Use each release's own setup
 to install its supported optional runtimes. Keep voice recordings, models you cannot recreate, and
 voice metadata. A voice share has a versioned manifest, but matching format versions do not establish

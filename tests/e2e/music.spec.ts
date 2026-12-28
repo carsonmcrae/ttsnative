@@ -41,6 +41,40 @@ async function musicPanel(page: Page) {
 }
 
 test.describe('background music', () => {
+  test('counts simultaneous tracks independently of interface cues and effects', async ({
+    page,
+  }) => {
+    const music = await watchMusic(page);
+    await page.goto('about:blank');
+    await page.evaluate(async () => {
+      const context = new AudioContext();
+      // Freeze time so every silent source overlaps, including the short interface cue.
+      await context.suspend();
+      const start = (target: AudioNode) => {
+        const source = context.createBufferSource();
+        source.buffer = context.createBuffer(1, 128, context.sampleRate);
+        const gain = context.createGain();
+        source.connect(gain);
+        gain.connect(target);
+        source.start();
+      };
+      const first = context.createGain();
+      const second = context.createGain();
+      first.connect(context.destination);
+      second.connect(context.destination);
+      const limiter = context.createDynamicsCompressor();
+      limiter.connect(context.destination);
+      start(first);
+      start(first);
+      start(second);
+      start(context.destination);
+      start(limiter);
+    });
+    expect(await music.tracks()).toBe(2);
+    expect(await music.tracksStarted()).toBe(2);
+    expect(await music.started()).toBe(3);
+    expect((await music.newest()).chunks).toBe(1);
+  });
   test('plays one track through the narration, follows pause and play, and is off after a reload', async ({
     page,
   }) => {

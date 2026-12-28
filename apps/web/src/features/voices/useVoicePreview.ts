@@ -3,7 +3,7 @@
 /**
  * Purpose: Play short voice previews, one at a time, reusing audio already generated.
  * Scope: A single preview audio element, a per-(voice, text, pace) cache of direct audio URLs, loading/playing
- *   state per voice, cancellation of superseded requests and cleanup on unmount.
+ *   state per voice, optional live volume, cancellation of superseded requests and cleanup on unmount.
  * Does NOT belong: Document narration (PlaybackController).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -16,13 +16,22 @@ export interface PreviewState {
   error: { voiceId: string; message: string; code: string; report: ErrorReport } | null;
 }
 
-export function useVoicePreview() {
-  const [element] = useState(() => new Audio());
+export function useVoicePreview(volume?: number) {
+  const media = useRef<HTMLAudioElement>(null);
+  const getAudio = useCallback(() => {
+    media.current ??= new Audio();
+    return media.current;
+  }, []);
   const cache = useRef(new Map<string, string>());
   const pending = useRef<AbortController | null>(null);
   const [state, setState] = useState<PreviewState>({ voiceId: null, status: 'idle', error: null });
 
   useEffect(() => {
+    if (volume !== undefined) getAudio().volume = volume;
+  }, [getAudio, volume]);
+
+  useEffect(() => {
+    const element = getAudio();
     const onEnded = () => setState((s) => ({ ...s, status: 'idle', voiceId: null }));
     element.addEventListener('ended', onEnded);
     const urls = cache.current;
@@ -32,15 +41,15 @@ export function useVoicePreview() {
       pending.current?.abort();
       urls.clear();
     };
-  }, [element]);
+  }, [getAudio]);
 
   const stop = useCallback(() => {
     pending.current?.abort();
-    element.pause();
+    getAudio().pause();
     setState((s) =>
       s.status === 'idle' && !s.error ? s : { status: 'idle', voiceId: null, error: null },
     );
-  }, [element]);
+  }, [getAudio]);
 
   /** Plays `text` (or the server's standard sample when it is blank) in the given voice. */
   const play = useCallback(
@@ -48,6 +57,7 @@ export function useVoicePreview() {
       pending.current?.abort();
       const controller = new AbortController();
       pending.current = controller;
+      const element = getAudio();
       element.pause();
       const sample = text.trim();
       const key = JSON.stringify([voiceId, pace, sample]);
@@ -82,7 +92,7 @@ export function useVoicePreview() {
         });
       }
     },
-    [element],
+    [getAudio],
   );
 
   return { state, play, stop };

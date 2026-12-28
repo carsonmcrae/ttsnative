@@ -195,6 +195,31 @@ def test_prompt_copies_never_reach_the_cache(engine: ChatterboxEngine, tmp_path:
     assert all(not Path(r["output"]).exists() for r in requests if "output" in r)
 
 
+def test_copied_style_falls_back_to_same_speaker_for_this_sentence_only(
+    engine: ChatterboxEngine, tmp_path: Path
+) -> None:
+    style = tmp_path / "style.safetensors"
+    voice = VoiceSpec(
+        "profile:x",
+        conditioning_path=tmp_path / "voice.safetensors",
+        adapter_path=tmp_path / "adapter.safetensors",
+        styles=(("narration", style),),
+    )
+    clip = engine.synthesize("Style copy.", voice, 1.0)
+    assert clip.samples.size > 0
+    assert engine._worker is not None
+    attempts = [r for r in engine._worker.call("history", 5)["requests"] if r["op"] == "synthesize"]
+    assert attempts[0]["style"] == str(style)
+    assert all(r["style"] is None for r in attempts[1:])
+    assert attempts[1]["seed"] != attempts[0]["seed"]
+    for request in attempts:
+        assert request["conditioning"] == str(voice.conditioning_path)
+        assert request["adapter"] == str(voice.adapter_path)
+        assert request["text"] == "Style copy."
+    engine.synthesize("Hello there.", voice, 1.0)
+    assert last_request(engine, "synthesize")["style"] == str(style)
+
+
 def test_best_complete_retry_survives_a_rejected_copy(
     engine: ChatterboxEngine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
