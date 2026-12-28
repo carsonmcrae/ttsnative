@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carson McRae
+/**
+ * Purpose: Resolve the Play variant from official Maven repositories.
+ * Scope: Use the Android plugin, Google Maven and Maven Central only.
+ * Does NOT belong: Changing the SDK-only Android preview build.
+ */
+
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = 'TTSNativePlay'

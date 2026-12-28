@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carson McRae
+/**
+ * Purpose: Build the Play store bundle alongside the SDK-only offline variants.
+ * Scope: Use the shared client, pin Play Billing and lock the complete app classpath.
+ * Does NOT belong: Store submission, private credentials or granting Pro based on a local preference.
+ */
+
+import groovy.json.JsonSlurper
+
+plugins {
+    id 'com.android.application' version '9.5.3'
+}
+
+// Only the app's public Play licensing certificate belongs here. Release signing keys
+// and Play Console credentials are never inputs to this task.
+def licensingKey = providers.environmentVariable("TTSNATIVE_PLAY_PUBLIC_KEY").orElse('').get().trim()
+if (licensingKey && !(licensingKey ==~ /[a-zA-Z0-9+\/]{256,1600}={0,2}/)) {
+    throw new GradleException("Expected an unwrapped base64 Play licensing public key")
+}
+def metadata = new JsonSlurper().parse(file('../../../package.json'))
+layout.buildDirectory = file('../../../.tools/android-play')
+def generatedResources = layout.buildDirectory.dir('generated/resources/brand')
+android {
+    namespace = 'com.ttsnative.reader'
+    compileSdk = 36
+    defaultConfig {
+        applicationId = 'com.ttsnative.reader'
+        buildConfigField 'String', 'PLAY_LICENSE_KEY', '"' + licensingKey + '"'
+        minSdk = 30
+        targetSdk = 36
+        versionName = metadata.version
+        versionCode = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    sourceSets {
+        main {
+            manifest.srcFile '../android/AndroidManifest.xml'
+            java.srcDirs = ['../android/src', 'src']
+            assets.srcDirs = ['../dist']
+            res.srcDirs = ['../../../.tools/android-policy', generatedResources.get().asFile]
+        }
+    }
+    buildFeatures {
+        buildConfig = true
+    }
+}
+
+tasks.register('prepareBrand', Copy) {
+    from '../../../brand/png/ttsnative-app-icon-192.png'
+    into generatedResources.map { it.dir('drawable-xxxhdpi') }
+    rename { 'icon.png' }
+    doFirst {
+        if (!file('../dist/reader.js').isFile()) throw new GradleException('Build the mobile reader first')
+    }
+}
+tasks.named('preBuild').configure { dependsOn 'prepareBrand' }
+
+dependencies {
+    implementation 'com.android.billingclient:billing:9.2.1'
+}
+
+dependencyLocking { lockMode = LockMode.STRICT }
+configurations.configureEach {
+    if (name in ['releaseRuntimeClasspath', 'releaseCompileClasspath']) {
+        resolutionStrategy.activateDependencyLocking()
+    }
+}
+tasks.register('resolvePlayLibraries') {
+    doLast {
+        ['releaseRuntimeClasspath', 'releaseCompileClasspath'].each { name ->
+            def graph = configurations.getByName(name).incoming.resolutionResult
+            graph.allDependencies.each { edge ->
+                if (edge instanceof UnresolvedDependencyResult) throw edge.failure
+            }
+        }
+    }
+}

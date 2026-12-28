@@ -68,6 +68,6 @@ export function verifyPillowBackport(references, manifest) {
 }
 
 /** @param {{ advisories?: string[] | null, verifiedBackport?: { advisory: string } }} entry */
-export function unresolvedPythonAdvisories(entry) {
+export function unresolvedAdvisories(entry) {
   return (entry.advisories ?? []).filter((id) => id !== entry.verifiedBackport?.advisory);
 }

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carson McRae
 /**
- * Purpose: Audit the platform-only phone modules as part of the advisory gate.
- * Scope: Keep the build free of untracked native libraries and external package sources.
+ * Purpose: Audit the phone modules as part of the advisory gate.
+ * Scope: Keep iOS and offline Android platform-only and audit the Play release classpaths.
  * Does NOT belong: Approving new dependencies or suppressing advisory reports.
  */
 
@@ -11,6 +11,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../lib/paths.mjs';
 import { BootstrapError } from '../lib/log.mjs';
+import { playInventory } from './security-play.mjs';
 
 /** @param {string} apple @param {string} android @param {string} settings */
 export function checkNativeSources(apple, android, settings) {
@@ -51,7 +52,7 @@ export function auditMobile() {
     source('android/build.gradle'),
     source('android/settings.gradle'),
   );
-  for (const dir of ['ios', 'android']) {
+  for (const dir of ['ios', 'android', 'android-play']) {
     const files = readdirSync(path.join(folder, dir), { recursive: true, encoding: 'utf8' });
     if (
       files.some(
@@ -62,4 +63,9 @@ export function auditMobile() {
     )
       throw new BootstrapError('Untracked native binary or package lock in the phone project.');
   }
+  return playInventory(
+    source('android-play/build.gradle'),
+    source('android-play/settings.gradle'),
+    source('android-play/gradle.lockfile'),
+  );
 }

@@ -1,5 +1,5 @@
 # Purpose: Build both phone editions from one source revision for each feature PR and main push.
-# Scope: Shared offline bundle, SDK-only Android APK, iPhone simulator package and native CodeQL.
+# Scope: Offline reader, separate Android SDK-only and Play builds, iPhone simulator app and CodeQL.
 # Does NOT belong: Store credentials, test receipts or automated publishing.
 name: Mobile
 on:
@@ -68,6 +68,27 @@ jobs:
               unzip -p "$apk" "assets/$asset" | cmp - "apps/mobile/dist/$asset"
             done
           done
+      - name: Verify Google Play policy and package the unsigned store build
+        if: matrix.platform == 'Android'
+        run: |
+          play=apps/mobile/android-play
+          java_dir=com/ttsnative/reader
+          javac --release 17 -proc:none -encoding UTF-8 -d .tools/access "$play/src/$java_dir/PlayAccess.java" "$play/test/$java_dir/PlayAccessTest.java"
+          java -ea -cp .tools/access com.ttsnative.reader.PlayAccessTest
+          gradle -p "$play" resolvePlayLibraries assembleRelease bundleRelease lintRelease
+          apk=".tools/android-play/outputs/apk/release/TTSNativePlay-release-unsigned.apk"
+          bundle=".tools/android-play/outputs/bundle/release/TTSNativePlay-release.aab"
+          tool="$ANDROID_HOME/build-tools/36.0.0/aapt2"
+          "$tool" dump permissions "$apk" > .tools/play-permissions
+          node scripts/mobile/verify-permissions.mjs .tools/play-permissions
+          for edition in light test-pro; do
+            "$tool" dump permissions ".tools/mobile/TTSNative-$edition-unsigned.apk" > .tools/offline-permissions
+            if grep -F 'uses-permission' .tools/offline-permissions; then exit 1; fi
+          done
+          for asset in index.html reader.js reader.css; do
+            unzip -p "$bundle" "base/assets/$asset" | cmp - "apps/mobile/dist/$asset"
+          done
+          cp "$bundle" .tools/mobile/TTSNative-Play-unsigned.aab
       - if: matrix.platform == 'iPhone'
         run: |
           swift package --package-path apps/mobile/ios/MobileReader dump-package > /dev/null

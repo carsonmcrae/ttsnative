@@ -47,6 +47,17 @@ export function Controls({ device: d }: { device: Device }) {
     </div>
   );
 }
+const purchaseHelp = {
+  PENDING: 'Payment is pending. Pro will activate when Google Play confirms your purchase.',
+  BILLING:
+    'Could not confirm your subscription. Check Google Play and restore purchases before trying to buy again.',
+  PRICE: 'Check the current price and plan before trying again.',
+  VERIFY:
+    'Could not verify the Google Play receipt. Restore purchases with the account that bought Pro.',
+  ACK: 'Payment needs confirmation. Reconnect and restore purchases to finish, or Google Play may refund you.',
+  SUSPENDED:
+    'Google Play suspended the subscription. Check payment details in Google Play, then restore purchases.',
+};
 export function Plans({ device: d }: { device: Device }) {
   return (
     <section>
@@ -56,6 +67,7 @@ export function Plans({ device: d }: { device: Device }) {
         without a computer.
       </p>
       <h2>Pro library</h2>
+      {d.store.issue && <p role="alert">{purchaseHelp[d.store.issue]}</p>}
       <p>
         Save books on this device, resume where you left off, bookmark passages, search and set a
         sleep timer. Your existing books stay readable and exportable if you stop subscribing.

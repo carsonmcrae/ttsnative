@@ -691,3 +691,11 @@ when a choice changes the stack, a trust boundary, data storage or the setup exp
   native dependencies pending locked inventory and advisory coverage. New features document
   availability on each client and build on each platform. Store publication remains separate.
   See [phone build and testing](../guides/mobile.md).
+
+### Android store build addendum
+
+The Play variant shares the reader and the Android platform services with the SDK-only
+packages. It has a separate build with the Android Gradle plugin, Google Play Billing
+and a strictly locked release inventory. The local previews have no store dependency
+or network permission. See [Google Play preview](../guides/android-play.md) for the
+verification limits of an on-device subscription without a hosted service.

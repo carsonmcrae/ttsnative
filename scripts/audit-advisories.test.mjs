@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Verify the advisory audit's platform handling and OSV lookup contract.
- * Scope: Small fixtures for both locked Python projects and the independent Designer manifest.
+ * Scope: The Play classpaths, both locked Python projects and the independent Designer manifest.
  * Does NOT belong: Internet access or installing a worker runtime.
  */
 import assert from 'node:assert/strict';
@@ -16,8 +16,14 @@ import {
   pythonInventory,
   pythonPackage,
 } from './lib/advisory-inventory.mjs';
-import { queryInventory, readNpmReport, verifyNpmManifest } from './audit-advisories.mjs';
-import { unresolvedPythonAdvisories, verifyPillowBackport } from './lib/pillow-backport.mjs';
+import {
+  blocksRelease,
+  queryInventory,
+  readNpmReport,
+  verifyNpmManifest,
+} from './audit-advisories.mjs';
+import { unresolvedAdvisories, verifyPillowBackport } from './lib/pillow-backport.mjs';
+import { auditMobile } from './mobile/security.mjs';
 
 const designerTorch = [
   'torch',
@@ -95,10 +101,8 @@ test('recognises only the exact Pillow wheel hashes and the repaired advisory', 
   };
   const verifiedBackport = verifyPillowBackport([pin], manifest);
   const advisories = ['GHSA-rr9w-vmjp-9cg9', 'OTHER-ADVISORY'];
-  assert.deepEqual(unresolvedPythonAdvisories({ advisories, verifiedBackport }), [
-    'OTHER-ADVISORY',
-  ]);
-  assert.deepEqual(unresolvedPythonAdvisories({ advisories }), advisories);
+  assert.deepEqual(unresolvedAdvisories({ advisories, verifiedBackport }), ['OTHER-ADVISORY']);
+  assert.deepEqual(unresolvedAdvisories({ advisories }), advisories);
   assert.throws(() => verifyPillowBackport([], manifest), /every pinned wheel/);
   assert.throws(() => verifyPillowBackport([pin, pin], manifest), /artifact pin/);
   assert.throws(
@@ -114,6 +118,26 @@ test('recognises only the exact Pillow wheel hashes and the repaired advisory', 
     () => verifyPillowBackport([pin], { ...manifest, patchCommit: manifest.sourceCommit }),
     /provenance/,
   );
+});
+
+test('block a Play release on a transitive advisory or missing gated result', async () => {
+  const inventory = auditMobile();
+  const affected = 'androidx.core:core';
+  const results = await queryInventory(inventory, async (queries) => ({
+    results: queries.map((query) =>
+      'package' in query && query.package.name === affected
+        ? { vulns: [{ id: 'TEST-ADVISORY' }] }
+        : {},
+    ),
+  }));
+  assert.deepEqual(
+    new Set(results.filter(blocksRelease).map((item) => item.name)),
+    new Set([affected]),
+  );
+  const [entry] = inventory;
+  assert.ok(entry);
+  assert.ok(blocksRelease({ ...entry, advisories: null }));
+  assert.equal(blocksRelease({ ...entry, gated: false, advisories: ['REPORT-ONLY'] }), false);
 });
 
 test('deduplicates OSV lookups and retains exact local wheels and advisory-only Designer scope', async () => {

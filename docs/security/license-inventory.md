@@ -1,16 +1,31 @@
 # License inventory
 
-> **In short:** the project is MIT. Runtime dependencies are permissive (MIT, BSD, Apache-2.0, PSF,
+> The project is MIT. The [Android Play build](#android-play) also uses Google SDK components.
+> Desktop runtime dependencies are permissive (MIT, BSD, Apache-2.0, PSF,
 > ISC) with two reviewed exceptions used for Kokoro's phonemisation: `phonemizer` and the espeak-ng
 > library bundled by `espeakng-loader`, both GPL-3.0. Model weights are Apache-2.0 (Kokoro) and MIT
 > (Chatterbox), with public-domain voice models from Bryce Beattie (Piper).
 
-The full, generated list of runtime packages and licences is in
+The generated desktop and web inventory is in
 [license-inventory.generated.md](license-inventory.generated.md). The production web build (and the
 `web-ui` archive attached to each release) includes `THIRD-PARTY-LICENSES.md`, written by Vite, with the
 bundled JavaScript packages' licence texts, with the bundled Inter and Literata licence texts in
 `FONT-LICENSES.txt`. Regenerate the dependency inventory with `npm run licenses`. The command fails
 if a dependency has an unknown licence or an unreviewed GPL/AGPL/LGPL licence.
+
+## Android Play
+
+The [Play release lock](../../apps/mobile/android-play/gradle.lockfile) covers the app's compile
+and runtime classpaths. The [Play Billing POM](https://dl.google.com/dl/android/maven2/com/android/billingclient/billing/9.2.1/billing-9.2.1.pom)
+and five Google Play services modules declare the [Android SDK licence](https://developer.android.com/studio/terms).
+Those services are `play-services-base`, `play-services-basement`, `play-services-location`,
+`play-services-places-placereport` and `play-services-tasks`. The other
+locked versions declare Apache-2.0, including `listenablefuture` through its Guava parent.
+The Android Gradle plugin also declares Apache-2.0.
+
+Recheck the Maven metadata and bundled third-party notices when changing the lock. Before store
+distribution, display the applicable [open source notices](https://developers.google.com/android/guides/opensource)
+in the app. The offline Light and test-only Android packages exclude Play Billing and its dependencies.
 
 ## Reviewed exceptions
 

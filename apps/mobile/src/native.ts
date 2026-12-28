@@ -11,6 +11,7 @@ type Plan = 'monthly' | 'annual';
 export type Store = {
   active: boolean;
   supportsPurchases?: boolean;
+  issue?: 'PENDING' | 'BILLING' | 'PRICE' | 'VERIFY' | 'ACK' | 'SUSPENDED';
   prices: Partial<Record<Plan, string>>;
 };
 export type Request =

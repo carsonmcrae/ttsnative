@@ -216,3 +216,35 @@ test('The separate Pro test package shows no billing controls', async ({ page })
   await button(page, 'Save to library').click();
   await expect(button(page, 'Bookmark passage')).toBeEnabled();
 });
+
+test('Play waits for a confirmed purchase and reports pending and acknowledgment retries', async ({
+  page,
+}) => {
+  await button(page, 'Settings').click();
+  await page.getByRole('button', { name: /Annual/ }).click();
+  expect((await sent(page)).at(-1)).toEqual({ action: 'purchase', plan: 'annual' });
+  await notify(page, {
+    event: 'store',
+    completed: 'purchase',
+    store: { active: false, prices: {}, issue: 'PENDING' },
+  });
+  await expect(page.getByRole('alert')).toContainText('pending');
+  await expect(page.getByText('Light', { exact: true })).toBeVisible();
+  await button(page, 'Restore purchases').click();
+  await notify(page, {
+    event: 'store',
+    completed: 'restore',
+    store: { active: false, prices: {}, issue: 'VERIFY' },
+  });
+  await expect(page.getByRole('alert')).toContainText('Could not verify');
+  await expect(button(page, 'Manage subscription')).toHaveCount(0);
+  await notify(page, { event: 'store', store: { active: true, prices: {}, issue: 'ACK' } });
+  await expect(page.getByRole('alert')).toContainText('refund');
+  await button(page, 'Restore purchases').click();
+  await notify(page, { event: 'store', completed: 'restore', store: { active: true, prices: {} } });
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await button(page, 'Manage subscription').click();
+  expect((await sent(page)).at(-1)).toEqual({ action: 'manage' });
+  await notify(page, { event: 'store', completed: 'manage', store: { active: true, prices: {} } });
+  await expect(button(page, 'Manage subscription')).toBeEnabled();
+});
