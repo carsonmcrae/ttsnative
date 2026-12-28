@@ -80,6 +80,19 @@ code units. The limits are 500,000 code units for text, 10,000 bookmarks and 4 M
 Unknown formats and invalid offsets are rejected. This format cannot recover desktop manuscript
 history, formatting, recordings or metadata. Keep the original document and desktop backups.
 
+## Browse a book in Pro
+
+Open a book or start reading a draft. Under **Browse book**, choose **Chapters** for Markdown
+headings or **Bookmarks** for saved passages. Type in **Find in book** to search the whole book
+without matching case. Each matching passage appears once, even if the word occurs twice in it.
+Clear the search or select either list to return to browsing.
+
+Each page shows up to 20 results in reading order. Use the arrows or enter a page number and tap
+**Go**. Selecting a result pauses narration and moves focus to that passage. Tap **Read aloud**
+to continue. **Previous chapter** and **Next chapter** jump to the start of the neighboring chapter.
+If narration was playing, it continues from there. A heading such as `# The journey` starts a chapter.
+Light still offers passage controls and the position slider.
+
 ## Build and check
 
 1. From a clean checkout run `npm ci`, `npm run setup` and `npm run mobile:build`.

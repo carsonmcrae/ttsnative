@@ -6,6 +6,7 @@
  * Does NOT belong: Desktop server calls or access to paired LAN resources.
  */
 
+import { useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   BookOpen,
@@ -21,6 +22,7 @@ import { formatDuration, pluralize } from '../../web/src/lib/format';
 import { maxText, portable, newBook } from './reader';
 import { useReader } from './useReader';
 import { Plans, Controls } from './Options';
+import { BookNavigation } from './BookNavigation';
 import './style.css';
 
 const tabs = [
@@ -30,8 +32,7 @@ const tabs = [
 ] as const;
 type Props = { state: ReturnType<typeof useReader> };
 function BookTools({ state }: Props) {
-  const { book, books, ready, mark, marked, minutes, setMinutes, query, setQuery, rows, playAt } =
-    state;
+  const { book, books, ready, mark, marked, minutes, setMinutes } = state;
   return (
     <>
       {book && books.some((b) => b.id === book.id) && (
@@ -50,23 +51,6 @@ function BookTools({ state }: Props) {
           ))}
         </select>
       </label>
-      <label>
-        Find in book
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
-      </label>
-      {rows
-        .map((p, i) => ({ p, i }))
-        .filter(({ p }) =>
-          query
-            ? p.words.toLowerCase().includes(query.toLowerCase())
-            : p.heading || book?.marks.includes(p.offset),
-        )
-        .slice(0, 50)
-        .map(({ p, i }) => (
-          <button key={p.offset} onClick={() => playAt(i, false)}>
-            {i + 1} · {p.words.slice(0, 70)}
-          </button>
-        ))}
     </>
   );
 }
@@ -103,6 +87,7 @@ function ReadingProgress({ state: { pdf, index, rows } }: Props) {
   );
 }
 function Speak({ state }: Props) {
+  const passage = useRef<HTMLElement>(null);
   const {
     mode,
     title,
@@ -180,7 +165,9 @@ function Speak({ state }: Props) {
               {large ? 'Smaller text' : 'Larger text'}
             </button>
           </div>
-          <article className={large ? 'large' : ''}>{current?.words}</article>
+          <article ref={passage} tabIndex={-1} className={large ? 'large' : ''}>
+            {current?.words}
+          </article>
           <input
             type="range"
             min={0}
@@ -244,7 +231,23 @@ function Speak({ state }: Props) {
         {pro ? 'Save to library' : 'Save to library · Pro'}
       </button>
       <ExportCopy state={state} />
-      {pro && mode === 'read' && <BookTools state={state} />}
+      {pro && mode === 'read' && (
+        <>
+          <BookTools state={state} />
+          <BookNavigation
+            rows={rows}
+            current={index}
+            marks={book?.marks}
+            jump={(target, continueReading) => {
+              playAt(target, continueReading && d.playing);
+              requestAnimationFrame(() => {
+                passage.current?.focus({ preventScroll: true });
+                passage.current?.scrollIntoView({ block: 'start' });
+              });
+            }}
+          />
+        </>
+      )}
     </section>
   );
 }

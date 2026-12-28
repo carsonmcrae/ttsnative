@@ -8,7 +8,7 @@
 
 export const maxText = 500_000;
 export type Book = { id: string; title: string; text: string; cursor: number; marks: number[] };
-type Passage = { offset: number; words: string; heading: boolean };
+export type Passage = { offset: number; words: string; heading: boolean };
 function segmentEnd(rest: string) {
   if (rest.length <= 650) return rest.length;
   const space = rest.lastIndexOf(' ', 650);
@@ -18,7 +18,7 @@ function segmentEnd(rest: string) {
 export function passages(text: string): Passage[] {
   const rows: Passage[] = [];
   for (const line of text.matchAll(/[^\r\n]+/gu)) {
-    const heading = /^#{1,6}\s/u.test(line[0]);
+    let heading = /^#{1,6}\s/u.test(line[0]);
     const pattern = /[^.!?…。！？]+[.!?…。！？]*|[.!?…。！？]+/gu;
     for (const part of line[0].matchAll(pattern)) {
       let rest = part[0];
@@ -26,12 +26,15 @@ export function passages(text: string): Passage[] {
       while (rest.length > 0) {
         const end = segmentEnd(rest);
         const value = rest.slice(0, end);
-        if (value.trim())
+        if (value.trim()) {
           rows.push({
             offset: pos + value.length - value.trimStart().length,
             words: value.trim(),
             heading,
           });
+          // A heading with punctuation or several speech chunks is still one chapter.
+          heading = false;
+        }
         rest = rest.slice(end);
         pos += end;
       }
