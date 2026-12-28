@@ -275,7 +275,7 @@ function App() {
       <header>
         <Volume2 aria-hidden="true" />
         <strong>TTSNative</strong>
-        <span>{pro ? 'Pro' : 'Light'}</span>
+        <span>{pro ? (d.store.supportsPurchases === false ? 'Pro test' : 'Pro') : 'Light'}</span>
       </header>
       {d.error && (
         <aside role="alert">

@@ -14,7 +14,11 @@ def tools = new File(android, "build-tools/36.0.0")
 def release = new JsonSlurper().parse(file("../../../package.json")).version
 def buildNumber = System.getenv("GITHUB_RUN_NUMBER") ?: "1"
 def tool = { name -> new File(tools, name + (File.separator == '\\' ? (name == 'd8' ? '.bat' : '.exe') : '')) }
-def out = layout.buildDirectory.get().asFile
+// A test-only application ID keeps Pro device tests separate from Light and future store data.
+def proPreview = providers.gradleProperty("proPreview").orNull == "true"
+def out = new File(layout.buildDirectory.get().asFile, proPreview ? "test-pro" : "light")
+def sourceManifest = file("AndroidManifest.xml")
+def manifest = proPreview ? new File(out,"AndroidManifest.xml") : sourceManifest
 
 tasks.register("compilePhone", JavaCompile) {
     source = fileTree("src") { include "**/*.java" }
@@ -43,10 +47,15 @@ tasks.register("phoneResources", Exec) {
 tasks.register("linkPhone", Exec) {
     dependsOn "phoneResources"
     doFirst {
+        if (proPreview) {
+            manifest.setText(sourceManifest.getText('UTF-8')
+                .replace('package="com.ttsnative.reader"', 'package="com.ttsnative.reader.testpro"')
+                .replace('android:label="TTSNative"', 'android:label="TTSNative Pro Test" android:testOnly="true"'), 'UTF-8')
+        }
         if (!file("../dist/reader.js").isFile()) throw new GradleException("Build the mobile reader first")
     }
     commandLine tool("aapt2"), "link", "-o", new File(out,"base.apk"), "-I", platform,
-        "--manifest", file("AndroidManifest.xml"), "-A", file("../dist"),
+        "--manifest", manifest, "-A", file("../dist"),
         "--version-name", release, "--version-code", buildNumber, new File(out,"res.zip")
 }
 tasks.register("bundlePhone", Zip) {

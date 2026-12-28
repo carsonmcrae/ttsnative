@@ -16,7 +16,7 @@ These are separate libraries. There is no synchronization service.
 
 One free listing per store keeps existing books in the same app when access changes.
 The two phone targets run the same reader. Pro controls require a current entitlement.
-The iPhone preview uses StoreKit 2. The Android preview currently exposes only Light.
+The iPhone preview uses StoreKit 2. The standard Android preview exposes only Light. A separate test-only app can exercise Pro offline.
 There is no way to buy access in the Android preview. Web tests can simulate both tiers.
 
 Speech uses the system synthesizer in the foreground. Pause restarts the passage on resume.
@@ -58,8 +58,12 @@ history, formatting, recordings or metadata. Keep the original document and desk
    The build generates the icon catalog and version settings from the repository.
 4. For Android use JDK 17, Gradle and the installed Android SDK platform 36 with Build Tools
    36.0.0. Set ANDROID_HOME and run `gradle --offline -p apps/mobile/android assemble`.
-   Sign the resulting TTSNative.apk with an isolated development key for test devices running
-   Android 11 or later. The unsigned APK is a test build output only.
+   For Pro device testing run the same command with `-PproPreview=true`. The APKs are in
+   `apps/mobile/android/build/light` and `apps/mobile/android/build/test-pro`. Sign a copy of
+   each TTSNative.apk with an isolated development key. Install on Android 11 or later with
+   `adb install` for Light or `adb install -t` for the separate test-only package.
+   The latter has its own storage and requires both the test application ID and Android test-only
+   flag. It cannot sell a subscription or transfer Pro access to the standard app.
 
 The Mobile workflow compiles both previews, checks their embedded reader and runs CodeQL.
 Keep shared behavior in `apps/mobile/src` and isolate platform APIs in the two native targets.

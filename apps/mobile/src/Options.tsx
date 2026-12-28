@@ -60,7 +60,9 @@ export function Plans({ device: d }: { device: Device }) {
         Save books on this device, resume where you left off, bookmark passages, search and set a
         sleep timer. Your existing books stay readable and exportable if you stop subscribing.
       </p>
-      {d.store.active ? (
+      {d.store.active && d.store.supportsPurchases === false ? (
+        <p>This test installation previews Pro. There is no charge or subscription.</p>
+      ) : d.store.active ? (
         <button
           disabled={!!d.busy}
           onClick={() => d.request({ action: 'manage' }, 'Opening subscriptions…')}

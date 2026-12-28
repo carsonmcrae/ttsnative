@@ -196,3 +196,19 @@ test('A full library leaves the draft available for export and a safe retry', as
   await expect(button(page, 'Bookmark passage')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
+
+test('The separate Pro test package shows no billing controls', async ({ page }) => {
+  await notify(page, {
+    event: 'store',
+    store: { active: true, supportsPurchases: false, prices: {} },
+  });
+  await expect(page.getByText('Pro test', { exact: true })).toBeVisible();
+  await button(page, 'Settings').click();
+  await expect(page.getByText(/no charge/)).toBeVisible();
+  await expect(button(page, 'Manage subscription')).toHaveCount(0);
+  await expect(button(page, 'Restore purchases')).toHaveCount(0);
+  await button(page, 'Speak').click();
+  await page.getByLabel('Text', { exact: true }).fill('A book to try.');
+  await button(page, 'Save to library').click();
+  await expect(button(page, 'Bookmark passage')).toBeEnabled();
+});

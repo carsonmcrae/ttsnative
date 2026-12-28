@@ -116,7 +116,11 @@ public final class ReaderActivity extends Activity {
     }
 
     private void refresh() throws JSONException {
-        reply(event("store").put("store", new JSONObject().put("active",false).put("supportsPurchases",false).put("prices",new JSONObject())));
+        // Only the separately packaged test-only install can exercise Pro without a store.
+        boolean preview = "com.ttsnative.reader.testpro".equals(getPackageName())
+                && (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_TEST_ONLY) != 0;
+        reply(event("store").put("store", new JSONObject().put("active",preview)
+                .put("supportsPurchases",false).put("prices",new JSONObject())));
     }
 
     // Keep text out of Android's saved-state parcel. A picker can outlive its Activity.

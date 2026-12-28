@@ -48,14 +48,24 @@ jobs:
           build-mode: manual
       - if: matrix.platform == 'Android'
         run: |
-          gradle --no-daemon --offline -p apps/mobile/android assemble
           mkdir -p .tools/mobile
-          cp apps/mobile/android/build/TTSNative.apk .tools/mobile/TTSNative-unsigned.apk
-          apk=.tools/mobile/TTSNative-unsigned.apk
-          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c 4 "$apk"
-          unzip -lv "$apk" resources.arsc | grep -E 'Stored.*resources[.]arsc$'
-          for asset in index.html reader.js reader.css; do
-            unzip -p "$apk" "assets/$asset" | cmp - "apps/mobile/dist/$asset"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          for edition in light test-pro; do
+            gradle --offline -p apps/mobile/android -PproPreview="$([[ "$edition" == test-pro ]] && echo true || echo false)" assemble
+            apk=".tools/mobile/TTSNative-$edition-unsigned.apk"
+            cp "apps/mobile/android/build/$edition/TTSNative.apk" "$apk"
+            "$tools/zipalign" -c 4 "$apk"
+            unzip -lv "$apk" resources.arsc | grep -E 'Stored.*resources[.]arsc$'
+            "$tools/aapt2" dump badging "$apk" > .tools/badging
+            if [[ "$edition" == test-pro ]]; then
+              grep -F "package: name='com.ttsnative.reader.testpro'" .tools/badging
+              "$tools/aapt2" dump xmltree "$apk" --file AndroidManifest.xml | grep 'android:testOnly'
+            else
+              grep -F "package: name='com.ttsnative.reader'" .tools/badging
+            fi
+            for asset in index.html reader.js reader.css; do
+              unzip -p "$apk" "assets/$asset" | cmp - "apps/mobile/dist/$asset"
+            done
           done
       - if: matrix.platform == 'iPhone'
         run: |
