@@ -245,6 +245,7 @@ test('interface cues leave real Kokoro buffering and paused states untouched', a
   await watchCues(page);
   await page.goto('/settings#playback');
   const menuCue = await previewCue(page, 'Menu');
+  const pauseCue = await previewCue(page, 'Pause');
   await interfaceSoundMode(page).selectOption('full');
   const sentence =
     'The old ferry crossed the gray water while Mara watched the lighthouse from the upper deck, waiting for the bell that announced the end of the journey.';
@@ -286,10 +287,20 @@ test('interface cues leave real Kokoro buffering and paused states untouched', a
   }
   expectNarrationAudio(await firstAudio);
   await expect.poll(async () => (await narration()).time).toBeGreaterThan(0);
+  const beforePause = (await playedCues(page)).length;
   await player.getByRole('button', { name: 'Pause', exact: true }).click();
   await expect.poll(async () => (await narration()).paused).toBe(true);
-  // A just-started Pause cue can intentionally coalesce an ordinary mixer click.
-  await expect.poll(async () => (await playedCues(page)).every(({ ended }) => ended)).toBe(true);
+  // The Pause cue starts in a later task. Earlier cues can all be finished before it even starts.
+  // Opening the mixer during Pause intentionally coalesces the click.
+  await expect
+    .poll(async () => {
+      const cues = await playedCues(page);
+      return (
+        cues.slice(beforePause).some(({ fingerprint }) => fingerprint === pauseCue) &&
+        cues.every(({ ended }) => ended)
+      );
+    })
+    .toBe(true);
   const paused = await narration();
   await soundDuringMixer();
   expect(await narration()).toEqual(paused);

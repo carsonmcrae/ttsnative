@@ -13,3 +13,4 @@ android: changed
 ## Technical
 
 - Let the internal Light and Pro readers keep narrating locally when the screen locks. Give listeners system controls, pause on audio interruptions and keep the Pro sleep timer active without the web view.
+- Verify the desktop player stays paused while opening the mixer by waiting for its Pause sound to finish.
