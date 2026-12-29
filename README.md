@@ -101,7 +101,8 @@ awaiting release. See the [version history](docs/releases/) for details.
   describes a sound, for you to preview, accept or dismiss, or add your own from a bundled library;
   they play beside the narration with their own volume. Found with word rules on your computer, not a
   language model.
-- **Pronunciation dictionary** — teach every voice how to say character names and unusual words; only the
+- **Pronunciation dictionary** — teach every voice how to say character names and unusual words, by
+  spelling, by picking the vowel you hear or with IPA; only the
   sentences that contain a changed word are regenerated.
 - **Reads while it generates audio** — TTSNative generates and caches the next few sentences as you
   listen, so you can start a long book without rendering the whole file first.

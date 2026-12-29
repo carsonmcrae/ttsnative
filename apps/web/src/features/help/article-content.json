@@ -150,21 +150,23 @@
     {
       "id": "pronunciations",
       "title": "Fix how a word is pronounced",
-      "summary": "Keep the original text and teach the reading voice a sounds-like spelling.",
-      "terms": "pronunciation mispronounce phonetic sounds like dictionary name word accent spell correction speech",
+      "summary": "Keep the original text and teach the voice a sounds-like spelling or the exact sounds.",
+      "terms": "pronunciation mispronounce phonetic IPA alphabet vowel stress exact sounds like dictionary name word accent spell correction speech",
       "target": "pronunciation",
       "steps": [
         "Select a word or short phrase in the reader and choose Fix pronunciation. Type a spelling that sounds the way you want it read.",
+        "If no spelling comes out right, open Choose the exact sounds. Change a vowel from the list, such as “oh, as in go”, or type the word in the phonetic alphabet (IPA).",
         "Compare the original and corrected samples before saving. Save the rule for this document or for the whole library.",
         "Open Settings → Pronunciation to search, edit or remove saved rules. Use case matching if uppercase letters should sound different.",
         "On the host computer, use Dictionary tools to download library-wide rules as JSON and import them on another TTSNative installation. Import keeps existing rules and skips duplicates.",
         "Use Clear library dictionary to remove all library-wide rules after reviewing the count. Download a copy first if you want to restore them later. Rules for a single document stay with it."
       ],
-      "example": "For a character named Siofra, try SHEE-frah and preview the result in the voice used for that book.",
+      "example": "For a character named Siofra, try SHEE-frah and preview the result in the voice used for that book. For a name that rhymes with “stove”, type dove, open Choose the exact sounds and change the vowel to “oh, as in go”.",
       "related": ["character-casting", "reading-and-listening"],
       "troubleshooting": [
         "If a rule has no effect, check its spelling, case setting and document scope.",
-        "If the pronunciation sounds awkward, simplify the spelling and preview it again in the selected reading voice."
+        "If the pronunciation sounds awkward, simplify the spelling and preview it again in the selected reading voice.",
+        "Built-in voices follow exact sounds. A cloned or designed voice reads a spelling instead: choose another one from the list under Choose the exact sounds until it says the word right."
       ],
       "media": {
         "id": "pronunciations",

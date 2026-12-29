@@ -61,7 +61,7 @@ _ROUTES: dict[str, dict[str, tuple[str, ...]]] = {
     },
     "/api/pronunciations": {
         "GET": ("",),
-        "POST": ("",),
+        "POST": ("", "/sounds"),
         "PUT": (_ITEM_PATH,),
         "DELETE": (_ITEM_PATH,),
     },

@@ -53,6 +53,7 @@ class FakeEngine:
         self.id = engine_id
         self.ready = ready
         self.cloning = cloning
+        self.exact_sounds = False  # follows chosen sounds, as the real Kokoro and Piper do
         self.update_available = False
         self.damaged: list[str] = []  # model files a real engine would report as failing verification
         self.calls: list[tuple[str, str, float, Path | None]] = []
@@ -74,6 +75,7 @@ class FakeEngine:
             if self.damaged
             else "",
             supports_cloning=self.cloning,
+            exact_sounds=self.exact_sounds,
             controls=[],
             languages=["English"],
             sample_rate=SAMPLE_RATE,

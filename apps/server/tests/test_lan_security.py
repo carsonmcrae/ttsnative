@@ -52,6 +52,7 @@ REACHABLE = {
     "GET /api/lan/device", "POST /api/lan/pair",
     "GET /api/preferences/dialogue", "PUT /api/preferences/dialogue", "PATCH /api/preferences/dialogue",
     "GET /api/pronunciations", "POST /api/pronunciations", "PUT /api/pronunciations/{rule_id}",
+    "POST /api/pronunciations/sounds",  # looks a word up; hearing it stays on the computer
     "DELETE /api/pronunciations/{rule_id}", "GET /api/cast-presets",
     "GET /api/exports", "POST /api/exports", "GET /api/exports/queue", "GET /api/exports/{job_id}",
     "GET /api/exports/history", "GET /api/exports/{job_id}/download",

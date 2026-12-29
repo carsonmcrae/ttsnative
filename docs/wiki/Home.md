@@ -25,7 +25,8 @@ source.
    or [the Windows app](Windows-App): what it includes, where your data is, updates and uninstalling.
 2. [Getting Started](Getting-Started): from first launch to hearing narration.
 3. [Reading Documents](Reading-Documents): formats, limits, chapters, navigation, the library and the
-   included books. [Proofreading](Proofreading) covers sentence corrections, replay and text export.
+   included books. [Proofreading](Proofreading) covers sentence corrections, replay and text export,
+   and [Pronunciation](Pronunciation) how to fix a name a voice says wrongly.
 4. [Background Music](Background-Music) and [Sound Effects](Sound-Effects): optional sound beside the
    narration.
 5. [Voices](Voices): the built-in voices, quality grades and comparing them.

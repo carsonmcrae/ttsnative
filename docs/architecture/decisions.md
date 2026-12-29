@@ -741,9 +741,10 @@ verification limits of an on-device subscription without a hosted service.
 - **Trade-offs.** Editing a sentence re-voices the rest of its paragraph. A mistake can carry into the
   next sentence, so the check for copied speech has to cover the earlier tokens too.
 
-## ADR-31: Voice cloning without PyTorch (proposed)
+## ADR-31: Voice cloning without PyTorch is not pursued for now
 
-- **Status.** Proposed. A trial outside the app; nothing in the app uses it.
+- **Status.** Set aside (2026-12-29). No engine in the listening tests was clearly better than the current one,
+  so the voice engine stays as it is. This was a trial outside the app; nothing in the app uses it.
 - **Context.** Voice cloning installs a separate Python with PyTorch, about 4.6 GB. Resemble AI publishes
   Chatterbox Turbo for ONNX Runtime, which the server already has.
 - **Evidence (2026-12-29).** Turbo ran on ONNX Runtime and NumPy alone, from the same conditioning values the app
@@ -757,5 +758,32 @@ verification limits of an on-device subscription without a hosted service.
   still come from PyTorch packages; it must not ship without the watermark. Fine-tunes would have to be
   merged into the 4-bit weights, which is untested, and training one still needs PyTorch. It is slower than
   real time on a processor, and it hasn't been tried on a graphics card.
-- **Proposal.** Offer it as the option for computers without an NVIDIA card, and keep PyTorch for cards and
+- **If it is picked up again.** Offer it as the option for computers without an NVIDIA card, and keep PyTorch for cards and
   fine-tuning. Compare it by ear before any of that.
+
+## ADR-32: A pronunciation can hold exact sounds, and always keeps a spelling
+
+- **Context.** A respelling is a guess at what a voice will do with letters, and some words have no spelling that
+  works ([issue 225](https://github.com/carsonmcrae/ttsnative/issues/225): a name that sounds like the past
+  tense "dove"). Kokoro and Piper read phonemes, and since ADR-29 the app makes those itself. Chatterbox
+  reads only letters, so cloned and designed voices can't follow phonemes at all.
+- **Decision.** A rule may have `ipa` beside `say_as`. An engine that declares `exact_sounds` gets the sounds; every
+  other engine reads `say_as`. Choosing sounds also fills in a spelling: `pronunciation/spelling.py` builds English
+  spellings from the sounds, keeps those eSpeak reads back correctly and lists up to five to hear, because a
+  cloned voice still has the last word. People choose vowels by example words, or type IPA.
+- **How the sounds travel.** The spoken text carries a stand-in word followed by the sounds between two
+  code points Unicode reserves for internal use (`engines/exact_sounds.py`). Text rules and eSpeak see an
+  ordinary word, so "Dr." before it and the words around it are read as usual, and possessives get the
+  right ending. The spoken text is part of the cache key, so only affected sentences are made again.
+- **Storage.** `pronunciation_sounds` is a table beside the numbered schema, which stays at 28: versions from
+  2.6.0 open the library, ignore the table and read the spelling. The table records the spelling its sounds were
+  saved with. If an earlier version changes the spelling, the old sounds stop applying. The portable
+  dictionary uses format version 2 only when a rule has sounds.
+- **Evidence (2026-12-29, automatic measures only).** A cloned voice given "DHOV" came closest to the wanted vowel
+  in 2 of 12 clips, given the obvious respelling "dohv" in 2 of 12, and given the first suggestion,
+  "doave", in 11 of 12. The measure itself is right about four times in five. For six names,
+  the first suggestion had the wanted vowel in 88 % of clips and the name as written in 79 %.
+  Nobody has judged these by ear.
+- **Not done.** Recording a word and having the app work out its sounds. The trial above names the wrong
+  vowel too often to be offered as the answer. The recording stays what it was: something to compare
+  with by ear. [Backlog](../backlog.md)

@@ -3,7 +3,8 @@
 """Purpose: Turn text into the phonemes a voice model reads, with the bundled eSpeak NG library.
 
 Scope: Loads the library once, chooses a language and returns IPA with stress marks, keeping the text's
-punctuation, which eSpeak drops and the models read as pauses and intonation. eSpeak holds one
+punctuation, which eSpeak drops and the models read as pauses and intonation. A word whose exact sounds
+were chosen (``exact_sounds.py``) keeps them, while the words around it are read as usual. eSpeak holds one
 process-wide state, so every call shares a lock.
 Does NOT belong: The models' phoneme vocabularies (``kokoro_model.py``, ``piper.py``) or rewriting text
 for reading aloud (``synthesis/english.py``).
@@ -16,6 +17,8 @@ import re
 import threading
 from functools import lru_cache
 
+from ltts.engines import exact_sounds
+
 # speak_lib.h: AUDIO_OUTPUT_RETRIEVAL never opens a sound device; the initialise option makes a failure
 # return instead of ending the process; UTF-8 text in; IPA out.
 _AUDIO_OUTPUT_RETRIEVAL = 1
@@ -24,7 +27,7 @@ _CHARS_UTF8 = 1
 _PHONEMES_IPA = 0x02
 _LONGEST_PATH = 1024
 _BREAKS = ";:,.!?¡¿—…"  # these end a clause; quotes and brackets don't, so words still link across them
-_MARKS = _BREAKS + '"«»“”(){}[]'
+_MARKS = _BREAKS + '"«»“”(){}[]' + exact_sounds.MARKS
 # Runs of punctuation with the spaces around them, except the point or comma inside a number.
 _PUNCTUATION = re.compile(rf"(?:\s*(?!(?<=\d)[.,]\d)[{re.escape(_MARKS)}]\s*)+")
 _lock = threading.Lock()
@@ -124,4 +127,7 @@ def phonemes(text: str, language: str) -> str:
             if library.espeak_SetVoiceByProperties(ctypes.byref(_VoiceProperties(languages=language.encode()))) != 0:
                 raise ValueError(f"eSpeak NG has no voice for {language}.")
             _language.append(language)
-        return " ".join(filter(None, (_line(library, line) for line in text.split("\n"))))
+        text, sounds = exact_sounds.take_out(text, language)
+        return exact_sounds.put_back(
+            " ".join(filter(None, (_line(library, line) for line in text.split("\n")))), sounds
+        )

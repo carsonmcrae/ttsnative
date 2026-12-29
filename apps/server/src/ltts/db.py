@@ -3,7 +3,8 @@
 """Purpose: SQLite persistence primitives: connections and forward-only schema migrations.
 
 Scope: Short-lived connections (safe across request and worker threads) with WAL, foreign keys and
-a busy timeout; ordered migrations tracked by ``PRAGMA user_version``.
+a busy timeout; ordered migrations tracked by ``PRAGMA user_version``, and optional tables beside them that
+earlier versions ignore.
 Does NOT belong: Domain queries — each feature owns its repository module.
 """
 
@@ -399,6 +400,20 @@ MIGRATIONS: tuple[str, ...] = (
     "ALTER TABLE document_details ADD COLUMN language TEXT;",
 )
 
+# Tables added since schema 28 that an earlier version can safely ignore. They are created beside the numbered
+# schema, which stays at 28, so every version from 2.6.0 can still open and edit the library.
+ADDITIONS: tuple[str, ...] = (
+    # The exact sounds (IPA) chosen for a pronunciation. ``say_as`` is the spelling they were saved with: when an
+    # earlier version changes a rule's spelling, sounds chosen for the old one no longer apply.
+    """
+    CREATE TABLE IF NOT EXISTS pronunciation_sounds (
+        rule_id TEXT PRIMARY KEY REFERENCES pronunciations(id) ON DELETE CASCADE,
+        say_as TEXT NOT NULL,
+        ipa TEXT NOT NULL
+    )
+    """,
+)
+
 
 def _configure(conn: sqlite3.Connection) -> None:
     conn.row_factory = sqlite3.Row
@@ -415,6 +430,9 @@ class Database:
     def migrate(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         migrate(self.path, MIGRATIONS)
+        with self.connect() as conn:
+            for table in ADDITIONS:
+                conn.execute(table)
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:

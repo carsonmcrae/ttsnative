@@ -76,7 +76,7 @@ def test_clear_requires_current_snapshot_and_keeps_document_rules(client: TestCl
 @pytest.mark.parametrize(
     "bad",
     [
-        {"version": 2},
+        {"version": 3},
         {"format": "unrelated"},
         {"extra": True},
         {"rules": [{"word": "doc only", "sayAs": "word", "documentId": "0" * 32}]},

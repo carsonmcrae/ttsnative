@@ -45,7 +45,7 @@ Before LAN mode turns on, TTSNative checks that the chosen network is one you tr
 A paired device may:
 
 - read and listen, and use bookmarks;
-- change reading preferences and pronunciations;
+- change reading preferences and pronunciations, and look up the sounds of a word;
 - add and edit documents (details, covers, section titles and starts, cleanup, which can be undone)
   and style sentences;
 - start, pause, resume and download exports.

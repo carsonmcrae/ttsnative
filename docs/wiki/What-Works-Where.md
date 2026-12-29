@@ -37,6 +37,7 @@ limits, and the app says so on the phone (for example, **Do this on the computer
 | Background music and the audio mixer (plays on the device you're using)  | ✓           | ✓                       | ✓               | –       |
 | Dialogue review and custom dialogue tags                                 | ✓           | ✓                       | ✓               | –       |
 | Pronunciation rules: add, change, remove                                 | ✓           | ✓                       | ✓               | –       |
+| Pronunciation: choose exact sounds or type IPA                           | ✓           | ✓                       | ✓               | –       |
 | Pronunciation: hear a word before saving the rule                        | ✓           | ✓                       | ✗ (4)           | –       |
 
 Playback preferences (voice, speed, pace, export format) and pronunciations are kept by the server,

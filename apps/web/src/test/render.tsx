@@ -153,6 +153,7 @@ export const kokoro = (overrides: Partial<EngineInfo> = {}): EngineInfo => ({
   status: 'ready',
   statusMessage: 'Ready',
   supportsCloning: false,
+  exactSounds: true,
   controls: [],
   languages: ['English (US)'],
   sampleRate: 24000,

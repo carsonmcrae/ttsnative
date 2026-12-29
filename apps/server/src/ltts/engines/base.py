@@ -109,6 +109,7 @@ class EngineInfo(ApiModel):
     # Why this PC can never install it (Windows in S mode); shown in place of the install button.
     blocked_reason: str | None = None
     performance: EnginePerformance | None = None
+    exact_sounds: bool = False  # its voices follow chosen sounds (IPA); the others read a word's spelling
     damaged_files: list[str] = Field(
         default_factory=list
     )  # model files that are missing, incomplete or fail their checksum

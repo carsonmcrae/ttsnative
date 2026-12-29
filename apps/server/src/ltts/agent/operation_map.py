@@ -210,6 +210,7 @@ OPERATIONS = (
     Operation("pronunciation_dictionary_export", "GET", "/api/pronunciation-dictionary", "read"),
     Operation("pronunciation_dictionary_import", "POST", "/api/pronunciation-dictionary/import", "confirm"),
     Operation("pronunciation_dictionary_clear", "POST", "/api/pronunciation-dictionary/clear", "confirm"),
+    Operation("pronunciations_sounds", "POST", "/api/pronunciations/sounds", "read"),
     Operation("pronunciations_preview", "POST", "/api/pronunciation-preview", "read"),
     Operation("effects_library", "GET", "/api/sound-effects/library", "read"),
     Operation("effects_list", "GET", "/api/documents/{document_id}/sound-effects", "read"),

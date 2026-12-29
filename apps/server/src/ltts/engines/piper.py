@@ -175,6 +175,7 @@ class PiperEngine(Engine):
             status=status,
             status_message=message,
             supports_cloning=False,
+            exact_sounds=True,
             controls=[SPEAKING_PACE],
             languages=[pack.language],
             sample_rate=SAMPLE_RATE,

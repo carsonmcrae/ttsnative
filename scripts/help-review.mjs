@@ -62,7 +62,7 @@ const TOPICS = [
   {
     id: 'pronunciations',
     sources: /^features\/(?:pronunciation\/|reader\/DocumentText)/,
-    guides: ['docs/wiki/Reading-Documents.md', 'docs/wiki/Settings-and-Models.md'],
+    guides: ['docs/wiki/Pronunciation.md', 'docs/wiki/Settings-and-Models.md'],
   },
   {
     id: 'audiobook-exports',
