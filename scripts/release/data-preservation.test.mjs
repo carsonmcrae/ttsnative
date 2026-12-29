@@ -111,6 +111,14 @@ function input(changes = {}, changedRun = 'nsis', upgrade = publishedUpgrade) {
   return {
     version: to,
     previous: from,
+    readPublished: (/** @type {string} */ tag, /** @type {string} */ path) => {
+      assert.equal(tag, 'refs/tags/v' + from);
+      assert.equal(path, 'docs/readiness/' + from + '/data-preservation.json');
+      // Script checks also run on shallow checkouts. Bind the prior report to the fixture EXE.
+      const report = JSON.parse(readFileSync(new URL('../../' + path, import.meta.url), 'utf8'));
+      report.candidatePackages.nsis = hex;
+      return JSON.stringify(report);
+    },
     candidateMatches: (/** @type {string} */ id) => id === commit,
     published: { latestDirect: from, installers: { ...published.installers, [from]: hex } },
     reportText: JSON.stringify({
@@ -140,6 +148,76 @@ function input(changes = {}, changedRun = 'nsis', upgrade = publishedUpgrade) {
 
 test('validates the direct upgrade boundaries before the Store accepts the upload', () => {
   assert.equal(dataPreservationVerdict(input()).ok, true);
+});
+
+test('focused trials still require one hash-bound, installed, restored upgrade and a reviewed scope', () => {
+  const upgrade = { from: '2.9.0', to: '2.10.0', sourceSchema: 28, targetSchema: 28 };
+  const { checks } = evidence();
+  for (const key of [
+    'migrationInterruptionRecovered',
+    'insufficientSpaceHandled',
+    'failedLaunchRecovered',
+    'installerRollbackVerified',
+  ])
+    delete checks[key];
+  /** @param {Record<string,unknown>} [result] @param {Record<string,unknown>} [overrides] */
+  function focused(result = {}, overrides = {}) {
+    const trial = input({ checks, ...result }, 'nsis', upgrade);
+    const report = JSON.parse(trial.reportText);
+    return {
+      ...trial,
+      fullTrialReason: () => null,
+      reportText: JSON.stringify({
+        ...report,
+        runs: { nsis: report.runs.nsis },
+        trialScope: 'focused',
+        scopeReason: 'Library selection only.',
+        featureCheck: 'Selected two matches and reopened both after restore.',
+        ...overrides,
+      }),
+    };
+  }
+  const trial = focused();
+  assert.equal(dataPreservationVerdict(trial).ok, true);
+  for (const report of [
+    null,
+    '{',
+    JSON.stringify({ format: 3, targetSchema: 28, candidatePackages: { nsis: submission } }),
+    JSON.stringify({ format: 3, targetSchema: 27, candidatePackages: { nsis: hex } }),
+    JSON.stringify({ format: 3, targetSchema: '28', candidatePackages: { nsis: hex } }),
+  ]) {
+    assert.equal(dataPreservationVerdict({ ...trial, readPublished: () => report }).ok, false);
+  }
+  for (const key of [...Object.keys(checks), 'installerRollbackVerified']) {
+    assert.equal(
+      dataPreservationVerdict(focused({ checks: { ...checks, [key]: false } })).ok,
+      false,
+      key,
+    );
+  }
+  for (const override of [
+    { scopeReason: ' ' },
+    { featureCheck: null },
+    { trialScope: 'skip' },
+    { trialScope: 'full' },
+    { trialScope: undefined },
+    { targetSchema: 29 },
+    { runs: {} },
+  ])
+    assert.equal(dataPreservationVerdict(focused({}, override)).ok, false);
+  for (const result of [
+    { method: 'simulation' },
+    { candidatePackageSha256: hex },
+    { comparisons: {} },
+    { migrationPath: [27, 28] },
+  ])
+    assert.equal(dataPreservationVerdict(focused(result)).ok, false);
+  assert.equal(dataPreservationVerdict({ ...trial, fullTrialReason: undefined }).ok, false);
+  assert.equal(
+    dataPreservationVerdict({ ...trial, fullTrialReason: () => 'Installer changed.' }).ok,
+    false,
+  );
+  assert.equal(dataPreservationVerdict({ ...trial, readEvidence: () => null }).ok, false);
 });
 
 test('requires the published 2.5.0 library to start at schema 25 in a 2.6.0 trial', () => {

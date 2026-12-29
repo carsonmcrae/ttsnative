@@ -157,14 +157,15 @@ function copyMedia(out, guides) {
 
 /** @param {string} out @param {string} base @param {(html: string, page: string) => string} fill @param {boolean} writersPublished */
 function renderSections(out, base, fill, writersPublished) {
-  const blogBack = readFileSync(
-    path.join(repoRoot, 'site', 'partials', 'blog-back.html'),
-    'utf8',
-  ).trimEnd();
-  const blogCredit = readFileSync(
-    path.join(repoRoot, 'site', 'partials', 'blog-credit.html'),
-    'utf8',
-  ).trimEnd();
+  /** @param {string} name */
+  const partial = (name) =>
+    readFileSync(
+      path.join(repoRoot, 'site', 'partials', 'blog-' + name + '.html'),
+      'utf8',
+    ).trimEnd();
+  const blogBack = partial('back');
+  const blogCredit = partial('credit');
+  const dialogue = partial('dialogue');
   const sections = [
     {
       page: 'features/index.html',
@@ -186,7 +187,7 @@ function renderSections(out, base, fill, writersPublished) {
       page: 'blog/index.html',
       title: 'TTSNative Blog',
       description:
-        'Practical notes on browser text-to-speech, offline reading and audiobook export.',
+        'Practical text-to-speech tips for writers and readers. Proofread drafts aloud, read documents offline, and make audiobooks.',
       kind: /** @type {const} */ ('collection'),
     },
     {
@@ -196,12 +197,19 @@ function renderSections(out, base, fill, writersPublished) {
         'Why Carson McRae built a free offline text-to-speech app for PDFs, EPUBs and drafts.',
       kind: /** @type {const} */ ('blog'),
     },
+    {
+      page: 'blog/proofread-dialogue-aloud/index.html',
+      title: 'Do your characters sound too alike? Read the scene aloud',
+      description:
+        'Hear whether two characters speak in the same rhythm. Try a short before-and-after scene and use text-to-speech to spot dialogue worth revising.',
+      kind: /** @type {const} */ ('blog'),
+    },
   ];
   sections.push({
     page: 'blog/read-your-writing-aloud/index.html',
-    title: 'How to proofread by listening to your writing aloud',
+    title: 'Read your draft aloud to check tone and flow',
     description:
-      'Catch repeated words, awkward sentences, and stiff dialogue by listening to your draft with free text-to-speech.',
+      'Hear how a message sounds before you send it. Use free text-to-speech to check tone, catch repeated words, and proofread longer drafts.',
     kind: 'blog',
   });
   const writersPost = 'blog/tts-for-writers/index.html';
@@ -221,7 +229,8 @@ function renderSections(out, base, fill, writersPublished) {
   return sections.map((post) => {
     const template = readFileSync(path.join(out, post.page), 'utf8')
       .replaceAll('<!-- blog:back -->', () => blogBack)
-      .replaceAll('<!-- blog:credit -->', () => blogCredit);
+      .replaceAll('<!-- blog:credit -->', () => blogCredit)
+      .replaceAll('<!-- blog:dialogue -->', () => dialogue);
     const html = fill(template, post.page);
     const discovered = fillPageDiscovery(html, base, post);
     return {

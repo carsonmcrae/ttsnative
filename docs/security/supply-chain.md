@@ -315,6 +315,9 @@ checks before distributing native builds.
 | [RUSTSEC-2026-0370](https://rustsec.org/advisories/RUSTSEC-2026-0370.html) | `zvariant` 5.15.0 through `zbus`, `zbus_macros` and `zbus_names`                                       | Unmaintained D-Bus wire library. It moved into `zbus` 6 as `wire`. Both plugin paths must migrate.                                                                                                                                                                                                       |
 | [RUSTSEC-2026-0372](https://rustsec.org/advisories/RUSTSEC-2026-0372.html) | `zvariant_derive` 5.15.0 through `zvariant`                                                            | Unmaintained build dependency for D-Bus derives. The macros moved into `zbus` 6. Both plugin paths must migrate.                                                                                                                                                                                         |
 
+See the [current four findings and backport timeline](dependency-tracking.md#scorecard-28-on-december-27-2026)
+for the December 29 recheck. The table above describes the earlier scan.
+
 `tauri-plugin-opener` 2.7.3 brings in D-Bus on Linux/BSD. `tauri-plugin-single-instance` 2.5.5 brings it
 in on Linux. Both currently require `zbus` 5.x. Follow the
 [upstream migration](https://github.com/tauri-apps/plugins-workspace/issues/3716) and validate opener

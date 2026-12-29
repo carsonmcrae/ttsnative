@@ -15,6 +15,7 @@ import { combineSections, nextVersion, readChanges } from '../lib/changes.mjs';
 import { releaseTags } from '../lib/git.mjs';
 import { repoRoot } from '../lib/paths.mjs';
 import { strongestBump } from '../lib/semver.mjs';
+import { fullTrialReason } from './trial-scope.mjs';
 
 const current = /** @type {{ version: string }} */ (
   JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8'))
@@ -24,12 +25,16 @@ const bump = strongestBump(changes.map((change) => change.bump));
 const next = bump === 'none' ? null : nextVersion(current, changes);
 const newestTag = releaseTags()[0];
 const tagLabel = newestTag ? `v${newestTag}` : 'none found';
+const full = newestTag
+  ? fullTrialReason(newestTag, next ?? current, 'HEAD')
+  : 'No published tag found.';
 const lines = [
   `## TTSNative release status`,
   '',
   `- Version in the repository: **${current}** (newest release tag: ${tagLabel})`,
   `- Pending change files: **${changes.length}** (strongest bump: ${bump})`,
   `- Next release: **${next ?? 'nothing to release yet'}**`,
+  `- Windows trials at committed HEAD: ${full ? 'full required. ' + full : 'focused eligible after risk review and schema confirmation.'}`,
   `- This build: \`${buildVersion()}\``,
   '',
   ...changes.map(

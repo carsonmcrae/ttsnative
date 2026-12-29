@@ -1,6 +1,6 @@
 # Purpose: Heavyweight verification with real models: inference tests and Playwright journeys.
 # Scope: Downloads the pinned Kokoro model (cached between runs by manifest hash), runs the
-#   `inference` pytest marker and the Playwright suite in Chromium/Firefox/WebKit/mobile emulation.
+#   `inference` pytest marker once and all Playwright tests across three isolated runners.
 #   The optional Chatterbox engine is not installed here (multi-GB); its UI path is still exercised.
 # Does NOT belong: The fast PR gate (ci.yml).
 name: Inference & E2E
@@ -19,6 +19,10 @@ concurrency:
 
 jobs:
   e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -33,7 +37,8 @@ jobs:
           key: models-${{ hashFiles('apps/server/src/ltts/modelstore/manifest.json') }}
       - name: Bootstrap with the default model (SHA-256 verified)
         run: node scripts/setup.mjs
-      - run: npm run test:inference
+      - if: matrix.shard == 3
+        run: npm run test:inference
       - run: npx playwright install --with-deps chromium firefox webkit
       # A hosted Linux runner has no sound card. Firefox needs an output device
       # for the Web Audio clock to advance through fades and scheduled stops.
@@ -44,10 +49,10 @@ jobs:
           pactl load-module module-null-sink sink_name=ttsnative_ci rate=48000
           pactl set-default-sink ttsnative_ci
           test "$(pactl get-default-sink)" = ttsnative_ci
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: playwright-report
           retention-days: 7

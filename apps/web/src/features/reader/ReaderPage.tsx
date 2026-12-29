@@ -23,6 +23,7 @@ import { useFailedAgentRead } from '@/features/agent/useAgentRead';
 import { useEffectLabels } from '@/features/sfx/useEffectLabels';
 import { AdjustSectionDialog } from './AdjustSectionDialog';
 import { ImmersiveHeader, ImmersivePreferences } from './ImmersiveControls';
+import { useProofreading } from './Proofreading';
 import { ReaderChrome } from './ReaderChrome';
 import { ReaderDocumentTools } from './ReaderDocumentTools';
 import { ReaderPanels } from './ReaderPanels';
@@ -94,6 +95,7 @@ function Reader(props: Readonly<ReaderProps>) {
     onBeforeOpen: closeContents,
   });
   const { bookmarked, styled, effectLabels } = useReaderMarks(doc.id, playback.styleByIndex);
+  const proof = useProofreading(doc, tools, playback);
 
   /** Show a sentence and move the playback position to it (from contents, bookmarks or search). */
   const jumpTo = (segmentIndex: number, sectionIndex: number) => {
@@ -173,9 +175,15 @@ function Reader(props: Readonly<ReaderProps>) {
           onCorrectSpeaker={speakerCorrection.open}
           onAdjust={() => setAdjusting(doc.sections[viewed])}
           documentTools={
-            tools.local ? <DocumentToolButtons sectionIndex={viewed} onOpen={tools.open} /> : null
+            tools.local ? (
+              <>
+                {proof.toggle}
+                <DocumentToolButtons sectionIndex={viewed} onOpen={tools.open} />
+              </>
+            ) : null
           }
         />
+        {proof.panel}
         <ReaderNarrationText
           key={viewed}
           textRoot={textRoot}
@@ -194,7 +202,7 @@ function Reader(props: Readonly<ReaderProps>) {
           commentIndicators={tools.indicators}
           onOpenComment={tools.openComments}
           autoScroll={preferences.data?.autoScroll ?? true}
-          onSelect={playback.playFrom}
+          onSelect={proof.select ?? playback.playFrom}
           onNarrationChanged={playback.narrationChanged}
           controls={{
             styles: playback.styleByIndex,

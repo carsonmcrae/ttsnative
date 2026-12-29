@@ -248,6 +248,15 @@ test('the production-mode build keeps new claims gated and advertises all three 
   const features = readFileSync(path.join(output, 'features', 'index.html'), 'utf8');
   const sitemapXml = readFileSync(path.join(output, 'sitemap.xml'), 'utf8');
   const blog = readFileSync(path.join(output, 'blog', 'index.html'), 'utf8');
+  const dialoguePost = readFileSync(
+    path.join(output, 'blog', 'proofread-dialogue-aloud', 'index.html'),
+    'utf8',
+  );
+  assert.ok(linkDestinations(blog).has('proofread-dialogue-aloud/'));
+  for (const page of [blog, dialoguePost]) assert.match(page, /Owen tucked the flashlight/);
+  assert.ok(sitemapXml.includes('<loc>' + base + '/blog/proofread-dialogue-aloud/</loc>'));
+  assert.match(dialoguePost, /"@type": "BlogPosting"/);
+  assert.doesNotMatch(dialoguePost, /dialogue-tags\.webp|Review dialogue shows Mira/);
   assert.doesNotMatch(blog, /tts-for-writers/);
   assert.doesNotMatch(sitemapXml, /tts-for-writers/);
   assert.throws(() => readFileSync(path.join(output, 'blog', 'tts-for-writers', 'index.html')));
@@ -323,6 +332,14 @@ test('the offline preview shows the Store, public installer, and source options'
   const output = buildWebsite(out, setup);
   const pages = readInstallPages(output);
   const { install, download } = pages;
+  const dialoguePost = readFileSync(
+    path.join(output, 'blog', 'proofread-dialogue-aloud', 'index.html'),
+    'utf8',
+  );
+  assert.match(dialoguePost, /dialogue-tags\.webp/);
+  assert.ok(readFileSync(path.join(output, 'tutorials', 'dialogue-tags.webp')).length > 0);
+  assert.ok(linkDestinations(dialoguePost).has(base + '/#try'));
+  assert.ok(linkDestinations(dialoguePost).has(base + '/guides/character-voices/'));
   assertInstallRoutes(pages, 'https://ttsnative.com/download/');
   assert.match(install, /git clone/);
   assert.doesNotMatch(install, /there's no installer|TTSNative-Setup-.*\.exe/);

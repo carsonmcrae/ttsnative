@@ -46,6 +46,31 @@ function loadFile(
   }
 }
 
+function revisedPassage(
+  text: string,
+  title: string,
+  current: ReturnType<typeof passages>[number],
+  value: string,
+  { book, books }: Pick<ReturnType<typeof useShelf>, 'book' | 'books'>,
+  pdf: ReturnType<typeof pdfPages> | undefined,
+) {
+  const start = current.offset;
+  const end = start + current.words.length;
+  const revised = text.slice(0, start) + value + text.slice(end);
+  const delta = value.length - current.words.length;
+  const shift = (offset: number) => (offset >= end ? offset + delta : Math.min(offset, start));
+  const updated = passages(revised);
+  const position = locate(updated, start);
+  // Keep a saved original, including its cursor and bookmarks. Only an explicit
+  // Save to library can commit this new copy.
+  const saved = books.some((item) => item.id === book?.id);
+  const copy = newBook(revised, saved ? title.slice(0, 91) + ' (edited)' : title);
+  copy.cursor = updated[position]!.offset;
+  copy.marks = [...new Set(book?.marks.map(shift))];
+
+  return { copy, updated, position, pdf: pdf && { ...pdf, offsets: pdf.offsets.map(shift) } };
+}
+
 export function useReader() {
   const [tab, setTab] = useState<Tab>('Speak');
   const [text, setText] = useState('');
@@ -87,10 +112,6 @@ export function useReader() {
     setIndex(locate(passages(item.text), item.cursor));
     setNotice(saved ? '' : 'Opened a temporary copy.');
   }
-  function startDraft() {
-    show('Speak');
-    reset();
-  }
   function reset() {
     setBook(undefined);
     setPdf(undefined);
@@ -109,7 +130,7 @@ export function useReader() {
     setIndex(position);
     const row = rows[position];
     if (row && book && pro && books.some((b) => b.id === book.id))
-      void save({ ...book, cursor: row.offset }, '');
+      void shelf.moveCursor(book, row.offset);
   }
   function playAt(position: number, play: boolean) {
     const row = rows[position];
@@ -148,21 +169,6 @@ export function useReader() {
 
     void save(item, 'Saved to this device.');
   }
-  function mark() {
-    if (!current || !book) return;
-    stop();
-    const cursor = current.offset;
-    if (book.marks.length >= 10000 && !book.marks.includes(cursor)) {
-      d.setError('Remove a bookmark before adding another.');
-      return;
-    }
-    const marks = book.marks.includes(cursor)
-      ? book.marks.filter((m) => m !== cursor)
-      : [...book.marks, cursor];
-    void save({ ...book, cursor, marks }, 'Bookmarks updated.');
-  }
-  const marked = book?.marks.includes(current?.offset ?? -1);
-  const ready = !!current && !saving && !d.importing;
   return {
     tab,
     text,
@@ -188,12 +194,30 @@ export function useReader() {
     stop,
     show,
     open,
-    startDraft,
+    startDraft: () => {
+      show('Speak');
+      reset();
+    },
+    revise: (value: string, replay: boolean) => {
+      const edit = revisedPassage(text, title, current!, value, shelf, pdf);
+      if (book) {
+        setBook(edit.copy);
+        setTitle(edit.copy.title);
+      }
+      setText(edit.copy.text);
+      setIndex(edit.position);
+      setPdf(edit.pdf);
+      setNotice('Temporary edit. Save or export this copy to keep it.');
+      if (replay) d.speak(edit.updated, edit.position, timer.remaining());
+    },
     playAt,
     keep,
-    mark,
-    marked,
-    ready,
+    mark: () => {
+      stop();
+      shelf.toggleBookmark(current!.offset);
+    },
+    marked: book?.marks.includes(current?.offset ?? -1),
+    ready: !!current && !saving && !d.importing,
   };
 }
 
@@ -232,6 +256,23 @@ function useShelf(
   const [confirm, setConfirm] = useState('');
   const generation = useRef(0);
   const writes = useRef(Promise.resolve());
+  const pending = useRef<Book | undefined>(undefined);
+  function toggleBookmark(cursor: number) {
+    if (!book) return;
+    if (book.marks.length >= 10000 && !book.marks.includes(cursor)) {
+      setError('Remove a bookmark before adding another.');
+      return;
+    }
+    const marks = book.marks.includes(cursor)
+      ? book.marks.filter((m) => m !== cursor)
+      : [...book.marks, cursor];
+    void save({ ...book, cursor, marks }, 'Bookmarks updated.');
+  }
+  function moveCursor(item: Book, cursor: number) {
+    // Advancing while a bookmark is being written must not put stale marks back.
+    const latest = pending.current?.id === item.id ? pending.current : item;
+    return save({ ...latest, cursor }, '');
+  }
   async function refresh() {
     setSaving(true);
     try {
@@ -244,6 +285,7 @@ function useShelf(
   }
   async function save(item: Book, message: string) {
     const ticket = ++generation.current;
+    pending.current = item;
     if (message) setError('');
     setSaving(true);
     try {
@@ -261,7 +303,10 @@ function useShelf(
     } catch {
       setError('Could not save. Keep this book open and retry or export a copy.');
     } finally {
-      if (ticket === generation.current) setSaving(false);
+      if (ticket === generation.current) {
+        pending.current = undefined;
+        setSaving(false);
+      }
     }
   }
   async function remove(id: string) {
@@ -277,5 +322,17 @@ function useShelf(
       setSaving(false);
     }
   }
-  return { book, setBook, books, saving, confirm, setConfirm, save, refresh, remove };
+  return {
+    book,
+    setBook,
+    books,
+    saving,
+    confirm,
+    setConfirm,
+    save,
+    moveCursor,
+    toggleBookmark,
+    refresh,
+    remove,
+  };
 }

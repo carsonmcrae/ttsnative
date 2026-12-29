@@ -79,6 +79,17 @@ other side files can only be recovered if the backup includes them.
 
 ## Development and future releases
 
+The development reader uses the existing paragraph revision and document export formats.
+Proofreading and bulk selection add no fields, schema migration or manuscript archive changes.
+2.9.0 understands saved reading text and its edit history. The new controls and unsaved
+sentence drafts do not transfer to an older release. An edit to a reading copy leaves its
+Writing Desk manuscript and imported original alone. Keep a verified Complete backup before
+switching versions. No new installed downgrade or forward upgrade is claimed here.
+
+Record the [trial scope](release-process.md#windows-trial-scope) with each new candidate.
+A focused result covers only the recorded source and restore. Preserve the last full legacy
+evidence with its original version and date. Neither scope qualifies a managed rollback by itself.
+
 2.6.0 starts the managed recovery compatibility baseline. Its published schema has
 migrations through 28 for narration rules and emphasis, paragraph indentation with edit history,
 and imported-book language metadata. The Direct update dialog creates and verifies a

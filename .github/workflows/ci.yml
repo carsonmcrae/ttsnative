@@ -1,7 +1,7 @@
 # Purpose: Fast quality gate for every pull request and push to main.
 # Scope: Web format/lint/types/tests/build; release tooling tests; every pull request's release impact
 #   (a change file, no hand-edited version, finished notes for a release); server lint/types/tests on
-#   Linux, Windows and macOS via the real bootstrap (pinned uv download + locked Python env, no models);
+#   Linux for presentation-only PRs, all four platforms for other changes and main builds;
 #   API contract; security audits; one aggregate "validate" job for branch protection.
 # Does NOT belong: Real-model inference and Playwright journeys (inference.yml — too heavy for every PR).
 name: CI
@@ -66,6 +66,8 @@ jobs:
     if: github.event_name != 'schedule'
     name: Release impact (change file, version, notes)
     runs-on: ubuntu-24.04
+    outputs:
+      platforms: ${{ steps.platforms.outputs.platforms }}
     timeout-minutes: 30 # catches a hung job; real runs take 1-10 min
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -74,6 +76,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+      - name: Select server platforms for the complete change
+        id: platforms
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          node scripts/ci/server-platforms.mjs | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
       - name: Change files, version and release notes
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -90,11 +98,12 @@ jobs:
 
   server:
     if: github.event_name != 'schedule'
+    needs: release-impact
     name: Server (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, macos-15]
+        os: ${{ fromJSON(needs.release-impact.outputs.platforms) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30 # catches a hung job; real runs take 1-10 min
     steps:

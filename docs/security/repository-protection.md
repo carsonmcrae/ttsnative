@@ -5,7 +5,9 @@ The `main` branch and release tags are protected by GitHub rulesets (repository 
 outside contributors need the maintainer's approval, and the history can't be rewritten or deleted.
 The maintainer can still merge their own pull requests without a second person.
 
-Configuration checked on 2026-10-20 (`gh api repos/carsonmcrae/ttsnative/rulesets`).
+Required check names rechecked on 2026-12-29 with
+`gh api repos/carsonmcrae/ttsnative/rules/branches/main`. Other settings last reviewed
+on 2026-10-20.
 
 ## Rulesets
 
@@ -19,6 +21,9 @@ Applies to the default branch with **no bypass for anyone**, including administr
 | Required status checks | `Validate` (ci.yml: web, server, API contract and security jobs) and `review` (dependency review) must pass. |
 | Block force pushes     | History on `main` can't be rewritten.                                                                        |
 | Restrict deletions     | `main` can't be deleted.                                                                                     |
+
+The [merge check guide](../guides/release-process.md#merge-checks-and-release-time) describes
+which server platforms run before merge. The same two required checks apply to every PR.
 
 ### `main: reviews (code owner approval)`
 

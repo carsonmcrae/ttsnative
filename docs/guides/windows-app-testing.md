@@ -1,7 +1,7 @@
 # Testing the Windows app
 
-What is tested automatically on every change to the app, what to check by hand before a major or minor
-release, and the latest results. Design: [desktop-and-releases.md](../architecture/desktop-and-releases.md).
+Automated checks run on every app change. The [release risk review](release-process.md#windows-trial-scope)
+determines the manual checks. See [desktop and releases](../architecture/desktop-and-releases.md).
 
 ## Automated (Desktop workflow, clean `windows-2025` runner)
 
@@ -56,10 +56,15 @@ source installation can use the official x64 Redistributable when a required DLL
 | Update                                                      | Notice, refusal of a bad signature (the old version's own and a different key's) and a broken download, verified install, document kept                                        | The first real update (needs two published releases); the message when no update is published yet        |
 | Voice cloning, Studio Voice                                 | Nothing (multi-gigabyte download)                                                                                                                                              | Install, record a studio voice, read with it                                                             |
 
-## By hand, before a major or minor release
+<a id="by-hand-before-a-major-or-minor-release"></a>
 
-On a Windows 11 machine (or VM) **without** developer tools, using the installer from the release
-candidate's Desktop workflow artifact, in this order:
+## Manual checks for full trials
+
+For focused trials use the [shorter installed procedure](windows-preservation-trial.md#focused-trial)
+and the checks below that exercise the changed features.
+
+For full trials, use a Windows 11 machine or VM **without** developer tools. Use the exact
+prepared Direct installer and work through these checks in order.
 
 1. **Fresh install:** download the installer in a browser and run it (SmartScreen warns while unsigned:
    More info → Run anyway). Install with **Create desktop shortcut** ticked. Installed Apps lists

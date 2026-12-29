@@ -136,8 +136,19 @@ export function useUpdateShelf() {
 export function useOrganize() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (request: OrganizeRequest) =>
-      api<DocumentSummary[]>('/api/library/organize', { method: 'POST', json: request }),
-    onSuccess: (changed) => absorb(client, changed),
+    mutationFn: async (request: OrganizeRequest) => {
+      // Match shelf.MAX_BULK. Publish each completed group so a subsequent failure
+      // leaves an accurate library and the user can retry the same idempotent action.
+      const limit = 500;
+      const ids = request.documentIds;
+      for (let offset = 0; offset < ids.length; offset += limit) {
+        const documentIds = ids.slice(offset, offset + limit);
+        const changed = await api<DocumentSummary[]>('/api/library/organize', {
+          method: 'POST',
+          json: { ...request, documentIds },
+        });
+        absorb(client, changed);
+      }
+    },
   });
 }

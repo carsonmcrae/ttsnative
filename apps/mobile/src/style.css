@@ -143,6 +143,16 @@ textarea {
   height: clamp(150px, 22vh, 320px);
   resize: vertical;
 }
+dialog {
+  width: min(92vw, 34rem);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--outline);
+  border-radius: 18px;
+}
+dialog::backdrop {
+  background: rgb(10 12 40 / 48%);
+}
 label {
   font-weight: 600;
   font-size: 0.94rem;

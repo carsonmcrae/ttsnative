@@ -16,6 +16,7 @@ import { useReader } from './useReader';
 import { Plans, Controls } from './Options';
 import { PlaybackControls } from './PlaybackControls';
 import { BookNavigation } from './BookNavigation';
+import { PassageEditor } from './PassageEditor';
 import './style.css';
 
 const tabs = [
@@ -51,19 +52,29 @@ function ExportCopy({ state }: Props) {
   const { d, book, current, title, text, saving } = state;
   if (!current) return null;
   const cursor = current.offset;
-  function share() {
+  function share(plainText: boolean) {
     d.stop();
     try {
       const item = book ?? newBook(text, title);
-      d.request({ action: 'share', text: portable({ ...item, cursor }) }, 'Preparing copy…');
+      d.request(
+        plainText
+          ? { action: 'share', text: item.text, plainText }
+          : { action: 'share', text: portable({ ...item, cursor }) },
+        'Preparing copy…',
+      );
     } catch {
       d.setError('Remove invalid characters before exporting.');
     }
   }
   return (
-    <button disabled={saving || !!d.busy} onClick={share}>
-      Export reader copy
-    </button>
+    <>
+      <button disabled={saving || !!d.busy} onClick={() => share(true)}>
+        Export plain text
+      </button>
+      <button disabled={saving || !!d.busy} onClick={() => share(false)}>
+        Export reader copy
+      </button>
+    </>
   );
 }
 function ReadingProgress({ state: { pdf, index, rows } }: Props) {
@@ -161,6 +172,7 @@ function Speak({ state }: Props) {
           <article ref={passage} tabIndex={-1} className={large ? 'large' : ''}>
             {current?.words}
           </article>
+          {current && <PassageEditor state={state} current={current} />}
           <input
             type="range"
             min={0}

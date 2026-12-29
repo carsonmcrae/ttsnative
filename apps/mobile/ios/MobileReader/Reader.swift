@@ -76,7 +76,7 @@ public final class Reader: UIViewController, WKScriptMessageHandler, WKNavigatio
                 [.plainText, .json, .pdf, UTType(filenameExtension:"md") ?? .text], asCopy: false)
             picker.delegate = self
             present(picker, animated: true)
-        case "share": share(data["text"] as? String)
+        case "share": share(data["text"] as? String, plainText: data["plainText"] as? Bool == true)
         case "refresh", "restore", "purchase", "manage":
             plans.perform(action, plan: data["plan"] as? String)
         default: break
@@ -187,10 +187,10 @@ public final class Reader: UIViewController, WKScriptMessageHandler, WKNavigatio
         }
     }
 
-    private func share(_ raw: String?) {
+    private func share(_ raw: String?, plainText: Bool) {
         guard let raw, raw.utf8.count <= 4000000 else { reply(["event":"error","code":"FILE"]); return }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let copy = folder.appendingPathComponent("TTSNative-reader.json")
+        let copy = folder.appendingPathComponent(plainText ? "TTSNative.txt" : "TTSNative-reader.json")
         do {
             try FileManager.default.createDirectory(at:folder, withIntermediateDirectories:true)
             try Data(raw.utf8).write(to:copy,options:[.atomic,.completeFileProtection])

@@ -169,6 +169,7 @@ export function useDocumentTools({
       : tool;
   return {
     activeTool,
+    passages,
     local,
     comments,
     contentComments: local

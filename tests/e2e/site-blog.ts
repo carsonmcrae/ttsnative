@@ -47,15 +47,35 @@ export function blogTests(siteUrl: () => string) {
     const cards = page.locator('.post-card');
     const source = await (await page.request.get(BASE + '/blog/')).text();
     const staticCards = source.match(/<article class="post-card">[\s\S]*?<\/article>/g) ?? [];
-    expect(staticCards.length).toBeGreaterThanOrEqual(3);
+    expect(staticCards.length).toBeGreaterThanOrEqual(4);
     for (const card of staticCards) expect(card).toContain('Read the article');
     await expect(cards).toHaveCount(Math.min(staticCards.length, 10));
     await expect(page.getByRole('navigation', { name: 'Article pages' })).toBeHidden();
-    await expect(cards.first()).toContainText('December 3, 2026');
-    await expect(cards.nth(1).getByRole('link', { name: /^Read the article/ })).toHaveAttribute(
-      'href',
-      'tts-for-writers/',
+    const dates = await cards
+      .locator('time')
+      .evaluateAll((items) => items.map((item) => Date.parse(item.getAttribute('datetime') ?? '')));
+    expect(dates).toHaveLength(Math.min(staticCards.length, 10));
+    expect(dates.every(Number.isFinite)).toBe(true);
+    expect(dates).toEqual([...dates].sort((a, b) => b - a));
+    const dialogue = cards.filter({ hasText: 'Do your characters sound too alike?' });
+    await expect(dialogue).toContainText('December 29, 2026');
+    await expect(cards.filter({ hasText: 'Read your draft aloud' })).toContainText(
+      'December 3, 2026',
     );
+    await expect(
+      cards
+        .filter({ hasText: 'How I use TTSNative' })
+        .getByRole('link', { name: /^Read the article/ }),
+    ).toHaveAttribute('href', 'tts-for-writers/');
+    await dialogue.getByRole('link', { name: /^Read the article/ }).click();
+    await expect(page).toHaveURL(BASE + '/blog/proofread-dialogue-aloud/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Do your characters sound too alike? Read the scene aloud',
+    );
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+    await page.goto(BASE + '/blog/');
     await page.getByLabel('Sort by date').selectOption('oldest');
     await expect(cards.first()).toContainText('December 1, 2026');
     await page.getByLabel('Search articles').fill('proofread listening');

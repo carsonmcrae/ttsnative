@@ -16,7 +16,7 @@ import { test } from 'node:test';
 import { branchSlug, buildVersion, developmentBase, developmentVersion } from './build-version.mjs';
 import { repoRoot } from './paths.mjs';
 import { compareVersions, parseVersion } from './semver.mjs';
-import { readVersions, writeVersions } from './version-files.mjs';
+import { onlyVersionChanged, readVersions, writeVersions } from './version-files.mjs';
 
 test('every version file in the repository holds the same version', () => {
   const found = readVersions();
@@ -40,6 +40,12 @@ test('writing a version updates every file and nothing else', () => {
     }
   };
   assert.deepEqual([...new Set(readVersions(read).map((entry) => entry.version))], ['9.8.7']);
+  for (const file of files) {
+    const before = readFileSync(path.join(repoRoot, file), 'utf8').replaceAll('\r\n', '\n');
+    const after = read(file);
+    assert.ok(onlyVersionChanged(file, before, after, '9.8.7'), file);
+    assert.ok(!onlyVersionChanged(file, before, after + '\nother change', '9.8.7'), file);
+  }
   const lock = JSON.parse(readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
   assert.equal(
     lock.packages['node_modules/vite']?.version,

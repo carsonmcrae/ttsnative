@@ -5,7 +5,7 @@ name: Mac desktop preview
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
   pull_request:
   workflow_dispatch:
 

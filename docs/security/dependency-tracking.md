@@ -83,15 +83,19 @@ selection only. Native builds and device testing remain separate.
 
 **Near-term mitigation.** A permitted D-Bus peer can stop an affected process from receiving
 messages. [RustSec](https://rustsec.org/advisories/RUSTSEC-2026-0724.html) lists 6.9.0 as the
-first fixed version. The [5.19.1 release](https://github.com/z-galaxy/zbus/releases/tag/zbus-5.19.1)
+first fixed 6.x version. The [5.19.1 release](https://github.com/z-galaxy/zbus/releases/tag/zbus-5.19.1)
 also backports the fix. A dry run of `cargo update -p zbus --precise 5.19.1 --dry-run` selected
 only `zbus` and `zbus_macros` 5.19.1. Both clear the [14-day policy](../../CONTRIBUTING.md)
 by January 10, 2027 at 7:01 p.m. Central, based on their
 [crate](https://crates.io/api/v1/crates/zbus/5.19.1) and
 [macro](https://crates.io/api/v1/crates/zbus_macros/5.19.1) publication times.
-OSV still reported 5.19.1 at review. Track [RustSec PR #3841](https://github.com/rustsec/advisory-db/pull/3841)
-and check the advisory ranges again when qualifying the backport. That update retains the three
-unmaintained crates.
+
+**December 29 recheck.** [RustSec PR #3841](https://github.com/rustsec/advisory-db/pull/3841)
+merged on December 28. [OSV](https://api.osv.dev/v1/vulns/RUSTSEC-2026-0724) now recognizes
+5.19.1 as patched. The alert on [main at cba1b563](https://github.com/carsonmcrae/ttsnative/commit/cba1b563db12afb0937e10426b6e3a01297d8f94)
+still lists all four findings. The stable plugin versions and target constraints above remain
+unchanged. Recheck the two crate versions and OSV at cooldown expiry. The backport addresses
+the availability problem and leaves the three maintenance notices open.
 
 **Closure criteria.** Review [both Tauri plugin migrations](https://github.com/tauri-apps/plugins-workspace/issues/3716)
 on January 4. Once compatible stable plugins clear cooldown, update both paths to a patched

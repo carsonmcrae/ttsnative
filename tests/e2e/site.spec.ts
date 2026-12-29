@@ -31,7 +31,8 @@ if (!LATEST || !OLDER || !OLDEST)
 const nameOf = (release: { version: string; publishedAs: string | null }) =>
   `${release.publishedAs ?? 'TTSNative'} ${release.version}`;
 
-const OUT = path.join(process.cwd(), '.tools', 'site-e2e');
+const port = Number(process.env.LTTS_E2E_PORT ?? 8799);
+const OUT = path.join(process.cwd(), '.tools', 'site-e2e-' + port);
 let BASE: string;
 const TYPES: Record<string, string> = {
   '.html': 'text/html',
