@@ -22,3 +22,4 @@ android: limited: both tiers edit and replay temporary passages and export text,
 - Check eligibility for focused installed Windows trials against the release diff, schema and prior tagged evidence.
 - Record the revised RustSec backport range and outstanding Tauri plugin migration for Scorecard alert #28.
 - Make TTSNative’s writing and proofreading workflows easier to find on the website and in the README.
+- Add a standalone article with a before-and-after dialogue exercise writers can listen to.

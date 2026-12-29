@@ -196,6 +196,13 @@ function renderSections(out, base, fill, writersPublished) {
         'Why Carson McRae built a free offline text-to-speech app for PDFs, EPUBs and drafts.',
       kind: /** @type {const} */ ('blog'),
     },
+    {
+      page: 'blog/proofread-dialogue-aloud/index.html',
+      title: 'Do your characters sound too alike? Read the scene aloud',
+      description:
+        'Hear whether two characters speak in the same rhythm. Try a short before-and-after scene and use text-to-speech to spot dialogue worth revising.',
+      kind: /** @type {const} */ ('blog'),
+    },
   ];
   sections.push({
     page: 'blog/read-your-writing-aloud/index.html',

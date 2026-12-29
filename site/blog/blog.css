@@ -40,6 +40,26 @@
   object-position: center 45%;
 }
 
+.post-excerpt {
+  margin: 0;
+  padding: clamp(1rem, 3vw, 2rem);
+  background: var(--bg);
+  border-inline-start: 0.2rem solid var(--line);
+}
+
+.post-excerpt p {
+  margin: 0;
+}
+
+.post-excerpt p + p {
+  margin-block-start: 0.6rem;
+}
+
+.post-card > .post-excerpt {
+  align-content: center;
+  border-inline-start-width: 1px;
+}
+
 .post-meta {
   display: flex;
   flex-wrap: wrap;
@@ -128,6 +148,11 @@
   .post-card > img {
     grid-row: 1;
     max-height: 13rem;
+  }
+
+  .post-card > .post-excerpt {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--line);
   }
 }
 
