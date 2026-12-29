@@ -135,7 +135,38 @@ jobs:
           # The prebuilt UI travels with the project's own licence (third-party notices are already in dist).
           cp LICENSE apps/web/dist/LICENSE
           tar -czf "$out/ttsnative-$version-web-ui.tar.gz" -C apps/web dist
-          npm sbom --omit dev --sbom-format cyclonedx > "$out/sbom-web.cdx.json"
+          # Work from the tagged production lock, including packages shared with dev tools.
+          # Filtering the installed tree with --omit dev can also drop React and React DOM.
+          # The private mobile workspace takes its version from the root at build time.
+          # Keep this step self-contained so a same-tag recovery can read older manifests.
+          node - "$RUNNER_TEMP/web-inventory/ttsnative" <<'NODE'
+          const fs = require('node:fs');
+          const dir = process.argv[2];
+          const lock = require('./package-lock.json');
+          const root = lock.packages[''];
+          for (const [name, pkg] of Object.entries(lock.packages)) {
+            if (pkg.dev) delete lock.packages[name];
+          }
+          for (const name of ['', ...root.workspaces]) {
+            const pkg = lock.packages[name];
+            delete pkg.devDependencies;
+            if (name === 'apps/mobile') pkg.version ??= root.version;
+            fs.mkdirSync(dir + '/' + name, { recursive: true });
+            fs.writeFileSync(dir + '/' + name + '/package.json', JSON.stringify(pkg));
+          }
+          fs.writeFileSync(dir + '/package-lock.json', JSON.stringify(lock));
+          NODE
+          npm --prefix "$RUNNER_TEMP/web-inventory/ttsnative" sbom --package-lock-only --omit dev --sbom-format cyclonedx > "$out/sbom-web.cdx.json"
+          node - "$out/sbom-web.cdx.json" <<'NODE'
+          const bom = JSON.parse(require('node:fs').readFileSync(process.argv[2], 'utf8'));
+          const refs = new Set(bom.components.map(item => item['bom-ref']));
+          for (const [location, pkg] of Object.entries(require('./package-lock.json').packages)) {
+            if (!location || pkg.dev || pkg.link) continue;
+            const name = pkg.name ?? location.split('node_modules/').at(-1);
+            const version = location === 'apps/mobile' ? pkg.version ?? require('./package.json').version : pkg.version;
+            if (!refs.has(name + '@' + version)) throw new Error('Missing production component: ' + location);
+          }
+          NODE
           node scripts/uv-run.mjs --cwd apps/server export --frozen --no-dev --format cyclonedx1.5 -o "../../$out/sbom-server.cdx.json" --quiet
           for extra in cpu cuda; do
             node scripts/uv-run.mjs --cwd apps/chatterbox-worker export --frozen --no-dev --extra "$extra" --format cyclonedx1.5 -o "../../$out/sbom-chatterbox-worker-$extra.cdx.json" --quiet
