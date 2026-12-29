@@ -4,6 +4,49 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). See [docs/guides/release-process.md](docs/guides/release-process.md).
 
+## [2.9.0] - 2026-12-29
+
+### Added
+
+- When running TTSNative on a Mac, choose the manuscript backup folder in a system dialog and save the location when ready.
+- Turn background music on or off once and the Library remembers your choice on this device.
+- Adjust narration volume directly in Simple TTS and keep the same setting when you return to the Library.
+
+### Changed
+
+- Quiet voices get a gentle lift in playback and new exports while music and sound effect settings stay where you put them.
+- Chatterbox takes extra care to avoid repeating your voice sample when a sentence starts with the same words.
+
+### Fixed
+
+- The Direct Windows app retries update checks and downloads after brief connection failures and shows each retry while installing.
+
+### Technical
+
+- Use the host-only folder picker on macOS and protect the whole application bundle from backup writes.
+- Keep a continuous later part of suitable voice prompts, check for near copies and retry a copied style with the same speaker and adapter.
+- Refresh generated speech when prompt handling or speech levels change and retain original recordings, text and take selections.
+- Verify background audio by counting track fades separately from interface and effect sources.
+- Stabilize the speech log privacy test with a fixed public error ID and keep private values out of assertion messages.
+- Keep the search field focused after a quick chapter or bookmark jump in the iPhone and Android previews.
+- Update FastAPI to 0.168.1 in the shared server and refresh the runtime license inventory from #212.
+- Update typescript-eslint to 8.76.0 and the React type definitions to 19.3.4 from #211.
+- Check the export API and startup cleanup at an actual sentence save while the export is running.
+- Update the shared server to Uvicorn 0.57.0 from #205 and refresh the runtime license inventory.
+- Update Prettier to 3.10.3 from #201 and #206, along with Vite 8.4.3 and its PostCSS 8.5.35 dependency from #206.
+- Pin setup-python 7.1.0, download-artifact 8.0.2 and upload-pages-artifact 5.0.1 from #204.
+- Apply the 14-day release age to future Dependabot GitHub Actions version updates and record the maintainer's one-time exception for upload-pages-artifact 5.0.1.
+- Bound updater connection and idle times, retry only transient reads and correlate redacted desktop diagnostics with the displayed error ID.
+- Record the public 2.8.0 update, Windows installation, library compatibility and website checks.
+- Record the Cargo targets affected by Scorecard #28, the zbus security backport and the conditions for closing the alert.
+- Add an internal Apple Silicon desktop preview that builds the shared reader and local server and checks bundled speech and export in macOS CI.
+- Build internal iPhone and Android reader previews from one offline bundle and check platform coverage on each feature pull request.
+- Add local, bounded PDF text extraction to both internal phone previews using iOS PDFKit and the Android 15 or later isolated system PDF renderer. Keep original page numbers, report pages skipped for missing text and let readers retry a failed import without changing the draft. Pass Android import results as data to the bundled reader without embedding document text in JavaScript.
+- Let Pro readers in the internal iPhone and Android previews reach every match, bookmark and Markdown chapter and skip between chapters.
+- Let the internal Light and Pro readers keep narrating locally when the screen locks. Give listeners system controls, pause on audio interruptions and keep the Pro sleep timer active without the web view.
+- Verify the desktop player stays paused while opening the mixer by waiting for its Pause sound to finish.
+- Add a separate internal Android App Bundle with Google Play Billing, signed purchase verification, locked dependencies and permission checks. Keep the two offline packages independent of Play.
+
 ## [2.8.0] - 2026-12-27
 
 ### Added
@@ -839,6 +882,7 @@ fresh with `npm install && npm run dev`.
 Initial Gradio prototype (`kokoro_tts_ui.py`), tagged `v1.0.0` at commit `1452251`. See
 [docs/architecture/legacy-audit.md](docs/architecture/legacy-audit.md).
 
+[2.9.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.8.0...v2.9.0
 [2.8.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.6.1...v2.7.0
 [2.6.1]: https://github.com/carsonmcrae/ttsnative/compare/v2.6.0...v2.6.1
