@@ -95,7 +95,8 @@ test('Simple TTS changes the current voice level without restarting playback @cr
       };
       return [plays, media?.volume, media?.paused];
     });
-  await expect.poll(reading).toEqual([1, 0.32, false]);
+  // WebKit can read back 32% as 0.32000014185905457 after the audio backend starts.
+  await expect.poll(reading).toEqual([1, expect.closeTo(0.32, 6), false]);
   await slider.press('End');
   await expect.poll(reading).toEqual([1, 1, false]);
   await slider.press('Home');

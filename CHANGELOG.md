@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). See [docs/guides/release-process.md](docs/guides/release-process.md).
 
+## [2.10.0] - 2026-12-29
+
+### Added
+
+- Choose Proofread on the computer to correct a sentence as you listen, replay the change and export the revised document.
+- Select all the documents in your current library view or search results and clear the selection in one step.
+
+### Technical
+
+- Reuse versioned paragraph edits, refresh audio before replay and group large library updates within the server limit.
+- Add copy-based passage editing and plain-text export to the iPhone and Android previews and preserve bookmarks across queued writes.
+- Check eligibility for focused installed Windows trials against the release diff, schema and prior tagged evidence.
+- Keep full server coverage on Linux for presentation-only pull requests, avoid duplicate Mac builds and run the complete browser suite in three parallel groups.
+- Record the revised RustSec backport range and outstanding Tauri plugin migration for Scorecard alert #28.
+- Make TTSNative’s writing and proofreading workflows easier to find on the website and in the README.
+- Add a standalone article with a before-and-after dialogue exercise writers can listen to.
+- Record the signed 2.9.0 update, public Windows installation, library compatibility and website checks.
+- Generate the web software bill of materials from the tagged production lockfile, resolve the private mobile workspace version and check all production components before publication.
+
 ## [2.9.0] - 2026-12-29
 
 ### Added
@@ -883,6 +902,7 @@ fresh with `npm install && npm run dev`.
 Initial Gradio prototype (`kokoro_tts_ui.py`), tagged `v1.0.0` at commit `1452251`. See
 [docs/architecture/legacy-audit.md](docs/architecture/legacy-audit.md).
 
+[2.10.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.9.0...v2.10.0
 [2.9.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.8.0...v2.9.0
 [2.8.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.6.1...v2.7.0
