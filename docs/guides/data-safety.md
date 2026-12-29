@@ -260,7 +260,8 @@ bytes for every trial. Record the latest published direct baseline's `sourceVers
 `sha256` in `channelBaselines.nsis`. The gate checks the latest public GitHub release and the exact
 EXE asset names and digests for all three sources. Verify the published manifest and provenance,
 retain the source package needed for each trial, and record its matching `sourcePackageSha256`.
-Update the documented schema mapping when the published source advances.
+Update the [compatibility record](windows-version-compatibility.md) when the published source
+advances. From 2.9.0 onward the gate reads the starting schema from the source tag's report.
 
 Set `artifactCertification.tag` to the protected `vX.Y.Z-candidate.N` tag, and record the successful
 preparation run and attempt in `runId` and `runAttempt`. List all six original artifact SHA-256

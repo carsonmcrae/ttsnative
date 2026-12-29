@@ -346,16 +346,16 @@ data. Treat an unverified version pair as unknown.
 
 Use 2.6.0 as the baseline for persisted-data protection and future managed recovery compatibility.
 Preserve installed forward upgrades from supported source versions, including supported legacy
-upgrades. The 2.9.0 release retains the current format-3 installed trials from the latest published
-Direct package and 2.1.0 and 2.2.0. For the 2.8.0 source, use schema 28 and record the single
-step `[28]` after verifying that the release keeps the schema unchanged. The trials certify installed forward
-upgrades, isolated library recovery and failure handling. Qualify the standalone version-switching
-coordinator in a later release on its own installed evidence.
+upgrades. Use the [Windows trial scope](#windows-trial-scope) to choose the installed sources
+and failure checks for this candidate. For example, the 2.9.0 Direct source has schema 28.
+Record only `[28]` if the installed candidate also uses schema 28. Qualify the standalone
+version-switching coordinator in a later release on its own installed evidence.
 
 Before building a candidate, check the previous Direct release against its preservation report.
-The release script tests compare the previous report’s target schema with the starting schema
-accepted by the gate. Record each new published baseline in
-[the preservation validator](../../scripts/release/data-preservation.mjs) using installed evidence.
+Keep the [compatibility record](windows-version-compatibility.md) current with installed evidence.
+The [preservation validator](../../scripts/release/data-preservation.mjs) reads new baselines
+from tagged reports automatically. If a report is missing or its installer digest disagrees
+with GitHub, stop and reconcile the release evidence before proceeding.
 
 Qualify managed recovery for exact supported version pairs and channels starting at 2.6.0. Add
 each eligible predecessor as supported releases become available until the window contains the
