@@ -16,6 +16,8 @@ import ctypes
 import re
 import threading
 from functools import lru_cache
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from ltts.engines import exact_sounds
 
@@ -49,16 +51,30 @@ class _VoiceProperties(ctypes.Structure):
 
 
 def _openable(folder: str) -> str:
-    """``folder`` as eSpeak can open it: on Windows it can't follow letters outside ASCII, such as in a user's name.
+    """``folder`` as eSpeak can open it.
 
-    Windows' short name for the folder has none. A drive that keeps no short names leaves the path as it was.
+    eSpeak keeps the path in a buffer of 230 bytes on Windows and 160 elsewhere, and quietly uses another folder
+    when it doesn't fit; an app inside a Mac bundle is deeper than that. On Windows it also can't follow letters
+    outside ASCII, such as in a user's name. Windows' short name for the folder solves both, unless the drive
+    keeps no short names. Elsewhere a short link to the folder does.
     """
     windows = getattr(ctypes, "windll", None)
-    if folder.isascii() or windows is None:
+    if len(folder.encode()) < (230 if windows else 160) and (folder.isascii() or not windows):
         return folder
-    short = ctypes.create_unicode_buffer(_LONGEST_PATH)
-    windows.kernel32.GetShortPathNameW(folder, short, _LONGEST_PATH)
-    return short.value or folder
+    if windows:
+        short = ctypes.create_unicode_buffer(_LONGEST_PATH)
+        windows.kernel32.GetShortPathNameW(folder, short, _LONGEST_PATH)
+        return short.value or folder
+    link = Path(_links().name) / "espeak-ng-data"
+    if not link.is_symlink():  # there already when starting eSpeak is tried again
+        link.symlink_to(folder, target_is_directory=True)
+    return str(link)
+
+
+@lru_cache(maxsize=1)
+def _links() -> TemporaryDirectory[str]:
+    """Holds the link for as long as the app runs, because eSpeak opens more files whenever the language changes."""
+    return TemporaryDirectory(prefix="ttsnative-")
 
 
 @lru_cache(maxsize=1)

@@ -711,6 +711,9 @@ verification limits of an on-device subscription without a hosted service.
   eSpeak NG library directly; it was written from that library's public interface and checked against
   what `phonemizer` returned, without using its code. `config.py` reads the environment and `.env`. The
   web app depends on the seven Radix parts it uses. Eight Python and 30 npm packages leave.
+- **Deep folders.** eSpeak keeps its data folder in a buffer of 160 bytes (230 on Windows) and falls back to another
+  folder when the path is longer, as it is inside a Mac app. `espeak.py` then opens it through a temporary link, or
+  by its short name on Windows.
 - **Kept.** eSpeak NG itself (GPL-3.0, in `espeakng-loader`), so the installer still offers its source.
   ONNX Runtime, NumPy, FastAPI, Pydantic, PDF and Word parsing, and Radix's own parts: rewriting those
   would add risk without removing much.
