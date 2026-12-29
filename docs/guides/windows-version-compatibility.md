@@ -26,7 +26,9 @@ For example, scanned-PDF recognition starts in 2.4.0 and needs its optional text
 Exported audio and original files can be opened independently where their format is supported.
 The [format guide](../../README.md#supported-formats) describes the reader's current limits.
 
-The planned 2.9.0 speech changes keep the existing library, voice and manuscript formats.
+The 2.9.0 candidate keeps schema 28 and the existing voice, manuscript and Complete backup
+formats. The [2.8.0 preservation report](../readiness/2.8.0/data-preservation.json) records
+the starting schema for the Direct upgrade.
 The player stores the background music switch separately on this device. Older versions ignore it
 and still read the track and volume. Device backups leave the switch alone.
 The Simple TTS slider shares the existing device volume setting. The newer engine and speech
