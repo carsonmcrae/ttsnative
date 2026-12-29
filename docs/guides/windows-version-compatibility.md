@@ -19,16 +19,16 @@ installation and all newer work available. [Windows recovery steps](data-safety.
 | [2.6.1](../releases/2.6.1.md) |            28 | Retains the 2.6.0 backup protections.                                                                                                                                                                      | The 2.7.0 idle preference lives outside the library. Earlier apps ignore it and still use their previous idle timeout.                                                                                                                                                                                            |
 | [2.7.0](../releases/2.7.0.md) |            28 | Keeps the 2.6.1 library schema and Complete backup format. [Installed trials](../readiness/2.7.0/acceptance.md) verified upgrades and independent restores.                                                | The 2.8.0 Chatterbox retake controls are unavailable here. Keep an exported audio copy if you need a particular reading.                                                                                                                                                                                          |
 | [2.8.0](../releases/2.8.0.md) |            28 | Retains schema 28 and the Complete backup format. [Installed trials](../readiness/2.8.0/acceptance.md) verified upgrades and restores from 2.7.0, 2.1.0 and 2.2.0.                                         | The Library saves a kept take with the sentence’s narration settings. Simple TTS takes last only for playback. Keep the original library when testing an earlier installer.                                                                                                                                       |
+| [2.9.0](../releases/2.9.0.md) |            28 | Keeps the 2.8.0 schema and Complete backup format. [Installed trials](../readiness/2.9.0/acceptance.md) verified upgrades and independent restores from 2.8.0, 2.1.0 and 2.2.0.                            | Earlier versions ignore the device's background music switch and use their own speech generation and volume adjustments. Keep exported audio if you need a particular reading.                                                                                                                                    |
 
-All nine releases import TXT, Markdown, text PDFs, DOCX, EPUB, HTML, FB2 (including zipped FB2) and
+All ten releases import TXT, Markdown, text PDFs, DOCX, EPUB, HTML, FB2 (including zipped FB2) and
 compatible unprotected PalmDOC MOBI. Installing an earlier reader keeps its own format limitations.
 For example, scanned-PDF recognition starts in 2.4.0 and needs its optional text-recognition tool.
 Exported audio and original files can be opened independently where their format is supported.
 The [format guide](../../README.md#supported-formats) describes the reader's current limits.
 
-The 2.9.0 candidate keeps schema 28 and the existing voice, manuscript and Complete backup
-formats. The [2.8.0 preservation report](../readiness/2.8.0/data-preservation.json) records
-the starting schema for the Direct upgrade.
+The [2.9.0 preservation report](../readiness/2.9.0/data-preservation.json) covers the
+installed upgrades. Voice, manuscript and Complete backup formats are unchanged.
 The player stores the background music switch separately on this device. Older versions ignore it
 and still read the track and volume. Device backups leave the switch alone.
 The Simple TTS slider shares the existing device volume setting. The newer engine and speech

@@ -35,8 +35,29 @@ output for Firefox. All installed tests below used the new candidate.
 
 ## After publishing
 
-- [ ] (required) **Signed in-app update from Direct 2.8.0 with the test document intact.**
-- [ ] (required) **Public installer, checksums, signature, updater manifest and clean install.**
-- [ ] (required) **Website, release notes and retained installer links.**
+- [x] (required) **Signed in-app update from Direct 2.8.0.** — verified: 2026-12-29,
+      in a Windows 11 guest with the public 2.8.0 installer. The offline check showed
+      an error ID. Once connected, About offered 2.9.0. The app downloaded the update,
+      ran the Complete backup step, installed and reopened with the new release notes.
+      No manual retry was needed. About reported 2.9.0 for the app and server. Offline
+      again, search reopened the 62-byte test document with its title, both sentences
+      and line break intact. This exercised the updater in 2.8.0.
+- [x] (required) **Public Windows download.** — verified: 2026-12-29, on the release
+      workstation and a separate offline Windows 11 build 26300 guest. The 432,064,694-byte
+      installer matched candidate 2 with SHA-256
+      `5012f18db9f81514a12b3d8b8efd49912990a01e7c3c0f3b755a5f09357d2414`.
+      The published checksums, updater manifest and signature verified. All 7,236 installed
+      runtime files matched. Automated offline synthesis produced a 148,204-byte WAV.
+      Six imports reopened after restart.
+      The [first publication attempt](https://github.com/carsonmcrae/ttsnative/actions/runs/52465302894)
+      stopped before publication when npm could not identify the mobile workspace version.
+      [Workflow recovery](https://github.com/carsonmcrae/ttsnative/actions/runs/52468289645)
+      used [the packaging fix](https://github.com/carsonmcrae/ttsnative/pull/220) and the
+      [original 2.9.0 tag](https://github.com/carsonmcrae/ttsnative/releases/tag/v2.9.0).
+- [x] (required) **Website and release notes.** — verified: 2026-12-29, after the
+      [Pages deployment](https://github.com/carsonmcrae/ttsnative/actions/runs/52470027824).
+      The home, installation, download and [release notes](https://ttsnative.com/releases/2.9.0/)
+      pages served 2.9.0. Features described the shared narration volume control. Installer,
+      signature and checksum links returned HTTP 200 for 2.9.0, 2.8.0 and 2.7.0.
 
 ## Blockers
