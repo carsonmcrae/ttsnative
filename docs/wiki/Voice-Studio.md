@@ -281,6 +281,9 @@ more of how you read: your rhythm, pauses and rise and fall.
 - **Compare before keeping.** The card plays three sentences as the voice reads them **Now** and
   **Fine-tuned**. **Keep fine-tune** makes it part of the voice; audio made before is cleared and
   read again with it. **Discard** throws it away.
+- **Strength.** Once you keep a fine-tune, **Strength** sets how much of it the voice uses, from 10 % to
+  100 %. Turn it down if the voice sounds overdone. The fine-tune itself is kept, so you can turn it
+  back up at any time. You set this on the computer running TTSNative.
 - **Undo.** **Remove fine-tune** goes back to the voice as it was. **Fine-tune again** trains a new
   one to compare.
 

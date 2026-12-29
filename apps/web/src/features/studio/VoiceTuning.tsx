@@ -3,15 +3,16 @@
 /**
  * Purpose: Fine-tune a studio voice on the takes it kept, and compare before keeping the result.
  * Scope: Explains and starts the fine-tune (a background job with progress), plays each comparison
- *   sentence as the voice reads it now and fine-tuned, keeps or discards the result, and removes a
- *   kept fine-tune; refreshes the voice whenever that changes. On a paired phone or tablet it only says
+ *   sentence as the voice reads it now and fine-tuned, keeps or discards the result, sets how strongly
+ *   a kept fine-tune colours the voice, and removes it; refreshes the voice whenever that changes. On a paired phone or tablet it only says
  *   whether the voice is fine-tuned or one is waiting, since all of that happens on the computer.
  * Does NOT belong: Training (the server and the cloning engine) or the rest of the profile card.
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { FailureBanner } from '@/components/ui/RecoverableError';
 import { Check, Play, Sparkles, Square, Undo2, X } from 'lucide-react';
-import { isJobActive, keys, useJob } from '@/api/queries';
+import { useState } from 'react';
+import { isJobActive, keys, useJob, useUpdateProfile } from '@/api/queries';
 import {
   tuningSampleUrl,
   useStartTuning,
@@ -21,6 +22,7 @@ import {
 import type { VoiceProfile } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Feedback';
+import { Slider } from '@/components/ui/Slider';
 import { JobProgress } from '@/features/jobs/JobProgress';
 import { useJobSucceeded } from '@/features/jobs/useJobSucceeded';
 import { onThisComputer } from '@/features/lan/LanIndicator';
@@ -87,6 +89,9 @@ function Actions({
           ? 'Fine-tuned on this computer from the takes it kept. Remove the fine-tune if the voice sounded better without it.'
           : 'Experimental: fine-tune the voice on the takes it kept. In a blind listening test it didn’t sound clearly better, so compare the result by ear before keeping it. It takes a few minutes on an NVIDIA graphics card.'}
       </p>
+      {profile.fineTuned ? (
+        <Strength key={profile.fineTuneStrength} id={profile.id} saved={profile.fineTuneStrength} />
+      ) : null}
       <div className="flex flex-wrap gap-2">
         {profile.canTune ? (
           <Button
@@ -111,6 +116,36 @@ function Actions({
         ) : null}
       </div>
     </>
+  );
+}
+
+/** How much of a kept fine-tune is heard; saved when the slider is let go. */
+function Strength({ id, saved }: Readonly<{ id: string; saved: number }>) {
+  const update = useUpdateProfile();
+  const [strength, setStrength] = useState(saved);
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-3 text-xs text-muted">
+        <span>Strength</span>
+        <Slider
+          value={strength}
+          min={10}
+          max={100}
+          step={10}
+          label="Fine-tune strength"
+          valueText={(value) => `${value}%`}
+          disabled={update.isPending}
+          onChange={setStrength}
+          onCommit={(fineTuneStrength) => update.mutate({ id, fineTuneStrength })}
+        />
+        <span className="w-9 text-right tabular-nums">{strength}%</span>
+      </div>
+      <p className="text-xs leading-relaxed text-muted">
+        Lower it if the voice sounds strained or drops words. Changing it makes this voice’s audio
+        again as you listen.
+      </p>
+      {update.error ? <FailureBanner error={update.error} /> : null}
+    </div>
   );
 }
 

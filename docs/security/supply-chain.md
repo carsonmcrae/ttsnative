@@ -52,7 +52,6 @@ OSV using the upstream versions for PyTorch's `+cpu` and `+cu126` builds.
 | transformers      | 5.2.0                   | 5.25.1                    | Includes the fix for [GHSA-p9cj-vqc4-6qf6](https://github.com/advisories/GHSA-p9cj-vqc4-6qf6).      |
 | torch, torchaudio | 2.6.0 (`+cu124`)        | 2.13.0, 2.11.0 (`+cu126`) | PyTorch 2.13.0 fixes the remaining advisory. TorchAudio 2.11 uses the stable PyTorch ABI.           |
 | Pillow            | No (diffusers needs it) | 13.0.0+ttsnative.1        | Includes the upstream [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) fix. |
-| virtualenv        | No (via s3tokenizer)    | 21.14.10                  | Four advisories in 21.14.5 and 21.14.7, fixed by 21.14.9 ([below](#virtualenv-211410-2026-10-21))   |
 
 The cu126 build supports the same GPUs as cu124 did (sm_50 to sm_90, Maxwell through Hopper). Linux
 wheels now need glibc 2.28 or newer.
@@ -166,13 +165,13 @@ diffusers accepts any Pillow. The licence is unchanged (MIT-CMU). Only Pillow mo
   the 14-day cool-down and a floor of `virtualenv>=21.14.9` in `override-dependencies`. Nothing else
   in the lock changed, and `s3tokenizer` stayed at 0.3.0. The later advisory GHSA-cx6f-vjhg-g3cc
   also affects 21.14.10. The lock now takes 21.14.13, which fixes it.
-- **Still installed.** `uv sync --no-dev` leaves out only this project's own development group; it
-  can't drop `pre-commit` or `virtualenv`, because `s3tokenizer` declares `pre-commit` as a runtime
-  requirement. Both stay in the environment, and `virtualenv` is unused. Removing them would
-  take an override that marks `pre-commit` as never installed;
-  that is a change for a later release, not a release-week one.
-- **Revisit.** Reassess if `s3tokenizer` drops the `pre-commit` requirement (then both packages can
-  leave the environment altogether), or if a newer advisory affects the locked version.
+- **Removed on 2026-12-29.** The worker's `pyproject.toml` now states the requirements of `s3tokenizer`
+  without `pre-commit`, so `pre-commit`, `virtualenv` and what only they needed are no longer locked or
+  installed, and the exception above is gone with them. The Chinese and Japanese text packages that only
+  Chatterbox's multilingual model uses (`spacy-pkuseg`, `pykakasi`) left the same way: 14 packages in
+  all. Speech, voice building, styles and fine-tuned speech were compared sample by sample before and
+  after, and were identical.
+- **Revisit.** Reassess the stated requirements whenever `s3tokenizer` or `chatterbox-tts` changes version.
 
 ### Verification
 

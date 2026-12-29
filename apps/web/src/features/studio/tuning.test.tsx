@@ -3,8 +3,8 @@
 /**
  * Purpose: Tests for fine-tuning a studio voice from its profile card.
  * Scope: A voice that kept its takes offers the fine-tune and shows the job; a waiting fine-tune
- *   plays each sentence now and fine-tuned and is kept or discarded; a kept one can be removed; a
- *   failed run explains why; voices without takes don't offer it.
+ *   plays each sentence now and fine-tuned and is kept or discarded; a kept one has a strength and can
+ *   be removed; a failed run explains why; voices without takes don't offer it.
  * Does NOT belong: Speaking styles and sharing (sharing.test.tsx) or creating voices.
  */
 import { screen, waitFor, within } from '@testing-library/react';
@@ -144,6 +144,46 @@ describe('Fine-tuning a voice', () => {
     });
     expect(await screen.findByText(/round 2 of up to 8/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Fine-tune this voice' })).not.toBeInTheDocument();
+  });
+
+  it('sets how strongly a kept fine-tune is heard', async () => {
+    let profile = studio({ fineTuned: true });
+    const { calls } = studioPage(() => [profile], {
+      'PATCH /api/voice-profiles/': () => {
+        profile = studio({ fineTuned: true, fineTuneStrength: 90 });
+        return profile;
+      },
+    });
+    const user = userEvent.setup();
+    renderWithApp(<VoiceStudioPage />);
+    const slider = await screen.findByRole('slider', { name: 'Fine-tune strength' });
+    expect(slider).toHaveAttribute('aria-valuetext', '100%');
+    slider.focus();
+    await user.keyboard('{ArrowLeft}');
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === 'PATCH')?.body).toBe('{"fineTuneStrength":90}'),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('slider', { name: 'Fine-tune strength' })).toHaveAttribute(
+        'aria-valuetext',
+        '90%',
+      ),
+    );
+  });
+
+  it('says why the strength couldn’t be changed', async () => {
+    studioPage(() => [studio({ fineTuned: true })], {
+      'PATCH /api/voice-profiles/': () =>
+        new Response(
+          JSON.stringify({ error: { code: 'tuning_not_found', message: 'It isn’t fine-tuned.' } }),
+          { status: 404, headers: { 'Content-Type': 'application/json' } },
+        ),
+    });
+    const user = userEvent.setup();
+    renderWithApp(<VoiceStudioPage />);
+    (await screen.findByRole('slider', { name: 'Fine-tune strength' })).focus();
+    await user.keyboard('{ArrowLeft}');
+    expect(await screen.findByText('It isn’t fine-tuned.')).toBeInTheDocument();
   });
 
   it('lets a fine-tuned voice that no longer has its takes only remove its fine-tune', async () => {

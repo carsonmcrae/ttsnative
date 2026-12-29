@@ -171,7 +171,7 @@ working.
 ## Licences
 
 TTSNative is MIT-licensed. It also contains open-source components under their own licences,
-including espeak-ng and phonemizer (GPL-3.0) and libsndfile, LAME, mpg123 and GNU libiconv (LGPL-2.1).
+including espeak-ng (GPL-3.0) and libsndfile, LAME, mpg123 and GNU libiconv (LGPL-2.1).
 **Settings → About → Third-party notices** opens the list of licences. The source code of the GPL
 and LGPL parts is attached to each release on GitHub as `ttsnative-<version>-third-party-sources.tar.gz`.
 

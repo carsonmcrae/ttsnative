@@ -41,21 +41,16 @@ from ltts.modelstore.store import Damage, ModelDamagedError, ModelStore
 
 
 class FakeKokoro:
-    """Stands in for kokoro_onnx.Kokoro: two voices, silent audio, and a failure on demand."""
+    """Stands in for KokoroModel: two voices, silent audio, and a failure on demand."""
 
     loads: ClassVar[list[tuple[Any, str]]] = []  # replaced per test by the fixture
     fail_load = False
 
-    def __init__(self) -> None:
-        self.created: list[tuple[str, str, float, str]] = []
-        self.styles: list[np.ndarray] = []
-
-    @classmethod
-    def from_session(cls, session: Any, voices_path: str) -> FakeKokoro:
-        if cls.fail_load:
+    def __init__(self, session: Any, voices_path: str) -> None:
+        if self.fail_load:
             raise RuntimeError("bad model file")
-        cls.loads.append((session, voices_path))
-        return cls()
+        self.loads.append((session, voices_path))
+        self.created: list[tuple[str, float, float, str]] = []
 
     def get_voices(self) -> list[str]:
         return ["bf_emma", "af_heart"]
@@ -63,19 +58,17 @@ class FakeKokoro:
     def get_voice_style(self, name: str) -> np.ndarray:
         return np.full((2, 4), 1.0 if name == "af_heart" else 3.0, dtype=np.float32)
 
-    def create_timed(self, text: str, voice: Any, speed: float, lang: str) -> tuple[np.ndarray, int, list[Any]]:
+    def create_timed(self, text: str, style: np.ndarray, pace: float, language: str) -> tuple[np.ndarray, list[Any]]:
         if text == "unspeakable":
             raise ValueError("phonemes failed")
-        if not isinstance(voice, str):
-            self.styles.append(voice)
-            voice = "<blend>"
-        self.created.append((text, voice, speed, lang))
+        assert style.shape == (2, 4) and (style == style[0, 0]).all()
+        self.created.append((text, float(style[0, 0]), pace, language))
         if text == "silence":
-            return np.zeros(0, dtype=np.float64), 24_000, []
+            return np.zeros(0, dtype=np.float64), []
         if text == "nan":
-            return np.full(240, np.nan), 24_000, []  # what a damaged model file produced
+            return np.full(240, np.nan), []  # what a damaged model file produced
         timing = [SimpleNamespace(phoneme="a", start=0, end=0.01)]
-        return np.zeros(240, dtype=np.float64), 24_000, timing
+        return np.zeros(240, dtype=np.float64), timing
 
 
 class Ctx:
@@ -108,10 +101,8 @@ def kokoro(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> KokoroEngine:
     runtime.telemetry_off = []  # type: ignore[attr-defined]
     runtime.disable_telemetry_events = lambda: runtime.telemetry_off.append(True)  # type: ignore[attr-defined]
     monkeypatch.delenv("ORT_DISABLE_TELEMETRY", raising=False)
-    library = types.ModuleType("kokoro_onnx")
-    library.Kokoro = FakeKokoro  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "onnxruntime", runtime)
-    monkeypatch.setitem(sys.modules, "kokoro_onnx", library)
+    monkeypatch.setattr("ltts.engines.kokoro.KokoroModel", FakeKokoro)
     monkeypatch.setattr(FakeKokoro, "loads", [])
     monkeypatch.setattr(FakeKokoro, "fail_load", False)
     store = ModelStore(tmp_path, reserve_mb=0)
@@ -130,7 +121,7 @@ def test_kokoro_loads_once_on_the_cpu_and_speaks(kokoro: KokoroEngine) -> None:
     assert len(FakeKokoro.loads) == 1 and session.providers == ["CPUExecutionProvider"]
     assert session.options.config == {"session.intra_op.allow_spinning": "0"}
     assert session.path.endswith("kokoro-v1.0.onnx") and voices_path.endswith("voices-v1.0.bin")
-    assert kokoro._model.created == [("Hello.", "af_heart", 2.0, "en-us"), ("Slow.", "bf_emma", 0.5, "en-gb")]
+    assert kokoro._model.created == [("Hello.", 1.0, 2.0, "en-us"), ("Slow.", 3.0, 0.5, "en-gb")]
     assert [v.id for v in kokoro.voices()] == ["kokoro:af_heart", "kokoro:bf_emma"]  # the model's own voice list
     assert kokoro.revision() == f"{ARTIFACT}/kokoro-onnx-0.6-timed"
     # ONNX Runtime's usage telemetry is switched off before the model loads.
@@ -160,8 +151,7 @@ def test_kokoro_voice_resolution_uses_one_catalog_and_current_readiness(
 def test_kokoro_speaks_a_blend_as_the_weighted_mix_of_its_voices(kokoro: KokoroEngine) -> None:
     spec = VoiceSpec("af_heart", language_code="en-us", blend=(("af_heart", 0.75), ("bf_emma", 0.25)))
     kokoro.synthesize("Mixed.", spec, 1.0)
-    assert kokoro._model.created[-1][1] == "<blend>"
-    np.testing.assert_allclose(kokoro._model.styles[-1], np.full((2, 4), 0.75 * 1.0 + 0.25 * 3.0))
+    assert kokoro._model.created[-1][1] == pytest.approx(0.75 * 1.0 + 0.25 * 3.0)
     with pytest.raises(SynthesisError) as unknown:
         kokoro.synthesize("Hi.", VoiceSpec("af_heart", blend=(("af_heart", 0.5), ("zz_nobody", 0.5))), 1.0)
     assert unknown.value.code == "voice_not_found"
@@ -175,7 +165,7 @@ def test_kokoro_rejects_unknown_voices_and_reports_failed_passages(
     assert unknown.value.code == "voice_not_found"
     with pytest.raises(SynthesisError, match="couldn't speak"):
         kokoro.synthesize("unspeakable", VoiceSpec("af_heart"), 1.0)
-    # The log names the failure without quoting the passage (kokoro-onnx messages can contain it).
+    # The log names the failure without quoting the passage (native messages can contain it).
     record = next(r for r in caplog.records if r.getMessage() == "kokoro synthesis failed")
     assert record.exc_info is None and record.error_type == "ValueError"  # type: ignore[attr-defined]
     assert "unspeakable" not in caplog.text and "phonemes failed" not in caplog.text

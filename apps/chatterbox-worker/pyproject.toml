@@ -2,7 +2,7 @@
 # Scope: chatterbox-tts and PyTorch (CPU or CUDA build, mutually exclusive extras) plus the tiny
 #   stdio worker the main server drives. Installed on demand from Settings into data/engines/.
 # Does NOT belong: The main server environment — chatterbox pins numpy<2 and its own torch, which
-#   conflict with kokoro-onnx, so the two must never share a virtual environment.
+#   conflict with the server's packages, so the two must never share a virtual environment.
 
 [project]
 name = "ltts-chatterbox-worker"
@@ -56,11 +56,11 @@ override-dependencies = [
   "transformers>=5.25.0,<5.26",
   "setuptools>=83,<85",
   "pillow==13.0.0+ttsnative.1",
-  "virtualenv>=21.14.9,<22",
 ]
 
-# chatterbox-tts 0.1.7's inference requirements. Omit the unused Gradio demo dependency so its
-# packages are absent from the lock. Use the torch/torchaudio >=2.9 range upstream already declares
+# chatterbox-tts 0.1.7's inference requirements. Omit what Turbo never imports so it is absent from
+# the lock: the Gradio demo, and spacy-pkuseg and pykakasi, which only the multilingual tokenizer
+# loads, for Chinese and Japanese. Use the torch/torchaudio >=2.9 range upstream already declares
 # for Python 3.14. The extras use patched PyTorch 2.13 and TorchAudio 2.11's stable PyTorch ABI.
 # An override can't do this: it would detach torch from the per-extra PyTorch index below.
 [[tool.uv.dependency-metadata]]
@@ -79,11 +79,16 @@ requires-dist = [
   "resemble-perth>=1.0.0",
   "conformer==0.3.2",
   "safetensors==0.5.3",
-  "spacy-pkuseg",
-  "pykakasi==2.3.0",
   "pyloudnorm",
   "omegaconf",
 ]
+
+# s3tokenizer 0.3.0 lists the developer tool pre-commit as a runtime requirement and never imports it.
+# Omitting it also removes virtualenv. The other requirements are upstream's own.
+[[tool.uv.dependency-metadata]]
+name = "s3tokenizer"
+version = "0.3.0"
+requires-dist = ["numpy", "torch", "onnx", "tqdm", "torchaudio", "einops"]
 
 [tool.uv.sources]
 pillow = { index = "pillow-backport" }

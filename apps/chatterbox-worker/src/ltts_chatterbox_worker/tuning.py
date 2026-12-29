@@ -10,7 +10,7 @@ stop token. Each take is prompted by the voice's own prompt or a style-like prom
 other takes (never itself). After every epoch it scores the held-out takes and keeps the best epoch,
 which ``save`` writes as bf16 safetensors. Synthesis still works while it trains: the adapter being
 trained is switched off, or swapped for the requested voice's. ``Adapters`` applies a saved adapter
-by merging it into T3's weights (synthesis at full speed) and restores the original weights exactly,
+by merging it into T3's weights, at the strength asked for (synthesis at full speed), and restores the original weights exactly,
 from a copy taken before the first merge, when a voice without it (or with another) speaks.
 Does NOT belong: Choosing takes, held-out takes or when to stop (the server), the protocol (``__main__``).
 """
@@ -115,13 +115,13 @@ class Adapters:
     """Track a loaded model's complete adapter and keep its original weights for restoration."""
 
     def __init__(self) -> None:
-        self.current: str | None = None
+        self.current: tuple[str, float] | None = None  # the merged adapter and its strength
         self._original: dict[str, Any] | None = None
         self._weights_changed = False  # includes an interrupted merge or restoration
 
-    def use(self, model: Any, path: str | None) -> None:
-        path = path or None
-        if path == self.current and (path is not None or not self._weights_changed):
+    def use(self, model: Any, path: str | None, strength: float = 1.0) -> None:
+        wanted = (path, strength) if path else None
+        if wanted == self.current and (wanted is not None or not self._weights_changed):
             return
         import torch
 
@@ -141,8 +141,8 @@ class Adapters:
                 self._weights_changed = True
                 for name, layer in layers.items():
                     a, b = (tensor.to(layer.weight.device) for tensor in pairs[name])
-                    layer.weight.add_((b @ a).t().to(layer.weight.dtype) * SCALE)
-        self.current = path
+                    layer.weight.add_((b @ a).t().to(layer.weight.dtype) * (SCALE * strength))
+        self.current = wanted
 
 
 @functools.cache
@@ -219,7 +219,7 @@ class Tuning:
         self.epochs = int(request["epochs"])
         self.wrappers: dict[str, Any] = {}
         self._frozen = {name: p.requires_grad for name, p in model.t3.named_parameters()}
-        self._served: tuple[str, dict[str, tuple[Any, Any]]] | None = None
+        self._served: tuple[tuple[str, float], dict[str, tuple[Any, Any]]] | None = None
         try:
             self._wrap()
             self.epoch = 0
@@ -373,13 +373,14 @@ class Tuning:
 
     # -- synthesis while training ------------------------------------------
     @contextlib.contextmanager
-    def serving(self, path: str | None) -> Iterator[None]:
+    def serving(self, path: str | None, strength: float = 1.0) -> Iterator[None]:
         """Synthesis between epochs: the adapter being trained is switched off, or replaced by ``path``'s."""
         pairs = None
         if path:
-            if self._served is None or self._served[0] != path:
+            if self._served is None or self._served[0] != (path, strength):
                 bases = {name: module.base for name, module in self.wrappers.items()}
-                self._served = (path, read_adapter(path, bases))
+                scaled = {name: (a, b * strength) for name, (a, b) in read_adapter(path, bases).items()}
+                self._served = ((path, strength), scaled)
             pairs = self._served[1]
         t3 = self.model.t3
         training = t3.training

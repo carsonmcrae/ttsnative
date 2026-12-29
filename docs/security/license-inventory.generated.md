@@ -142,13 +142,10 @@ Runtime dependencies only (development tooling is not distributed). Model weight
 | annotated-doc==0.0.7 | MIT |  |
 | annotated-types==0.8.0 | MIT |  |
 | anyio==4.16.0 | MIT |  |
-| attrs==26.1.0 | MIT |  |
 | certifi==2026.11.20 | Mozilla Public License 2.0 (MPL 2.0) |  |
 | cffi==2.1.1 | MIT-0 |  |
 | click==8.5.1 | BSD-3-Clause |  |
-| cloudpickle==3.1.3 | BSD-3-Clause |  |
 | defusedxml==0.7.1 | Python Software Foundation License |  |
-| dlinfo==2.0.0 | MIT |  |
 | espeakng-loader==0.2.4 | MIT wrapper bundling espeak-ng (GPL-3.0) | Ships the GPL-3.0 espeak-ng library; the Windows installer ships its licence and each release its source. |
 | fastapi==0.168.1 | MIT |  |
 | flatbuffers==26.12.11 | Apache 2.0 |  |
@@ -156,8 +153,6 @@ Runtime dependencies only (development tooling is not distributed). Model weight
 | httpcore==1.0.9 | BSD-3-Clause |  |
 | httpx==0.29.0 | BSD-3-Clause |  |
 | idna==3.22 | BSD-3-Clause |  |
-| joblib==1.6.0 | BSD-3-Clause |  |
-| kokoro-onnx==0.6.1 | MIT (upstream LICENSE; not in package metadata) |  |
 | lxml==6.2.1 | BSD-3-Clause |  |
 | markdown-it-py==4.3.0 | MIT License |  |
 | mdurl==0.1.2 | MIT License |  |
@@ -165,16 +160,13 @@ Runtime dependencies only (development tooling is not distributed). Model weight
 | onnxruntime==1.32.0 | MIT License |  |
 | opentelemetry-api==1.46.1 | Apache-2.0 |  |
 | packaging==26.4 | Apache-2.0 OR BSD-2-Clause |  |
-| phonemizer==3.6.0 | GNU General Public License v3 or later (GPLv3+) | GPL-3.0 phonemiser used by kokoro-onnx; the Windows installer ships it with its licence and a source offer. |
 | protobuf==7.37.0 | BSD-3-Clause |  |
 | psutil==7.2.2 | BSD-3-Clause |  |
 | pycparser==3.12 | BSD-3-Clause |  |
 | pydantic_core==2.50.5 | MIT |  |
-| pydantic-settings==2.16.4 | MIT |  |
 | pydantic==2.14.4 | MIT |  |
 | pypdfium2==5.15.2 | BSD-3-Clause, Apache-2.0, dependency licenses |  |
 | python-docx==1.2.0 | MIT License |  |
-| python-dotenv==1.2.4 | BSD-3-Clause |  |
 | segno==1.6.6 | BSD License |  |
 | soundfile==0.14.0 | BSD License |  |
 | starlette==1.10.0 | BSD-3-Clause |  |

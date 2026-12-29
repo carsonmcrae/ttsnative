@@ -3,7 +3,7 @@
 """Purpose: Check recovery after an interrupted Chatterbox adapter merge.
 
 Scope: The real worker adapter state machine with two tiny stand-in weights, through same-adapter
-retry and switching voices.
+retry, switching voices and changing how strongly an adapter applies.
 Does NOT belong: Model inference, training or real accelerator failures.
 """
 
@@ -13,6 +13,7 @@ import importlib
 import sys
 from contextlib import nullcontext
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -54,10 +55,12 @@ class ScalarTensor:
         self.value = original.value
 
 
-@pytest.mark.parametrize(("next_adapter", "addition"), [("first", 2), (None, 0), ("other", 4)])
-def test_worker_restores_partial_merge_before_the_next_voice(
-    monkeypatch: pytest.MonkeyPatch, next_adapter: str | None, addition: int
-) -> None:
+Weights = tuple[ScalarTensor, ScalarTensor]
+
+
+@pytest.fixture
+def merge(monkeypatch: pytest.MonkeyPatch) -> tuple[Any, Weights]:
+    """The worker's adapter state over two weights, 10 and 20; adapter "first" adds 2 to each, any other 4."""
     monkeypatch.syspath_prepend(str(REPO_ROOT / "apps" / "chatterbox-worker" / "src"))
     tuning = importlib.import_module("ltts_chatterbox_worker.tuning")
     monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(no_grad=nullcontext))
@@ -70,7 +73,14 @@ def test_worker_restores_partial_merge_before_the_next_voice(
         return {name: (ScalarTensor(1), factor) for name in layers}
 
     monkeypatch.setattr(tuning, "read_adapter", read_adapter)
-    adapters = tuning.Adapters()
+    return tuning.Adapters(), (first, second)
+
+
+@pytest.mark.parametrize(("next_adapter", "addition"), [("first", 2), (None, 0), ("other", 4)])
+def test_worker_restores_partial_merge_before_the_next_voice(
+    merge: tuple[Any, Weights], next_adapter: str | None, addition: int
+) -> None:
+    adapters, (first, second) = merge
     model = object()
     second.interrupt_add = True
     with pytest.raises(RuntimeError, match="interrupted merge"):
@@ -79,3 +89,16 @@ def test_worker_restores_partial_merge_before_the_next_voice(
 
     adapters.use(model, next_adapter)
     assert (first.value, second.value) == (10 + addition, 20 + addition)
+
+
+def test_an_adapter_applies_at_the_strength_asked_for_from_the_original_weights(merge: tuple[Any, Weights]) -> None:
+    adapters, (first, second) = merge
+    model = object()
+    for strength, addition in ((0.5, 1), (1.0, 2), (0.5, 1)):  # never added on top of an earlier strength
+        adapters.use(model, "first", strength)
+        assert (first.value, second.value) == (10 + addition, 20 + addition)
+    first.value = 99  # the same adapter at the same strength is already merged, so nothing is touched
+    adapters.use(model, "first", 0.5)
+    assert first.value == 99
+    adapters.use(model, None)
+    assert (first.value, second.value) == (10, 20)

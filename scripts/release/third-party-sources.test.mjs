@@ -16,7 +16,7 @@ import { repoRoot } from '../lib/paths.mjs';
 import { archiveName, readSources } from './third-party-sources.mjs';
 
 /** Packages in the installed runtime that contain GPL or LGPL code (docs/security/license-inventory.md). */
-const COPYLEFT_PACKAGES = ['espeakng-loader', 'phonemizer', 'soundfile', 'lxml'];
+const COPYLEFT_PACKAGES = ['espeakng-loader', 'soundfile', 'lxml'];
 
 const sources = readSources();
 const locked = new Map(
@@ -58,6 +58,5 @@ test('archives keep distinct, descriptive names', () => {
   const names = sources.map(archiveName);
   assert.equal(new Set(names).size, names.length);
   assert.ok(names.includes('espeak-ng-1.52.0.tar.gz'));
-  assert.ok(names.includes('phonemizer-3.6.0.tar.gz'));
   assert.ok(names.includes('libsndfile-1.2.2.tar.gz'));
 });

@@ -204,11 +204,11 @@ and other restrictions.
 
 ## Voices and models
 
-| Engine                                                                                                                 | What it does                                                                                                                                          | Licences                     |
-| ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) via [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) | Default. 54 built-in voices, adjustable pace, fast on any modern CPU.                                                                                 | Weights Apache-2.0, code MIT |
-| [Chatterbox Turbo](https://github.com/resemble-ai/chatterbox)                                                          | Optional. Zero-shot voice cloning from a short reference recording. Installed from **Settings → Engines & models** into its own isolated environment. | Code and weights MIT         |
-| [Piper Kristin and Norman](https://brycebeattie.com/files/tts/)                                                        | Optional US English reading voices. Download them together from **Settings → Engines & models**, then use them offline for reading and exports.       | Public-domain voice models   |
+| Engine                                                                                                                                    | What it does                                                                                                                                          | Licences                     |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) in the ONNX version by [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) | Default. 54 built-in voices, adjustable pace, fast on any modern CPU.                                                                                 | Weights Apache-2.0, code MIT |
+| [Chatterbox Turbo](https://github.com/resemble-ai/chatterbox)                                                                             | Optional. Zero-shot voice cloning from a short reference recording. Installed from **Settings → Engines & models** into its own isolated environment. | Code and weights MIT         |
+| [Piper Kristin and Norman](https://brycebeattie.com/files/tts/)                                                                           | Optional US English reading voices. Download them together from **Settings → Engines & models**, then use them offline for reading and exports.       | Public-domain voice models   |
 
 ### How custom voices work
 
@@ -341,7 +341,8 @@ Built on the work of:
 
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad (Apache-2.0); its training data includes
   CC-BY material from the Koniwa (CC BY 3.0) and SIWIS (CC BY 4.0) corpora.
-- [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) by thewh1teagle (MIT).
+- [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) by thewh1teagle (MIT): the ONNX version of
+  Kokoro and parts of the code that runs it.
 - [Chatterbox](https://github.com/resemble-ai/chatterbox) by Resemble AI (MIT).
 - [Kristin and Norman](https://brycebeattie.com/files/tts/) by Bryce Beattie, public-domain Piper
   voice models trained on [LibriVox recordings](https://librivox.org/pages/public-domain/).

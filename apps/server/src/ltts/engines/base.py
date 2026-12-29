@@ -149,6 +149,7 @@ class VoiceSpec:
     steady: bool = False  # read evenly whatever the delivery (headings, lists, announcements)
     blend: tuple[tuple[str, float], ...] = ()  # built-in voice keys and weights mixed into one (Kokoro)
     adapter_path: Path | None = None  # a fine-tune of the model on the voice's takes (built voices only)
+    adapter_strength: float = 1.0  # how much of that fine-tune to apply (1.0: all of it)
 
 
 @dataclass(slots=True)

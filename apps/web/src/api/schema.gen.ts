@@ -6471,6 +6471,8 @@ export type components = {
     ProfileUpdate: {
       /** Delivery */
       delivery?: ('steady' | 'natural' | 'expressive') | null;
+      /** Finetunestrength */
+      fineTuneStrength?: number | null;
       /** Name */
       name?: string | null;
     };
@@ -7697,6 +7699,11 @@ export type components = {
        * @default false
        */
       fineTuned: boolean;
+      /**
+       * Finetunestrength
+       * @default 100
+       */
+      fineTuneStrength: number;
       /**
        * Haspreviousstyles
        * @default false

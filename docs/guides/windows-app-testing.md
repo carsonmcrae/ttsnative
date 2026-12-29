@@ -20,7 +20,7 @@ determines the manual checks. See [desktop and releases](../architecture/desktop
 | Update path: notice with notes; a wrong signature (the old version's own, then one from a different key) and a broken download refused (old version keeps running); verified update installs, reopens and keeps the user's document                              | `scripts/desktop/update-test.mjs`      |
 | Release only: the update signature matches the key in the app, then the same smoke test on the signed build                                                                                                                                                      | `release.yml`                          |
 | Release only: every GPL/LGPL source archive matches its pinned size and SHA-256; the release refuses to publish without it                                                                                                                                       | `release.yml`                          |
-| The source manifest covers the versions of espeakng-loader, phonemizer, soundfile and lxml in `uv.lock`                                                                                                                                                          | `npm run test:scripts`                 |
+| The source manifest covers the versions of espeakng-loader, soundfile and lxml in `uv.lock`                                                                                                                                                                      | `npm run test:scripts`                 |
 | UI: update notice, install progress and failures, remind later, automatic checks, release history one version at a time (Older / Newer, marks), What's new (mocked app)                                                                                          | `apps/web/src/features/updates`        |
 | Version, change-file and release-notes rules; concurrent branches never collide                                                                                                                                                                                  | `npm run test:scripts`                 |
 
@@ -76,7 +76,7 @@ prepared Direct installer and work through these checks in order.
    sentences; export an MP3 and play it.
 4. **Voice cloning (optional):** Settings → Engines → install voice cloning (several GB); wait for Ready.
 5. **Studio Voice:** record a short guided session (or import a recording), create the voice, read a
-   paragraph with it, change its delivery, and (with an NVIDIA card) try Fine-tune → compare → Keep.
+   paragraph with it, change its delivery, and (with an NVIDIA card) try Fine-tune → compare → Keep, then lower its Strength and hear the difference.
 6. **Settings → About:** the version (also at the bottom of the sidebar, which leads here); Release
    history one version at a time: the list of versions with the installed one marked, Older and Newer,
    each version's date and notes; What's new; Check for updates; Open data/log folder; Third-party

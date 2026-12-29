@@ -25,7 +25,7 @@ from typing import Any
 import psutil
 
 ROOT = Path(__file__).resolve().parents[2]
-PACKAGES = ("onnxruntime", "kokoro-onnx", "numpy", "soundfile", "espeakng-loader", "phonemizer")
+PACKAGES = ("onnxruntime", "numpy", "soundfile", "espeakng-loader")
 
 
 def _run(*args: str) -> str | None:

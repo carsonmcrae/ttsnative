@@ -111,7 +111,7 @@ server with `--allow-network`. When either is on:
   has no matching `torchaudio` yet. The default Kokoro reader doesn't install either.
 - The Windows app isn't code-signed yet, so Windows SmartScreen warns when you run the installer.
   Updates are still checked against the project's own update signature before they install.
-- Some runtime dependencies are GPL-licensed (espeak-ng and phonemizer).
+- One runtime dependency, espeak-ng, is GPL-licensed.
 
 The [threat model](https://github.com/carsonmcrae/ttsnative/blob/main/docs/security/threat-model.md)
 covers these in full.

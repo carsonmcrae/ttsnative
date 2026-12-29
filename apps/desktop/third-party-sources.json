@@ -32,16 +32,6 @@
       "why": "build.sh, the build and PyPI workflows and hatch_build.py that produced the DLL, the data and the wheel (PyPI has no source archive for 0.2.4)."
     },
     {
-      "component": "phonemizer",
-      "version": "3.6.0",
-      "licence": "GPL-3.0-or-later",
-      "url": "https://files.pythonhosted.org/packages/77/f8/6965b81854d1a5e4a0cb77a7b9df2ec97e2609e6c5d4e4c001232bc28635/phonemizer-3.6.0.tar.gz",
-      "sha256": "9808c897773a23def58d89e1a3ac3506f56e8d04ee806d3ee80214880e2c9261",
-      "size": 109008,
-      "for": "phonemizer 3.6.0",
-      "why": "The phonemizer package in python/Lib/site-packages."
-    },
-    {
       "component": "libsndfile",
       "version": "1.2.2",
       "licence": "LGPL-2.1-or-later",

@@ -28,6 +28,7 @@ from ltts.container import ServicesDep
 from ltts.engines.base import Delivery
 from ltts.errors import ConflictError
 from ltts.jobs import JobOut
+from ltts.voices.adapters import FULL_STRENGTH, MIN_STRENGTH
 from ltts.voices.blends import BLEND_ENGINE, BlendIn, BlendOut
 from ltts.voices.cleanup import MAX_BASS_BOOST_DB, MAX_TREBLE_CUT_DB, Cleanup, RecordingCheck
 from ltts.voices.matched import MatchedVoiceIn, MatchedVoiceOut, create_matched_voice
@@ -43,6 +44,7 @@ WAV_MEDIA_TYPE = "audio/wav"  # recordings and samples played back in the studio
 class ProfileUpdate(ApiModel):
     name: str | None = Field(default=None, min_length=1, max_length=60)
     delivery: Delivery | None = None
+    fine_tune_strength: int | None = Field(default=None, ge=MIN_STRENGTH, le=FULL_STRENGTH)
 
 
 class ConsentInfo(ApiModel):
@@ -161,7 +163,9 @@ def list_profiles(services: ServicesDep) -> list[VoiceProfileOut]:
 @router.patch("/{profile_id}")
 def update_profile(profile_id: ProfileId, body: ProfileUpdate, services: ServicesDep) -> VoiceProfileOut:
     name = body.name.strip() if body.name else None
-    return services.voices.update(profile_id, name=name or None, delivery=body.delivery)
+    return services.voices.update(
+        profile_id, name=name or None, delivery=body.delivery, fine_tune_strength=body.fine_tune_strength
+    )
 
 
 @router.post("/{profile_id}/styles/restore")

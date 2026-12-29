@@ -21,6 +21,7 @@ from ltts.engines.base import VoiceSpec
 from ltts.engines.kokoro import render_kokoro
 from ltts.engines.kokoro_cuda import CPU, CUDA
 from ltts.engines.kokoro_cuda_pins import ONNX_VERSION
+from ltts.engines.kokoro_model import KokoroModel
 from ltts.onnx import onnxruntime
 
 _PROBE_TEXT = "The lighthouse keeper climbed the stairs."
@@ -39,7 +40,6 @@ class CudaWorker:
         if origin is None or not Path(origin).is_relative_to(self._runtime) or ort.__version__ != ONNX_VERSION:
             raise RuntimeError("CUDA worker loaded an unexpected runtime")
         ort.preload_dlls(cuda=True, cudnn=True, directory="")
-        from kokoro_onnx import Kokoro
 
         with TemporaryDirectory(prefix="kokoro-cuda-profile-") as temporary:
             options = ort.SessionOptions()
@@ -51,7 +51,7 @@ class CudaWorker:
                 if session.get_providers()[0] != CUDA:
                     raise RuntimeError("ONNX Runtime did not initialize CUDA")
                 session.disable_fallback()
-                model = Kokoro.from_session(session, request["voices"])
+                model = KokoroModel(session, request["voices"])
                 voices = sorted(model.get_voices())
                 render_kokoro(model, voices, _PROBE_TEXT, VoiceSpec("af_heart"), 1.0)
             finally:

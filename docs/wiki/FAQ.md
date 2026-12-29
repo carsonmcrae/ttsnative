@@ -99,7 +99,7 @@ Long exports pause, resume and survive a restart. See [Exporting Audio](Exportin
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | TTSNative                                            | MIT                                                                                   |
 | Kokoro-82M model weights                             | Apache-2.0; training data includes CC BY material (Koniwa CC BY 3.0, SIWIS CC BY 4.0) |
-| kokoro-onnx (ONNX export and runtime library)        | MIT                                                                                   |
+| kokoro-onnx (ONNX export and parts of the code)      | MIT                                                                                   |
 | Chatterbox Turbo (optional)                          | MIT, code and weights                                                                 |
 | espeak-ng (phonemisation, installed as a dependency) | GPL-3.0                                                                               |
 

@@ -109,6 +109,47 @@ def test_a_fine_tune_is_compared_kept_used_and_removed(
     assert client.delete(f"/api/voice-profiles/{profile_id}/adapter").json()["error"]["code"] == "tuning_not_found"
 
 
+def test_a_kept_fine_tune_can_be_heard_at_less_than_full_strength(
+    client: TestClient, services: Services, engines: dict[str, FakeEngine]
+) -> None:
+    profile_id = studio_voice(client, range(1, 15))
+    url = f"/api/voice-profiles/{profile_id}"
+    assert client.patch(url, json={"fineTuneStrength": 50}).json()["error"]["code"] == "tuning_not_found"
+    wait_job(client, client.post(f"{url}/tuning").json()["id"])
+    kept = client.post(f"{url}/tuning/keep").json()
+    assert kept["fineTuneStrength"] == 100
+    _, full, full_revision = services.voices.resolve(profile_id)
+    assert full.adapter_strength == 1.0 and "strength" not in full_revision  # audio made before stays valid
+
+    assert client.patch(url, json={"fineTuneStrength": 60}).json()["fineTuneStrength"] == 60
+    _, softer, softer_revision = services.voices.resolve(profile_id)
+    assert softer.adapter_path == full.adapter_path and softer.adapter_strength == 0.6
+    assert softer_revision == f"{full_revision}|strength-60"
+    client.post(f"/api/voices/{kept['voiceId']}/preview", json={"text": "A gentler sentence."})
+    assert engines["chatterbox"].specs[-1].adapter_strength == 0.6
+    assert client.patch(url, json={"name": "Me", "fineTuneStrength": 60}).json()["name"] == "Me"
+    for refused in (0, 9, 101):
+        assert client.patch(url, json={"fineTuneStrength": refused}).status_code == 422
+
+    # A new fine-tune is compared, and kept, at full strength whatever the last one was set to.
+    wait_job(client, client.post(f"{url}/tuning").json()["id"])
+    compared = engines["chatterbox"].specs[-2 * len(SAMPLE_TEXTS) :]
+    assert [spec.adapter_strength for spec in compared] == [0.6, 1.0] * len(SAMPLE_TEXTS)
+    assert client.post(f"{url}/tuning/keep").json()["fineTuneStrength"] == 100
+    assert not list((services.voices.root / profile_id).glob("adapter-*.json"))  # the old one's went with it
+
+
+def test_an_unreadable_fine_tune_strength_means_full_strength(client: TestClient, services: Services) -> None:
+    profile_id = studio_voice(client, range(1, 15))
+    wait_job(client, client.post(f"/api/voice-profiles/{profile_id}/tuning").json()["id"])
+    client.post(f"/api/voice-profiles/{profile_id}/tuning/keep")
+    adapter = services.voices.adapter_path(profile_id)
+    assert adapter is not None
+    for damaged in ("", "{}", '{"strength": 900}'):
+        adapter.with_suffix(".json").write_text(damaged, encoding="utf-8")
+        assert services.voices.resolve(profile_id)[1].adapter_strength == 1.0
+
+
 def test_a_waiting_fine_tune_can_be_discarded(client: TestClient, services: Services) -> None:
     profile_id = studio_voice(client, range(1, 15))
     wait_job(client, client.post(f"/api/voice-profiles/{profile_id}/tuning").json()["id"])

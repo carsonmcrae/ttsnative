@@ -36,12 +36,21 @@ from ltts.common import ApiModel, new_id, utc_now
 from ltts.config import Settings
 from ltts.db import Database
 from ltts.engines.base import Delivery, VoiceInfo, VoiceSpec
-from ltts.errors import AppError, ConflictError, NotFoundError, UnsupportedDocumentError
-from ltts.voices.adapters import TuningCandidate, kept_adapter, replace_adapter, waiting_candidate
+from ltts.errors import ConflictError, NotFoundError
+from ltts.voices.adapters import (
+    FULL_STRENGTH,
+    TuningCandidate,
+    adapter_strength,
+    kept_adapter,
+    replace_adapter,
+    set_adapter_strength,
+    waiting_candidate,
+)
 from ltts.voices.cleanup import Cleanup, RecordingCheck, apply_cleanup, suggest_cleanup
 from ltts.voices.designed_profile import stage_designed_reference
 from ltts.voices.profile_catalog import DEFAULT_STORAGE_COPY, SHARED, catalog_voices, storage_copy
 from ltts.voices.quality import QualityReport, analyze
+from ltts.voices.recordings import ReferenceQualityError, decode_recording
 from ltts.voices.styles import styles_in, styles_revision
 
 log = logging.getLogger("ltts.voices")
@@ -55,7 +64,6 @@ CONSENT_STATEMENT = (
     "deceive anyone, to pass generated speech off as a real recording, or in any way that breaks the law or "
     "someone's rights."
 )
-_FORMATS = {"WAV", "FLAC", "OGG"}
 VoiceKind = Literal["quick", "studio"]
 REFERENCE_FILE = "reference.wav"  # the playable reference recording in every profile's folder
 _COLUMNS = (
@@ -99,6 +107,7 @@ class VoiceProfileOut(ApiModel):
     has_previous_styles: bool = False  # the styles before the last rebuild are kept and can be brought back
     can_tune: bool = False  # ...and be fine-tuned on them
     fine_tuned: bool = False  # it speaks with a fine-tuned adapter the owner kept
+    fine_tune_strength: int = FULL_STRENGTH  # how much of that fine-tune is heard, in percent
     tuning: TuningCandidate | None = None  # a fine-tune waiting to be compared and kept or discarded
 
 
@@ -128,34 +137,6 @@ class SharedVoice:
     voice: Path | None  # the built voice (studio voices)
     styles: Path | None  # its speaking styles
     origin: dict[str, object]  # the package's manifest: who made it, when, and under what consent
-
-
-class ReferenceQualityError(AppError):
-    status_code = 422
-    code = "reference_quality"
-
-
-def _decode(path: Path, max_seconds: float) -> tuple[np.ndarray, int]:
-    try:
-        info = sf.info(str(path))
-    except (sf.LibsndfileError, RuntimeError) as exc:
-        raise UnsupportedDocumentError(
-            "That audio file couldn't be read. Use WAV, FLAC or OGG (the app converts other formats for you).",
-            code="unsupported_audio",
-        ) from exc
-    if info.format not in _FORMATS or info.channels > 2 or not 16_000 <= info.samplerate <= 48_000:
-        raise UnsupportedDocumentError("Use a mono or stereo WAV/FLAC/OGG at 16–48 kHz.", code="unsupported_audio")
-    if info.frames / info.samplerate > max_seconds:
-        raise ReferenceQualityError(
-            f"The recording is longer than {max_seconds:.0f} seconds. Use a shorter recording.",
-            code="too_long",
-        )
-    return read_audio(path)
-
-
-def decode_recording(path: Path, max_seconds: float) -> tuple[np.ndarray, int]:
-    """Read an uploaded recording after checking its container, channels, rate and length."""
-    return _decode(path, max_seconds)
 
 
 class VoiceProfileService:
@@ -217,14 +198,14 @@ class VoiceProfileService:
         return waiting_candidate(self.tuning_dir(profile_id))
 
     def analyze_file(self, path: Path) -> RecordingCheck:
-        samples, rate = _decode(path, self._settings.max_voice_reference_s)
+        samples, rate = decode_recording(path, self._settings.max_voice_reference_s)
         report = analyze(trim_silence(samples, rate), rate)
         # The untrimmed recording: its pauses show the background the cleanup is suggested for.
         return RecordingCheck(report=report, suggested=suggest_cleanup(report, samples, rate))
 
     def cleanup_preview(self, path: Path, cleanup: Cleanup) -> bytes:
         """A recording with ``cleanup`` applied, as WAV, to compare with the original."""
-        samples, rate = _decode(path, self._settings.max_voice_reference_s)
+        samples, rate = decode_recording(path, self._settings.max_voice_reference_s)
         return encode_wav(apply_cleanup(samples, rate, cleanup), rate)
 
     def _check_can_create(self, consent: bool) -> None:
@@ -264,7 +245,7 @@ class VoiceProfileService:
         self, path: Path, name: str, consent: bool, source: str, cleanup: Cleanup | None = None
     ) -> VoiceProfileOut:
         self._check_can_create(consent)
-        samples, rate = _decode(path, self._settings.max_voice_reference_s)
+        samples, rate = decode_recording(path, self._settings.max_voice_reference_s)
         trimmed = trim_silence(samples, rate)
         report = analyze(trimmed, rate)
         if not report.ok:
@@ -392,7 +373,8 @@ class VoiceProfileService:
 
     def _row(self, r: sqlite3.Row) -> VoiceProfileOut:
         has_takes = r["kind"] == "studio" and self.takes_dir(r["id"]).is_dir()
-        tuned = r["kind"] != "designed" and bool(r["voice_file"]) and self.adapter_path(r["id"]) is not None
+        adapter = self.adapter_path(r["id"]) if r["kind"] != "designed" and r["voice_file"] else None
+        tuned = adapter is not None
         return VoiceProfileOut(
             id=r["id"],
             voice_id=f"custom:{r['id']}",
@@ -412,6 +394,7 @@ class VoiceProfileService:
             has_previous_styles=self.previous_styles_dir(r["id"]).is_dir(),
             can_tune=has_takes and bool(r["voice_file"]),
             fine_tuned=tuned,
+            fine_tune_strength=adapter_strength(adapter) if adapter else FULL_STRENGTH,
             tuning=self.tuning_candidate(r["id"]) if has_takes else None,
         )
 
@@ -427,8 +410,18 @@ class VoiceProfileService:
             raise NotFoundError("That voice profile no longer exists.", code="voice_not_found")
         return self._row(row)
 
-    def update(self, profile_id: str, *, name: str | None = None, delivery: Delivery | None = None) -> VoiceProfileOut:
+    def update(
+        self,
+        profile_id: str,
+        *,
+        name: str | None = None,
+        delivery: Delivery | None = None,
+        fine_tune_strength: int | None = None,
+    ) -> VoiceProfileOut:
         current = self.get(profile_id)
+        adapter = self.adapter_path(profile_id) if current.fine_tuned else None
+        if fine_tune_strength is not None and adapter is None:
+            raise NotFoundError("This voice isn't fine-tuned.", code="tuning_not_found")
         if current.kind == "designed" and delivery is not None:
             raise ConflictError("Voice Designer profiles keep their own delivery.", code="voice_source_unsupported")
         with self._db.connect() as conn:
@@ -436,8 +429,11 @@ class VoiceProfileService:
                 "UPDATE voice_profiles SET name = ?, delivery = ? WHERE id = ?",
                 (name or current.name, delivery or current.delivery, profile_id),
             )
-        if delivery and delivery != current.delivery:
-            # Audio made with the old delivery can never be served again (it's in the cache revision).
+        strength_changed = fine_tune_strength is not None and fine_tune_strength != current.fine_tune_strength
+        if adapter and fine_tune_strength is not None and strength_changed:
+            set_adapter_strength(adapter, fine_tune_strength)
+        if strength_changed or (delivery and delivery != current.delivery):
+            # Audio made with the old settings can never be served again (they're in the cache revision).
             self._purge_audio(current.voice_id)
         return self.get(profile_id)
 
@@ -469,6 +465,7 @@ class VoiceProfileService:
         has_voice_file = conditioning is not None and profile.kind != "designed"
         styles = styles_in(self.styles_dir(profile_id)) if has_voice_file else {}
         adapter = self.adapter_path(profile_id) if has_voice_file else None
+        strength = adapter_strength(adapter) if adapter else FULL_STRENGTH
         # A quick voice with the default delivery keeps its original revision, so its cached audio stays valid.
         parts = [
             profile.created_at,
@@ -476,6 +473,7 @@ class VoiceProfileService:
             "" if profile.delivery == "natural" else profile.delivery,
             styles_revision(styles),
             adapter.stem if adapter else "",  # adapter-<id>: a new id each time one is kept
+            "" if strength == FULL_STRENGTH else f"strength-{strength}",
         ]
         spec = VoiceSpec(
             key=f"profile:{profile_id}",
@@ -484,6 +482,7 @@ class VoiceProfileService:
             delivery=profile.delivery,
             styles=tuple(styles.items()),
             adapter_path=adapter,
+            adapter_strength=strength / 100,
         )
         return profile.engine_id, spec, "|".join(part for part in parts if part)
 

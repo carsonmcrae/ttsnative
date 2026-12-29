@@ -7,7 +7,7 @@
  *   touch screens).
  * Does NOT belong: The values' meaning (callers format them).
  */
-import { Slider as RadixSlider } from 'radix-ui';
+import * as RadixSlider from '@radix-ui/react-slider';
 import { cn } from '@/lib/cn';
 
 interface SliderProps {

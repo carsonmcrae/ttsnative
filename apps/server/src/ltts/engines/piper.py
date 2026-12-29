@@ -29,13 +29,13 @@ from ltts.engines.base import (
     VoiceSpec,
 )
 from ltts.engines.credits import PIPER, PIPER_RUSSIAN, Credit
+from ltts.engines.espeak import phonemes
 from ltts.errors import ConflictError, EngineUnavailableError, SynthesisError
 from ltts.jobs import JobContext
 from ltts.modelstore.store import ModelStore, describe_damage
 from ltts.onnx import onnxruntime
 
 if TYPE_CHECKING:
-    from kokoro_onnx.tokenizer import Tokenizer
     from onnxruntime import InferenceSession
 
 log = logging.getLogger(__name__)
@@ -54,7 +54,7 @@ class PiperPack:
     language: str
     language_code: str
     filename_locale: str
-    phonemizer_locale: str
+    espeak_language: str
     voices: tuple[tuple[str, str, Literal["female", "male"]], ...]
     credit: Credit
 
@@ -68,7 +68,7 @@ ENGLISH = PiperPack(
     language="English (US)",
     language_code="en-us",
     filename_locale="en_US",
-    phonemizer_locale="en-us",
+    espeak_language="en-us",
     voices=(("kristin", "Kristin", "female"), ("norman", "Norman", "male")),
     credit=PIPER,
 )
@@ -81,7 +81,7 @@ RUSSIAN = PiperPack(
     language="Russian (Russia)",
     language_code="ru-ru",
     filename_locale="ru_RU",
-    phonemizer_locale="ru",
+    espeak_language="ru",
     voices=(("denis", "Denis", "male"),),
     credit=PIPER_RUSSIAN,
 )
@@ -106,16 +106,15 @@ class PiperConfig(BaseModel):
 @dataclass(frozen=True, slots=True)
 class PiperModel:
     session: InferenceSession
-    tokenizer: Tokenizer
     config: PiperConfig
     locale: str
 
     def speak(self, text: str, pace: float) -> Float32Array:
-        phonemes = self.tokenizer.phonemize(" ".join(text.split()), lang=self.locale)
+        spoken = phonemes(" ".join(text.split()), self.locale)
         mapping = self.config.phoneme_id_map
         padding = mapping["_"]
         ids = [*mapping["^"], *padding]
-        for phoneme in unicodedata.normalize("NFD", phonemes):
+        for phoneme in unicodedata.normalize("NFD", spoken):
             if symbols := mapping.get(phoneme):
                 ids.extend(symbols)
                 ids.extend(padding)
@@ -266,17 +265,13 @@ class PiperEngine(Engine):
             filename = f"{pack.filename_locale}-{key}-medium.onnx"
             try:
                 runtime = onnxruntime()
-                from kokoro_onnx.tokenizer import Tokenizer
-
                 config = PiperConfig.model_validate_json(
                     self._store.file_path(pack.artifact, f"{filename}.json").read_bytes()
                 )
-                # The tokenizer uses the bundled eSpeak and shares its native phonemization lock with Kokoro.
-                tokenizer = Tokenizer(vocab=config.phoneme_id_map)
                 session = runtime.InferenceSession(
                     str(self._store.file_path(pack.artifact, filename)), providers=["CPUExecutionProvider"]
                 )
-                model = PiperModel(session, tokenizer, config, pack.phonemizer_locale)
+                model = PiperModel(session, config, pack.espeak_language)
             except Exception as exc:
                 self._load_failed = True
                 _log_failure("piper model load failed", key, exc)
