@@ -13,6 +13,7 @@ These are separate libraries. There is no synchronization service.
 | Open UTF-8 text, Markdown or a reader copy, jump between passages, enlarge text | Included | Included |
 | Open text PDFs locally on iPhone and Android 15 or later                        | Included | Included |
 | Export drafts, open, export or remove a previously saved book                   | Included | Included |
+| Edit and replay a passage in a temporary copy and export plain text             | Included | Included |
 | Save to library, resume at the saved passage, add bookmarks                     | —        | Included |
 | Find passages, navigate Markdown headings, set a sleep timer                    | —        | Included |
 
@@ -86,6 +87,25 @@ The app requests access only to the selected document. iOS releases its security
 after the bounded read. Android gives a fresh isolated service a read-only snapshot and a fixed-size
 buffer for text and page positions. No broad storage permission, retained access grant, OCR service or PDF upload is required.
 An operating system file provider may download the source if you choose a cloud location.
+
+## Correct a passage
+
+In the 2.10.0 development previews, **Edit passage** stops speech and opens the current
+passage in **Speak**. Choose **Apply and replay** to listen from the correction or
+**Apply edit** to stay paused. **Cancel** leaves the text alone. Bookmarks in the changed
+passage move to its start. Later bookmarks and temporary PDF page labels move with the text.
+
+Edits are temporary. Use **Export plain text** to save a UTF-8 text file for an editor, or
+**Export reader copy** to keep the position and bookmarks too. In Pro, **Save to library**
+keeps a separate book when you edit a saved title. Your original book stays available.
+Save or export before leaving the copy. This reader has no desktop edit history or batch
+library controls. The [paired browser](../wiki/Reading-Documents.md#your-library) uses
+the computer's library and can select matching documents there.
+
+Before distribution, use both editions offline to edit a saved and an imported passage,
+check replay and cancel, and reopen both export formats. Verify the original, shifted
+bookmarks and PDF page numbers. Test the iOS share sheet and Android file picker, including
+cancel and insufficient space, with a disposable local destination.
 
 ## Protect a book
 

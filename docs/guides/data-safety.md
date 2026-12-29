@@ -227,12 +227,12 @@ The format-3 release gate for 2.6.0 requires installed Direct upgrades from the 
 GitHub installer, 2.1.0 and 2.2.0. Use a disposable profile and synthetic data for every installed
 trial. The predefined 2.2 and 2.3 schemas are identical.
 
-Each direct-installer trial must record the installed upgrade, restored backup, fault recovery and
-functional comparisons. Source fixtures and installer build checks complement those installed trials.
+Each Direct trial records the installed upgrade, restored backup and functional comparisons.
+Full trials also record forced failures. See [Windows trial scope](release-process.md#windows-trial-scope).
 
 ## Recording an installed upgrade trial
 
-Use a disposable Windows VM and synthetic material only. Record the source installer's exact version
+Use an isolated disposable Windows account or VM and synthetic material only. Record the source installer's exact version
 and SHA-256 before installing it. Populate the installed app, capture the synthetic library's
 inventory and hashes, and run the exact candidate direct installer over that installation. Restart
 the app, exercise the fixture, and restore a portable backup into a separate library for the third
@@ -243,12 +243,20 @@ edits, comments and media separately after the upgrade and restore.
 Follow the [Windows trial procedure](windows-preservation-trial.md) for setup, upgrade, recovery and
 functional checks. In `docs/readiness/<version>/data-preservation.json` record format `3`, the exact
 tested `candidateCommit`, the integer `targetSchema`, and a `runs` object. It contains `nsis` for
-the latest published GitHub installer, `nsis-2.1.0` and `nsis-2.2.0`. Each entry contains a flat
+the latest published GitHub installer. Full trials add `nsis-2.1.0` and `nsis-2.2.0`. Each entry contains a flat
 filename, such as `preservation-nsis.json`, and the SHA-256 of that file. Store the evidence files
 alongside the report.
 
+Omitted `trialScope` means `"full"`. To request a [focused trial](windows-preservation-trial.md#focused-trial),
+set `trialScope` to `"focused"`, include only the latest `nsis` run and supply two text fields
+in the report. In `scopeReason`, describe the complete change since the last tag and why no
+high-risk boundary changed. In `featureCheck`, record who exercised the affected workflows,
+when and on which Windows build, what they observed and where the captures are kept. Record the
+unchanged source schema once in `migrationPath`. Keep the same hash, inventory, restart, restore,
+usability and artifact requirements. The gate checks the Git diff and prior tagged evidence.
+
 Record the prepared direct installer's digest in `candidatePackages.nsis`. Use those same installer
-bytes for all three trials. Record the latest published direct baseline's `sourceVersion` and package
+bytes for every trial. Record the latest published direct baseline's `sourceVersion` and package
 `sha256` in `channelBaselines.nsis`. The gate checks the latest public GitHub release and the exact
 EXE asset names and digests for all three sources. Verify the published manifest and provenance,
 retain the source package needed for each trial, and record its matching `sourcePackageSha256`.
@@ -274,7 +282,8 @@ Each installed evidence file must record all of the following:
   `destinationVersion`, `candidateCommit`, `channel` equal to `nsis`, `fixture`, `sourcePackageSha256`,
   `candidatePackageSha256`, and the complete consecutive `migrationPath` from source to destination.
 - Under `comparisons`, a record for each of `document-text`, `bookmarks-progress`, `annotations-casts`, `pronunciations`, `shelf`, `voice-profiles-recordings`, `export-output`, `export-workspace` and `preferences-integrations`. Each needs `before`, `after` and `restored` SHA-256 strings and the boolean `usable`. Compare canonical content or fixture-owned bytes. Keep installation-specific timestamps out of the hash only when a documented normalization explains the difference.
-- Under `checks`, boolean outcomes for publishedPackageInstalled, candidateUpdateApplied, applicationRestarted, referencesResolved, sqliteIntegrity, backupRestored, restoredLibraryOpened, migrationInterruptionRecovered, failedLaunchRecovered, insufficientSpaceHandled, editHistoryAndCommentsRestored, importedMediaRestored, portableRestoreVerified and installerRollbackVerified. The release gate requires each to be true. Keep the actual tester, machine/build, timestamp, trial record, capture references and fixture-data inventories with the evidence. Never record false success for a feature the candidate lacks.
+- Under `checks`, record true outcomes for publishedPackageInstalled, candidateUpdateApplied, applicationRestarted, referencesResolved, sqliteIntegrity, backupRestored, restoredLibraryOpened, editHistoryAndCommentsRestored, importedMediaRestored and portableRestoreVerified.
+- Full trials also require migrationInterruptionRecovered, failedLaunchRecovered, insufficientSpaceHandled and installerRollbackVerified. Omit these four when untested in a focused trial. A recorded failure blocks both scopes. Keep the tester, machine/build, timestamp, trial record, capture references and fixture inventories with the evidence. Never mark an untested check as passed.
 
 The `installerRollbackVerified` evidence covers the isolated earlier-installer and library recovery
 trial in this report. Record later managed recovery qualification separately, for the exact

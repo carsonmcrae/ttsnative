@@ -1,11 +1,27 @@
 # Installed Windows library-preservation trial
 
-The format-3 forward upgrade gate for 2.7.0 requires three direct Windows trials using the exact
-prepared installer and its updater signature. Use the latest public GitHub installer, 2.1.0 and
-2.2.0 as separate upgrade sources. Keep the package bytes, Windows build, account, candidate build
+Choose the [trial scope](release-process.md#windows-trial-scope) before starting. Use the exact
+prepared installer and its updater signature. Always use the latest public GitHub installer.
+Full trials add 2.1.0 and 2.2.0 as separate sources. Keep the package bytes, Windows build, account, candidate build
 provenance and raw results in a private evidence directory per trial. Use synthetic documents and
 recordings throughout. See the
 [data safety guide](data-safety.md#recording-an-installed-upgrade-trial) for the evidence fields.
+
+## Focused trial
+
+1. Use one disposable Windows account or clean VM snapshot. Populate the latest public Direct
+   app as described below. Include the modern document, comment and media fixture **before**
+   the initial capture. Keep the original fixture and its verified backup for reuse.
+2. Upgrade with the certified installer, restart and compare the inventories. Play a sentence,
+   check progress, export and exercise each changed workflow. For selection, filter the library
+   and confirm a hidden book remains untouched. For proofreading, edit the second of two
+   identical sentences, replay and check the downloaded text and original.
+3. Restore the Complete archive to a separate clean profile. Reopen and compare the fixture,
+   including history, comments and media. Preserve all nine category comparisons. Keep
+   feature experiments separate from the unchanged fixture inventory.
+4. Record the specific observations, hashes, scope and omitted scenarios in the
+   [report](data-safety.md#recording-an-installed-upgrade-trial). Stop here for the installed
+   Direct trial. If anything is uncertain or fails, block release and return to full trials.
 
 ## Set up the published app
 
@@ -54,7 +70,7 @@ The legacy projection uses the source's columns. Later default columns are outsi
 
 Return to the first candidate guest. Run `extend --port $port --fixture fixture.json --output modern.json`. It imports an original text, edits it, anchors a private comment, uploads two different WAVs, assigns music and an effect, and selects CPU for Chatterbox where available. Run `exercise` with `--modern modern.json` to verify the modern fixture and prepare its original file for download. Capture the closed candidate as `modern-before.json` using `--modern`. Repeat the backup and restore with `--modern modern.json`, and compare the two candidate inventories with the restored one using `--modern --baseline modern-before.json` for the later captures. All source bytes, edit history, comment anchors, document download history, media metadata, assignments and audio bytes must agree. Run `exercise-restored` after the comparison. Its source download adds a new history entry to the restored library.
 
-Run the migration-interruption, failed-launch, insufficient-space and installer-rollback scenarios in separate disposable copies of the populated source. Keep the pre-failure snapshots and post-recovery inventory and actual installed-app observations for each. The installer-rollback receipt covers an isolated library recovery through the earlier installer in this trial. Complete the release report only after the install, restart, restored activation, usability and fault-recovery checks have their own matching evidence.
+For full trials, run the migration-interruption, failed-launch, insufficient-space and installer-rollback scenarios in separate disposable copies of the populated source. Keep the pre-failure snapshots and post-recovery inventory and actual installed-app observations for each. The installer-rollback receipt covers an isolated library recovery through the earlier installer in this trial. Complete the release report only after the install, restart, restored activation, usability and fault-recovery checks have their own matching evidence.
 
 ## Verify the 2.6.0 update protections
 

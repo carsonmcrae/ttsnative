@@ -55,6 +55,12 @@ from **Show folder backups**. Keep the original manuscript and archives intact.
 
 ## What to check
 
+The 2.10.0 development preview shares [proofreading](../wiki/Proofreading.md)
+and [library selection](../wiki/Reading-Documents.md#your-library) with the computer browser.
+On the Mac, correct the second of two identical sentences, choose **Save and replay**,
+then export current reading text and reopen it in TextEdit. Verify the original and undo
+after relaunch. Filter the library and confirm that **Select all** acts on matches only.
+
 - Start offline after building. Read a short passage in Simple TTS, import a local book from
   Library or Finder’s Open With menu, try playback and regenerate a sentence. Export MP3
   and check it in another player.
@@ -68,7 +74,8 @@ from **Show folder backups**. Keep the original manuscript and archives intact.
 Every branch push and pull request runs the Mac preview workflow. It builds the shared app,
 launches the native executable on a clean hosted runner, checks that the mounted web reader can
 call the native bridge, checks local speech and exports a synthetic document. It compares every
-served web asset and route against the current build, then restarts and checks persistence. The smoke test refuses an existing preview library. It checks the
+served web asset and route against the current build, saves a correction, then restarts and
+checks the edited text export and preserved original separately. The smoke test refuses an existing preview library. It checks the
 local server behind the window. It cannot certify audible quality, native window interaction,
 accessibility or App Store compliance.
 

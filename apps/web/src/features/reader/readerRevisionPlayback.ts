@@ -44,6 +44,7 @@ function reloadAfterRevision(
   controller: RevisionPlayer,
   client: QueryClient,
   before: LivePosition,
+  replayFrom?: number,
 ) {
   const current = controller.getState();
   if (current.document?.id !== id) return;
@@ -56,11 +57,12 @@ function reloadAfterRevision(
 
   const samePosition = current.segmentIndex === before.position;
   const position = samePosition
-    ? positionAfterRevision(client, updated, before)
+    ? (replayFrom ?? positionAfterRevision(client, updated, before))
     : current.segmentIndex;
   const styles = client.getQueryData<DocumentStyles>([...keys.document(id), 'styles']);
   const skipped = new Set(styles?.segments.filter(({ skip }) => skip).map(({ index }) => index));
-  const resume = isPlaying(current) || (samePosition && before.wasPlaying);
+  const resume =
+    isPlaying(current) || (samePosition && (before.wasPlaying || replayFrom !== undefined));
   void controller.load(
     {
       ...current.document,
@@ -81,6 +83,7 @@ export async function saveReaderRevision(
   client: QueryClient,
   write: () => Promise<unknown>,
   done?: () => void,
+  replayFrom?: number,
 ) {
   const player = controller.getState();
   const position = player.segmentIndex;
@@ -112,7 +115,7 @@ export async function saveReaderRevision(
     return;
   }
 
-  reloadAfterRevision(doc.id, controller, client, before);
+  reloadAfterRevision(doc.id, controller, client, before, replayFrom);
 
   done?.();
 }

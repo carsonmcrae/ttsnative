@@ -57,6 +57,29 @@ export function readVersions(read = readRepoFile) {
   });
 }
 
+/** @param {string} text @param {RegExp} pattern @param {string} version */
+function replaceVersion(text, pattern, version) {
+  const match = pattern.exec(text);
+  if (!match?.[1]) return null;
+  const start = match.index + match[0].length - match[1].length - 1;
+  return text.slice(0, start) + version + text.slice(start + match[1].length);
+}
+
+/** Allow exactly the edits release preparation makes, including all three lockfile fields.
+ * @param {string} pathName @param {string|null} before @param {string|null} after @param {string} version
+ */
+export function onlyVersionChanged(pathName, before, after, version) {
+  const fields = VERSION_FILES.filter(({ file }) => file === pathName);
+  if (!fields.length || !before || !after) return false;
+  let expected = before;
+  for (const { pattern } of fields) {
+    const updated = replaceVersion(expected, pattern, version);
+    if (updated === null) return false;
+    expected = updated;
+  }
+  return expected === after;
+}
+
 /**
  * Set every listed file to `version` (files keep their line endings and formatting).
  * @param {string} version
@@ -67,10 +90,9 @@ export function writeVersions(version, root = repoRoot) {
     const full = path.join(root, file);
     if (optional && !existsSync(full)) continue;
     const text = readFileSync(full, 'utf8').replaceAll('\r\n', '\n');
-    const match = pattern.exec(text);
-    if (!match?.[1]) throw new Error(`${file}: no version found to update`);
-    const start = match.index + match[0].length - match[1].length - 1;
-    writeFileSync(full, `${text.slice(0, start)}${version}${text.slice(start + match[1].length)}`);
+    const updated = replaceVersion(text, pattern, version);
+    if (updated === null) throw new Error(`${file}: no version found to update`);
+    writeFileSync(full, updated);
   }
 }
 

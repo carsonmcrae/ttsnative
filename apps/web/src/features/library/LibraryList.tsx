@@ -15,6 +15,7 @@ import { useOrganize } from '@/api/libraryQueries';
 import type { BundledWork, Collection, DocumentSummary, Folder } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, StatusRegion } from '@/components/ui/Feedback';
+import { FailureBanner } from '@/components/ui/RecoverableError';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { cn } from '@/lib/cn';
 import { createRelativeDateFormatter, pluralize } from '@/lib/format';
@@ -36,6 +37,48 @@ interface ListProps {
   total: number; // every document in the library
   rail?: ReactNode;
   viewContext?: ReactNode;
+}
+
+function SelectionButtons({
+  selecting,
+  shown,
+  chosen,
+  pending,
+  onChange,
+  onToggle,
+}: Readonly<{
+  selecting: boolean;
+  shown: readonly DocumentSummary[];
+  chosen: number;
+  pending: boolean;
+  onChange: (ids: ReadonlySet<string>) => void;
+  onToggle: () => void;
+}>) {
+  const allSelected = shown.length > 0 && chosen === shown.length;
+  return (
+    <div className="ml-auto flex gap-2">
+      {selecting ? (
+        <Button
+          size="sm"
+          className="max-sm:h-11"
+          disabled={!shown.length || pending}
+          onClick={() => onChange(new Set(allSelected ? [] : shown.map((doc) => doc.id)))}
+        >
+          {allSelected ? 'Clear selection' : 'Select all'}
+        </Button>
+      ) : null}
+      <Button
+        size="sm"
+        variant={selecting ? 'subtle' : 'secondary'}
+        icon={<CheckSquare size={14} aria-hidden="true" />}
+        className="max-sm:h-11"
+        aria-pressed={selecting}
+        onClick={onToggle}
+      >
+        Select
+      </Button>
+    </div>
+  );
 }
 
 function BulkBar({
@@ -68,7 +111,8 @@ function BulkBar({
       aria-label="Selected documents"
       className="mb-4 flex flex-wrap items-center gap-2 rounded-[var(--radius-lg)] border border-accent/40 bg-accent-soft/60 p-2 pl-3"
     >
-      <span className="mr-auto text-sm font-medium">{chosen.length} selected</span>
+      <output className="mr-auto text-sm font-medium">{chosen.length} selected</output>
+      {organize.error ? <FailureBanner error={organize.error} /> : null}
       <Button size="sm" onClick={onExport} disabled={!chosen.length}>
         Export audio…
       </Button>
@@ -178,7 +222,8 @@ export function LibraryList({
   const filterView = useDeferredValue(filters);
   const shown = useMemo(() => applyFilters(documents, filterView), [documents, filterView]);
   const formatActivityDate = createRelativeDateFormatter();
-  const chosen = documents.filter((doc) => selected.has(doc.id));
+  // Bulk actions only apply to visible matches, even if a filter changed after selection.
+  const chosen = shown.filter((doc) => selected.has(doc.id));
   const selectedBooks = chosen.flatMap((doc) => {
     const work = workById.get(doc.bundledWorkId ?? '');
     return work ? [work] : [];
@@ -208,29 +253,27 @@ export function LibraryList({
     >
       <div className="col-end-[-1] row-start-1 min-w-0">
         {viewContext}
-        <div className="mb-3 flex items-start justify-between gap-3">
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-lg font-semibold tracking-tight wrap-anywhere">{title}</h2>
             <StatusRegion className="mt-0.5 text-[13px] text-muted">{count}</StatusRegion>
           </div>
           {tools ? (
-            <Button
-              size="sm"
-              variant={selecting ? 'subtle' : 'secondary'}
-              icon={<CheckSquare size={14} aria-hidden="true" />}
-              className="max-sm:h-11"
-              aria-pressed={selecting}
-              onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
-            >
-              Select
-            </Button>
+            <SelectionButtons
+              selecting={selecting}
+              shown={shown}
+              chosen={chosen.length}
+              pending={filters !== filterView}
+              onToggle={() => (selecting ? stopSelecting() : setSelecting(true))}
+              onChange={setSelected}
+            />
           ) : null}
         </div>
       </div>
       {rail && <aside className="col-start-1 row-start-2 hidden @min-[54rem]:block">{rail}</aside>}
       <div className="@container col-end-[-1] row-start-2 min-w-0">
         {tools ? <LibraryFilterBar filters={filters} onChange={setFilters} /> : null}
-        {selecting ? (
+        {selecting && filters === filterView ? (
           <BulkBar
             chosen={chosen}
             downloads={selectedBooks}

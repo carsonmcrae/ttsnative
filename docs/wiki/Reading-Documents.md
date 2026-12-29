@@ -385,6 +385,8 @@ Undoing a split in **Edit history** restores the previous paragraph and indentat
 original text returns restored paragraphs to **Use book default**. For automatic pauses after
 paragraphs, use [narration rules](#narration-rules).
 
+From 2.10.0, [proofread while listening](Proofreading.md) to correct and replay a sentence on the computer.
+
 ## Resume
 
 Your position in each document is saved automatically as you listen. Library cards show how much
@@ -435,7 +437,8 @@ The counts and action buttons use the same columns in every group. In narrow win
 **Organize** to open the folder and collection actions.
 
 **Select** turns on a checkbox on every card so you can move, tag, favorite, collect or delete
-several documents at once.
+several documents at once. From 2.10.0, [Select all](Proofreading.md#select-books-in-the-library)
+marks every book in the current view or search. **Clear selection** leaves the checkboxes visible.
 
 ## Included books
 

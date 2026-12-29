@@ -142,6 +142,67 @@ test('validates the direct upgrade boundaries before the Store accepts the uploa
   assert.equal(dataPreservationVerdict(input()).ok, true);
 });
 
+test('focused trials still require one hash-bound, installed, restored upgrade and a reviewed scope', () => {
+  const upgrade = { from: '2.9.0', to: '2.10.0', sourceSchema: 28, targetSchema: 28 };
+  const { checks } = evidence();
+  for (const key of [
+    'migrationInterruptionRecovered',
+    'insufficientSpaceHandled',
+    'failedLaunchRecovered',
+    'installerRollbackVerified',
+  ])
+    delete checks[key];
+  /** @param {Record<string,unknown>} [result] @param {Record<string,unknown>} [overrides] */
+  function focused(result = {}, overrides = {}) {
+    const trial = input({ checks, ...result }, 'nsis', upgrade);
+    const report = JSON.parse(trial.reportText);
+    return {
+      ...trial,
+      fullTrialReason: () => null,
+      reportText: JSON.stringify({
+        ...report,
+        runs: { nsis: report.runs.nsis },
+        trialScope: 'focused',
+        scopeReason: 'Library selection only.',
+        featureCheck: 'Selected two matches and reopened both after restore.',
+        ...overrides,
+      }),
+    };
+  }
+  const trial = focused();
+  assert.equal(dataPreservationVerdict(trial).ok, true);
+  for (const key of [...Object.keys(checks), 'installerRollbackVerified']) {
+    assert.equal(
+      dataPreservationVerdict(focused({ checks: { ...checks, [key]: false } })).ok,
+      false,
+      key,
+    );
+  }
+  for (const override of [
+    { scopeReason: ' ' },
+    { featureCheck: null },
+    { trialScope: 'skip' },
+    { trialScope: 'full' },
+    { trialScope: undefined },
+    { targetSchema: 29 },
+    { runs: {} },
+  ])
+    assert.equal(dataPreservationVerdict(focused({}, override)).ok, false);
+  for (const result of [
+    { method: 'simulation' },
+    { candidatePackageSha256: hex },
+    { comparisons: {} },
+    { migrationPath: [27, 28] },
+  ])
+    assert.equal(dataPreservationVerdict(focused(result)).ok, false);
+  assert.equal(dataPreservationVerdict({ ...trial, fullTrialReason: undefined }).ok, false);
+  assert.equal(
+    dataPreservationVerdict({ ...trial, fullTrialReason: () => 'Installer changed.' }).ok,
+    false,
+  );
+  assert.equal(dataPreservationVerdict({ ...trial, readEvidence: () => null }).ok, false);
+});
+
 test('requires the published 2.5.0 library to start at schema 25 in a 2.6.0 trial', () => {
   const upgrade = { from: '2.5.0', to: '2.6.0', sourceSchema: 25, targetSchema: 28 };
   assert.equal(dataPreservationVerdict(input({}, 'nsis', upgrade)).ok, true);

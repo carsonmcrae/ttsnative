@@ -87,7 +87,8 @@ const TOPICS = [
   },
   {
     id: 'editing-documents',
-    sources: /^features\/reader\/(?:Document(?:Comments|Edit|History|Export)|ReaderDocumentTools)/,
+    sources:
+      /^features\/reader\/(?:Document(?:Comments|Edit|History|Export)|ReaderDocumentTools|Proofreading)/,
     guides: ['docs/wiki/Reading-Documents.md'],
   },
   {

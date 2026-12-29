@@ -67,9 +67,11 @@ gh workflow run release.yml --ref vX.Y.Z-candidate.N -f prepare_only=true
   package names, sizes, SHA-256 digests, updater signature, Store identity, and provenance. If
   the build partially fails, rerun all jobs or prepare a new candidate so the evidence stays
   together. Keep the exact candidate assets available until promotion.
-- Use a disposable Windows account or VM and synthetic data. Run required Direct upgrade trials
-  from the latest published Direct installer and separately from 2.1.0 and 2.2.0. Verify normal
-  reopen, backup/restore, and fault recovery. Run applicable packaged Store trials separately.
+- Use a disposable Windows account or VM and synthetic data. Record the result of
+  `npm run release:status` and the [scope review](release-process.md#windows-trial-scope).
+  Always upgrade the latest Direct installer, reopen, exercise the changes and independently
+  restore a Complete backup. For full trials add 2.1.0, 2.2.0 and the forced failures.
+  Run applicable packaged Store trials separately.
   Verify earlier-version behavior using the documented supported recovery paths.
 - Confirm that candidate-specific data and runtime requirements pass. Check installed runtime
   versions, optional engine compatibility, required inventories and advisory audits, and the

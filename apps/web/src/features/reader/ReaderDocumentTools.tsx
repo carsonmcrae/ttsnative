@@ -41,18 +41,18 @@ interface ToolsProps {
   onClose: () => void;
 }
 
-function useReaderRevision(doc: DocumentDetail, editor: EditorState | undefined) {
+export function useReaderRevision(doc: DocumentDetail, editor: EditorState | undefined) {
   const client = useQueryClient();
   const { controller } = usePlayer();
   const edit = useDocumentEdit(doc.id);
   return {
     ...edit,
-    save: async (action: EditAction, done?: () => void) => {
+    save: async (action: EditAction, done?: () => void, replayFrom?: number) => {
       const write = () => edit.mutateAsync(action);
       if (isIndentationOnly(action, editor)) {
         await write().then(done, () => undefined); // The mutation reports save errors in the dialog.
       } else {
-        await saveReaderRevision(doc, controller, client, write, done);
+        await saveReaderRevision(doc, controller, client, write, done, replayFrom);
       }
     },
   };

@@ -8,6 +8,32 @@
 import { expect, test } from '@playwright/test';
 import { pasteText } from './helpers';
 
+test('proofreads in place and exports the corrected reading text @cross-browser', async ({
+  page,
+}) => {
+  await pasteText(page, 'We went home. We went home. The rain stopped.', 'Proofreading');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Proofread').click();
+  await button('We went home.').nth(1).click();
+  await page.getByLabel('Edit sentence 2').fill('We made tea.');
+  await button('Save and replay').click();
+  await expect(button('We made tea.')).toHaveAttribute('data-active', 'true');
+  await button('Export edits').click();
+  const dialog = page.getByRole('dialog', { name: 'Export document' });
+  await dialog.getByLabel('Format').selectOption('txt');
+  const pending = page.waitForEvent('download');
+  await button('Download').click();
+  const stream = await (await pending).createReadStream();
+  const chunks: Buffer[] = [];
+  for await (const part of stream) chunks.push(part);
+  expect(Buffer.concat(chunks).toString('utf8').trim()).toBe(
+    'Proofreading\n\nWe went home. We made tea. The rain stopped.',
+  );
+  await page.reload();
+  await expect(button('Proofread')).toHaveAttribute('aria-pressed', 'false');
+  await expect(button('We made tea.')).toBeVisible();
+});
+
 test('keeps Tab in reading text until Escape and saves the paragraph override @cross-browser', async ({
   page,
 }) => {

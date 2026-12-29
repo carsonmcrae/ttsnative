@@ -131,7 +131,7 @@ public final class ReaderActivity extends Activity {
                             startActivityForResult(open, OPEN);
                             break;
                         case "share":
-                            chooseDestination(request.getString("text"));
+                            chooseDestination(request.getString("text"), request.optBoolean("plainText"));
                             break;
                         default: break;
                     }
@@ -146,7 +146,7 @@ public final class ReaderActivity extends Activity {
         super.onSaveInstanceState(state);
     }
 
-    private void chooseDestination(String text) {
+    private void chooseDestination(String text, boolean plainText) {
         if (copy != null) { error("FILE"); return; }
         files.execute(() -> {
             File temp = null;
@@ -156,7 +156,7 @@ public final class ReaderActivity extends Activity {
                 temp = File.createTempFile("reader-", ".tmp", getCacheDir());
                 java.nio.file.Files.write(temp.toPath(),bytes);
                 File prepared = temp;
-                runOnUiThread(() -> openDestination(prepared));
+                runOnUiThread(() -> openDestination(prepared, plainText));
             } catch (IOException | RuntimeException failure) {
                 discardTemporary(temp);
                 error("FILE");
@@ -164,13 +164,13 @@ public final class ReaderActivity extends Activity {
         });
     }
 
-    private void openDestination(File prepared) {
+    private void openDestination(File prepared, boolean plainText) {
         if (isDestroyed() || isFinishing()) { discardTemporary(prepared); return; }
         copy = prepared;
         try {
             startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
-                    .setType("application/json").addCategory(Intent.CATEGORY_OPENABLE)
-                    .putExtra(Intent.EXTRA_TITLE, "TTSNative-reader.json"), SAVE);
+                    .setType(plainText ? "text/plain" : "application/json").addCategory(Intent.CATEGORY_OPENABLE)
+                    .putExtra(Intent.EXTRA_TITLE, plainText ? "TTSNative.txt" : "TTSNative-reader.json"), SAVE);
         } catch (android.content.ActivityNotFoundException failure) {
             copy = null;
             discardTemporary(prepared);

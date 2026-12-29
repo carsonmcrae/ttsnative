@@ -29,12 +29,14 @@ const checks = [
   'sqliteIntegrity',
   'backupRestored',
   'restoredLibraryOpened',
-  'migrationInterruptionRecovered',
-  'failedLaunchRecovered',
-  'insufficientSpaceHandled',
   'editHistoryAndCommentsRestored',
   'importedMediaRestored',
   'portableRestoreVerified',
+];
+const faultChecks = [
+  'migrationInterruptionRecovered',
+  'failedLaunchRecovered',
+  'insufficientSpaceHandled',
   'installerRollbackVerified',
 ];
 const sha256 = /^[0-9a-f]{64}$/;
@@ -49,6 +51,7 @@ const releasedSchemas = new Map([
   ['2.6.1', 28],
   ['2.7.0', 28],
   ['2.8.0', 28],
+  ['2.9.0', 28],
 ]);
 const sha1 = /^[0-9a-f]{40}$/;
 
@@ -87,7 +90,8 @@ function migrationPath(value, previous, target) {
 
 /**
  * @typedef {{version: string, previous: string | null, published:import('./published-windows.mjs').PublishedDirectPackages|null, reportText: string | null,
- * candidateMatches: (commit: string) => boolean, readEvidence: (name: string) => Buffer | null}} GateInput
+ * candidateMatches: (commit: string) => boolean, readEvidence: (name: string) => Buffer | null,
+ * fullTrialReason?: (previous:string, version:string, candidate:string) => string|null}} GateInput
  */
 
 /** @param {Record<string,unknown>} result @param {{version:string,previous:string,commit:string,candidateDigest:string}} run */
@@ -127,7 +131,7 @@ function baselinesMatch(map, published, previous) {
 
 /**
  * @param {unknown} entry
- * @param {{version:string, previous:string, commit:string, target:number, sourceDigest:string, candidateDigest:string}} run
+ * @param {{version:string, previous:string, commit:string, target:number, sourceDigest:string, candidateDigest:string, focused:boolean}} run
  * @param {GateInput['readEvidence']} readEvidence
  */
 function verified(entry, run, readEvidence) {
@@ -149,7 +153,8 @@ function verified(entry, run, readEvidence) {
     migrationPath(result.migrationPath, run.previous, run.target) &&
     hashesMatch(result) &&
     record(outcomes) &&
-    checks.every((check) => outcomes[check] === true)
+    checks.every((check) => outcomes[check] === true) &&
+    faultChecks.every((check) => outcomes[check] === true || (run.focused && !(check in outcomes)))
   );
 }
 
@@ -168,6 +173,86 @@ function candidateBound(report, candidateMatches) {
   );
 }
 
+/** @param {Record<string,unknown>} report @param {string} previous */
+function focusedEvidence(report, previous) {
+  const { scopeReason, featureCheck, runs } = report;
+  return (
+    report.targetSchema === releasedSchemas.get(previous) &&
+    typeof scopeReason === 'string' &&
+    scopeReason.trim().length > 0 &&
+    typeof featureCheck === 'string' &&
+    featureCheck.trim().length > 0 &&
+    record(runs) &&
+    Object.keys(runs).length === 1
+  );
+}
+
+/** @param {Record<string,unknown> & {candidateCommit:string,targetSchema:number}} report
+ * @param {string} previous @param {string} version @param {GateInput['fullTrialReason']} fullTrialReason
+ */
+function scopeFailure(report, previous, version, fullTrialReason) {
+  if (report.trialScope === undefined || report.trialScope === 'full') return null;
+  if (report.trialScope !== 'focused') return 'Unknown Windows trial scope.';
+  const reason = fullTrialReason?.(previous, version, report.candidateCommit);
+  if (reason !== null || !focusedEvidence(report, previous))
+    return (
+      reason ??
+      'Focused trials need a verified diff, unchanged schema, scope reason, feature check and one latest upgrade.'
+    );
+  return null;
+}
+
+/** @param {{version:string,previous:string,commit:string,target:number,runs:unknown,focused:boolean,candidateDigest:string,
+ * published:NonNullable<GateInput['published']>,readEvidence:GateInput['readEvidence']}} trial */
+function installedTrials({
+  version,
+  previous,
+  commit,
+  target,
+  runs,
+  focused,
+  candidateDigest,
+  published,
+  readEvidence,
+}) {
+  const item = 'Data Preservation & Recovery';
+  const paths = /** @type {const} */ ([
+    ['nsis', previous],
+    ['nsis-2.1.0', '2.1.0'],
+    ['nsis-2.2.0', '2.2.0'],
+  ]);
+  const required = focused ? paths.slice(0, 1) : paths;
+  const missing = required
+    .filter(
+      ([key, source]) =>
+        !record(runs) ||
+        !verified(
+          runs[key],
+          {
+            version,
+            previous: source,
+            commit,
+            target,
+            candidateDigest,
+            focused,
+            sourceDigest: published.installers[source] ?? '',
+          },
+          readEvidence,
+        ),
+    )
+    .map(([key]) => key);
+  return missing.length
+    ? {
+        item,
+        ok: false,
+        detail: `Missing or invalid installed-upgrade evidence for ${missing.join(', ')}.`,
+      }
+    : {
+        item,
+        ok: true,
+        detail: `Verified ${focused ? 'focused' : 'full'} direct installer trials from ${required.map(([, source]) => source).join(', ')} to ${version}.`,
+      };
+}
 /** @param {GateInput} input */
 export function dataPreservationVerdict({
   version,
@@ -176,6 +261,7 @@ export function dataPreservationVerdict({
   reportText,
   candidateMatches,
   readEvidence,
+  fullTrialReason,
 }) {
   const item = 'Data Preservation & Recovery';
   try {
@@ -215,40 +301,19 @@ export function dataPreservationVerdict({
         detail: 'Missing or mismatched Windows artifact certification.',
       };
     }
-    const paths = /** @type {const} */ ([
-      ['nsis', previous],
-      ['nsis-2.1.0', '2.1.0'],
-      ['nsis-2.2.0', '2.2.0'],
-    ]);
-    const missing = paths
-      .filter(
-        ([key, source]) =>
-          !record(runs) ||
-          !verified(
-            runs[key],
-            {
-              version,
-              previous: source,
-              commit,
-              target,
-              candidateDigest,
-              sourceDigest: published.installers[source] ?? '',
-            },
-            readEvidence,
-          ),
-      )
-      .map(([key]) => key);
-    return missing.length
-      ? {
-          item,
-          ok: false,
-          detail: `Missing or invalid installed-upgrade evidence for ${missing.join(', ')}.`,
-        }
-      : {
-          item,
-          ok: true,
-          detail: `Verified direct installer upgrades from ${previous}, 2.1.0 and 2.2.0 to ${version}.`,
-        };
+    const problem = scopeFailure(report, previous, version, fullTrialReason);
+    if (problem) return { item, ok: false, detail: problem };
+    return installedTrials({
+      version,
+      previous,
+      commit,
+      target,
+      runs,
+      focused: report.trialScope === 'focused',
+      candidateDigest,
+      published,
+      readEvidence,
+    });
   } catch {
     return {
       item,

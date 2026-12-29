@@ -18,7 +18,8 @@
         "On the host computer, open the TTSNative Assistant bubble and type / to browse commands, or try Create a new manuscript about my life or Resume reading Sherlock Holmes. App commands are available immediately. For writing help, choose Use a writing model. Ollama is the recommended local setup. Choose Custom endpoint to use a compatible local or hosted service.",
         "Use Paste text for a short passage. On the host computer, open More import options to import a public web page.",
         "Open a document to read it. Find it again with Library search, Filters & sort, or the views on the left.",
-        "Use the menus beside Collections and Folders to organize documents. In a narrow window, open Organize to find those actions."
+        "Use the menus beside Collections and Folders to organize documents. In a narrow window, open Organize to find those actions.",
+        "Choose Select, then Select all to mark every book in this view or search. Check the count before acting. Clear selection keeps selection mode open and Done closes it."
       ],
       "example": "Choose a PDF and an EPUB together. Their individual import results tell you which ones are ready to open.",
       "related": ["reading-and-listening", "scanned-pdfs", "included-books"],
@@ -298,7 +299,9 @@
       "terms": "edit editing typing proofread paragraph indent indentation OCR source original history undo redo review comment annotation export DOCX TXT HTML PDF",
       "target": "uploads",
       "steps": [
-        "Open a document in Library. Choose Edit text in the reader, or select a passage before opening the editor.",
+        "On the computer, open a Library document and choose Proofread. Click a sentence or choose Edit current sentence to pause. Correct the wording and choose Save and replay to hear it again.",
+        "Use Export edits with Current reading text to download your changes. Choose Done to make sentence clicks play again.",
+        "To work on a whole paragraph, choose Edit text in the reader or select a passage before opening the editor.",
         "Choose a paragraph, edit Reading text and select Save edit. Use a blank line to split a paragraph.",
         "Under Paragraph indentation, choose Use book default, Indent, or No indent, then select Save edit. Your choice changes the reading layout.",
         "Open Edit history to compare the original passage and the revised text. Use Undo edit or Redo edit to move between saved states.",

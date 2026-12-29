@@ -18,7 +18,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { verifyBundledCppRuntime } from './cpp-runtime.mjs';
 import { describe, leftoverProcesses } from './processes.mjs';
 import { installedAgentJourney } from './agent-test.mjs';
-import { check, journey } from './app-journey.mjs';
+import { check, checkReadingCopy, journey } from './app-journey.mjs';
 
 const [installer = '', version = '', runtimeInventory = ''] = process.argv.slice(2);
 const local = process.env.LOCALAPPDATA ?? '';
@@ -244,6 +244,7 @@ async function main() {
     JSON.stringify(documents).includes(documentId),
     'the document is still there after a restart',
   );
+  await checkReadingCopy(again, documentId);
   powershell('Get-Process -Name TTSNative | ForEach-Object { [void]$_.CloseMainWindow() }');
   await waitUntilGone('ttsnative-backend', 30_000);
 

@@ -54,10 +54,10 @@ the [branch closeout and release rollout guide](release-rollout.md).
    gh workflow run release.yml --ref vX.Y.Z-candidate.1 -f prepare_only=true
    ```
 
-7. Run the [installed Windows trials](windows-preservation-trial.md) with the exact prepared direct
-   installer. Upgrade from the latest public GitHub installer and separately from 2.1.0 and 2.2.0.
-   In each trial, reopen the installed app and a restored backup, and verify the preservation and
-   fault-recovery checks. Record the candidate commit, tag, run ID, attempt and artifact hashes in
+7. [Choose the Windows trial scope](#windows-trial-scope) and run the
+   [installed trials](windows-preservation-trial.md) with the exact prepared Direct installer.
+   Always reopen the upgraded library and a separately restored backup. Record the candidate
+   commit, tag, run ID, attempt and artifact hashes in
    `docs/readiness/X.Y.Z/` using the [data safety evidence format](data-safety.md#recording-an-installed-upgrade-trial).
    Keep any offline MSIX sideload results in the packaged-app test record. Merge the readiness
    evidence by itself, with every change after the candidate under `docs/readiness/X.Y.Z/`. A change
@@ -74,7 +74,7 @@ the [branch closeout and release rollout guide](release-rollout.md).
    ```
 
 9. The [Release workflow](../../.github/workflows/release.yml) verifies the tag and readiness,
-   including all three direct Windows trials. It checks the candidate run's provenance, both
+   including the eligibility and results of the installed trials. It checks the candidate run's provenance, both
    packages' hashes, the direct installer update signature, and the unsigned MSIX's production Store
    identity. It promotes the exact Windows artifacts without rebuilding them, builds the source and
    web archives, verifies the attached files, and publishes the GitHub release. The notes become
@@ -97,6 +97,41 @@ expired evidence requires a new version rather than moving the tag. If publicati
 only the site refresh failed, rerun the Pages workflow. A published version is never replaced or
 reused, and tags matching `v*` are protected.
 
+## Windows trial scope
+
+Use the risk of the **whole release since the last published tag**. A small feature can ship
+in a minor release. A patch to the updater requires full testing. Run `npm run release:status`
+on the committed candidate with release tags available. The gate repeats the comparison at
+publication, using the candidate commit named in the evidence.
+
+| Scope              | When to use it                                                                                              | Installed Windows work                                                                                                                                               |
+| ------------------ | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No Windows release | Only documentation, site content or test changes with no Windows package to ship                            | Run applicable checks and preview the affected pages. No installer trial.                                                                                            |
+| Focused            | Small, reviewed reader, library, appearance, Help or shared control changes that pass every condition below | One upgrade from the latest public Direct installer, restart, exercise changed workflows, verify a Complete backup and reopen it in a clean, isolated profile.       |
+| Full (default)     | All other candidates, including ambiguous risk, failed checks or missing history                            | Latest Direct, 2.1.0 and 2.2.0 upgrades with separate restores and fault trials, plus the [Windows checklist](windows-app-testing.md#manual-checks-for-full-trials). |
+
+For a focused release the maintainer reviews the actual behavior and records the reason and
+observed feature check in the [preservation report](data-safety.md#recording-an-installed-upgrade-trial).
+Use full trials for a major release, a substantial new workflow, or any change to saved data,
+backup or recovery, security or permissions, installation, update, startup, the desktop bridge,
+the server, engine runtimes, dependencies, packaging or release automation. If an installed
+check fails, stop, investigate and qualify the corrected candidate in full.
+
+The [scope check](../../scripts/release/trial-scope.mjs) also requires an unchanged schema and a
+full trial in one of the last two releases. It allows up to 12 production UI files and 500 lines
+added plus removed in total under `apps/web/src/components/ui`, `styles` and
+`features/{reader,library,appearance,help}`. It ignores test files there, documentation, site,
+standalone mobile code, change notes, end-to-end tests and exact version-only preparation edits.
+Anything outside the allowlist requires full trials. These limits bound the review. A change
+under the limits can still be high risk. After two focused releases, refresh all three baselines.
+
+Use a disposable Windows account or revertible VM snapshot with synthetic data. A focused
+trial skips the two legacy installations, forced faults, rollback rehearsal and unrelated
+manual feature tours. Keep the automated migration and failure tests, all CI and security
+gates, artifact verification, applicable Store and device checks, required acceptance items,
+maintainer approvals and post-publication signed update check. Record only paths exercised on
+this candidate. Do not copy earlier results forward as a new verification.
+
 ## Readiness gate
 
 Pull requests passing one by one doesn't prove the combined `main` works, so from 2.2.0 the Release
@@ -111,7 +146,7 @@ same result locally before you tag):
 | The installer is built from these assets and works once installed                | The **Desktop** workflow passed on the commit: smoke test (the same web build at every page), persistence, update path                                                                                                                                                                                                                                                                                                                                                                                              |
 | Static analysis                                                                  | The **CodeQL** workflow passed on the commit                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Real voices and the browser journeys (desktop and phone sizes)                   | The **Inference & E2E** workflow passed on the commit: run it by hand (**Actions → Inference & E2E → Run workflow** on `main`)                                                                                                                                                                                                                                                                                                                                                                                      |
-| Data Preservation & Recovery (after 2.4.0)                                       | Three hash-verified direct installer trials use the exact candidate with its updater signature: the latest published GitHub release, 2.1.0, and 2.2.0. Both prepared Windows artifacts must match their recorded hashes and provenance. See the [preservation evidence format](data-safety.md#recording-an-installed-upgrade-trial).                                                                                                                                                                                |
+| Data Preservation & Recovery (after 2.4.0)                                       | A hash-verified installed upgrade from the latest public Direct release with independent restore, plus separate 2.1.0 and 2.2.0 trials and forced failures unless the [focused criteria](#windows-trial-scope) pass. Both prepared Windows packages must match their hashes and provenance. See the [evidence format](data-safety.md#recording-an-installed-upgrade-trial).                                                                                                                                         |
 | SonarQube's quality gate, at the project's policy (optional)                     | Not required: run SonarQube when you choose. When `docs/readiness/X.Y.Z/quality.json` exists (written by `npm run sonar:evidence` after a local scan of that commit), the gate shows whether it passed and meets the project's policy (100 % line and branch coverage, no duplication, no bug, vulnerability or code smell and no unreviewed hotspot, whatever the server's gate allows; `npm run sonar:gate` sets the server's gate to the same policy), marked `!` when it doesn't, and never fails because of it |
 | The previous release is published from its release commit                        | GitHub: `vP` (the previous version in `docs/releases/`) is a published, non-draft release whose tag's commit has version P in its version files and no pending change file, so a tag on `main` by mistake is caught                                                                                                                                                                                                                                                                                                 |
 | The previous gated release was checked after publishing                          | The previous version's `acceptance.md`: every item under **After publishing** ticked with "verified:" (or, if not required, waived with a reason)                                                                                                                                                                                                                                                                                                                                                                   |
@@ -407,8 +442,9 @@ Every pull request that changes the app runs the **Desktop** workflow: download 
 `ttsnative-windows-installer` artifact from the run to test the installer by hand. To build locally you
 need Rust (the version in `apps/desktop/src-tauri/rust-toolchain.toml`) and the Visual Studio C++ build
 tools, then `npm run desktop:build` (the installer lands in `dist/desktop/`). Such builds are labelled
-as development builds in Settings → About and can't be offered as updates. Before a major or minor
-release, also run the checklist in [windows-app-testing.md](windows-app-testing.md).
+as development builds in Settings → About and can't be offered as updates. Apply the
+[Windows trial scope](#windows-trial-scope) to the manual checklist in
+[windows-app-testing.md](windows-app-testing.md).
 
 ## Clean-install check (source)
 

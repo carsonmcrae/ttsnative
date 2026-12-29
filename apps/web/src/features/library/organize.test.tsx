@@ -71,6 +71,34 @@ function renderDialog(
 }
 
 describe('Move to folder', () => {
+  it('moves a whole library in bounded groups and reflects successes if a later group fails', async () => {
+    const documents = Array.from({ length: 501 }, (_, i) => ({
+      ...one,
+      id: i.toString(16).padStart(32, '0'),
+    }));
+    let group = 0;
+    const { calls } = mockApi({
+      'POST /api/library/organize': () =>
+        ++group === 1
+          ? documents
+              .slice(0, 500)
+              .map((doc) => ({ ...doc, shelf: { ...doc.shelf, folderId: F1 } }))
+          : json({ error: { code: 'missing', message: 'One book has moved.' } }, 409),
+    });
+    const { user, onClose, queryClient } = renderDialog('move', documents);
+    queryClient.setQueryData(['documents'], documents);
+    await user.click(screen.getByRole('radio', { name: 'Fiction' }));
+    await user.click(screen.getByRole('button', { name: 'Move' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('One book has moved.');
+    const updated = queryClient.getQueryData<DocumentSummary[]>(['documents'])!;
+    expect(updated.filter((doc) => doc.shelf.folderId === F1)).toHaveLength(500);
+    expect(updated[500]).toEqual(documents[500]);
+    expect(JSON.parse(String(sent(calls, -1)?.body))).toEqual({
+      documentIds: [documents[500]!.id],
+      folderId: F1,
+    });
+    expect(onClose).not.toHaveBeenCalled();
+  });
   it('preselects the current folder and moves', async () => {
     const { calls } = mockApi({ 'POST /api/library/organize': [one] });
     const { user, onClose } = renderDialog('move', [one]);

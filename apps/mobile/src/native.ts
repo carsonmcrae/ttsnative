@@ -31,7 +31,7 @@ export type Request =
   | { action: 'purchase'; plan: Plan }
   | { action: 'stop' | 'init' | 'restore' | 'manage' | 'refresh' }
   | { action: 'import'; importId?: number }
-  | { action: 'share'; text: string };
+  | { action: 'share'; text: string; plainText?: boolean };
 export type Reply =
   | { event: 'voices'; voices: Voice[] }
   | { event: 'started' | 'done' | 'interrupted' | 'slept'; id: number; index?: number }

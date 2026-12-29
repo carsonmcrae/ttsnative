@@ -35,6 +35,7 @@ import { readReleases } from '../lib/releases.mjs';
 import { compareVersions } from '../lib/semver.mjs';
 import { RELEASE_GITHUB_CLI } from './artifact-certification.mjs';
 import { dataPreservationVerdict } from './data-preservation.mjs';
+import { fullTrialReason } from './trial-scope.mjs';
 import { directSourceDigest } from './published-windows.mjs';
 
 const version = (process.argv[2] ?? '').replace(/^v/, '');
@@ -193,6 +194,7 @@ function dataPreservation(dir) {
     previous,
     published: report ? publishedDirect(previous) : null,
     reportText: report?.toString('utf8') ?? null,
+    fullTrialReason,
     candidateMatches(candidate) {
       if (git(['merge-base', '--is-ancestor', candidate, commit]) === null) return false;
       const changed = git(['diff', '--name-only', '--no-renames', candidate, commit]);

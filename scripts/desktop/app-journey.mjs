@@ -14,6 +14,8 @@ import { APP_ROUTES } from '../lib/app-routes.mjs';
 import { repoRoot } from '../lib/paths.mjs';
 
 const HEADERS = { 'content-type': 'application/json', 'x-ltts-client': 'smoke-test' };
+const original = 'This sentence is read aloud. And so is this one.';
+const corrected = 'This sentence is read aloud. The second sentence was corrected.';
 
 /** @param {boolean} condition @param {string} message */
 export function check(condition, message) {
@@ -44,7 +46,7 @@ export async function journey(origin, version) {
         headers: HEADERS,
         body: JSON.stringify({
           title: 'Installer test',
-          text: 'This sentence is read aloud. And so is this one.',
+          text: original,
         }),
       })
     ).json()
@@ -82,7 +84,35 @@ export async function journey(origin, version) {
   const page = await (await fetch(`${origin}/`)).text();
   check(page.includes('<div id="root"'), 'the reader UI is served by the bundled server');
   await servesThisBuild(origin, page, document.id, version);
+  const edit = await fetch(`${origin}/api/documents/${document.id}/edits`, {
+    method: 'POST',
+    headers: HEADERS,
+    body: JSON.stringify({
+      expectedVersion: 0,
+      sectionIndex: 0,
+      paragraphIndex: 0,
+      expectedText: original,
+      text: corrected,
+    }),
+  });
+  check(edit.ok, 'the packaged reader accepts a correction to the synthetic document');
   return document.id;
+}
+
+/** Check both exports after the packaged app restarts.
+ * @param {string} origin @param {string} documentId */
+export async function checkReadingCopy(origin, documentId) {
+  const url = `${origin}/api/documents/${documentId}/document-export?format=`;
+  const text = await fetch(url + 'txt', { headers: HEADERS });
+  check(
+    text.ok && (await text.text()).trim().endsWith(corrected),
+    'the correction survives restart and exports as text',
+  );
+  const source = await fetch(url + 'source', { headers: HEADERS });
+  check(
+    source.ok && (await source.text()) === original,
+    'the original text remains available separately',
+  );
 }
 
 /** @param {Buffer | string} bytes */

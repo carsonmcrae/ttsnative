@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { check, journey } from './app-journey.mjs';
+import { check, checkReadingCopy, journey } from './app-journey.mjs';
 
 const origin = 'http://127.0.0.1:8770';
 
@@ -124,6 +124,7 @@ export async function smokeMac(bundle, version) {
         response.ok && JSON.stringify(await response.json()).includes(documentId),
         'the Mac preview retains the library across launches',
       );
+      await checkReadingCopy(origin, documentId);
     });
   } catch (error) {
     const log = path.join(data, 'logs', 'server.log');
