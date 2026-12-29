@@ -186,7 +186,7 @@ function renderSections(out, base, fill, writersPublished) {
       page: 'blog/index.html',
       title: 'TTSNative Blog',
       description:
-        'Practical notes on browser text-to-speech, offline reading and audiobook export.',
+        'Practical text-to-speech tips for writers and readers. Proofread drafts aloud, read documents offline, and make audiobooks.',
       kind: /** @type {const} */ ('collection'),
     },
     {
@@ -199,9 +199,9 @@ function renderSections(out, base, fill, writersPublished) {
   ];
   sections.push({
     page: 'blog/read-your-writing-aloud/index.html',
-    title: 'How to proofread by listening to your writing aloud',
+    title: 'Read your draft aloud to check tone and flow',
     description:
-      'Catch repeated words, awkward sentences, and stiff dialogue by listening to your draft with free text-to-speech.',
+      'Hear how a message sounds before you send it. Use free text-to-speech to check tone, catch repeated words, and proofread longer drafts.',
     kind: 'blog',
   });
   const writersPost = 'blog/tts-for-writers/index.html';

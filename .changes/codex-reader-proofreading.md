@@ -21,3 +21,4 @@ android: limited: both tiers edit and replay temporary passages and export text,
 - Add copy-based passage editing and plain-text export to the iPhone and Android previews and preserve bookmarks across queued writes.
 - Check eligibility for focused installed Windows trials against the release diff, schema and prior tagged evidence.
 - Record the revised RustSec backport range and outstanding Tauri plugin migration for Scorecard alert #28.
+- Make TTSNative’s writing and proofreading workflows easier to find on the website and in the README.

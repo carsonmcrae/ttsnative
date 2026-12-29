@@ -68,7 +68,7 @@
     {
       "slug": "convert-epub-pdf-to-audiobook",
       "title": "Convert an EPUB, PDF or manuscript into an audiobook",
-      "description": "Turn a text document into MP3, WAV, a chaptered M4B audiobook or a read-along EPUB using installed voices.",
+      "description": "Turn an EPUB, PDF or draft into an audiobook on Windows. Listen to a chapter first, then export MP3, WAV, chaptered M4B or a read-along EPUB.",
       "audience": "Use this for personal listening or author review. Start with an ebook or manuscript you can lawfully use, with readable text and a sensible chapter structure.",
       "steps": [
         "Add a DRM-free EPUB, text PDF, DOCX or Markdown file from Library. For a manuscript, use heading styles and check that its chapters appear in Contents.",
@@ -79,8 +79,17 @@
       "later": "Batch export can queue multiple selected books from Library. Each document can keep its saved reading voice and chapter range or use an override in the batch.",
       "detail": [
         {
+          "heading": "Try the sample text and hear its MP3 export",
+          "text": "The Lantern Window is a short, reusable plain-text passage. The sample includes the exact input and a 31-second MP3 exported by TTSNative 2.5.0 on Windows. To repeat the workflow, import the text in Library and choose the bundled Kokoro 82M v1.0 voice George (English, UK) at 1.0×. In Export audio, choose MP3, Single file and Whole document, and leave subtitles off. This sample demonstrates text import and narration export. The EPUB chapter test below checks chapter navigation separately.",
+          "source": {
+            "label": "Get the sample text, MP3 and export settings",
+            "href": "https://github.com/carsonmcrae/ttsnative/discussions/138"
+          },
+          "since": "2.5.0"
+        },
+        {
           "heading": "Convert an EPUB into a chaptered M4B",
-          "text": "Import a DRM-free EPUB and check its chapter list in Contents. With FFmpeg installed on the same computer, open Export audio and choose M4B audiobook and Current section only. Start the export, download the result from Exports, and play it in an app that supports M4B. Once the voice and chapter names sound right, use Whole document. Choose MP3 if you need broad player compatibility or do not have FFmpeg."
+          "text": "Import a DRM-free EPUB and check its chapter list in Contents. With FFmpeg installed on the same computer, open Export audio, choose M4B audiobook, and select A range of sections. Export two short chapters, then open the downloaded file in an M4B player. Check that the chapter names match and that jumping to the second chapter lands at the start of its narration. Once the preview sounds right, switch to Whole document."
         },
         {
           "heading": "Convert a PDF to MP3",
@@ -92,19 +101,16 @@
         },
         {
           "heading": "Which file to choose",
-          "text": "Choose MP3 for a small, widely playable file or WAV for lossless audio. Use M4B to keep chapters in a supported audiobook player. M4B requires FFmpeg installed locally. A read-along EPUB 3 embeds narration and works with readers that support EPUB Media Overlays."
+          "text": "Choose MP3 for a small, widely playable file or WAV for lossless audio. Use M4B to keep chapters in a supported audiobook player. With MP3 or WAV, One file per chapter creates a ZIP with separate tracks and a playlist without FFmpeg. A read-along EPUB 3 embeds narration and works with readers that support EPUB Media Overlays."
         },
         {
-          "heading": "Prepare a short preview first",
-          "text": "A short export lets you check character voices, pronunciation and the chapter order in your player. Large exports take time and disk space. Pause and resume an export from its job card if you need to stop."
-        },
-        {
-          "heading": "Compare with an online production workspace",
-          "text": "ElevenLabs documents manuscript upload, automated character casting and publishing to partner platforms in its Audiobooks product. Consider that workflow if you want its online workspace and distribution options. Use TTSNative when you want an offline review and export workflow using your installed voices.",
+          "heading": "Listen to a draft before exporting the whole manuscript",
+          "text": "Save a chapter in Writing Desk and choose Open reading copy. Follow the sentence highlighting in the Reader to catch repeated words, awkward dialogue or a name that needs a pronunciation fix. For a revision, edit the draft and open a new reading copy. The earlier copy keeps its place, notes and cast, so you can compare the same passage using the same voice and pace. When the new version sounds right, export the chapter and listen in your usual player before queuing the entire manuscript. For a long export, use its job card to pause and resume if you need to stop.",
           "source": {
-            "label": "ElevenLabs Audiobooks documentation",
-            "href": "https://elevenlabs.io/docs/eleven-creative/products/audiobooks"
-          }
+            "label": "Writing Desk and reading copies",
+            "href": "https://github.com/carsonmcrae/ttsnative/blob/v2.5.0/docs/guides/writing-desk.md"
+          },
+          "since": "2.5.0"
         }
       ],
       "links": [

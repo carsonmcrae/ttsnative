@@ -91,17 +91,34 @@ and links to their captions. The site adds readable transcripts and uses descrip
 text. No rating or review is asserted in the markup. Google requires eligible reviews or ratings
 for the software app rich result. [Google software app structured data](https://developers.google.com/search/docs/appearance/structured-data/software-app)
 
-| Service                                        | Search access and limits                                                                                                                                                                                                                                                                  |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Google Search and its AI Overviews and AI Mode | Googlebot can read the public pages. Google documents the same core search requirements for these features and no special AI markup. The proposed Google-Extended rule blocks its covered training and certain Gemini grounding uses. This is separate from AI features in Google Search. |
-| Bing and AI experiences drawing on Bing        | Bingbot can read indexable pages. Use Webmaster Tools to inspect URLs and see their actual status. IndexNow sends changed addresses to participating engines after rollout.                                                                                                               |
-| ChatGPT Search                                 | OAI-SearchBot can read the public guides. GPTBot has its own disallow rule. OpenAI also documents `utm_source=chatgpt.com` on applicable outbound referrals.                                                                                                                              |
-| Perplexity                                     | PerplexityBot can read the public guides. Its crawler documentation treats user-directed requests separately and describes search indexing separately from foundation model training.                                                                                                     |
+The live robots policy allows search crawling and disallows
+`GPTBot` and `Google-Extended` for their covered uses. A successful fetch establishes that the
+page is accessible from that connection. Indexing, citations, and clicks are measured separately.
+[Live robots.txt](https://ttsnative.com/robots.txt)
 
-The draft robots policy controls Google-Extended and GPTBot through their documented names.
-Each search engine decides what to index, rank, or cite. Versioned pages, explicit limitations,
-original evidence, and sites that link to those pages give search systems better sources to work
-with. [Google AI features](https://developers.google.com/search/docs/appearance/ai-features) · [Google-Extended](https://developers.google.com/crawling/docs/google-extended) · [Bing webmaster guidelines](https://www.bing.com/webmasters/help/bing-webmaster-guidelines-30fba23a) · [OpenAI crawlers](https://developers.openai.com/api/docs/bots) · [OpenAI publisher FAQ](https://help.openai.com/en/articles/12627856-publishers-and-developers-faq) · [Perplexity crawler documentation](https://docs.perplexity.ai/docs/resources/perplexity-crawlers)
+- **Google Search.** Googlebot can crawl the public pages. Search Console controls inclusion in AI
+  Overviews and AI Mode. Google-Extended governs certain model training and non-Search
+  grounding, including in Gemini, and has no effect on Google Search indexing or ranking.
+  [Search generative AI control](https://support.google.com/webmasters/answer/16908024) · [Google-Extended](https://developers.google.com/crawling/docs/google-extended)
+- **Bing and Copilot.** Bingbot can crawl the public pages. Bing Webmaster Tools provides URL
+  inspection and separate reporting for search performance and AI citations. IndexNow can notify
+  participating engines of published changes.
+  [Bing URL Inspection](https://www.bing.com/webmasters/help/url-inspection-55a30305) · [Bing AI Performance](https://www.bing.com/webmasters/help/?topicid=9f8e7d6c)
+- **ChatGPT Search.** The site permits `OAI-SearchBot` for search and disallows `GPTBot` for
+  its covered training crawl.
+  [OpenAI crawler documentation](https://developers.openai.com/api/docs/bots)
+- **Claude.** The wildcard rule permits `Claude-SearchBot` for search and `Claude-User` for
+  user-requested retrieval.
+  [Anthropic crawler controls](https://support.claude.com/en/articles/8896518-robots-txt-controls)
+- **Perplexity.** The site permits `PerplexityBot` for search. Perplexity documents
+  `Perplexity-User` separately for user-requested fetches.
+  [Perplexity crawler documentation](https://docs.perplexity.ai/docs/resources/perplexity-crawlers)
+- **Grok.** The site has no Grok-specific disallow. Grok documents live web search and page
+  retrieval. Its publisher-facing crawler token and recorded traffic to TTSNative are unverified.
+  [Grok Web Search](https://docs.grok.com/developers/tools/web-search)
+
+Versioned pages, explicit limitations, original evidence, and sites that link to those pages give
+search systems better sources to work with.
 
 ## Mobile and delivery baseline
 
@@ -219,7 +236,7 @@ navigation, and successful installation as unmeasured unless first-party aggrega
 available. A later measurement decision can consider anonymous aggregate counts without text,
 device identifiers, cross-site scripts, or cookies. The current site adds no instrumentation.
 
-[Google Search AI reporting](https://developers.google.com/search/blog/2026/12/search-generative-ai-insights) · [Bing AI Performance](https://www.bing.com/webmasters/help/ai-performance-9f8e7d6c)
+[Google Search AI performance report](https://support.google.com/webmasters/answer/16984139) · [Bing AI Performance](https://www.bing.com/webmasters/help/?topicid=9f8e7d6c)
 
 ### December 3, 2026 discovery baseline
 

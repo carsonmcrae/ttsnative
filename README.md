@@ -26,7 +26,7 @@ Windows, macOS or Linux. The installed app runs locally with Kokoro and optional
 Writing and narration need no account or subscription. The [quick browser reader](https://ttsnative.com/#try)
 is for pasted text. [Compare the editions](https://ttsnative.com/features/#choose).
 
-[Write and edit a book](#book-writing-and-manuscript-editing) · [Reading and narration](#features) ·
+[Write and proofread a book](#book-writing-and-manuscript-editing) · [Reading and narration](#features) ·
 [File formats](#supported-formats) · [Privacy](#privacy) · [Developer setup](#development)
 
 The [latest public release](https://github.com/carsonmcrae/ttsnative/releases/latest) is the
@@ -52,13 +52,17 @@ awaiting release. See the [version history](docs/releases/) for details.
 
 ## Book writing and manuscript editing
 
+[Proofread a paragraph by listening](https://ttsnative.com/blog/read-your-writing-aloud/) or follow the
+[full manuscript-to-audiobook workflow](https://ttsnative.com/blog/tts-for-writers/).
+
 1. **Draft and organize chapters.** Start in [Writing desk](docs/guides/writing-desk.md).
    Add a title and author, write in the visual editor or edit Markdown directly. Open
    [Book Composer](docs/guides/writing-desk.md#work-in-book-composer) to reorder chapters in
    the outline, write in focus mode or find and replace across the manuscript. Replacements
    also affect matching Markdown syntax.
-2. **Revise by ear.** Use **Save and listen** to proofread the current chapter with a local
-   voice. Compare earlier drafts in **Version history** and restore a revision without losing
+2. **Revise by ear.** Paste a short passage into **Simple TTS** for a quick listen, or use
+   **Save and listen** in Writing Desk to proofread a chapter with a local voice. Compare earlier
+   drafts in **Version history** and restore a revision without losing
    the newer text. Set up [automatic manuscript backups](docs/guides/data-safety.md#automatic-manuscript-protection)
    to keep a second copy outside the app.
 3. **Prepare an ebook or a review copy.** Download the manuscript as Word (DOCX), Markdown,
