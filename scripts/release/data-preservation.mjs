@@ -7,6 +7,7 @@
  * Does NOT belong: Running installers on someone's computer or generating acceptance results.
  */
 import { createHash } from 'node:crypto';
+import { fileAt } from '../lib/git.mjs';
 import { compareVersions } from '../lib/semver.mjs';
 import { certifiedArtifacts } from './artifact-certification.mjs';
 
@@ -51,7 +52,6 @@ const releasedSchemas = new Map([
   ['2.6.1', 28],
   ['2.7.0', 28],
   ['2.8.0', 28],
-  ['2.9.0', 28],
 ]);
 const sha1 = /^[0-9a-f]{40}$/;
 
@@ -77,13 +77,36 @@ function hashesMatch(evidence) {
   });
 }
 
-/** @param {unknown} value @param {string|null} previous @param {number} target */
-function migrationPath(value, previous, target) {
+/** Read future baselines from the original release tag, bound to the actual GitHub installer.
+ * @param {string} previous @param {string|undefined} digest @param {typeof fileAt} read
+ * @returns {number|undefined}
+ */
+function sourceSchema(previous, digest, read) {
+  const historical = releasedSchemas.get(previous);
+  if (historical) return historical;
+  const text = read(
+    'refs/tags/v' + previous,
+    'docs/readiness/' + previous + '/data-preservation.json',
+  );
+  const report = JSON.parse(text ?? 'null');
+  if (
+    !digest ||
+    report?.format !== 3 ||
+    report.candidatePackages?.nsis !== digest ||
+    !Number.isSafeInteger(report.targetSchema) ||
+    report.targetSchema < 21
+  )
+    return undefined;
+  return report.targetSchema;
+}
+
+/** @param {unknown} value @param {number|undefined} source @param {number} target */
+function migrationPath(value, source, target) {
   return (
     Array.isArray(value) &&
     value.length > 0 &&
     value.at(-1) === target &&
-    value[0] === releasedSchemas.get(previous ?? '') &&
+    value[0] === source &&
     value.every((v, i) => Number.isSafeInteger(v) && v > 0 && (i === 0 || v === value[i - 1] + 1))
   );
 }
@@ -91,7 +114,7 @@ function migrationPath(value, previous, target) {
 /**
  * @typedef {{version: string, previous: string | null, published:import('./published-windows.mjs').PublishedDirectPackages|null, reportText: string | null,
  * candidateMatches: (commit: string) => boolean, readEvidence: (name: string) => Buffer | null,
- * fullTrialReason?: (previous:string, version:string, candidate:string) => string|null}} GateInput
+ * readPublished?: typeof fileAt, fullTrialReason?: (previous:string, version:string, candidate:string) => string|null}} GateInput
  */
 
 /** @param {Record<string,unknown>} result @param {{version:string,previous:string,commit:string,candidateDigest:string}} run */
@@ -131,7 +154,7 @@ function baselinesMatch(map, published, previous) {
 
 /**
  * @param {unknown} entry
- * @param {{version:string, previous:string, commit:string, target:number, sourceDigest:string, candidateDigest:string, focused:boolean}} run
+ * @param {{version:string, previous:string, commit:string, target:number, source:number|undefined, sourceDigest:string, candidateDigest:string, focused:boolean}} run
  * @param {GateInput['readEvidence']} readEvidence
  */
 function verified(entry, run, readEvidence) {
@@ -150,7 +173,7 @@ function verified(entry, run, readEvidence) {
   return (
     sameBuild(result, run) &&
     officialSource(result, run.sourceDigest) &&
-    migrationPath(result.migrationPath, run.previous, run.target) &&
+    migrationPath(result.migrationPath, run.source, run.target) &&
     hashesMatch(result) &&
     record(outcomes) &&
     checks.every((check) => outcomes[check] === true) &&
@@ -173,11 +196,11 @@ function candidateBound(report, candidateMatches) {
   );
 }
 
-/** @param {Record<string,unknown>} report @param {string} previous */
-function focusedEvidence(report, previous) {
+/** @param {Record<string,unknown>} report @param {number|undefined} source */
+function focusedEvidence(report, source) {
   const { scopeReason, featureCheck, runs } = report;
   return (
-    report.targetSchema === releasedSchemas.get(previous) &&
+    report.targetSchema === source &&
     typeof scopeReason === 'string' &&
     scopeReason.trim().length > 0 &&
     typeof featureCheck === 'string' &&
@@ -188,13 +211,13 @@ function focusedEvidence(report, previous) {
 }
 
 /** @param {Record<string,unknown> & {candidateCommit:string,targetSchema:number}} report
- * @param {string} previous @param {string} version @param {GateInput['fullTrialReason']} fullTrialReason
+ * @param {string} previous @param {string} version @param {number|undefined} source @param {GateInput['fullTrialReason']} fullTrialReason
  */
-function scopeFailure(report, previous, version, fullTrialReason) {
+function scopeFailure(report, previous, version, source, fullTrialReason) {
   if (report.trialScope === undefined || report.trialScope === 'full') return null;
   if (report.trialScope !== 'focused') return 'Unknown Windows trial scope.';
   const reason = fullTrialReason?.(previous, version, report.candidateCommit);
-  if (reason !== null || !focusedEvidence(report, previous))
+  if (reason !== null || !focusedEvidence(report, source))
     return (
       reason ??
       'Focused trials need a verified diff, unchanged schema, scope reason, feature check and one latest upgrade.'
@@ -202,13 +225,14 @@ function scopeFailure(report, previous, version, fullTrialReason) {
   return null;
 }
 
-/** @param {{version:string,previous:string,commit:string,target:number,runs:unknown,focused:boolean,candidateDigest:string,
+/** @param {{version:string,previous:string,commit:string,target:number,baseline:number|undefined,runs:unknown,focused:boolean,candidateDigest:string,
  * published:NonNullable<GateInput['published']>,readEvidence:GateInput['readEvidence']}} trial */
 function installedTrials({
   version,
   previous,
   commit,
   target,
+  baseline,
   runs,
   focused,
   candidateDigest,
@@ -231,6 +255,7 @@ function installedTrials({
           {
             version,
             previous: source,
+            source: key === 'nsis' ? baseline : releasedSchemas.get(source),
             commit,
             target,
             candidateDigest,
@@ -261,6 +286,7 @@ export function dataPreservationVerdict({
   reportText,
   candidateMatches,
   readEvidence,
+  readPublished = fileAt,
   fullTrialReason,
 }) {
   const item = 'Data Preservation & Recovery';
@@ -301,13 +327,15 @@ export function dataPreservationVerdict({
         detail: 'Missing or mismatched Windows artifact certification.',
       };
     }
-    const problem = scopeFailure(report, previous, version, fullTrialReason);
+    const baseline = sourceSchema(previous, published.installers[previous], readPublished);
+    const problem = scopeFailure(report, previous, version, baseline, fullTrialReason);
     if (problem) return { item, ok: false, detail: problem };
     return installedTrials({
       version,
       previous,
       commit,
       target,
+      baseline,
       runs,
       focused: report.trialScope === 'focused',
       candidateDigest,

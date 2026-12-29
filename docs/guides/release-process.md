@@ -118,7 +118,9 @@ the server, engine runtimes, dependencies, packaging or release automation. If a
 check fails, stop, investigate and qualify the corrected candidate in full.
 
 The [scope check](../../scripts/release/trial-scope.mjs) also requires an unchanged schema and a
-full trial in one of the last two releases. It allows up to 12 production UI files and 500 lines
+full trial in one of the last two releases. From the 2.9.0 baseline onward the gate reads the
+source schema from the original release tag and matches the installer digest against GitHub.
+Fetch release tags before checking. The gate allows up to 12 production UI files and 500 lines
 added plus removed in total under `apps/web/src/components/ui`, `styles` and
 `features/{reader,library,appearance,help}`. It ignores test files there, documentation, site,
 standalone mobile code, change notes, end-to-end tests and exact version-only preparation edits.

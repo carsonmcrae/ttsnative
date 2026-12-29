@@ -111,6 +111,14 @@ function input(changes = {}, changedRun = 'nsis', upgrade = publishedUpgrade) {
   return {
     version: to,
     previous: from,
+    readPublished: (/** @type {string} */ tag, /** @type {string} */ path) => {
+      assert.equal(tag, 'refs/tags/v' + from);
+      assert.equal(path, 'docs/readiness/' + from + '/data-preservation.json');
+      // Script checks also run on shallow checkouts. Bind the prior report to the fixture EXE.
+      const report = JSON.parse(readFileSync(new URL('../../' + path, import.meta.url), 'utf8'));
+      report.candidatePackages.nsis = hex;
+      return JSON.stringify(report);
+    },
     candidateMatches: (/** @type {string} */ id) => id === commit,
     published: { latestDirect: from, installers: { ...published.installers, [from]: hex } },
     reportText: JSON.stringify({
@@ -171,6 +179,15 @@ test('focused trials still require one hash-bound, installed, restored upgrade a
   }
   const trial = focused();
   assert.equal(dataPreservationVerdict(trial).ok, true);
+  for (const report of [
+    null,
+    '{',
+    JSON.stringify({ format: 3, targetSchema: 28, candidatePackages: { nsis: submission } }),
+    JSON.stringify({ format: 3, targetSchema: 27, candidatePackages: { nsis: hex } }),
+    JSON.stringify({ format: 3, targetSchema: '28', candidatePackages: { nsis: hex } }),
+  ]) {
+    assert.equal(dataPreservationVerdict({ ...trial, readPublished: () => report }).ok, false);
+  }
   for (const key of [...Object.keys(checks), 'installerRollbackVerified']) {
     assert.equal(
       dataPreservationVerdict(focused({ checks: { ...checks, [key]: false } })).ok,
