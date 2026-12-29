@@ -35,6 +35,15 @@ jobs:
         run: node scripts/setup.mjs
       - run: npm run test:inference
       - run: npx playwright install --with-deps chromium firefox webkit
+      # A hosted Linux runner has no sound card. Firefox needs an output device
+      # for the Web Audio clock to advance through fades and scheduled stops.
+      - name: Start a virtual audio output for browser playback
+        run: |
+          sudo apt-get install --yes --no-install-recommends pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=ttsnative_ci rate=48000
+          pactl set-default-sink ttsnative_ci
+          test "$(pactl get-default-sink)" = ttsnative_ci
       - run: npm run test:e2e
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
