@@ -157,14 +157,15 @@ function copyMedia(out, guides) {
 
 /** @param {string} out @param {string} base @param {(html: string, page: string) => string} fill @param {boolean} writersPublished */
 function renderSections(out, base, fill, writersPublished) {
-  const blogBack = readFileSync(
-    path.join(repoRoot, 'site', 'partials', 'blog-back.html'),
-    'utf8',
-  ).trimEnd();
-  const blogCredit = readFileSync(
-    path.join(repoRoot, 'site', 'partials', 'blog-credit.html'),
-    'utf8',
-  ).trimEnd();
+  /** @param {string} name */
+  const partial = (name) =>
+    readFileSync(
+      path.join(repoRoot, 'site', 'partials', 'blog-' + name + '.html'),
+      'utf8',
+    ).trimEnd();
+  const blogBack = partial('back');
+  const blogCredit = partial('credit');
+  const dialogue = partial('dialogue');
   const sections = [
     {
       page: 'features/index.html',
@@ -228,7 +229,8 @@ function renderSections(out, base, fill, writersPublished) {
   return sections.map((post) => {
     const template = readFileSync(path.join(out, post.page), 'utf8')
       .replaceAll('<!-- blog:back -->', () => blogBack)
-      .replaceAll('<!-- blog:credit -->', () => blogCredit);
+      .replaceAll('<!-- blog:credit -->', () => blogCredit)
+      .replaceAll('<!-- blog:dialogue -->', () => dialogue);
     const html = fill(template, post.page);
     const discovered = fillPageDiscovery(html, base, post);
     return {

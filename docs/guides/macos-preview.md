@@ -71,7 +71,8 @@ after relaunch. Filter the library and confirm that **Select all** acts on match
 - Under About, check the Mac preview notice and open the log folder. Include the error ID and
   Mac model when reporting failures. Remove personal text and paths from any shared log excerpt.
 
-Every branch push and pull request runs the Mac preview workflow. It builds the shared app,
+Each pull request and push to `main` runs the Mac preview workflow. For an unsubmitted branch
+use **Actions → Mac desktop preview → Run workflow**. It builds the shared app,
 launches the native executable on a clean hosted runner, checks that the mounted web reader can
 call the native bridge, checks local speech and exports a synthetic document. It compares every
 served web asset and route against the current build, saves a correction, then restarts and

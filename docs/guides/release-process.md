@@ -97,6 +97,11 @@ expired evidence requires a new version rather than moving the tag. If publicati
 only the site refresh failed, rerun the Pages workflow. A published version is never replaced or
 reused, and tags matching `v*` are protected.
 
+## Merge checks and release time
+
+For an ordinary feature PR, start with [which checks block a merge](merge-and-release-checks.md).
+That guide includes measured timings and the order for running independent checks in parallel.
+
 ## Windows trial scope
 
 Use the risk of the **whole release since the last published tag**. A small feature can ship

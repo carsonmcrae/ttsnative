@@ -253,6 +253,7 @@ test('the production-mode build keeps new claims gated and advertises all three 
     'utf8',
   );
   assert.ok(linkDestinations(blog).has('proofread-dialogue-aloud/'));
+  for (const page of [blog, dialoguePost]) assert.match(page, /Owen tucked the flashlight/);
   assert.ok(sitemapXml.includes('<loc>' + base + '/blog/proofread-dialogue-aloud/</loc>'));
   assert.match(dialoguePost, /"@type": "BlogPosting"/);
   assert.doesNotMatch(dialoguePost, /dialogue-tags\.webp|Review dialogue shows Mira/);
