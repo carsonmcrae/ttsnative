@@ -110,8 +110,10 @@ without matching case. Each matching passage appears once, even if the word occu
 Clear the search or select either list to return to browsing.
 
 Each page shows up to 20 results in reading order. Use the arrows or enter a page number and tap
-**Go**. Selecting a result pauses narration and moves focus to that passage. Tap **Read aloud**
-to continue. **Previous chapter** and **Next chapter** jump to the start of the neighboring chapter.
+**Go**. Selecting a result pauses narration and moves focus to that passage. You can return to
+**Find in book** immediately to start another search. Tap **Read aloud** to continue.
+
+**Previous chapter** and **Next chapter** jump to the start of the neighboring chapter.
 If narration was playing, it continues from there. A heading such as `# The journey` starts a chapter.
 Light still offers passage controls and the position slider.
 

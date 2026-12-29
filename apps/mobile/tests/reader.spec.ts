@@ -103,6 +103,30 @@ test('Pro can reach the last match, chapter and bookmark in a long reader copy',
   await expect(passage).toHaveText('Lantern 61.');
 });
 
+test('a passage jump cannot take focus back from a new search on the next frame', async ({
+  page,
+}) => {
+  await notify(page, { event: 'store', store: { active: true, prices: {} } });
+  await page.getByLabel('Text', { exact: true }).fill('# One\nFirst.\n## Two\nSecond.');
+  await button(page, 'Read aloud').click();
+  const search = page.getByLabel('Find in book');
+  await expect(search).toBeVisible();
+  // Start the next interaction before the browser paints the passage. A deferred focus
+  // handler would now send the reader's first keystroke to the article.
+  await button(page, 'Next chapter').evaluate(async (next) => {
+    (next as HTMLButtonElement).click();
+    document.querySelector<HTMLInputElement>('.browse input[type="search"]')!.focus();
+    await new Promise<void>((done) => requestAnimationFrame(() => done()));
+  });
+  await expect(page.locator('article')).toHaveText('## Two');
+  await expect(search).toBeFocused();
+  await page.keyboard.type('second');
+  await expect(search).toHaveValue('second');
+  await expect(page.getByRole('region', { name: 'Browse book' }).getByRole('status')).toHaveText(
+    'Matches 1–1 of 1',
+  );
+});
+
 test('chapter skips keep active narration and manual matches pause at the chosen passage', async ({
   page,
 }) => {
