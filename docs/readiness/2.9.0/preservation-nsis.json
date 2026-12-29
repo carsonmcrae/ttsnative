@@ -3,61 +3,61 @@
   "result": "passed",
   "sourceVersion": "2.8.0",
   "destinationVersion": "2.9.0",
-  "candidateCommit": "dfc14632e6933962e31abf1e6ff19723079dbd72",
+  "candidateCommit": "89e890e7f2d4f308d26957927560f42f09f73a43",
   "channel": "nsis",
   "fixture": "TTSNative synthetic installed preservation fixture and modern editable document",
   "sourceAcquisition": "github-release",
   "sourcePackageSha256": "8c01eb2188b856d1391610a13b99a706c4091c1af4eebaa7f74960544ac5ca58",
-  "candidatePackageSha256": "f8c626b963e41b97efb179d98365de347559f7c6a2188bf45bf53c217d0736ca",
+  "candidatePackageSha256": "5012f18db9f81514a12b3d8b8efd49912990a01e7c3c0f3b755a5f09357d2414",
   "migrationPath": [28],
   "migrationObservation": "2.8.0 and 2.9.0 both used schema 28. The interruption test exercised a separate archived 2.2.0 schema 17 library in this guest. The original schema 28 library was retained and tested independently.",
   "comparisons": {
     "document-text": {
-      "before": "31db7abd523253d5bee31ff55d1e8581dbc252b222c77959586099d553b93a64",
-      "after": "31db7abd523253d5bee31ff55d1e8581dbc252b222c77959586099d553b93a64",
-      "restored": "31db7abd523253d5bee31ff55d1e8581dbc252b222c77959586099d553b93a64",
+      "before": "668de631d29c8c1cfdc22ae77cb8edce8583cad5bcb885334cff403ba653b7b8",
+      "after": "668de631d29c8c1cfdc22ae77cb8edce8583cad5bcb885334cff403ba653b7b8",
+      "restored": "668de631d29c8c1cfdc22ae77cb8edce8583cad5bcb885334cff403ba653b7b8",
       "usable": true
     },
     "bookmarks-progress": {
-      "before": "ab6ed7fc7f3efdd5b98e1d45cd8c4b3a228784b249e235b1d4c0726c3cbf69bd",
-      "after": "ab6ed7fc7f3efdd5b98e1d45cd8c4b3a228784b249e235b1d4c0726c3cbf69bd",
-      "restored": "ab6ed7fc7f3efdd5b98e1d45cd8c4b3a228784b249e235b1d4c0726c3cbf69bd",
+      "before": "a94db71ddbc9f8588d3307e5c0c962aa7c056181b820182343d512f4c079a74e",
+      "after": "a94db71ddbc9f8588d3307e5c0c962aa7c056181b820182343d512f4c079a74e",
+      "restored": "a94db71ddbc9f8588d3307e5c0c962aa7c056181b820182343d512f4c079a74e",
       "usable": true
     },
     "annotations-casts": {
-      "before": "242a26fe9d2afb8bde2cda5b0ce802af76cb64676532dc63e9f69b813b28ea9d",
-      "after": "242a26fe9d2afb8bde2cda5b0ce802af76cb64676532dc63e9f69b813b28ea9d",
-      "restored": "242a26fe9d2afb8bde2cda5b0ce802af76cb64676532dc63e9f69b813b28ea9d",
+      "before": "c2bd6f6bf189629e01402b83bf9dd465908057a82c0ed6e5831d2396069223e7",
+      "after": "c2bd6f6bf189629e01402b83bf9dd465908057a82c0ed6e5831d2396069223e7",
+      "restored": "c2bd6f6bf189629e01402b83bf9dd465908057a82c0ed6e5831d2396069223e7",
       "usable": true
     },
     "pronunciations": {
-      "before": "6a4b0c9aad39c7eab784617a0055082afda451e08f048465c7d4280a1285daef",
-      "after": "6a4b0c9aad39c7eab784617a0055082afda451e08f048465c7d4280a1285daef",
-      "restored": "6a4b0c9aad39c7eab784617a0055082afda451e08f048465c7d4280a1285daef",
+      "before": "0a2a1f2a7b91fcf251309d161c666ab0e9138566d8e38f34c0f975bd77038f3c",
+      "after": "0a2a1f2a7b91fcf251309d161c666ab0e9138566d8e38f34c0f975bd77038f3c",
+      "restored": "0a2a1f2a7b91fcf251309d161c666ab0e9138566d8e38f34c0f975bd77038f3c",
       "usable": true
     },
     "shelf": {
-      "before": "8a89599b6a3606fd050dd1d1ddba80ce4c1351fa6b7782c914dc82065a1f7439",
-      "after": "8a89599b6a3606fd050dd1d1ddba80ce4c1351fa6b7782c914dc82065a1f7439",
-      "restored": "8a89599b6a3606fd050dd1d1ddba80ce4c1351fa6b7782c914dc82065a1f7439",
+      "before": "8b9b3251fe98c61515c481bd8b038e90485a0702f071ac65baa2e1bac843aa88",
+      "after": "8b9b3251fe98c61515c481bd8b038e90485a0702f071ac65baa2e1bac843aa88",
+      "restored": "8b9b3251fe98c61515c481bd8b038e90485a0702f071ac65baa2e1bac843aa88",
       "usable": true
     },
     "voice-profiles-recordings": {
-      "before": "e0f07d688f5c6f4e95598c426902fb24183f789c135b1b58661998b214f36932",
-      "after": "e0f07d688f5c6f4e95598c426902fb24183f789c135b1b58661998b214f36932",
-      "restored": "e0f07d688f5c6f4e95598c426902fb24183f789c135b1b58661998b214f36932",
+      "before": "583138c868b9fc2ac2159f199423a6a0575e081b4f91702ce94bb1ac23d47640",
+      "after": "583138c868b9fc2ac2159f199423a6a0575e081b4f91702ce94bb1ac23d47640",
+      "restored": "583138c868b9fc2ac2159f199423a6a0575e081b4f91702ce94bb1ac23d47640",
       "usable": true
     },
     "export-output": {
-      "before": "e2023e33955b900a334044405694ca3ce55c9b0ec20607aed233a918c5280c0b",
-      "after": "e2023e33955b900a334044405694ca3ce55c9b0ec20607aed233a918c5280c0b",
-      "restored": "e2023e33955b900a334044405694ca3ce55c9b0ec20607aed233a918c5280c0b",
+      "before": "8092f09382c81328c7b64a421d059d4c4089f69c28d5459e16652010787be16e",
+      "after": "8092f09382c81328c7b64a421d059d4c4089f69c28d5459e16652010787be16e",
+      "restored": "8092f09382c81328c7b64a421d059d4c4089f69c28d5459e16652010787be16e",
       "usable": true
     },
     "export-workspace": {
-      "before": "aad9f0072448153700fffe4a2779c0ef4f2000a60111f6a0b1171e538c5c453c",
-      "after": "aad9f0072448153700fffe4a2779c0ef4f2000a60111f6a0b1171e538c5c453c",
-      "restored": "aad9f0072448153700fffe4a2779c0ef4f2000a60111f6a0b1171e538c5c453c",
+      "before": "33f5bfa04f8a6cadc73e08832388359b0c1cd00b92f39fd3c9e8fe2f6a11ca7f",
+      "after": "33f5bfa04f8a6cadc73e08832388359b0c1cd00b92f39fd3c9e8fe2f6a11ca7f",
+      "restored": "33f5bfa04f8a6cadc73e08832388359b0c1cd00b92f39fd3c9e8fe2f6a11ca7f",
       "usable": true
     },
     "preferences-integrations": {
@@ -85,55 +85,55 @@
   },
   "windows": "10.0.26300",
   "resumedExport": {
-    "job": "d8409ded2b3d43a7b94a71802b75ae52",
+    "job": "391904ae4b534b788eeb4369981568b4",
     "savedAtResume": 1,
     "frames": 13899705,
     "rate": 24000,
-    "pcmSha256": "cc50d7c1f8602f4646d2df73b7d888d911ed1ed88bca88738cbffc0a124f2c53",
-    "seconds": 262
+    "pcmSha256": "9a92a8d1678dfb1bf4cf97b1fbb462c91fc07d07f4ef10f86d1fc3e2d1abca0a",
+    "seconds": 106
   },
   "modernRecoveryComparisons": {
-    "document-text": "1fb2050c8f0397d21790f42857d0e23122ee2b30fb0bfaa5bb20c07886179e06",
-    "bookmarks-progress": "ab6ed7fc7f3efdd5b98e1d45cd8c4b3a228784b249e235b1d4c0726c3cbf69bd",
-    "annotations-casts": "cc5813b4b0ce65f93fb3105f1bf6b5b0e7af06882d610ac93fe09704bdc6f8a3",
-    "pronunciations": "6a4b0c9aad39c7eab784617a0055082afda451e08f048465c7d4280a1285daef",
-    "shelf": "8a89599b6a3606fd050dd1d1ddba80ce4c1351fa6b7782c914dc82065a1f7439",
-    "voice-profiles-recordings": "e0f07d688f5c6f4e95598c426902fb24183f789c135b1b58661998b214f36932",
-    "export-output": "e2023e33955b900a334044405694ca3ce55c9b0ec20607aed233a918c5280c0b",
-    "export-workspace": "aad9f0072448153700fffe4a2779c0ef4f2000a60111f6a0b1171e538c5c453c",
-    "preferences-integrations": "644ac04d35ca89fdff9ad0f123c3291cdb6ee7b70d11560574ec510393513fa4",
-    "edit-history-comments": "602d113c21c8822035fa536dbb62ba7e5faf031c5e8d67a92cc28a9aa01ecad7",
-    "imported-media": "9731027bd6447f34ad84e52465a5804557dd4257076cd0c7574f5a5acfda0d30"
+    "document-text": "7e15f6f19c2c5cc00bf8dbf465019c0950173391037738115456e6389a631415",
+    "bookmarks-progress": "a94db71ddbc9f8588d3307e5c0c962aa7c056181b820182343d512f4c079a74e",
+    "annotations-casts": "c58bc39cf0ffee7b0e8a9ed3ec132a2cd96ca69caa1c259a5ac01c132011aacf",
+    "pronunciations": "0a2a1f2a7b91fcf251309d161c666ab0e9138566d8e38f34c0f975bd77038f3c",
+    "shelf": "8b9b3251fe98c61515c481bd8b038e90485a0702f071ac65baa2e1bac843aa88",
+    "voice-profiles-recordings": "583138c868b9fc2ac2159f199423a6a0575e081b4f91702ce94bb1ac23d47640",
+    "export-output": "8092f09382c81328c7b64a421d059d4c4089f69c28d5459e16652010787be16e",
+    "export-workspace": "33f5bfa04f8a6cadc73e08832388359b0c1cd00b92f39fd3c9e8fe2f6a11ca7f",
+    "preferences-integrations": "0955c3ffb57b7efa9fe1a406e26d8ad78be4c7412ac1cef82b07a25d11c8ffce",
+    "edit-history-comments": "0ecebf41987d3e3d8b118804b513de07bb5a6d5675e1ea6d8374874efedb711c",
+    "imported-media": "7050e09f819f3b17f021aac87daabb4d797f29999efe8c60aaa7be9078ef3ac8"
   },
   "records": {
     "upgrade": {
       "file": "fresh-Direct280-serial.txt",
-      "sha256": "e5c3910ad63fd9c747a601d1c494da8abb4066877516002f24dfb56788d4b287",
+      "sha256": "cb103ccfec920f0e48f1ed71bb0519d4d780b228aad149ac99fea48f078bafeb",
       "line": 63
     },
     "inventory": {
       "file": "fresh-Direct280-serial.txt",
-      "sha256": "e5c3910ad63fd9c747a601d1c494da8abb4066877516002f24dfb56788d4b287",
+      "sha256": "cb103ccfec920f0e48f1ed71bb0519d4d780b228aad149ac99fea48f078bafeb",
       "line": 99
     },
     "prepared": {
       "file": "fresh-Direct280-serial.txt",
-      "sha256": "e5c3910ad63fd9c747a601d1c494da8abb4066877516002f24dfb56788d4b287",
+      "sha256": "cb103ccfec920f0e48f1ed71bb0519d4d780b228aad149ac99fea48f078bafeb",
       "line": 95
     },
     "legacyRestore": {
       "file": "fresh-Restore280-serial.txt",
-      "sha256": "ee2b613563174e12da082db038e735acc9626dbc639ccc1e6891125c543d2913",
+      "sha256": "a63bb87dc2bf47a79c205c0a76dd1995a282f0eebf045553d2228937d4bcb610",
       "line": 3
     },
     "modernRestore": {
       "file": "fresh-Restore280-serial.txt",
-      "sha256": "ee2b613563174e12da082db038e735acc9626dbc639ccc1e6891125c543d2913",
+      "sha256": "a63bb87dc2bf47a79c205c0a76dd1995a282f0eebf045553d2228937d4bcb610",
       "line": 22
     },
     "faults": {
       "file": "fresh-Fault280-serial.txt",
-      "sha256": "1230c75fbb8dfefb01b70e21225bee54f496b9b982b53f9e4981543f8378bb86",
+      "sha256": "03a7c6a7a69718605ace20f3a594e2bd3721202665c6bee1a591c9e19865103f",
       "line": 44
     }
   }

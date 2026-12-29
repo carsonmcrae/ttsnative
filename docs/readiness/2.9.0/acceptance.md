@@ -1,8 +1,10 @@
 # TTSNative 2.9.0 Windows Direct acceptance
 
-The [protected preparation](https://github.com/carsonmcrae/ttsnative/actions/runs/52419458951)
-used `v2.9.0-candidate.1` at `dfc14632e6933962e31abf1e6ff19723079dbd72`, attempt 1.
+The [protected preparation](https://github.com/carsonmcrae/ttsnative/actions/runs/52450744423)
+used `v2.9.0-candidate.2` at `89e890e7f2d4f308d26957927560f42f09f73a43`, attempt 1.
 The [preservation report](data-preservation.json) binds the installed checks to that build.
+Candidate 2 superseded candidate 1 after the Linux test runner gained a virtual audio
+output for Firefox. All installed tests below used the new candidate.
 
 ## Before release
 
@@ -22,9 +24,8 @@ The [preservation report](data-preservation.json) binds the installed checks to 
       on isolated Windows 11 guests. The 2.8.0 library stayed at schema 28. The 2.1.0
       and 2.2.0 libraries advanced from schemas 16 and 17 to 28. Each restored library
       reopened, completed a paused narration and passed the Complete portable backup checks.
-      Two guests needed a restart before testing. The 2.1.0 narration finished just after
-      the host stopped polling. Its original success record was verified on that guest
-      before the remaining restore check ran.
+      The VM console was briefly unavailable during shutdown after the 2.8.0 upgrade.
+      The independent restore started once the host confirmed that the source was off.
 - [x] (required) **Recovery from interrupted updates and failed launches.** — verified:
       2026-12-28, in three separate offline Windows 11 guests. Each refused installation
       on a low-space volume and preserved the original library through launch failure
