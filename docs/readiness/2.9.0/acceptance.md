@@ -37,3 +37,5 @@ The [preservation report](data-preservation.json) binds the installed checks to 
 - [ ] (required) **Signed in-app update from Direct 2.8.0 with the test document intact.**
 - [ ] (required) **Public installer, checksums, signature, updater manifest and clean install.**
 - [ ] (required) **Website, release notes and retained installer links.**
+
+## Blockers
