@@ -46,6 +46,7 @@ All notable changes to this project are documented here. The format follows
 - Let the internal Light and Pro readers keep narrating locally when the screen locks. Give listeners system controls, pause on audio interruptions and keep the Pro sleep timer active without the web view.
 - Verify the desktop player stays paused while opening the mixer by waiting for its Pause sound to finish.
 - Add a separate internal Android App Bundle with Google Play Billing, signed purchase verification, locked dependencies and permission checks. Keep the two offline packages independent of Play.
+- Give Firefox a virtual audio output on the Linux browser test runner so scheduled audio can finish on machines without a sound card.
 
 ## [2.8.0] - 2026-12-27
 
