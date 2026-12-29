@@ -40,11 +40,27 @@ Windows 11 build 26300 guests. Audio checks were automated.
 
 ## After publishing
 
-- [ ] (required) **Signed in-app update from Direct 2.9.0.** Confirm the app reopens and
-      retains a test document and bookmark.
-- [ ] (required) **Public Windows download.** Verify the published installer, checksums,
-      updater manifest and signature, then install and test the download in a clean guest.
-- [ ] (required) **Website and release notes.** Check the release pages, writing guides,
-      feature descriptions and downloads for the latest three eligible installers.
+- [x] (required) **Signed in-app update from Direct 2.9.0.** — verified: 2026-12-29, Windows
+      11 guest. About showed an error ID offline, then offered 2.10.0 once connected.
+      Install and restart downloaded the update and ran the Complete backup step. We
+      disconnected the guest again before restart. The app reopened automatically with
+      the 2.10.0 release notes. The server reported 2.10.0 and returned the same document
+      ID, both sentences and the bookmark on the second sentence. The reader displayed
+      the original note. Proofread exposed Edit current sentence and Export edits.
+      Some button names in the in-app notes showed literal Markdown emphasis markers.
+- [x] (required) **Public Windows download.** — verified: 2026-12-29, release workstation
+      and a separate offline Windows 11 build 26300 guest. The [published installer](https://github.com/carsonmcrae/ttsnative/releases/tag/v2.10.0)
+      matched the [certified build promoted by Release](https://github.com/carsonmcrae/ttsnative/actions/runs/52613309861)
+      at 432,153,140 bytes with SHA-256
+      `a619c143af2912fa08e689b601c31b8aaa6d8819c7ce1ce4c1689c565b1151f9`.
+      The checksums, live updater manifest and signature verified. All 7,236 installed
+      runtime files matched. Offline synthesis produced a 148,204-byte WAV. Six imports
+      reopened after restart and the corrected and original exports passed again.
+- [x] (required) **Website and release notes.** — verified: 2026-12-29, after the
+      [Pages deployment](https://github.com/carsonmcrae/ttsnative/actions/runs/52615392726).
+      Home, installation, downloads and [release notes](https://ttsnative.com/releases/2.10.0/)
+      served 2.10.0. Features described proofreading and Select all. Both writing articles
+      appeared in the blog index and sitemap with article metadata on their own pages.
+      Installer, signature and checksum links returned HTTP 200 for 2.10.0, 2.9.0 and 2.8.0.
 
 ## Blockers
