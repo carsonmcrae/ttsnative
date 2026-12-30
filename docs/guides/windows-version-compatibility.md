@@ -127,6 +127,17 @@ where Markdown import is supported. Recovery to a fresh compatible profile has b
 synthetic manuscripts. Installed upgrade, repair, uninstall, channel switching and rollback checks
 for the external folder remain part of candidate acceptance.
 
+### Exact sounds and fine-tune strength (2.11.0)
+
+2.11.0 keeps schema 28. A pronunciation can hold exact sounds in the table `pronunciation_sounds`, which
+2.6.0 to 2.10.0 ignore: they read the rule's spelling, in built-in voices too. If one of them changes that
+spelling, 2.11.0 drops the sounds chosen for the old one. A dictionary exported with exact sounds is
+format version 2, which earlier versions refuse without changing anything; one without exact sounds is
+still version 1. Earlier versions play a fine-tuned voice at full strength.
+
+The [server tests](../../apps/server/tests/test_pronunciation_sounds.py) change a rule the way an earlier version
+does.
+
 ### Custom writing model
 
 Custom model activation adds the `local-assistant-custom-selection` preference row. The existing

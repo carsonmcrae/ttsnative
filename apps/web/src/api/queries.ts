@@ -348,8 +348,15 @@ export function useDeleteProfile() {
 export function useUpdateProfile() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...changes }: { id: string; name?: string; delivery?: Delivery }) =>
-      api<VoiceProfile>(`/api/voice-profiles/${id}`, { method: 'PATCH', json: changes }),
+    mutationFn: ({
+      id,
+      ...changes
+    }: {
+      id: string;
+      name?: string;
+      delivery?: Delivery;
+      fineTuneStrength?: number;
+    }) => api<VoiceProfile>(`/api/voice-profiles/${id}`, { method: 'PATCH', json: changes }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: keys.profiles });
       void client.invalidateQueries({ queryKey: keys.voices });

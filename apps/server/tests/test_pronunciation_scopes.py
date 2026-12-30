@@ -221,6 +221,6 @@ def test_only_the_most_recently_used_documents_keep_a_compiled_matcher(
     first, second, third = "a" * 32, "b" * 32, "c" * 32
     for document_id in (first, second, third):
         assert rules.apply("Quinoa, please.", document_id) == "Quinoa, please."
-    assert list(rules._matchers) == [second, third]  # the first document's matcher made room
+    assert list(rules._matchers) == [(second, False), (third, False)]  # the first document's matcher made room
     rules.apply("Quinoa, please.", second)
-    assert list(rules._matchers) == [third, second]  # using one again keeps it the longest
+    assert list(rules._matchers) == [(third, False), (second, False)]  # using one again keeps it the longest

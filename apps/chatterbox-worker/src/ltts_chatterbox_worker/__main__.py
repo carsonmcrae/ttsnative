@@ -117,9 +117,10 @@ class Worker:
     def _adapter(self, request: dict[str, Any]) -> contextlib.AbstractContextManager[None]:
         """Apply the request's fine-tuned adapter (only a built voice has one), or none."""
         path = request.get("adapter") if request.get("conditioning") else None
+        strength = float(request.get("adapterStrength", 1.0))
         if self.tuning is not None:
-            return self.tuning.serving(path)  # the model's weights must stay as they are while training
-        self.adapters.use(self._loaded(), path)
+            return self.tuning.serving(path, strength)  # the model's weights must stay as they are while training
+        self.adapters.use(self._loaded(), path, strength)
         return contextlib.nullcontext()
 
     def synthesize(self, request: dict[str, Any]) -> dict[str, Any]:

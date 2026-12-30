@@ -98,7 +98,7 @@ describe('Fix pronunciation from the reader', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(sent(calls, 'POST', '/api/pronunciations')).toEqual([
-      { word: 'Nguyen', sayAs: 'Win', matchCase: false, documentId: doc.id },
+      { word: 'Nguyen', sayAs: 'Win', ipa: null, matchCase: false, documentId: doc.id },
     ]);
     const read = await sentence(TEXTS[0]!); // the text itself never changes
     await waitFor(() => expect(read).toHaveFocus());
@@ -118,7 +118,7 @@ describe('Fix pronunciation from the reader', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(sent(calls, 'PUT', `/api/pronunciations/${library.id}`)).toEqual([
-      { word: 'gnocchi', sayAs: 'NYOH-kee', matchCase: false, documentId: null },
+      { word: 'gnocchi', sayAs: 'NYOH-kee', ipa: null, matchCase: false, documentId: null },
     ]);
     expect(calls.some((c) => c.method === 'DELETE' && c.path.endsWith(own.id))).toBe(true);
     expect(state.rules).toEqual([{ ...library, sayAs: 'NYOH-kee' }]);
@@ -155,7 +155,7 @@ describe('Fix pronunciation from the reader', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(sent(calls, 'PUT', `/api/pronunciations/${own.id}`)).toEqual([
-      { word: 'Nguyen', sayAs: 'Nwin', matchCase: true, documentId: doc.id },
+      { word: 'Nguyen', sayAs: 'Nwin', ipa: null, matchCase: true, documentId: doc.id },
     ]);
     expect(state.rules).toEqual([{ ...own, sayAs: 'Nwin' }]);
   });
@@ -175,7 +175,7 @@ describe('Fix pronunciation from the reader', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(sent(calls, 'POST', '/api/pronunciations')).toEqual([
-      { word: 'quinoa', sayAs: 'KEEN-wah', matchCase: false, documentId: null },
+      { word: 'quinoa', sayAs: 'KEEN-wah', ipa: null, matchCase: false, documentId: null },
     ]);
   });
 

@@ -96,19 +96,21 @@ class SynthesisService:
         registry: EngineRegistry,
         cache: AudioCache,
         documents: DocumentRepository,
-        pronounce: Callable[[str, str | None], str] = lambda text, _document_id: text,
+        pronounce: Callable[[str, str | None, bool], str] = lambda text, _document_id, _exact: text,
         styling: StylingStore | None = None,
         casting: CastingStore | None = None,
     ):
         self._registry = registry
         self._cache = cache
         self._documents = documents
-        self._pronounce = pronounce  # the pronunciation dictionary (text, document), applied before normalising
+        # The pronunciation dictionary (text, document, whether the voice follows exact sounds), before normalising.
+        self._pronounce = pronounce
         self._styling = styling
         self._casting = casting
         self._ignored_text = styling.ignored_text if styling else None
         self._schedulers: dict[str, EngineScheduler] = {}
         self._pace_controls: dict[str, EngineControl | None] = {}
+        self._exact_sounds: dict[str, bool] = {}
         self._lock = threading.Lock()
 
     def _scheduler(self, engine_id: str) -> EngineScheduler:
@@ -161,9 +163,9 @@ class SynthesisService:
         normalisation, then the sound to make first (only for an engine that performs it)."""
         written = _replace(text, plan.replacements) if plan and plan.replacements else text
         if not isinstance(plan, SpokenPlan):
-            written = self._pronounce(written, None)
+            written = self._pronounce(written, None, self._follows_sounds(voice.engine))
         elif plan.dictionary:
-            written = self._pronounce(written, plan.document_id)
+            written = self._pronounce(written, plan.document_id, self._follows_sounds(voice.engine))
         spoken = speech_text(written)
         if voice.spec.language_code.startswith("en"):
             spoken = english_speech(spoken)  # money, times, years and abbreviations the way a narrator reads them
@@ -197,6 +199,15 @@ class SynthesisService:
         if engine.id not in self._pace_controls:
             self._pace_controls[engine.id] = next((c for c in engine.info().controls if c.name == "pace"), None)
         return self._pace_controls[engine.id]
+
+    def _follows_sounds(self, engine: Engine) -> bool:
+        if engine.id not in self._exact_sounds:
+            self._exact_sounds[engine.id] = engine.info().exact_sounds
+        return self._exact_sounds[engine.id]
+
+    def follows_sounds(self, voice_id: str) -> bool:
+        """Whether a voice says exactly the sounds chosen for a word (otherwise it reads the word's spelling)."""
+        return self._follows_sounds(self._registry.resolve(voice_id).engine)
 
     def supports_pace(self, voice_id: str) -> bool:
         return self._pace_control(self._registry.resolve(voice_id).engine) is not None

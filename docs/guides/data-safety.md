@@ -220,6 +220,11 @@ compatibility status, see the [Windows version record](windows-version-compatibi
 | 22                  | Imported sound and music records and their document or section assignments.                                           |
 | 23–25               | Writing Desk manuscripts, edited Markdown and chapter revision history. Published 2.5.0 uses 25.                      |
 
+Schema 28 can also have the table `pronunciation_sounds`, the exact sounds chosen for a pronunciation. It is
+created beside the numbered schema since 2.11.0. Versions from 2.6.0 open the library, ignore that table
+and read the rule's spelling. SQLite removes a rule's sounds with the rule in every version. Complete
+portable backups include the table.
+
 Version 1.0.0 predates SQLite. Preserve its prompt files, `outputs` and other user-selected files in
 their legacy locations. Desktop installers start with 2.1.0, the first installed SQLite upgrade
 boundary. Deterministic tests pin each published 2.x SQL migration registry’s content to its tag.

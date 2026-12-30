@@ -8,7 +8,7 @@
  * Does NOT belong: Dialog-specific business logic.
  */
 import { X } from 'lucide-react';
-import { Dialog as RadixDialog } from 'radix-ui';
+import * as RadixDialog from '@radix-ui/react-dialog';
 import { useRef, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { Button, IconButton } from './Button';

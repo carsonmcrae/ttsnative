@@ -38,8 +38,8 @@ from ltts.voices.profiles import (
     VoiceKind,
     VoiceProfileOut,
     VoiceProfileService,
-    decode_recording,
 )
+from ltts.voices.recordings import decode_recording
 from ltts.voices.safetensors_check import CONDITIONING, STYLE, check_safetensors
 from ltts.voices.styles import STYLE_SOURCES
 

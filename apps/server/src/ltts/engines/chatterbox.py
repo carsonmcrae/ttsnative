@@ -431,6 +431,7 @@ class ChatterboxEngine(Engine, ChatterboxStudio, VoiceTuner):
                 conditioning=str(voice.conditioning_path) if voice.conditioning_path else None,
                 style=str(style) if style and voice.conditioning_path else None,
                 adapter=str(voice.adapter_path) if voice.adapter_path and voice.conditioning_path else None,
+                adapterStrength=voice.adapter_strength,
                 reference=str(voice.reference_path) if voice.reference_path else None,
                 output=str(output),
                 seed=seed,

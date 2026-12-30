@@ -155,7 +155,7 @@ class TuningService:
     def _compare(self, context: JobContext, engine: VoiceTuner, profile_id: str, folder: Path) -> dict[str, float]:
         """The sample sentences read as the reader would, without and with the adapter, and how alike they sound."""
         _, current, _ = self._profiles.resolve(profile_id)
-        tuned = dataclasses.replace(current, adapter_path=folder / CANDIDATE_ADAPTER)
+        tuned = dataclasses.replace(current, adapter_path=folder / CANDIDATE_ADAPTER, adapter_strength=1.0)
         paths: list[Path] = []
         for index, text in enumerate(SAMPLE_TEXTS):
             for arm, voice in (("current", current), ("tuned", tuned)):

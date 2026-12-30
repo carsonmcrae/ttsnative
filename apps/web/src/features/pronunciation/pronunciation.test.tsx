@@ -71,7 +71,7 @@ describe('Pronunciation dictionary', () => {
     expect(within(list).getByText('Exact case')).toBeVisible();
     expect(within(list).getByText('All documents')).toBeVisible();
     expect(sent(calls, 'POST', '/api/pronunciations')).toEqual([
-      { word: 'gnocchi', sayAs: 'NYOH-kee', matchCase: true, documentId: null },
+      { word: 'gnocchi', sayAs: 'NYOH-kee', ipa: null, matchCase: true, documentId: null },
     ]);
     expect(within(area).getByLabelText('Word or name')).toHaveValue(''); // ready for the next word
 
@@ -117,6 +117,7 @@ describe('Pronunciation dictionary', () => {
     expect(sent(calls, 'PUT', '/api/pronunciations/').at(-1)).toEqual({
       word: 'Nguyen',
       sayAs: 'Win',
+      ipa: null,
       matchCase: false,
       documentId: null,
     });

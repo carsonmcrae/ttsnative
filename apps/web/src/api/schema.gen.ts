@@ -2724,6 +2724,26 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/api/pronunciations/sounds': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Word Sounds
+     * @description The sounds of a word, taken apart to be changed, and spellings that produce them.
+     */
+    post: operations['word_sounds_api_pronunciations_sounds_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/recovery': {
     parameters: {
       query?: never;
@@ -5261,6 +5281,11 @@ export type components = {
       description: string;
       /** Device */
       device: string | null;
+      /**
+       * Exactsounds
+       * @default false
+       */
+      exactSounds: boolean;
       /** Hardwarenote */
       hardwareNote: string;
       /** Id */
@@ -6471,6 +6496,8 @@ export type components = {
     ProfileUpdate: {
       /** Delivery */
       delivery?: ('steady' | 'natural' | 'expressive') | null;
+      /** Finetunestrength */
+      fineTuneStrength?: number | null;
       /** Name */
       name?: string | null;
     };
@@ -6495,14 +6522,16 @@ export type components = {
       rules: components['schemas']['PronunciationRule'][];
       /**
        * Version
-       * @constant
+       * @enum {integer}
        */
-      version: 1;
+      version: 1 | 2;
     };
     /** PronunciationIn */
     PronunciationIn: {
       /** Documentid */
       documentId?: string | null;
+      /** Ipa */
+      ipa?: string | null;
       /**
        * Matchcase
        * @default false
@@ -6523,6 +6552,8 @@ export type components = {
       documentTitle?: string | null;
       /** Id */
       id: string;
+      /** Ipa */
+      ipa?: string | null;
       /**
        * Matchcase
        * @default false
@@ -6535,6 +6566,8 @@ export type components = {
     };
     /** PronunciationPreviewIn */
     PronunciationPreviewIn: {
+      /** Ipa */
+      ipa?: string | null;
       /**
        * Pace
        * @default 1
@@ -6559,6 +6592,8 @@ export type components = {
     };
     /** PronunciationRule */
     PronunciationRule: {
+      /** Ipa */
+      ipa?: string | null;
       /**
        * Matchcase
        * @default false
@@ -7282,6 +7317,48 @@ export type components = {
       /** Source */
       source: string;
     };
+    /**
+     * SoundPart
+     * @description One vowel, with the stress it carries, or the consonants up to the next vowel or word.
+     */
+    SoundPart: {
+      /** Ipa */
+      ipa: string;
+      /** Spelling */
+      spelling: string;
+      /**
+       * Stress
+       * @description ˈ main stress, ˌ lighter stress, or nothing
+       * @default
+       */
+      stress: string;
+      /** Vowel */
+      vowel: boolean;
+    };
+    /**
+     * SoundsIn
+     * @description A spelling to start from ("dove"), or IPA. A spelling written as "/doʊv/" is read as IPA.
+     */
+    SoundsIn: {
+      /** Ipa */
+      ipa?: string | null;
+      /**
+       * Text
+       * @default
+       */
+      text: string;
+    };
+    /** SoundsOut */
+    SoundsOut: {
+      /** Ipa */
+      ipa: string;
+      /** Parts */
+      parts: components['schemas']['SoundPart'][];
+      /** Spellings */
+      spellings: string[];
+      /** Vowels */
+      vowels: components['schemas']['VowelChoice'][];
+    };
     /** SpeechApiActivity */
     SpeechApiActivity: {
       /** Active */
@@ -7698,6 +7775,11 @@ export type components = {
        */
       fineTuned: boolean;
       /**
+       * Finetunestrength
+       * @default 100
+       */
+      fineTuneStrength: number;
+      /**
        * Haspreviousstyles
        * @default false
        */
@@ -7764,6 +7846,15 @@ export type components = {
       updatedAt: string;
       /** Usablespeechs */
       usableSpeechS: number;
+    };
+    /** VowelChoice */
+    VowelChoice: {
+      /** Example */
+      example: string;
+      /** Ipa */
+      ipa: string;
+      /** Spelling */
+      spelling: string;
     };
     /** WebPageRequest */
     WebPageRequest: {
@@ -13813,6 +13904,39 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  word_sounds_api_pronunciations_sounds_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SoundsIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SoundsOut'];
+        };
       };
       /** @description Validation Error */
       422: {

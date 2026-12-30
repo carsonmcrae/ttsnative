@@ -29,7 +29,7 @@ flowchart LR
     LIB["Included books<br/>(catalog + presets)"]
     SYN["Synthesis<br/>sentence planner, scheduler, audio cache"]
     ENG["Engine registry"]
-    KOK["Kokoro (kokoro-onnx, in-process)"]
+    KOK["Kokoro (ONNX Runtime, in-process)"]
     VOX["Voice profiles and studio sessions<br/>(consent + quality checks)"]
     EXP["Exports (WAV/MP3/M4B/EPUB)<br/>resumable jobs, Audiobookshelf"]
     API["Local speech API (/v1)"]

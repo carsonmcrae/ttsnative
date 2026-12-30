@@ -28,6 +28,7 @@ from ltts.engines.chatterbox import ChatterboxEngine
 from ltts.engines.chatterbox_env import lock_digest, read_marker
 from ltts.engines.kokoro import ARTIFACT as KOKORO
 from ltts.engines.kokoro import SAMPLE_RATE, KokoroEngine
+from ltts.engines.kokoro_model import KokoroModel
 from ltts.engines.word_timing import word_times
 from ltts.hardware import detect_cpu, gpu_snapshot
 from ltts.modelstore.store import ModelStore
@@ -121,7 +122,6 @@ def test_benchmark_kokoro_provider(benchmark_store: ModelStore, tmp_path: Path) 
         pytest.skip("Pinned Kokoro test model is absent")
     benchmark_store.require_intact(KOKORO)
     runtime = onnxruntime()
-    from kokoro_onnx import Kokoro
 
     provider = os.environ.get("LTTS_KOKORO_BENCHMARK_PROVIDER", CPU)
     assert provider in PROVIDERS, "Use a supported benchmark provider identifier"
@@ -139,13 +139,13 @@ def test_benchmark_kokoro_provider(benchmark_store: ModelStore, tmp_path: Path) 
     )
     assert session.get_providers()[0] == provider, "The requested provider did not initialize"
     session.disable_fallback()
-    kokoro = Kokoro.from_session(session, str(benchmark_store.file_path(KOKORO, "voices-v1.0.bin")))
+    kokoro = KokoroModel(session, str(benchmark_store.file_path(KOKORO, "voices-v1.0.bin")))
     initialized = time.perf_counter() - started
 
     def synthesize(text: str) -> AudioClip:
-        data, rate, timings = kokoro.create_timed(text, voice="af_heart", speed=1.0, lang="en-us")
+        data, timings = kokoro.create_timed(text, kokoro.get_voice_style("af_heart"), 1.0, "en-us")
         samples = np.asarray(data, dtype=np.float32)
-        return AudioClip(samples, rate, word_times(text, timings, len(samples) / rate))
+        return AudioClip(samples, SAMPLE_RATE, word_times(text, timings, len(samples) / SAMPLE_RATE))
 
     report(f"Kokoro / {provider}", initialized, started, synthesize, timed=True)
     if provider != CPU:

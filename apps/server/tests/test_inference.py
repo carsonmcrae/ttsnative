@@ -36,6 +36,7 @@ from ltts.config import REPO_ROOT, Settings
 from ltts.container import Services, build_services
 from ltts.engines.base import Audition, SpeakerIdentity
 from ltts.engines.chatterbox import ChatterboxEngine
+from ltts.engines.espeak import phonemes
 from ltts.engines.kokoro import KokoroEngine
 
 pytestmark = pytest.mark.inference
@@ -159,7 +160,7 @@ def test_kokoro_questions_keep_punctuation_in_playback_and_export(real: TestClie
     assert doc["segmentCount"] == 7
     services = cast(Services, real.app.state.services)  # type: ignore[attr-defined]
     engine = cast(KokoroEngine, services.engines.get("kokoro"))
-    tokenizer = engine._ensure_loaded().tokenizer
+    engine._ensure_loaded()
     cases = [(0, "«Is that your book？»", 'bˈʊk?"'), (2, "“Is that your books?”", 'bˈʊks?"'),
              (3, "“Is that Jess’s book⁉”", 'bˈʊk!?"'), (4, "“Is that Jess’s book!?”", 'bˈʊk!?"'),
              (5, "“Was that my book‽”", 'bˈʊk?!"'),
@@ -169,7 +170,7 @@ def test_kokoro_questions_keep_punctuation_in_playback_and_export(real: TestClie
         assert written == expected
         plan = services.synthesis.plan_segment(doc["id"], index, written, voice)
         (piece,) = services.synthesis.job(plan, written, boundary, 1.0).pieces
-        assert tokenizer.phonemize(piece.spoken, lang=language).endswith(ending)
+        assert phonemes(piece.spoken, language).endswith(ending)
 
     exported, _ = decode(wav_export(real, doc["id"], voice))
     clips = []
@@ -196,7 +197,7 @@ def test_kokoro_ignored_text_matches_playback_and_export(real: TestClient, tmp_p
     assert_speech(before, rate)
     services = cast(Services, real.app.state.services)  # type: ignore[attr-defined]
     engine = cast(KokoroEngine, services.engines.get("kokoro"))
-    tokenizer = engine._ensure_loaded().tokenizer
+    engine._ensure_loaded()
     _, boundary = services.document_repo.segment(document, 0)
     plan = services.synthesis.plan_segment(document, 0, written, voice)
     before_text = services.synthesis.job(plan, written, boundary, 1.0).pieces[0].spoken
@@ -223,8 +224,8 @@ def test_kokoro_ignored_text_matches_playback_and_export(real: TestClient, tmp_p
     plan = services.synthesis.plan_segment(document, 0, written, voice)
     after_text = services.synthesis.job(plan, written, boundary, 1.0).pieces[0].spoken
     assert after_text == '"She found the missing letter?"'
-    before_phones = tokenizer.phonemize(before_text, lang="en-gb")
-    after_phones = tokenizer.phonemize(after_text, lang="en-gb")
+    before_phones = phonemes(before_text, "en-gb")
+    after_phones = phonemes(after_text, "en-gb")
     assert "eɪdʒ" in before_phones and "eɪdʒ" not in after_phones
     assert after_phones.endswith('?"')
 

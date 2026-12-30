@@ -109,6 +109,7 @@ class EngineInfo(ApiModel):
     # Why this PC can never install it (Windows in S mode); shown in place of the install button.
     blocked_reason: str | None = None
     performance: EnginePerformance | None = None
+    exact_sounds: bool = False  # its voices follow chosen sounds (IPA); the others read a word's spelling
     damaged_files: list[str] = Field(
         default_factory=list
     )  # model files that are missing, incomplete or fail their checksum
@@ -149,6 +150,7 @@ class VoiceSpec:
     steady: bool = False  # read evenly whatever the delivery (headings, lists, announcements)
     blend: tuple[tuple[str, float], ...] = ()  # built-in voice keys and weights mixed into one (Kokoro)
     adapter_path: Path | None = None  # a fine-tune of the model on the voice's takes (built voices only)
+    adapter_strength: float = 1.0  # how much of that fine-tune to apply (1.0: all of it)
 
 
 @dataclass(slots=True)

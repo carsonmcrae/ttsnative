@@ -214,12 +214,17 @@
         {
           "heading": "When a spelling needs refinement",
           "text": "Try shorter sounds and syllable breaks first. Adjust the spelling for your selected voice. Ordinary phonetic spelling is enough to try a correction. Export a short range and listen again before exporting the whole book."
+        },
+        {
+          "since": "2.11.0",
+          "heading": "When no spelling comes out right",
+          "text": "Open Choose the exact sounds and start from a familiar spelling. For a name that sounds like dove, the past tense of dive, type dove and change its vowel from “uh, as in cup” to “oh, as in go”. You can also type the International Phonetic Alphabet, such as /doʊv/. Built-in voices say those sounds exactly. Cloned and designed voices read a spelling instead, so choose from the suggested ones until your voice says it right."
         }
       ],
       "links": [
         {
           "label": "Fixing words from inside the reader",
-          "href": "docs/wiki/Reading-Documents.md#fixing-a-words-pronunciation"
+          "href": "docs/wiki/Pronunciation.md#fixing-a-word-while-reading"
         }
       ]
     },

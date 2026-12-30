@@ -429,12 +429,11 @@ gh release edit v1.0.0 --notes-file docs/releases/github/v1.0.0.md
 
 The installer ships the licences it owes (`scripts/desktop/notices.mjs` writes
 `THIRD-PARTY-NOTICES.txt`; the build fails when a Python package has no licence). It also includes GPL
-and LGPL code (espeak-ng, phonemizer, libsndfile, LAME, mpg123, GNU libiconv), so every release
+and LGPL code (espeak-ng, libsndfile, LAME, mpg123, GNU libiconv), so every release
 attaches their corresponding source, `ttsnative-X.Y.Z-third-party-sources.tar.gz`, built from the
 archives pinned in `apps/desktop/third-party-sources.json`.
 
-- **When a dependency update changes one of those packages** (espeakng-loader, phonemizer, soundfile,
-  lxml), `npm run test:scripts` fails until the manifest is updated: find the source of the exact
+- **When a dependency update changes one of those packages** (espeakng-loader, soundfile, lxml), `npm run test:scripts` fails until the manifest is updated: find the source of the exact
   binaries the new version ships, add or replace its entries with their size and SHA-256, and update
   the `for` versions.
 - **When the release fails with a size or SHA-256 mismatch**, an upstream archive changed (GitHub can

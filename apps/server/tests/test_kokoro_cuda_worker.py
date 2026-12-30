@@ -45,10 +45,10 @@ def install_fixture(runtime: Path, monkeypatch: pytest.MonkeyPatch, providers: l
         InferenceSession=create_session,
     )
     model_factory = Mock()
-    model_factory.from_session.return_value.get_voices.return_value = ["bf_emma", "af_heart"]
+    model_factory.return_value.get_voices.return_value = ["bf_emma", "af_heart"]
     monkeypatch.setattr(worker, "onnxruntime", lambda: runtime_module)
     monkeypatch.setattr(worker, "sys", SimpleNamespace(path=list(sys.path)))
-    monkeypatch.setitem(sys.modules, "kokoro_onnx", SimpleNamespace(Kokoro=model_factory))
+    monkeypatch.setattr(worker, "KokoroModel", model_factory)
     return session
 
 

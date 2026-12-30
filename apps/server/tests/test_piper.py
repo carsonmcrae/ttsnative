@@ -158,17 +158,16 @@ def test_loaded_model_receives_padded_phonemes_and_native_pace(
     session = Mock()
     session.run.return_value = [np.array([[[0.2, 0.4]]], dtype=np.float32)]
     runtime = Mock(InferenceSession=Mock(return_value=session))
-    tokenizer = Mock()
-    tokenizer.phonemize.return_value = "ã!☃"
+    spoken = Mock(return_value="ã!☃")
     monkeypatch.setattr("ltts.engines.piper.onnxruntime", lambda: runtime)
-    monkeypatch.setattr("kokoro_onnx.tokenizer.Tokenizer", Mock(return_value=tokenizer))
+    monkeypatch.setattr("ltts.engines.piper.phonemes", spoken)
     engine = PiperEngine(store, pack)
     voice = VoiceSpec(key)
     clip = engine.synthesize(text, voice, 3.0)
     runtime.InferenceSession.assert_called_once_with(
         str(tmp_path / f"{pack.filename_locale}-{key}-medium.onnx"), providers=["CPUExecutionProvider"]
     )
-    tokenizer.phonemize.assert_called_once_with(normalized, lang=locale)
+    spoken.assert_called_once_with(normalized, locale)
     _, feeds = session.run.call_args.args
     np.testing.assert_array_equal(feeds["input"], [[1, 0, 3, 0, 4, 0, 5, 0, 2]])
     np.testing.assert_array_equal(feeds["input_lengths"], [9])

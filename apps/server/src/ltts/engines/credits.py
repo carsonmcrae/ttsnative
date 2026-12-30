@@ -23,11 +23,11 @@ class Credit:
 KOKORO = Credit(
     short="Synthetic voice · Kokoro-82M, Apache-2.0",
     full=(
-        "Synthetic voice from the Kokoro-82M model by hexgrad (Apache-2.0), which builds on StyleTTS 2 by yl4579, run "
-        "with kokoro-onnx (MIT). Not a recording of a person: its authors say it was trained on permissively licensed "
-        "and public-domain audio, including Koniwa by tnc (CC BY 3.0) and SIWIS (CC BY 4.0), and on synthetic speech "
-        "from other text-to-speech systems; no speaker is named for any voice. TTSNative is not affiliated with the "
-        "model's authors."
+        "Synthetic voice from the Kokoro-82M model by hexgrad (Apache-2.0), which builds on StyleTTS 2 by yl4579, in "
+        "the ONNX version by kokoro-onnx (MIT). Not a recording of a person: its authors say it was trained on "
+        "permissively licensed and public-domain audio, including Koniwa by tnc (CC BY 3.0) and SIWIS (CC BY 4.0), "
+        "and on synthetic speech from other text-to-speech systems; no speaker is named for any voice. TTSNative is "
+        "not affiliated with the model's authors."
     ),
 )
 PIPER = Credit(

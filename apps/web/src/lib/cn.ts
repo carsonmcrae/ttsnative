@@ -2,12 +2,11 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Compose Tailwind class names with conflict resolution.
- * Scope: `cn(...)` = clsx + tailwind-merge, used by every component that accepts `className`.
+ * Scope: `cn(...)` joins class names and lets later ones win, used by every component that accepts `className`.
  * Does NOT belong: Styling decisions.
  */
-import { clsx, type ClassValue } from 'clsx';
-import { twMerge } from 'tailwind-merge';
+import { twMerge, type ClassNameValue } from 'tailwind-merge';
 
-export function cn(...inputs: ClassValue[]): string {
-  return twMerge(clsx(inputs));
+export function cn(...inputs: ClassNameValue[]): string {
+  return twMerge(inputs);
 }

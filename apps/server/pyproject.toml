@@ -18,11 +18,10 @@ dependencies = [
   "starlette>=1.10.0,<2",  # imported directly: errors.py handles its base HTTPException
   "uvicorn>=0.57.0,<1",
   "pydantic>=2.14.4,<3",
-  "pydantic-settings>=2.16.4,<3",
   "httpx>=0.29.0,<1",
   "numpy>=2.5.5,<3",
   "soundfile>=0.14,<1",
-  "kokoro-onnx>=0.6.1,<0.7",
+  "espeakng-loader>=0.2.4,<0.3",
   "onnxruntime>=1.32.0,<2",
   "pypdfium2>=5.15.2,<6",
   "python-docx>=1.2,<2",
@@ -103,7 +102,7 @@ mypy_path = "src"
 packages = ["ltts"]
 
 [[tool.mypy.overrides]]
-module = ["kokoro_onnx.*", "pypdfium2.*", "docx.*", "soundfile.*", "onnxruntime.*", "markdown_it.*"]
+module = ["espeakng_loader.*", "pypdfium2.*", "docx.*", "soundfile.*", "onnxruntime.*", "markdown_it.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

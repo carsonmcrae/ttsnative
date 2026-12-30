@@ -31,8 +31,8 @@ from ltts.db import Database
 from ltts.errors import ConflictError, NotFoundError
 from ltts.jobs import JobManager
 from ltts.voices.cleanup import Cleanup, RecordingCheck, apply_cleanup, suggest_cleanup
-from ltts.voices.profiles import decode_recording
 from ltts.voices.quality import CHECK_RULES, QualityReport, analyze
+from ltts.voices.recordings import decode_recording
 from ltts.voices.session_progress import (
     Advice,
     StyleCoverage,

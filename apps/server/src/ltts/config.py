@@ -10,17 +10,41 @@ Does NOT belong: Per-user preferences (stored in the database) or model artifact
 
 from __future__ import annotations
 
+import json
+import os
+import re
 from functools import cached_property
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 MB = 1024 * 1024
 REPO_ROOT = Path(__file__).resolve().parents[4]
+ENV_FILE = REPO_ROOT / ".env"
+ENV_PREFIX = "ltts_"
 LOOPBACK_HOSTS = ("127.0.0.1", "::1", "localhost")
+# NAME=value, with an optional "export", quotes, and a comment after a space.
+_ENV_LINE = re.compile(
+    r"""\s*(?:export\s+)?(?P<name>[^\s=#'"]+)\s*=\s*"""
+    r"""(?:(?P<quote>['"])(?P<quoted>(?:\\.|(?!(?P=quote))[^\\])*)(?P=quote)"""
+    r"""|(?P<plain>(?!['"])(?:[^\s#]|\s+[^\s#]|(?<=\S)\#)*))\s*(?:\#.*)?"""
+)
+_ENV_REFERENCE = re.compile(r"\$\{([^}:]*)(?::-([^}]*))?\}")
+
+
+def read_env_file(path: Path) -> dict[str, str]:
+    """The variables in a ``.env`` file, or none without one. ``${NAME}`` stands for an earlier or real variable."""
+    values: dict[str, str] = {}
+    for line in path.read_text(encoding="utf-8-sig").splitlines() if path.is_file() else ():
+        if found := _ENV_LINE.fullmatch(line):
+            # Only quotes and backslashes can be escaped, so a quoted Windows path keeps its backslashes.
+            value = found["plain"] or re.sub(r"""\\(["'\\])""", r"\1", found["quoted"] or "")
+            values[found["name"]] = _ENV_REFERENCE.sub(
+                lambda name: values.get(name[1]) or os.environ.get(name[1]) or name[2] or "", value
+            )
+    return values
 
 
 def loopback_origin(host: str, port: int) -> str:
@@ -32,12 +56,10 @@ def loopback_origin(host: str, port: int) -> str:
     return f"http://{hostname}{suffix}"
 
 
-class Settings(BaseSettings):
+class Settings(BaseModel):
     """Server settings. Field names map to ``LTTS_<NAME>`` environment variables."""
 
-    model_config = SettingsConfigDict(
-        env_prefix="LTTS_", env_file=REPO_ROOT / ".env", env_file_encoding="utf-8", extra="ignore"
-    )
+    model_config = ConfigDict(extra="ignore", validate_default=True)
 
     env: Literal["development", "production", "test"] = "production"
     data_dir: Path = REPO_ROOT / "data"
@@ -99,6 +121,21 @@ class Settings(BaseSettings):
     speech_api_max_chars: int = Field(default=4_000, ge=100, le=20_000)
     speech_api_requests_per_minute: int = Field(default=60, ge=1, le=600)
     speech_api_timeout_s: float = Field(default=120.0, ge=5, le=900)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _from_environment(cls, given: dict[str, Any]) -> dict[str, Any]:
+        """Explicit values win over the environment, which wins over the ``.env`` file."""
+        found = {
+            name.lower(): value for source in (read_env_file(ENV_FILE), os.environ) for name, value in source.items()
+        }
+        named = {name.removeprefix(ENV_PREFIX): value for name, value in found.items() if name.startswith(ENV_PREFIX)}
+        return {**named, **given}
+
+    @field_validator("extra_allowed_hosts", mode="before")
+    @classmethod
+    def _hosts_from_json(cls, value: Any) -> Any:
+        return json.loads(value) if isinstance(value, str) else value
 
     @field_validator("host")
     @classmethod

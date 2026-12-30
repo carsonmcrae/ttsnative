@@ -57,12 +57,17 @@ is read as one word, never spelled out. **Hear as written** and **Hear respellin
 the respelling side by side in the current reading voice before you save. Words match whole words in
 any letter case; tick **Only when the letter case matches** for words such as "US".
 
+If no spelling comes out right, open **Choose the exact sounds** to change a vowel from a list or to type
+IPA such as /doʊv/. Built-in voices say those sounds exactly; cloned and designed voices read the
+spelling shown in **Say it as**, with others to choose from
+([how it works](Pronunciation#choosing-the-exact-sounds)).
+
 Your documents' text never changes, only what is spoken. Rules apply to reading and exports, and
 rules for all documents to voice previews and the [local speech API](#local-speech-api) too; only
 the sentences that contain a changed word are generated again. Words added here apply to **All
 documents**. To fix a word in one document only, select it in the reader and choose **Fix
-pronunciation** (see [Reading Documents](Reading-Documents#fixing-a-words-pronunciation)). The list
-supports searching the original word, respelling, and scope. It shows each rule's scope, **All documents** or **Only in** a document; a document's rule wins over the
+pronunciation** (see [Pronunciation](Pronunciation#fixing-a-word-while-reading)). The list
+supports searching the original word, respelling, exact sounds, and scope. It shows each rule's scope, **All documents** or **Only in** a document; a document's rule wins over the
 one for all documents there, and **Change** can move it to all documents. A document's rules are
 deleted with it.
 

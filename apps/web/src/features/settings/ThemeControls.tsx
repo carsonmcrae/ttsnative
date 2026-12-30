@@ -6,7 +6,7 @@
  * Does NOT belong: Document layout or playback preferences.
  */
 import { Check, Monitor, Palette } from 'lucide-react';
-import { RadioGroup } from 'radix-ui';
+import * as RadioGroup from '@radix-ui/react-radio-group';
 import { Button } from '@/components/ui/Button';
 import { Field, Select } from '@/components/ui/Field';
 import { cn } from '@/lib/cn';

@@ -7,7 +7,7 @@
  * Does NOT belong: The contents list (SectionNav), bookmarks (BookmarkList) or sound effects
  *   (SoundPanel).
  */
-import { Tabs } from 'radix-ui';
+import * as Tabs from '@radix-ui/react-tabs';
 import type { DocumentDetail } from '@/api/types';
 import { cn } from '@/lib/cn';
 import { BookmarkList } from '@/features/bookmarks/BookmarkList';

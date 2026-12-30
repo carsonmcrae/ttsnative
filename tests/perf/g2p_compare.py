@@ -8,7 +8,7 @@ Scope: ``prepare`` (app environment) applies the app's speech rewrite and Englis
 with misaki and spaCy, run with ``python -I``) writes misaki's phonemes, time and memory; ``render`` (app
 environment) reads every sentence both ways with the same voice, levels loudness and writes a blind page with
 catch trials; ``score`` unblinds one listener's answers and applies ``RULE``.
-Does NOT belong: The app's phonemiser (kokoro-onnx, ``engines/kokoro.py``) or installing anything.
+Does NOT belong: The app's phonemiser (``engines/espeak.py``) or installing anything.
 
 Run, in order (WORK and PACK are folders outside the repository or under .tools/):
   app env:    python ../../tests/perf/g2p_compare.py prepare WORK
@@ -68,15 +68,13 @@ def _percentile(values: list[float], share: float) -> float:
 
 def prepare(work: Path, corpus: Path) -> None:
     sys.path.insert(0, str(ROOT / "apps" / "server" / "src"))
-    from kokoro_onnx.tokenizer import Tokenizer
-
     from ltts.documents.normalize import speech_text
+    from ltts.engines.espeak import phonemes as espeak_phonemes
     from ltts.synthesis.english import english_speech
 
     data = _load(corpus)
     voices = [("us", v) for v in data["voices"]["us"]] + [("uk", v) for v in data["voices"]["uk"]]
-    tokenizer = Tokenizer()
-    tokenizer.phonemize("Warm up.", "en-us")
+    espeak_phonemes("Warm up.", "en-us")
     seen: dict[str, int] = {}
     items = []
     for number, item in enumerate(data["items"], start=1):
@@ -85,7 +83,7 @@ def prepare(work: Path, corpus: Path) -> None:
         spoken = english_speech(speech_text(item["text"]))
         lang = "en-gb" if accent == "uk" else "en-us"
         started = time.perf_counter()
-        phonemes = tokenizer.phonemize(spoken, lang)
+        phonemes = espeak_phonemes(spoken, lang)
         items.append({"n": number, **item, "spoken": spoken, "accent": accent, "voice": voice, "lang": lang,
                       "espeak": phonemes, "espeak_s": time.perf_counter() - started})  # fmt: skip
     work.mkdir(parents=True, exist_ok=True)
@@ -171,29 +169,32 @@ def render(work: Path, pack: Path, models: Path, seed: int) -> None:
     sys.path.insert(0, str(ROOT / "apps" / "server" / "src"))
     import soundfile as sf
 
+    from ltts.engines import kokoro_model
     from ltts.onnx import onnxruntime  # the app's own onnxruntime setup (telemetry off, CPU provider)
 
     rt = onnxruntime()
-    from kokoro_onnx import Kokoro
-
     session = rt.InferenceSession(str(models / "kokoro-v1.0.onnx"), providers=["CPUExecutionProvider"])
-    model = Kokoro.from_session(session, str(models / "voices-v1.0.bin"))
+    model = kokoro_model.KokoroModel(session, str(models / "voices-v1.0.bin"))
     items = _load(work / "items.json")["items"]
     phonemes = _load(work / "misaki.json")["phonemes"]
     clips = work / "clips"
     clips.mkdir(parents=True, exist_ok=True)
+    espeak = kokoro_model.to_phonemes
     seconds: dict[str, list[float]] = {arm: [] for arm in ARMS}
     for item in items:
         misaki = phonemes[str(item["n"])]
-        item["misaki_dropped"] = sorted({c for c in misaki if c not in model.tokenizer.vocab and not c.isspace()})
+        item["misaki_dropped"] = sorted({c for c in misaki if c not in model.vocabulary and not c.isspace()})
         for arm in ARMS:
             started = time.perf_counter()
             if arm == "espeak":  # what the app does today
-                audio, rate = model.create(item["spoken"], voice=item["voice"], speed=1.0, lang=item["lang"])
+                kokoro_model.to_phonemes = espeak
+                text = item["spoken"]
             else:
-                audio, rate = model.create(model.tokenizer.known(misaki), voice=item["voice"], is_phonemes=True)
+                kokoro_model.to_phonemes = lambda given, _language: given
+                text = misaki
+            audio, _ = model.create_timed(text, model.get_voice_style(item["voice"]), 1.0, item["lang"])
             seconds[arm].append(time.perf_counter() - started)
-            sf.write(clips / f"{item['n']:02d}-{arm}.wav", _level(audio), rate, subtype="PCM_16")
+            sf.write(clips / f"{item['n']:02d}-{arm}.wav", _level(audio), kokoro_model.SAMPLE_RATE, subtype="PCM_16")
     _save(work / "render.json", {"synthesis_median_s": {a: round(statistics.median(s), 3) for a, s in seconds.items()},
                                  "items": items})  # fmt: skip
     _write_pack(work, pack, items, seed)

@@ -7,7 +7,8 @@
  * Does NOT belong: Form state management.
  */
 import { Check } from 'lucide-react';
-import { Checkbox as RadixCheckbox, Switch as RadixSwitch } from 'radix-ui';
+import * as RadixCheckbox from '@radix-ui/react-checkbox';
+import * as RadixSwitch from '@radix-ui/react-switch';
 import type {
   InputHTMLAttributes,
   ReactNode,

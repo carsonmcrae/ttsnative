@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Carson McRae
-"""Purpose: Kokoro-82M via kokoro-onnx — the lightweight, CPU-friendly default engine.
+"""Purpose: Kokoro-82M on ONNX Runtime — the lightweight, CPU-friendly default engine.
 
 Scope: Reports install state of the checksum-pinned model artifact (including damaged files), installs,
 repairs and removes it through the model store, verifies every file before lazily loading one ONNX
 session (thread-safe double-checked), lists the 54 built-in voices with metadata, and synthesises
 24 kHz mono audio with a native pace control, rejecting empty or non-finite output. A blended voice
-is the weighted mix of its built-in voices' style vectors (kokoro-onnx takes a style array directly).
-Does NOT belong: Text segmentation, pauses between segments or caching (``synthesis``).
+is the weighted mix of its built-in voices' style vectors.
+Does NOT belong: Running the model (``kokoro_model.py``), or text segmentation, pauses between segments and caching
+(``synthesis``).
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ from ltts.engines.base import (
 )
 from ltts.engines.credits import KOKORO
 from ltts.engines.kokoro_cuda import KokoroCuda
+from ltts.engines.kokoro_model import SAMPLE_RATE, KokoroModel
 from ltts.engines.kokoro_voices import GRADES, describe
 from ltts.engines.word_timing import word_times
 from ltts.errors import ConflictError, EngineUnavailableError, SynthesisError
@@ -42,8 +44,8 @@ from ltts.onnx import onnxruntime
 
 log = logging.getLogger("ltts.engines.kokoro")
 ARTIFACT = "kokoro-v1.0"
+# Names how cached audio was made. The native code sounds the same as kokoro-onnx 0.6, so that audio stays valid.
 ENGINE_CODE_VERSION = "kokoro-onnx-0.6-timed"
-SAMPLE_RATE = 24_000
 
 
 class KokoroEngine(Engine):
@@ -74,20 +76,16 @@ class KokoroEngine(Engine):
             if self._model is None:
                 self._store.require_intact(ARTIFACT)  # every file is hashed before the first load
                 try:
-                    rt = onnxruntime()  # before kokoro_onnx, which imports onnxruntime itself
-                    from kokoro_onnx import Kokoro
-
+                    rt = onnxruntime()
                     # Idle inference threads can crowd out active work when few CPU cores are available.
                     options = rt.SessionOptions()
                     options.add_session_config_entry("session.intra_op.allow_spinning", "0")
-                    # Pin the CPU provider explicitly: kokoro-onnx otherwise enables every provider the
-                    # installed onnxruntime exposes, which on some builds includes a remote (Azure) one.
                     session = rt.InferenceSession(
                         str(self._store.file_path(ARTIFACT, "kokoro-v1.0.onnx")),
                         sess_options=options,
                         providers=["CPUExecutionProvider"],
                     )
-                    model = Kokoro.from_session(session, str(self._store.file_path(ARTIFACT, "voices-v1.0.bin")))
+                    model = KokoroModel(session, str(self._store.file_path(ARTIFACT, "voices-v1.0.bin")))
                     self._voice_ids = sorted(model.get_voices())
                     self._model = model
                     self._load_error = None
@@ -150,6 +148,7 @@ class KokoroEngine(Engine):
             status=status,
             status_message=message,
             supports_cloning=False,
+            exact_sounds=True,
             controls=[SPEAKING_PACE],
             languages=[
                 "English (US)",
@@ -268,13 +267,12 @@ def render_kokoro(model: Any, voices: list[str], text: str, voice: VoiceSpec, pa
     if voice.key not in voices or any(key not in voices for key, _ in voice.blend):
         raise SynthesisError("That Kokoro voice doesn't exist.", code="voice_not_found")
     pace = min(max(pace, SPEAKING_PACE.minimum), SPEAKING_PACE.maximum)
-    style: Any = voice.key
-    if voice.blend:
-        style = sum(np.asarray(model.get_voice_style(key), dtype=np.float32) * weight for key, weight in voice.blend)
+    mix = voice.blend or ((voice.key, 1.0),)
+    style: Any = sum(np.asarray(model.get_voice_style(key), dtype=np.float32) * weight for key, weight in mix)
     try:
-        samples, sample_rate, timings = model.create_timed(text, voice=style, speed=pace, lang=voice.language_code)
+        samples, timings = model.create_timed(text, style, pace, voice.language_code)
     except Exception as exc:
-        # Kokoro-onnx error messages may quote the text or phonemes. Log the type only.
+        # Native error messages may quote the text or phonemes. Log the type only.
         extra = {"voice": voice.key, "chars": len(text), "error_type": type(exc).__name__}
         log.error("kokoro synthesis failed", extra=extra)
         raise SynthesisError("Kokoro couldn't speak this passage.") from exc
@@ -286,5 +284,5 @@ def render_kokoro(model: Any, voices: list[str], text: str, voice: VoiceSpec, pa
             "Settings → Engines & models.",
             code="synthesis_invalid_audio",
         )
-    words = word_times(text, timings, len(audio) / sample_rate) if voice.language_code.startswith("en") else ()
-    return AudioClip(audio, int(sample_rate), words)
+    words = word_times(text, timings, len(audio) / SAMPLE_RATE) if voice.language_code.startswith("en") else ()
+    return AudioClip(audio, SAMPLE_RATE, words)

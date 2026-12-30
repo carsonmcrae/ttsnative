@@ -35,7 +35,7 @@ when a choice changes the stack, a trust boundary, data storage or the setup exp
 ## ADR-4: The cloning engine runs in an isolated environment over stdio
 
 - **Context:** chatterbox-tts pins `torch==2.6.0`, `numpy<2`, `transformers==5.2.0` and even `gradio`,
-  which conflict with kokoro-onnx (`numpy>=2`). It is multi-gigabyte and optional.
+  which conflict with the server's packages (`numpy>=2`). It is multi-gigabyte and optional.
 - **Decision:** A separate uv project (`apps/chatterbox-worker`) installed on demand from Settings into
   `data/engines/chatterbox/venv` (CPU or CUDA build), driven by a JSON-lines stdio protocol, with Hugging
   Face offline mode forced and weights downloaded by our verified model store.
@@ -699,3 +699,94 @@ packages. It has a separate build with the Android Gradle plugin, Google Play Bi
 and a strictly locked release inventory. The local previews have no store dependency
 or network permission. See [Google Play preview](../guides/android-play.md) for the
 verification limits of an on-device subscription without a hosted service.
+
+## ADR-29: Kokoro, phonemes and settings run on the app's own code
+
+- **Context.** The server used `kokoro-onnx` for one call. It brought in `phonemizer` (GPL-3.0),
+  `joblib`, `cloudpickle`, `dlinfo` and `attrs`. `pydantic-settings` and `python-dotenv` read one list of
+  variables. The web app used seven parts of `radix-ui`, and `clsx` where `tailwind-merge` already
+  does the same.
+- **Decision.** `engines/kokoro_model.py` runs the Kokoro model, with the batching and pauses ported from
+  `kokoro-onnx` (MIT, credited in the file and the installer's notices). `engines/espeak.py` calls the
+  eSpeak NG library directly; it was written from that library's public interface and checked against
+  what `phonemizer` returned, without using its code. `config.py` reads the environment and `.env`. The
+  web app depends on the seven Radix parts it uses. Eight Python and 30 npm packages leave.
+- **Deep folders.** eSpeak keeps its data folder in a buffer of 160 bytes (230 on Windows) and falls back to another
+  folder when the path is longer, as it is inside a Mac app. `espeak.py` then opens it through a temporary link, or
+  by its short name on Windows.
+- **Kept.** eSpeak NG itself (GPL-3.0, in `espeakng-loader`), so the installer still offers its source.
+  ONNX Runtime, NumPy, FastAPI, Pydantic, PDF and Word parsing, and Radix's own parts: rewriting those
+  would add risk without removing much.
+- **Evidence (2026-12-29).** On 114,907 sentences from the bundled novels, phonemes matched in all but
+  one, in US and UK English, and in all 46 lines tried in the other eight languages. With the model's outputs replayed, audio
+  and timings were identical in 41 of 41 clips, so cached audio stays valid. Settings matched in 28 of 28
+  cases; one difference is deliberate: a double-quoted Windows path in `.env` keeps its backslashes.
+- **Consequences.** A model or eSpeak update now needs these checks rather than a package update.
+  `test_espeak.py` holds `phonemizer`'s answers for the cases that are easy to get wrong.
+
+## ADR-30: Cloned narration does not continue from the sentences before it
+
+- **Status.** Tried and not adopted. Every sentence is still voiced alone (ADR-3).
+- **Context.** ADR-3 voices every sentence alone, so a cloned voice starts each one afresh. Chatterbox
+  Turbo can instead continue from the speech it just made: the text and speech tokens of up to 15 seconds
+  of earlier sentences go in before the new sentence, and only the new sentence is decoded.
+- **Evidence (2026-12-29, automatic measures only).** Six paragraphs, two computer-made reference voices,
+  three takes each. Pitch movement was 4.1 semitones alone, 6.3 continued and 6.7 when the paragraph was
+  read in one go. Wrong words were 7, 5 and 6 of 774. Likeness fell a little (0.874, 0.850, 0.844), and
+  time was the same.
+- **Listening (2026-12-29, one listener, blind).** On six paragraphs each way won once and four were tied,
+  and the listener often noted that the two sounded the same. The added pitch movement brought no audible gain
+  to set against the costs below. The clips had not been through the app's clean-up.
+- **How it would have worked.** Continue only within a paragraph and one voice. Keep each
+  sentence's speech tokens beside its cached audio, and add a digest of the tokens it continued from to
+  its cache key. A sentence with no earlier tokens (after seeking, say) starts afresh as today, so playback
+  never waits. Sentences stay separate, which keeps highlighting, retakes and exports unchanged.
+- **Trade-offs.** Editing a sentence re-voices the rest of its paragraph. A mistake can carry into the
+  next sentence, so the check for copied speech has to cover the earlier tokens too.
+
+## ADR-31: Voice cloning without PyTorch is not pursued for now
+
+- **Status.** Set aside (2026-12-29). No engine in the listening tests was clearly better than the current one,
+  so the voice engine stays as it is. This was a trial outside the app; nothing in the app uses it.
+- **Context.** Voice cloning installs a separate Python with PyTorch, about 4.6 GB. Resemble AI publishes
+  Chatterbox Turbo for ONNX Runtime, which the server already has.
+- **Evidence (2026-12-29).** Turbo ran on ONNX Runtime and NumPy alone, from the same conditioning values the app
+  stores for a voice. With the half-precision files its scores matched PyTorch's (the same first choice at every step), and
+  its audio differed from PyTorch's by less than two PyTorch runs differ from each other. The 4-bit files
+  need about 570 MB of downloads and 0.9 GB of memory, against 6.8 GB for PyTorch on a processor. On
+  eight threads they took 1.5 to 1.9 seconds per second of speech, against 2.4 to 2.8. On 20 passages both
+  got 1.7 % of words wrong, with likeness at 0.823 against 0.839. Other programs were running, so the
+  times are approximate.
+- **Not solved yet.** The text tokenizer, building a voice from a recording, and the audio watermark
+  still come from PyTorch packages; it must not ship without the watermark. Fine-tunes would have to be
+  merged into the 4-bit weights, which is untested, and training one still needs PyTorch. It is slower than
+  real time on a processor, and it hasn't been tried on a graphics card.
+- **If it is picked up again.** Offer it as the option for computers without an NVIDIA card, and keep PyTorch for cards and
+  fine-tuning. Compare it by ear before any of that.
+
+## ADR-32: A pronunciation can hold exact sounds, and always keeps a spelling
+
+- **Context.** A respelling is a guess at what a voice will do with letters, and some words have no spelling that
+  works ([issue 225](https://github.com/carsonmcrae/ttsnative/issues/225): a name that sounds like the past
+  tense "dove"). Kokoro and Piper read phonemes, and since ADR-29 the app makes those itself. Chatterbox
+  reads only letters, so cloned and designed voices can't follow phonemes at all.
+- **Decision.** A rule may have `ipa` beside `say_as`. An engine that declares `exact_sounds` gets the sounds; every
+  other engine reads `say_as`. Choosing sounds also fills in a spelling: `pronunciation/spelling.py` builds English
+  spellings from the sounds, keeps those eSpeak reads back correctly and lists up to five to hear, because a
+  cloned voice still has the last word. People choose vowels by example words, or type IPA.
+- **How the sounds travel.** The spoken text carries a stand-in word followed by the sounds between two
+  code points Unicode reserves for internal use (`engines/exact_sounds.py`). Text rules and eSpeak see an
+  ordinary word, so "Dr." before it and the words around it are read as usual, and possessives get the
+  right ending. The spoken text is part of the cache key, so only affected sentences are made again.
+- **Storage.** `pronunciation_sounds` is a table beside the numbered schema, which stays at 28: versions from
+  2.6.0 open the library, ignore the table and read the spelling. The table records the spelling its sounds were
+  saved with. If an earlier version changes the spelling, the old sounds stop applying. The portable
+  dictionary uses format version 2 only when a rule has sounds.
+- **Evidence (2026-12-29, automatic measures only).** A cloned voice given "DHOV" came closest to the wanted vowel
+  in 2 of 12 clips, given the obvious respelling "dohv" in 2 of 12, and given the first suggestion,
+  "doave", in 11 of 12. The measure itself is right about four times in five. For six names,
+  the first suggestion had the wanted vowel in 88 % of clips and the name as written in 79 %.
+  Nobody has judged these by ear.
+- **Not done.** Recording a word and having the app work out its sounds. The trial above names the wrong
+  vowel too often to be offered as the answer. The recording stays what it was: something to compare
+  with by ear. [Backlog](../backlog.md)

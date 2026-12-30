@@ -11,7 +11,7 @@ record. GitHub reported no open repository issues during the review.
 ## Known gaps and cleanup
 
 - **Dependency workarounds.** Revisit the ESLint accessibility and TypeScript peer overrides and the
-  worker's transitive pre-commit dependency and Perth `pkg_resources` shim when upstream changes
+  worker's Perth `pkg_resources` shim when upstream changes
   make that possible. On 2026-12-03, the JSX accessibility
   plugin's ESLint 10 pull request was still open and `openapi-typescript` 7.13.0 still declared
   TypeScript 5 as its peer. For the Linux-only glib exception, qualify Tauri 2.13.0 and check all
@@ -94,7 +94,11 @@ record. GitHub reported no open repository issues during the review.
   and contrastive reads with clear voice rights and held-out blind listening.
   [Open-engine experiments](research/word-level-emphasis.md) · [Narration rules](wiki/Narration-Rules.md)
 - **Pronunciation and voice quality.** Score the misaki blind listening pack with a second listener.
-  Evaluate optional local recording-to-phoneme conversion and locale or character scopes. Research
+  Evaluate optional local recording-to-phoneme conversion and locale or character scopes. Matching a recorded
+  word to a list of vowels isn't ready: comparing the speech features of the voice-cloning engine picked the
+  right one of seven vowels for 22 of 28 clips of built-in voices, and the right one of two for 26 of 32
+  words in cloned voices (2026-12-29). A wrong vowel offered as the answer is worse than a list to hear.
+  Extend the vowel list beyond English. Research
   a validated local check for incomplete Studio takes and pronunciation or audio artifacts in
   regenerated speech, along with loudness and drift reporting for long output. Whisper-base.en is
   a possible benchmark if the Studio check proceeds. [2.2.0 decisions](readiness/2.2.0/decisions.md#future-work-kept) · [Voice library](research/voice-library.md#6-blind-listening-for-the-owner-not-yet-done) · [Voice quality](research/voice-quality.md#next-steps) · [Feature review](readiness/2.4.0/voices-and-feature-review.md)

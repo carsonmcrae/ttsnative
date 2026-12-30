@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Carson McRae
 /**
  * Purpose: Fix how a word the reader selected is spoken, without changing the text.
- * Scope: A small dialog: the word (editable), how to say it written the way it sounds, both heard in
+ * Scope: A small dialog: the word (editable), how to say it written the way it sounds or as exact sounds, heard in
  *   the reading voice, and "This document" or "All documents". It starts from the pronunciation
  *   already saved for the word. Saving for all documents also folds this document's own
  *   pronunciation of the word into it, so this document says it the new way too. Focus starts in
@@ -27,6 +27,7 @@ import { usePlayer } from '@/features/player/PlayerProvider';
 import { PronunciationReference } from './PronunciationReference';
 import { rulesFor } from './pronunciationRules';
 import { RespellingFields } from './RespellingFields';
+import { useExactVoice } from './useExactVoice';
 import { usePronunciationPreview } from './usePronunciationPreview';
 
 type Scope = 'document' | 'library';
@@ -69,9 +70,11 @@ function FixForm({
   const [start] = useState(() => rulesFor(rules, selected, documentId));
   const [word, setWord] = useState(selected);
   const [sayAs, setSayAs] = useState((start.own ?? start.library)?.sayAs ?? '');
+  const [ipa, setIpa] = useState((start.own ?? start.library)?.ipa ?? null);
   const [scope, setScope] = useState<Scope>(start.library && !start.own ? 'library' : 'document');
   const sayAsField = useRef<HTMLInputElement>(null);
   const preview = usePronunciationPreview(voiceId, usePlayer().state.pace);
+  const exactVoice = useExactVoice(voiceId);
   const save = useSavePronunciation();
   const remove = useDeletePronunciation();
   const { own, library } = rulesFor(rules, word, documentId);
@@ -89,6 +92,7 @@ function FixForm({
         ...(target ? { id: target.id } : {}),
         word,
         sayAs,
+        ipa,
         matchCase: target?.matchCase ?? false,
         documentId: scope === 'document' ? documentId : null,
       });
@@ -109,9 +113,12 @@ function FixForm({
       <RespellingFields
         word={word}
         sayAs={sayAs}
+        ipa={ipa}
         onWord={setWord}
         onSayAs={setSayAs}
+        onIpa={setIpa}
         preview={preview}
+        exactVoice={exactVoice}
         wordHint="Every place it is written this way, in any letter case."
         sayAsRef={sayAsField}
       />

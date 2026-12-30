@@ -7,7 +7,7 @@
  * Does NOT belong: Option data or selection logic.
  */
 import { Check } from 'lucide-react';
-import { Popover as RadixPopover } from 'radix-ui';
+import * as RadixPopover from '@radix-ui/react-popover';
 import type { ReactNode } from 'react';
 import { useId } from 'react';
 import { cn } from '@/lib/cn';

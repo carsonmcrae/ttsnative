@@ -30,16 +30,13 @@ const LICENCE_FILE = /^(LICEN[CS]E|COPYING|NOTICE|COPYRIGHT)/i;
 const NOTES = {
   'espeakng-loader': String.raw`No licence file was published for this version (its repository is MIT-licensed since November 2025). It contains espeak-ng 1.52.0 and its data, GPL-3.0-or-later: licenses\GPL-3.0.txt and licenses\espeak-ng\.`,
   flatbuffers: String.raw`Apache-2.0, Copyright Google Inc.: licenses\Apache-2.0.txt.`,
-  'kokoro-onnx': String.raw`MIT: kokoro_onnx-*.dist-info\licenses\LICENSE.`,
-  ltts: 'TTSNative itself (MIT): LICENSE.txt.',
+  ltts: 'TTSNative itself (MIT): LICENSE.txt. ltts/engines/kokoro_model.py includes parts of kokoro-onnx 0.6.1, Copyright (c) 2025 github.com/thewh1teagle, under the same MIT terms.',
   onnxruntime: String.raw`MIT, Microsoft: onnxruntime\LICENSE, with third-party notices in onnxruntime\ThirdPartyNotices.txt. ${mac ? 'libonnxruntime.*.dylib' : 'onnxruntime.dll'} includes Eigen under MPL-2.0 (licenses\MPL-2.0.txt): its source is at https://gitlab.com/libeigen/eigen, and the version used is named in https://github.com/microsoft/onnxruntime (cmake/deps.txt, at the tag of this onnxruntime version).`,
 };
 /** Native code inside packages that brings licences of its own. */
 const NATIVE = {
   soundfile: String.raw`libsndfile_x64.dll contains libsndfile 1.2.2 (Copyright (C) 1999-2018 Erik de Castro Lopo; LGPL-2.1-or-later), LAME 3.100 (Copyright (c) 1999-2000 Mark Taylor, 2000-2005 Takehiro Tominaga and the LAME project; LGPL-2.0-or-later) and mpg123 1.32.9 (Copyright (c) 1995-2023 the mpg123 project; LGPL-2.1), with FLAC, Ogg, Vorbis and Opus (BSD-3-Clause): licenses\LGPL-2.1.txt and _soundfile_data\COPYING. soundfile loads it as a separate shared library: you may replace python\Lib\site-packages\_soundfile_data\libsndfile_x64.dll with your own build, and the source offer above has the sources and the vcpkg and libsndfile-binaries scripts to rebuild it with a modified LAME or mpg123.`,
   'espeakng-loader': String.raw`espeak-ng 1.52.0, Copyright (C) 2005-2013 Jonathan Duddington, 2013-2017 Reece H. Dunn and the eSpeak NG contributors; GPL-3.0-or-later (licenses\GPL-3.0.txt), with sonic (Apache-2.0) compiled in; its NetBSD getopt (BSD-2-Clause) and Unicode data notices are in licenses\espeak-ng\. The source offer above covers the library, its build scripts and espeak-ng-data.`,
-  phonemizer:
-    'Copyright 2015-2021 Mathieu Bernard; GPL-3.0-or-later. Shipped as Python source with its licence, and in the source offer above.',
   lxml: String.raw`etree and objectify (.pyd) statically include libxml2 and libxslt (MIT), zlib, and GNU libiconv 1.19 (Copyright (C) Free Software Foundation, Inc.; LGPL-2.1-or-later: licenses\LGPL-2.1.txt); see lxml-*.dist-info\licenses\LICENSES.txt. The source offer above has lxml's source, the libiconv source and the libxml2-win-binaries build scripts, so you can rebuild those modules with a modified libiconv.`,
   pypdfium2:
     'Includes PDFium and its libraries (BUILD_LICENSES in pypdfium2-*.dist-info). Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved. This software is based in part on the work of the Independent JPEG Group.',
@@ -232,8 +229,8 @@ listed below, each under its own licence. Licence texts are in the "licenses" fo
 in python\LICENSE.txt, in each Python package's .dist-info folder, and further down in this file.
 
 SOURCE CODE OFFER (GPL and LGPL components)
-This installer includes espeak-ng 1.52.0 and phonemizer 3.6.0 (GNU General Public License, version 3 or
-later: licenses\GPL-3.0.txt), and libsndfile 1.2.2 with LAME 3.100 and mpg123 1.32.9, and GNU libiconv
+This installer includes espeak-ng 1.52.0 (GNU General Public License, version 3 or later:
+licenses\GPL-3.0.txt), and libsndfile 1.2.2 with LAME 3.100 and mpg123 1.32.9, and GNU libiconv
 1.17 (GNU Lesser General Public License, version 2.1, or any later version where the library allows it:
 licenses\LGPL-2.1.txt). Their complete corresponding source code, with the scripts used to build the
 binaries included here, ${where}

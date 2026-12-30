@@ -93,7 +93,7 @@ Sensitive things stay on the computer. A paired device can't:
 - change LAN mode, speech API or Audiobookshelf settings;
 - record, play back, import, export or manage voices and their recordings;
 - install engines, clear caches, or cancel the computer's own jobs;
-- hear a word before saving a pronunciation rule (the rule itself can be saved);
+- hear a word before saving a pronunciation rule (the rule itself can be saved, with its exact sounds);
 - import web pages (the computer would fetch them);
 - preview and correct scanned PDF pages before saving (ordinary PDF uploads still work);
 - delete documents or exports, or remove a saved cast;
