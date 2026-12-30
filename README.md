@@ -81,7 +81,7 @@ awaiting release. See the [version history](docs/releases/) for details.
   navigation, resume where you left off, keyboard shortcuts and lock-screen media controls.
   Starting in 2.6.0, [Immersive Reading Mode](docs/wiki/Reading-Documents.md#immersive-reading-mode)
   gives the book a centered reading column and keeps narration running as you switch views.
-  In the 2.10.0 development build, [Proofread](docs/wiki/Proofreading.md) lets you correct a
+  Starting in 2.10.0, [Proofread](docs/wiki/Proofreading.md) lets you correct a
   sentence while listening, hear it again and export your revised text.
 - **Study and listening aids** — search inside a document, bookmarks with notes (exported as Markdown), a
   sleep timer, adjustable text size, spacing and typeface, a searchable and sortable library, and a fix for

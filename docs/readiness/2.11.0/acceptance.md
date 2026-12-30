@@ -50,11 +50,25 @@ script from E: in that guest before anything else had run.
 
 ## After publishing
 
-- [ ] (required) **Signed in-app update from Direct 2.10.0.** The installed 2.10.0 finds, verifies
-      and installs 2.11.0, reopens by itself and keeps its library.
-- [ ] (required) **Public Windows download.** The published installer matches the certified build and
-      installs on a clean Windows guest.
-- [ ] (required) **Website and release notes.** Home, installation, downloads, release notes and the
-      pronunciation guide show 2.11.0, and the installer links work.
+- [x] (required) **Signed in-app update from Direct 2.10.0.** — verified: 2026-12-29, Windows
+      11 guest. About showed an error ID offline, then offered 2.11.0 once connected.
+      Install and restart downloaded and installed the update. The app reopened automatically with
+      the 2.11.0 release notes. The server reported 2.11.0 and returned the same document
+      ID, both sentences, the bookmark on the second sentence and a pronunciation saved in 2.10.0.
+      The guest stayed connected during this update.
+- [x] (required) **Public Windows download.** — verified: 2026-12-29, release workstation
+      and a separate offline Windows 11 build 26300 guest. The [published installer](https://github.com/carsonmcrae/ttsnative/releases/tag/v2.11.0)
+      matched the [certified build promoted by Release](https://github.com/carsonmcrae/ttsnative/actions/runs/52686814393)
+      at 431,104,369 bytes with SHA-256
+      `d2168611e09ad0651a0fc95b8cfe1e6896691a27a2b1ba92cd5bd7585f11ec6c`.
+      The checksums, live updater manifest and signature verified. All 6,756 installed
+      runtime files matched. Offline synthesis produced a 148,204-byte WAV. Six imports
+      reopened after restart. The exact sounds, proofreading and export checks passed again.
+- [x] (required) **Website and release notes.** — verified: 2026-12-29, after the
+      [Pages deployment](https://github.com/carsonmcrae/ttsnative/actions/runs/52688116947).
+      Home, installation, downloads and [release notes](https://ttsnative.com/releases/2.11.0/)
+      served 2.11.0. Features and the [pronunciation guide](https://ttsnative.com/guides/pronunciation/)
+      described the exact sounds. Installer, signature and checksum links returned HTTP 200 for
+      2.11.0, 2.10.0 and 2.9.0.
 
 ## Blockers
