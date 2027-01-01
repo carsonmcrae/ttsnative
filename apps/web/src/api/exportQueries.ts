@@ -52,10 +52,11 @@ export function useExports() {
 }
 
 /** The export queue, refreshed like the list while `poll` (an export is running or waiting). */
-export function useExportQueue(poll: boolean) {
+export function useExportQueue(poll: boolean, enabled = true) {
   return useQuery({
     queryKey: exportKeys.queue,
     queryFn: () => api<ExportQueue>('/api/exports/queue'),
+    enabled,
     refetchInterval: poll ? LIST_POLL_MS : false,
   });
 }

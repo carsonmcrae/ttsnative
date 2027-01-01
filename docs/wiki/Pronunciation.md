@@ -44,8 +44,8 @@ know is pointed out.
 What each voice does with it:
 
 - **Built-in voices** (Kokoro and Piper) say exactly those sounds.
-- **Cloned and designed voices** can only read letters. TTSNative picks a spelling with those sounds
-  ("doave") and lists a few others. Choose one to hear it in your reading voice and keep the one that
+- **Chatterbox** cannot read IPA directly. For **cloned and designed voices**, TTSNative suggests
+  spellings such as "doave" and "doav". Choose one to hear it in your reading voice and keep the one that
   sounds right. A cloned voice reads a new spelling in its own way, so listen before you export a book.
 
 **Hear exact sounds** names the voice it plays in: your reading voice if it is built in, or a built-in voice

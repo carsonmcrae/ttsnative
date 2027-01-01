@@ -51,6 +51,16 @@ class ExportHistoryOut(ApiModel):
     total: int
 
 
+class ExportTimingOut(ApiModel):
+    """Live times for the current run. Estimates cover generation, before final file assembly."""
+
+    job_id: str
+    elapsed_s: int
+    chapter: int | None  # one-based document section, absent during assembly
+    chapter_remaining_s: int | None
+    queue_remaining_s: int | None
+
+
 class ExportQueueOut(ApiModel):
     """How busy exporting is, and why a new export (or a resume) can't start now."""
 
@@ -62,3 +72,4 @@ class ExportQueueOut(ApiModel):
     reserve_bytes: int  # the space the app always keeps free
     voice_job_running: bool  # a studio voice is being built or fine-tuned on the same engine
     blocked: Literal["queue_full", "low_disk"] | None
+    timing: ExportTimingOut | None = None

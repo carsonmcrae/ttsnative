@@ -88,6 +88,11 @@
           "since": "2.5.0"
         },
         {
+          "heading": "How much time is left?",
+          "text": "Open Exports to see how long the current run has taken. Once a sentence has been generated, check the estimated narration time left in the current chapter and across the whole queue. The estimates change as the voice speed or queue changes. Allow extra time to assemble the files.",
+          "since": "2.12.0"
+        },
+        {
           "heading": "Convert an EPUB into a chaptered M4B",
           "text": "Import a DRM-free EPUB and check its chapter list in Contents. With FFmpeg installed on the same computer, open Export audio, choose M4B audiobook, and select A range of sections. Export two short chapters, then open the downloaded file in an M4B player. Check that the chapter names match and that jumping to the second chapter lands at the start of its narration. Once the preview sounds right, switch to Whole document."
         },

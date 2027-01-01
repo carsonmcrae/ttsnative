@@ -5422,6 +5422,7 @@ export type components = {
       reserveBytes: number;
       /** Running */
       running: number;
+      timing?: components['schemas']['ExportTimingOut'] | null;
       /** Voicejobrunning */
       voiceJobRunning: boolean;
       /** Waiting */
@@ -5464,6 +5465,22 @@ export type components = {
       useCover: boolean;
       /** Voiceid */
       voiceId: string;
+    };
+    /**
+     * ExportTimingOut
+     * @description Live times for the current run. Estimates cover generation, before final file assembly.
+     */
+    ExportTimingOut: {
+      /** Chapter */
+      chapter: number | null;
+      /** Chapterremainings */
+      chapterRemainingS: number | null;
+      /** Elapseds */
+      elapsedS: number;
+      /** Jobid */
+      jobId: string;
+      /** Queueremainings */
+      queueRemainingS: number | null;
     };
     /** Featured */
     Featured: {

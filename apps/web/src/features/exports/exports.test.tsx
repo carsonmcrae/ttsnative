@@ -244,7 +244,17 @@ describe('Exports page', () => {
         item({ job: next, title: 'Second book', queuePosition: 1 }),
         item({ job: making, title: 'First book', savedSentences: 4, sentences: 8 }),
       ],
-      'GET /api/exports/queue': queue({ waiting: 4, blocked: 'queue_full' }),
+      'GET /api/exports/queue': queue({
+        waiting: 4,
+        blocked: 'queue_full',
+        timing: {
+          jobId: B,
+          elapsedS: 3723,
+          chapter: 4,
+          chapterRemainingS: 45,
+          queueRemainingS: 5400,
+        },
+      }),
     });
     renderWithApp(<ExportsPage />);
     expect(await screen.findByText('The export queue is full')).toBeInTheDocument();
@@ -253,10 +263,45 @@ describe('Exports page', () => {
     const cards = within(region).getAllByRole('article');
     expect(cards.map((card) => card.getAttribute('aria-label'))).toEqual(['First book', 'Second book', 'Third book']); // prettier-ignore
     expect(cards[0]).toHaveTextContent('Exporting');
+    expect(cards[0]).toHaveTextContent('Elapsed this run1:02:03');
+    expect(cards[0]).toHaveTextContent('Chapter 4 remainingUnder a minute');
+    expect(cards[0]).toHaveTextContent('Whole queue remainingAbout 1 h 30 min');
+    expect(screen.getAllByText('Whole queue remaining')).toHaveLength(1);
     expect(cards[1]).toHaveTextContent('Waiting');
     expect(cards[1]).toHaveTextContent('Next in line');
     expect(cards[2]).toHaveTextContent('2nd in line');
     expect(within(cards[2]!).getByText('Waiting its turn (2 exports ahead)…')).toHaveAttribute('aria-live', 'polite'); // prettier-ignore
+  });
+
+  it('ignores stale queue timing and stops estimating during assembly', async () => {
+    const timing = {
+      jobId: B,
+      elapsedS: 42,
+      chapter: 1,
+      chapterRemainingS: null,
+      queueRemainingS: null,
+    };
+    mockExports({
+      [LIST]: [item({ job: job({ status: 'running' }) })],
+      'GET /api/exports/queue': queue({ timing }),
+    });
+    const { queryClient } = renderWithApp(<ExportsPage />);
+    await screen.findByRole('article', { name: 'The Lighthouse' });
+    await waitFor(() =>
+      expect(queryClient.getQueryData(exportKeys.queue)).toEqual(queue({ timing })),
+    );
+    expect(screen.queryByText('Elapsed this run')).toBeNull();
+    const update = (chapter: number | null) =>
+      queryClient.setQueryData(
+        exportKeys.queue,
+        queue({ timing: { ...timing, jobId: A, chapter } }),
+      );
+    update(1);
+    expect(await screen.findAllByText('Estimating…')).toHaveLength(2);
+    update(null);
+    await waitFor(() => expect(screen.queryByText('Whole queue remaining')).toBeNull());
+    expect(screen.getByText('0:42')).toBeVisible();
+    expect(screen.queryByText('Chapter 1 remaining')).toBeNull();
   });
 
   it('says when the disk is nearly full, when a voice job slows exports, and which were left for weeks', async () => {

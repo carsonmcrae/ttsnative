@@ -54,6 +54,15 @@ async function chooseDohv(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('Choosing exact sounds', () => {
+  it('explains the Chatterbox limitation before there are any suggested spellings', async () => {
+    const { user } = open();
+    await showSounds(user);
+    expect(await field('IPA')).toHaveAccessibleDescription(
+      /Chatterbox.*cloned.*can’t read IPA directly/,
+    );
+    expect(screen.queryByText('Spelling for cloned and designed voices')).toBeNull();
+  });
+
   it('starts from a familiar word, changes its vowel and saves what each voice needs', async () => {
     const { calls, user } = open();
     await user.type(await field('Word or name'), 'DHOV');

@@ -64,6 +64,10 @@ def test_inventory_command_prints_json_with_self_contained_schemas(capsys: pytes
     report = json.loads(written)
     assert "#/components/schemas/" not in written
     operations = {item["name"]: item for item in report["operations"]}
+    queue = operations["exports_queue"]
+    assert queue["access"] == "read"
+    timing = queue["outputSchema"]["$defs"]["ExportTimingOut"]["properties"]
+    assert {"elapsedS", "chapterRemainingS", "queueRemainingS"} <= timing.keys()
     manuscript = operations["manuscripts_update"]
     assert manuscript["inputSchema"]["properties"]["query"]["properties"]["protect_previous"]["type"] == "boolean"
     assert manuscript["outputSchema"]["$ref"] == "#/$defs/Manuscript"

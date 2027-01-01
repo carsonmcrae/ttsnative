@@ -36,6 +36,7 @@ from ltts.exports.capacity import EXPORT_LANE, KIND, UPLOAD_KIND, UPLOAD_LANE
 from ltts.exports.epub import EpubChapter, Sentence, write_epub
 from ltts.exports.m4b import Book, write_m4b
 from ltts.exports.models import ExportHistoryOut, ExportOut, ExportQueueOut, ExportRequest
+from ltts.exports.timing import SYNTHESIS_SHARE, ExportTimer
 from ltts.exports.workspace import ExportWorkspace
 from ltts.jobs import ACTIVE, STOPPED, JobCanceledError, JobContext, JobManager, JobOut, JobStatus
 from ltts.synthesis.cache import CachedAudio, consuming_audio
@@ -62,6 +63,7 @@ class ExportService:
         self._synthesis = synthesis
         self._details = details
         self._db = db
+        self._timer: ExportTimer | None = None
         jobs.limit(EXPORT_LANE)  # one export synthesises at a time; a few more wait their turn
         jobs.limit(UPLOAD_LANE)
         jobs.when_canceled(KIND, lambda job_id: self._workspace(job_id).remove())
@@ -169,7 +171,11 @@ class ExportService:
 
     def queue(self) -> ExportQueueOut:
         """How many exports run and wait, the free space, and why a new one can't start now."""
-        return capacity.queue_status(self._jobs, self._root(), self._reserve())
+        status = capacity.queue_status(self._jobs, self._root(), self._reserve())
+        timer = self._timer
+        if timer is not None:
+            status.timing = timer.snapshot(self._jobs.list_active(KIND))
+        return status
 
     def output(self, job_id: str) -> tuple[Path, str]:
         job = self._jobs.get(job_id)
@@ -271,6 +277,8 @@ class ExportService:
             if not ctx.canceled and not isinstance(exc, AppError | JobCanceledError):
                 self._space_left()  # a write that failed because the disk filled up says so
             raise
+        finally:
+            self._timer = None  # release before the next export takes this lane
 
     def _space_left(self) -> None:
         capacity.ensure_room(self._root(), 0, self._reserve(), resumable=True)
@@ -300,6 +308,7 @@ class ExportService:
         """Save the current audio and report each clip's cache key and trailing pause."""
         clips: dict[int, tuple[str, float]] = {}
         reused = made = 0
+        timer = self._timer = ExportTimer(ctx.job_id, rows, req.pace)
         rules = self._synthesis.narration_rules_snapshot(req.document_id)
         for done, row in enumerate(rows):
             ctx.check()
@@ -314,7 +323,8 @@ class ExportService:
             planned = self._synthesis.job(plan, row.text, row.boundary, req.pace)
             key = planned.key()
             clips[row.index] = key, planned.pause_seconds
-            if workspace.has(row.index, key):
+            saved = workspace.has(row.index, key)
+            if saved:
                 reused += 1
             else:
                 if made and made % capacity.CHECK_EVERY == 0:
@@ -323,7 +333,8 @@ class ExportService:
                     samples, rate = self._synthesis.read(self._render(ctx, req, plan, row))
                 workspace.save(row.index, key, samples, rate)
                 made += 1
-            ctx.update(0.96 * (done + 1) / len(rows), _progress(done + 1, len(rows), reused))
+            timer.advance(row, rows[done + 1].section if done + 1 < len(rows) else None, reused=saved)
+            ctx.update(SYNTHESIS_SHARE * (done + 1) / len(rows), _progress(done + 1, len(rows), reused))
         return clips
 
     def _render(self, ctx: JobContext, req: ExportRequest, plan: SegmentPlan, row: Row) -> CachedAudio:

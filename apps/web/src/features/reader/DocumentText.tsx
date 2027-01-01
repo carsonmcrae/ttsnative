@@ -481,7 +481,11 @@ export function DocumentText({
             {content}
           </h2>
         ) : (
-          <p key={block.key} className={indented ? 'indent-[1.5em]' : undefined}>
+          <p
+            key={block.key}
+            // A source return ends a sentence wrapper with <br>. Keep its pause and paragraph ID.
+            className={indented ? 'indent-[1.5em] [&>span:has(>br)+span]:ps-[1.5em]' : undefined}
+          >
             {content}
           </p>
         );

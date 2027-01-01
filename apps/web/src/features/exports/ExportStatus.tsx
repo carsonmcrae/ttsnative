@@ -13,7 +13,7 @@ import { Download, Pause, RotateCcw, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { describeError } from '@/api/client';
-import { useDeleteExport, useExportAction } from '@/api/exportQueries';
+import { type ExportQueue, useDeleteExport, useExportAction } from '@/api/exportQueries';
 import { isJobActive } from '@/api/queries';
 import type { JobOut } from '@/api/types';
 import { Button, buttonClasses } from '@/components/ui/Button';
@@ -22,7 +22,7 @@ import { ErrorReference } from '@/components/ui/ErrorReference';
 import { Banner, ProgressBar } from '@/components/ui/Feedback';
 import { onThisComputer } from '@/features/lan/LanIndicator';
 import { reportError } from '@/lib/errorReports';
-import { formatBytes, formatDuration, pluralize } from '@/lib/format';
+import { formatBytes, formatClock, formatDuration, pluralize } from '@/lib/format';
 import { announceOperation } from '@/lib/operationSounds';
 import { EXPORT_HELP_URL, exportResult, isSingleAudioFile, savedText, TOUCH } from './exportText';
 import { SendToShelf } from './SendToShelf';
@@ -35,6 +35,7 @@ interface SavedWork {
 
 interface ExportStatusProps {
   job: JobOut;
+  timing?: ExportQueue['timing'];
   /** True while the status is on screen. A closed dialog must not play completed results. */
   observing?: boolean;
   /** What a stopped export has saved, when the caller knows (the Exports page shows it itself). */
@@ -99,10 +100,44 @@ function CancelExport({
   );
 }
 
+function timeLeft(seconds: number | null) {
+  if (seconds === null) return 'Estimating…';
+  return seconds < 60 ? 'Under a minute' : 'About ' + formatDuration(seconds);
+}
+
+function ExportTimes({ job, timing }: Readonly<Pick<ExportStatusProps, 'job' | 'timing'>>) {
+  if (!timing) return null;
+  const current = job.status === 'running' && timing.jobId === job.id;
+  if (!current && job.status !== 'queued') return null;
+  return (
+    <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm tabular-nums">
+      {current ? (
+        <div>
+          <dt className="text-muted">Elapsed this run</dt>
+          <dd>{formatClock(timing.elapsedS)}</dd>
+        </div>
+      ) : null}
+      {current && timing.chapter !== null ? (
+        <div>
+          <dt className="text-muted">Chapter {timing.chapter} remaining</dt>
+          <dd>{timeLeft(timing.chapterRemainingS)}</dd>
+        </div>
+      ) : null}
+      {timing.chapter !== null ? (
+        <div>
+          <dt className="text-muted">Whole queue remaining</dt>
+          <dd>{timeLeft(timing.queueRemainingS)}</dd>
+        </div>
+      ) : null}
+    </dl>
+  );
+}
+
 function RunningExport({
   job,
+  timing,
   onCancelRequested,
-}: Readonly<Pick<ExportStatusProps, 'job' | 'onCancelRequested'>>) {
+}: Readonly<Pick<ExportStatusProps, 'job' | 'timing' | 'onCancelRequested'>>) {
   const pause = useExportAction('pause');
   // The export stops after the sentence it is working on; until then the job still runs.
   const pausing = pause.isPending || pause.isSuccess;
@@ -112,6 +147,7 @@ function RunningExport({
       <p aria-live="polite" className="text-sm text-muted">
         {pausing ? 'Pausing…' : job.message}
       </p>
+      <ExportTimes job={job} timing={timing} />
       <div className="flex flex-wrap items-center gap-2">
         <Button
           size="sm"
@@ -259,7 +295,8 @@ export function ExportStatus(props: Readonly<ExportStatusProps>) {
   const { job, onResumed, observing = true } = props;
   const watchExport = useForegroundExportSound(job, observing);
   const onCancelRequested = (accepted: JobOut) => watchExport(accepted, 'cancellation');
-  if (isJobActive(job)) return <RunningExport job={job} onCancelRequested={onCancelRequested} />;
+  if (isJobActive(job))
+    return <RunningExport job={job} timing={props.timing} onCancelRequested={onCancelRequested} />;
   if (job.status === 'succeeded') return <FinishedExport {...props} />;
   if (job.status === 'canceled') {
     return <Banner title="Export canceled">Its saved sentences were discarded.</Banner>;

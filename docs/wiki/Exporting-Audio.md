@@ -49,6 +49,16 @@ after you close the batch dialog or restart TTSNative. Paired devices use the sa
 Press **Start export**. A progress bar shows how many sentences are done. Exports run at a lower
 priority than live playback, so you can keep listening while one runs.
 
+Starting in 2.12.0, the export dialog and **Exports → Audiobooks** show **Elapsed this run**.
+The clock starts when the computer begins generating audio and resets on resume. Time spent waiting
+in the queue or paused is excluded. You can close the dialog and check again from a paired browser.
+
+The **Chapter** estimate covers the time to finish narrating the current chapter. **Whole queue
+remaining** includes the rest of this book and all waiting exports. Both use the current generation
+speed. The estimates appear after the first newly generated sentence and can change with voices,
+playback, or new jobs. Allow extra time to put the files together. These estimates apply to the
+desktop app and its browsers. The standalone phone previews do not export audiobooks.
+
 - **Pause** stops after the current sentence and keeps everything made so far. **Resume** carries on
   with only the missing sentences.
 - An export interrupted by closing the app, a crash or a restart is listed as **Interrupted**, with
