@@ -51,3 +51,10 @@ restore checks in one run from the successful upgrade. Only complete runs count 
 - [ ] (required) **Signed in-app update from Direct 2.11.0.**
 - [ ] (required) **Public Windows download.**
 - [ ] (required) **Website and release notes.**
+
+## Blockers
+
+- [x] **Incomplete 2.1.0 guest trials.** — verified: 2027-01-01 in the replacement Windows
+      guests. The fresh upgrade passed the inventory comparison. A fresh independent restore
+      from that upgrade passed both readbacks, resumed the saved narration and retained the
+      source profiles. The preservation validator accepted the complete receipts.
