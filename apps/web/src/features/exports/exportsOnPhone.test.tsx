@@ -54,11 +54,15 @@ describe('Exports on a paired phone', () => {
     ];
     const { calls } = mockApi({
       'GET /api/exports': items,
+      'GET /api/exports/queue': {
+        timing: { jobId: 'c'.repeat(32), elapsedS: 75, chapter: 2, chapterRemainingS: 30, queueRemainingS: 75 },
+      },
       'GET /api/exports/history': { items: items.slice(0, 2), total: 2 },
       'GET /api/integrations/audiobookshelf': { configured: true, hasKey: true, url: 'http://shelf', libraryId: 'l', folderId: 'f' }, // prettier-ignore
     }); // prettier-ignore
     renderWithApp(<ExportsPage />, { path: '/exports', route: '/exports' });
     expect(await screen.findByRole('link', { name: /Download/ })).toBeInTheDocument();
+    expect(await screen.findByText('1:15')).toBeVisible();
     expect(screen.getByRole('button', { name: /Resume/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Delete file/ })).not.toBeInTheDocument();

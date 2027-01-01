@@ -74,14 +74,22 @@ def size_text(size: int) -> str:
     return f"{size / GB:.1f} GB" if size >= GB else f"{max(size // MB, 1):,} MB"
 
 
-def footprint(rows: Sequence[Row], request: ExportRequest) -> int:
-    """Roughly the most an export's folder holds: every saved sentence and the files built from them."""
-    seconds = sum(len(row.text) for row in rows) / (CHARS_PER_S * request.pace) + PAUSE_S * len(rows)
-    output = seconds * OUTPUT_BYTES_PER_S[request.format]
+def audio_seconds(characters: int, sentences: int, pace: float) -> float:
+    return characters / (CHARS_PER_S * pace) + PAUSE_S * sentences
+
+
+def bytes_per_second(request: ExportRequest) -> int:
+    output = OUTPUT_BYTES_PER_S[request.format]
     zipped = request.captions or (request.layout == "chapters" and request.format in ("mp3", "wav"))
     if zipped and request.format != "epub":
         output *= 2  # the files and, for a moment, the ZIP they go into
-    return int(seconds * PART_BYTES_PER_S + output)
+    return PART_BYTES_PER_S + output
+
+
+def footprint(rows: Sequence[Row], request: ExportRequest) -> int:
+    """Roughly the most an export's folder holds: every saved sentence and the files built from them."""
+    seconds = audio_seconds(sum(len(row.text) for row in rows), len(rows), request.pace)
+    return int(seconds * bytes_per_second(request))
 
 
 def ensure_room(folder: Path, needed: int, reserve: int, *, queued: int = 0, resumable: bool = False) -> None:

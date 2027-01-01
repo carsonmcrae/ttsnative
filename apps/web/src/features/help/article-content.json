@@ -166,7 +166,7 @@
       "troubleshooting": [
         "If a rule has no effect, check its spelling, case setting and document scope.",
         "If the pronunciation sounds awkward, simplify the spelling and preview it again in the selected reading voice.",
-        "Built-in voices follow exact sounds. A cloned or designed voice reads a spelling instead: choose another one from the list under Choose the exact sounds until it says the word right."
+        "Built-in voices follow exact sounds. Chatterbox cannot read IPA directly. For a cloned or designed voice, try the spellings under Choose the exact sounds until the word sounds right."
       ],
       "media": {
         "id": "pronunciations",
@@ -183,7 +183,7 @@
       "id": "audiobook-exports",
       "title": "Export an audiobook or several books",
       "summary": "Save narration for other players and manage jobs that take longer to finish.",
-      "terms": "export audiobook batch queue download mp3 m4b wav epub chapters resume pause cancel metadata cover subtitles ffmpeg",
+      "terms": "export audiobook batch queue elapsed time estimates remaining download mp3 m4b wav epub chapters resume pause cancel metadata cover subtitles ffmpeg",
       "target": "exports",
       "steps": [
         "In the reader, open Export audio and choose a format and chapter range. Use audiobook details for the title, credits and cover.",
@@ -193,7 +193,7 @@
       "example": "Choose MP3 for broad player support or M4B to keep chapter navigation in a compatible audiobook player.",
       "related": ["character-casting", "voices", "reading-and-listening"],
       "troubleshooting": [
-        "If an export is queued for a long time, open Exports and check the job status. Large books may take time to synthesize.",
+        "In Exports, elapsed time starts over on resume. Estimates for the current chapter and whole queue use the current voice’s speed. Allow extra time to assemble the files.",
         "If M4B is unavailable, check that the app finds FFmpeg on the host. WAV and MP3 are available for ordinary playback."
       ],
       "media": {

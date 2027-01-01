@@ -209,7 +209,7 @@ export function ExactSounds({
         ) : null}
         <Field
           label="IPA"
-          hint="If you know the phonetic alphabet, type or paste it here, such as /doʊv/."
+          hint="Type or paste phonetic symbols here, such as /doʊv/. Chatterbox, including cloned and designed voices, can’t read IPA directly. It reads the spelling you choose below."
           error={error ?? undefined}
         >
           {({ id, describedBy, invalid }) => (
@@ -231,9 +231,8 @@ export function ExactSounds({
               Spelling for cloned and designed voices
             </p>
             <p className="text-[13px] text-muted">
-              Built-in voices say the exact sounds. Cloned and designed voices read a spelling
-              instead, each in its own way. Choose one to hear it in your reading voice, and keep
-              the one that sounds right.
+              Built-in voices say the exact sounds. Choose a spelling to hear it in your reading
+              voice and keep the one that sounds right.
             </p>
             <OptionList
               label="Spelling for cloned and designed voices"

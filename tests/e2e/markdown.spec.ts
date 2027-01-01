@@ -184,6 +184,40 @@ async function savedState(request: APIRequestContext, id: string) {
   return { progress: detail.progress, bookmarks, comments, cast, characters };
 }
 
+test('indents hard returns but leaves wrapped prose flush @cross-browser', async ({
+  page,
+  request,
+}) => {
+  const prose =
+    'The lamp shone across the water and the path beside the harbour '.repeat(3).trim() + '.';
+  const { id } = await readJson<{ id: string }>(
+    request.post('/api/documents/upload', {
+      headers: { ...headers, 'Content-Type': 'text/markdown' },
+      params: { filename: 'prose.md' },
+      data: 'First line.\n' + prose + '  \nLast line.',
+    }),
+  );
+  await page.goto('/read/' + id);
+  await page.getByText('Reading settings', { exact: true }).click();
+  const indent = page.getByRole('checkbox', { name: 'Indent paragraphs' });
+  const first = sentence(page, 'First line.');
+  const last = sentence(page, 'Last line.');
+  await expect(last).toBeVisible();
+  const left = () => first.evaluate((node) => node.getClientRects()[0]!.left);
+  const margin = await left();
+  await indent.check();
+  const start = await left();
+  expect(start).toBeGreaterThan(margin);
+  const lines = await sentence(page, prose).evaluate((node) =>
+    Array.from(node.getClientRects(), (rect) => rect.left),
+  );
+  expect(lines[0]).toBeCloseTo(start, 0);
+  expect(lines[1]).toBeCloseTo(margin, 0);
+  expect(await last.evaluate((node) => node.getClientRects()[0]!.left)).toBeCloseTo(start, 0);
+  await indent.uncheck();
+  expect(await last.evaluate((node) => node.getClientRects()[0]!.left)).toBeCloseTo(margin, 0);
+});
+
 test('keeps poetry line breaks in uploads and real narration without internet access', async ({
   page,
   context,

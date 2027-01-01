@@ -355,8 +355,11 @@ measured timings when the voice provides them.
 
 ### Paragraph indentation
 
-**Reading settings → Indent paragraphs** sets the book’s first-line default on this device. On the
-computer running TTSNative, choose **Edit text**, select a paragraph, set **Paragraph indentation**
+**Reading settings → Indent paragraphs** sets the book’s first-line default on this device.
+From 2.12.0, each hard return in an indented paragraph starts another indented line. Text that wraps to fit the
+window stays flush with the margin. The spacing and narration pauses stay the same.
+
+On the computer running TTSNative, choose **Edit text**, select a paragraph, set **Paragraph indentation**
 and select **Save edit**. Use **Tab** to indent and **Shift+Tab** to remove the indent. Press
 **Escape**, then **Tab** or **Shift+Tab**, to move to other controls and keep the edit.
 

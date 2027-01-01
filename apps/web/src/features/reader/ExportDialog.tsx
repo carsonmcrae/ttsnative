@@ -15,7 +15,7 @@ import { FailureBanner } from '@/components/ui/RecoverableError';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ApiError } from '@/api/client';
-import { useExportDetail, useStartExport } from '@/api/exportQueries';
+import { useExportDetail, useExportQueue, useStartExport } from '@/api/exportQueries';
 import { isJobActive, useJob, usePreferences } from '@/api/queries';
 import type { ExportFormat, SectionOut } from '@/api/types';
 import { Button } from '@/components/ui/Button';
@@ -114,6 +114,7 @@ export function ExportDialog({
   };
 
   const active = isJobActive(job.data);
+  const queue = useExportQueue(true, open && active);
   return (
     <Dialog
       open={open}
@@ -154,6 +155,7 @@ export function ExportDialog({
         {job.data ? (
           <ExportStatus
             job={job.data}
+            timing={queue.data?.timing}
             observing={open}
             saved={stopped ? saved.data : undefined}
             onResumed={(resumed) => {

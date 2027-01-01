@@ -8,7 +8,7 @@
 import { BookHeadphones, CircleHelp, Search } from 'lucide-react';
 import { FailureBanner } from '@/components/ui/RecoverableError';
 import { Link, useSearchParams } from 'react-router';
-import { useExportQueue, useExports } from '@/api/exportQueries';
+import { type ExportQueue, useExportQueue, useExports } from '@/api/exportQueries';
 import { isJobActive } from '@/api/queries';
 import type { ExportOut } from '@/api/types';
 import { buttonClasses } from '@/components/ui/Button';
@@ -33,7 +33,10 @@ import {
 import { placeText, QueueNotice } from './QueueNotice';
 import { useExportHistory } from './useExportHistory';
 
-function ExportCard({ item }: Readonly<{ item: ExportOut }>) {
+function ExportCard({
+  item,
+  timing,
+}: Readonly<{ item: ExportOut; timing: ExportQueue['timing'] }>) {
   const { job } = item;
   const title = exportTitle(item);
   const status = STATUS[job.status];
@@ -66,6 +69,7 @@ function ExportCard({ item }: Readonly<{ item: ExportOut }>) {
         <div className="mt-3">
           <ExportStatus
             job={job}
+            timing={timing}
             saved={stopped ? item : undefined}
             deletable
             removed={finished && item.workingBytes === 0}
@@ -81,11 +85,13 @@ function Group({
   title,
   description,
   items,
+  timing,
 }: Readonly<{
   id: string;
   title: string;
   description?: string | undefined;
   items: readonly ExportOut[];
+  timing?: ExportQueue['timing'];
 }>) {
   if (items.length === 0) return null;
   return (
@@ -98,7 +104,11 @@ function Group({
       </div>
       <ul className="flex flex-col gap-3">
         {items.map((item) => (
-          <ExportCard key={item.job.id} item={item} />
+          <ExportCard
+            key={item.job.id}
+            item={item}
+            timing={item.job.status === 'running' ? timing : null}
+          />
         ))}
       </ul>
     </section>
@@ -214,6 +224,7 @@ function AudioExports() {
               : undefined
           }
           items={activeMatches}
+          timing={queue.data?.timing}
         />
         <Group
           id="earlier"

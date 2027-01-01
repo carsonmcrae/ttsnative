@@ -241,6 +241,7 @@ OPERATIONS = (
     Operation("exports_list", "GET", "/api/exports", "read"),
     Operation("exports_history", "GET", "/api/exports/history", "read"),
     Operation("exports_document_history", "GET", "/api/exports/document-history", "read"),
+    # Live elapsed and estimated times are read-only queue metadata, without document text or files.
     Operation("exports_queue", "GET", "/api/exports/queue", "read"),
     Operation("exports_get", "GET", "/api/exports/{job_id}", "read"),
     Operation("exports_create", "POST", "/api/exports"),

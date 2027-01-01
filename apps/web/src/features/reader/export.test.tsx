@@ -47,6 +47,29 @@ const exportBody = (calls: { method: string; path: string; body: unknown }[]) =>
   >;
 
 describe('ExportDialog', () => {
+  it('shows the queue estimate while waiting without borrowing another book’s clock', async () => {
+    const waiting = job({ status: 'queued', progress: 0, message: 'Waiting its turn' });
+    mockApi({
+      'GET /api/preferences': preferences,
+      'POST /api/exports': waiting,
+      'GET /api/jobs/': waiting,
+      'GET /api/exports/queue': {
+        timing: {
+          jobId: 'other',
+          elapsedS: 32,
+          chapter: 3,
+          chapterRemainingS: 20,
+          queueRemainingS: 120,
+        },
+      },
+    });
+    const { user } = renderDialog();
+    await user.click(await screen.findByRole('button', { name: 'Start export' }));
+    expect(await screen.findByText('About 2 min')).toBeVisible();
+    expect(screen.queryByText('Elapsed this run')).toBeNull();
+    expect(screen.queryByText(/Chapter 3 remaining/)).toBeNull();
+  });
+
   it('exports the current section as chapter files, pauses, resumes and cancels', async () => {
     let state: JobOut = job({});
     const { calls } = mockApi({
