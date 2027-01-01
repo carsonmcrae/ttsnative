@@ -11,7 +11,6 @@ dependency graph or trust boundary changes, or a new platform is included in a r
 | December 12, 2026 | TTSNative maintainer | Tauri and Chrono dependency changes after the applicable cooldown.                                                                  |
 | December 17, 2026 | TTSNative maintainer | Qwen, Accelerate, Transformers, and upstream review of [Qwen PR #402](https://github.com/QwenLM/Qwen3-TTS/pull/402).                |
 | January 4, 2027   | TTSNative maintainer | The zbus migration and the resolved lockfile and target-specific graphs.                                                            |
-| January 10, 2027  | TTSNative maintainer | Qualify the zbus 5.19.1 security backport after 7:01 p.m. Central if the 6.x migration remains blocked.                             |
 
 For each optional interpreter candidate, verify provenance, clean installation, upgrade of an
 existing environment, saved-reference compatibility, CPU or CUDA inference as appropriate, and
@@ -31,6 +30,37 @@ findings independently of their release disposition.
 boundary, and a successful upgrade that activates a disallowed runtime. An informational dependency
 notice or a documented risk outside the verified Windows execution path can stay open with an owner
 and a review date. Qualify native Linux/BSD desktop builds separately.
+
+## January 1, 2027 security updates
+
+The maintainer approved early qualification of the following security fixes only. The normal
+14-day policy and disabled npm install scripts remain in place.
+
+- [Dependabot #233](https://github.com/carsonmcrae/ttsnative/pull/233) updates
+  `@isaacs/nonrecursive-glob-match` to 1.1.15. All three scoped ESLint overrides now use
+  `minimatch` 11.0.33 with `brace-expansion` 5.1.6. These cover alerts 138–141 for
+  [GHSA-p9q2-3w37-w9wr](https://github.com/advisories/GHSA-p9q2-3w37-w9wr),
+  [GHSA-69rp-mmxg-f33g](https://github.com/advisories/GHSA-69rp-mmxg-f33g) and
+  [GHSA-x3pc-7mcg-p4r2](https://github.com/advisories/GHSA-x3pc-7mcg-p4r2).
+  The eligible OpenAPI Core 1.34.25 update brings in `js-yaml` 4.3.3 for
+  [GHSA-2xrw-5p2q-h55j](https://github.com/advisories/GHSA-2xrw-5p2q-h55j).
+  The full npm audit, including build tools, reported zero vulnerabilities.
+- `zbus` and `zbus_macros` 5.19.3 with `zvariant` 5.15.3 and `zvariant_utils` 4.2.2
+  cover [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html),
+  [RUSTSEC-2026-0740](https://rustsec.org/advisories/RUSTSEC-2026-0740.html) and
+  [RUSTSEC-2026-0752](https://api.osv.dev/v1/vulns/RUSTSEC-2026-0752).
+  The last advisory also affects the earlier 5.19.2 backport.
+
+OSV returned three unmaintained-crate notices across the 461 registry packages in the desktop
+lock. The stable Tauri opener 2.7.3 and single-instance 2.5.5 plugins still need `zbus` 5.
+Their [migration to 6](https://github.com/tauri-apps/plugins-workspace/issues/3716) remains
+open. Cargo 1.99.0 locked normal and build graphs showed these dependencies on Linux x64
+(both plugins) and FreeBSD x64 (opener only). Windows x64 Direct and Store selected none of
+them. The Windows `cargo-deny --locked check` passed without ignores. These were dependency
+checks. Native builds, installed tests and a new Scorecard scan on main remain separate.
+
+The weekly audit checked 362 entries. Keep the optional Voice Designer, bundled CPython
+and dictation findings below under review independently of the GitHub dependency alerts.
 
 ## December 27, 2026 follow-up
 
@@ -99,7 +129,7 @@ the availability problem and leaves the three maintenance notices open.
 
 **Closure criteria.** Review [both Tauri plugin migrations](https://github.com/tauri-apps/plugins-workspace/issues/3716)
 on January 4. Once compatible stable plugins clear cooldown, update both paths to a patched
-`zbus` 6 release (at least 6.9.0). Confirm the 5.x path and all three standalone crates are gone
+`zbus` 6 release (at least 6.12.0). Confirm the 5.x path and all three standalone crates are gone
 from the full lock. Repeat the OSV and target checks, test opener routing and single-instance
 forwarding, and verify [alert #28](https://github.com/carsonmcrae/ttsnative/security/code-scanning/28)
 is resolved by a fresh scan of `main`. Keep native Linux/BSD release qualification separate
@@ -118,9 +148,9 @@ qualification. [Direct build](https://github.com/carsonmcrae/ttsnative/actions/r
 | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [RUSTSEC-2024-0429](https://rustsec.org/advisories/RUSTSEC-2024-0429.html), `glib` 0.18.5            | Tauri, Wry and related GTK/WebKit crates. Native Linux/BSD runtime unsoundness.                            | The Tauri 2.13.0 lock resolves `glib` 0.22.11. Confirm the integrated scan and complete target builds and smoke checks before a new native distribution.                                                                                |
 | [RUSTSEC-2024-0370](https://rustsec.org/advisories/RUSTSEC-2024-0370.html), `proc-macro-error` 1.0.4 | GTK macro crates. Unmaintained Linux/BSD build-time tooling.                                               | The Tauri 2.13.0 lock no longer includes `proc-macro-error`. Confirm the integrated scan and qualify the relevant target build.                                                                                                         |
-| [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html), `zbus` 5.19.0            | Opener on Linux/BSD and single-instance on Linux. A local D-Bus peer can interrupt message handling.       | TTSNative maintainer. Review January 4. Qualify the 5.19.1 backport January 10 after cooldown or use patched 6.x once both plugins support it.                                                                                          |
+| [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html), `zbus` 5.19.0            | Opener on Linux/BSD and single-instance on Linux. A local D-Bus peer can interrupt message handling.       | Fixed by the January 1 update to 5.19.3.                                                                                                                                                                                                |
 | [RUSTSEC-2026-0371](https://rustsec.org/advisories/RUSTSEC-2026-0371.html), `zbus_names` 4.3.4       | `zbus` and `zbus_macros` 5.19 through opener and single-instance. Unmaintained Linux/BSD D-Bus dependency. | Maintainer and Tauri plugins. Earliest after both compatible releases clear cooldown. Review **January 4, 2027**. Move both plugin paths to `zbus` 6, confirm old names package is absent, check opener and second-instance forwarding. |
-| [RUSTSEC-2026-0370](https://rustsec.org/advisories/RUSTSEC-2026-0370.html), `zvariant` 5.15.0        | The same plugin paths through `zbus`. Unmaintained Linux/BSD wire-format library.                          | Maintainer and Tauri plugins. Same eligibility and January 4 review. Require both migrations and removal of the standalone wire crate.                                                                                                  |
+| [RUSTSEC-2026-0370](https://rustsec.org/advisories/RUSTSEC-2026-0370.html), `zvariant` 5.15.3        | The same plugin paths through `zbus`. Unmaintained Linux/BSD wire-format library.                          | Maintainer and Tauri plugins. Same eligibility and January 4 review. Require both migrations and removal of the standalone wire crate.                                                                                                  |
 | [RUSTSEC-2026-0372](https://rustsec.org/advisories/RUSTSEC-2026-0372.html), `zvariant_derive` 5.15.0 | `zvariant` on the same paths. Unmaintained Linux/BSD build-time derives.                                   | Maintainer and Tauri plugins. Same eligibility and January 4 review. Require both migrations and removal of the standalone derive crate.                                                                                                |
 | [RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543.html), `chrono` 0.4.45          | Historical optional edge through `tauri-utils` and `serde_with`.                                           | Resolved in the 2.8.0 lock with Tauri 2.13.1 and tauri-utils 2.11.1.                                                                                                                                                                    |
 
@@ -129,14 +159,13 @@ For the December 11 rollup, the maintainer approved early qualification for Taur
 `actions/setup-node` 7.2.0, and minimatch 11.0.12. The Tauri pin requires `tauri-build` 2.8.0
 and the matching Tauri family in Cargo.lock. The ordinary dependency age policy remains in place.
 
-The ESLint and TypeScript ESLint build-tool overrides resolve to minimatch 11.0.12. This fixes
+The December 11 ESLint and TypeScript ESLint build-tool overrides used minimatch 11.0.12. This fixed
 [GHSA-cf2h-pxjq-68xw](https://github.com/advisories/GHSA-cf2h-pxjq-68xw),
 [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4),
 [GHSA-hqmv-qgp3-jx75](https://github.com/advisories/GHSA-hqmv-qgp3-jx75),
 [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w), and the newer
 [upstream matcher-cache advisory](https://github.com/isaacs/minimatch/security/advisories/GHSA-49wm-jrhm-7jr8).
-Recheck after 11.0.12 clears cooldown on December 22 at 12:07 p.m. Central. Remove the scoped
-overrides when normal resolution retains an unaffected version on all three paths.
+Remove the scoped overrides when normal resolution retains an unaffected version on all three paths.
 
 The December 10 locked-Python gate also found `orjson` 3.12.0 through the worker's
 locked Gradio graph, marked `sys_platform == 'never'` in both exported Chatterbox
