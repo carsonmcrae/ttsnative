@@ -362,6 +362,12 @@ The [preservation validator](../../scripts/release/data-preservation.mjs) reads 
 from tagged reports automatically. If a report is missing or its installer digest disagrees
 with GitHub, stop and reconcile the release evidence before proceeding.
 
+For 2.12.0, run the full Direct trials from 2.11.0, 2.1.0 and 2.2.0. In the installed and
+independently restored libraries, check that a paused export resumes with its saved sentences
+and a fresh timer. Verify that hard returns keep their narration boundaries, paragraph settings
+and attached comments. Compare the saved spelling and exact sounds for a 2.11.0 pronunciation.
+See [export timing and reading layout](windows-version-compatibility.md#export-timing-and-reading-layout-2120).
+
 Qualify managed recovery for exact supported version pairs and channels starting at 2.6.0. Add
 each eligible predecessor as supported releases become available until the window contains the
 candidate and its two newest eligible predecessors. Document any gaps for security withdrawal,
