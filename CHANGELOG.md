@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). See [docs/guides/release-process.md](docs/guides/release-process.md).
 
+## [2.12.0] - 2027-01-01
+
+### Added
+
+- See how long an export has been running and how much narration time remains in the current chapter and the whole queue.
+
+### Changed
+
+- The exact sound picker now explains that Chatterbox reads your chosen spelling and cannot read phonetic symbols directly.
+
+### Fixed
+
+- Indented paragraphs now indent each line after a hard return while wrapped lines stay flush with the margin.
+
+### Technical
+
+- Track export timing in memory and expose estimates through the existing read-only queue response.
+- Update the locked npm glob matchers and YAML parser, and apply the zbus security backports in the desktop lock.
+- Record the public Windows 2.11.0 installation, signed update, library compatibility and website checks.
+
 ## [2.11.0] - 2026-12-30
 
 ### Added
@@ -930,6 +950,7 @@ fresh with `npm install && npm run dev`.
 Initial Gradio prototype (`kokoro_tts_ui.py`), tagged `v1.0.0` at commit `1452251`. See
 [docs/architecture/legacy-audit.md](docs/architecture/legacy-audit.md).
 
+[2.12.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.11.0...v2.12.0
 [2.11.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.10.0...v2.11.0
 [2.10.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.9.0...v2.10.0
 [2.9.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.8.0...v2.9.0

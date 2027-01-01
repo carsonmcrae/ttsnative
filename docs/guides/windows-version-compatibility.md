@@ -131,6 +131,17 @@ where Markdown import is supported. Recovery to a fresh compatible profile has b
 synthetic manuscripts. Installed upgrade, repair, uninstall, channel switching and rollback checks
 for the external folder remain part of candidate acceptance.
 
+### Export timing and reading layout (2.12.0)
+
+The 2.12.0 candidate keeps schema 28 and the existing Complete backup and external manuscript
+formats. The clock and estimates exist only while an export runs. Indentation uses the line breaks
+already in the reading copy. The pronunciation hint changes no saved pronunciation fields.
+2.11.0 has no export clock and indents only the first line of each paragraph. It can still use the
+same pronunciation rules. No reverse migration is required by these changes.
+
+Installed upgrade and restore results for 2.12.0 are pending. Keep a verified Complete backup
+and retain the newer library and external manuscript copies separately before switching versions.
+
 ### Exact sounds and fine-tune strength (2.11.0)
 
 2.11.0 keeps schema 28. A pronunciation can hold exact sounds in the table `pronunciation_sounds`, which
