@@ -103,7 +103,7 @@ async def upload(
     services: ServicesDep,
     filename: Annotated[str, Query(min_length=1, max_length=255, pattern=r"^[^/\\]+$")],
 ) -> DocumentDetail:
-    return await upload_document(request, services, filename)
+    return DocumentDetail.model_validate(await upload_document(request, services, filename))
 
 
 @router.get("/document-details/{document_id}")
