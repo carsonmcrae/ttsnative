@@ -22,20 +22,15 @@ Markdown line breaks stay inside a paragraph. Blank lines start another paragrap
 
 ## Limits
 
-On the computer running TTSNative, **Upload documents** pauses for your decision when a file
-contains more than two million characters by default. Choose **Add whole document** to continue
-or **Skip file** to leave it out and continue the queue. Each file gets its own decision. No
-configuration change is needed. This applies to the shared desktop and local browser reader,
-including on macOS. The standalone iOS and Android previews have separate readers.
-On a paired phone, add large files on the computer first and
-then open them from the phone's Library. For very long pasted text, save it as a TXT file and upload it.
+Above two million characters by default, **Upload documents** offers **Add whole document**
+or **Skip file** for each file. This works in the desktop and local browser reader, including
+on macOS. Add large files on the computer before opening them on a paired phone.
+The standalone iOS and Android previews have separate readers. Save very long pastes as TXT.
 
-For a large EPUB with multiple sections, choose **Choose chapters**, check the sections you want,
-then **Add selection**. The reading copy follows book order. A section can contain several chapters
-or part of one. The **original** download includes the entire book. Upload the original again to
-make a different selection. TTSNative reads the file again after confirmation, so even a short
-selection from a large file can take several minutes. Leave the file in place and allow extra
-memory and disk space. If the computer runs low on resources, try splitting a copy first.
+For a large EPUB, use **Choose chapters**, check sections, then **Add selection**. Sections
+follow book order and may split or combine chapters. The original download keeps the whole book.
+Upload it again for a different selection. Keep the file in place while TTSNative reads it again
+after confirmation. Allow several minutes, extra memory and disk space even for a short selection.
 
 When you choose a file larger than 25 MB in the app, TTSNative warns that it may take longer to
 process and need more disk space or memory. The upload can continue. If the disk is low on space, free

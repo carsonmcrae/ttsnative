@@ -12,6 +12,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
+from ltts.common import MB
+from ltts.config import Settings
 from ltts.documents.extract_docx import extract_docx_file
 from ltts.documents.extract_epub import extract_epub_file
 from ltts.documents.extract_fb2 import extract_fb2_file
@@ -21,7 +23,7 @@ from ltts.documents.extract_mobi import extract_mobi_file
 from ltts.documents.extract_pdf import extract_pdf_file
 from ltts.documents.extract_text import extract_text_file
 from ltts.documents.structures import DocumentType, Extraction, ExtractionLimits
-from ltts.errors import DocumentExtractionError
+from ltts.errors import ConflictError, DocumentExtractionError
 
 _LIMITED: dict[DocumentType, Callable[[Path, str | None, ExtractionLimits], Extraction]] = {
     DocumentType.PDF: extract_pdf_file,
@@ -34,6 +36,27 @@ _LIMITED: dict[DocumentType, Callable[[Path, str | None, ExtractionLimits], Extr
     DocumentType.PASTE: extract_text_file,
     DocumentType.MARKDOWN: extract_markdown_file,
 }
+
+
+def extraction_limits(settings: Settings) -> ExtractionLimits:
+    return ExtractionLimits(
+        max_text_chars=settings.max_text_chars,
+        max_pdf_pages=settings.max_pdf_pages,
+        max_archive_entries=settings.max_archive_entries,
+        max_archive_uncompressed_bytes=settings.max_archive_uncompressed_mb * MB,
+        max_compression_ratio=settings.max_compression_ratio,
+    )
+
+
+def select_epub_sections(extraction: Extraction, doc_type: DocumentType, mask: str) -> None:
+    sections = extraction.sections
+    if doc_type != DocumentType.EPUB or len(mask) != len(sections) or "1" not in mask:
+        raise ConflictError("Review the EPUB chapters again.", code="invalid_chapters")
+    extraction.sections = [s for s, keep in zip(sections, mask, strict=True) if keep == "1"]
+    extraction.warnings.append(
+        f"Imported {len(extraction.sections)} of {len(sections)} EPUB sections. "
+        "The original download still contains the whole book."
+    )
 
 
 def _check(extraction: Extraction, limits: ExtractionLimits, doc_type: DocumentType) -> Extraction:
