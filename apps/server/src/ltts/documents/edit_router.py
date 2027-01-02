@@ -22,6 +22,7 @@ from ltts.documents.originals import SourceReader, source_chunks, source_extensi
 from ltts.documents.router import DocumentId, require_local_client
 from ltts.errors import ConflictError
 from ltts.exports.document_history import record_document_export
+from ltts.storage_router import local_peer
 
 router = APIRouter(prefix="/api/documents", tags=["document editing"])
 
@@ -31,17 +32,24 @@ def get_editor(document_id: DocumentId, services: ServicesDep) -> EditorState:
     return revisions.state(services.db, document_id)
 
 
+def _edit_limit(request: Request, services: ServicesDep) -> int | None:
+    # Local revisions are already bounded per request. Don't reject a confirmed book on every edit.
+    if local_peer(request, services) and not services.lan.serving(request.scope):
+        return None
+    return services.settings.max_text_chars
+
+
 @router.post("/{document_id}/edits")
-def save_edit(document_id: DocumentId, body: EditRequest, services: ServicesDep) -> EditorState:
-    revisions.apply(services.db, document_id, body, services.settings.max_text_chars)
+def save_edit(request: Request, document_id: DocumentId, body: EditRequest, services: ServicesDep) -> EditorState:
+    revisions.apply(services.db, document_id, body, _edit_limit(request, services))
     services.styling.invalidate_analysis(document_id)
     services.storage.invalidate()
     return get_editor(document_id, services)
 
 
 @router.post("/{document_id}/edits/restore")
-def restore_edit(document_id: DocumentId, body: RestoreRequest, services: ServicesDep) -> EditorState:
-    revisions.restore(services.db, document_id, body, services.settings.max_text_chars)
+def restore_edit(request: Request, document_id: DocumentId, body: RestoreRequest, services: ServicesDep) -> EditorState:
+    revisions.restore(services.db, document_id, body, _edit_limit(request, services))
     services.styling.invalidate_analysis(document_id)
     services.storage.invalidate()
     return get_editor(document_id, services)

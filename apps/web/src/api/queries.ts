@@ -158,19 +158,6 @@ export function useProfiles() {
 
 // -- mutations ---------------------------------------------------------------
 
-export function useUploadDocument() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (file: File) =>
-      api<DocumentDetail>('/api/documents/upload', {
-        method: 'POST',
-        query: { filename: file.name },
-        body: file,
-      }),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.documents }),
-  });
-}
-
 export function usePasteText() {
   const client = useQueryClient();
   return useMutation({

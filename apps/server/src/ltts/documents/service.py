@@ -146,13 +146,14 @@ class DocumentService:
         *,
         preview: tuple[int, int | None] | None = None,
         max_text_chars: int | None = None,
+        review_large: bool = False,
     ) -> Extraction:
         if not self._slots.acquire(timeout=_BUSY_WAIT_S):
             raise BusyError("Other documents are still being processed. Try again in a moment.")
         try:
             limits = self._extraction_limits(preview)
             if max_text_chars is not None:
-                limits = replace(limits, max_text_chars=max_text_chars)
+                limits = replace(limits, max_text_chars=max_text_chars, review_large=review_large)
             if not self._isolate:
                 return extract(path, doc_type, title, limits)
             return extract_isolated(
@@ -176,6 +177,8 @@ class DocumentService:
         title: str | None = None,
         author: str | None = None,
         verified_text_chars: int | None = None,
+        review_large: bool = False,
+        epub_sections: str | None = None,
         preview: AuthoringPreview | None = None,
     ) -> DocumentDetail:
         """Import a file. A checksum-verified catalog edition may carry its measured text size."""
@@ -184,7 +187,18 @@ class DocumentService:
             label = display_filename(filename, MAX_TITLE_CHARS)
             doc_type = detect_type(path, label)
             text_limit = max(self._settings.max_text_chars, verified_text_chars or 0)
-            extraction = self._run_extraction(path, doc_type, Path(label).stem, max_text_chars=text_limit)
+            extraction = self._run_extraction(
+                path, doc_type, Path(label).stem, max_text_chars=text_limit, review_large=review_large
+            )
+            if epub_sections is not None:
+                sections = extraction.sections
+                if doc_type != DocumentType.EPUB or len(epub_sections) != len(sections) or "1" not in epub_sections:
+                    raise ConflictError("Review the EPUB chapters again.", code="invalid_chapters")
+                extraction.sections = [s for s, keep in zip(sections, epub_sections, strict=True) if keep == "1"]
+                extraction.warnings.append(
+                    f"Imported {len(extraction.sections)} of {len(sections)} EPUB sections. "
+                    "The original download still contains the whole book."
+                )
             if title is not None:
                 extraction = replace(extraction, title=title)
             return self._store(extraction, _Source(doc_type, label, size, sha256, path), author=author, preview=preview)

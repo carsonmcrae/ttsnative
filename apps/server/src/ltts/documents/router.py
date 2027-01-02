@@ -20,6 +20,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Path, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
 
 from ltts.common import new_id, save_request_body
 from ltts.container import Services, ServicesDep
@@ -28,6 +29,7 @@ from ltts.documents.markdown_review import MarkdownPreview, MarkdownPreviewInput
 from ltts.documents.schemas import (
     DocumentDetail,
     DocumentSummary,
+    LargeDocumentReview,
     PasteTextRequest,
     PdfPreview,
     PdfPreviewCommit,
@@ -38,7 +40,7 @@ from ltts.documents.schemas import (
     SimpleTtsText,
     WebPageRequest,
 )
-from ltts.errors import ForbiddenError
+from ltts.errors import ConflictError, DocumentExtractionError, ForbiddenError
 from ltts.exports.models import ExportRequest
 from ltts.jobs import JobOut
 from ltts.storage_router import require_host
@@ -57,14 +59,48 @@ def list_documents(services: ServicesDep) -> list[DocumentSummary]:
     return services.document_repo.list_all()
 
 
-@router.post("/upload", status_code=201)
+@router.post("/upload", status_code=201, response_model=DocumentDetail, responses={200: {"model": LargeDocumentReview}})
 async def upload_document(
     request: Request,
     services: ServicesDep,
     filename: Annotated[str, Query(min_length=1, max_length=255)],
-) -> DocumentDetail:
+    large_text: Annotated[str | None, Query(alias="largeText", pattern=r"^(review|[a-f0-9]{64})$")] = None,
+    epub_sections: Annotated[str | None, Query(alias="epubSections", pattern=r"^[01]+$")] = None,
+) -> DocumentDetail | JSONResponse:
+    """Offer local review before saving. Confirmation only applies to the same file bytes."""
+    if large_text is not None:
+        require_host(request, services)
+    review = large_text == "review"
+    if epub_sections is not None and (review or large_text is None):
+        raise ConflictError("Review the book before choosing chapters.", code="invalid_chapters")
     async with _receive_upload(request, services) as (target, size, digest):
-        return await run_in_threadpool(services.document_service.ingest_file, target, filename, size, digest)
+        budget = None
+        if large_text is not None and not review:
+            if large_text != digest:
+                raise ConflictError("The file changed. Choose it again to review it.", code="changed_upload")
+            # Raw text is bounded by its source. Compressed formats retain their independent expansion budget.
+            budget = max(size, services.document_service.limits.max_archive_uncompressed_bytes)
+        try:
+            return await run_in_threadpool(
+                services.document_service.ingest_file,
+                target,
+                filename,
+                size,
+                digest,
+                verified_text_chars=budget,
+                review_large=review,
+                epub_sections=epub_sections,
+            )
+        except DocumentExtractionError as exc:
+            if not review or exc.code != "text_limit":
+                raise
+            notice = LargeDocumentReview(
+                digest=digest,
+                threshold=services.settings.max_text_chars,
+                characters=exc.details.get("characters"),
+                chapters=exc.details.get("chapters", []),
+            )
+            return JSONResponse(notice.model_dump(by_alias=True))
 
 
 @simple_tts_router.post("/open")

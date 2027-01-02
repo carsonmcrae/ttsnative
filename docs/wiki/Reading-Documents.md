@@ -22,6 +22,21 @@ Markdown line breaks stay inside a paragraph. Blank lines start another paragrap
 
 ## Limits
 
+On the computer running TTSNative, **Upload documents** pauses for your decision when a file
+contains more than two million characters by default. Choose **Add whole document** to continue
+or **Skip file** to leave it out and continue the queue. Each file gets its own decision. No
+configuration change is needed. This applies to the shared desktop and local browser reader,
+including on macOS. The standalone iOS and Android previews have separate readers.
+On a paired phone, add large files on the computer first and
+then open them from the phone's Library. For very long pasted text, save it as a TXT file and upload it.
+
+For a large EPUB with multiple sections, choose **Choose chapters**, check the sections you want,
+then **Add selection**. The reading copy follows book order. A section can contain several chapters
+or part of one. The **original** download includes the entire book. Upload the original again to
+make a different selection. TTSNative reads the file again after confirmation, so even a short
+selection from a large file can take several minutes. Leave the file in place and allow extra
+memory and disk space. If the computer runs low on resources, try splitting a copy first.
+
 When you choose a file larger than 25 MB in the app, TTSNative warns that it may take longer to
 process and need more disk space or memory. The upload can continue. If the disk is low on space, free
 up space and try again. TTSNative extracts a PDF page by page and imports it as one Library item.
@@ -30,7 +45,7 @@ Plain text is read line by line. For scanned PDFs, review small ranges through *
 
 | Limit                    | Default                                    | Environment variable        |
 | ------------------------ | ------------------------------------------ | --------------------------- |
-| Extracted text           | 2,000,000 characters (about 330,000 words) | `LTTS_MAX_TEXT_CHARS`       |
+| File review threshold    | 2,000,000 characters (about 330,000 words) | `LTTS_MAX_TEXT_CHARS`       |
 | PDF pages                | 2,000                                      | `LTTS_MAX_PDF_PAGES`        |
 | Documents in the library | 500                                        | `LTTS_MAX_DOCUMENTS`        |
 | Time to process a file   | 90 seconds                                 | `LTTS_EXTRACTION_TIMEOUT_S` |

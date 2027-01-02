@@ -189,7 +189,8 @@ See the [engine performance guide](docs/guides/engine-performance.md) for driver
 | FB2           | FictionBook, also zipped (`.fb2.zip`); sections, authors and footnotes.                                                                                                                         |
 | HTML, web     | Saved pages, or a public page by its address: the main text only, without menus, scripts or hidden parts.                                                                                       |
 
-The app warns when a file exceeds 25 MB and lets you continue. See the
+The app warns when a file exceeds 25 MB. On the host computer you can confirm a file with more
+than two million characters or choose sections of a large EPUB. See the
 [processing limits and settings](docs/wiki/Reading-Documents.md#limits) for extracted text, PDF pages,
 and other restrictions.
 

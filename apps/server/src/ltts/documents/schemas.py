@@ -76,6 +76,15 @@ class DocumentDetail(DocumentSummary):
     warnings: list[str]
 
 
+class LargeDocumentReview(ApiModel):
+    """A local import choice. No library row or temporary upload is retained."""
+
+    digest: str
+    threshold: int
+    characters: int | None
+    chapters: list[str]
+
+
 class PdfPreviewPage(ApiModel):
     page: int
     text: str

@@ -93,6 +93,7 @@ class ExtractionLimits:
     command_deadline: float | None = None
     # A preview reads a bounded range instead of importing the whole PDF.
     pdf_preview: tuple[int, int | None] | None = None
+    review_large: bool = False
 
 
 @dataclass(slots=True)

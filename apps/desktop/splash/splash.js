@@ -52,7 +52,6 @@ function updateDraft() {
   const draft = new URLSearchParams({
     template: 'bug_report.yml',
     title: 'Application error ' + id,
-    what: reference + '\n\nSteps to reproduce:\n\nExpected behavior:\n\nWhat happened:\n',
     diagnostics:
       reference + '\nArea: ' + (mac ? 'macOS preview' : 'Windows') + ' startup\nCode: ' + code,
   });

@@ -36,18 +36,24 @@ _LIMITED: dict[DocumentType, Callable[[Path, str | None, ExtractionLimits], Extr
 }
 
 
-def _check(extraction: Extraction, limits: ExtractionLimits) -> Extraction:
+def _check(extraction: Extraction, limits: ExtractionLimits, doc_type: DocumentType) -> Extraction:
     chars = sum(len(block.text) for section in extraction.sections for block in section.blocks)
     if chars == 0:
         raise DocumentExtractionError("No readable text was found in this document.", code="empty_document")
     if chars > limits.max_text_chars:
+        details: dict[str, object] = {}
+        if limits.review_large:
+            details["characters"] = chars
+            if doc_type == DocumentType.EPUB:
+                details["chapters"] = [section.title for section in extraction.sections]
         raise DocumentExtractionError(
             f"This document has about {chars:,} characters of text; the limit is {limits.max_text_chars:,}.",
             code="text_limit",
+            details=details,
         )
     return extraction
 
 
 def extract(path: Path, doc_type: DocumentType, title: str | None, limits: ExtractionLimits) -> Extraction:
     result = _LIMITED[doc_type](path, title, limits)
-    return _check(result, limits)
+    return _check(result, limits, doc_type)

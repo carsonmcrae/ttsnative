@@ -97,7 +97,6 @@ export function issueDraft(report: ErrorReport): string {
   const query = new URLSearchParams({
     template: 'bug_report.yml',
     title: `Application error ${id}`,
-    what: `Error ID: ${id}\n\nSteps to reproduce:\n\nExpected behavior:\n\nWhat happened:\n`,
     version: diagnosticVersion(appVersion()),
     diagnostics: `Error ID: ${id}\nArea: ${source}\nCode: ${code}`,
   });

@@ -57,13 +57,13 @@ def test_child_sends_the_extraction(tmp_path: Path, no_memory_cap: list[int]) ->
 def test_child_reports_application_errors(tmp_path: Path, no_memory_cap: list[int]) -> None:
     path = tmp_path / "blank.txt"
     path.write_bytes(b"   ")
-    assert run_child(path) == ("app_error", ("empty_document", "No readable text was found in this document."))
+    assert run_child(path) == ("app_error", ("empty_document", "No readable text was found in this document.", {}))
 
 
 @pytest.mark.parametrize(
     ("failure", "reply"),
     [
-        (MemoryError, ("app_error", ("resource_limit", "The document needed too much memory to process."))),
+        (MemoryError, ("app_error", ("resource_limit", "The document needed too much memory to process.", {}))),
         (RuntimeError, ("crash", "RuntimeError")),
     ],
 )

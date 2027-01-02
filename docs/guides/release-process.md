@@ -362,6 +362,11 @@ The [preservation validator](../../scripts/release/data-preservation.mjs) reads 
 from tagged reports automatically. If a report is missing or its installer digest disagrees
 with GitHub, stop and reconcile the release evidence before proceeding.
 
+For 2.13.0, verify that a large EPUB can be skipped, imported in full or saved as a selection.
+Reopen the selection, check reading order and compare the original download to the full source.
+Keep the existing library, Complete backup and external manuscript recovery checks. Older readers
+may refuse a new import or an edit above their text limit.
+
 For 2.12.0, run the full Direct trials from 2.11.0, 2.1.0 and 2.2.0. In the installed and
 independently restored libraries, check that a paused export resumes with its saved sentences
 and a fresh timer. Verify that hard returns keep their narration boundaries, paragraph settings

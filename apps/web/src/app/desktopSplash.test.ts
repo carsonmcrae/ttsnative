@@ -138,7 +138,8 @@ it('keeps the native error reference while adding a redacted version when it bec
   expect(panel.getByText(nativeFailure.detail)).toBeInTheDocument();
   expect(draft.origin + draft.pathname).toBe('https://github.com/carsonmcrae/ttsnative/issues/new');
   expect(draft.searchParams.get('template')).toBe('bug_report.yml');
-  expect(draft.searchParams.get('what')).toContain('Error ID: ' + id);
+  expect(draft.searchParams.has('what')).toBe(false);
+  expect(draft.searchParams.get('diagnostics')).toContain('Error ID: ' + id);
   expect(report).toHaveAttribute('target', '_blank');
   expect(report).toHaveAttribute('rel', 'noopener noreferrer');
   expect(decodeURIComponent(draft.href)).not.toContain('novel.sqlite3');

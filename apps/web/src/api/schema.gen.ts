@@ -1290,7 +1290,10 @@ export type paths = {
     };
     get?: never;
     put?: never;
-    /** Upload Document */
+    /**
+     * Upload Document
+     * @description Offer local review before saving. Confirmation only applies to the same file bytes.
+     */
     post: operations['upload_document_api_documents_upload_post'];
     delete?: never;
     options?: never;
@@ -5725,6 +5728,20 @@ export type components = {
        * @default false
        */
       trustedNetwork: boolean;
+    };
+    /**
+     * LargeDocumentReview
+     * @description A local import choice. No library row or temporary upload is retained.
+     */
+    LargeDocumentReview: {
+      /** Chapters */
+      chapters: string[];
+      /** Characters */
+      characters: number | null;
+      /** Digest */
+      digest: string;
+      /** Threshold */
+      threshold: number;
     };
     /** LibraryOut */
     LibraryOut: {
@@ -10808,7 +10825,9 @@ export interface operations {
   upload_document_api_documents_upload_post: {
     parameters: {
       query: {
+        epubSections?: string | null;
         filename: string;
+        largeText?: string | null;
       };
       header?: never;
       path?: never;
@@ -10816,6 +10835,15 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['LargeDocumentReview'];
+        };
+      };
       /** @description Successful Response */
       201: {
         headers: {
