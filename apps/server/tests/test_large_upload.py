@@ -7,11 +7,12 @@ Does NOT belong: Archive parser internals or real library data.
 """
 
 from hashlib import sha256
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from builders import make_epub
+from builders import make_docx, make_epub
 from ltts.config import Settings
 from ltts.container import Services
 
@@ -56,6 +57,16 @@ def test_review_and_select_sections(loopback_client: TestClient, settings: Setti
     assert client.post(path + "/edits/restore", json={"expectedVersion": 1}).status_code == 200
     assert client.get(path).json()["charCount"] == document["charCount"]
     assert client.post(confirmed, content=book).json()["sectionCount"] == 3
+
+
+def test_measured_word_file_offers_whole_document(client: TestClient, settings: Settings, tmp_path: Path) -> None:
+    settings.max_text_chars = 1000
+    source = make_docx(tmp_path / "notes.docx", [("Normal", TEXT.decode())]).read_bytes()
+    url = UPLOAD + "docx&largeText="
+    notice = client.post(url + "review", content=source).json()
+    assert notice["characters"] == len(TEXT.strip())
+    assert notice["chapters"] == []
+    assert client.post(url + notice["digest"], content=source).status_code == 201
 
 
 def test_review_early_text_stop(client: TestClient, settings: Settings) -> None:
