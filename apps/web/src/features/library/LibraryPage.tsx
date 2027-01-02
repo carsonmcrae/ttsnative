@@ -248,6 +248,7 @@ export default function LibraryPage() {
       <LibraryTabs current="library" />
       <DefaultVoicesBanner />
       {savedCast ? <FoundCast presetId={savedCast} /> : null}
+      {intake.prompt}
       <UploadStatus state={intake.state} onDismiss={intake.dismiss} />
       {paste.isError ? (
         <Banner tone="error" className="mb-6">

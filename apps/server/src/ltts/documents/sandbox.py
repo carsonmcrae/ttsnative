@@ -50,9 +50,9 @@ def _child(
         _limit_memory(memory_mb)
         conn.send(("ok", extract(Path(path), DocumentType(doc_type), title, limits)))
     except AppError as exc:
-        conn.send(("app_error", (exc.code, exc.message)))
+        conn.send(("app_error", (exc.code, exc.message, exc.details)))
     except MemoryError:
-        conn.send(("app_error", ("resource_limit", "The document needed too much memory to process.")))
+        conn.send(("app_error", ("resource_limit", "The document needed too much memory to process.", {})))
     # Any other parser failure must become a clean error.
     except Exception as exc:  # noqa: BLE001
         conn.send(("crash", type(exc).__name__))
@@ -100,7 +100,7 @@ def extract_isolated(
     if status == "ok":
         return payload  # type: ignore[no-any-return]
     if status == "app_error":
-        code, message = payload
-        raise DocumentExtractionError(message, code=code)
+        code, message, details = payload
+        raise DocumentExtractionError(message, code=code, details=details)
     log.warning("Document parser failed in its sandbox process with %s", payload)
     raise DocumentExtractionError("The document could not be read; it may be damaged.", code="corrupt_document")

@@ -11,7 +11,8 @@ import type { ReactNode } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ApiError, describeError } from '@/api/client';
-import { usePasteText, useUploadDocument } from '@/api/queries';
+import { usePasteText } from '@/api/queries';
+import { useUploadDocument } from './LargeDocument';
 import { ErrorReference } from '@/components/ui/ErrorReference';
 import { reportError, type ErrorReport } from '@/lib/errorReports';
 import { Button } from '@/components/ui/Button';
@@ -53,19 +54,22 @@ type UploadState =
 
 async function uploadOne(
   file: File,
-  upload: (file: File) => Promise<{ id: string }>,
+  upload: (file: File) => Promise<{ id: string } | null>,
   single: boolean,
   onStart: () => void,
-): Promise<{ outcome: Outcome; stop: boolean }> {
+): Promise<{ outcome: Outcome | null; stop: boolean }> {
   const filename = file.name;
   const problem = precheck(file);
   if (problem) return { outcome: { filename, error: problem }, stop: false };
   onStart();
   try {
-    const { id } = await upload(file);
-    return { outcome: { filename, documentId: id }, stop: false };
+    const document = await upload(file);
+    return { outcome: document ? { filename, documentId: document.id } : null, stop: false };
   } catch (error_) {
-    const message = describeError(error_);
+    const message =
+      error_ instanceof ApiError && error_.code === 'text_limit' && !onThisComputer()
+        ? 'Add this large file on the computer running TTSNative. You can then read it here.'
+        : describeError(error_);
     return {
       outcome: {
         filename,
@@ -78,7 +82,7 @@ async function uploadOne(
 }
 
 export function useDocumentIntake() {
-  const { mutateAsync: upload } = useUploadDocument();
+  const { mutateAsync: upload, prompt } = useUploadDocument();
   const navigate = useNavigate();
   const [state, setState] = useState<UploadState | null>(null);
   const [markdownFile, setMarkdownFile] = useState<File | null>(null);
@@ -121,6 +125,7 @@ export function useDocumentIntake() {
             total,
           }),
         );
+        if (!outcome) continue;
         if (single && 'documentId' in outcome && active.current) {
           busy.current = false;
           setState(null);
@@ -133,9 +138,13 @@ export function useDocumentIntake() {
       }
       busy.current = false;
       if (active.current) {
+        if (!outcomes.length) {
+          setState(null);
+          return;
+        }
         announceBatch(
           outcomes.filter((outcome) => 'documentId' in outcome).length,
-          total,
+          outcomes.length,
           'completed',
         );
         setState({ kind: 'finished', outcomes, total });
@@ -145,6 +154,7 @@ export function useDocumentIntake() {
   );
   return {
     submit,
+    prompt,
     state,
     markdownFile,
     closeMarkdown: () => setMarkdownFile(null),
@@ -414,7 +424,7 @@ export function UploadStatus({
   const unattempted = total - outcomes.length;
   return (
     <Banner
-      tone={added === total ? 'success' : 'error'}
+      tone={errors.length === 0 ? 'success' : 'error'}
       report={total === 1 ? errors[0]!.report : false}
       title={
         total === 1 ? "That document couldn't be added" : `Added ${added} of ${total} documents`

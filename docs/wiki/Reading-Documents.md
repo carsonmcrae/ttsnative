@@ -22,6 +22,16 @@ Markdown line breaks stay inside a paragraph. Blank lines start another paragrap
 
 ## Limits
 
+Above two million characters by default, **Upload documents** offers **Add whole document**
+or **Skip file** for each file. This works in the desktop and local browser reader, including
+on macOS. Add large files on the computer before opening them on a paired phone.
+The standalone iOS and Android previews have separate readers. Save very long pastes as TXT.
+
+For a large EPUB, use **Choose chapters**, check sections, then **Add selection**. Sections
+follow book order and may split or combine chapters. The original download keeps the whole book.
+Upload it again for a different selection. Keep the file in place while TTSNative reads it again
+after confirmation. Allow several minutes, extra memory and disk space even for a short selection.
+
 When you choose a file larger than 25 MB in the app, TTSNative warns that it may take longer to
 process and need more disk space or memory. The upload can continue. If the disk is low on space, free
 up space and try again. TTSNative extracts a PDF page by page and imports it as one Library item.
@@ -30,7 +40,7 @@ Plain text is read line by line. For scanned PDFs, review small ranges through *
 
 | Limit                    | Default                                    | Environment variable        |
 | ------------------------ | ------------------------------------------ | --------------------------- |
-| Extracted text           | 2,000,000 characters (about 330,000 words) | `LTTS_MAX_TEXT_CHARS`       |
+| File review threshold    | 2,000,000 characters (about 330,000 words) | `LTTS_MAX_TEXT_CHARS`       |
 | PDF pages                | 2,000                                      | `LTTS_MAX_PDF_PAGES`        |
 | Documents in the library | 500                                        | `LTTS_MAX_DOCUMENTS`        |
 | Time to process a file   | 90 seconds                                 | `LTTS_EXTRACTION_TIMEOUT_S` |

@@ -18,7 +18,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from typing import NamedTuple, cast
 
-from ltts.common import MB, ensure_free_space, new_id
+from ltts.common import ensure_free_space, new_id
 from ltts.config import Settings
 from ltts.documents import cleanup
 from ltts.documents.authoring_preview import AuthoringPreview
@@ -27,7 +27,7 @@ from ltts.documents.details import MAX_AUTHOR_CHARS
 from ltts.documents.emphasis import original_formats
 from ltts.documents.extract_html import decode_html
 from ltts.documents.extract_text import decode_bytes, text_paragraphs, text_to_extraction
-from ltts.documents.extractors import extract
+from ltts.documents.extractors import extract, extraction_limits, select_epub_sections
 from ltts.documents.markdown_review import (
     MAX_MARKDOWN_DRAFT_CHARS,
     MarkdownPreview,
@@ -118,18 +118,7 @@ class DocumentService:
 
     @property
     def limits(self) -> ExtractionLimits:
-        return self._extraction_limits(None)
-
-    def _extraction_limits(self, preview: tuple[int, int | None] | None) -> ExtractionLimits:
-        s = self._settings
-        return ExtractionLimits(
-            max_text_chars=s.max_text_chars,
-            max_pdf_pages=s.max_pdf_pages,
-            max_archive_entries=s.max_archive_entries,
-            max_archive_uncompressed_bytes=s.max_archive_uncompressed_mb * MB,
-            max_compression_ratio=s.max_compression_ratio,
-            pdf_preview=preview,
-        )
+        return extraction_limits(self._settings)
 
     def _check_capacity(self) -> None:
         if self._repo.count() >= self._settings.max_documents:
@@ -146,13 +135,14 @@ class DocumentService:
         *,
         preview: tuple[int, int | None] | None = None,
         max_text_chars: int | None = None,
+        review_large: bool = False,
     ) -> Extraction:
         if not self._slots.acquire(timeout=_BUSY_WAIT_S):
             raise BusyError("Other documents are still being processed. Try again in a moment.")
         try:
-            limits = self._extraction_limits(preview)
+            limits = replace(self.limits, pdf_preview=preview)
             if max_text_chars is not None:
-                limits = replace(limits, max_text_chars=max_text_chars)
+                limits = replace(limits, max_text_chars=max_text_chars, review_large=review_large)
             if not self._isolate:
                 return extract(path, doc_type, title, limits)
             return extract_isolated(
@@ -176,6 +166,8 @@ class DocumentService:
         title: str | None = None,
         author: str | None = None,
         verified_text_chars: int | None = None,
+        review_large: bool = False,
+        epub_sections: str | None = None,
         preview: AuthoringPreview | None = None,
     ) -> DocumentDetail:
         """Import a file. A checksum-verified catalog edition may carry its measured text size."""
@@ -184,7 +176,11 @@ class DocumentService:
             label = display_filename(filename, MAX_TITLE_CHARS)
             doc_type = detect_type(path, label)
             text_limit = max(self._settings.max_text_chars, verified_text_chars or 0)
-            extraction = self._run_extraction(path, doc_type, Path(label).stem, max_text_chars=text_limit)
+            extraction = self._run_extraction(
+                path, doc_type, Path(label).stem, max_text_chars=text_limit, review_large=review_large
+            )
+            if epub_sections is not None:
+                select_epub_sections(extraction, doc_type, epub_sections)
             if title is not None:
                 extraction = replace(extraction, title=title)
             return self._store(extraction, _Source(doc_type, label, size, sha256, path), author=author, preview=preview)

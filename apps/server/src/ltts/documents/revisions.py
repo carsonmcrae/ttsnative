@@ -243,7 +243,7 @@ def _record(
     )
 
 
-def apply(db: Database, document: str, body: EditRequest, limit: int) -> None:
+def apply(db: Database, document: str, body: EditRequest, limit: int | None) -> None:
     with db.connect() as conn:
         _lock(conn, document, body.expected_version)
         root = origin(conn, document, body.paragraph_index)
@@ -283,7 +283,7 @@ def _replacement(expected: str, replacement: str, current: str) -> str:
     raise ConflictError("A later change overlaps this edit. Undo that change first.", code="edit_overlap")
 
 
-def _undo(conn: sqlite3.Connection, document: str, edit: int, limit: int) -> None:
+def _undo(conn: sqlite3.Connection, document: str, edit: int, limit: int | None) -> None:
     row = conn.execute("SELECT * FROM paragraph_edits WHERE document_id=? AND version=?", (document, edit)).fetchone()
     if row is None:
         raise NotFoundError("That edit does not exist.", code="edit_missing")
@@ -310,7 +310,7 @@ def _undo(conn: sqlite3.Connection, document: str, edit: int, limit: int) -> Non
     conn.execute("UPDATE paragraph_edits SET active=1-active WHERE document_id=? AND version=?", (document, edit))
 
 
-def restore(db: Database, document: str, body: RestoreRequest, limit: int) -> None:
+def restore(db: Database, document: str, body: RestoreRequest, limit: int | None) -> None:
     with db.connect() as conn:
         _lock(conn, document, body.expected_version)
         if body.edit_id is not None:
@@ -344,7 +344,7 @@ def restore(db: Database, document: str, body: RestoreRequest, limit: int) -> No
                 action="restore",
                 indent_plan=restore_indentation,
             )
-        if _document(conn, document)["char_count"] > limit:
+        if limit is not None and _document(conn, document)["char_count"] > limit:
             raise ConflictError("The restored version exceeds the document text limit.", code="text_limit")
         conn.execute(
             """UPDATE paragraph_edits SET active=0 WHERE document_id=? AND version<=?

@@ -109,7 +109,8 @@ it('keeps one redacted draft with the existing error ID and Retry', () => {
     const draft = new URL(link.href);
     expect(alert.getByText(report.id)).toBeVisible();
     expect(alert.getByRole('button', { name: 'Retry' })).toBeVisible();
-    expect(draft.searchParams.get('what')).toContain(report.id);
+    expect(draft.searchParams.has('what')).toBe(false);
+    expect(draft.searchParams.get('diagnostics')).toContain(report.id);
     expect(draft.searchParams.get('diagnostics')).toContain('Code: http_503');
     expect([...draft.searchParams.values()].join(' ')).not.toContain(failure.message);
     expect(log).toHaveBeenCalledOnce();

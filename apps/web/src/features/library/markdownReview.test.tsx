@@ -141,13 +141,20 @@ it('retains changes on error, can re-review an expired draft, reset and add unch
 });
 
 it('lets a host intentionally add the original when an editable draft exceeds the limit', async () => {
+  let first = true;
   const { calls } = mockApi({
     ...BASE,
     [`POST ${REVIEW}`]: () => error('markdown_review_limit', 422),
-    [`POST ${UPLOAD}`]: DOC,
+    [`POST ${UPLOAD}`]: () => {
+      if (!first) return DOC;
+      first = false;
+      return { digest: 'a'.repeat(64), characters: null, threshold: 2000000, chapters: [] };
+    },
   });
   const { user, panel, router } = await openReview();
   expect(await panel.findByRole('alert')).toHaveTextContent('markdown_review_limit');
+  await user.click(panel.getByRole('button', { name: 'Add original' }));
+  await user.click(await screen.findByText('Skip file'));
   await user.click(panel.getByRole('button', { name: 'Add original' }));
   await waitFor(() => expect(router.state.location.pathname).toBe(`/read/${DOC.id}`));
   expect(calls.some(({ path }) => path === UPLOAD)).toBe(true);

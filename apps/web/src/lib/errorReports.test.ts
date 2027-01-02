@@ -20,7 +20,8 @@ it('correlates a supplied server ID, deduplicates the failure and omits private 
     const draft = new URL(issueDraft(report));
     expect(draft.pathname).toBe('/carsonmcrae/ttsnative/issues/new');
     expect(draft.searchParams.get('template')).toBe('bug_report.yml');
-    expect(draft.searchParams.get('what')).toContain(report.id);
+    expect(draft.searchParams.has('what')).toBe(false);
+    expect(draft.searchParams.get('diagnostics')).toContain(report.id);
     expect(draft.searchParams.get('diagnostics')).toContain('Code: http_400');
     expect(draft.searchParams.get('version')).toBe('2.6.0');
     expect(draft.href).not.toContain(encodeURIComponent(failure.message));
@@ -49,13 +50,7 @@ it('limits report fields again at the GitHub draft boundary', () => {
     const draft = new URL(
       issueDraft({ id: address, source: address as ErrorReport['source'], code: arbitraryCode }),
     );
-    expect([...draft.searchParams.keys()]).toEqual([
-      'template',
-      'title',
-      'what',
-      'version',
-      'diagnostics',
-    ]);
+    expect([...draft.searchParams.keys()]).toEqual(['template', 'title', 'version', 'diagnostics']);
     expect(draft.searchParams.get('diagnostics')).toMatch(
       /^Error ID: TTS-[0-9a-f]{16}\nArea: runtime\nCode: unexpected$/,
     );

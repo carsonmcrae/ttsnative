@@ -134,6 +134,14 @@ where Markdown import is supported. Recovery to a fresh compatible profile has b
 synthetic manuscripts. Installed upgrade, repair, uninstall, channel switching and rollback checks
 for the external folder remain part of candidate acceptance.
 
+### Large file review (2.13.0)
+
+Large books and selected EPUB sections use the existing schema 28 reading copy and source file.
+The original contains all sections. Complete backups and external manuscript snapshots keep their
+existing formats. A compatible earlier reader can open the saved sections, but can reject a fresh
+import, edit or restore above its text limit. Keep the newer library intact and use a separate
+recovery copy when trying an older reader.
+
 ### Export timing and reading layout (2.12.0)
 
 2.12.0 keeps schema 28 and the existing Complete backup and external manuscript

@@ -76,10 +76,10 @@ for (const suffix of ['', ' @mobile']) {
       expect(Object.fromEntries(url.searchParams)).toEqual({
         template: 'bug_report.yml',
         title: 'Application error ' + reference,
-        what: expect.stringContaining(reference),
         version: expect.stringMatching(/^(?:\d+\.\d+\.\d+(?:-dev\.\d+)?|dev)$/),
         diagnostics: `Error ID: ${reference}\nArea: http\nCode: http_503`,
       });
+      expect(url.searchParams.has('what')).toBe(false);
       const draftContents = [...url.searchParams.values()].join('\n');
       for (const value of sensitive) expect(draftContents).not.toContain(value);
       expect(outgoing).toEqual([github]);

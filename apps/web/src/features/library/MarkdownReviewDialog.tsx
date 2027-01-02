@@ -9,7 +9,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api, ApiError, describeError } from '@/api/client';
-import { keys, useUploadDocument } from '@/api/queries';
+import { keys } from '@/api/queries';
+import { useUploadDocument } from './LargeDocument';
 import type { components } from '@/api/schema.gen';
 import type { DocumentDetail } from '@/api/types';
 import { Button } from '@/components/ui/Button';
@@ -265,12 +266,18 @@ function useMarkdownReview(source: DraftSource, close: () => void) {
     'file' in source && (changed || code === 'markdown_review_limit')
       ? () => {
           if (original) save.mutate({ previewId: original.id }, { onSuccess: openDocument });
-          else upload.mutate(source.file, { onSuccess: openDocument });
+          else
+            upload.mutate(source.file, {
+              onSuccess: (doc) => {
+                if (doc) openDocument(doc);
+              },
+            });
         }
       : undefined;
   const saveDraft = (body: ReviewInput) => save.mutate(body, { onSuccess: openDocument });
   const preparing = refresh.isPending || draft.isFetching;
   return {
+    prompt: upload.prompt,
     text,
     changed,
     input,
@@ -298,6 +305,7 @@ function ReviewBody({
   const { text, input, reading, changed, saving, preparing } = review;
   return (
     <div className="space-y-4">
+      {review.prompt}
       <p className="text-sm font-medium [overflow-wrap:anywhere]">{name}</p>
       {review.loadingDraft ? <StatusRegion>Preparing reading preview…</StatusRegion> : null}
       {input && reading ? (

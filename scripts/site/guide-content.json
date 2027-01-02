@@ -88,6 +88,11 @@
           "since": "2.5.0"
         },
         {
+          "heading": "Listen to selected chapters from a large EPUB",
+          "text": "On the computer running TTSNative, upload the book from Library. Above two million characters by default, you can add the whole file or use Choose chapters for an EPUB with multiple sections. Select the parts you want and choose Add selection. The reading copy follows book order. An EPUB section may contain more than one chapter or only part of one. The original download still contains the entire book. Keep the file in place and allow time and disk space for another pass through it.",
+          "since": "2.13.0"
+        },
+        {
           "heading": "How much time is left?",
           "text": "Open Exports to see how long the current run has taken. Once a sentence has been generated, check the estimated narration time left in the current chapter and across the whole queue. The estimates change as the voice speed or queue changes. Allow extra time to assemble the files.",
           "since": "2.12.0"
