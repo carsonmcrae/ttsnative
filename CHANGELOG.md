@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). See [docs/guides/release-process.md](docs/guides/release-process.md).
 
+## [2.13.0] - 2027-01-02
+
+### Added
+
+- When a file contains more than two million characters, you can add it after a warning on your computer. For large EPUBs, you can also pick the sections you want to hear and keep the whole original.
+
+### Fixed
+
+- Bug reports leave the description open for your own words and keep the error ID in diagnostics.
+
+### Technical
+
+- Match each large import decision to the file digest and keep archive and remote safeguards. Local edits and undo can work on books above the import threshold.
+- Record Windows 2.12.0 installation, signed update, recovery, packaged app and live website checks.
+
 ## [2.12.0] - 2027-01-01
 
 ### Added
@@ -950,6 +965,7 @@ fresh with `npm install && npm run dev`.
 Initial Gradio prototype (`kokoro_tts_ui.py`), tagged `v1.0.0` at commit `1452251`. See
 [docs/architecture/legacy-audit.md](docs/architecture/legacy-audit.md).
 
+[2.13.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.12.0...v2.13.0
 [2.12.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.11.0...v2.12.0
 [2.11.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.10.0...v2.11.0
 [2.10.0]: https://github.com/carsonmcrae/ttsnative/compare/v2.9.0...v2.10.0
