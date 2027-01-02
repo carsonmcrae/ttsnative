@@ -22,6 +22,7 @@ installation and all newer work available. [Windows recovery steps](data-safety.
 | [2.9.0](../releases/2.9.0.md)   |            28 | Keeps the 2.8.0 schema and Complete backup format. [Installed trials](../readiness/2.9.0/acceptance.md) verified upgrades and independent restores from 2.8.0, 2.1.0 and 2.2.0.                            | Earlier versions ignore the device's background music switch and use their own speech generation and volume adjustments. Keep exported audio if you need a particular reading.                                                                                                                                    |
 | [2.10.0](../releases/2.10.0.md) |            28 | Keeps schema 28 and the Complete backup format. [Installed trials](../readiness/2.10.0/acceptance.md) verified upgrades and independent restores from 2.9.0, 2.1.0 and 2.2.0.                              | 2.9.0 can read saved corrections and edit history. Finish editing and export a copy before switching. The Proofread and Select all controls are new in 2.10.0.                                                                                                                                                    |
 | [2.11.0](../releases/2.11.0.md) |            28 | Keeps schema 28 and the Complete backup format. [Installed trials](../readiness/2.11.0/acceptance.md) verified upgrades and independent restores from 2.10.0, 2.1.0 and 2.2.0.                             | 2.10.0 and earlier ignore the exact sounds of a pronunciation and read its spelling, and play a fine-tuned voice at full strength. See [exact sounds and fine-tune strength](#exact-sounds-and-fine-tune-strength-2110).                                                                                          |
+| [2.12.0](../releases/2.12.0.md) |            28 | Keeps schema 28 and the Complete backup format. [Installed trials](../readiness/2.12.0/acceptance.md) verified upgrades and independent restores from 2.11.0, 2.1.0 and 2.2.0.                             | 2.11.0 has no export clock and indents only the first line of a paragraph. See [export timing and reading layout](#export-timing-and-reading-layout-2120).                                                                                                                                                        |
 
 All listed releases import TXT, Markdown, text PDFs, DOCX, EPUB, HTML, FB2 (including zipped FB2) and
 compatible unprotected PalmDOC MOBI. Installing an earlier reader keeps its own format limitations.
@@ -29,9 +30,10 @@ For example, scanned-PDF recognition starts in 2.4.0 and needs its optional text
 Exported audio and original files can be opened independently where their format is supported.
 The [format guide](../../README.md#supported-formats) describes the reader's current limits.
 
-The [2.11.0 preservation report](../readiness/2.11.0/data-preservation.json) covers the latest full
-installed trials. The [2.10.0 report](../readiness/2.10.0/data-preservation.json) did the same for that
-release. Proofreading and bulk selection leave the library schema, voice files, manuscript archives
+The [2.12.0 preservation report](../readiness/2.12.0/data-preservation.json) covers the latest full
+installed trials. Earlier reports cover [2.11.0](../readiness/2.11.0/data-preservation.json) and
+[2.10.0](../readiness/2.10.0/data-preservation.json).
+Proofreading and bulk selection leave the library schema, voice files, manuscript archives
 and Complete backup format unchanged.
 Proofreading uses the existing document revision and export formats.
 It changes the reading copy and leaves both the imported original and any Writing Desk
@@ -66,7 +68,8 @@ Installed Windows trials verified the signed direct updater for
 the test document through restart. The [2.9.0 to 2.10.0 update](../readiness/2.10.0/acceptance.md#after-publishing)
 reopened the original text and its bookmark offline. The
 [2.10.0 to 2.11.0 update](../readiness/2.11.0/acceptance.md#after-publishing) also kept a saved
-pronunciation. The
+pronunciation. The [2.11.0 to 2.12.0 update](../readiness/2.12.0/acceptance.md#after-publishing)
+reopened the test document with the same text, bookmark and pronunciation. The
 [2.5.0 installed acceptance record](../readiness/2.5.0/acceptance.md#before-release) also records
 direct upgrades from 2.1.0 and 2.2.0 and the scope of the rollback trials. The
 [2.4.0 private Store package trial](../readiness/2.4.0/acceptance.md#before-release) was an
@@ -133,13 +136,15 @@ for the external folder remain part of candidate acceptance.
 
 ### Export timing and reading layout (2.12.0)
 
-The 2.12.0 candidate keeps schema 28 and the existing Complete backup and external manuscript
+2.12.0 keeps schema 28 and the existing Complete backup and external manuscript
 formats. The clock and estimates exist only while an export runs. Indentation uses the line breaks
 already in the reading copy. The pronunciation hint changes no saved pronunciation fields.
 2.11.0 has no export clock and indents only the first line of each paragraph. It can still use the
 same pronunciation rules. No reverse migration is required by these changes.
 
-Installed upgrade and restore results for 2.12.0 are pending. Keep a verified Complete backup
+[Installed trials](../readiness/2.12.0/acceptance.md#before-release) verified upgrades and separate
+Complete backup restores from 2.11.0, 2.1.0 and 2.2.0. The restored copies resumed paused narration
+and finished the WAV. These trials did not qualify a managed downgrade. Keep a verified Complete backup
 and retain the newer library and external manuscript copies separately before switching versions.
 
 ### Exact sounds and fine-tune strength (2.11.0)
