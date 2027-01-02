@@ -46,12 +46,24 @@ and launched the fixture once the desktop was ready. All failure checks then ran
 
 ## After publishing
 
-- [ ] (required) **Signed in-app update from Direct 2.12.0.** Check the public offer, installation,
-      restart, running version and saved library data.
-- [ ] (required) **Public Windows download.** Verify the published hashes and update signature,
-      then install and start the public installer in a clean profile.
-- [ ] (required) **Published website.** Check the release notes, download links and new EPUB
-      guidance on the live site.
+- [x] (required) **Signed in-app update from Direct 2.12.0.** — verified: 2027-01-02 UTC
+      on Windows 11. Settings showed an offline error while disconnected. After reconnecting,
+      the app offered 2.13.0. **Install and restart** started a Complete backup, installed
+      the public release and reopened the app with the 2.13.0 notes. The running server
+      reported 2.13.0. The same document ID returned both sentences, the bookmark and the
+      saved pronunciation. The notes displayed literal Markdown asterisks around two button
+      names.
+- [x] (required) **Public Windows download.** — verified: 2027-01-02 UTC. The
+      [published installer](https://github.com/carsonmcrae/ttsnative/releases/tag/v2.13.0)
+      matched the tested candidate and public SHA-256 checksum. The updater signature
+      verified. A fresh offline Windows 11 guest passed all 51 checks, including installation,
+      launch, verification of 6,758 runtime files, generation of a 148,204-byte WAV and
+      shutdown of the desktop and backend processes.
+- [x] (required) **Published website.** — verified: 2027-01-02 UTC after the
+      [Pages deployment](https://github.com/carsonmcrae/ttsnative/actions/runs/53246636241).
+      The home, install, download and release pages showed 2.13.0. Features and the audiobook
+      guide explained large file review and chapter selection. The download page linked the
+      installers, signatures and checksums for 2.13.0, 2.12.0 and 2.11.0.
 
 ## Blockers
 
