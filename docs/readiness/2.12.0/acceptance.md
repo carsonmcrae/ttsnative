@@ -48,9 +48,45 @@ restore checks in one run from the successful upgrade. Only complete runs count 
 
 ## After publishing
 
-- [ ] (required) **Signed in-app update from Direct 2.11.0.**
-- [ ] (required) **Public Windows download.**
-- [ ] (required) **Website and release notes.**
+- [x] (required) **Signed in-app update from Direct 2.11.0.** — verified: 2027-01-02 UTC
+      on Windows 11. The public 2.11.0 app reported that it could not check while offline.
+      After reconnecting the guest, the app offered 2.12.0. **Install and restart** reopened
+      the app with the 2.12.0 release notes. The running server reported 2.12.0. A readback
+      under the same document ID matched both sentences, the bookmark's position and note,
+      and the saved pronunciation spelling.
+- [x] (required) **Public Windows download.** — verified: 2027-01-02 UTC in a fresh offline
+      Windows 11 guest. The [Release run](https://github.com/carsonmcrae/ttsnative/actions/runs/53219672520)
+      published the [2.12.0 installer](https://github.com/carsonmcrae/ttsnative/releases/download/v2.12.0/TTSNative-Setup-2.12.0.exe)
+      at 00:07 UTC. Its 431,090,163 bytes matched the certified package and published SHA-256
+      `62319065a9b3a537971ec714f0bd7ce3a313e9f35cd5b5d55abd507ec90d99f1`.
+      The updater manifest and signature verified. All 51 checks passed by 00:19 UTC.
+      All 6,758 runtime files matched the inventory. The bundled voice produced a 148,204-byte
+      WAV. Six imports, the edited text and exact sounds survived restart. A paused export
+      resumed with its clock at zero and finished. Closing the app stopped both processes.
+- [x] (required) **Website and release notes.** — verified: 2027-01-02 UTC after the
+      [Pages deployment](https://github.com/carsonmcrae/ttsnative/actions/runs/53220688996).
+      The home, installation, [download](https://ttsnative.com/download/) and
+      [release notes](https://ttsnative.com/releases/2.12.0/) pages showed 2.12.0. The features
+      page and [audiobook guide](https://ttsnative.com/guides/convert-epub-pdf-to-audiobook/)
+      showed the export timing guidance. Installer, signature and checksum links returned
+      HTTP 200 for 2.12.0, 2.11.0 and 2.10.0.
+
+### Additional library checks
+
+On 2027-01-02 UTC, a separate offline Windows 11 guest installed 2.11.0 and paused a WAV
+export after one saved sentence. After upgrading to 2.12.0, the app created and verified a
+Complete backup before the export resumed. Both the upgraded library and the independently
+restored copy kept the hard return as a line boundary, the paragraph indent, the attached
+comment and its quoted text, and the spelling and IPA for the same pronunciation. Both
+resumed with the saved sentence, started the clock at zero, showed a fresh estimate and
+completed the export.
+
+The first retention check looked for the restore at its old location. Moving the test library
+aside had also moved its recovery folder. A read-only SQLite check at the retained paths
+confirmed the document in all three databases. The upgraded library, its recovery copy and
+the active restored library each passed `PRAGMA quick_check`.
+
+The [packaged Windows trial](store-trial.md) records the separate MSIX checks.
 
 ## Blockers
 
