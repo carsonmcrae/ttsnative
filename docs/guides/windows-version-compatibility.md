@@ -30,8 +30,9 @@ For example, scanned-PDF recognition starts in 2.4.0 and needs its optional text
 Exported audio and original files can be opened independently where their format is supported.
 The [format guide](../../README.md#supported-formats) describes the reader's current limits.
 
-The [2.12.0 preservation report](../readiness/2.12.0/data-preservation.json) covers the latest full
-installed trials. Earlier reports cover [2.11.0](../readiness/2.11.0/data-preservation.json) and
+The [2.13.0 preservation report](../readiness/2.13.0/data-preservation.json) covers the latest full
+installed trials. Earlier reports cover [2.12.0](../readiness/2.12.0/data-preservation.json),
+[2.11.0](../readiness/2.11.0/data-preservation.json) and
 [2.10.0](../readiness/2.10.0/data-preservation.json).
 Proofreading and bulk selection leave the library schema, voice files, manuscript archives
 and Complete backup format unchanged.
@@ -68,8 +69,9 @@ Installed Windows trials verified the signed direct updater for
 the test document through restart. The [2.9.0 to 2.10.0 update](../readiness/2.10.0/acceptance.md#after-publishing)
 reopened the original text and its bookmark offline. The
 [2.10.0 to 2.11.0 update](../readiness/2.11.0/acceptance.md#after-publishing) also kept a saved
-pronunciation. The [2.11.0 to 2.12.0 update](../readiness/2.12.0/acceptance.md#after-publishing)
-reopened the test document with the same text, bookmark and pronunciation. The
+pronunciation. The [2.11.0 to 2.12.0](../readiness/2.12.0/acceptance.md#after-publishing) and
+[2.12.0 to 2.13.0](../readiness/2.13.0/acceptance.md#after-publishing) updates reopened
+the test document with the same text, bookmark and pronunciation. The
 [2.5.0 installed acceptance record](../readiness/2.5.0/acceptance.md#before-release) also records
 direct upgrades from 2.1.0 and 2.2.0 and the scope of the rollback trials. The
 [2.4.0 private Store package trial](../readiness/2.4.0/acceptance.md#before-release) was an
@@ -141,6 +143,11 @@ The original contains all sections. Complete backups and external manuscript sna
 existing formats. A compatible earlier reader can open the saved sections, but can reject a fresh
 import, edit or restore above its text limit. Keep the newer library intact and use a separate
 recovery copy when trying an older reader.
+
+The [installed EPUB trial](../readiness/2.13.0/acceptance.md#before-release) verified a
+42-section book, a two-section reading copy and the complete originals after restarting the
+app and restoring a Complete backup. The [packaged trial](../readiness/2.13.0/store-trial.md)
+covers an offline test installation. Microsoft Store delivery is separate.
 
 ### Export timing and reading layout (2.12.0)
 
